@@ -2,7 +2,7 @@ import type { ProductWithStatus } from './dashboard/components/inventoryTypes';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { type NextStep } from '../../../components/ui/next-steps';
-import { keepFirstCurrent } from '../../../lib/nextSteps';
+import { organizerStepStates } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
 import { StatStrip } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
@@ -87,13 +87,21 @@ export function EventManagementDashboard() {
 
   // The way through the bazaar: what is done, and what is due now
   const now = Date.now();
-  const hasEnded = event.endDate < now;
-  const hasStarted = event.startDate <= now;
   const waiting = products.filter((p) => p.status === 'announced').length;
   const sold = products.filter((p) => p.status === 'sold').length;
   const settled = vendors.filter((v) => v.paid).length;
   const base = `/events/view/${eventId}`;
   const promoted = !!promo;
+  const state = organizerStepStates({
+    now,
+    startDate: event.startDate,
+    endDate: event.endDate,
+    promoted,
+    sellers: vendors.length,
+    settled,
+    products: products.length,
+    waiting,
+  });
   const steps: NextStep[] = [
     {
       id: 'promote',
@@ -101,11 +109,7 @@ export function EventManagementDashboard() {
       title: t('dashboard.steps.promote'),
       text: promoted ? t('dashboard.steps.promoteDone') : t('dashboard.steps.promoteText'),
       to: `${base}/promo`,
-      done: promoted,
-      // First thing to do: sellers and visitors need to hear of the bazaar
-      current: !hasStarted && !promoted,
-      // Once the bazaar runs, promotion is past its use: no reproach for it
-      lapsed: hasStarted,
+      ...state.promote,
     },
     {
       id: 'sellers',
@@ -113,8 +117,7 @@ export function EventManagementDashboard() {
       title: t('dashboard.steps.sellers'),
       text: t('dashboard.steps.sellersText', { count: vendors.length }),
       to: `${base}/sellers`,
-      done: vendors.length > 0,
-      current: !hasStarted && promoted && vendors.length === 0,
+      ...state.sellers,
     },
     {
       id: 'intake',
@@ -125,8 +128,7 @@ export function EventManagementDashboard() {
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
           : t('dashboard.steps.intakeText', { count: products.length }),
       to: `${base}/products?tab=announced`,
-      done: products.length > 0 && waiting === 0,
-      current: !hasStarted && vendors.length > 0,
+      ...state.intake,
     },
     {
       id: 'sale',
@@ -136,8 +138,7 @@ export function EventManagementDashboard() {
       text: t('dashboard.steps.saleText', { sold, total: products.length }),
       progress: products.length > 0 ? sold / products.length : undefined,
       to: `${base}/checkout`,
-      done: hasEnded,
-      current: hasStarted && !hasEnded,
+      ...state.sale,
     },
     {
       id: 'settle',
@@ -146,13 +147,12 @@ export function EventManagementDashboard() {
       text: t('dashboard.steps.settleText', { settled, total: vendors.length }),
       progress: vendors.length > 0 ? settled / vendors.length : undefined,
       to: `${base}/cash`,
-      done: vendors.length > 0 && settled === vendors.length,
-      current: hasEnded && settled < vendors.length,
+      ...state.settle,
     },
   ];
 
   // One step at most is due now: the card shows it with its button
-  const current = keepFirstCurrent(steps);
+  const current = steps.find((step) => step.current);
   // Steps before the current one that are still open: easy to forget once the bazaar runs
   const currentIndex = current ? steps.indexOf(current) : steps.length;
   const leftBehind = steps.filter(

@@ -73,7 +73,10 @@
     "allBazaars": "All bazaars",
     "switchBazaar": "Switch bazaar",
     "newBazaar": "Create new bazaar",
-    "sales": "Sales"
+    "sales": "Sales",
+    "findBazaars": "Find bazaars",
+    "find": "Find",
+    "now": "Due now"
   },
   "footer": {
     "tagline": "Second-hand bazaars without the paperwork.",

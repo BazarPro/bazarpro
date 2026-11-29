@@ -1,9 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserRole } from '../../context/UserRoleContext';
 import { useEventAccess } from '../../hooks/useEventAccess';
-import type { Id } from '../../lib/api/types';
+import type { FunctionReference, Id } from '../../lib/api/types';
+import { getFunctionName } from '../../lib/api/functions';
+import { useQuery } from '../../lib/api/react';
 import '../../i18n';
 import { BottomNav } from './BottomNav';
 
@@ -22,6 +24,13 @@ vi.mock('../scanner/TeamScanner', () => ({ TeamScanner: () => null }));
 
 const EVENT = 'event1' as Id<'events'>;
 
+function queries(results: Record<string, unknown>) {
+  vi.mocked(useQuery).mockImplementation(((fn: unknown, args?: unknown) =>
+    args === 'skip'
+      ? undefined
+      : results[getFunctionName(fn as FunctionReference<'query'>)]) as typeof useQuery);
+}
+
 function tabLabels(role: UserRole, eventId?: Id<'events'>) {
   render(
     <MemoryRouter>
@@ -38,10 +47,12 @@ function access(canManage: boolean) {
 }
 
 describe('tab bar', () => {
-  it('has the scanner in the middle for whoever runs the bazaar, without the overview', () => {
+  beforeEach(() => queries({}));
+
+  it('has the overview first and the scanner in the middle for whoever runs the bazaar', () => {
     access(true);
     expect(tabLabels('organizer', EVENT)).toEqual([
-      'Verkäufer',
+      'Übersicht',
       'Artikel',
       'Scannen',
       'Kasse',
@@ -51,10 +62,49 @@ describe('tab bar', () => {
 
   it('has no scanner without the right to run the bazaar', () => {
     access(false);
-    expect(tabLabels('organizer', EVENT)).toEqual(['Verkäufer', 'Artikel', 'Kasse', 'Menü']);
+    expect(tabLabels('organizer', EVENT)).toEqual(['Übersicht', 'Artikel', 'Kasse', 'Menü']);
   });
 
-  it('leaves the overview to the menu for sellers too', () => {
-    expect(tabLabels('participant')).toEqual(['Artikel', 'Verkäufe', 'Basare', 'Menü']);
+  it('swaps the cash desk for the settlement once the bazaar is over', () => {
+    access(true);
+    queries({ 'events.getEvent': { _id: EVENT, startDate: 0, endDate: Date.now() - 1000 } });
+    expect(tabLabels('organizer', EVENT)).toEqual([
+      'Übersicht',
+      'Artikel',
+      'Scannen',
+      'Abrechnung',
+      'Menü',
+    ]);
+  });
+
+  it('marks the step due now, on the menu when it sits there (#332)', () => {
+    access(true);
+    const soon = Date.now() + 10 * 24 * 3600 * 1000;
+    queries({
+      'eventRoles.getMyRolesForEvent': ['organizer'],
+      'events.getEvent': { _id: EVENT, startDate: soon, endDate: soon + 1000 },
+      'eventProducts.getProductsForEventManagement': [],
+      'eventRoles.getVendorsForEvent': [],
+      // No promotion yet: "Werbung" is due, and it waits behind the menu
+      'promos.getPromo': null,
+    });
+    render(
+      <MemoryRouter>
+        <BottomNav role="organizer" isAdmin={false} currentPage="/" eventId={EVENT} />
+      </MemoryRouter>
+    );
+    // The name says it too, the dot alone would be silent behind it
+    const menu = screen.getByRole('button', { name: 'Menü öffnen – Jetzt dran: Werbung' });
+    expect(within(menu).getByRole('img', { name: 'Jetzt dran' })).toBeTruthy();
+  });
+
+  it('has the overview first for sellers too', () => {
+    expect(tabLabels('participant')).toEqual([
+      'Übersicht',
+      'Artikel',
+      'Verkäufe',
+      'Finden',
+      'Menü',
+    ]);
   });
 });

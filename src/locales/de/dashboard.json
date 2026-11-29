@@ -2,15 +2,11 @@
   "greeting": "Hallo {{name}}!",
   "greetingAnonymous": "Willkommen zurück!",
   "nextBazaar": {
-    "title": "Dein nächster Basar",
     "products_one": "{{count}} Artikel angemeldet",
     "products_other": "{{count}} Artikel angemeldet",
     "noProducts": "Noch keine Artikel angemeldet",
     "sellerNumber": "Verkäufernummer {{number}}",
     "paid": "Gebühr bezahlt",
-    "openEvent": "Zum Basar",
-    "more_one": "und {{count}} weiterer Basar",
-    "more_other": "und {{count}} weitere Basare",
     "none": "Du bist noch für keinen Basar angemeldet.",
     "noneSingle": "Du bist noch nicht für den aktuellen Basar angemeldet."
   },

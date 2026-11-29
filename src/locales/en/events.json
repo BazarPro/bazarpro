@@ -1,9 +1,6 @@
 {
   "search": {
-    "title": "Bazaars",
     "mine": "My bazaars",
-    "discover": "Discover new bazaars",
-    "noneNew": "There are no other bazaars right now.",
     "productsAndLabels": "{{products}} · Labels",
     "none": "No bazaars found.",
     "left": "You withdrew from {{event}}",
@@ -18,7 +15,7 @@
     "leaveConfirm": "Do you really want to withdraw from “{{event}}”?",
     "leave": "Withdraw",
     "leaveLabel": "Withdraw from bazaar",
-    "sellerNumber": "No. {{number}}",
+    "sellerNumber": "Seller no. {{number}}",
     "newMessages_one": "{{count}} new message from the organizer",
     "newMessages_other": "{{count}} new messages from the organizer",
     "excluded": "Excluded",
@@ -26,7 +23,8 @@
     "findNew": "Find a new bazaar",
     "myItems": "My items",
     "printLabels": "Print labels",
-    "myItemsCount": "My items ({{count}})"
+    "myItemsCount": "My items ({{count}})",
+    "toOverview": "In my overview"
   },
   "filters": {
     "search": "Search bazaars…",
@@ -350,16 +348,12 @@
     "registrationOpen": "Registration open",
     "addressMissing": "Place unknown",
     "more": "More filters",
-    "allMine_one": "You know the bazaar here already – you are signed up above under “My bazaars”.",
-    "allMine_other": "You know all {{count}} bazaars here already – you are signed up above under “My bazaars”.",
     "span": {
       "upcoming": "from today, by date",
       "month": "in the next 4 weeks",
       "past": "already over, latest first"
     },
     "allUnknown": "– all of them, by date",
-    "hiddenMine_one": "plus {{count}} under “My bazaars”",
-    "hiddenMine_other": "plus {{count}} under “My bazaars”",
     "over": "Over"
   }
 }

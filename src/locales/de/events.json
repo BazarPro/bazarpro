@@ -1,9 +1,6 @@
 {
   "search": {
-    "title": "Basare",
     "mine": "Meine Basare",
-    "discover": "Neue Basare entdecken",
-    "noneNew": "Gerade gibt es keine weiteren Basare.",
     "productsAndLabels": "{{products}} · Etiketten",
     "none": "Keine Basare gefunden.",
     "left": "Abmeldung von {{event}} erfolgreich",
@@ -18,7 +15,7 @@
     "leaveConfirm": "Möchtest du dich wirklich von „{{event}}“ abmelden?",
     "leave": "Abmelden",
     "leaveLabel": "Vom Basar abmelden",
-    "sellerNumber": "Nr. {{number}}",
+    "sellerNumber": "Verkäufer-Nr. {{number}}",
     "newMessages_one": "{{count}} neue Nachricht vom Veranstalter",
     "newMessages_other": "{{count}} neue Nachrichten vom Veranstalter",
     "excluded": "Ausgeschlossen",
@@ -26,7 +23,8 @@
     "findNew": "Neuen Basar finden",
     "myItems": "Meine Artikel",
     "printLabels": "Etiketten drucken",
-    "myItemsCount": "Meine Artikel ({{count}})"
+    "myItemsCount": "Meine Artikel ({{count}})",
+    "toOverview": "In meiner Übersicht"
   },
   "filters": {
     "search": "Basare suchen…",
@@ -350,16 +348,12 @@
     "registrationOpen": "Anmeldung offen",
     "addressMissing": "Ort unbekannt",
     "more": "Mehr Filter",
-    "allMine_one": "Den Basar hier kennst du schon – du bist oben bei „Meine Basare“ angemeldet.",
-    "allMine_other": "Alle {{count}} Basare hier kennst du schon – du bist oben bei „Meine Basare“ angemeldet.",
     "span": {
       "upcoming": "ab heute, nach Datum",
       "month": "in den nächsten 4 Wochen",
       "past": "schon vorbei, die letzten zuerst"
     },
     "allUnknown": "– alle, nach Datum",
-    "hiddenMine_one": "dazu {{count}} unter „Meine Basare“",
-    "hiddenMine_other": "dazu {{count}} unter „Meine Basare“",
     "over": "Vorbei"
   }
 }

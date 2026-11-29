@@ -2,15 +2,11 @@
   "greeting": "Hello {{name}}!",
   "greetingAnonymous": "Welcome back!",
   "nextBazaar": {
-    "title": "Your next bazaar",
     "products_one": "{{count}} item registered",
     "products_other": "{{count}} items registered",
     "noProducts": "No items registered yet",
     "sellerNumber": "Seller number {{number}}",
     "paid": "Fee paid",
-    "openEvent": "View bazaar",
-    "more_one": "and {{count}} more bazaar",
-    "more_other": "and {{count}} more bazaars",
     "none": "You have not registered for a bazaar yet.",
     "noneSingle": "You have not registered for the current bazaar yet."
   },

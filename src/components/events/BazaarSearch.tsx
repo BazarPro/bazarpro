@@ -49,6 +49,50 @@ type Category = Doc<'categories'>;
 /** Conditions shown at once; the others behind "Mehr Filter" */
 const PRIMARY_CONDITIONS = 3;
 
+/**
+ * Title, place and filters on a light blue band: the top of the bazaar search, alike for
+ * visitors (/bazaars, across the page) and signed-in sellers (/browse-events, as a card).
+ */
+export function BazaarFinderHero<E extends Doc<'events'>>({
+  search,
+  categories,
+  inApp = false,
+}: {
+  search: BazaarSearchState<E>;
+  categories: readonly Category[] | undefined;
+  /** Inside the app frame: a rounded card instead of a band across the page */
+  inApp?: boolean;
+}) {
+  const { t } = useTranslation('events');
+  return (
+    <section
+      className={cn(
+        'relative isolate bg-gradient-to-b from-primary/10 to-transparent',
+        inApp ? 'overflow-hidden rounded-2xl border' : 'border-b'
+      )}
+    >
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
+      <div
+        className={cn(
+          inApp
+            ? 'px-4 pb-5 pt-5 sm:px-6 sm:pb-6 sm:pt-8'
+            : 'mx-auto max-w-5xl px-4 pb-5 pt-6 sm:pb-6 sm:pt-14'
+        )}
+      >
+        <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-4xl">
+          {t('finder.title')}
+        </h1>
+        {/* Phones: the field says it already, the results come sooner */}
+        <p className="mt-2 max-w-2xl text-pretty text-lg text-muted-foreground max-sm:hidden">
+          {t('finder.lead')}
+        </p>
+        <BazaarSearchBar search={search} className="mt-4 sm:mt-6" />
+        <BazaarFilters search={search} categories={categories} className="mt-4" />
+      </div>
+    </section>
+  );
+}
+
 /** Postal code or town, the radius and the own location: the top of the search. */
 export function BazaarSearchBar<E extends Doc<'events'>>({
   search,
@@ -333,22 +377,16 @@ function Chip({
 export function BazaarResultsHeading<E extends Doc<'events'>>({
   search,
   id,
-  as: Heading = 'h2',
-  hidden = 0,
 }: {
   search: BazaarSearchState<E>;
   id?: string;
-  /** Under a heading of its own, e.g. "Neue Basare entdecken" */
-  as?: 'h2' | 'h3';
-  /** Found, but shown elsewhere: the seller's own bazaars */
-  hidden?: number;
 }) {
   const { t } = useTranslation('events');
   if (!search.results) return null;
   const count = search.results.length;
   const place = search.origin?.label;
   return (
-    <Heading id={id} className="text-lg font-semibold" aria-live="polite">
+    <h2 id={id} className="text-lg font-semibold" aria-live="polite">
       {t('finder.results', { count })}{' '}
       <span className="font-normal text-muted-foreground">
         {place
@@ -358,9 +396,8 @@ export function BazaarResultsHeading<E extends Doc<'events'>>({
           : search.unknown
             ? t('finder.allUnknown')
             : t(`finder.span.${search.when}`)}
-        {hidden > 0 && ` · ${t('finder.hiddenMine', { count: hidden })}`}
       </span>
-    </Heading>
+    </h2>
   );
 }
 
@@ -369,14 +406,11 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
   search,
   onOrganize,
   noneText,
-  hidden = 0,
 }: {
   search: BazaarSearchState<E>;
   onOrganize?: () => void;
   /** Without place and filters: why there is nothing */
   noneText?: string;
-  /** Found, but shown elsewhere: the seller's own bazaars */
-  hidden?: number;
 }) {
   const { t } = useTranslation('events');
   const wider = RADII.find((km) => search.radius !== undefined && km > search.radius);
@@ -386,13 +420,11 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
       <p className="max-w-md text-muted-foreground">
         {search.unknown
           ? t('finder.unknownPlace', { query: search.query })
-          : hidden > 0
-            ? t('finder.allMine', { count: hidden })
-            : search.filtered
-              ? t('finder.noneFiltered')
-              : search.origin && search.radius
-                ? t('finder.noneAround', { km: search.radius })
-                : (noneText ?? t('finder.noneAtAll'))}
+          : search.filtered
+            ? t('finder.noneFiltered')
+            : search.origin && search.radius
+              ? t('finder.noneAround', { km: search.radius })
+              : (noneText ?? t('finder.noneAtAll'))}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {search.filtered && (

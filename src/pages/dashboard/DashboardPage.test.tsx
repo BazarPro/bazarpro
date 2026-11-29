@@ -20,6 +20,10 @@ const role = vi.hoisted(() => ({ current: 'participant' }));
 vi.mock('../../context/UserRoleContext', () => ({
   useUserRole: () => ({ role: role.current }),
 }));
+// Tested on its own (MyBazaars.test.tsx); here only that it is on the overview
+vi.mock('../../components/participation/MyBazaars', () => ({
+  MyBazaars: () => <section aria-label="Meine Basare" />,
+}));
 vi.mock('../administrator/AdminOverviewPage', () => ({
   AdminOverviewPage: () => <h1>Admin-Übersicht</h1>,
 }));
@@ -91,18 +95,17 @@ beforeEach(() => {
 });
 
 describe('DashboardPage', () => {
-  it('shows the next bazaar with its full title, items and seller status', () => {
+  it('shows the next bazaar on the roadmap and the own bazaars below it', () => {
     seller();
     renderAt(<DashboardPage />);
     expect(screen.getByRole('heading', { name: 'Hallo Erika!' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: kita.title })).toBeInTheDocument();
     expect(screen.getByText('3 Artikel angemeldet')).toBeInTheDocument();
     expect(screen.getByText('Verkäufernummer 17')).toBeInTheDocument();
-    // Past bazaars do not count
-    expect(screen.getByText('und 1 weiterer Basar')).toBeInTheDocument();
     expect(
       screen.getByText('2 verkauft · 12,50 € Auszahlung · Gebühr bezahlt')
     ).toBeInTheDocument();
+    // "Meine Basare" moved here from the search
+    expect(screen.getByRole('region', { name: 'Meine Basare' })).toBeInTheDocument();
   });
 
   it('leads to the items of that bazaar', () => {

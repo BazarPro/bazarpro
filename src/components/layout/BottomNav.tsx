@@ -37,6 +37,8 @@ export function BottomNav({
   const waitingInMenu = allItems
     .filter((item) => !item.tab)
     .reduce((sum, item) => sum + (item.badge ?? 0), 0);
+  // The step due now behind the menu: its yellow dot goes on the menu (#332)
+  const stepInMenu = allItems.find((item) => !item.tab && item.current);
 
   const renderTab = (item: NavItem) => {
     const Icon = item.icon;
@@ -53,6 +55,7 @@ export function BottomNav({
         <span className="relative">
           <Icon className="h-5 w-5" />
           {(item.badge ?? 0) > 0 && <Dot />}
+          {item.current && <Dot step />}
         </span>
         <span className="max-w-full truncate">{item.tabLabel ?? item.label}</span>
       </button>
@@ -72,12 +75,17 @@ export function BottomNav({
         type="button"
         onClick={() => setMobileSidebarOpen(true)}
         data-onboarding-id="header-mobile-menu"
-        aria-label={t('header.openMenu')}
+        aria-label={
+          stepInMenu
+            ? `${t('header.openMenu')} – ${t('menu.now')}: ${stepInMenu.label}`
+            : t('header.openMenu')
+        }
         className={TAB_CLASS}
       >
         <span className="relative">
           <Menu className="h-5 w-5" />
           {waitingInMenu > 0 && <Dot />}
+          {stepInMenu && <Dot step />}
         </span>
         {t('menu.title')}
       </button>
@@ -112,8 +120,19 @@ function ScanTab({ eventId }: { eventId: Id<'events'> }) {
   );
 }
 
-function Dot() {
+/**
+ * Red, top right: something waits. Yellow, top left and a bit larger: the step of the
+ * bazaar due now, as on the roadmap. Apart by place too, so both can show at once.
+ */
+function Dot({ step = false }: { step?: boolean }) {
+  const { t } = useTranslation();
   return (
-    <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" />
+    <span
+      className={cn(
+        'absolute rounded-full ring-2 ring-background',
+        step ? '-left-1.5 -top-1 size-2.5 bg-tag' : '-right-1 -top-0.5 size-2 bg-destructive'
+      )}
+      {...(step ? { role: 'img', 'aria-label': t('menu.now') } : {})}
+    />
   );
 }

@@ -73,7 +73,10 @@
     "allBazaars": "Alle Basare",
     "switchBazaar": "Basar wechseln",
     "newBazaar": "Neuen Basar anlegen",
-    "sales": "Verkäufe"
+    "sales": "Verkäufe",
+    "findBazaars": "Basare finden",
+    "find": "Finden",
+    "now": "Jetzt dran"
   },
   "footer": {
     "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",

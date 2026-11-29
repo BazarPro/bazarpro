@@ -56,10 +56,12 @@ export function Sidebar({
 
   const renderItem = (item: NavItem) => {
     const Icon = item.icon;
+    const active = isActivePage(item, currentPage, allItems);
     return (
       <Button
         key={item.page}
-        variant={isActivePage(item, currentPage, allItems) ? 'default' : 'ghost'}
+        variant={active ? 'default' : 'ghost'}
+        aria-current={active ? 'page' : undefined}
         // The page open: filled in the action colour, in both themes alike
         className="w-full justify-start shadow-none"
         onClick={() => {
@@ -70,6 +72,7 @@ export function Sidebar({
       >
         <Icon className="mr-2 h-4 w-4" />
         {item.label}
+        {item.current && <StepDot />}
         {(item.badge ?? 0) > 0 && (
           <PendingBadge count={item.badge ?? 0} kind={item.badgeLabel ?? 'notifications'} />
         )}
@@ -156,6 +159,23 @@ export function Sidebar({
 
 function roleBadgeFor(role: UserRole, current: UserRole, badges: Record<UserRole, number>) {
   return role === current ? 0 : badges[role];
+}
+
+/** The step of the bazaar due now: the yellow of the roadmap (#332). */
+export function StepDot({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      // The ring keeps it apart from the filled blue of the page open, in both themes
+      className={cn(
+        'ml-auto size-2.5 shrink-0 rounded-full bg-tag ring-2 ring-background',
+        className
+      )}
+      role="img"
+      aria-label={t('menu.now')}
+      title={t('menu.now')}
+    />
+  );
 }
 
 /** Small counter at the end of a menu entry, e.g. events waiting for approval. */

@@ -40,6 +40,7 @@ import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
 import { eventDraftTitle } from '../../lib/eventDraft';
+import { MyBazaars } from '../../components/participation/MyBazaars';
 
 /**
  * Start page for signed-in users (#158), one per role of the role switch: sellers see
@@ -122,14 +123,13 @@ function Greeting({ name }: { name?: string }) {
 
 function SellerOverview() {
   const { t } = useTranslation('dashboard');
-  const navigate = useNavigate();
   const { isSingle } = useInstanceConfig();
   const registered = useQuery(api.events.getMyRegisteredEvents, {});
   const products = useQuery(api.products.getMyProducts);
   const sales = useQuery(api.purchases.getMySales, {});
 
   const upcoming = upcomingFirst(registered);
-  const [next, ...more] = upcoming;
+  const [next] = upcoming;
 
   if (registered === undefined) {
     return (
@@ -220,27 +220,8 @@ function SellerOverview() {
           context={next?.title}
         />
       </div>
-      {next && (
-        <BazaarHero
-          event={next}
-          label={t('nextBazaar.title')}
-          actions={
-            <Button variant="outline" onClick={() => navigate(`/public-events/${next._id}`)}>
-              {t('nextBazaar.openEvent')}
-            </Button>
-          }
-          footer={
-            more.length > 0 && (
-              <Link
-                to="/browse-events"
-                className="text-muted-foreground hover:text-foreground underline"
-              >
-                {t('nextBazaar.more', { count: more.length })}
-              </Link>
-            )
-          }
-        />
-      )}
+      {/* Each bazaar with its news, items and labels; finding one is its own page */}
+      <MyBazaars />
     </>
   );
 }
