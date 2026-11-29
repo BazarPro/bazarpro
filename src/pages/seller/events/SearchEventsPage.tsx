@@ -7,7 +7,7 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { LabelPrintDialog } from '../../../components/products/LabelPrintDialog';
 import { CardGridSkeleton, Loading } from '../../../components/ui/loading';
-import { Check, Package, LogOut, Search, Megaphone, Clock, Ban, Printer } from 'lucide-react';
+import { Check, LogOut, Search, Megaphone, Clock, Ban, Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Doc, Exclusion, Id } from '../../../lib/api/types';
 import { useState } from 'react';
@@ -41,8 +41,10 @@ function OwnBazaarCard({
   unreadMessages = 0,
   onPrintLabels,
   onboardingId,
+  categories,
 }: {
   event: Doc<'events'>;
+  categories?: readonly Doc<'categories'>[];
   /** The organizer took the seller out: no leaving, the notice is on the bazaar page */
   exclusion?: Exclusion;
   /** New messages of the organizer; they are shown on the bazaar page */
@@ -83,6 +85,7 @@ function OwnBazaarCard({
     <div data-onboarding-id={onboardingId} className="h-full">
       <BazaarResultCard
         found={{ event }}
+        categories={categories}
         from="/browse-events"
         badge={
           exclusion ? (
@@ -97,46 +100,45 @@ function OwnBazaarCard({
           )
         }
         status={
-          <ul className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
-            {exclusion && (
-              <li className={cn(line, 'text-destructive')}>
-                <Ban className="mt-0.5 size-4 shrink-0" />
-                {t('search.excludedSince', { date: formatDateDE(exclusion.excludedAt) })}
-              </li>
-            )}
-            {unreadMessages > 0 && (
-              <li className={line}>
-                <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
-                <Link
-                  to={page}
-                  state={{ from: '/browse-events' }}
-                  className={cn(link, 'text-primary')}
-                >
-                  {t('search.newMessages', { count: unreadMessages })}
-                </Link>
-              </li>
-            )}
-            <li className={line}>
-              <Package className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <Link to="/my-products" state={products} className={cn(link, 'text-primary')}>
-                {productCount === undefined ? '…' : t('search.products', { count: productCount })}
-              </Link>
-            </li>
-            {schedule.map((row) => (
-              <li key={row.label} className={cn(line, 'text-muted-foreground')}>
-                <Clock className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  <span className="font-medium text-foreground">{row.label}:</span> {row.value}
-                </span>
-              </li>
-            ))}
-          </ul>
+          // Only what is news; the items are counted on the button
+          (exclusion || unreadMessages > 0 || schedule.length > 0) && (
+            <ul className="space-y-1.5 text-sm">
+              {exclusion && (
+                <li className={cn(line, 'text-destructive')}>
+                  <Ban className="mt-0.5 size-4 shrink-0" />
+                  {t('search.excludedSince', { date: formatDateDE(exclusion.excludedAt) })}
+                </li>
+              )}
+              {unreadMessages > 0 && (
+                <li className={line}>
+                  <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <Link
+                    to={page}
+                    state={{ from: '/browse-events' }}
+                    className={cn(link, 'text-primary')}
+                  >
+                    {t('search.newMessages', { count: unreadMessages })}
+                  </Link>
+                </li>
+              )}
+              {schedule.map((row) => (
+                <li key={row.label} className={cn(line, 'text-muted-foreground')}>
+                  <Clock className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <span className="font-medium text-foreground">{row.label}:</span> {row.value}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )
         }
         actions={
           <>
             <Button asChild className="flex-1">
               <Link to="/my-products" state={products}>
-                {t('search.myItems')}
+                {productCount
+                  ? t('search.myItemsCount', { count: productCount })
+                  : t('search.myItems')}
               </Link>
             </Button>
             {!over && !exclusion && (
@@ -245,6 +247,7 @@ export function SearchEventsPage() {
       unreadMessages={unreadMessages[event._id]?.count}
       onPrintLabels={(bazaar) => setLabelsFor(bazaar._id)}
       onboardingId={onboardingId}
+      categories={categories}
     />
   );
 
@@ -257,9 +260,10 @@ export function SearchEventsPage() {
           actions={
             myEvents.length > 0 && (
               // With own bazaars on top, finding a new one is one tap away
+              // Phones only: on wider screens the search shows below the flat own cards
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2 sm:hidden"
                 onClick={() => {
                   const heading = document.getElementById('new-events-heading');
                   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -286,10 +290,24 @@ export function SearchEventsPage() {
               {myEvents.length > 0 && (
                 <section aria-labelledby="my-events-heading" className="space-y-4">
                   <h2 id="my-events-heading" className="text-lg font-semibold">
-                    {t('search.mine')}
+                    {t('search.mine')}{' '}
+                    <span aria-hidden="true" className="font-normal text-muted-foreground">
+                      ({myEvents.length})
+                    </span>
                   </h2>
-                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {myEvents.map((event) => renderCard(event))}
+                  {/* Phones: a row to swipe, so the search is close below */}
+                  <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3">
+                    {myEvents.map((event) => (
+                      <div
+                        key={event._id}
+                        className={cn(
+                          'shrink-0 snap-start sm:w-auto',
+                          myEvents.length > 1 ? 'w-[85%]' : 'w-full'
+                        )}
+                      >
+                        {renderCard(event)}
+                      </div>
+                    ))}
                   </div>
                 </section>
               )}
@@ -304,7 +322,11 @@ export function SearchEventsPage() {
                 </h2>
                 <BazaarSearchBar search={search} />
                 <BazaarFilters search={search} categories={categories} />
-                <BazaarResultsHeading search={{ ...search, results: found }} />
+                <BazaarResultsHeading
+                  search={{ ...search, results: found }}
+                  as={myEvents.length > 0 ? 'h3' : 'h2'}
+                  hidden={(search.results?.length ?? 0) - (found?.length ?? 0)}
+                />
                 {found && found.length > 0 ? (
                   <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     {found.map((result, index) => {
@@ -316,6 +338,7 @@ export function SearchEventsPage() {
                         >
                           <BazaarResultCard
                             found={result}
+                            categories={categories}
                             from={`/browse-events${window.location.search}`}
                             actions={
                               !isEventOver(result.event, now) && (

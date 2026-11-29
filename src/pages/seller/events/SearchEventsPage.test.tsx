@@ -159,7 +159,7 @@ describe('find bazaars', () => {
     renderPage();
     const mine = screen.getByRole('region', { name: 'Meine Basare' });
     expect(within(mine).getByText(/Nr\. 12/)).toBeTruthy();
-    expect(within(mine).getByRole('link', { name: '4 Artikel' })).toBeTruthy();
+    expect(within(mine).getByRole('link', { name: 'Meine Artikel (4)' })).toBeTruthy();
     expect(within(mine).getByText('Abgabe:')).toBeTruthy();
   });
 
@@ -205,13 +205,15 @@ describe('find bazaars', () => {
     expect(screen.getByText(/Alle 2 Basare hier kennst du schon/)).toBeTruthy();
   });
 
-  it('loads past bazaars on request and greys them out', () => {
+  it('loads past bazaars on request and marks them as over', () => {
     mockQueries([]);
     renderPage();
     expect(screen.queryByText('Frühjahrsbasar')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Vergangene' }));
-    const card = screen.getByText('Frühjahrsbasar').closest('.opacity-75');
-    expect(card).not.toBeNull();
+    const card = screen.getByText('Frühjahrsbasar').closest('article')!;
+    expect(within(card).getByText('Vorbei')).toBeTruthy();
+    // Readable: the card itself is not faded
+    expect(card.className).not.toContain('opacity');
   });
 
   it('opens the registration and then the confirmation', () => {
@@ -259,7 +261,7 @@ describe('find bazaars', () => {
   it('leads to the items of an own bazaar', () => {
     mockQueries([MINE]);
     renderPage();
-    fireEvent.click(screen.getByRole('link', { name: '4 Artikel' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Meine Artikel (4)' }));
     expect(screen.getByTestId('location').textContent).toBe('/my-products');
   });
 

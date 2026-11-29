@@ -25,7 +25,8 @@
     "excludedSince": "Excluded since {{date}}",
     "findNew": "Find a new bazaar",
     "myItems": "My items",
-    "printLabels": "Print labels"
+    "printLabels": "Print labels",
+    "myItemsCount": "My items ({{count}})"
   },
   "filters": {
     "search": "Search bazaars…",
@@ -337,7 +338,6 @@
     "results_other": "{{count}} bazaars",
     "around": "within {{km}} km of {{place}}",
     "aroundAny": "by distance from {{place}}",
-    "sortedByDate": "by date",
     "away": "approx. {{km}} km",
     "nearby": "under 5 km",
     "noneAround": "No matching bazaar within {{km}} km right now.",
@@ -352,6 +352,14 @@
     "more": "More filters",
     "allMine_one": "You know the bazaar here already – you are signed up above under “My bazaars”.",
     "allMine_other": "You know all {{count}} bazaars here already – you are signed up above under “My bazaars”.",
-    "placeHint": "Enter a postcode or town to see only bazaars near you."
+    "span": {
+      "upcoming": "from today, by date",
+      "month": "in the next 4 weeks",
+      "past": "already over, latest first"
+    },
+    "allUnknown": "– all of them, by date",
+    "hiddenMine_one": "plus {{count}} under “My bazaars”",
+    "hiddenMine_other": "plus {{count}} under “My bazaars”",
+    "over": "Over"
   }
 }

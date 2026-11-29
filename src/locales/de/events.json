@@ -25,7 +25,8 @@
     "excludedSince": "Ausgeschlossen seit {{date}}",
     "findNew": "Neuen Basar finden",
     "myItems": "Meine Artikel",
-    "printLabels": "Etiketten drucken"
+    "printLabels": "Etiketten drucken",
+    "myItemsCount": "Meine Artikel ({{count}})"
   },
   "filters": {
     "search": "Basare suchen…",
@@ -337,7 +338,6 @@
     "results_other": "{{count}} Basare",
     "around": "im Umkreis von {{km}} km um {{place}}",
     "aroundAny": "nach Entfernung von {{place}}",
-    "sortedByDate": "nach Datum",
     "away": "ca. {{km}} km",
     "nearby": "unter 5 km",
     "noneAround": "Im Umkreis von {{km}} km gibt es gerade keinen Basar, der passt.",
@@ -352,6 +352,14 @@
     "more": "Mehr Filter",
     "allMine_one": "Den Basar hier kennst du schon – du bist oben bei „Meine Basare“ angemeldet.",
     "allMine_other": "Alle {{count}} Basare hier kennst du schon – du bist oben bei „Meine Basare“ angemeldet.",
-    "placeHint": "Gib PLZ oder Ort ein, dann siehst du nur Basare in deiner Nähe."
+    "span": {
+      "upcoming": "ab heute, nach Datum",
+      "month": "in den nächsten 4 Wochen",
+      "past": "schon vorbei, die letzten zuerst"
+    },
+    "allUnknown": "– alle, nach Datum",
+    "hiddenMine_one": "dazu {{count}} unter „Meine Basare“",
+    "hiddenMine_other": "dazu {{count}} unter „Meine Basare“",
+    "over": "Vorbei"
   }
 }

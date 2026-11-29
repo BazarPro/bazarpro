@@ -31,15 +31,16 @@ export function BazaarSearchPage() {
       <Seo title={t('finder.title')} description={t('finder.lead')} canonical="/bazaars" />
       <section className="relative isolate border-b bg-gradient-to-b from-primary/10 to-transparent">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
-        <div className="mx-auto max-w-5xl px-4 pb-6 pt-10 sm:pt-14">
-          <h1 className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+        <div className="mx-auto max-w-5xl px-4 pb-5 pt-6 sm:pb-6 sm:pt-14">
+          <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-4xl">
             {t('finder.title')}
           </h1>
-          <p className="mt-2 max-w-2xl text-pretty text-lg text-muted-foreground">
+          {/* Phones: the field says it already, the results come sooner */}
+          <p className="mt-2 max-w-2xl text-pretty text-lg text-muted-foreground max-sm:hidden">
             {t('finder.lead')}
           </p>
-          <BazaarSearchBar search={search} className="mt-6" />
-          <BazaarFilters search={search} categories={categories} />
+          <BazaarSearchBar search={search} className="mt-4 sm:mt-6" />
+          <BazaarFilters search={search} categories={categories} className="mt-4" />
         </div>
       </section>
 
@@ -57,6 +58,7 @@ export function BazaarSearchPage() {
                   <BazaarResultCard
                     key={found.event._id}
                     found={found}
+                    categories={categories}
                     from={`/bazaars${window.location.search}`}
                   />
                 ))}

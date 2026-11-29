@@ -23,12 +23,13 @@ import {
   type Found,
 } from '../../lib/bazaarSearch';
 import type { BazaarSearchState } from '../../hooks/useBazaarSearch';
-import { categoryName } from '../../i18n/categories';
+import { categoryName, eventCategoryNames } from '../../i18n/categories';
 import { groupCategories } from '../../shared/categoryTree';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { eventFees } from '../../shared/feeGroups';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
-import { isEventOver } from '../../shared/eventPhase';
+import { eventPhase } from '../../shared/eventPhase';
+import { whenLabel } from '../../lib/eventWhen';
 import { describeRegistration } from '../participation/registrationText';
 import { cn, formatDateRangeDE, formatPrice } from '../../lib/utils';
 import { formatPercent } from '../../lib/sellerFees';
@@ -90,6 +91,12 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
     );
   };
 
+  const message = failed
+    ? t('finder.locationFailed')
+    : search.unknown
+      ? t('finder.unknownPlace', { query: search.query })
+      : null;
+
   return (
     <div className={className}>
       <form
@@ -138,13 +145,15 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
           </Button>
         </div>
       </form>
-      <p aria-live="polite" className="mt-2 min-h-5 px-2 text-sm text-destructive">
-        {failed
-          ? t('finder.locationFailed')
-          : search.unknown
-            ? t('finder.unknownPlace', { query: search.query })
-            : null}
-      </p>
+      {/* A note in the warning colour, and no gap while there is none */}
+      <div aria-live="polite">
+        {message && (
+          <p className="mt-2 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+            <MapPin className="mt-0.5 size-4 shrink-0" />
+            {message}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -187,9 +196,11 @@ function RadiusSelect({
 export function BazaarFilters<E extends Doc<'events'>>({
   search,
   categories,
+  className,
 }: {
   search: BazaarSearchState<E>;
   categories: readonly Category[] | undefined;
+  className?: string;
 }) {
   const { t } = useTranslation('events');
   const [showAll, setShowAll] = useState(false);
@@ -198,7 +209,7 @@ export function BazaarFilters<E extends Doc<'events'>>({
     [categories]
   );
   return (
-    <div className="space-y-3">
+    <div className={cn('space-y-3', className)}>
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="radiogroup"
@@ -216,7 +227,7 @@ export function BazaarFilters<E extends Doc<'events'>>({
               className={cn(
                 'flex-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[400px]:flex-none min-[400px]:px-3',
                 search.when === value
-                  ? 'bg-card text-foreground shadow-sm'
+                  ? 'bg-card text-foreground shadow-sm ring-1 ring-border dark:bg-primary/25 dark:ring-primary/50'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -224,6 +235,19 @@ export function BazaarFilters<E extends Doc<'events'>>({
             </button>
           ))}
         </div>
+        {search.filtered && (
+          <button
+            type="button"
+            onClick={search.reset}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-medium text-primary hover:underline"
+          >
+            <X className="size-3.5" />
+            {t('finder.reset')}
+          </button>
+        )}
+      </div>
+      {/* Phones: one row to swipe instead of three that push the results down */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {mainCategories.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -249,46 +273,36 @@ export function BazaarFilters<E extends Doc<'events'>>({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {search.filtered && (
-          <button
-            type="button"
-            onClick={search.reset}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-medium text-primary hover:underline"
-          >
-            <X className="size-3.5" />
-            {t('finder.reset')}
-          </button>
-        )}
-      </div>
-      <div role="group" aria-label={t('finder.conditionsLabel')} className="flex flex-wrap gap-2">
-        {CONDITIONS.filter(
-          (condition, index) =>
-            index < PRIMARY_CONDITIONS || showAll || search.conditions.includes(condition)
-        ).map((condition) => {
-          const active = search.conditions.includes(condition);
-          return (
-            <Chip
-              key={condition}
-              active={active}
-              aria-pressed={active}
-              title={t(`finder.conditionHints.${condition}`, { percent: LOW_COMMISSION })}
-              onClick={() => search.toggleCondition(condition)}
+        <div role="group" aria-label={t('finder.conditionsLabel')} className="contents">
+          {CONDITIONS.filter(
+            (condition, index) =>
+              index < PRIMARY_CONDITIONS || showAll || search.conditions.includes(condition)
+          ).map((condition) => {
+            const active = search.conditions.includes(condition);
+            return (
+              <Chip
+                key={condition}
+                active={active}
+                aria-pressed={active}
+                title={t(`finder.conditionHints.${condition}`, { percent: LOW_COMMISSION })}
+                onClick={() => search.toggleCondition(condition)}
+              >
+                {active && <Check className="size-3.5" />}
+                {t(`finder.conditions.${condition}`, { percent: LOW_COMMISSION })}
+              </Chip>
+            );
+          })}
+          {!showAll && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-sm font-medium text-primary hover:underline"
             >
-              {active && <Check className="size-3.5" />}
-              {t(`finder.conditions.${condition}`, { percent: LOW_COMMISSION })}
-            </Chip>
-          );
-        })}
-        {!showAll && (
-          <button
-            type="button"
-            onClick={() => setShowAll(true)}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium text-primary hover:underline"
-          >
-            <Plus className="size-3.5" />
-            {t('finder.more')}
-          </button>
-        )}
+              <Plus className="size-3.5" />
+              {t('finder.more')}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -319,30 +333,34 @@ function Chip({
 export function BazaarResultsHeading<E extends Doc<'events'>>({
   search,
   id,
+  as: Heading = 'h2',
+  hidden = 0,
 }: {
   search: BazaarSearchState<E>;
   id?: string;
+  /** Under a heading of its own, e.g. "Neue Basare entdecken" */
+  as?: 'h2' | 'h3';
+  /** Found, but shown elsewhere: the seller's own bazaars */
+  hidden?: number;
 }) {
   const { t } = useTranslation('events');
   if (!search.results) return null;
   const count = search.results.length;
   const place = search.origin?.label;
   return (
-    <div className="space-y-1">
-      <h2 id={id} className="text-lg font-semibold" aria-live="polite">
-        {t('finder.results', { count })}{' '}
-        <span className="font-normal text-muted-foreground">
-          {place
-            ? search.radius
-              ? t('finder.around', { km: search.radius, place })
-              : t('finder.aroundAny', { place })
-            : t('finder.sortedByDate')}
-        </span>
-      </h2>
-      {!place && !search.unknown && (
-        <p className="text-sm text-muted-foreground">{t('finder.placeHint')}</p>
-      )}
-    </div>
+    <Heading id={id} className="text-lg font-semibold" aria-live="polite">
+      {t('finder.results', { count })}{' '}
+      <span className="font-normal text-muted-foreground">
+        {place
+          ? search.radius
+            ? t('finder.around', { km: search.radius, place })
+            : t('finder.aroundAny', { place })
+          : search.unknown
+            ? t('finder.allUnknown')
+            : t(`finder.span.${search.when}`)}
+        {hidden > 0 && ` · ${t('finder.hiddenMine', { count: hidden })}`}
+      </span>
+    </Heading>
   );
 }
 
@@ -404,8 +422,8 @@ function DateBadge({ start }: { start: number }) {
   const date = new Date(start);
   const locale = dateLocale();
   return (
-    <span className="absolute left-3 top-3 flex w-14 flex-col items-center rounded-xl bg-white py-1 text-zinc-900 shadow-md">
-      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-blue-700">
+    <span className="absolute left-3 top-3 flex w-14 flex-col items-center rounded-xl bg-card/95 py-1 text-foreground shadow-md ring-1 ring-black/5 backdrop-blur-sm dark:ring-white/10">
+      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-primary">
         {date.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')}
       </span>
       <span className="font-display text-xl font-extrabold leading-none">{date.getDate()}</span>
@@ -423,11 +441,14 @@ function DateBadge({ start }: { start: number }) {
 export function BazaarResultCard({
   found: { event, distance },
   from,
+  categories,
   badge,
   status,
   actions,
 }: {
   found: Found<Doc<'events'>>;
+  /** To name what the bazaar is for: "Kinderkleidung · Spielzeug" */
+  categories?: readonly Category[];
   /** Where the way back from the bazaar leads */
   from: string;
   /** On the picture, e.g. "Angemeldet" */
@@ -438,7 +459,19 @@ export function BazaarResultCard({
 }) {
   const { t } = useTranslation('events');
   const [now] = useState(() => Date.now());
-  const over = isEventOver(event, now);
+  const phase = eventPhase(event, now);
+  const over = phase === 'ended';
+  // Running, today or tomorrow: worth the yellow of "now"
+  const soon = whenLabel(event, now, phase === 'running', { withinDays: 1, short: true });
+  const kinds = eventCategoryNames(event.categories, categories) ?? [];
+  const KINDS = 3;
+  const kindLine = [
+    ...kinds.slice(0, KINDS),
+    ...(kinds.length > KINDS ? [`+${kinds.length - KINDS}`] : []),
+  ].join(' · ');
+  const date = formatDateRangeDE(event.startDate, event.endDate);
+  // The time of a one-day bazaar stays in one piece: no "Uhr" alone on a line
+  const comma = date.lastIndexOf(', ');
   const registration = describeRegistration(event, now);
   const features = resolveEventFeatures(event);
   const { commission, intakeFee } = eventFees(event);
@@ -453,15 +486,15 @@ export function BazaarResultCard({
     <article
       className={cn(
         'group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:border-primary/40 hover:shadow-md',
-        'has-[[data-card-link]:focus-visible]:ring-[3px] has-[[data-card-link]:focus-visible]:ring-ring',
-        over && 'opacity-75'
+        'has-[[data-card-link]:focus-visible]:ring-[3px] has-[[data-card-link]:focus-visible]:ring-ring'
       )}
     >
-      {/* Own bazaars on phones: a flat picture, so the search below comes sooner */}
+      {/* Own bazaars: a flat picture, so the search below comes sooner; on phones all
+          pictures are flatter, so more than one bazaar fits on the screen */}
       <div
         className={cn(
-          'relative aspect-[2/1] overflow-hidden bg-muted',
-          status && 'max-sm:aspect-[7/2]'
+          'relative overflow-hidden bg-muted',
+          status ? 'aspect-[7/2]' : 'aspect-[5/2] sm:aspect-[2/1]'
         )}
       >
         <ImageWithFallback
@@ -469,7 +502,7 @@ export function BazaarResultCard({
           alt=""
           className={cn(
             'size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
-            over && 'grayscale-[0.5]'
+            over && 'grayscale'
           )}
         />
         <DateBadge start={event.startDate} />
@@ -477,6 +510,26 @@ export function BazaarResultCard({
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="space-y-1">
+          {(soon || over || kindLine) && (
+            <div className="flex min-w-0 items-center gap-2">
+              {soon ? (
+                <span className="shrink-0 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-foreground">
+                  {soon}
+                </span>
+              ) : (
+                over && (
+                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {t('finder.over')}
+                  </span>
+                )
+              )}
+              {kindLine && (
+                <span className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {kindLine}
+                </span>
+              )}
+            </div>
+          )}
           <h3 className="line-clamp-2 text-lg font-bold leading-snug" title={event.title}>
             <Link
               to={`/public-events/${event._id}`}
@@ -487,9 +540,18 @@ export function BazaarResultCard({
               {event.title}
             </Link>
           </h3>
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <CalendarDays className="size-4 shrink-0" />
-            {formatDateRangeDE(event.startDate, event.endDate)}
+          <p className="flex items-start gap-1.5 text-sm font-medium">
+            <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span>
+              {comma > 0 ? (
+                <>
+                  {date.slice(0, comma + 1)}{' '}
+                  <span className="whitespace-nowrap">{date.slice(comma + 2)}</span>
+                </>
+              ) : (
+                date
+              )}
+            </span>
           </p>
           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
             <MapPin className="mt-0.5 size-4 shrink-0" />
@@ -513,7 +575,8 @@ export function BazaarResultCard({
           <div>{status}</div>
         ) : (
           <div className="mt-auto flex flex-wrap gap-1.5">
-            {!over && (
+            {/* With a button to join, the button tells whether one can */}
+            {!over && !actions && (
               <span
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold',

@@ -123,11 +123,18 @@ export function BazaarRoadmap({
             <>
               <span
                 className={cn(
-                  'relative z-10 mx-auto flex size-8 items-center justify-center rounded-full border-2 bg-card font-display text-sm font-extrabold',
-                  step.done && 'border-primary bg-primary text-primary-foreground',
-                  step.current && 'border-tag bg-tag text-tag-foreground ring-4 ring-tag/30',
-                  behind && 'border-dashed border-tag text-foreground',
-                  !step.done && !step.current && !behind && 'border-input text-muted-foreground'
+                  'relative z-10 mx-auto flex size-8 items-center justify-center rounded-full border-2 bg-card font-display text-sm font-extrabold transition-shadow',
+                  // Hovering a stop that leads somewhere: the same halo around every circle
+                  step.to && 'group-hover:ring-4',
+                  step.done &&
+                    'border-primary bg-primary text-primary-foreground group-hover:ring-primary/20',
+                  step.current &&
+                    'border-tag bg-tag text-tag-foreground ring-4 ring-tag/30 group-hover:ring-tag/60',
+                  behind && 'border-dashed border-tag text-foreground group-hover:ring-tag/30',
+                  !step.done &&
+                    !step.current &&
+                    !behind &&
+                    'border-input text-muted-foreground group-hover:ring-muted'
                 )}
               >
                 {step.done ? (
@@ -141,7 +148,8 @@ export function BazaarRoadmap({
               <span className="mt-3 block px-1 text-center sr-only sm:not-sr-only">
                 <span
                   className={cn(
-                    'mx-auto block max-w-[10rem] text-[13px] leading-snug',
+                    'mx-auto block max-w-[10rem] text-[13px] leading-snug decoration-2 underline-offset-4',
+                    step.to && 'group-hover:underline',
                     step.current
                       ? // Readable above the line that runs down behind it
                         'relative z-10 w-fit bg-card px-1.5 font-bold'
@@ -168,7 +176,7 @@ export function BazaarRoadmap({
                 <Link
                   to={step.to}
                   state={step.state}
-                  className="block rounded-lg py-1 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring"
+                  className="group block rounded-lg py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
                   {content}
                 </Link>
