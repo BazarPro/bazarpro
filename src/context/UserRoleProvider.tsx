@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserRoleContext, type UserRole } from './UserRoleContext';
-import { splitLocalePrefix } from '../shared/localizedRoutes';
+import { localizedPath, splitLocalePrefix } from '../shared/localizedRoutes';
+import { DEFAULT_LOCALE } from '../shared/constants';
 
 const LAST_PATH_KEY: Record<UserRole, string> = {
   organizer: 'lastPath.organizer',
@@ -118,7 +119,14 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
     } catch {
       lastPath = null;
     }
-    const target = lastPath && isMenuPage(newRole, lastPath.split('?')[0]) ? lastPath : '/';
+    const saved = lastPath && isMenuPage(newRole, lastPath.split('?')[0]) ? lastPath : '/';
+    // Paths are saved without the language prefix: keep the language of the current page
+    // (`/en` stays `/en`), and compare the full addresses
+    const query = saved.indexOf('?');
+    const savedPath = query < 0 ? saved : saved.slice(0, query);
+    const savedSearch = query < 0 ? '' : saved.slice(query);
+    const { locale } = splitLocalePrefix(location.pathname);
+    const target = `${localizedPath(savedPath, locale ?? DEFAULT_LOCALE)}${savedSearch}`;
     if (target !== `${location.pathname}${location.search}`) navigate(target);
   };
 

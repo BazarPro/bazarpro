@@ -31,7 +31,9 @@ export interface MyProductsFilterState {
 }
 
 /** Unsold, never printed (or changed since), and not yet taken in at a bazaar. */
-export function labelMissing(p: ProductForFilter): boolean {
+export function labelMissing(
+  p: Pick<ProductForFilter, 'sold' | 'labelPrintedAt' | 'eventStatus'>
+): boolean {
   return (
     !p.sold &&
     p.labelPrintedAt === undefined &&

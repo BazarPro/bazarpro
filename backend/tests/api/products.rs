@@ -1781,6 +1781,30 @@ async fn labels_are_missing_until_printed_and_again_after_a_change(db: PgPool) {
         .await
         .unwrap();
     assert!(label_printed(&app, &erika).await);
+    // Category fields other than the size are not printed either
+    sqlx::query(
+        "UPDATE products SET attributes = coalesce(attributes, '{}') || '{\"brand\": \"Puky\"}'
+         WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&db)
+    .await
+    .unwrap();
+    assert!(label_printed(&app, &erika).await);
+    // The size is
+    sqlx::query(
+        "UPDATE products SET attributes = attributes || '{\"size\": \"128\"}' WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&db)
+    .await
+    .unwrap();
+    assert!(!label_printed(&app, &erika).await);
+    sqlx::query("UPDATE products SET label_printed_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(&db)
+        .await
+        .unwrap();
     // A new price makes the printed label out of date
     sqlx::query("UPDATE products SET price = 41 WHERE id = $1")
         .bind(id)

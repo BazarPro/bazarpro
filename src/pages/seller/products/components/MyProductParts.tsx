@@ -28,6 +28,7 @@ import { STATUS_OPTIONS } from '../../../../constants/records';
 import type { EventProductStatus } from '../../../../shared/constants';
 import type { InvoiceCopy } from '../../../../lib/saleBreakdown';
 import type { MyProductCardProduct } from './MyProductCard';
+import { labelMissing } from '../../../../hooks/useMyProductsFilters';
 
 /** What a card or row of "My items" can do; missing callbacks hide their entry. */
 export interface MyProductHandlers {
@@ -85,13 +86,11 @@ export function MyProductFacts({
         </span>
       )}
       {/* Before the intake the label still has to be printed and attached */}
-      {!product.sold &&
-        product.labelPrintedAt === undefined &&
-        (knownStatus === null || knownStatus === 'announced') && (
-          <span className="whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px font-semibold text-warning-soft-foreground">
-            {t('card.labelMissing')}
-          </span>
-        )}
+      {labelMissing({ ...product, eventStatus: status }) && (
+        <span className="whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px font-semibold text-warning-soft-foreground">
+          {t('card.labelMissing')}
+        </span>
+      )}
       {unassigned && (
         <span className="whitespace-nowrap rounded-full border border-dashed px-1.5 py-px">
           {t('card.noBazaar')}

@@ -32,11 +32,10 @@ export function useBazaarSearch<E extends Doc<'events'>>(
 
   const query = params.get('q') ?? '';
   // The own location, rounded to about a km: `?at=48.40,9.99`
-  const at = (params.get('at') ?? '').split(',').map(Number);
-  const here: Origin | undefined =
-    at.length === 2 && at.every(Number.isFinite)
-      ? { position: [at[0], at[1]], label: t('finder.here') }
-      : undefined;
+  const at = params.get('at')?.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  const here: Origin | undefined = at
+    ? { position: [Number(at[1]), Number(at[2])], label: t('finder.here') }
+    : undefined;
   const km = params.get('km');
   const radius = km === 'any' ? undefined : Number(km) || DEFAULT_RADIUS;
   const when = (WHEN as readonly string[]).includes(params.get('when') ?? '')
@@ -71,7 +70,7 @@ export function useBazaarSearch<E extends Doc<'events'>>(
       { replace: true }
     );
 
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const results = useMemo(
     () =>
       !events
@@ -127,3 +126,20 @@ export function useBazaarSearch<E extends Doc<'events'>>(
 }
 
 export type BazaarSearchState<E extends Doc<'events'>> = ReturnType<typeof useBazaarSearch<E>>;
+
+/** The time, refreshed every minute and when the page is shown again: a tablet left open
+ * at the bazaar must not list ended bazaars as upcoming. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 60_000);
+    const onVisible = () => document.visibilityState === 'visible' && tick();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  return now;
+}

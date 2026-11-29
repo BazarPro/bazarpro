@@ -234,9 +234,11 @@ export function areOffersOpen(
   return listing.status === 'available' && listing.startDate <= now && now <= listing.endDate;
 }
 
-/** Whether labels of this event show the price: a discount would make a printed price wrong. */
+/**
+ * Whether labels of this event show the price. With discounts it is the starting price:
+ * buyers see it without scanning, the cash desk takes the discount off (#327).
+ */
 export function showsPriceOnLabel(event: { features?: StoredEventFeatures }): boolean {
-  // With discounts the starting price: the cash desk takes the discount off (#327)
   return resolveEventFeatures(event).priceOnLabel;
 }
 

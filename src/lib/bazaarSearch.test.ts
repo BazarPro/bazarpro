@@ -53,6 +53,7 @@ describe('bazaar search', () => {
     expect(locate(PLACES, 'München')).toBeDefined();
     expect(locate(PLACES, '6900')?.country).toBe('AT');
     expect(locate(PLACES, 'Atlantis')).toBeUndefined();
+    expect(locate(PLACES, '890731')).toBeUndefined();
     expect(suggestPlaces(PLACES, 'Neu-U')).toContain('Neu-Ulm');
   });
 

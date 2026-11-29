@@ -53,6 +53,12 @@ describe('switching the role', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('organizer /events/view/e1/checkout');
   });
 
+  it('keeps the language of the overview', () => {
+    renderAt('/en');
+    act(() => switchTo('organizer'));
+    expect(screen.getByTestId('probe')).toHaveTextContent('organizer /en');
+  });
+
   it('leads to the overview of a role not used before', () => {
     renderAt('/my-products');
     act(() => switchTo('administrator'));

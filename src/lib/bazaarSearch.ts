@@ -64,6 +64,8 @@ export function locate(places: Places, query: string): Origin | undefined {
   if (!text) return undefined;
   if (/^\d/.test(text)) {
     const digits = postalCodeDigits(text);
+    // No postal code has more than five digits: a typo, not an Austrian code
+    if (digits.length > 5) return undefined;
     for (const country of COUNTRY_ORDER) {
       if ((digits.length === 5) !== (country === 'DE') && digits.length >= 4) continue;
       const position = codePosition(places, digits, country);
