@@ -291,7 +291,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                   size="lg"
                   variant="outline"
                   className="border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
-                  onClick={handleJoinAsVendor}
+                  // Only the filter on this bazaar; editing its items is a step of its own there
+                  onClick={() => onNavigate('my-products', { filterEvent: event._id })}
                 >
                   {t('page.myProducts')}
                   <ArrowRight className="ml-2 h-4 w-4" />
