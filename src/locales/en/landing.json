@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Everything a bazaar needs",
-    "subtitle": "From registration to the cash count – for everyone involved.",
+    "subtitle": "Less paperwork, no recounting – and the checkout keeps running even when the Wi-Fi drops.",
     "tablist": "Features by role",
     "docs": "Step-by-step guides for organizers and sellers are in the <docs>documentation</docs>.",
     "groups": {
@@ -128,7 +128,56 @@
         "short": "Visitors"
       }
     },
-    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>."
+    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "moreTitle": "And also",
+    "highlights": {
+      "offline": {
+        "title": "Checkout without internet",
+        "text": "If the Wi-Fi in the gym drops, the app simply keeps selling. As soon as the network is back, every sale is booked.",
+        "demo": {
+          "online": "Online",
+          "offline": "Offline",
+          "sale": "Sale {{number}}",
+          "ready": "Checkout ready",
+          "stored_one": "{{count}} sale safe on the phone",
+          "stored_other": "{{count}} sales safe on the phone",
+          "syncing": "Network is back – booking …",
+          "synced": "Everything booked",
+          "keepsSelling": "Wi-Fi gone – the checkout keeps going"
+        }
+      },
+      "wizard": {
+        "title": "Set up in minutes",
+        "text": "Pick a template and the right settings are in place – every step explains them.",
+        "demo": {
+          "pick": "Which bazaar?"
+        }
+      },
+      "discount": {
+        "title": "Discounts without new labels",
+        "text": "Lower prices during the bazaar: the checkout charges the new price, the label stays on.",
+        "demo": {
+          "item": "Balance bike, 12 inch",
+          "sameLabel": "Same label",
+          "action": "−50 % from 2 pm",
+          "active": "Discount active"
+        }
+      },
+      "offer": {
+        "title": "Price offers & negotiable",
+        "text": "Visitors make an offer online, sellers accept it with one tap – and the checkout charges the new price.",
+        "demo": {
+          "visitor": "Visitor",
+          "offer": "Would you take {{price}}?",
+          "item": "Balance bike · {{price}}",
+          "inbox": "Price offer",
+          "accept": "Accept",
+          "decline": "Decline",
+          "accepted": "Accepted",
+          "checkout": "At the checkout"
+        }
+      }
+    }
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
@@ -222,7 +271,7 @@
     "visitorScans": "Visitor scans",
     "checkoutScans": "Checkout scans",
     "location": "Hall B · Bikes",
-    "booked": "Booked – the seller sees it live",
+    "booked": "Booked",
     "settlement": "Cash count · Bike sale",
     "revenue": "Sales",
     "payout": "Payout",
@@ -230,7 +279,10 @@
     "mySettlement": "My settlement",
     "collectMoney": "Collect money",
     "collectItems": "Collect items",
-    "scanHint": "One scan of the pass shows all your own items."
+    "scanHint": "One scan of the pass shows all your own items.",
+    "nothingLeft": "Bike sold – nothing left",
+    "soldPush": "Sold! Your item is gone",
+    "payoutLine": "{{price}} − {{commission}} commission"
   },
   "instance": {
     "fallbackName": "Bazaar",

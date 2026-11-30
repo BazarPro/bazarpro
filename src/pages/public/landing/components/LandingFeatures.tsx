@@ -30,12 +30,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { InfoTip } from '../../../../components/ui/info-tip';
 import { cn } from '../../../../lib/utils';
 import { docsUrl } from '../../../../lib/links';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useLocalizedPath } from '../../../../i18n/useLocale';
+import { FeatureHighlights } from './demo/FeatureHighlights';
 
 interface Feature {
   icon: LucideIcon;
@@ -53,26 +53,9 @@ interface FeatureGroup {
 
 const groups: FeatureGroup[] = [
   {
-    icon: Tag,
-    id: 'seller',
-    // The groups in one colour: yellow and green have their own meaning in the app
-    accent: 'text-primary',
-    iconBox: 'bg-primary/15 text-primary',
-    features: [
-      { icon: Camera, id: 'camera' },
-      { icon: Layers, id: 'layers' },
-      { icon: Printer, id: 'printer' },
-      { icon: BadgePercent, id: 'badgePercent' },
-      { icon: Handshake, id: 'handshake' },
-      { icon: MessagesSquare, id: 'messagesSquare' },
-      { icon: Radio, id: 'radio' },
-      { icon: IdCard, id: 'idCard' },
-      { icon: Calculator, id: 'calculator' },
-    ],
-  },
-  {
     icon: Calendar,
     id: 'organizer',
+    // The groups in one colour: yellow and green have their own meaning in the app
     accent: 'text-primary',
     iconBox: 'bg-primary/15 text-primary',
     features: [
@@ -87,6 +70,23 @@ const groups: FeatureGroup[] = [
       { icon: UserPlus, id: 'userPlus' },
       { icon: Wallet, id: 'wallet' },
       { icon: Megaphone, id: 'megaphone' },
+    ],
+  },
+  {
+    icon: Tag,
+    id: 'seller',
+    accent: 'text-primary',
+    iconBox: 'bg-primary/15 text-primary',
+    features: [
+      { icon: Camera, id: 'camera' },
+      { icon: Layers, id: 'layers' },
+      { icon: Printer, id: 'printer' },
+      { icon: BadgePercent, id: 'badgePercent' },
+      { icon: Handshake, id: 'handshake' },
+      { icon: MessagesSquare, id: 'messagesSquare' },
+      { icon: Radio, id: 'radio' },
+      { icon: IdCard, id: 'idCard' },
+      { icon: Calculator, id: 'calculator' },
     ],
   },
   {
@@ -105,9 +105,16 @@ const groups: FeatureGroup[] = [
   },
 ];
 
+/** Shown by the tiles of FeatureHighlights */
+const HIGHLIGHTED = ['wifiOff', 'calendarPlus', 'badgePercent', 'handshake', 'handCoins'];
+/** Shown on the landing page already: by the hero (cart) and the process section */
+const SHOWN_IN_PROCESS = ['printer', 'packageCheck', 'idCard', 'wallet', 'scanLine', 'smartphone'];
+const HIDDEN_WHEN_COMPACT = new Set([...HIGHLIGHTED, ...SHOWN_IN_PROCESS]);
+
 /**
- * `compact` (landing page): only the names of the features, each explained behind its (i);
- * the features page shows the texts in full.
+ * `compact` (landing page): the standout features as animated tiles first, then the others in
+ * short, without those the tiles and the process section above already show. The features page
+ * lists them all.
  */
 export function LandingFeatures({ compact = false }: { compact?: boolean } = {}) {
   const { t, i18n } = useTranslation('landing');
@@ -124,6 +131,15 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
           </h2>
           <p className="text-pretty text-lg text-muted-foreground">{t('features.subtitle')}</p>
         </div>
+
+        {compact && (
+          <>
+            <FeatureHighlights />
+            <h3 className="mx-auto mb-6 mt-16 max-w-6xl text-center text-2xl font-bold tracking-tight sm:mt-20">
+              {t('features.moreTitle')}
+            </h3>
+          </>
+        )}
 
         <div
           role="tablist"
@@ -152,7 +168,7 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
           ))}
         </div>
 
-        <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-3">
+        <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-3">
           {groups.map((group, index) => (
             <div
               key={group.id}
@@ -168,25 +184,19 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
                 <group.icon className="h-5 w-5" />
                 {t(`features.groups.${group.id}.title`)}
               </h3>
-              <ul className={compact ? 'space-y-2.5' : 'space-y-4'}>
-                {group.features.map((feature) => (
-                  <li key={feature.id} className={cn('flex gap-3', compact && 'items-center')}>
-                    <span
-                      className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                        group.iconBox
-                      )}
-                    >
-                      <feature.icon className="h-4 w-4" />
-                    </span>
-                    {compact ? (
-                      <p className="flex items-center gap-1 font-semibold leading-snug">
-                        {t(`features.groups.${group.id}.items.${feature.id}.title` as never)}
-                        <InfoTip>
-                          {t(`features.groups.${group.id}.items.${feature.id}.text` as never)}
-                        </InfoTip>
-                      </p>
-                    ) : (
+              <ul className={compact ? 'space-y-3' : 'space-y-4'}>
+                {group.features
+                  .filter((feature) => !compact || !HIDDEN_WHEN_COMPACT.has(feature.id))
+                  .map((feature) => (
+                    <li key={feature.id} className="flex gap-3">
+                      <span
+                        className={cn(
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                          group.iconBox
+                        )}
+                      >
+                        <feature.icon className="h-4 w-4" />
+                      </span>
                       <div>
                         <p className="font-semibold leading-snug">
                           {t(`features.groups.${group.id}.items.${feature.id}.title` as never)}
@@ -195,9 +205,8 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
                           {t(`features.groups.${group.id}.items.${feature.id}.text` as never)}
                         </p>
                       </div>
-                    )}
-                  </li>
-                ))}
+                    </li>
+                  ))}
               </ul>
             </div>
           ))}
