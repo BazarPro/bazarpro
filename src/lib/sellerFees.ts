@@ -342,17 +342,20 @@ export function describeSellerRules(
 export function describeSellerSchedule(event: SellerConditionsEvent) {
   const logistics = event.sellerLogistics ?? {};
   const direct = resolveEventFeatures(event).directSale;
-  const rows: { label: string; value: string }[] = [];
+  // `until`: when the slot is over, for those who only show what is still to come
+  const rows: { label: string; value: string; until: number }[] = [];
   if (logistics.dropoffStart !== undefined) {
     rows.push({
       label: text(direct ? 'setup' : 'dropoff'),
       value: formatBerlinRange(logistics.dropoffStart, logistics.dropoffEnd, currentLocale()),
+      until: logistics.dropoffEnd ?? logistics.dropoffStart,
     });
   }
   if (logistics.pickupStart !== undefined) {
     rows.push({
       label: text(direct ? 'teardown' : 'pickup'),
       value: formatBerlinRange(logistics.pickupStart, logistics.pickupEnd, currentLocale()),
+      until: logistics.pickupEnd ?? logistics.pickupStart,
     });
   }
   return {

@@ -116,6 +116,15 @@ describe('my bazaars on the overview', () => {
     expect(within(mine).getByText('Abgabe:')).toBeTruthy();
   });
 
+  it('leaves out a hand-in that is already over', () => {
+    const past = Date.now() - 2 * DAY;
+    mockQueries([
+      { ...MINE, sellerLogistics: { dropoffStart: past, dropoffEnd: past + 3600_000 } },
+    ]);
+    renderPage();
+    expect(screen.queryByText('Abgabe:')).toBeNull();
+  });
+
   it('shows an exclusion and clears its marker', () => {
     const excludedAt = new Date(2026, 10, 14).getTime();
     leaveEvent.mockResolvedValue(null);

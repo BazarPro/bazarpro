@@ -61,7 +61,8 @@ export function OwnBazaarCard({
     }
   };
 
-  const schedule = describeSellerSchedule(event).rows;
+  // Only what is still to come: a hand-in already over is no news on the card
+  const schedule = describeSellerSchedule(event).rows.filter((row) => row.until >= Date.now());
   const page = `/public-events/${event._id}`;
   const products = { filterEvent: event._id };
   const line = 'flex items-start gap-2';
