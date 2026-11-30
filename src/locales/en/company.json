@@ -407,7 +407,7 @@
     "guide": "Detailed guide in the documentation",
     "moreTitle": "For other bazaars too",
     "comparisonTitle": "Switching from other bazaar software?",
-    "comparisonText": "basarlino, easyBasar, MukiBasar and BazarPro side by side: costs, features and differences.",
+    "comparisonText": "basarlino, easyBasar, UnserBasar and BazarPro side by side: costs, features and differences.",
     "comparisonLink": "See the comparison",
     "steps": ["prepare", "labels", "sale", "payout"],
     "kidsBazaar": {
@@ -585,7 +585,7 @@
   },
   "comparison": {
     "seoTitle": "basarlino alternative: bazaar software compared | BazarPro",
-    "seoDescription": "BazarPro is the free alternative to basarlino, easyBasar and MukiBasar: the same workflow, no fee per seller, open source. The comparison.",
+    "seoDescription": "BazarPro is the free alternative to basarlino, easyBasar and UnserBasar: the same workflow, no fee per seller, open source. The comparison.",
     "eyebrow": "Comparison",
     "title": "The <highlight>free</highlight> alternative to basarlino & co.",
     "intro": "The same workflow – sign-up, labels, phone checkout, payouts. But without a fee per seller and without commission.",
@@ -605,30 +605,30 @@
         "price": "1 %",
         "unit": "of revenue"
       },
-      "mukibasar": {
-        "price": "€0.06",
-        "unit": "per item sold"
+      "unserbasar": {
+        "price": "€10–50",
+        "unit": "per bazaar"
       }
     },
     "example": {
       "eyebrow": "Worked example",
       "title": "What a typical kids' bazaar costs",
       "text": "300 families sell €80 each – €24,000 in total. This goes to the software provider. Your club's own commission comes on top with all of them alike.",
-      "payer": "With basarlino, sellers pay this fee, collected by the organizer.",
+      "payer": "With basarlino, sellers pay this fee; easyBasar and UnserBasar charge the organizer.",
       "basarlinoAmount": "€642.60",
       "basarlinoNote": "300 × (€1 + 1 % of €80) = €540 plus VAT",
-      "easybasarAmount": "at most €170",
-      "easybasarNote": "€50 + 0.5 % of €24,000",
-      "mukibasarAmount": "€199",
-      "mukibasarNote": "Komfort yearly plan; on the Flexi plan €0.06 per item sold",
+      "easybasarAmount": "€170",
+      "easybasarNote": "€50 + 0.5 % of €24,000 (model from €10,000 revenue)",
       "bazarproAmount": "€0",
       "bazarproNote": "no fee, no commission",
       "chartLabel": "Software costs for 300 sellers with €80 revenue each",
-      "footnote": "According to the providers' price pages, as of November 2026. basarlino and MukiBasar including VAT; easyBasar does not say."
+      "footnote": "According to the providers' price pages, as of November 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
+      "unserbasarAmount": "€40",
+      "unserbasarNote": "Flat fee for up to 300 seller numbers"
     },
     "tableEyebrow": "Features",
     "tableTitle": "What they all do – and where they differ",
-    "tableCaption": "Features and costs of BazarPro, basarlino, easyBasar and MukiBasar",
+    "tableCaption": "Features and costs of BazarPro, basarlino, easyBasar and UnserBasar",
     "free": "Free",
     "feature": "Feature",
     "yes": "Yes",
@@ -648,10 +648,10 @@
       "bazarproPrice": "Free",
       "basarlinoPrice": "€1 + 1 % of revenue per seller (plus VAT)",
       "easybasarPrice": "1 % of revenue, from medium bazaars €50 + 0.5 %",
-      "mukibasarPrice": "€0.06 per item sold or €199 a year",
       "app": "in the app",
       "sumup": "SumUp",
-      "frankfurt": "Frankfurt"
+      "unserbasarPrice": "€10–50 per bazaar, depending on the number of seller numbers",
+      "pcOrAndroid": "PC or Android"
     },
     "source": "As of November 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
     "switch": {
@@ -697,8 +697,8 @@
     "strengths": {
       "title": "A fair comparison: where the others are strong",
       "basarlino": "On the market since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
-      "easybasar": "Apps for sellers and organizers, various label printers, and at the end the system picks the cheaper pricing model by itself.",
-      "mukibasar": "Runs in the browser without installation, the cash desk also offline. One seller number works at all MukiBasar bazaars."
+      "easybasar": "Apps for sellers and organizers, no fee per seller, various label printers – and at the end the system picks the cheaper pricing model by itself.",
+      "unserbasar": "Very cheap: a one-time €10–50 per bazaar, no commission. A free cash desk for PC and Android that also works offline, plus helper management and group emails."
     },
     "faq": {
       "alternative": {

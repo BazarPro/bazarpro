@@ -15,7 +15,7 @@ import { FaqList } from './components/FaqList';
 import { SectionHeading } from './components/MarketingHero';
 import { useStartActions } from './components/useStartActions';
 
-type ProductId = 'bazarpro' | 'basarlino' | 'easybasar' | 'mukibasar';
+type ProductId = 'bazarpro' | 'basarlino' | 'easybasar' | 'unserbasar';
 
 /**
  * The other providers as their websites describe them, as of November 2026 (see
@@ -29,17 +29,17 @@ const PRODUCTS: { id: ProductId; name: string; url?: string }[] = [
     name: 'easyBasar',
     url: 'https://www.easybasar.de/shop-sorglos-einkaufen/preise',
   },
-  { id: 'mukibasar', name: 'MukiBasar', url: 'https://www.mukibasar.de/price/' },
+  { id: 'unserbasar', name: 'UnserBasar', url: 'https://www.unserbasar.de/' },
 ];
 
 /**
  * Software costs in the worked example (300 sellers, 80 € each), for the bar lengths.
- * basarlino 540 € + VAT; easyBasar 50 € + 0.5 % of 24,000 €; MukiBasar's yearly plan.
+ * basarlino 540 € + VAT; easyBasar 50 € + 0.5 % of 24,000 €; UnserBasar up to 300 numbers.
  */
 const EXAMPLE_COSTS: Record<ProductId, number> = {
   basarlino: 642.6,
-  mukibasar: 199,
   easybasar: 170,
+  unserbasar: 40,
   bazarpro: 0,
 };
 
@@ -52,14 +52,14 @@ const unknown: Cell = { value: 'unknown' };
 
 /** Only what tells them apart, plus one row for what they all do */
 const ROWS: Row[] = [
-  { id: 'basics', cells: { bazarpro: yes, basarlino: yes, easybasar: yes, mukibasar: yes } },
+  { id: 'basics', cells: { bazarpro: yes, basarlino: yes, easybasar: yes, unserbasar: yes } },
   {
     id: 'offline',
     cells: {
       bazarpro: { value: 'yes', note: 'app' },
       basarlino: yes,
       easybasar: unknown,
-      mukibasar: yes,
+      unserbasar: { value: 'yes', note: 'pcOrAndroid' },
     },
   },
   {
@@ -68,7 +68,7 @@ const ROWS: Row[] = [
       bazarpro: { value: 'no' },
       basarlino: { value: 'yes', note: 'sumup' },
       easybasar: unknown,
-      mukibasar: unknown,
+      unserbasar: unknown,
     },
   },
   {
@@ -77,16 +77,16 @@ const ROWS: Row[] = [
       bazarpro: yes,
       basarlino: unknown,
       easybasar: yes,
-      mukibasar: { value: 'yes', note: 'frankfurt' },
+      unserbasar: unknown,
     },
   },
   {
     id: 'selfHost',
-    cells: { bazarpro: yes, basarlino: unknown, easybasar: unknown, mukibasar: unknown },
+    cells: { bazarpro: yes, basarlino: unknown, easybasar: unknown, unserbasar: unknown },
   },
 ];
 
-const STRENGTHS: ProductId[] = ['basarlino', 'easybasar', 'mukibasar'];
+const STRENGTHS: ProductId[] = ['basarlino', 'easybasar', 'unserbasar'];
 const WHY = ['free', 'open', 'data'] as const;
 const FAQ = ['alternative', 'app', 'devices', 'catch', 'cards'] as const;
 
@@ -357,7 +357,7 @@ export function ComparisonPage() {
 function CostExample() {
   const { t } = useTranslation('company');
   const max = Math.max(...Object.values(EXAMPLE_COSTS));
-  const order: ProductId[] = ['basarlino', 'mukibasar', 'easybasar', 'bazarpro'];
+  const order: ProductId[] = ['basarlino', 'easybasar', 'unserbasar', 'bazarpro'];
   return (
     <section id="rechenbeispiel" className="scroll-mt-20 bg-muted/40 py-20 sm:py-24">
       <div className="container mx-auto grid max-w-6xl items-center gap-10 px-4 md:grid-cols-[1fr_1.3fr] md:gap-14">
