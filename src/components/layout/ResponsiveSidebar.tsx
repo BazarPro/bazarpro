@@ -12,7 +12,7 @@ import { useLocation } from 'react-router-dom';
 import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { selectEvent } from '../../lib/selectedEvent';
 import { cn } from '../../lib/utils';
-import { splitLocalePrefix } from '../../shared/localizedRoutes';
+import { SEARCH_PAGE_ROUTES, splitLocalePrefix } from '../../shared/localizedRoutes';
 
 interface ResponsiveSidebarProps {
   children: React.ReactNode;
@@ -22,7 +22,14 @@ interface ResponsiveSidebarProps {
 const PAGE_FADE =
   'animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none';
 
-const FULL_BLEED_PAGES = new Set(['/features', '/labels', '/bazaars', '/pricing', '/about']);
+const FULL_BLEED_PAGES = new Set([
+  '/features',
+  '/labels',
+  '/bazaars',
+  '/pricing',
+  '/about',
+  ...SEARCH_PAGE_ROUTES,
+]);
 const FOCUS_PAGES = new Set(['/events/new']);
 const MARKETING_PAGES = [
   '/features',
@@ -30,6 +37,7 @@ const MARKETING_PAGES = [
   '/bazaars',
   '/pricing',
   '/about',
+  ...SEARCH_PAGE_ROUTES,
   '/contact',
   '/privacy',
   '/terms',

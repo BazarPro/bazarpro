@@ -27,6 +27,8 @@ import { CurrentBazaarRedirect, InstanceHomePage } from './pages/public/instance
 import { PublicEventLanding } from './pages/public/events/PublicEventPage';
 import { PublicEventProductsPage } from './pages/public/events/PublicEventProductsPage';
 import { FeaturesPage } from './pages/public/company/FeaturesPage';
+import { BazaarTypePage } from './pages/public/company/BazaarTypePage';
+import { ComparisonPage } from './pages/public/company/ComparisonPage';
 import { LabelsPage } from './pages/public/company/LabelsPage';
 import { PricingPage } from './pages/public/company/PricingPage';
 import { AboutPage } from './pages/public/company/AboutPage';
@@ -252,6 +254,16 @@ function localizedPage(route: string, locale: Locale) {
       return isSingleInstance ? start : <AboutPage />;
     case '/contact':
       return <ContactPage />;
+    case '/kinderbasar':
+      return isSingleInstance ? start : <BazaarTypePage type="kidsBazaar" />;
+    case '/kleiderbasar':
+      return isSingleInstance ? start : <BazaarTypePage type="clothingBazaar" />;
+    case '/skibasar':
+      return isSingleInstance ? start : <BazaarTypePage type="skiBazaar" />;
+    case '/fahrradboerse':
+      return isSingleInstance ? start : <BazaarTypePage type="bikeExchange" />;
+    case '/vergleich':
+      return isSingleInstance ? start : <ComparisonPage />;
     default:
       return start;
   }
@@ -334,6 +346,53 @@ function App() {
                       <Route
                         path="/about"
                         element={isSingleInstance ? <Navigate to="/" replace /> : <AboutPage />}
+                      />
+                      {/* Pages for searches: kind of bazaar, comparison with other software */}
+                      <Route
+                        path="/kinderbasar"
+                        element={
+                          isSingleInstance ? (
+                            <Navigate to="/" replace />
+                          ) : (
+                            <BazaarTypePage type="kidsBazaar" />
+                          )
+                        }
+                      />
+                      <Route
+                        path="/kleiderbasar"
+                        element={
+                          isSingleInstance ? (
+                            <Navigate to="/" replace />
+                          ) : (
+                            <BazaarTypePage type="clothingBazaar" />
+                          )
+                        }
+                      />
+                      <Route
+                        path="/skibasar"
+                        element={
+                          isSingleInstance ? (
+                            <Navigate to="/" replace />
+                          ) : (
+                            <BazaarTypePage type="skiBazaar" />
+                          )
+                        }
+                      />
+                      <Route
+                        path="/fahrradboerse"
+                        element={
+                          isSingleInstance ? (
+                            <Navigate to="/" replace />
+                          ) : (
+                            <BazaarTypePage type="bikeExchange" />
+                          )
+                        }
+                      />
+                      <Route
+                        path="/vergleich"
+                        element={
+                          isSingleInstance ? <Navigate to="/" replace /> : <ComparisonPage />
+                        }
                       />
                       <Route path="/invite/:token" element={<InvitePage />} />
                       <Route path="/contact" element={<ContactPage />} />

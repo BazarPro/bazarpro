@@ -96,7 +96,14 @@
     "version": "Version {{version}}",
     "labels": "Universal labels",
     "bazaars": "Find bazaars",
-    "demo": "Demo"
+    "demo": "Demo",
+    "kinds": "For your bazaar",
+    "kidsBazaar": "Kids' bazaar",
+    "clothingBazaar": "Clothing bazaar & flea market",
+    "skiBazaar": "Ski swap",
+    "bikeExchange": "Bike sale",
+    "comparison": "Bazaar software compared",
+    "madeWith": "Organized with <brand>BazarPro</brand> – free open-source software for bazaars"
   },
   "actions": {
     "back": "Back",

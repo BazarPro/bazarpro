@@ -248,7 +248,8 @@
     "eyebrow": "Vorlagen",
     "title": "Für jeden Basar die passende Vorlage",
     "text": "Kinderbasar, Kleiderbasar, Skibasar oder Fahrradbörse: Die Vorlage stellt Etiketten, Rabatte und Verhandeln passend ein. Ausprobieren geht ohne Konto.",
-    "start": "Mit dieser Vorlage starten"
+    "start": "Mit dieser Vorlage starten",
+    "more": "Mehr zu jeder Art von Basar:"
   },
   "intent": {
     "ask": "Was hast du vor?",

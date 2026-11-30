@@ -248,7 +248,8 @@
     "eyebrow": "Templates",
     "title": "A template for every bazaar",
     "text": "Kids' consignment sale, ski swap or bike swap: the template sets tags, discounts and haggling to match. Try it without an account.",
-    "start": "Start with this template"
+    "start": "Start with this template",
+    "more": "More on each kind of bazaar:"
   },
   "intent": {
     "ask": "What would you like to do?",

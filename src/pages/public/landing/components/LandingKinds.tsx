@@ -1,8 +1,10 @@
 import { ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ItemPhoto } from '../../../../components/illustrations/ItemIllustrations';
 import { EVENT_TYPES } from '../../../../lib/eventTypes';
+import { useLocalizedPath } from '../../../../i18n/useLocale';
+import { BAZAAR_TYPE_PAGES } from '../../../../shared/localizedRoutes';
 
 /**
  * The kinds of bazaars BazarPro has templates for, with their typical items. A card opens
@@ -11,6 +13,7 @@ import { EVENT_TYPES } from '../../../../lib/eventTypes';
 export function LandingKinds() {
   const { t } = useTranslation(['landing', 'organizer']);
   const navigate = useNavigate();
+  const localized = useLocalizedPath();
   return (
     <section id="kinds-section" className="scroll-mt-20 bg-muted/30 py-20 sm:py-24">
       <div className="container mx-auto px-4">
@@ -65,6 +68,19 @@ export function LandingKinds() {
             );
           })}
         </div>
+        {/* The cards start the wizard; these lead to the page about each kind */}
+        <p className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+          <span className="text-muted-foreground">{t('landing:kinds.more')}</span>
+          {EVENT_TYPES.map((type) => (
+            <Link
+              key={type.id}
+              to={localized(BAZAAR_TYPE_PAGES[type.id])}
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {t(`organizer:eventTypes.${type.id}.title`)}
+            </Link>
+          ))}
+        </p>
       </div>
     </section>
   );
