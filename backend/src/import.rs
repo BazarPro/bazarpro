@@ -746,9 +746,10 @@ async fn rest(
             let query = sqlx::query(
                 "INSERT INTO products (id, legacy_id, created_at, title, vendor_id, description, condition,
                    category_id, updated_at, price, ready_for_sale, sold, attributes,
-                   accepts_offers, minimum_price, hidden_at, hidden_by, hidden_reason)
+                   accepts_offers, minimum_price, hidden_at, hidden_by, hidden_reason,
+                   label_printed_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7::product_condition, $8, $9, $10, $11, $12, $13, $14,
-                   $15, $16, $17, $18)",
+                   $15, $16, $17, $18, $9)",
             )
             .bind(doc.id())
             .bind(doc.legacy_id().to_owned())

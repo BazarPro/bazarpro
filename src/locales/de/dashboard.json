@@ -2,22 +2,21 @@
   "greeting": "Hallo {{name}}!",
   "greetingAnonymous": "Willkommen zurück!",
   "nextBazaar": {
-    "title": "Dein nächster Basar",
     "products_one": "{{count}} Artikel angemeldet",
     "products_other": "{{count}} Artikel angemeldet",
     "noProducts": "Noch keine Artikel angemeldet",
     "sellerNumber": "Verkäufernummer {{number}}",
     "paid": "Gebühr bezahlt",
-    "openEvent": "Zum Basar",
-    "more_one": "und {{count}} weiterer Basar",
-    "more_other": "und {{count}} weitere Basare",
     "none": "Du bist noch für keinen Basar angemeldet.",
     "noneSingle": "Du bist noch nicht für den aktuellen Basar angemeldet."
   },
   "seller": {
     "sales_one": "{{count}} verkauft · {{payout}} € Auszahlung",
     "sales_other": "{{count}} verkauft · {{payout}} € Auszahlung",
-    "noSales": "Noch nichts verkauft"
+    "noSales": "Noch nichts verkauft",
+    "noSalesFees": "Noch nichts verkauft · {{fees}} € Gebühren offen",
+    "salesFees_one": "{{count}} verkauft · {{fees}} € Gebühren offen",
+    "salesFees_other": "{{count}} verkauft · {{fees}} € Gebühren offen"
   },
   "organizer": {
     "current": "Ausgewählter Basar",
@@ -27,7 +26,7 @@
     "showLess": "Weniger anzeigen",
     "past": "Vergangene Basare ({{count}})",
     "approved": "Freigegeben",
-    "open": "Öffnen"
+    "open": "Verwalten"
   },
   "steps": {
     "title": "So geht es weiter",
@@ -41,6 +40,17 @@
     "dropoff": "Abgabe ab {{date}}",
     "setup": "Aufbau ab {{date}}",
     "payout": "Verkauf und Auszahlung",
-    "payoutDirect": "Verkauf und Abrechnung"
+    "payoutDirect": "Verkauf und Abrechnung",
+    "now": "Jetzt dran",
+    "position": "Schritt {{position}} von {{total}}",
+    "next": "Dein nächster Schritt",
+    "allDone": "Alles erledigt – danke fürs Mitmachen!",
+    "action": {
+      "register": "Basar finden",
+      "products": "Ersten Artikel anlegen",
+      "moreProducts": "Artikel ansehen",
+      "labels": "Etiketten drucken",
+      "payout": "Verkäufe ansehen"
+    }
   }
 }

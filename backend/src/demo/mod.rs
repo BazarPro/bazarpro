@@ -437,7 +437,8 @@ const RUNNING_TITLES: [Text; 3] = [
 
 /// Review apps keep their database across deploys, so the bazaars seeded with the first
 /// deploy would be over after a while: moves each one ending within a day to "started two
-/// hours ago" (on the full hour), keeping its length.
+/// hours ago" (on the full hour), keeping its length. Hand-in and pickup move along by the
+/// same span: left behind, they stood days before the sale.
 pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
     let titles: Vec<&str> = RUNNING_TITLES
         .iter()
@@ -445,6 +446,10 @@ pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
         .collect();
     let moved: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE events SET
+           dropoff_start = dropoff_start + (date_trunc('hour', now()) - interval '2 hours' - start_date),
+           dropoff_end = dropoff_end + (date_trunc('hour', now()) - interval '2 hours' - start_date),
+           pickup_start = pickup_start + (date_trunc('hour', now()) - interval '2 hours' - start_date),
+           pickup_end = pickup_end + (date_trunc('hour', now()) - interval '2 hours' - start_date),
            end_date = date_trunc('hour', now()) - interval '2 hours' + (end_date - start_date),
            start_date = date_trunc('hour', now()) - interval '2 hours',
            features = CASE WHEN features ? 'discountStartsAt'

@@ -1,20 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQuery } from '../../../lib/api/react';
 import { type FunctionReference } from '../../../lib/api/types';
 import { getFunctionName } from '../../../lib/api/functions';
 import { SearchEventsPage } from './SearchEventsPage';
 
-const leaveEvent = vi.hoisted(() => vi.fn());
-
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
-  useMutation: () => leaveEvent,
+  useMutation: () => vi.fn(),
   useAuthState: () => ({}),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../../components/ui/image-with-fallback', () => ({ ImageWithFallback: () => null }));
 // The dialogs have their own logic; here it only matters that the page opens them
 vi.mock('../../../components/events/EventRegistrationDialog', () => ({
@@ -60,7 +56,7 @@ const MINE = {
   ...event('e1', 'Herbstbasar', 3),
   sellerLogistics: { dropoffStart: Date.now() + 2 * DAY },
 };
-const OTHER = event('e2', LONG_TITLE, 10);
+const OTHER = { ...event('e2', LONG_TITLE, 10), postalCode: '89073', city: 'Ulm' };
 const PAST = event('e3', 'Frühjahrsbasar', -30);
 
 function mockQueries(
@@ -108,33 +104,42 @@ function renderPage() {
   );
 }
 
-const search = (text: string) =>
-  fireEvent.change(screen.getByPlaceholderText('Basare suchen…'), { target: { value: text } });
+function search(text: string) {
+  const field = screen.getByLabelText('PLZ oder Ort');
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.submit(field.closest('form')!);
+}
 
 describe('find bazaars', () => {
   beforeEach(() => {
     vi.mocked(useQuery).mockReset();
-    leaveEvent.mockReset();
-    vi.mocked(toast.success).mockReset();
-    vi.mocked(toast.error).mockReset();
   });
 
-  it('lists the own bazaars apart from the new ones', () => {
-    mockQueries([MINE]);
-    renderPage();
-    const mine = screen.getByRole('region', { name: 'Meine Basare' });
-    const discover = screen.getByRole('region', { name: 'Neue Basare entdecken' });
-    expect(within(mine).getByText('Herbstbasar')).toBeTruthy();
-    expect(within(mine).queryByText(LONG_TITLE)).toBeNull();
-    expect(within(discover).getByText(LONG_TITLE)).toBeTruthy();
-    expect(within(discover).queryByText('Herbstbasar')).toBeNull();
-  });
-
-  it('leaves out "my bazaars" without registrations', () => {
+  it('shows the search like the public page, with one heading', () => {
     mockQueries([]);
     renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Basare in deiner Nähe' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Meine Basare' })).toBeNull();
     expect(screen.getByText('Herbstbasar')).toBeTruthy();
+  });
+
+  it('keeps the own bazaars in the results, marked and leading to the overview', () => {
+    mockQueries([MINE]);
+    renderPage();
+    const card = screen.getByText('Herbstbasar').closest('article')!;
+    expect(within(card).getByText('Angemeldet')).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    fireEvent.click(within(card).getByRole('link', { name: 'In meiner Übersicht' }));
+    expect(screen.getByTestId('location').textContent).toBe('/');
+  });
+
+  it('marks a bazaar the seller was excluded from, without joining', () => {
+    const excludedAt = new Date(2026, 10, 14).getTime();
+    mockQueries([], {}, [{ event: OTHER, exclusion: { excludedAt, reason: 'x' } }]);
+    renderPage();
+    const card = screen.getByText(LONG_TITLE).closest('article')!;
+    expect(within(card).getByText('Ausgeschlossen')).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
   });
 
   it('shows the whole title of long names over two lines', () => {
@@ -151,62 +156,27 @@ describe('find bazaars', () => {
     expect(screen.queryByRole('button', { name: 'Anmelden' })).toBeNull();
   });
 
-  it('shows seller number, items and hand-in time on own bazaars', () => {
+  it('searches around a place', async () => {
     mockQueries([MINE]);
     renderPage();
-    const mine = screen.getByRole('region', { name: 'Meine Basare' });
-    expect(within(mine).getByText(/Nr\. 12/)).toBeTruthy();
-    expect(within(mine).getByText('4 Artikel · Etiketten')).toBeTruthy();
-    expect(within(mine).getByText('Abgabe:')).toBeTruthy();
+    search('89075');
+    expect(await screen.findByText(/unter 5 km|ca\. \d+ km/)).toBeTruthy();
+    expect(screen.getByText(LONG_TITLE)).toBeTruthy();
+    search('Hamburg');
+    expect(
+      await screen.findByText(/Im Umkreis von 25 km gibt es gerade keinen Basar/)
+    ).toBeTruthy();
   });
 
-  it('shows an exclusion among the own bazaars and clears its marker', () => {
-    const excludedAt = new Date(2026, 10, 14).getTime();
-    leaveEvent.mockResolvedValue(null);
-    mockQueries([], {}, [{ event: OTHER, exclusion: { excludedAt, reason: 'Nichts abgeholt' } }], {
-      participation: 1,
-    });
-    renderPage();
-    const mine = screen.getByRole('region', { name: 'Meine Basare' });
-    expect(within(mine).getByText(LONG_TITLE)).toBeTruthy();
-    expect(within(mine).getByText('Ausgeschlossen')).toBeTruthy();
-    expect(within(mine).getByText('Ausgeschlossen seit 14. November 2026')).toBeTruthy();
-    // The reason stays on the bazaar page, the card keeps its height
-    expect(within(mine).queryByText('Begründung: Nichts abgeholt')).toBeNull();
-    // Neither joining nor leaving
-    expect(within(mine).queryByRole('button', { name: 'Anmelden' })).toBeNull();
-    expect(within(mine).queryByRole('button', { name: 'Vom Basar abmelden' })).toBeNull();
-    const discover = screen.getByRole('region', { name: 'Neue Basare entdecken' });
-    expect(within(discover).queryByText(LONG_TITLE)).toBeNull();
-    // Seen here: the red marker at "Basare" goes
-    expect(leaveEvent).toHaveBeenCalledWith({ area: 'participation' });
-  });
-
-  it('searches only the new bazaars', () => {
-    mockQueries([MINE]);
-    renderPage();
-    search('linden');
-    const discover = screen.getByRole('region', { name: 'Neue Basare entdecken' });
-    expect(within(discover).getByText(LONG_TITLE)).toBeTruthy();
-    // The own bazaars stay visible whatever the search
-    search('herbst');
-    expect(within(discover).getByText('Keine Basare gefunden.')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Meine Basare' })).toBeTruthy();
-  });
-
-  it('says so when there is no other bazaar', () => {
-    mockQueries([MINE, OTHER]);
-    renderPage();
-    expect(screen.getByText('Gerade gibt es keine weiteren Basare.')).toBeTruthy();
-  });
-
-  it('loads past bazaars on request and greys them out', () => {
+  it('loads past bazaars on request and marks them as over', () => {
     mockQueries([]);
     renderPage();
     expect(screen.queryByText('Frühjahrsbasar')).toBeNull();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Vergangene Basare anzeigen' }));
-    const card = screen.getByText('Frühjahrsbasar').closest('.opacity-75');
-    expect(card).not.toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Vergangene' }));
+    const card = screen.getByText('Frühjahrsbasar').closest('article')!;
+    expect(within(card).getByText('Vorbei')).toBeTruthy();
+    // Readable: the card itself is not faded
+    expect(card.className).not.toContain('opacity');
   });
 
   it('opens the registration and then the confirmation', () => {
@@ -218,51 +188,10 @@ describe('find bazaars', () => {
     expect(screen.getByRole('dialog', { name: `Angemeldet ${LONG_TITLE}` })).toBeTruthy();
   });
 
-  it('leaves a bazaar after confirming', async () => {
-    leaveEvent.mockResolvedValue(null);
+  it('opens the details of a bazaar', () => {
     mockQueries([MINE]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Vom Basar abmelden' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Abmelden' }));
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Abmeldung von Herbstbasar erfolgreich')
-    );
-    expect(leaveEvent).toHaveBeenCalledWith({ eventId: 'e1' });
-  });
-
-  it('reports when leaving fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    leaveEvent.mockRejectedValue(new Error(''));
-    mockQueries([MINE]);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Vom Basar abmelden' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Abmelden' }));
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Abmeldung fehlgeschlagen', {
-        description: 'Ein unbekannter Fehler ist aufgetreten.',
-      })
-    );
-  });
-
-  it('leads to the bazaar page for new messages and details', () => {
-    mockQueries([MINE], { e1: { count: 2 } });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /2 neue Nachrichten vom Veranstalter/ }));
-    expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
-  });
-
-  it('leads to the items of an own bazaar', () => {
-    mockQueries([MINE]);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /4 Artikel · Etiketten/ }));
-    expect(screen.getByTestId('location').textContent).toBe('/my-products');
-  });
-
-  it('opens the details of a new bazaar', () => {
-    mockQueries([MINE]);
-    renderPage();
-    const discover = screen.getByRole('region', { name: 'Neue Basare entdecken' });
-    fireEvent.click(within(discover).getByRole('button', { name: 'Details' }));
+    fireEvent.click(screen.getByRole('link', { name: LONG_TITLE }));
     expect(screen.getByTestId('location').textContent).toBe('/public-events/e2');
   });
 });

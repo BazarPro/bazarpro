@@ -865,6 +865,41 @@ async fn with_login_disabled_nobody_can_sign_in(db: PgPool) {
     assert_eq!(ok.body, json!({ "signingIn": true }));
 }
 
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn with_login_disabled_admins_still_sign_in(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    disable_starter_products(&db).await;
+    app.sign_up("admin@example.org").await;
+    sqlx::query("UPDATE users SET system_role = 'admin' WHERE email = 'admin@example.org'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let mut conn = db.acquire().await.unwrap();
+    flags::set(&mut conn, flags::LOGIN_ENABLED, false)
+        .await
+        .unwrap();
+
+    // The admin who switched login off can come back and switch it on again
+    let password = app
+        .password(
+            json!({ "flow": "signIn", "email": "admin@example.org", "password": "geheim123" }),
+        )
+        .await;
+    assert_eq!(password.body, json!({ "signingIn": true }));
+    oauth::sign_in(
+        &app.state,
+        Provider::GitHub,
+        &identity("7", "admin@example.org", true),
+    )
+    .await
+    .unwrap();
+    // Not for anyone else
+    let stranger = app
+        .password(json!({ "flow": "signUp", "email": "neu@example.org", "password": "geheim123" }))
+        .await;
+    assert_eq!(stranger.body["code"], "LOGIN_DISABLED");
+}
+
 fn sign_up_body(email: &str) -> Value {
     json!({ "flow": "signUp", "email": email, "password": "geheim123" })
 }

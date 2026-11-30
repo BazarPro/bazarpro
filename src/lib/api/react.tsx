@@ -41,6 +41,27 @@ export function useQuery<Query extends FunctionReference<'query'>>(
   query: Query,
   ...rest: OptionalRestArgsOrSkip<Query>
 ): FunctionReturnType<Query> | undefined {
+  const state = useQueryState(query, ...rest);
+  if (state?.error) throw state.error;
+  return state?.value;
+}
+
+/**
+ * Like useQuery, but an error gives undefined instead of throwing: for hints that must
+ * never take the page down, e.g. the dot in the menu while its bazaar is being deleted.
+ */
+export function useOptionalQuery<Query extends FunctionReference<'query'>>(
+  query: Query,
+  ...rest: OptionalRestArgsOrSkip<Query>
+): FunctionReturnType<Query> | undefined {
+  const state = useQueryState(query, ...rest);
+  return state?.error ? undefined : state?.value;
+}
+
+function useQueryState<Query extends FunctionReference<'query'>>(
+  query: Query,
+  ...rest: OptionalRestArgsOrSkip<Query>
+): { value: FunctionReturnType<Query> | undefined; error?: unknown } | undefined {
   const client = useApiClient();
   const skip = rest[0] === 'skip';
   const args = (skip ? {} : (rest[0] ?? {})) as Record<string, unknown>;
@@ -59,8 +80,7 @@ export function useQuery<Query extends FunctionReference<'query'>>(
     key === null ? undefined : client.snapshot(query, stableArgs)
   );
   if (!state?.loaded) return undefined;
-  if (state.error) throw state.error;
-  return state.value as FunctionReturnType<Query>;
+  return { value: state.value as FunctionReturnType<Query>, error: state.error };
 }
 
 export type ReactMutation<Mutation extends FunctionReference<'mutation'>> = ((

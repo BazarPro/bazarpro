@@ -338,8 +338,18 @@ async fn bazaars_in_every_state(db: PgPool) {
         .execute(&db)
         .await
         .unwrap();
+    // Seeded days ago: the bike market with its hand-in and pickup of that day
+    sqlx::query("UPDATE events SET start_date = start_date - interval '6 days', end_date = end_date - interval '6 days', dropoff_start = dropoff_start - interval '6 days', dropoff_end = dropoff_end - interval '6 days', pickup_start = pickup_start - interval '6 days', pickup_end = pickup_end - interval '6 days' WHERE title = 'Fahrradflohmarkt Ulm'")
+        .execute(&db)
+        .await
+        .unwrap();
     let skipped = demo::run(&app.state, options(Locale::De)).await.unwrap();
     assert!(skipped.contains("übersprungen"), "{skipped}");
+    // Hand-in and pickup moved along with the sale, not left days before it
+    assert_eq!(
+        count(&db, "SELECT count(*) FROM events WHERE title = 'Fahrradflohmarkt Ulm' AND start_date <= now() AND end_date > now() AND dropoff_start = start_date - interval '1 hour' AND pickup_end = end_date").await,
+        1
+    );
     assert_eq!(count(&db, "SELECT count(*) FROM events").await, 15);
     assert_eq!(
         count(&db, "SELECT count(*) FROM events WHERE title = 'Kinderbasar Kita Sonnenschein' AND start_date <= now() AND end_date > now()").await,

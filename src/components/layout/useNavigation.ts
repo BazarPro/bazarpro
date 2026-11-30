@@ -29,6 +29,8 @@ import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
+import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
+import type { OrganizerStep } from '../../lib/nextSteps';
 
 export type BadgeKind = 'notifications' | 'sales' | 'reports' | 'approvals' | 'messages';
 
@@ -43,6 +45,8 @@ export interface NavItem {
   /** Also in the phone's tab bar; the rest stays behind "Menü" */
   tab?: boolean;
   onboardingId?: string;
+  /** The step of the bazaar due now (#332): a yellow dot, as on the roadmap */
+  current?: boolean;
 }
 
 /**
@@ -73,6 +77,12 @@ export function useNavigation({
     api.eventRoles.getMyPermissionsForEvent,
     eventId ? { eventId } : 'skip'
   );
+  const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
+  const event = useQuery(
+    api.events.getEvent,
+    role === 'organizer' && eventId ? { id: eventId } : 'skip'
+  );
+  const eventEnded = !!event && event.endDate < Date.now();
   const allows = (...needed: HelperPermission[]) =>
     permissions === undefined || needed.some((p) => permissions.includes(p));
 
@@ -86,7 +96,13 @@ export function useNavigation({
   const overview: NavItem = { icon: Home, label: t('menu.overview'), page: '/' };
 
   const participantItems: NavItem[] = [
-    overview,
+    {
+      ...overview,
+      // The own bazaars are on the overview: messages of organizers and being excluded
+      badge: (notices?.messages ?? 0) + (notices?.participation ?? 0),
+      badgeLabel: 'notifications',
+      tab: true,
+    },
     {
       icon: Package,
       label: t('menu.myProducts'),
@@ -107,12 +123,9 @@ export function useNavigation({
     },
     {
       icon: Search,
-      label: isSingle ? t('menu.currentBazaar') : t('menu.events'),
-      tabLabel: t('menu.events'),
+      label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),
+      tabLabel: isSingle ? t('menu.events') : t('menu.find'),
       page: '/browse-events',
-      // Messages of organizers and being excluded from a bazaar
-      badge: (notices?.messages ?? 0) + (notices?.participation ?? 0),
-      badgeLabel: 'notifications',
       tab: true,
       onboardingId: 'sidebar-events-search',
     },
@@ -123,7 +136,7 @@ export function useNavigation({
     {
       icon: LayoutGrid,
       label: t('menu.allBazaars'),
-      page: '/',
+      page: '/my-events',
       badge: notices?.events ?? 0,
       badgeLabel: 'notifications',
       // On a phone the bazaar's own pages take the bar, once there is one
@@ -166,24 +179,35 @@ export function useNavigation({
     { icon: Settings, label: t('menu.settings'), page: '/admin/settings' },
   ];
 
+  // In the order of the roadmap; Kasse gives way to Abrechnung on the phone once it is over
+  const ended = step === 'settle' || (step === undefined && eventEnded);
+  const at = (id: OrganizerStep) => step === id;
   const eventItems: NavItem[] = eventId
     ? [
         {
           icon: LayoutDashboard,
           label: t('menu.dashboard'),
           page: `/events/view/${eventId}`,
+          tab: true,
+        },
+        {
+          icon: Megaphone,
+          label: t('menu.promo'),
+          page: `/events/view/${eventId}/promo`,
+          current: at('promote'),
         },
         {
           icon: Users,
           label: t('menu.participants'),
           page: `/events/view/${eventId}/sellers`,
-          tab: true,
+          current: at('sellers'),
         },
         {
           icon: Box,
           label: t('menu.products'),
           page: `/events/view/${eventId}/products`,
           tab: true,
+          current: at('intake'),
         },
         ...(allows('sale')
           ? [
@@ -191,15 +215,23 @@ export function useNavigation({
                 icon: ShoppingCart,
                 label: t('menu.checkout'),
                 page: `/events/view/${eventId}/checkout`,
-                tab: true,
+                tab: !ended,
+                current: at('sale'),
               },
             ]
           : []),
         // The cash page also lists the offline sales that could not be booked
         ...(allows('cashSummary', 'sale')
-          ? [{ icon: Banknote, label: t('menu.cash'), page: `/events/view/${eventId}/cash` }]
+          ? [
+              {
+                icon: Banknote,
+                label: t('menu.cash'),
+                page: `/events/view/${eventId}/cash`,
+                tab: ended || !allows('sale'),
+                current: at('settle'),
+              },
+            ]
           : []),
-        { icon: Megaphone, label: t('menu.promo'), page: `/events/view/${eventId}/promo` },
         { icon: Settings, label: t('menu.settings'), page: `/events/view/${eventId}/settings` },
       ]
     : [];
