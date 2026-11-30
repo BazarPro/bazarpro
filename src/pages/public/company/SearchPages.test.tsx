@@ -51,7 +51,7 @@ describe.each(['de', 'en'])('search pages in %s', (language) => {
       </MemoryRouter>
     );
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getAllByRole('row')).toHaveLength(11);
+    expect(screen.getAllByRole('row')).toHaveLength(7);
     expectNoMissingTexts(container);
   });
 });

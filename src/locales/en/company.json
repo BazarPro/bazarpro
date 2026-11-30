@@ -584,90 +584,138 @@
     }
   },
   "comparison": {
-    "seoTitle": "Bazaar software compared: basarlino, easyBasar, MukiBasar, BazarPro",
-    "seoDescription": "Bazaar software compared: costs, checkout, labels, offline mode and open source at basarlino, easyBasar, MukiBasar and BazarPro – the free alternative.",
+    "seoTitle": "basarlino alternative: bazaar software compared | BazarPro",
+    "seoDescription": "BazarPro is the free alternative to basarlino, easyBasar and MukiBasar: the same workflow, no fee per seller, open source. The comparison.",
     "eyebrow": "Comparison",
-    "title": "Bazaar software <highlight>compared</highlight>",
-    "intro": "What does software for kids' bazaars, clothing bazaars and bike sales cost – and what can it do? BazarPro next to basarlino, easyBasar and MukiBasar.",
+    "title": "The <highlight>free</highlight> alternative to basarlino & co.",
+    "intro": "The same workflow – sign-up, labels, phone checkout, payouts. But without a fee per seller and without commission.",
+    "points": ["€0 for club and sellers", "No app needed", "Open source"],
+    "toExample": "See the worked example",
+    "scoreboardLabel": "Prices of bazaar software at a glance",
+    "short": {
+      "bazarpro": {
+        "price": "€0",
+        "unit": "for everything"
+      },
+      "basarlino": {
+        "price": "€1 + 1 %",
+        "unit": "per seller"
+      },
+      "easybasar": {
+        "price": "1 %",
+        "unit": "of revenue"
+      },
+      "mukibasar": {
+        "price": "€0.06",
+        "unit": "per item sold"
+      }
+    },
+    "example": {
+      "eyebrow": "Worked example",
+      "title": "What a typical kids' bazaar costs",
+      "text": "300 families sell €80 each – €24,000 in total. This goes to the software provider. Your club's own commission comes on top with all of them alike.",
+      "payer": "With basarlino, sellers pay this fee, collected by the organizer.",
+      "basarlinoAmount": "€642.60",
+      "basarlinoNote": "300 × (€1 + 1 % of €80) = €540 plus VAT",
+      "easybasarAmount": "at most €170",
+      "easybasarNote": "€50 + 0.5 % of €24,000",
+      "mukibasarAmount": "€199",
+      "mukibasarNote": "Komfort yearly plan; on the Flexi plan €0.06 per item sold",
+      "bazarproAmount": "€0",
+      "bazarproNote": "no fee, no commission",
+      "chartLabel": "Software costs for 300 sellers with €80 revenue each",
+      "footnote": "According to the providers' price pages, as of November 2026. basarlino and MukiBasar including VAT; easyBasar does not say."
+    },
+    "tableEyebrow": "Features",
+    "tableTitle": "What they all do – and where they differ",
     "tableCaption": "Features and costs of BazarPro, basarlino, easyBasar and MukiBasar",
+    "free": "Free",
     "feature": "Feature",
     "yes": "Yes",
     "no": "No",
     "unknown": "Not stated",
+    "legend": "Yes · No · not stated",
+    "legendText": "A dash means the provider's website says nothing about it – the feature may still exist.",
     "rows": {
       "price": "Costs",
-      "openSource": "Open source (public code)",
-      "selfHost": "Run on your own server",
-      "labels": "Sellers print labels",
-      "phoneCheckout": "Checkout with a phone",
+      "basics": "Online sign-up, labels, phone checkout, payouts",
       "offline": "Checkout without internet",
-      "settlement": "Automatic payouts",
       "cardPayment": "Built-in card payment",
-      "bikeProof": "Bike sale with frame number and record",
-      "germanServers": "Servers in Germany"
+      "germanServers": "Servers in Germany",
+      "selfHost": "Club can run it itself (open source)"
     },
     "cells": {
-      "bazarproPrice": "Free, no fee per seller",
-      "basarlinoPrice": "€1 + 1 % of revenue per seller with sales (net)",
+      "bazarproPrice": "Free",
+      "basarlinoPrice": "€1 + 1 % of revenue per seller (plus VAT)",
       "easybasarPrice": "1 % of revenue, from medium bazaars €50 + 0.5 %",
       "mukibasarPrice": "€0.06 per item sold or €199 a year",
-      "mit": "MIT license",
-      "docker": "with Docker",
       "app": "in the app",
-      "browserOrApp": "in the browser or app",
       "sumup": "SumUp",
-      "frankfurt": "Frankfurt am Main"
+      "frankfurt": "Frankfurt"
     },
-    "legend": "“Not stated” means we found nothing about it on the provider's website – the feature may still exist.",
-    "source": "As of November 2026. Details of the other providers according to their websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
-    "example": {
-      "eyebrow": "Worked example",
-      "title": "300 sellers, €80 revenue each",
-      "text": "A typical kids' bazaar: 300 families sell €80 each. This is what goes to the software provider – on top of the commission your club keeps.",
-      "basarlino": "300 × (€1 + 1 % of €80), plus 19 % VAT",
-      "basarlinoTotal": "€540 plus VAT (€642.60)",
-      "bazarpro": "no fee, no commission"
-    },
-    "strengths": {
-      "eyebrow": "A fair comparison",
-      "title": "Where the others are strong",
-      "text": "Every solution has its strengths. If one of them matters most to you, another offer may suit you better.",
-      "basarlino": "On the market since 2017 and, by its own account, over 9,000 bazaars. Plus card payment with SumUp, an online shop with reservations and helper scheduling.",
-      "easybasar": "Apps for sellers and organizers, support for various label printers and a pricing model that picks the cheaper option at the end.",
-      "mukibasar": "Runs in the browser without installation, the cash desk also offline. One seller number works at all MukiBasar bazaars."
+    "source": "As of November 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
+    "switch": {
+      "eyebrow": "Switching",
+      "title": "Switching is easy",
+      "steps": [
+        {
+          "title": "Create your bazaar",
+          "text": "Pick your kind of bazaar – the template sets labels, discounts and fees to match."
+        },
+        {
+          "title": "Send sellers the link",
+          "text": "Sellers sign up in the browser and list their items. They don't need an app."
+        },
+        {
+          "title": "Check out with a phone",
+          "text": "On the day, helpers scan the labels with their own phones. Payouts are ready right away."
+        }
+      ],
+      "note": "Items from other software are not imported – sellers list them again, which quick entry makes fast."
     },
     "why": {
       "eyebrow": "Why BazarPro",
-      "title": "The free alternative",
+      "title": "What sets BazarPro apart",
       "free": {
-        "title": "Free – really",
+        "metric": "€0",
+        "title": "Free",
         "text": "No fee per seller, no commission, no subscription. What you take in stays with your club, kindergarten or school."
       },
       "open": {
-        "title": "Open source, no vendor risk",
-        "text": "The code is on GitHub under the MIT license. You can review it and run BazarPro yourself – even if bazarpro.de ever went away."
-      },
-      "kinds": {
-        "title": "For every kind of bazaar",
-        "text": "Templates for kids' bazaars, clothing bazaars, ski swaps and bike sales – with frame numbers and a record for the police."
+        "metric": "MIT",
+        "title": "Open source – independent of us",
+        "text": "The code is openly on GitHub. You can run BazarPro yourself – even if bazarpro.de ever went away."
       },
       "data": {
+        "metric": "DE",
         "title": "Data in Germany",
         "text": "bazarpro.de runs on servers in Germany. Self-hosted, your data stays on your own server."
-      }
+      },
+      "kindsTitle": "Templates for every kind of bazaar",
+      "kindsText": "With frame numbers and a record for the police at bike sales."
+    },
+    "strengths": {
+      "title": "A fair comparison: where the others are strong",
+      "basarlino": "On the market since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
+      "easybasar": "Apps for sellers and organizers, various label printers, and at the end the system picks the cheaper pricing model by itself.",
+      "mukibasar": "Runs in the browser without installation, the cash desk also offline. One seller number works at all MukiBasar bazaars."
     },
     "faq": {
       "alternative": {
         "question": "Is BazarPro an alternative to basarlino?",
         "answer": "Yes. Like basarlino, BazarPro covers the whole run of a consignment bazaar: online seller sign-up, labels printed at home, phone checkout and automatic payouts. The difference: BazarPro costs sellers and organizers nothing and is open source."
       },
-      "switch": {
-        "question": "How do we switch to BazarPro?",
-        "answer": "Create your next bazaar – the template for your kind of bazaar sets everything up – and send your sellers the sign-up link. They register and list their items again. You can try it all first in the demo, without an account."
+      "app": {
+        "question": "Do sellers need an app?",
+        "answer": "No. Sellers sign up in the browser, list their items and print their labels at home. The cash desk runs in the browser too; you only need the BazarPro app to check out without internet."
+      },
+      "devices": {
+        "question": "What devices do we need on the day?",
+        "answer": "A phone or tablet with a camera per cash desk. You can add a handheld scanner. Sellers print their labels on plain paper themselves."
       },
       "catch": {
-        "question": "What's the catch if it's free?",
-        "answer": "There is none. BazarPro started as a student project at Ulm University and is developed further as open source. All features are free; there is no paid version."
+        "question": "Is there a catch because it's free?",
+        "answer": "No. BazarPro started as a student project at Ulm University and is developed further as open source. All features are free; there is no paid version. Because the code is open, you can also run BazarPro yourself at any time."
       },
       "cards": {
         "question": "Can buyers pay by card with BazarPro?",

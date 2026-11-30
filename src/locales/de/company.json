@@ -584,90 +584,138 @@
     }
   },
   "comparison": {
-    "seoTitle": "Kinderbasar-Software im Vergleich: basarlino, easyBasar, MukiBasar, BazarPro",
-    "seoDescription": "Basar-Software im Vergleich: Kosten, Kasse, Etiketten, Offline und Open Source bei basarlino, easyBasar, MukiBasar und BazarPro – die kostenlose Alternative.",
+    "seoTitle": "Basarlino-Alternative: Basar-Software im Vergleich | BazarPro",
+    "seoDescription": "BazarPro ist die kostenlose Alternative zu basarlino, easyBasar und MukiBasar: gleicher Ablauf, keine Gebühr pro Verkäufer, Open Source. Der Vergleich.",
     "eyebrow": "Vergleich",
-    "title": "Basar-Software <highlight>im Vergleich</highlight>",
-    "intro": "Was kostet welche Software für Kinderbasar, Kleiderbasar und Fahrradbörse – und was kann sie? BazarPro neben basarlino, easyBasar und MukiBasar.",
+    "title": "Die <highlight>kostenlose</highlight> Alternative zu basarlino & Co.",
+    "intro": "Gleicher Ablauf – Anmeldung, Etiketten, Handy-Kasse, Abrechnung. Aber ohne Gebühr pro Verkäufer und ohne Provision.",
+    "points": ["0 € für Verein und Verkäufer", "Keine App nötig", "Open Source"],
+    "toExample": "Zum Rechenbeispiel",
+    "scoreboardLabel": "Preise der Basar-Software auf einen Blick",
+    "short": {
+      "bazarpro": {
+        "price": "0 €",
+        "unit": "für alles"
+      },
+      "basarlino": {
+        "price": "1 € + 1 %",
+        "unit": "je Verkäufer"
+      },
+      "easybasar": {
+        "price": "1 %",
+        "unit": "vom Umsatz"
+      },
+      "mukibasar": {
+        "price": "0,06 €",
+        "unit": "je verkauftem Artikel"
+      }
+    },
+    "example": {
+      "eyebrow": "Rechenbeispiel",
+      "title": "So viel kostet ein typischer Kinderbasar",
+      "text": "300 Familien verkaufen je für 80 € – zusammen 24.000 € Umsatz. Das geht an den Anbieter der Software. Die Provision eures Vereins kommt bei allen gleich dazu.",
+      "payer": "Bei basarlino zahlen die Verkäufer diese Gebühr, eingesammelt vom Veranstalter.",
+      "basarlinoAmount": "642,60 €",
+      "basarlinoNote": "300 × (1 € + 1 % von 80 €) = 540 € zzgl. MwSt.",
+      "easybasarAmount": "höchstens 170 €",
+      "easybasarNote": "50 € + 0,5 % von 24.000 €",
+      "mukibasarAmount": "199 €",
+      "mukibasarNote": "Komfort-Jahrespaket; im Flexi-Tarif 0,06 € je verkauftem Artikel",
+      "bazarproAmount": "0 €",
+      "bazarproNote": "keine Gebühr, keine Provision",
+      "chartLabel": "Kosten für die Software bei 300 Verkäufern mit je 80 € Umsatz",
+      "footnote": "Nach den Preisseiten der Anbieter, Stand November 2026. basarlino und MukiBasar inklusive MwSt., bei easyBasar ist dazu nichts angegeben."
+    },
+    "tableEyebrow": "Funktionen",
+    "tableTitle": "Was alle können – und wo es Unterschiede gibt",
     "tableCaption": "Funktionen und Kosten von BazarPro, basarlino, easyBasar und MukiBasar",
+    "free": "Kostenlos",
     "feature": "Funktion",
     "yes": "Ja",
     "no": "Nein",
-    "unknown": "Keine Angabe",
+    "unknown": "Nicht angegeben",
+    "legend": "Ja · Nein · nicht angegeben",
+    "legendText": "Ein Strich heißt: Auf der Website des Anbieters steht dazu nichts – die Funktion kann es trotzdem geben.",
     "rows": {
       "price": "Kosten",
-      "openSource": "Open Source (Code öffentlich)",
-      "selfHost": "Auf eigenem Server betreiben",
-      "labels": "Etiketten selbst drucken",
-      "phoneCheckout": "Kasse per Smartphone",
+      "basics": "Online-Anmeldung, Etiketten, Handy-Kasse, Abrechnung",
       "offline": "Kasse ohne Internet",
-      "settlement": "Automatische Abrechnung",
-      "cardPayment": "Kartenzahlung eingebunden",
-      "bikeProof": "Fahrradbörse mit Rahmennummer und Nachweis",
-      "germanServers": "Server in Deutschland"
+      "cardPayment": "Kartenzahlung eingebaut",
+      "germanServers": "Server in Deutschland",
+      "selfHost": "Verein kann es selbst betreiben (Open Source)"
     },
     "cells": {
-      "bazarproPrice": "Kostenlos, ohne Gebühr pro Verkäufer",
-      "basarlinoPrice": "1 € + 1 % vom Umsatz pro Verkäufer mit Verkäufen (netto)",
+      "bazarproPrice": "Kostenlos",
+      "basarlinoPrice": "1 € + 1 % Umsatz je Verkäufer (zzgl. MwSt.)",
       "easybasarPrice": "1 % vom Umsatz, ab mittleren Basaren 50 € + 0,5 %",
-      "mukibasarPrice": "0,06 € pro verkauftem Artikel oder 199 € im Jahr",
-      "mit": "MIT-Lizenz",
-      "docker": "mit Docker",
+      "mukibasarPrice": "0,06 € je verkauftem Artikel oder 199 € im Jahr",
       "app": "in der App",
-      "browserOrApp": "im Browser oder in der App",
       "sumup": "SumUp",
-      "frankfurt": "Frankfurt am Main"
+      "frankfurt": "Frankfurt"
     },
-    "legend": "„Keine Angabe“ heißt: Auf der Website des Anbieters haben wir dazu nichts gefunden – die Funktion kann es trotzdem geben.",
-    "source": "Stand: November 2026. Angaben zu den anderen Anbietern laut deren Websites, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
-    "example": {
-      "eyebrow": "Rechenbeispiel",
-      "title": "300 Verkäufer, je 80 € Umsatz",
-      "text": "Ein typischer Kinderbasar: 300 Familien verkaufen je für 80 €. So viel geht an den Anbieter der Software – zusätzlich zur Provision, die euer Verein selbst einbehält.",
-      "basarlino": "300 × (1 € + 1 % von 80 €), zzgl. 19 % MwSt.",
-      "bazarpro": "keine Gebühr, keine Provision",
-      "basarlinoTotal": "540 € zzgl. MwSt. (642,60 €)"
-    },
-    "strengths": {
-      "eyebrow": "Fair verglichen",
-      "title": "Wo die anderen stark sind",
-      "text": "Jede Lösung hat ihre Stärken. Wenn euch eine davon besonders wichtig ist, passt vielleicht ein anderes Angebot besser.",
-      "basarlino": "Seit 2017 am Markt und nach eigenen Angaben über 9.000 Basare. Dazu Kartenzahlung mit SumUp, Online-Shop mit Reservierung und Helferplanung.",
-      "easybasar": "Apps für Verkäufer und Veranstalter, verschiedene Etikettendrucker und ein Preismodell, das am Ende automatisch das günstigere wählt.",
-      "mukibasar": "Läuft im Browser ohne Installation, die Kasse auch offline. Eine Verkäufernummer gilt für alle MukiBasar-Basare."
+    "source": "Stand: November 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
+    "switch": {
+      "eyebrow": "Wechseln",
+      "title": "So einfach wechselt ihr",
+      "steps": [
+        {
+          "title": "Basar anlegen",
+          "text": "Wähle die Art deines Basars – die Vorlage stellt Etiketten, Rabatte und Gebühren passend ein."
+        },
+        {
+          "title": "Link an Verkäufer schicken",
+          "text": "Verkäufer melden sich im Browser an und erfassen ihre Artikel. Eine App brauchen sie nicht."
+        },
+        {
+          "title": "Mit dem Handy kassieren",
+          "text": "Am Basartag scannen Helfer die Etiketten mit dem eigenen Handy. Die Abrechnung steht sofort."
+        }
+      ],
+      "note": "Artikel aus einer anderen Software werden nicht übernommen – Verkäufer erfassen sie neu, mit der Schnellerfassung geht das zügig."
     },
     "why": {
       "eyebrow": "Warum BazarPro",
-      "title": "Die kostenlose Alternative",
+      "title": "Was BazarPro ausmacht",
       "free": {
-        "title": "Kostenlos – wirklich",
+        "metric": "0 €",
+        "title": "Kostenlos",
         "text": "Keine Gebühr pro Verkäufer, keine Provision, kein Abo. Was ihr einnehmt, bleibt bei eurem Verein, eurer Kita oder eurer Schule."
       },
       "open": {
-        "title": "Open Source, kein Anbieter-Risiko",
-        "text": "Der Code liegt unter MIT-Lizenz auf GitHub. Ihr könnt ihn prüfen und BazarPro selbst betreiben – auch wenn es bazarpro.de einmal nicht mehr gäbe."
-      },
-      "kinds": {
-        "title": "Für jede Art von Basar",
-        "text": "Vorlagen für Kinderbasar, Kleiderbasar, Skibasar und Fahrradbörse – mit Rahmennummer und Nachweis für die Polizei."
+        "metric": "MIT",
+        "title": "Open Source – unabhängig von uns",
+        "text": "Der Code liegt offen auf GitHub. Ihr könnt BazarPro selbst betreiben – auch wenn es bazarpro.de einmal nicht mehr gäbe."
       },
       "data": {
+        "metric": "DE",
         "title": "Daten in Deutschland",
         "text": "bazarpro.de läuft auf Servern in Deutschland. Selbst betrieben liegen eure Daten auf eurem eigenen Server."
-      }
+      },
+      "kindsTitle": "Vorlagen für jede Art von Basar",
+      "kindsText": "Mit Rahmennummer und Nachweis für die Polizei bei der Fahrradbörse."
+    },
+    "strengths": {
+      "title": "Fair verglichen: Wo die anderen stark sind",
+      "basarlino": "Seit 2017 am Markt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
+      "easybasar": "Apps für Verkäufer und Veranstalter, verschiedene Etikettendrucker, und am Ende wählt das System automatisch das günstigere Preismodell.",
+      "mukibasar": "Läuft im Browser ohne Installation, die Kasse auch offline. Eine Verkäufernummer gilt für alle MukiBasar-Basare."
     },
     "faq": {
       "alternative": {
         "question": "Ist BazarPro eine Alternative zu basarlino?",
         "answer": "Ja. Wie basarlino deckt BazarPro den ganzen Ablauf eines Abgabebasars ab: Online-Anmeldung der Verkäufer, Etiketten zum Selbstdrucken, Kasse per Smartphone und automatische Abrechnung. Der Unterschied: BazarPro kostet weder Verkäufer noch Veranstalter etwas und ist Open Source."
       },
-      "switch": {
-        "question": "Wie wechseln wir zu BazarPro?",
-        "answer": "Lege deinen nächsten Basar an – die Vorlage für deine Art von Basar stellt alles passend ein – und schicke deinen Verkäufern den Link zur Anmeldung. Sie registrieren sich und erfassen ihre Artikel neu. Ausprobieren geht vorher ohne Konto in der Demo."
+      "app": {
+        "question": "Brauchen Verkäufer eine App?",
+        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; die BazarPro-App braucht ihr nur, wenn ihr auch ohne Internet kassieren wollt."
+      },
+      "devices": {
+        "question": "Welche Geräte brauchen wir am Basartag?",
+        "answer": "Pro Kasse ein Smartphone oder Tablet mit Kamera. Einen Hand-Scanner könnt ihr zusätzlich anschließen. Etiketten drucken die Verkäufer auf normalem Papier selbst."
       },
       "catch": {
-        "question": "Wo ist der Haken, wenn es kostenlos ist?",
-        "answer": "Es gibt keinen. BazarPro entstand als Studienprojekt an der Universität Ulm und wird als Open Source weiterentwickelt. Alle Funktionen sind kostenlos, eine bezahlte Version gibt es nicht."
+        "question": "Ein Haken, weil es kostenlos ist?",
+        "answer": "Nein. BazarPro entstand als Studienprojekt an der Universität Ulm und wird als Open Source weiterentwickelt. Alle Funktionen sind kostenlos, eine bezahlte Version gibt es nicht. Weil der Code offen ist, könnt ihr BazarPro außerdem jederzeit selbst betreiben."
       },
       "cards": {
         "question": "Kann man bei BazarPro mit Karte zahlen?",
