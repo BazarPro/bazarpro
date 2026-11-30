@@ -1,12 +1,13 @@
 import { api } from '../lib/api/functions';
-import { useQuery } from '../lib/api/react';
+import { useOptionalQuery as useQuery } from '../lib/api/react';
 import type { Id } from '../lib/api/types';
 import { ORGANIZER_STEPS, organizerStepStates, type OrganizerStep } from '../lib/nextSteps';
 
 /**
  * The step of the bazaar that is due now (#332), for the dot in the menu. The same queries
  * as the bazaar's overview, so on the way between its pages nothing loads twice. Undefined
- * while loading, for those who do not run the bazaar and once everything is done.
+ * while loading, for those who do not run the bazaar and once everything is done. Errors
+ * give no dot instead of breaking the page, e.g. right after the bazaar was deleted.
  */
 export function useCurrentBazaarStep(eventId: Id<'events'> | undefined): OrganizerStep | undefined {
   const roles = useQuery(api.eventRoles.getMyRolesForEvent, eventId ? { eventId } : 'skip');

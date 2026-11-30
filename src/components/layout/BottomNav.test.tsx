@@ -9,7 +9,11 @@ import { useQuery } from '../../lib/api/react';
 import '../../i18n';
 import { BottomNav } from './BottomNav';
 
-vi.mock('../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../lib/api/react', () => {
+  const useQuery = vi.fn();
+  // The dot in the menu reads the same results, only without throwing
+  return { useQuery, useOptionalQuery: (...args: unknown[]) => useQuery(...args) };
+});
 vi.mock('../../hooks/useInstanceConfig', () => ({
   useInstanceConfig: () => ({ isSingle: false }),
 }));
