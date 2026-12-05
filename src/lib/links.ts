@@ -16,3 +16,6 @@ export function selfHostUrl(language: string | undefined): string {
 
 /** The demo instance with sample bazaars, reset every night. */
 export const DEMO_URL = 'https://demo.bazarpro.de';
+
+/** The BazarPro platform: self-hosted instances link here ("Powered by BazarPro"). */
+export const BAZARPRO_URL = 'https://bazarpro.de';

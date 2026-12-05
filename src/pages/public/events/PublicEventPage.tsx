@@ -42,6 +42,8 @@ import { AdminModerationBox } from '../../../components/moderation/AdminModerati
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { Footer } from '../../../components/layout/Footer';
+import { MadeWithBazarPro } from '../../../components/events/MadeWithBazarPro';
+import type { StoredEventFeatures } from '../../../shared/eventFeatures';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
@@ -510,6 +512,11 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
       </div>
       {/* Impressum, Datenschutz and AGB; the event page is the start page of a self-hosted instance */}
       <div className="mt-16">
+        <div className="container mx-auto mb-8 px-4">
+          <MadeWithBazarPro
+            eventType={(event.features as StoredEventFeatures | undefined)?.eventType}
+          />
+        </div>
         <Footer />
       </div>
     </div>

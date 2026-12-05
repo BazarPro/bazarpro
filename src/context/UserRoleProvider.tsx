@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserRoleContext, type UserRole } from './UserRoleContext';
-import { localizedPath, splitLocalePrefix } from '../shared/localizedRoutes';
+import { localizedPath, splitLocalePrefix, SEARCH_PAGE_ROUTES } from '../shared/localizedRoutes';
 import { DEFAULT_LOCALE } from '../shared/constants';
 
 const LAST_PATH_KEY: Record<UserRole, string> = {
@@ -51,6 +51,7 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
       pathname.startsWith('/bazaars') ||
       pathname.startsWith('/pricing') ||
       pathname.startsWith('/about') ||
+      SEARCH_PAGE_ROUTES.includes(pathname) ||
       pathname.startsWith('/contact') ||
       pathname.startsWith('/privacy') ||
       pathname.startsWith('/terms') ||

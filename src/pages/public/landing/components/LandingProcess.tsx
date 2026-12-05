@@ -1,4 +1,4 @@
-import { Calendar, Tag, type LucideIcon } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Tag, type LucideIcon } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type ComponentType } from 'react';
 import { cn } from '../../../../lib/utils';
 import { useInView, usePrefersReducedMotion } from '../hooks/useLandingMotion';
@@ -12,7 +12,7 @@ import {
 } from './demo/ProcessVisuals';
 import { useTranslation } from 'react-i18next';
 
-const STEP_DURATION_MS = 5000;
+const STEP_DURATION_MS = 6500;
 const SWIPE_THRESHOLD_PX = 40;
 
 type Role = 'seller' | 'organizer';
@@ -36,7 +36,16 @@ const SELLER_AFTER: ProcessGroup = { role: 'seller', id: 'sellerAfter' };
 
 const ROLE_STYLES: Record<
   Role,
-  { icon: LucideIcon; badge: string; active: string; ring: string; text: string; bar: string }
+  {
+    icon: LucideIcon;
+    badge: string;
+    active: string;
+    ring: string;
+    text: string;
+    bar: string;
+    /** Ground of the scene: tells at a glance whose step it is */
+    scene: string;
+  }
 > = {
   // Roles in neutral and the action colour: yellow is for what is due now, green for states
   seller: {
@@ -46,6 +55,7 @@ const ROLE_STYLES: Record<
     ring: 'border-foreground/30',
     text: 'text-foreground',
     bar: 'bg-foreground/50',
+    scene: 'from-muted via-muted/70 to-muted/30',
   },
   organizer: {
     icon: Calendar,
@@ -54,6 +64,7 @@ const ROLE_STYLES: Record<
     ring: 'border-primary/50',
     text: 'text-primary',
     bar: 'bg-primary/70',
+    scene: 'from-primary/15 via-primary/5 to-transparent',
   },
 };
 
@@ -103,15 +114,6 @@ function StepNumber({ index, role, active }: { index: number; role: Role; active
   );
 }
 
-function ProgressBar({ role }: { role: Role }) {
-  return (
-    <span
-      className={cn('landing-progress absolute inset-x-0 bottom-0 h-1', ROLE_STYLES[role].bar)}
-      style={{ ['--landing-step-duration' as string]: `${STEP_DURATION_MS}ms` }}
-    />
-  );
-}
-
 /** One step on phones: number on the line, title and text, then its scene once in view. */
 function PhoneStep({
   index,
@@ -141,7 +143,10 @@ function PhoneStep({
       {/* The scene plays once it scrolls in; until then it keeps its place */}
       <div
         aria-hidden="true"
-        className="mt-4 flex min-h-56 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-muted/40 to-transparent p-4"
+        className={cn(
+          'mt-4 flex min-h-56 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br p-4',
+          ROLE_STYLES[role].scene
+        )}
       >
         {seen && (
           <div className="landing-fade-up flex w-full justify-center">
@@ -182,6 +187,7 @@ export function LandingProcess() {
 
   const activeStep = steps[active];
   const { Scene } = activeStep;
+  const ActiveRoleIcon = ROLE_STYLES[activeStep.group.role].icon;
 
   return (
     <section id="process-section" className="scroll-mt-20 py-20 sm:py-24">
@@ -206,9 +212,11 @@ export function LandingProcess() {
           onBlur={() => setHovered(false)}
         >
           <div
-            aria-hidden="true"
-            // The step list beside names the role; the scene alone, in the middle
-            className="relative order-last hidden h-[30rem] flex-col justify-center rounded-[2rem] bg-gradient-to-br from-primary/10 via-muted/40 to-transparent p-6 lg:sticky lg:top-24 lg:flex"
+            // The step list beside names the steps for screen readers; here only the controls
+            className={cn(
+              'relative order-last hidden h-[34rem] flex-col rounded-[2rem] bg-gradient-to-br p-6 transition-colors duration-500 lg:sticky lg:top-24 lg:flex',
+              ROLE_STYLES[activeStep.group.role].scene
+            )}
             onTouchStart={(e) => {
               touchStartX.current = e.touches[0].clientX;
             }}
@@ -219,10 +227,68 @@ export function LandingProcess() {
               if (Math.abs(dx) > SWIPE_THRESHOLD_PX) goTo(active + (dx < 0 ? 1 : -1));
             }}
           >
+            {/* Whose step it is, how far along, and the way back and forth */}
+            <div className="flex items-center justify-between gap-3">
+              <span
+                key={activeStep.group.id}
+                aria-hidden="true"
+                className={cn(
+                  'landing-fade-up inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold shadow-sm',
+                  ROLE_STYLES[activeStep.group.role].active
+                )}
+              >
+                <ActiveRoleIcon className="size-4" />
+                {groupLabel(activeStep.group)}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => goTo(active - 1)}
+                  aria-label={t('process.previous')}
+                  className="flex size-9 items-center justify-center rounded-full bg-background/80 text-foreground shadow-sm transition-colors hover:bg-background"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goTo(active + 1)}
+                  aria-label={t('process.next')}
+                  className="flex size-9 items-center justify-center rounded-full bg-background/80 text-foreground shadow-sm transition-colors hover:bg-background"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            </div>
+            <div aria-hidden="true" className="mt-4 flex gap-1.5">
+              {steps.map((step, index) => (
+                <span
+                  key={step.id}
+                  className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"
+                >
+                  {index < active && (
+                    <span className={cn('absolute inset-0', ROLE_STYLES[step.group.role].bar)} />
+                  )}
+                  {index === active &&
+                    (autoplay ? (
+                      <span
+                        key={`p-${active}`}
+                        className={cn(
+                          'landing-progress absolute inset-0',
+                          ROLE_STYLES[step.group.role].bar
+                        )}
+                        style={{ ['--landing-step-duration' as string]: `${STEP_DURATION_MS}ms` }}
+                      />
+                    ) : (
+                      <span className={cn('absolute inset-0', ROLE_STYLES[step.group.role].bar)} />
+                    ))}
+                </span>
+              ))}
+            </div>
             {/* key remounts the scene so its animations replay */}
             <div
               key={active}
-              className="landing-fade-up flex min-h-0 w-full flex-1 items-center justify-center"
+              aria-hidden="true"
+              className="landing-fade-up flex min-h-0 w-full flex-1 items-center justify-center pt-4"
             >
               <Scene />
             </div>
@@ -321,9 +387,6 @@ export function LandingProcess() {
                           </div>
                         </div>
                       </div>
-                      {isActive && autoplay && (
-                        <ProgressBar key={`d-${active}`} role={step.group.role} />
-                      )}
                     </button>
                   </li>
                 </Fragment>

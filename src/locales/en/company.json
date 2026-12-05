@@ -72,7 +72,8 @@
       "eyebrow": "Use cases",
       "title": "For every consignment sale",
       "text": "Wherever sellers drop off their things and a team sells them. When you create a bazaar, you pick its kind and BazarPro presets suitable settings.",
-      "guide": "Read the guide"
+      "guide": "Read the guide",
+      "more": "Learn more"
     },
     "bazaarTypes": {
       "kids": {
@@ -393,6 +394,333 @@
       "title": "After the bazaar: sorted in minutes",
       "text": "Every seller has a fixed sort mark. Helpers sort unsold items by the large digit first, then into the basket – no scanning, no list. And the label stays for the next bazaar.",
       "cta": "How it works, with a mini game"
+    }
+  },
+  "bazaarPages": {
+    "start": "Start with this template",
+    "demo": "See the demo",
+    "free": "Free for organizers and sellers · Open source",
+    "stepsEyebrow": "How it works",
+    "stepsTitle": "From setup to payout",
+    "faqEyebrow": "FAQ",
+    "faqTitle": "Good to know",
+    "guide": "Detailed guide in the documentation",
+    "moreTitle": "For other bazaars too",
+    "comparisonTitle": "Switching from other bazaar software?",
+    "comparisonText": "basarlino, easyBasar, UnserBasar and BazarPro side by side: costs, features and differences.",
+    "comparisonLink": "See the comparison",
+    "steps": ["prepare", "labels", "sale", "payout"],
+    "kidsBazaar": {
+      "seoTitle": "Free software for kids' consignment sales | BazarPro",
+      "seoDescription": "Run a kids' consignment sale with free open-source software: online seller sign-up, labels printed at home, phone checkout and automatic payouts.",
+      "eyebrow": "Kids' bazaar",
+      "title": "Software for your <highlight>kids' bazaar</highlight>",
+      "intro": "Hundreds of families, thousands of small items, one morning of sales: BazarPro handles sign-up, labels, checkout and payouts – for kids' clothing, toy and numbered bazaars.",
+      "steps": {
+        "prepare": {
+          "title": "Set up in minutes",
+          "text": "The kids' bazaar template sets everything up: small labels, up to 50 items per seller, optional photos, discounts at the end. Change whatever you do differently."
+        },
+        "labels": {
+          "title": "Families list and print themselves",
+          "text": "Sellers sign up online, list their items with size and price in quick entry and print 40 labels per page on plain paper."
+        },
+        "sale": {
+          "title": "Check out with a phone",
+          "text": "At the cash desk, helpers scan all of a buyer's items into one cart with the phone camera. The desk applies late-day discounts by itself."
+        },
+        "payout": {
+          "title": "Sort back and pay out",
+          "text": "With universal labels, helpers sort unsold items by the big digit – no scanning, no number lists. Every seller's payout is ready right away."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "What does BazarPro cost for a kids' bazaar?",
+          "answer": "Nothing. No fee per seller, no commission for BazarPro, no subscription. You set the commission for your kindergarten, school or club yourself – and all of it stays with you."
+        },
+        "numbers": {
+          "question": "Does it work as a numbered bazaar with seller numbers?",
+          "answer": "Yes. Every seller gets their own number for the bazaar. Instead of the number, the label can carry a universal mark: helpers sort back faster, and unsold items keep their label for the next bazaar."
+        },
+        "hardware": {
+          "question": "Do we need scanners or tills?",
+          "answer": "No. A phone or tablet with a camera is enough per cash desk, and every family prints their labels at home. You can add a handheld scanner."
+        },
+        "offline": {
+          "question": "What if the internet fails in the hall?",
+          "answer": "In the BazarPro app for Android and iOS, the cash desk keeps selling without internet and books the sales once the connection is back."
+        }
+      }
+    },
+    "clothingBazaar": {
+      "seoTitle": "Run a clothing bazaar or flea market – free software | BazarPro",
+      "seoDescription": "Software for clothing bazaars, second-hand sales and flea markets: online sign-up, labels with size and price, phone checkout, payouts at a click.",
+      "eyebrow": "Clothing bazaar & flea market",
+      "title": "Run a clothing bazaar – <highlight>without the paperwork</highlight>",
+      "intro": "Women's clothing bazaar, second-hand market or a school flea market: sellers list their items online, you check out with a phone, BazarPro does the accounting.",
+      "steps": {
+        "prepare": {
+          "title": "Pick the template",
+          "text": "The clothing & second-hand template suggests 30 items per seller, discounts up to 30 % and a 10 % commission. Categories like clothes, shoes and household are preselected."
+        },
+        "labels": {
+          "title": "Labels with size and price",
+          "text": "Sellers print small labels themselves, with size and price on them. Photos are optional, quick entry works without."
+        },
+        "sale": {
+          "title": "Questions, offers, one cart",
+          "text": "Visitors browse the online catalog, ask the seller or send a price offer. At the cash desk everything goes into one cart."
+        },
+        "payout": {
+          "title": "Payouts at a click",
+          "text": "Revenue, commission and payout are fixed for every seller. Sellers see what has sold while the bazaar is still on."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "What does the software cost for a clothing bazaar?",
+          "answer": "Nothing – neither for organizers nor for sellers. BazarPro takes no commission and no fee per seller. You set your own commission."
+        },
+        "fleaMarket": {
+          "question": "Does it work for a flea market?",
+          "answer": "Yes. If sellers hand in their items and a team sells, it works like a clothing bazaar. If they sell at their own stall, turn on direct sale: the buyer pays the seller, the cash desk books the sale and collects only the commission."
+        },
+        "photos": {
+          "question": "Do sellers have to photograph every item?",
+          "answer": "No. Photos are optional with this template. With a photo, an item looks better in the online catalog, though."
+        },
+        "unsold": {
+          "question": "What happens to unsold items?",
+          "answer": "Helpers sort them back into the seller's basket by the mark on the label. Every seller gets the pickup time by email."
+        }
+      }
+    },
+    "skiBazaar": {
+      "seoTitle": "Run a ski swap – free software for winter sports sales | BazarPro",
+      "seoDescription": "Software for ski swaps and winter sports sales: negotiable prices, minimum price, questions to sellers, phone checkout and automatic payouts. Free.",
+      "eyebrow": "Ski swap",
+      "title": "The ski swap for your <highlight>ski club</highlight>",
+      "intro": "Skis, boots, helmets and winter clothing: fewer items, higher prices and many questions about size and condition. BazarPro is set up for that.",
+      "steps": {
+        "prepare": {
+          "title": "Ski swap template",
+          "text": "Up to 15 items per seller, large labels with price, a 10 % commission as a suggestion. Categories for ski, snowboard and winter sports are preselected."
+        },
+        "labels": {
+          "title": "Size, brand, condition",
+          "text": "Sellers list skis, boots and helmets with size and brand, ideally with a photo, and print the large label with price themselves."
+        },
+        "sale": {
+          "title": "Haggle down to the minimum",
+          "text": "Buyers send price offers or ask questions beforehand. At the cash desk, prices can go down to the minimum the seller set."
+        },
+        "payout": {
+          "title": "Clean accounting",
+          "text": "Every sale is booked at the actual price. At the end, every seller's payout is fixed."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "What does BazarPro cost for a ski swap?",
+          "answer": "Nothing. There is no fee and no commission for BazarPro. You set the commission your ski club keeps."
+        },
+        "negotiate": {
+          "question": "Can buyers haggle at the cash desk?",
+          "answer": "Yes. Sellers set a price and a minimum price. The cash desk sells at any price in between, not below."
+        },
+        "questions": {
+          "question": "Can buyers ask questions beforehand?",
+          "answer": "Yes. In the online catalog, visitors ask the seller directly, for example about the binding or the condition."
+        },
+        "hardware": {
+          "question": "What do we need on the day?",
+          "answer": "Phones or tablets for intake and checkout – nothing else. Sellers print their labels at home."
+        }
+      }
+    },
+    "bikeExchange": {
+      "seoTitle": "Run a bike sale – free software with frame numbers | BazarPro",
+      "seoDescription": "Software for bike sales and bike swaps: online sign-up, required frame number, intake fee, phone checkout and a record for the police. Free.",
+      "eyebrow": "Bike sale",
+      "title": "Software for your <highlight>bike sale</highlight>",
+      "intro": "Hand in bikes, sell them at the cash desk, pay out after: BazarPro follows how a bike sale runs – with frame numbers, negotiable prices and, if you want, a record for the police.",
+      "steps": {
+        "prepare": {
+          "title": "Bike sale template",
+          "text": "Photos and frame number are required, and an intake fee applies to every accepted bike. Categories for bikes, kids' bikes and accessories are preselected."
+        },
+        "labels": {
+          "title": "A large label on the bike",
+          "text": "Sellers list their bike with photo, frame number and price and print the large label themselves. At intake, one scan is enough."
+        },
+        "sale": {
+          "title": "Haggling at the cash desk",
+          "text": "Buyers send price offers beforehand or haggle on site down to the minimum price. The cash desk books the agreed price."
+        },
+        "payout": {
+          "title": "Payout and record",
+          "text": "Every seller's payout is ready right away. For sales with a record, you get a list of all bikes offered as PDF or CSV."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "What does BazarPro cost for a bike sale?",
+          "answer": "Nothing. BazarPro takes no fee and no commission. You set your intake fee and commission yourself, and both stay with you."
+        },
+        "police": {
+          "question": "Is there a record against stolen bikes?",
+          "answer": "Yes. If you want, only private sellers take part, the frame number is required, and name, address and bike data are fixed from the first bike listed. At the end you export a list of all bikes offered as PDF or CSV."
+        },
+        "clubs": {
+          "question": "Is BazarPro suitable for cycling clubs?",
+          "answer": "Yes. BazarPro is free and open source. Use it right on bazarpro.de or run it with Docker on your own server, under your own domain."
+        },
+        "hardware": {
+          "question": "Do we need till hardware?",
+          "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well."
+        }
+      }
+    }
+  },
+  "comparison": {
+    "seoTitle": "basarlino alternative: bazaar software compared | BazarPro",
+    "seoDescription": "BazarPro is the free alternative to basarlino, easyBasar and UnserBasar: the same workflow, no fee per seller, open source. The comparison.",
+    "eyebrow": "Comparison",
+    "title": "The <highlight>free</highlight> alternative to basarlino & co.",
+    "intro": "The same workflow – sign-up, labels, phone checkout, payouts. But without a fee per seller and without commission.",
+    "points": ["€0 for club and sellers", "No app needed", "Open source"],
+    "toExample": "See the worked example",
+    "scoreboardLabel": "Prices of bazaar software at a glance",
+    "short": {
+      "bazarpro": {
+        "price": "€0",
+        "unit": "for everything"
+      },
+      "basarlino": {
+        "price": "€1 + 1 %",
+        "unit": "per seller"
+      },
+      "easybasar": {
+        "price": "1 %",
+        "unit": "of revenue"
+      },
+      "unserbasar": {
+        "price": "€10–50",
+        "unit": "per bazaar"
+      }
+    },
+    "example": {
+      "eyebrow": "Worked example",
+      "title": "What a typical kids' bazaar costs",
+      "text": "300 families sell €80 each – €24,000 in total. This goes to the software provider. Your club's own commission comes on top with all of them alike.",
+      "payer": "With basarlino, sellers pay this fee; easyBasar and UnserBasar charge the organizer.",
+      "basarlinoAmount": "€642.60",
+      "basarlinoNote": "300 × (€1 + 1 % of €80) = €540 plus VAT",
+      "easybasarAmount": "€170",
+      "easybasarNote": "€50 + 0.5 % of €24,000 (model from €10,000 revenue)",
+      "bazarproAmount": "€0",
+      "bazarproNote": "no fee, no commission",
+      "chartLabel": "Software costs for 300 sellers with €80 revenue each",
+      "footnote": "According to the providers' price pages, as of November 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
+      "unserbasarAmount": "€40",
+      "unserbasarNote": "Flat fee for up to 300 seller numbers"
+    },
+    "tableEyebrow": "Features",
+    "tableTitle": "What they all do – and where they differ",
+    "tableCaption": "Features and costs of BazarPro, basarlino, easyBasar and UnserBasar",
+    "free": "Free",
+    "feature": "Feature",
+    "yes": "Yes",
+    "no": "No",
+    "unknown": "Not stated",
+    "legend": "Yes · No · not stated",
+    "legendText": "A dash means the provider's website says nothing about it – the feature may still exist.",
+    "rows": {
+      "price": "Costs",
+      "basics": "Online sign-up, labels, phone checkout, payouts",
+      "offline": "Checkout without internet",
+      "cardPayment": "Built-in card payment",
+      "germanServers": "Servers in Germany",
+      "selfHost": "Club can run it itself (open source)"
+    },
+    "cells": {
+      "bazarproPrice": "Free",
+      "basarlinoPrice": "€1 + 1 % of revenue per seller (plus VAT)",
+      "easybasarPrice": "1 % of revenue, from medium bazaars €50 + 0.5 %",
+      "app": "in the app",
+      "sumup": "SumUp",
+      "unserbasarPrice": "€10–50 per bazaar, depending on the number of seller numbers",
+      "pcOrAndroid": "PC or Android"
+    },
+    "source": "As of November 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
+    "switch": {
+      "eyebrow": "Switching",
+      "title": "Switching is easy",
+      "steps": [
+        {
+          "title": "Create your bazaar",
+          "text": "Pick your kind of bazaar – the template sets labels, discounts and fees to match."
+        },
+        {
+          "title": "Send sellers the link",
+          "text": "Sellers sign up in the browser and list their items. They don't need an app."
+        },
+        {
+          "title": "Check out with a phone",
+          "text": "On the day, helpers scan the labels with their own phones. Payouts are ready right away."
+        }
+      ],
+      "note": "Items from other software are not imported – sellers list them again, which quick entry makes fast."
+    },
+    "why": {
+      "eyebrow": "Why BazarPro",
+      "title": "What sets BazarPro apart",
+      "free": {
+        "metric": "€0",
+        "title": "Free",
+        "text": "No fee per seller, no commission, no subscription. What you take in stays with your club, kindergarten or school."
+      },
+      "open": {
+        "metric": "MIT",
+        "title": "Open source – independent of us",
+        "text": "The code is openly on GitHub. You can run BazarPro yourself – even if bazarpro.de ever went away."
+      },
+      "data": {
+        "metric": "DE",
+        "title": "Data in Germany",
+        "text": "bazarpro.de runs on servers in Germany. Self-hosted, your data stays on your own server."
+      },
+      "kindsTitle": "Templates for every kind of bazaar",
+      "kindsText": "With frame numbers and a record for the police at bike sales."
+    },
+    "strengths": {
+      "title": "A fair comparison: where the others are strong",
+      "basarlino": "On the market since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
+      "easybasar": "Apps for sellers and organizers, no fee per seller, various label printers – and at the end the system picks the cheaper pricing model by itself.",
+      "unserbasar": "Very cheap: a one-time €10–50 per bazaar, no commission. A free cash desk for PC and Android that also works offline, plus helper management and group emails."
+    },
+    "faq": {
+      "alternative": {
+        "question": "Is BazarPro an alternative to basarlino?",
+        "answer": "Yes. Like basarlino, BazarPro covers the whole run of a consignment bazaar: online seller sign-up, labels printed at home, phone checkout and automatic payouts. The difference: BazarPro costs sellers and organizers nothing and is open source."
+      },
+      "app": {
+        "question": "Do sellers need an app?",
+        "answer": "No. Sellers sign up in the browser, list their items and print their labels at home. The cash desk runs in the browser too; you only need the BazarPro app to check out without internet."
+      },
+      "devices": {
+        "question": "What devices do we need on the day?",
+        "answer": "A phone or tablet with a camera per cash desk. You can add a handheld scanner. Sellers print their labels on plain paper themselves."
+      },
+      "catch": {
+        "question": "Is there a catch because it's free?",
+        "answer": "No. BazarPro started as a student project at Ulm University and is developed further as open source. All features are free; there is no paid version. Because the code is open, you can also run BazarPro yourself at any time."
+      },
+      "cards": {
+        "question": "Can buyers pay by card with BazarPro?",
+        "answer": "Card payment is not built into BazarPro. You can put your own card terminal next to the cash desk and take the amount there."
+      }
     }
   }
 }

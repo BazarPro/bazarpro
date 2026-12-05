@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Footer } from '../../../components/layout/Footer';
 import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
@@ -30,6 +31,8 @@ import { OpenSourceSection } from './components/OpenSourceSection';
 import { UniversalLabelSection } from './components/UniversalLabelSection';
 import { useStartActions } from './components/useStartActions';
 import { Trans, useTranslation } from 'react-i18next';
+import { useLocalizedPath } from '../../../i18n/useLocale';
+import { BAZAAR_TYPE_PAGES } from '../../../shared/localizedRoutes';
 
 interface Highlight {
   icon: LucideIcon;
@@ -90,12 +93,24 @@ const BAZAAR_TYPES: {
   id: 'kids' | 'bikes' | 'toys' | 'ski' | 'fleaMarket' | 'books';
   /** Guide in the documentation */
   guide?: string;
+  /** The page for this kind of bazaar */
+  page?: string;
 }[] = [
-  { icon: Baby, id: 'kids', guide: '/ratgeber/kinderbasar-organisieren/' },
-  { icon: Bike, id: 'bikes', guide: '/ratgeber/fahrradboerse-organisieren/' },
+  {
+    icon: Baby,
+    id: 'kids',
+    guide: '/ratgeber/kinderbasar-organisieren/',
+    page: BAZAAR_TYPE_PAGES.kidsBazaar,
+  },
+  {
+    icon: Bike,
+    id: 'bikes',
+    guide: '/ratgeber/fahrradboerse-organisieren/',
+    page: BAZAAR_TYPE_PAGES.bikeExchange,
+  },
   { icon: ToyBrick, id: 'toys' },
-  { icon: Snowflake, id: 'ski' },
-  { icon: Shirt, id: 'fleaMarket' },
+  { icon: Snowflake, id: 'ski', page: BAZAAR_TYPE_PAGES.skiBazaar },
+  { icon: Shirt, id: 'fleaMarket', page: BAZAAR_TYPE_PAGES.clothingBazaar },
   { icon: BookOpen, id: 'books' },
 ];
 
@@ -128,6 +143,7 @@ const FEATURE_LIST = [
 export function FeaturesPage() {
   const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
   const { t, i18n } = useTranslation(['company', 'landing']);
+  const localized = useLocalizedPath();
   const jsonLd = useMemo(
     () => softwareApplication(FEATURE_LIST.map((id) => t(`featuresPage.list.${id}`))),
     [t]
@@ -200,7 +216,7 @@ export function FeaturesPage() {
               {t('featuresPage.useCases.text')}
             </SectionHeading>
             <ul className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {BAZAAR_TYPES.map(({ icon: Icon, id, guide }) => (
+              {BAZAAR_TYPES.map(({ icon: Icon, id, guide, page }) => (
                 <li key={id} className="flex flex-col rounded-xl border bg-card p-5 shadow-xs">
                   <h3 className="mb-2 flex items-center gap-3 font-semibold">
                     <Icon className="h-5 w-5 shrink-0 text-primary" />
@@ -209,17 +225,28 @@ export function FeaturesPage() {
                   <p className="text-pretty text-sm text-muted-foreground">
                     {t(`featuresPage.bazaarTypes.${id}.text`)}
                   </p>
-                  {guide && (
-                    <a
-                      href={docsUrl(i18n.resolvedLanguage, guide)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-                    >
-                      {t('featuresPage.useCases.guide')}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+                  <span className="mt-auto flex flex-wrap gap-x-4 pt-3">
+                    {page && (
+                      <Link
+                        to={localized(page)}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        {t('featuresPage.useCases.more')}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    )}
+                    {guide && (
+                      <a
+                        href={docsUrl(i18n.resolvedLanguage, guide)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        {t('featuresPage.useCases.guide')}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

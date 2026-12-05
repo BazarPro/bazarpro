@@ -96,7 +96,14 @@
     "version": "Version {{version}}",
     "labels": "Universal-Etiketten",
     "bazaars": "Basare finden",
-    "demo": "Demo"
+    "demo": "Demo",
+    "kinds": "Für deinen Basar",
+    "kidsBazaar": "Kinderbasar",
+    "clothingBazaar": "Kleiderbasar & Flohmarkt",
+    "skiBazaar": "Skibasar",
+    "bikeExchange": "Fahrradbörse",
+    "comparison": "Basar-Software im Vergleich",
+    "madeWith": "Organisiert mit <brand>BazarPro</brand> – kostenlose Open-Source-Software für Basare"
   },
   "actions": {
     "back": "Zurück",

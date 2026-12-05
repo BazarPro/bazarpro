@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button';
 import { selfHostUrl } from '../../../lib/links';
 import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
+import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
 import { useStartActions } from './components/useStartActions';
@@ -20,18 +21,15 @@ const FAQ = ['free', 'useCases', 'commission', 'hardware', 'universalLabels', 's
 export function PricingPage() {
   const { isAuthenticated, registrationOpen, goToOrganizer, goToSeller } = useStartActions();
   const { t, i18n } = useTranslation(['company', 'landing']);
-  const jsonLd = useMemo(
-    () => [
-      softwareApplication(),
-      faqPage(
-        FAQ.map((id) => ({
-          question: t(`pricing.faq.items.${id}.question`),
-          answer: t(`pricing.faq.items.${id}.answer`),
-        }))
-      ),
-    ],
+  const faq = useMemo(
+    () =>
+      FAQ.map((id) => ({
+        question: t(`pricing.faq.items.${id}.question`),
+        answer: t(`pricing.faq.items.${id}.answer`),
+      })),
     [t]
   );
+  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
@@ -111,24 +109,7 @@ export function PricingPage() {
         <section className="bg-muted/40 py-20 sm:py-24">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('pricing.faq.eyebrow')} title={t('pricing.faq.title')} />
-            <div className="mx-auto max-w-3xl space-y-3">
-              {FAQ.map((id) => (
-                <details
-                  key={id}
-                  className="group rounded-xl border bg-card p-5 shadow-xs open:shadow-md sm:p-6"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
-                    <h3>{t(`pricing.faq.items.${id}.question`)}</h3>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-open:rotate-45">
-                      +
-                    </span>
-                  </summary>
-                  <p className="mt-3 text-pretty leading-relaxed text-muted-foreground">
-                    {t(`pricing.faq.items.${id}.answer`)}
-                  </p>
-                </details>
-              ))}
-            </div>
+            <FaqList entries={faq} />
           </div>
         </section>
 

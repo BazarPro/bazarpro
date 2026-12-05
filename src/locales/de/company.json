@@ -72,7 +72,8 @@
       "eyebrow": "Einsatzbereiche",
       "title": "Für jeden Second-Hand-Basar",
       "text": "Überall, wo Verkäufer ihre Sachen abgeben und ein Team sie verkauft. Beim Anlegen wählst du die Art, BazarPro setzt passende Einstellungen.",
-      "guide": "Zum Ratgeber"
+      "guide": "Zum Ratgeber",
+      "more": "Mehr erfahren"
     },
     "bazaarTypes": {
       "kids": {
@@ -393,6 +394,333 @@
       "title": "Nach dem Basar: sortiert in Minuten",
       "text": "Jeder Verkäufer hat ein festes Sortierzeichen. Helfer sortieren unverkaufte Ware erst nach der großen Ziffer, dann in den Korb – ohne Scannen, ohne Liste. Und das Etikett bleibt für den nächsten Basar.",
       "cta": "So funktioniert's: mit Mini-Spiel"
+    }
+  },
+  "bazaarPages": {
+    "start": "Mit dieser Vorlage starten",
+    "demo": "Demo ansehen",
+    "free": "Kostenlos für Veranstalter und Verkäufer · Open Source",
+    "stepsEyebrow": "So läuft es ab",
+    "stepsTitle": "Vom Anlegen bis zur Auszahlung",
+    "faqEyebrow": "Häufige Fragen",
+    "faqTitle": "Gut zu wissen",
+    "guide": "Ausführlicher Ratgeber in der Dokumentation",
+    "moreTitle": "Auch für andere Basare",
+    "comparisonTitle": "Wechsel von einer anderen Basar-Software?",
+    "comparisonText": "basarlino, easyBasar, UnserBasar und BazarPro im direkten Vergleich: Kosten, Funktionen und Unterschiede.",
+    "comparisonLink": "Zum Vergleich",
+    "steps": ["prepare", "labels", "sale", "payout"],
+    "kidsBazaar": {
+      "seoTitle": "Kinderbasar-Software kostenlos – Kinderkleiderbasar organisieren | BazarPro",
+      "seoDescription": "Kinderbasar organisieren mit kostenloser Open-Source-Software: Online-Anmeldung, Etiketten zum Selbstdrucken, Kasse per Handy und automatische Abrechnung.",
+      "eyebrow": "Kinderbasar",
+      "title": "Software für deinen <highlight>Kinderbasar</highlight>",
+      "intro": "Hunderte Familien, Tausende kleine Teile, ein Vormittag Verkauf: BazarPro übernimmt Anmeldung, Etiketten, Kasse und Abrechnung – für Kinderkleiderbasar, Spielzeugbasar und Nummernbasar.",
+      "steps": {
+        "prepare": {
+          "title": "Basar in Minuten anlegen",
+          "text": "Die Vorlage Kinderbasar stellt alles passend ein: kleine Etiketten, bis zu 50 Artikel pro Verkäufer, Fotos freiwillig, Rabatte zum Schluss. Was bei euch anders ist, änderst du einfach."
+        },
+        "labels": {
+          "title": "Familien erfassen und drucken selbst",
+          "text": "Verkäufer melden sich online an, erfassen ihre Teile mit Größe und Preis in der Schnellerfassung und drucken 40 Etiketten pro Seite auf normalem Papier."
+        },
+        "sale": {
+          "title": "Kassieren mit dem Handy",
+          "text": "An der Kasse scannen Helfer alle Teile eines Käufers mit der Handykamera in einen Warenkorb. Rabatte gegen Ende rechnet die Kasse selbst."
+        },
+        "payout": {
+          "title": "Zurücksortieren und auszahlen",
+          "text": "Mit Universal-Etiketten sortieren Helfer Unverkauftes nach der großen Ziffer zurück – ohne Scannen und Nummernlisten. Die Abrechnung jedes Verkäufers steht sofort."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "Was kostet BazarPro für einen Kinderbasar?",
+          "answer": "Nichts. Es gibt keine Gebühr pro Verkäufer, keine Provision für BazarPro und kein Abo. Die Provision für euren Kindergarten, eure Schule oder euren Verein legt ihr selbst fest – sie bleibt vollständig bei euch."
+        },
+        "numbers": {
+          "question": "Geht das auch als Nummernbasar mit Verkäufernummern?",
+          "answer": "Ja. Jeder Verkäufer bekommt für den Basar eine eigene Nummer. Statt der Nummer kann auch ein Universal-Zeichen auf dem Etikett stehen: Damit sortieren Helfer schneller zurück, und unverkaufte Teile behalten ihr Etikett für den nächsten Basar."
+        },
+        "hardware": {
+          "question": "Brauchen wir Scanner oder Kassen?",
+          "answer": "Nein. Pro Kasse reicht ein Smartphone oder Tablet mit Kamera, die Etiketten druckt jede Familie zu Hause. Einen Hand-Scanner kannst du zusätzlich anschließen."
+        },
+        "offline": {
+          "question": "Was passiert, wenn das Internet in der Halle ausfällt?",
+          "answer": "In der BazarPro-App für Android und iOS verkauft die Kasse ohne Internet weiter und bucht die Verkäufe nach, sobald die Verbindung zurück ist."
+        }
+      }
+    },
+    "clothingBazaar": {
+      "seoTitle": "Kleiderbasar & Flohmarkt organisieren – kostenlose Software | BazarPro",
+      "seoDescription": "Software für Kleiderbasar, Second-Hand-Basar und Flohmarkt: Online-Anmeldung, Etiketten mit Größe und Preis, Kasse per Smartphone, Abrechnung auf Knopfdruck.",
+      "eyebrow": "Kleiderbasar & Flohmarkt",
+      "title": "Kleiderbasar organisieren – <highlight>ohne Zettelwirtschaft</highlight>",
+      "intro": "Damenkleiderbasar, Second-Hand-Markt oder Flohmarkt von Schule und Gemeinde: Verkäufer erfassen ihre Ware online, ihr kassiert per Handy, BazarPro rechnet ab.",
+      "steps": {
+        "prepare": {
+          "title": "Vorlage wählen",
+          "text": "Die Vorlage Kleider- & Second-Hand-Basar schlägt 30 Artikel pro Verkäufer, Rabatte bis 30 % und 10 % Provision vor. Kategorien wie Kleidung, Schuhe und Haushalt sind schon ausgewählt."
+        },
+        "labels": {
+          "title": "Etiketten mit Größe und Preis",
+          "text": "Verkäufer drucken kleine Etiketten selbst, mit Größe und Preis darauf. Fotos sind freiwillig, die Schnellerfassung geht auch ohne."
+        },
+        "sale": {
+          "title": "Fragen, Preisvorschläge, Warenkorb",
+          "text": "Besucher stöbern im Online-Katalog, fragen beim Verkäufer nach oder schicken einen Preisvorschlag. An der Kasse landet alles in einem Warenkorb."
+        },
+        "payout": {
+          "title": "Abrechnung auf Knopfdruck",
+          "text": "Umsatz, Provision und Auszahlung stehen für jeden Verkäufer fest. Verkäufer sehen schon während des Basars, was verkauft ist."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "Was kostet die Software für einen Kleiderbasar?",
+          "answer": "Nichts – weder für Veranstalter noch für Verkäufer. BazarPro nimmt keine Provision und kein Geld pro Verkäufer. Eure eigene Provision legt ihr selbst fest."
+        },
+        "fleaMarket": {
+          "question": "Geht das auch für einen Flohmarkt?",
+          "answer": "Ja. Geben Verkäufer ihre Sachen ab und ein Team verkauft, läuft es wie beim Kleiderbasar. Verkaufen sie selbst an ihrem Stand, schaltest du den Direktverkauf ein: Der Käufer bezahlt beim Verkäufer, die Kasse bucht den Verkauf und kassiert nur die Provision."
+        },
+        "photos": {
+          "question": "Müssen Verkäufer jedes Teil fotografieren?",
+          "answer": "Nein. Fotos sind bei dieser Vorlage freiwillig. Mit Foto sieht ein Teil im Online-Katalog aber besser aus."
+        },
+        "unsold": {
+          "question": "Was passiert mit unverkaufter Ware?",
+          "answer": "Helfer sortieren sie nach dem Sortierzeichen auf dem Etikett in den Korb des Verkäufers zurück. Den Abholtermin erfährt jeder Verkäufer per E-Mail."
+        }
+      }
+    },
+    "skiBazaar": {
+      "seoTitle": "Skibasar organisieren – kostenlose Software für Wintersportbörsen | BazarPro",
+      "seoDescription": "Software für Skibasar und Wintersportbörse: Verhandlungsbasis, Mindestpreis, Fragen an Verkäufer, Kasse per Smartphone und automatische Abrechnung. Kostenlos.",
+      "eyebrow": "Skibasar",
+      "title": "Der Skibasar für deinen <highlight>Skiclub</highlight>",
+      "intro": "Ski, Skischuhe, Helme und Wintersportkleidung: weniger Teile, dafür höhere Preise und viele Fragen zu Größe und Zustand. BazarPro ist darauf eingestellt.",
+      "steps": {
+        "prepare": {
+          "title": "Vorlage Skibasar",
+          "text": "Bis zu 15 Artikel pro Verkäufer, große Etiketten mit Preis, 10 % Provision als Vorschlag. Kategorien für Ski, Snowboard und Wintersport sind schon ausgewählt."
+        },
+        "labels": {
+          "title": "Größe, Marke, Zustand",
+          "text": "Verkäufer erfassen Ski, Schuhe und Helme mit Größe und Marke, gern mit Foto, und drucken das große Etikett mit Preis selbst."
+        },
+        "sale": {
+          "title": "Verhandeln bis zum Mindestpreis",
+          "text": "Käufer schicken vorab Preisvorschläge oder fragen nach. An der Kasse darf bis zum Mindestpreis verhandelt werden, den der Verkäufer festgelegt hat."
+        },
+        "payout": {
+          "title": "Sauber abgerechnet",
+          "text": "Jeder Verkauf ist mit dem tatsächlichen Preis gebucht. Am Ende steht die Auszahlung für jeden Verkäufer fest."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "Was kostet BazarPro für einen Skibasar?",
+          "answer": "Nichts. Es gibt keine Gebühr und keine Provision für BazarPro. Die Provision, die euer Skiclub einbehält, legt ihr selbst fest."
+        },
+        "negotiate": {
+          "question": "Kann an der Kasse verhandelt werden?",
+          "answer": "Ja. Verkäufer geben einen Preis und einen Mindestpreis an. Die Kasse verkauft zu jedem Preis dazwischen, darunter nicht."
+        },
+        "questions": {
+          "question": "Können Käufer vorher Fragen stellen?",
+          "answer": "Ja. Im Online-Katalog fragen Besucher direkt beim Verkäufer nach, etwa nach der Bindung oder dem Zustand."
+        },
+        "hardware": {
+          "question": "Was brauchen wir am Basartag?",
+          "answer": "Smartphones oder Tablets für Annahme und Kasse – mehr nicht. Die Etiketten drucken die Verkäufer zu Hause."
+        }
+      }
+    },
+    "bikeExchange": {
+      "seoTitle": "Fahrradbörse organisieren – kostenlose Software mit Rahmennummer | BazarPro",
+      "seoDescription": "Software für Fahrradbörse und Radmarkt: Online-Anmeldung, Rahmennummer als Pflichtfeld, Annahmegebühr, Kasse per Smartphone, Nachweis für die Polizei. Kostenlos.",
+      "eyebrow": "Fahrradbörse",
+      "title": "Software für deine <highlight>Fahrradbörse</highlight>",
+      "intro": "Räder abgeben, an der Kasse verkaufen, danach auszahlen: BazarPro bildet den Ablauf einer Fahrradbörse ab – mit Rahmennummer, Verhandlungsbasis und auf Wunsch einem Nachweis für die Polizei.",
+      "steps": {
+        "prepare": {
+          "title": "Vorlage Fahrradbörse",
+          "text": "Fotos und Rahmennummer sind Pflicht, die Annahmegebühr fällt für jedes angenommene Rad an. Kategorien für Fahrräder, Kinderräder und Zubehör sind schon ausgewählt."
+        },
+        "labels": {
+          "title": "Großes Etikett am Rad",
+          "text": "Verkäufer erfassen ihr Rad mit Foto, Rahmennummer und Preis und drucken das große Etikett selbst. Bei der Annahme genügt ein Scan."
+        },
+        "sale": {
+          "title": "Verhandeln an der Kasse",
+          "text": "Käufer schicken vorab Preisvorschläge oder verhandeln vor Ort bis zum Mindestpreis. Die Kasse bucht den vereinbarten Preis."
+        },
+        "payout": {
+          "title": "Auszahlung und Nachweis",
+          "text": "Die Abrechnung jedes Verkäufers steht sofort. Für Märkte mit Nachweis gibt es am Ende eine Liste aller angebotenen Räder als PDF oder CSV."
+        }
+      },
+      "faq": {
+        "cost": {
+          "question": "Was kostet BazarPro für eine Fahrradbörse?",
+          "answer": "Nichts. BazarPro nimmt keine Gebühr und keine Provision. Annahmegebühr und Provision eurer Börse legt ihr selbst fest, beides bleibt bei euch."
+        },
+        "police": {
+          "question": "Gibt es einen Nachweis gegen gestohlene Räder?",
+          "answer": "Ja. Auf Wunsch nehmen nur Privatverkäufer teil, die Rahmennummer ist Pflicht, und Name, Anschrift und Rad-Daten stehen ab dem ersten erfassten Rad fest. Am Ende exportierst du eine Liste aller angebotenen Räder als PDF oder CSV."
+        },
+        "clubs": {
+          "question": "Eignet sich BazarPro für Radvereine und Fahrradgruppen?",
+          "answer": "Ja. BazarPro ist kostenlos und Open Source. Ihr nutzt es direkt auf bazarpro.de oder betreibt es mit Docker auf eurem eigenen Server, mit eurer eigenen Domain."
+        },
+        "hardware": {
+          "question": "Brauchen wir Kassentechnik?",
+          "answer": "Nein. Annahme und Kasse laufen über die Kamera von Smartphones oder Tablets. Ein Hand-Scanner geht zusätzlich."
+        }
+      }
+    }
+  },
+  "comparison": {
+    "seoTitle": "Basarlino-Alternative: Basar-Software im Vergleich | BazarPro",
+    "seoDescription": "BazarPro ist die kostenlose Alternative zu basarlino, easyBasar und UnserBasar: gleicher Ablauf, keine Gebühr pro Verkäufer, Open Source. Der Vergleich.",
+    "eyebrow": "Vergleich",
+    "title": "Die <highlight>kostenlose</highlight> Alternative zu basarlino & Co.",
+    "intro": "Gleicher Ablauf – Anmeldung, Etiketten, Handy-Kasse, Abrechnung. Aber ohne Gebühr pro Verkäufer und ohne Provision.",
+    "points": ["0 € für Verein und Verkäufer", "Keine App nötig", "Open Source"],
+    "toExample": "Zum Rechenbeispiel",
+    "scoreboardLabel": "Preise der Basar-Software auf einen Blick",
+    "short": {
+      "bazarpro": {
+        "price": "0 €",
+        "unit": "für alles"
+      },
+      "basarlino": {
+        "price": "1 € + 1 %",
+        "unit": "je Verkäufer"
+      },
+      "easybasar": {
+        "price": "1 %",
+        "unit": "vom Umsatz"
+      },
+      "unserbasar": {
+        "price": "10–50 €",
+        "unit": "pro Basar"
+      }
+    },
+    "example": {
+      "eyebrow": "Rechenbeispiel",
+      "title": "So viel kostet ein typischer Kinderbasar",
+      "text": "300 Familien verkaufen je für 80 € – zusammen 24.000 € Umsatz. Das geht an den Anbieter der Software. Die Provision eures Vereins kommt bei allen gleich dazu.",
+      "payer": "Bei basarlino zahlen die Verkäufer diese Gebühr; easyBasar und UnserBasar berechnen sie dem Veranstalter.",
+      "basarlinoAmount": "642,60 €",
+      "basarlinoNote": "300 × (1 € + 1 % von 80 €) = 540 € zzgl. MwSt.",
+      "easybasarAmount": "170 €",
+      "easybasarNote": "50 € + 0,5 % von 24.000 € (Modell ab 10.000 € Umsatz)",
+      "bazarproAmount": "0 €",
+      "bazarproNote": "keine Gebühr, keine Provision",
+      "chartLabel": "Kosten für die Software bei 300 Verkäufern mit je 80 € Umsatz",
+      "footnote": "Nach den Preisseiten der Anbieter, Stand November 2026. basarlino inklusive MwSt. (540 € netto); bei easyBasar und UnserBasar ist die MwSt. nicht eindeutig angegeben.",
+      "unserbasarAmount": "40 €",
+      "unserbasarNote": "Pauschale für bis zu 300 Verkäufernummern"
+    },
+    "tableEyebrow": "Funktionen",
+    "tableTitle": "Was alle können – und wo es Unterschiede gibt",
+    "tableCaption": "Funktionen und Kosten von BazarPro, basarlino, easyBasar und UnserBasar",
+    "free": "Kostenlos",
+    "feature": "Funktion",
+    "yes": "Ja",
+    "no": "Nein",
+    "unknown": "Nicht angegeben",
+    "legend": "Ja · Nein · nicht angegeben",
+    "legendText": "Ein Strich heißt: Auf der Website des Anbieters steht dazu nichts – die Funktion kann es trotzdem geben.",
+    "rows": {
+      "price": "Kosten",
+      "basics": "Online-Anmeldung, Etiketten, Handy-Kasse, Abrechnung",
+      "offline": "Kasse ohne Internet",
+      "cardPayment": "Kartenzahlung eingebaut",
+      "germanServers": "Server in Deutschland",
+      "selfHost": "Verein kann es selbst betreiben (Open Source)"
+    },
+    "cells": {
+      "bazarproPrice": "Kostenlos",
+      "basarlinoPrice": "1 € + 1 % Umsatz je Verkäufer (zzgl. MwSt.)",
+      "easybasarPrice": "1 % vom Umsatz, ab mittleren Basaren 50 € + 0,5 %",
+      "app": "in der App",
+      "sumup": "SumUp",
+      "unserbasarPrice": "10–50 € pro Basar, je nach Zahl der Verkäufernummern",
+      "pcOrAndroid": "PC oder Android"
+    },
+    "source": "Stand: November 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
+    "switch": {
+      "eyebrow": "Wechseln",
+      "title": "So einfach wechselt ihr",
+      "steps": [
+        {
+          "title": "Basar anlegen",
+          "text": "Wähle die Art deines Basars – die Vorlage stellt Etiketten, Rabatte und Gebühren passend ein."
+        },
+        {
+          "title": "Link an Verkäufer schicken",
+          "text": "Verkäufer melden sich im Browser an und erfassen ihre Artikel. Eine App brauchen sie nicht."
+        },
+        {
+          "title": "Mit dem Handy kassieren",
+          "text": "Am Basartag scannen Helfer die Etiketten mit dem eigenen Handy. Die Abrechnung steht sofort."
+        }
+      ],
+      "note": "Artikel aus einer anderen Software werden nicht übernommen – Verkäufer erfassen sie neu, mit der Schnellerfassung geht das zügig."
+    },
+    "why": {
+      "eyebrow": "Warum BazarPro",
+      "title": "Was BazarPro ausmacht",
+      "free": {
+        "metric": "0 €",
+        "title": "Kostenlos",
+        "text": "Keine Gebühr pro Verkäufer, keine Provision, kein Abo. Was ihr einnehmt, bleibt bei eurem Verein, eurer Kita oder eurer Schule."
+      },
+      "open": {
+        "metric": "MIT",
+        "title": "Open Source – unabhängig von uns",
+        "text": "Der Code liegt offen auf GitHub. Ihr könnt BazarPro selbst betreiben – auch wenn es bazarpro.de einmal nicht mehr gäbe."
+      },
+      "data": {
+        "metric": "DE",
+        "title": "Daten in Deutschland",
+        "text": "bazarpro.de läuft auf Servern in Deutschland. Selbst betrieben liegen eure Daten auf eurem eigenen Server."
+      },
+      "kindsTitle": "Vorlagen für jede Art von Basar",
+      "kindsText": "Mit Rahmennummer und Nachweis für die Polizei bei der Fahrradbörse."
+    },
+    "strengths": {
+      "title": "Fair verglichen: Wo die anderen stark sind",
+      "basarlino": "Seit 2017 am Markt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
+      "easybasar": "Apps für Verkäufer und Veranstalter, keine Gebühr pro Verkäufer, verschiedene Etikettendrucker – und am Ende wählt das System automatisch das günstigere Preismodell.",
+      "unserbasar": "Sehr günstig: einmalig 10–50 € pro Basar, ohne Provision. Kostenlose Kasse für PC und Android, die auch offline läuft, dazu Helferverwaltung und Rundmails."
+    },
+    "faq": {
+      "alternative": {
+        "question": "Ist BazarPro eine Alternative zu basarlino?",
+        "answer": "Ja. Wie basarlino deckt BazarPro den ganzen Ablauf eines Abgabebasars ab: Online-Anmeldung der Verkäufer, Etiketten zum Selbstdrucken, Kasse per Smartphone und automatische Abrechnung. Der Unterschied: BazarPro kostet weder Verkäufer noch Veranstalter etwas und ist Open Source."
+      },
+      "app": {
+        "question": "Brauchen Verkäufer eine App?",
+        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; die BazarPro-App braucht ihr nur, wenn ihr auch ohne Internet kassieren wollt."
+      },
+      "devices": {
+        "question": "Welche Geräte brauchen wir am Basartag?",
+        "answer": "Pro Kasse ein Smartphone oder Tablet mit Kamera. Einen Hand-Scanner könnt ihr zusätzlich anschließen. Etiketten drucken die Verkäufer auf normalem Papier selbst."
+      },
+      "catch": {
+        "question": "Ein Haken, weil es kostenlos ist?",
+        "answer": "Nein. BazarPro entstand als Studienprojekt an der Universität Ulm und wird als Open Source weiterentwickelt. Alle Funktionen sind kostenlos, eine bezahlte Version gibt es nicht. Weil der Code offen ist, könnt ihr BazarPro außerdem jederzeit selbst betreiben."
+      },
+      "cards": {
+        "question": "Kann man bei BazarPro mit Karte zahlen?",
+        "answer": "Eine Kartenzahlung ist in BazarPro nicht eingebaut. Ihr könnt aber ein eigenes Kartenterminal neben die Kasse stellen und den Betrag dort kassieren."
+      }
     }
   }
 }
