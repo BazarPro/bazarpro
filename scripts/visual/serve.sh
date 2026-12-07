@@ -32,6 +32,8 @@ if [ "${VISUAL_RESEED:-}" = "1" ] || [ ! -f "$fixture/demo.sql.gz" ]; then
   rm -rf "$storage"
   mkdir -p "$storage"
 fi
-gunzip -c "$fixture/demo.sql.gz" | psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 >/dev/null
+# pg_dump 17 sets transaction_timeout, which older servers (16 on ubuntu-24.04) do not know
+gunzip -c "$fixture/demo.sql.gz" | grep -v '^SET transaction_timeout' |
+  psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 >/dev/null
 cp -r "$fixture/files/." "$storage"
 exec "$here/backend.sh"
