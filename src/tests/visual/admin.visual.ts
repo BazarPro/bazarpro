@@ -1,6 +1,21 @@
+import type { Page } from '@playwright/test';
 import { test, expect, snap, openAndSnap, selectTab, login, USERS } from './fixtures';
 
 /** The admin area: every page and its tabs, with the dialogs that decide something. */
+
+/**
+ * The last login of every user (src/pages/administrator/AdminUsersPage.tsx): the other
+ * tests log in at the same time, so it depends on which of them ran first. On a laptop its
+ * column, on a phone the line under the name.
+ */
+function lastLogins(page: Page) {
+  return [
+    page.locator('tbody tr td:nth-child(4)'),
+    page.locator('tbody tr td:first-child > div:last-child'),
+  ];
+}
+
+const masks = (page: Page, path: string) => (path === '/admin/users' ? lastLogins(page) : []);
 
 const PAGES = [
   ['overview', '/admin'],
@@ -22,7 +37,7 @@ for (const [name, path] of PAGES) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await page.waitForLoadState('networkidle');
-    await snap(page, `admin-${name}`);
+    await snap(page, `admin-${name}`, { mask: masks(page, path) });
   });
 }
 
@@ -63,7 +78,9 @@ test('tabs', async ({ page }) => {
     await page.goto(path);
     for (const [name, tab] of tabs) {
       await selectTab(page, tab);
-      await snap(page, `admin${path.replace('/admin', '').replace(/\//g, '-')}-${name}`);
+      await snap(page, `admin${path.replace('/admin', '').replace(/\//g, '-')}-${name}`, {
+        mask: masks(page, path),
+      });
     }
   }
 });
