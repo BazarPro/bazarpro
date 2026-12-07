@@ -14,6 +14,15 @@ export const START_PATHS = {
 export type StartRole = keyof typeof START_PATHS;
 
 /**
+ * Whether a path is one of the start routes. They only pass the visitor on, so they stay
+ * out of the in-app history: "back" from the login or the wizard would land there and be
+ * sent straight back (NavigationHistoryProvider).
+ */
+export function isStartPath(pathname: string): boolean {
+  return (Object.values(START_PATHS) as string[]).includes(pathname.replace(/\/+$/, ''));
+}
+
+/**
  * Where a start button leads. Visitors set up a bazaar first and sign up only to create it;
  * without registration the wizard would end in a locked form, so they log in first (#334).
  */

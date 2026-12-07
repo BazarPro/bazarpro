@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { startTarget } from './startTargets';
+import { isStartPath, startTarget } from './startTargets';
 
 describe('startTarget', () => {
   it('sends signed-in users to their own area', () => {
@@ -18,5 +18,14 @@ describe('startTarget', () => {
     const visitor = { isAuthenticated: false, registrationOpen: false };
     expect(startTarget('organizer', visitor)).toBe('/login?redirect=%2Fevents%2Fnew');
     expect(startTarget('seller', visitor)).toBe('/login?redirect=%2Fmy-products');
+  });
+});
+
+describe('isStartPath', () => {
+  it('knows the start routes, with or without a trailing slash', () => {
+    expect(isStartPath('/start/organizer')).toBe(true);
+    expect(isStartPath('/start/seller/')).toBe(true);
+    expect(isStartPath('/start')).toBe(false);
+    expect(isStartPath('/events/new')).toBe(false);
   });
 });
