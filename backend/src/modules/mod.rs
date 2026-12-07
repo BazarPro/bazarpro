@@ -38,6 +38,7 @@ pub mod seller_records;
 pub mod services;
 pub mod settlement;
 pub mod site_pages;
+pub mod text_limits;
 pub mod users;
 pub mod walk_in_sellers;
 

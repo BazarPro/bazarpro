@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { TEXT_LIMITS } from '../../../shared/textLimits';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -115,6 +116,7 @@ export function ProfileCard({ user }: ProfileCardProps) {
               <Label htmlFor="firstName">{t('profile.firstName')}</Label>
               <Input
                 id="firstName"
+                maxLength={TEXT_LIMITS.personName}
                 placeholder={t('profile.firstNamePlaceholder')}
                 readOnly={fixed}
                 {...register('firstName')}
@@ -127,6 +129,7 @@ export function ProfileCard({ user }: ProfileCardProps) {
               <Label htmlFor="lastName">{t('profile.lastName')}</Label>
               <Input
                 id="lastName"
+                maxLength={TEXT_LIMITS.personName}
                 placeholder={t('profile.lastNamePlaceholder')}
                 readOnly={fixed}
                 {...register('lastName')}

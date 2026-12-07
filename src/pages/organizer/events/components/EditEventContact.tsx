@@ -1,6 +1,8 @@
 import { FormSection } from '../../../../components/ui/form-section';
 import { FieldError } from '../../../../components/ui/field-error';
 import { useFormContext } from 'react-hook-form';
+import { TextLength } from '../../../../components/ui/text-length';
+import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/text-area';
 import { Input } from '../../../../components/ui/input';
@@ -26,6 +28,7 @@ export function EditEventContact({
   const lockCommission = feeLock === 'running';
   const {
     register,
+    watch,
     formState: { errors },
   } = useFormContext();
 
@@ -37,9 +40,11 @@ export function EditEventContact({
           <Textarea
             id="contactInfo"
             {...register('contactInfo')}
+            maxLength={TEXT_LIMITS.eventContact}
             placeholder={t('contact.placeholder')}
             rows={3}
           />
+          <TextLength value={watch('contactInfo')} limit="eventContact" />
           {errors.contactInfo && <FieldError>{errors.contactInfo.message as string}</FieldError>}
         </div>
       )}

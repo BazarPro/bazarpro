@@ -310,5 +310,17 @@
     "inUse": "{{count}} upcoming or running bazaars still offer this service. It can be deleted once they are over.",
     "duplicate": "A service with this name already exists.",
     "nameLength": "The name must be 1 to {{max}} characters long."
+  },
+  "text": {
+    "tooLong": {
+      "eventTitle": "The title must be at most {{max}} characters long.",
+      "eventLocation": "The venue must be at most {{max}} characters long.",
+      "eventDescription": "The description must be at most {{max}} characters long.",
+      "eventContact": "The contact details must be at most {{max}} characters long.",
+      "itemTitle": "The title must be at most {{max}} characters long.",
+      "itemDescription": "The description must be at most {{max}} characters long.",
+      "personName": "First and last name must be at most {{max}} characters long each.",
+      "other": "The text must be at most {{max}} characters long."
+    }
   }
 }
