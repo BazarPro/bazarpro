@@ -1,32 +1,21 @@
 import { Calendar, MapPin, Search } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Input } from '../../../../components/ui/input';
 import { Button } from '../../../../components/ui/button';
 import { ScrollRow } from '../../../../components/ui/scroll-row';
-import { ImageWithFallback } from '../../../../components/ui/image-with-fallback';
-import { formatDateDE, formatDateRangeDE } from '../../../../lib/utils';
-import { stripMarkdownToText } from '../../../../lib/markdown';
-import type { Id } from '../../../../lib/api/types';
+import type { Doc } from '../../../../lib/api/types';
+import { api } from '../../../../lib/api/functions';
+import { usePublicQuery } from '../../../../hooks/usePublicQuery';
+import { BazaarResultCard } from '../../../../components/events/BazaarSearch';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Label } from '../../../../components/ui/label';
 import { CardGridSkeleton, Loading } from '../../../../components/ui/loading';
 import { useTranslation } from 'react-i18next';
-import { formatEventPlace } from '../../../../shared/eventJsonLd';
-
-export interface LandingEvent {
-  _id: Id<'events'>;
-  title: string;
-  description: string;
-  startDate: number;
-  endDate?: number;
-  location: string;
-  coverImage?: Id<'_storage'>;
-}
 
 interface LandingEventsSectionProps {
   /** undefined while loading */
-  events: LandingEvent[] | undefined;
+  events: Doc<'events'>[] | undefined;
   includePast: boolean;
   onIncludePastChange: (include: boolean) => void;
   onCreateEventClick: () => void;
@@ -41,7 +30,7 @@ export function LandingEventsSection({
   const { t } = useTranslation('landing');
   const navigate = useNavigate();
   const [place, setPlace] = useState('');
-  const now = Date.now();
+  const categories = usePublicQuery(api.categories.getAllCategories, {});
 
   return (
     <section className="py-20 bg-muted/30 border-y">
@@ -105,58 +94,16 @@ export function LandingEventsSection({
               contentKey={events.length}
               className="items-stretch gap-6 scroll-px-2 px-2 pb-6"
             >
-              {events.map((event) => {
-                const isPast = event.endDate ? event.endDate < now : event.startDate < now;
-                return (
-                  <Link
-                    key={event._id}
-                    to={`/public-events/${event._id}`}
-                    state={{ from: '/' }}
-                    data-landing-event-card
-                    className={`snap-start shrink-0 w-[85%] sm:w-[70%] md:w-[45%] lg:w-[35%] xl:w-[30%] bg-card rounded-xl border overflow-hidden hover:shadow-md hover:border-primary/40 transition-all flex flex-col self-stretch ${isPast ? 'opacity-75 grayscale-[0.5]' : ''}`}
-                  >
-                    <div className="aspect-[16/10] overflow-hidden relative border-b">
-                      <ImageWithFallback
-                        storageId={event.coverImage}
-                        alt={event.title}
-                        className="w-full h-full object-cover"
-                      />
-                      {isPast && (
-                        <div className="absolute top-3 right-3 bg-muted/90 backdrop-blur-sm text-muted-foreground px-2 py-1 rounded text-[10px] font-bold border border-border">
-                          {t('events.ended')}
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-5 flex flex-col flex-1 space-y-4">
-                      <div className="space-y-1 flex-1">
-                        <h3 className="text-lg font-bold line-clamp-1 leading-tight">
-                          {event.title}
-                        </h3>
-                        <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-                          {stripMarkdownToText(event.description)}
-                        </p>
-                      </div>
-
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-xs font-medium">
-                          <Calendar className="h-3.5 w-3.5 text-primary" />
-                          <span className="text-foreground">
-                            {event.endDate
-                              ? formatDateRangeDE(event.startDate, event.endDate)
-                              : formatDateDE(event.startDate)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs font-medium">
-                          <MapPin className="h-3.5 w-3.5 text-secondary-foreground/70" />
-                          <span className="text-foreground line-clamp-1">
-                            {formatEventPlace(event)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+              {events.map((event) => (
+                // The same card as the bazaar search, so a bazaar looks alike everywhere
+                <div
+                  key={event._id}
+                  data-landing-event-card
+                  className="snap-start shrink-0 w-[85%] sm:w-[70%] md:w-[45%] lg:w-[35%] xl:w-[30%] self-stretch"
+                >
+                  <BazaarResultCard found={{ event }} categories={categories} from="/" />
+                </div>
+              ))}
             </ScrollRow>
           </div>
         ) : (

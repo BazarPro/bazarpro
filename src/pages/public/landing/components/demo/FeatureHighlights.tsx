@@ -238,7 +238,7 @@ function DiscountDemo({ running }: { running: boolean }) {
       <div className="flex flex-col items-center gap-2">
         <HangTag className="w-20" title={t('features.highlights.discount.demo.item')} price={20} />
         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">
-          <Check className="size-3" /> {t('features.highlights.discount.demo.sameLabel')}
+          <Check className="size-3 shrink-0" /> {t('features.highlights.discount.demo.sameLabel')}
         </span>
       </div>
       <div className="mt-3 w-40 space-y-2 rounded-2xl border bg-card p-3 shadow-lg">
