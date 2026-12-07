@@ -865,6 +865,41 @@ async fn with_login_disabled_nobody_can_sign_in(db: PgPool) {
     assert_eq!(ok.body, json!({ "signingIn": true }));
 }
 
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn with_login_disabled_admins_still_sign_in(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    disable_starter_products(&db).await;
+    app.sign_up("admin@example.org").await;
+    sqlx::query("UPDATE users SET system_role = 'admin' WHERE email = 'admin@example.org'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let mut conn = db.acquire().await.unwrap();
+    flags::set(&mut conn, flags::LOGIN_ENABLED, false)
+        .await
+        .unwrap();
+
+    // The admin who switched login off can come back and switch it on again
+    let password = app
+        .password(
+            json!({ "flow": "signIn", "email": "admin@example.org", "password": "geheim123" }),
+        )
+        .await;
+    assert_eq!(password.body, json!({ "signingIn": true }));
+    oauth::sign_in(
+        &app.state,
+        Provider::GitHub,
+        &identity("7", "admin@example.org", true),
+    )
+    .await
+    .unwrap();
+    // Not for anyone else
+    let stranger = app
+        .password(json!({ "flow": "signUp", "email": "neu@example.org", "password": "geheim123" }))
+        .await;
+    assert_eq!(stranger.body["code"], "LOGIN_DISABLED");
+}
+
 fn sign_up_body(email: &str) -> Value {
     json!({ "flow": "signUp", "email": email, "password": "geheim123" })
 }
@@ -930,4 +965,41 @@ async fn sign_ups_of_one_client_are_limited(db: PgPool) {
         .password_from("198.51.100.1", sign_up_body("b@example.org"))
         .await;
     assert_eq!(other.body, json!({ "signingIn": false }));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_command_line_sets_a_password_and_signs_out(db: PgPool) {
+    use bazarpro_backend::auth::password_flows::set_password;
+    let app = TestApp::new(db.clone());
+    disable_starter_products(&db).await;
+    let session = app.sign_up("erika@example.org").await;
+
+    assert!(
+        set_password(&db, "erika@example.org", "kurz".into())
+            .await
+            .is_err()
+    );
+    assert!(
+        set_password(&db, "nobody@example.org", "geheim12345".into())
+            .await
+            .is_err()
+    );
+    set_password(&db, "Erika@Example.org", "geheim12345".into())
+        .await
+        .unwrap();
+
+    let me = app.get("/api/auth/session", Some(&session)).await;
+    assert_eq!(me.body, json!({ "userId": null }));
+    let old = app
+        .password(
+            json!({ "flow": "signIn", "email": "erika@example.org", "password": "geheim123" }),
+        )
+        .await;
+    assert_eq!(old.status, StatusCode::UNAUTHORIZED);
+    let new = app
+        .password(
+            json!({ "flow": "signIn", "email": "erika@example.org", "password": "geheim12345" }),
+        )
+        .await;
+    assert_eq!(new.body, json!({ "signingIn": true }));
 }

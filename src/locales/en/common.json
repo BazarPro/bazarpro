@@ -57,6 +57,7 @@
     "messages": "Contact requests",
     "log": "Log",
     "legalPages": "Legal texts",
+    "features": "Features",
     "switchRole": "Switch area",
     "organizer": "Organize",
     "participant": "Sell",
@@ -68,12 +69,17 @@
       "approvals": "{{count}} bazaars awaiting approval",
       "messages": "{{count}} open contact requests"
     },
-    "categories": "Categories",
+    "categories": "Categories & services",
     "allBazaars": "All bazaars",
-    "sales": "Sales"
+    "switchBazaar": "Switch bazaar",
+    "newBazaar": "Create new bazaar",
+    "sales": "Sales",
+    "findBazaars": "Find bazaars",
+    "find": "Find",
+    "now": "Due now"
   },
   "footer": {
-    "tagline": "The modern platform for marketplace bazaars",
+    "tagline": "Second-hand bazaars without the paperwork.",
     "product": "Product",
     "features": "Features",
     "pricing": "Pricing",
@@ -86,8 +92,18 @@
     "terms": "Terms",
     "imprint": "Imprint",
     "poweredBy": "Powered by",
-    "rights": "© {{year}} BazarPro. All rights reserved.",
-    "version": "Version {{version}}"
+    "rights": "© {{year}} BazarPro · Open source under the MIT licence",
+    "version": "Version {{version}}",
+    "labels": "Universal labels",
+    "bazaars": "Find bazaars",
+    "demo": "Demo",
+    "kinds": "For your bazaar",
+    "kidsBazaar": "Kids' bazaar",
+    "clothingBazaar": "Clothing bazaar & flea market",
+    "skiBazaar": "Ski swap",
+    "bikeExchange": "Bike sale",
+    "comparison": "Bazaar software compared",
+    "madeWith": "Organized with <brand>BazarPro</brand> – free open-source software for bazaars"
   },
   "actions": {
     "back": "Back",
@@ -112,6 +128,12 @@
     "previous": "Previous",
     "next": "Next"
   },
+  "notFound": {
+    "title": "This page does not exist",
+    "text": "There is nothing at “{{path}}”. The link may be old or mistyped.",
+    "find": "Find a bazaar nearby",
+    "home": "To the start page"
+  },
   "close": "Close",
   "closeDialog": "Close dialog",
   "imageMissing": "Image not found",
@@ -128,7 +150,8 @@
       "all": "all",
       "accepted": "with handed-in items",
       "pickup": "with items to pick up",
-      "unsettled": "not yet settled"
+      "unsettled": "not yet settled",
+      "withoutItems": "without registered items"
     },
     "recipients": " · to {{count}} sellers ({{audience}})",
     "important": "Important",
@@ -237,5 +260,13 @@
     "grid": "Tiles",
     "list": "List"
   },
-  "moreInfo": "Learn more"
+  "moreInfo": "Learn more",
+  "saveBar": {
+    "unsaved": "Unsaved changes",
+    "allSaved": "All saved",
+    "discard": "Discard",
+    "discardTitle": "Discard changes?",
+    "discardText": "Everything you changed since the last save will be lost.",
+    "discardConfirm": "Discard"
+  }
 }

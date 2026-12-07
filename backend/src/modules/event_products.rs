@@ -29,6 +29,7 @@ use super::event_roles::{
 };
 use super::events::{admitted_by_visibility, is_event_approved, is_live};
 use super::features::discount_unavailable;
+use super::fee_groups;
 use super::notifications::{self, Area, Content, T};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
 use super::sales::{self, SaleInfo};
@@ -67,6 +68,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventProducts.setEventProductLocationCategory" => set_event_product_location_category);
     register!(registry, Mutation "eventProducts.markAllVendorProductsAvailable" => mark_all_vendor_products_available);
     register!(registry, Mutation "eventProducts.markAllVendorProductsReturned" => mark_all_vendor_products_returned);
+    register!(registry, Mutation "eventProducts.returnLeftovers" => return_leftovers);
     register!(registry, Mutation "eventProducts.undoReturn" => undo_return);
     register!(registry, Mutation "eventProducts.rejectNotHandedIn" => reject_not_handed_in);
     register!(registry, Mutation "eventProducts.undoRejection" => undo_rejection);
@@ -222,7 +224,7 @@ pub fn missing_for_event(
         missing.push("photo".to_owned());
     }
     for key in &features.required_fields {
-        if !fields.iter().any(|field| field.key == key) {
+        if !fields.iter().any(|field| &field.key == key) {
             continue;
         }
         let value = product
@@ -253,9 +255,35 @@ pub fn missing_label(info: &str, fields: &[CategoryField]) -> String {
 pub async fn fields_of(
     conn: &mut PgConnection,
     category: Uuid,
-) -> sqlx::Result<&'static [CategoryField]> {
-    let categories = category_fields::load_categories(conn).await?;
-    Ok(category_fields::category_fields(category, &categories))
+) -> sqlx::Result<Vec<CategoryField>> {
+    Ok(category_fields::FieldIndex::load(conn)
+        .await?
+        .fields(category))
+}
+
+/// A bazaar takes items of the categories it allows; one that allows a main category
+/// takes its sub-categories too. Bazaars without a list take everything.
+pub async fn assert_category_allowed(
+    conn: &mut PgConnection,
+    category: Uuid,
+    event: &Event,
+) -> AppResult<()> {
+    if event.categories.is_empty() || event.categories.contains(&category) {
+        return Ok(());
+    }
+    let parent: Option<Uuid> = sqlx::query_scalar("SELECT parent_id FROM categories WHERE id = $1")
+        .bind(category)
+        .fetch_optional(conn)
+        .await?
+        .flatten();
+    if parent.is_some_and(|parent| event.categories.contains(&parent)) {
+        return Ok(());
+    }
+    Err(AppError::coded(
+        axum::http::StatusCode::BAD_REQUEST,
+        "product.categoryNotAllowed",
+        &[("event", &event.title)],
+    ))
 }
 
 /// Refuses a new announcement when the item lacks something the event requires.
@@ -264,7 +292,8 @@ async fn assert_ready_for_event(
     product: &Product,
     event: &Event,
 ) -> AppResult<()> {
-    let fields = fields_of(conn, product.product_category).await?;
+    assert_category_allowed(conn, product.product_category, event).await?;
+    let fields = &fields_of(conn, product.product_category).await?;
     let missing = missing_for_event(product, event, fields);
     if missing.is_empty() {
         return Ok(());
@@ -637,6 +666,9 @@ pub struct ListedProduct {
     pub location_label: Option<String>,
     pub internal_note: Option<String>,
     pub sale: Option<SaleInfo>,
+    /// Returned by the cron after the bazaar (#305)
+    #[serde(with = "crate::shape::ms_opt")]
+    pub auto_returned_at: Option<DateTime<Utc>>,
 }
 
 async fn listed_products(
@@ -742,6 +774,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             location_label: label,
             internal_note: None,
             sale: None,
+            auto_returned_at: None,
         })
         .collect())
 }
@@ -773,6 +806,7 @@ async fn get_products_for_event_management(
                 location_label: label,
                 internal_note: relation.internal_note,
                 sale,
+                auto_returned_at: relation.auto_returned_at,
             }
         })
         .collect())
@@ -1000,6 +1034,10 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     let product = docs::product(ctx.conn(), relation.product_id).await?;
     if let Some(product) = &product {
         assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
+        // The intake checks a self-declared fee group first (#302)
+        if args.status == Status::Available && relation.status == "announced" {
+            fee_groups::assert_group_decided(ctx.conn(), &event, product.vendor_id).await?;
+        }
     }
     if let Some(location) = args.location_category_id {
         if args.status != Status::Available {
@@ -1018,7 +1056,7 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
         reopen_closed_offers(ctx, relation.id, &title, "return").await?;
     }
     sqlx::query(
-        "UPDATE event_products SET status = $2::event_product_status,
+        "UPDATE event_products SET status = $2::event_product_status, auto_returned_at = NULL,
            location_category_id = CASE WHEN $3 THEN $4 ELSE location_category_id END
          WHERE id = $1",
     )
@@ -1090,6 +1128,10 @@ async fn mark_all_vendor_products_available(
     let (event, vendor) = (args.event_id.0, args.vendor_id.0);
     require_permission(ctx, event, Permission::Intake).await?;
     assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
+    {
+        let event = event_of(ctx, event).await?;
+        fee_groups::assert_group_decided(ctx.conn(), &event, vendor).await?;
+    }
     let seen: Option<Vec<Uuid>> = args
         .seen_product_ids
         .map(|ids| ids.into_iter().map(|id| id.0).collect());
@@ -1141,6 +1183,72 @@ async fn mark_all_vendor_products_returned(ctx: &mut Ctx, args: VendorArgs) -> A
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct LeftoverArgs {
+    event_id: Id,
+    /// The items the team saw as left over: only these go back, not ones taken in since
+    product_ids: Vec<Id>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LeftoversReturned {
+    returned_count: i64,
+    seller_count: i64,
+}
+
+/// After the bazaar the team returns all items still available at once (#305), instead
+/// of scanning each. Sold, announced and rejected items stay as they are; so do the items
+/// of sellers already paid out, whose settlement is done.
+async fn return_leftovers(ctx: &mut Ctx, args: LeftoverArgs) -> AppResult<LeftoversReturned> {
+    let event_id = args.event_id.0;
+    require_permission(ctx, event_id, Permission::Return).await?;
+    let event = event_of(ctx, event_id).await?;
+    if event.end_date > Utc::now() {
+        return Err(AppError::bad_request("leftovers.notOver"));
+    }
+    sales::assert_settlement_open(&event)?;
+    let products: Vec<Uuid> = args.product_ids.into_iter().map(|id| id.0).collect();
+    let returned = return_leftover_items(ctx, event_id, Some(&products), false).await?;
+    let sellers: std::collections::HashSet<Uuid> = returned.iter().map(|r| r.2).collect();
+    Ok(LeftoversReturned {
+        returned_count: returned.len() as i64,
+        seller_count: sellers.len() as i64,
+    })
+}
+
+/// Returns the items still available at the bazaar (only `products`, if given) of sellers
+/// not paid out; `auto`: by the cron, which marks them. Open offers for them are void.
+/// Gives relation, product, seller and title of each.
+pub async fn return_leftover_items(
+    ctx: &mut Ctx,
+    event: Uuid,
+    products: Option<&[Uuid]>,
+    auto: bool,
+) -> AppResult<Vec<(Uuid, Uuid, Uuid, String)>> {
+    let returned: Vec<(Uuid, Uuid, Uuid, String)> = sqlx::query_as(
+        "UPDATE event_products ep SET status = 'returned',
+           auto_returned_at = CASE WHEN $3 THEN now() END
+         FROM products p
+         WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'available'
+           AND ($2::uuid[] IS NULL OR p.id = ANY($2))
+           AND NOT EXISTS (SELECT 1 FROM event_sellers s
+             WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received)
+         RETURNING ep.id, p.id, p.vendor_id, p.title",
+    )
+    .bind(event)
+    .bind(products)
+    .bind(auto)
+    .fetch_all(ctx.conn())
+    .await?;
+    for (relation, product, vendor, title) in &returned {
+        close_offers_for_event_product(ctx, *relation, title, "return").await?;
+        touch_listing(ctx, event, *product, *vendor);
+    }
+    Ok(returned)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RelationArgs {
     event_product_id: Id,
 }
@@ -1153,7 +1261,7 @@ struct Success {
 /// Takes a returned item back in; needs the flag allow_undo_inventory_actions.
 async fn undo_return(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success> {
     ctx.require_user()?;
-    if !flags::get(ctx.conn(), "allow_undo_inventory_actions", false).await? {
+    if !flags::get(ctx.conn(), flags::UNDO_INVENTORY_ACTIONS, false).await? {
         return Err(AppError::forbidden("feature.disabled"));
     }
     let relation = team_relation(ctx, args.event_product_id.0).await?;
@@ -1166,10 +1274,12 @@ async fn undo_return(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success> {
     if let Some(product) = &product {
         assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
     }
-    sqlx::query("UPDATE event_products SET status = 'available' WHERE id = $1")
-        .bind(relation.id)
-        .execute(ctx.conn())
-        .await?;
+    sqlx::query(
+        "UPDATE event_products SET status = 'available', auto_returned_at = NULL WHERE id = $1",
+    )
+    .bind(relation.id)
+    .execute(ctx.conn())
+    .await?;
     let title = product
         .as_ref()
         .map_or_else(|| "Artikel".to_owned(), |p| p.title.clone());
@@ -1249,6 +1359,9 @@ async fn reject_not_handed_in(ctx: &mut Ctx, args: RejectArgs) -> AppResult<Reje
     })
 }
 
+/// Tags the marker of a rejection mail; broadcasts share its area and bazaar.
+const REJECTION_NOTICE: &str = "rejection";
+
 /// One mail per seller and turn, naming the items; the marker belongs to the bazaar's
 /// page, which lists them too.
 async fn notify_rejected(
@@ -1288,6 +1401,7 @@ async fn notify_rejected(
         },
         Some(Area::Messages),
         Some(event.id),
+        Some(REJECTION_NOTICE),
         chrono::Duration::zero(),
     )
     .await?;
@@ -1355,10 +1469,11 @@ async fn notify_rejection_undone(ctx: &mut Ctx, event: &Event, product: &Product
     if !still_rejected {
         sqlx::query(
             "DELETE FROM unread_notices
-             WHERE user_id = $1 AND area = 'messages' AND event_id = $2",
+             WHERE user_id = $1 AND area = 'messages' AND event_id = $2 AND reason = $3",
         )
         .bind(vendor)
         .bind(event.id)
+        .bind(REJECTION_NOTICE)
         .execute(ctx.conn())
         .await?;
         ctx.touch(Topic::User(vendor));

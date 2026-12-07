@@ -4,11 +4,18 @@ import {
   PREFIXED_LOCALES,
   isLocalizedRoute,
   localizedPath,
+  SEARCH_PAGE_ROUTES,
   splitLocalePrefix,
 } from '../src/shared/localizedRoutes.ts';
 
 /** Advertising for BazarPro itself; not served by single-association instances. */
-export const MARKETING_ROUTES = ['/features', '/pricing', '/about'];
+export const MARKETING_ROUTES = [
+  '/features',
+  '/labels',
+  '/pricing',
+  '/about',
+  ...SEARCH_PAGE_ROUTES,
+];
 
 /** Impressum, Datenschutz, AGB: texts come from the backend, so they are not prerendered. */
 export const LEGAL_ROUTES = ['/privacy', '/terms', '/imprint'];

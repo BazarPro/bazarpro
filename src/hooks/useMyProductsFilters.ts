@@ -1,4 +1,5 @@
 import type { Id } from '../lib/api/types';
+import { withSubcategories } from '../shared/categoryTree';
 
 export interface ProductForFilter {
   _id: Id<'products'>;
@@ -11,6 +12,10 @@ export interface ProductForFilter {
   productCategory: Id<'categories'>;
   _creationTime?: number;
   discountPercent?: number;
+  /** When its label was last printed */
+  labelPrintedAt?: number;
+  /** State at the running bazaar: once taken in, the label is attached */
+  eventStatus?: string;
 }
 
 export interface MyProductsFilterState {
@@ -21,6 +26,19 @@ export interface MyProductsFilterState {
   sortBy: string;
   minPrice: string;
   maxPrice: string;
+  /** For the filter on a main category, which also shows its sub-categories */
+  categories?: readonly { _id: string; parentCategory?: string }[];
+}
+
+/** Unsold, never printed (or changed since), and not yet taken in at a bazaar. */
+export function labelMissing(
+  p: Pick<ProductForFilter, 'sold' | 'labelPrintedAt' | 'eventStatus'>
+): boolean {
+  return (
+    !p.sold &&
+    p.labelPrintedAt === undefined &&
+    (p.eventStatus === undefined || p.eventStatus === 'announced')
+  );
 }
 
 /**
@@ -31,15 +49,19 @@ export function filterAndSortProducts<T extends ProductForFilter>(
   products: T[],
   state: MyProductsFilterState
 ): T[] {
+  const inCategory =
+    state.filterCategory === 'all'
+      ? undefined
+      : withSubcategories(state.filterCategory, state.categories);
   let filtered = products.filter((p) => {
     const matchesSearch = p.title.toLowerCase().includes(state.searchTerm.toLowerCase());
     const matchesEvent = state.filterEvent === 'all' || p.eventIds.includes(state.filterEvent);
-    const matchesCategory =
-      state.filterCategory === 'all' || p.productCategory === state.filterCategory;
+    const matchesCategory = !inCategory || inCategory.has(p.productCategory);
     const matchesStatus =
       state.filterStatus === 'all' ||
       (state.filterStatus === 'sold' && p.sold) ||
-      (state.filterStatus === 'available' && !p.sold);
+      (state.filterStatus === 'available' && !p.sold) ||
+      (state.filterStatus === 'labelMissing' && labelMissing(p));
     const matchesMinPrice = state.minPrice === '' || p.price >= parseFloat(state.minPrice);
     const matchesMaxPrice = state.maxPrice === '' || p.price <= parseFloat(state.maxPrice);
     return (

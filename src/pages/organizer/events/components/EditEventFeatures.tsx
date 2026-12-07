@@ -1,5 +1,6 @@
 import { FormSection, FORM_ROWS } from '../../../../components/ui/form-section';
 import { NativeSelect } from '../../../../components/ui/native-select';
+import { EVENT_TYPES } from '../../../../lib/eventTypes';
 import { FieldError } from '../../../../components/ui/field-error';
 import type { ReactNode } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
@@ -9,8 +10,10 @@ import { Label } from '../../../../components/ui/label';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
 import { MAX_DISCOUNT_PERCENT } from '../../../../shared/eventFeatures';
-import { getCategoryFields, REQUIRABLE_FIELDS } from '../../../../shared/categoryFields';
-import { feeLockHint, type FeeLock } from '../../../../lib/sellerFees';
+import { getCategoryFields } from '../../../../shared/categoryFields';
+import { expandCategories } from '../../../../shared/categoryTree';
+import { useRequirableFields } from '../../../../hooks/useCategoryFields';
+import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '../../../../lib/api/types';
@@ -22,6 +25,7 @@ import {
   HandCoins,
   Handshake,
   ImageOff,
+  Lock,
   MessageCircleQuestion,
   Percent,
   Printer,
@@ -99,11 +103,18 @@ function FeatureToggle({
         >
           <Icon className="h-4 w-4" />
         </span>
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <Label htmlFor={id} className={disabled ? 'font-medium' : 'cursor-pointer font-medium'}>
+        {/* Inline: a title in two lines keeps its (i) right after the last word */}
+        <div className="min-w-0 flex-1 leading-snug">
+          <Label
+            htmlFor={id}
+            className={cn(
+              'inline leading-snug',
+              disabled ? 'font-medium' : 'cursor-pointer font-medium'
+            )}
+          >
             {title}
-          </Label>
-          <InfoTip>{description}</InfoTip>
+          </Label>{' '}
+          <InfoTip className="-my-1">{description}</InfoTip>
         </div>
         <Controller
           name={`features.${name}`}
@@ -169,14 +180,22 @@ function RequiredFieldsPicker() {
   const { t } = useTranslation('organizer');
   const { control, watch } = useFormContext();
   const categoryList = useQuery(api.categories.getAllCategories);
-  const chosenCategories = (watch('categories') as string[] | undefined) ?? [];
+  const requirable = useRequirableFields();
+  // A chosen main category stands for its sub-categories, which may have other fields
+  const chosenCategories = expandCategories(
+    (watch('categories') as string[] | undefined) ?? [],
+    categoryList
+  );
   const required = (watch('features.requiredFields') as string[] | undefined) ?? [];
   const available = new Set(
     chosenCategories.flatMap((id) => getCategoryFields(id, categoryList).map((f) => f.key))
   );
-  const fields = REQUIRABLE_FIELDS.filter(
+  const fields = requirable.filter(
     (field) => available.has(field.key) || required.includes(field.key)
   );
+
+  // Nothing to require for the chosen categories: no empty row
+  if (fields.length === 0) return null;
 
   return (
     <div className="space-y-3">
@@ -184,16 +203,14 @@ function RequiredFieldsPicker() {
         <p className="text-sm font-medium">{t('features.requiredFields')}</p>
         <InfoTip>{t('features.requiredFieldsText')}</InfoTip>
       </div>
-      {fields.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t('features.requiredFieldsNone')}</p>
-      ) : (
+      {
         <Controller
           name="features.requiredFields"
           control={control}
           render={({ field }) => {
             const value = (field.value as string[] | undefined) ?? [];
             return (
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                 {fields.map((categoryField) => {
                   const id = `required-${categoryField.key}`;
                   return (
@@ -219,7 +236,7 @@ function RequiredFieldsPicker() {
             );
           }}
         />
-      )}
+      }
     </div>
   );
 }
@@ -303,6 +320,61 @@ function RegistrationWindowFields() {
   );
 }
 
+/** A fee in €, read-only while the bazaar runs. */
+function EuroField({
+  name,
+  label,
+  info,
+  placeholder,
+  max,
+  step = 0.5,
+  feeLock,
+  error,
+}: {
+  name: 'intakeFee' | 'maxFeesPerSeller';
+  label: string;
+  info: string;
+  placeholder: string;
+  max: number;
+  step?: number;
+  feeLock: FeeLock;
+  error?: string;
+}) {
+  const { register } = useFormContext();
+  const running = feeLock === 'running';
+  return (
+    <div className="space-y-2">
+      <LabelWithInfo htmlFor={name} info={info}>
+        {label}
+      </LabelWithInfo>
+      <div className="relative max-w-40">
+        <Input
+          id={name}
+          type="number"
+          min={0}
+          max={max}
+          step={step}
+          className="pr-8"
+          placeholder={placeholder}
+          readOnly={running}
+          aria-readonly={running}
+          {...register(`features.${name}`, { valueAsNumber: true })}
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+          €
+        </span>
+      </div>
+      {feeLock && (
+        <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+          <Lock className="size-3" aria-hidden />
+          {feeLockShort(feeLock)}
+        </p>
+      )}
+      {error && <FieldError>{error}</FieldError>}
+    </div>
+  );
+}
+
 /** Groups of switches; the creation wizard shows one group per step. */
 export type FeaturePart = 'sale' | 'items' | 'registration' | 'fees';
 const ALL_PARTS: FeaturePart[] = ['sale', 'items', 'registration', 'fees'];
@@ -313,15 +385,24 @@ export function EditEventFeatures({
   parts = ALL_PARTS,
   showHeader = true,
   bare = false,
+  feeExampleKind = false,
+  advanced = 'include',
   eventId,
 }: {
   feeLock?: FeeLock;
+  /** The kind of bazaar for the worked example of the conditions (#303); the wizard asks first */
+  feeExampleKind?: boolean;
   /** An event that is already there: its SumUp account can be connected */
   eventId?: Id<'events'>;
   parts?: FeaturePart[];
   showHeader?: boolean;
   /** Without its own card, e.g. the intake fee next to the commission */
   bare?: boolean;
+  /**
+   * Settings most bazaars leave alone (fee cap, private sellers, fixed data): the wizard
+   * shows them apart, under "Erweitert" (`exclude` here, `only` there)
+   */
+  advanced?: 'include' | 'exclude' | 'only';
 }) {
   const { t } = useTranslation('organizer');
   const {
@@ -337,11 +418,20 @@ export function EditEventFeatures({
   const needsCatalog = publicCatalog === false ? t('features.needsCatalog') : undefined;
   const featureErrors = errors.features as
     | Partial<
-        Record<'maxDiscountPercent' | 'intakeFee' | 'maxItemsPerSeller', { message?: string }>
+        Record<
+          | 'maxDiscountPercent'
+          | 'intakeFee'
+          | 'maxItemsPerSeller'
+          | 'maxItemsTotal'
+          | 'maxFeesPerSeller',
+          { message?: string }
+        >
       >
     | undefined;
 
   const show = (part: FeaturePart) => parts.includes(part);
+  const basic = advanced !== 'only';
+  const expert = advanced !== 'exclude';
 
   const content = (
     <>
@@ -432,24 +522,42 @@ export function EditEventFeatures({
           />
 
           <RequiredFieldsPicker />
-          <div className="space-y-2">
-            <LabelWithInfo
-              htmlFor="maxItemsPerSeller"
-              info={`${t('features.maxItemsHint')} ${feeLock ? t('features.maxItemsLocked') : t('features.maxItemsLater')}`}
-            >
-              {t('features.maxItems')}
-            </LabelWithInfo>
-            <Input
-              id="maxItemsPerSeller"
-              type="number"
-              min={1}
-              className="max-w-40"
-              placeholder={t('features.unlimited')}
-              {...register('features.maxItemsPerSeller', { valueAsNumber: true })}
-            />
-            {featureErrors?.maxItemsPerSeller && (
-              <FieldError>{featureErrors.maxItemsPerSeller.message}</FieldError>
-            )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <LabelWithInfo
+                htmlFor="maxItemsPerSeller"
+                info={`${t('features.maxItemsHint')} ${feeLock ? t('features.maxItemsLocked') : t('features.maxItemsLater')}`}
+              >
+                {t('features.maxItems')}
+              </LabelWithInfo>
+              <Input
+                id="maxItemsPerSeller"
+                type="number"
+                min={1}
+                className="max-w-40"
+                placeholder={t('features.unlimited')}
+                {...register('features.maxItemsPerSeller', { valueAsNumber: true })}
+              />
+              {featureErrors?.maxItemsPerSeller && (
+                <FieldError>{featureErrors.maxItemsPerSeller.message}</FieldError>
+              )}
+            </div>
+            <div className="min-w-0 space-y-2">
+              <LabelWithInfo htmlFor="maxItemsTotal" info={t('features.maxItemsTotalHint')}>
+                {t('features.maxItemsTotal')}
+              </LabelWithInfo>
+              <Input
+                id="maxItemsTotal"
+                type="number"
+                min={1}
+                className="max-w-40"
+                placeholder={t('features.unlimited')}
+                {...register('features.maxItemsTotal', { valueAsNumber: true })}
+              />
+              {featureErrors?.maxItemsTotal && (
+                <FieldError>{featureErrors.maxItemsTotal.message}</FieldError>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
@@ -485,70 +593,91 @@ export function EditEventFeatures({
             description={t('features.priceOnLabelText')}
           />
           {priceOnLabel && discounts && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">
-              {t('features.priceOnLabelDiscounts')}
-            </p>
+            <p className="text-sm text-muted-foreground">{t('features.priceOnLabelDiscounts')}</p>
           )}
         </>
       )}
 
       {show('registration') && (
         <>
-          <FeatureToggle
-            name="registrationOpen"
-            title={t('features.registrationOpen')}
-            description={t('features.registrationOpenText')}
-          >
-            <RegistrationWindowFields />
-          </FeatureToggle>
-          {!registrationOpen && (
-            <p className="-mt-2 pl-11 text-xs text-muted-foreground">
-              {t('features.registrationClosedHint')}
-            </p>
+          {basic && (
+            // The hint belongs to its switch: one row, no line between them
+            <div className="space-y-2">
+              <FeatureToggle
+                name="registrationOpen"
+                title={t('features.registrationOpen')}
+                description={t('features.registrationOpenText')}
+              >
+                <RegistrationWindowFields />
+              </FeatureToggle>
+              {!registrationOpen && (
+                <p className="pl-11 text-xs text-muted-foreground">
+                  {t('features.registrationClosedHint')}
+                </p>
+              )}
+            </div>
           )}
 
-          <FeatureToggle
-            name="privateSellersOnly"
-            title={t('features.privateSellers')}
-            description={t('features.privateSellersText')}
-          />
+          {expert && (
+            <>
+              <FeatureToggle
+                name="privateSellersOnly"
+                title={t('features.privateSellers')}
+                description={t('features.privateSellersText')}
+              />
 
-          <FeatureToggle
-            name="fixedSellerData"
-            title={t('features.fixedData')}
-            description={t('features.fixedDataText')}
-          />
+              <FeatureToggle
+                name="fixedSellerData"
+                title={t('features.fixedData')}
+                description={t('features.fixedDataText')}
+              />
+            </>
+          )}
         </>
       )}
 
       {show('fees') && (
-        <div className="space-y-2">
-          <LabelWithInfo
-            htmlFor="intakeFee"
-            info={feeLock ? feeLockHint(feeLock) : t('features.intakeFeeHint')}
-          >
-            {t('features.intakeFee')}
-          </LabelWithInfo>
-          <div className="relative max-w-40">
-            <Input
-              id="intakeFee"
-              type="number"
-              min={0}
-              max={100}
-              step={0.5}
-              className={feeLock === 'running' ? 'pr-8 opacity-60 cursor-not-allowed' : 'pr-8'}
+        <>
+          {basic && (
+            <EuroField
+              name="intakeFee"
+              label={t('features.intakeFee')}
+              info={feeLock ? feeLockHint(feeLock) : t('features.intakeFeeHint')}
               placeholder={t('features.none')}
-              readOnly={feeLock === 'running'}
-              aria-readonly={feeLock === 'running'}
-              {...register('features.intakeFee', { valueAsNumber: true })}
+              max={100}
+              feeLock={feeLock}
+              error={featureErrors?.intakeFee?.message}
             />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-              €
-            </span>
-          </div>
-          {feeLock && <p className="text-xs text-muted-foreground">{feeLockHint(feeLock)}</p>}
-          {featureErrors?.intakeFee && <FieldError>{featureErrors.intakeFee.message}</FieldError>}
-        </div>
+          )}
+          {expert && (
+            <EuroField
+              name="maxFeesPerSeller"
+              label={t('features.maxFees')}
+              info={`${t('features.maxFeesHint')} ${feeLock ? feeLockHint(feeLock) : t('features.maxFeesLater')}`}
+              placeholder={t('features.noCap')}
+              max={10_000}
+              // Amounts in cents are allowed, like the backend takes them
+              step={0.01}
+              feeLock={feeLock}
+              error={featureErrors?.maxFeesPerSeller?.message}
+            />
+          )}
+          {basic && feeExampleKind && (
+            <div className="min-w-0 space-y-2">
+              <LabelWithInfo htmlFor="eventType" info={t('features.feeExampleHint')}>
+                {t('features.feeExample')}
+              </LabelWithInfo>
+              <NativeSelect id="eventType" {...register('features.eventType')}>
+                <option value="">{t('features.feeExampleNeutral')}</option>
+                {EVENT_TYPES.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {t(`eventTypes.${type.id}.title`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+        </>
       )}
     </>
   );

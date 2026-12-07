@@ -65,7 +65,14 @@
     "todo": "To do",
     "platform": "Platform",
     "productsCountedAt": "As of {{time}} · counted hourly",
-    "productsCounted": "Counted hourly"
+    "productsCounted": "Counted hourly",
+    "flags": {
+      "is_login_enabled": "Sign-in is off",
+      "is_registration_enabled": "Registration is off",
+      "is_event_creation_enabled": "New bazaars are off",
+      "is_demo_mode": "Demo mode is on"
+    },
+    "flagsLink": "View features"
   },
   "reports": {
     "error": "Error",
@@ -232,6 +239,7 @@
     "contact": "Contact email",
     "logo": "Logo",
     "removeLogo": "Remove logo",
+    "chooseLogo": "Choose image",
     "startPage": "Home page",
     "startOverview": "Overview with name, logo and all bazaars",
     "startCurrent": "Straight to the running or next bazaar",
@@ -241,15 +249,26 @@
     "analyticsActive": "Web analytics active",
     "domain": "Domain in Plausible",
     "server": "Plausible server",
-    "envHint": "Empty fields take <code>PLAUSIBLE_DOMAIN</code> and <code>PLAUSIBLE_API_HOST</code> from the <code>.env</code>. Status: <b>{{status}}</b>.",
+    "envHint": "Empty fields take <code>PLAUSIBLE_DOMAIN</code> and <code>PLAUSIBLE_API_HOST</code> from the server’s <code>.env</code>.",
+    "analyticsStatus": "Status: <b>{{status}}</b>",
     "on": "on",
     "off": "off",
-    "mode": "Mode: <b>{{mode}}</b>. It is set during setup via <code>BAZARPRO_MODE</code>.",
+    "mode": "Mode: <b>{{mode}}</b>",
+    "modeHint": "The mode is set when the server is set up, via <code>BAZARPRO_MODE</code>.",
     "modeSingle": "One association (single)",
     "modePlatform": "Platform",
-    "saving": "Saving…",
     "save": "Save",
-    "logoUploadFailed": "The logo could not be uploaded."
+    "logoUploadFailed": "The logo could not be uploaded.",
+    "colorTheme": "Colour scheme",
+    "colorThemeHint": "The colour of buttons, links and highlights – for every visitor. The page shows the choice right away; \"Save\" keeps it.",
+    "colorThemes": {
+      "blue": "Blue",
+      "petrol": "Petrol",
+      "green": "Green",
+      "violet": "Violet",
+      "orange": "Orange",
+      "red": "Red"
+    }
   },
   "legal": {
     "saved": "{{title}} saved (version {{version}})",
@@ -271,27 +290,40 @@
     "analyticsOn": "currently on",
     "analyticsOff": "currently off, the section is left out",
     "preview": "Preview",
-    "saving": "Saving…",
     "save": "Save",
     "replaceWithTemplate": "Replace the current text with the template?"
   },
   "categories": {
-    "title": "Categories",
-    "subtitle": "The categories bazaars and items choose from.",
+    "title": "Categories & services",
+    "subtitle": "What bazaars choose from: categories with their extra fields, and the services a bazaar offers.",
+    "tabCategories": "Categories",
+    "tabFields": "Extra fields",
+    "tabServices": "Services",
     "add": "Add category",
+    "addSub": "Sub-category",
+    "addSubTo": "Add a sub-category to “{{name}}”",
     "edit": "Edit category",
     "new": "New category",
+    "newSub": "New sub-category",
     "name": "Name",
     "nameEn": "English name",
-    "nameEnHint": "Optional. Without an English name, English-speaking visitors see the name above.",
+    "nameEnHint": "Optional. Otherwise English-speaking visitors see the German name.",
+    "parent": "Belongs to",
+    "noParent": "None – main category",
+    "parentHint": "Items go into sub-categories. A main category groups them.",
+    "parentLocked": "Has sub-categories of its own, so it stays a main category.",
+    "subcategories_one": "{{count}} sub-category",
+    "subcategories_other": "{{count}} sub-categories",
+    "showSub": "Show the sub-categories of {{name}}",
     "fields": "Extra fields",
+    "fieldsHelp": "What sellers enter in addition for an item of this category, such as the size or frame number.",
+    "inherit": "Like “{{name}}”",
+    "inheritFields": "Like “{{name}}”: {{fields}}",
+    "inheritNone": "Like “{{name}}” (none)",
+    "own": "Own choice",
     "noFields": "None",
-    "usage": "Usage",
-    "subOf": "Sub-category of {{parent}}",
-    "action": "Action",
-    "fieldsHint": "The name decides the extra fields of its items, such as the frame number for bikes. It also decides which categories new bazaars get preselected.",
-    "fieldsPreview": "Extra fields with this name: {{fields}}",
-    "noFieldsPreview": "With this name the category has no extra fields.",
+    "oneSize": "Only one size per category.",
+    "manageFields": "Missing a field? Add it under “Extra fields”.",
     "fieldsChange": "The extra fields change for all items of this category.",
     "duplicate": "A category with this name already exists.",
     "saved": "Category saved",
@@ -304,9 +336,115 @@
     "empty": "No categories yet",
     "editShort": "Edit",
     "save": "Save",
+    "cancel": "Cancel",
     "usageProducts_one": "{{count}} item",
     "usageProducts_other": "{{count}} items",
     "usageEvents_one": "{{count}} bazaar",
     "usageEvents_other": "{{count}} bazaars"
+  },
+  "categoryFields": {
+    "intro": "Fields sellers fill in for their items. Which ones a category has, you choose at the category.",
+    "add": "Add field",
+    "new": "New extra field",
+    "edit": "Edit extra field",
+    "label": "Name",
+    "labelEn": "English name",
+    "placeholder": "Example in the input",
+    "placeholderEn": "Example in English",
+    "placeholderHint": "For example “e.g. 38”. Optional.",
+    "hint": "Hint below the field",
+    "hintEn": "Hint in English",
+    "short": "Short value",
+    "shortHint": "At most 7 characters, so it fits on the label – a size, for example.",
+    "shortBadge": "Short",
+    "used_one": "In {{count}} category",
+    "used_other": "In {{count}} categories",
+    "unused": "Not in any category yet",
+    "saved": "Extra field saved",
+    "deleted": "Extra field deleted",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteText": "Items keep their values, they are just no longer shown.",
+    "inUse": "Still used by categories.",
+    "empty": "No extra fields yet"
+  },
+  "services": {
+    "intro": "What bazaars offer on top, such as parking or drinks. Organizers choose from them for their bazaar.",
+    "add": "Add service",
+    "new": "New service",
+    "edit": "Edit service",
+    "name": "Name",
+    "nameEn": "English name",
+    "nameEnHint": "Optional. Otherwise English-speaking visitors see the German name.",
+    "renameHint_one": "{{count}} bazaar offers this service and gets the new name.",
+    "renameHint_other": "{{count}} bazaars offer this service and get the new name.",
+    "active_one": "{{count}} upcoming bazaar",
+    "active_other": "{{count}} upcoming bazaars",
+    "past_one": "{{count}} past",
+    "past_other": "{{count}} past",
+    "unused": "Not used",
+    "up": "Move up: {{name}}",
+    "down": "Move down: {{name}}",
+    "saved": "Service saved",
+    "deleted": "Service deleted",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteText": "Organizers can no longer choose it.",
+    "deletePast_one": "Organizers can no longer choose it. {{count}} past bazaar loses it.",
+    "deletePast_other": "Organizers can no longer choose it. {{count}} past bazaars lose it.",
+    "inUse": "Still offered by upcoming bazaars.",
+    "empty": "No services yet"
+  },
+  "features": {
+    "title": "Features",
+    "description": "Switches for the whole platform. Changes apply to everyone at once.",
+    "groups": {
+      "access": "Access",
+      "bazaars": "Bazaars and items",
+      "presentation": "Presentation"
+    },
+    "default": "Default",
+    "changed": "Changed by {{name}} · {{date}}",
+    "changedAt": "Changed · {{date}}",
+    "on": "on",
+    "off": "off",
+    "saved": "“{{name}}” is now {{state}}.",
+    "loginOff": "Sign-in is switched off. Nobody can sign in anew.",
+    "flags": {
+      "is_login_enabled": {
+        "title": "Sign-in",
+        "text": "Users sign in with email and password or a code."
+      },
+      "is_registration_enabled": {
+        "title": "Registration",
+        "text": "New users create an account themselves."
+      },
+      "is_event_creation_enabled": {
+        "title": "Create bazaars",
+        "text": "Organizers create new bazaars. Existing bazaars can still be edited."
+      },
+      "is_create_products_on_signup_enabled": {
+        "title": "Sample items for new accounts",
+        "text": "New accounts get a few items to try things out."
+      },
+      "allow_undo_inventory_actions": {
+        "title": "Undo sales",
+        "text": "The team can take back sales and returns in the item list."
+      },
+      "is_demo_mode": {
+        "title": "Demo mode",
+        "text": "Shows a demo notice. With the code DEMO anyone gets into protected bazaars."
+      }
+    },
+    "confirm": {
+      "is_login_enabled": {
+        "title": "Switch off sign-in?",
+        "text": "Nobody can sign in afterwards, admins neither. Whoever is signed in stays signed in. Only an existing session can switch it on again.",
+        "action": "Switch off"
+      },
+      "is_demo_mode": {
+        "title": "Switch on demo mode?",
+        "text": "Anyone can then join bazaars with an access code using the code DEMO. Only for demo and test instances.",
+        "action": "Switch on"
+      }
+    }
   }
 }

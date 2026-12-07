@@ -1,5 +1,7 @@
 //! Per-event feature switches chosen by the organizer.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -11,6 +13,9 @@ use crate::shape::from_ms;
 
 /// Highest discount a seller may ever grant, regardless of the event setting.
 pub const MAX_DISCOUNT_PERCENT: u32 = 50;
+
+/// Countries of addresses and postal code regions (ISO 3166-1 alpha-2), in this order.
+pub const COUNTRIES: [&str; 5] = ["DE", "AT", "CH", "LI", "LU"];
 
 /// `features` as stored; absent fields take the defaults below.
 #[derive(Debug, Default, Deserialize)]
@@ -27,10 +32,12 @@ struct Stored {
     public_catalog: Option<bool>,
     required_fields: Option<Vec<String>>,
     max_items_per_seller: Option<f64>,
+    max_items_total: Option<f64>,
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
     intake_fee: Option<f64>,
+    max_fees_per_seller: Option<f64>,
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
     card_payments: Option<bool>,
@@ -38,6 +45,56 @@ struct Stored {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    fee_groups: Option<Vec<StoredFeeGroup>>,
+    /// `{"DE": ["89"], "AT": ["6"]}`
+    allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
+}
+
+/// A fee group as stored in `features.feeGroups` (#302).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredFeeGroup {
+    id: String,
+    label: String,
+    commission: f64,
+    intake_fee: Option<f64>,
+    max_fees_per_seller: Option<f64>,
+    max_items_per_seller: Option<f64>,
+    assignment: FeeGroupAssignment,
+    proof_hint: Option<String>,
+}
+
+/// How a seller gets into a fee group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FeeGroupAssignment {
+    /// The seller says so when joining; the team checks it at the intake
+    SelfDeclared,
+    /// Everyone with a helper role at the bazaar, and whom the team puts in by hand.
+    /// At most one group per bazaar.
+    Helpers,
+    /// Only whom the team puts in by hand; sellers can neither choose nor see it as choice
+    Manual,
+}
+
+/// Sellers with own fees instead of the bazaar's, e.g. club members or helpers (#302).
+/// Each group has its own fees, not a discount: "5 % instead of 10 %".
+#[derive(Debug, Clone, PartialEq)]
+pub struct FeeGroup {
+    pub id: String,
+    /// Chosen by the organizer, e.g. "Vereinsmitglieder"
+    pub label: String,
+    /// Percent of each sale
+    pub commission: Decimal,
+    /// € per accepted item; none: no intake fee
+    pub intake_fee: Option<Decimal>,
+    /// Own fee cap; none: the bazaar's
+    pub max_fees_per_seller: Option<Decimal>,
+    /// Own item limit per seller; none: the bazaar's
+    pub max_items_per_seller: Option<u32>,
+    pub assignment: FeeGroupAssignment,
+    /// Shown to sellers, e.g. "Mitgliedsausweis bei der Abgabe zeigen"
+    pub proof_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,12 +112,16 @@ pub struct EventFeatures {
     pub public_catalog: bool,
     pub required_fields: Vec<String>,
     pub max_items_per_seller: Option<u32>,
+    /// Items of all sellers together, e.g. what the hall holds
+    pub max_items_total: Option<u32>,
     pub label_format: String,
     pub price_on_label: bool,
     /// What tells the sellers' items apart on labels: see `label_mark`
     pub label_mark: String,
     /// Fixed fee in € per accepted item, kept from the payout
     pub intake_fee: Option<Decimal>,
+    /// Upper bound in € of all fees one seller pays (commission and intake fee)
+    pub max_fees_per_seller: Option<Decimal>,
     pub private_sellers_only: bool,
     pub fixed_seller_data: bool,
     /// The cash desk can mark a sale as paid by card (the organizer's own terminal)
@@ -73,7 +134,82 @@ pub struct EventFeatures {
     /// Joining is possible from / until then; either may be missing
     pub registration_starts_at: Option<DateTime<Utc>>,
     pub registration_ends_at: Option<DateTime<Utc>>,
+    /// Sellers with own fees (#302); see `fee_groups`
+    pub fee_groups: Vec<FeeGroup>,
+    /// Only sellers from these postal codes join on their own (#304); none: everyone
+    pub postal_codes: Option<PostalCodes>,
 }
+
+/// The region of a bazaar: postal codes that start with one of the prefixes of their
+/// country, e.g. "89" or "7322" in Germany and "6" in Austria (#304).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostalCodes {
+    /// ISO 3166-1 alpha-2, e.g. "DE", with its prefixes; in the order of `COUNTRIES`
+    pub countries: Vec<(String, Vec<String>)>,
+}
+
+/// Digits of a postal code: "L-1234" in Luxembourg is "1234".
+pub fn postal_code_digits(code: &str) -> String {
+    code.chars().filter(char::is_ascii_digit).collect()
+}
+
+/// The country of a profile as a code; profiles without one are from Germany, like the
+/// address of a bazaar. Older profiles may hold the name ("Deutschland").
+pub fn profile_country(country: Option<&str>) -> String {
+    let Some(country) = country.map(str::trim).filter(|country| !country.is_empty()) else {
+        return "DE".to_owned();
+    };
+    let upper = country.to_uppercase();
+    match upper.as_str() {
+        "DEUTSCHLAND" | "GERMANY" => "DE",
+        "ÖSTERREICH" | "AUSTRIA" => "AT",
+        "SCHWEIZ" | "SWITZERLAND" => "CH",
+        "LUXEMBURG" | "LUXEMBOURG" => "LU",
+        "LIECHTENSTEIN" => "LI",
+        _ => &upper,
+    }
+    .to_owned()
+}
+
+impl PostalCodes {
+    /// Whether a seller with this postal code and country is from the region.
+    pub fn admits(&self, postal_code: &str, country: Option<&str>) -> bool {
+        let digits = postal_code_digits(postal_code);
+        let country = profile_country(country);
+        self.countries
+            .iter()
+            .filter(|(code, _)| *code == country)
+            .flat_map(|(_, prefixes)| prefixes)
+            .any(|prefix| digits.starts_with(prefix.as_str()))
+    }
+
+    /// "89…, 7322… (DE), 6… (AT)" for messages; after `DESCRIBED_PREFIXES` codes the rest
+    /// as "+N", as the app shows it.
+    pub fn describe(&self) -> String {
+        let mut left = DESCRIBED_PREFIXES;
+        let mut hidden = 0;
+        let mut parts = Vec::new();
+        for (country, prefixes) in &self.countries {
+            let shown = prefixes.len().min(left);
+            left -= shown;
+            hidden += prefixes.len() - shown;
+            if shown == 0 {
+                continue;
+            }
+            let codes: Vec<String> = prefixes[..shown].iter().map(|p| format!("{p}…")).collect();
+            parts.push(format!("{} ({country})", codes.join(", ")));
+        }
+        let text = parts.join(", ");
+        if hidden > 0 {
+            format!("{text} +{hidden}")
+        } else {
+            text
+        }
+    }
+}
+
+/// How many postal codes a message names; the app's list stops there too
+const DESCRIBED_PREFIXES: usize = 12;
 
 /// Events created before features existed keep their old behaviour: discounts on (up to
 /// 50 %), everything else off.
@@ -97,6 +233,7 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         public_catalog: stored.public_catalog.unwrap_or(true),
         required_fields: stored.required_fields.unwrap_or_default(),
         max_items_per_seller: stored.max_items_per_seller.map(|n| n.max(0.0) as u32),
+        max_items_total: stored.max_items_total.map(|n| n.max(0.0) as u32),
         label_format: stored.label_format.unwrap_or_else(|| "standard".to_owned()),
         price_on_label: stored.price_on_label.unwrap_or(false),
         // Older bazaars may have stored the seller number, which labels no longer show
@@ -108,6 +245,10 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
             .intake_fee
             .and_then(Decimal::from_f64_retain)
             .map(|fee| fee.cents()),
+        max_fees_per_seller: stored
+            .max_fees_per_seller
+            .and_then(Decimal::from_f64_retain)
+            .map(|cap| cap.max(Decimal::ZERO).cents()),
         private_sellers_only: stored.private_sellers_only.unwrap_or(false),
         fixed_seller_data: stored.fixed_seller_data.unwrap_or(false),
         card_payments: stored.card_payments.unwrap_or(false),
@@ -115,6 +256,61 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),
         registration_ends_at: stored.registration_ends_at.and_then(from_ms),
+        fee_groups: stored
+            .fee_groups
+            .unwrap_or_default()
+            .into_iter()
+            .map(|group| FeeGroup {
+                id: group.id,
+                label: group.label,
+                commission: Decimal::from_f64_retain(group.commission)
+                    .unwrap_or_default()
+                    .max(Decimal::ZERO)
+                    .round_dp(2),
+                intake_fee: group
+                    .intake_fee
+                    .and_then(Decimal::from_f64_retain)
+                    .map(|fee| fee.max(Decimal::ZERO).cents())
+                    .filter(|fee| !fee.is_zero()),
+                max_fees_per_seller: group
+                    .max_fees_per_seller
+                    .and_then(Decimal::from_f64_retain)
+                    .map(|cap| cap.max(Decimal::ZERO).cents()),
+                max_items_per_seller: group.max_items_per_seller.map(|n| n.max(0.0) as u32),
+                assignment: group.assignment,
+                proof_hint: group.proof_hint,
+            })
+            .collect(),
+        postal_codes: stored.allowed_postal_codes.and_then(|stored| {
+            let countries: Vec<(String, Vec<String>)> = COUNTRIES
+                .iter()
+                .filter_map(|&country| {
+                    let prefixes: Vec<String> = stored
+                        .get(country)?
+                        .iter()
+                        .map(|prefix| postal_code_digits(prefix))
+                        .filter(|prefix| !prefix.is_empty())
+                        .collect();
+                    (!prefixes.is_empty()).then(|| (country.to_owned(), prefixes))
+                })
+                .collect();
+            (!countries.is_empty()).then_some(PostalCodes { countries })
+        }),
+    }
+}
+
+/// Why a seller with this profile may not join a bazaar limited to a region; None when
+/// they may. Without a postal code in the profile the app asks for it first.
+pub fn postal_code_refused(
+    features: &EventFeatures,
+    postal_code: Option<&str>,
+    country: Option<&str>,
+) -> Option<&'static str> {
+    let region = features.postal_codes.as_ref()?;
+    match postal_code.map(str::trim).filter(|code| !code.is_empty()) {
+        None => Some("join.postalCodeMissing"),
+        Some(code) if !region.admits(code, country) => Some("join.postalCode"),
+        Some(_) => None,
     }
 }
 
@@ -232,10 +428,55 @@ pub fn label_mark(event: &Event) -> String {
     event.resolved_features().label_mark
 }
 
-/// Labels show the price only without discounts: a discount would make it wrong.
+/// Whether the labels show the price. With discounts it is the starting price: buyers see
+/// it without scanning, the cash desk takes the discount off (#327).
 pub fn shows_price_on_label(event: &Event) -> bool {
-    let features = event.resolved_features();
-    features.price_on_label && !features.discounts
+    event.resolved_features().price_on_label
+}
+
+/// An event with these features, for tests
+#[cfg(test)]
+pub fn tests_event(features: Value) -> Event {
+    Event {
+        id: uuid::Uuid::nil(),
+        created_at: Utc::now(),
+        title: String::new(),
+        description: String::new(),
+        cover_image: None,
+        event_map_image: None,
+        region_map_image: None,
+        location: String::new(),
+        street: None,
+        postal_code: None,
+        city: None,
+        country: None,
+        start_date: Utc::now(),
+        end_date: Utc::now(),
+        contact_info: String::new(),
+        categories: Vec::new(),
+        services: Vec::new(),
+        visibility: "public".into(),
+        is_approved: None,
+        approval_status: None,
+        approved_at: None,
+        approved_by: None,
+        rejected_at: None,
+        rejected_by: None,
+        rejection_reason: None,
+        access_code: None,
+        vendor_limit: None,
+        seller_count: None,
+        last_seller_number: None,
+        commission: Decimal::ZERO,
+        sale_fee_fixed: None,
+        sale_fee_percentage: None,
+        features: Some(features),
+        seller_logistics: None,
+        reminders_sent: None,
+        moderation: None,
+        organizer_id: uuid::Uuid::nil(),
+        leftovers_returned_at: None,
+    }
 }
 
 #[cfg(test)]
@@ -302,44 +543,7 @@ mod tests {
     }
 
     fn event_with(features: Value) -> Event {
-        Event {
-            id: uuid::Uuid::nil(),
-            created_at: Utc::now(),
-            title: String::new(),
-            description: String::new(),
-            cover_image: None,
-            event_map_image: None,
-            location: String::new(),
-            street: None,
-            postal_code: None,
-            city: None,
-            country: None,
-            start_date: Utc::now(),
-            end_date: Utc::now(),
-            contact_info: String::new(),
-            categories: Vec::new(),
-            services: Vec::new(),
-            visibility: "public".into(),
-            is_approved: None,
-            approval_status: None,
-            approved_at: None,
-            approved_by: None,
-            rejected_at: None,
-            rejected_by: None,
-            rejection_reason: None,
-            access_code: None,
-            vendor_limit: None,
-            seller_count: None,
-            last_seller_number: None,
-            commission: Decimal::ZERO,
-            sale_fee_fixed: None,
-            sale_fee_percentage: None,
-            features: Some(features),
-            seller_logistics: None,
-            reminders_sent: None,
-            moderation: None,
-            organizer_id: uuid::Uuid::nil(),
-        }
+        super::tests_event(features)
     }
 
     #[test]
@@ -371,6 +575,76 @@ mod tests {
             registration_unavailable(&window(Some(ms(-1)), Some(ms(1))), now),
             None
         );
+    }
+
+    #[test]
+    fn the_region_admits_postal_codes_of_its_countries() {
+        let features = resolve(Some(&json!({
+            "allowedPostalCodes": { "DE": ["89", "7322"] }
+        })));
+        let refused = |code: Option<&str>, country: Option<&str>| {
+            postal_code_refused(&features, code, country)
+        };
+        assert_eq!(refused(Some("89073"), Some("DE")), None);
+        assert_eq!(refused(Some(" 73223 "), Some("de")), None);
+        // Profiles without a country are from Germany, older ones may name it
+        assert_eq!(refused(Some("89073"), None), None);
+        assert_eq!(refused(Some("89073"), Some("Deutschland")), None);
+        assert_eq!(refused(Some("88400"), Some("DE")), Some("join.postalCode"));
+        assert_eq!(refused(Some("8900"), Some("AT")), Some("join.postalCode"));
+        assert_eq!(refused(None, Some("DE")), Some("join.postalCodeMissing"));
+        assert_eq!(
+            refused(Some("  "), Some("DE")),
+            Some("join.postalCodeMissing")
+        );
+        // Luxembourg writes "L-" in front
+        let luxembourg = resolve(Some(&json!({
+            "allowedPostalCodes": { "LU": ["49"] }
+        })));
+        assert_eq!(
+            postal_code_refused(&luxembourg, Some("L-4968"), Some("LU")),
+            None
+        );
+        // A region across the border: each country with its own prefixes
+        let border = resolve(Some(&json!({
+            "allowedPostalCodes": { "AT": ["69"], "DE": ["88"], "FR": ["67"] }
+        })));
+        let admitted = |code: &str, country: &str| {
+            postal_code_refused(&border, Some(code), Some(country)).is_none()
+        };
+        assert!(admitted("88131", "DE"));
+        assert!(admitted("6900", "Österreich"));
+        assert!(!admitted("6900", "DE"));
+        assert!(!admitted("88131", "AT"));
+        // Countries without a map are ignored
+        assert!(!admitted("67000", "FR"));
+        assert_eq!(
+            border.postal_codes.unwrap().describe(),
+            "88… (DE), 69… (AT)"
+        );
+        // No region: everyone
+        assert_eq!(postal_code_refused(&resolve(None), None, None), None);
+        assert_eq!(features.postal_codes.unwrap().describe(), "89…, 7322… (DE)");
+        // A long list stops after a dozen codes, as in the app
+        let many = PostalCodes {
+            countries: vec![
+                ("DE".into(), (10..20).map(|n| n.to_string()).collect()),
+                ("AT".into(), (60..65).map(|n| n.to_string()).collect()),
+            ],
+        };
+        assert_eq!(
+            many.describe(),
+            "10…, 11…, 12…, 13…, 14…, 15…, 16…, 17…, 18…, 19… (DE), 60…, 61… (AT) +3"
+        );
+    }
+
+    #[test]
+    fn the_label_shows_the_starting_price_also_with_discounts() {
+        // #327: buyers at a kids' bazaar read the price without scanning
+        let with_discounts = tests_event(json!({ "priceOnLabel": true, "discounts": true }));
+        assert!(shows_price_on_label(&with_discounts));
+        let without = tests_event(json!({ "priceOnLabel": false }));
+        assert!(!shows_price_on_label(&without));
     }
 
     #[test]

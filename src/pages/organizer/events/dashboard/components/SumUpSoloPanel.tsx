@@ -42,9 +42,9 @@ export function ReaderState({ reader }: { reader: SumUpReader }) {
         aria-hidden
         className={cn(
           'h-2 w-2 rounded-full',
-          state === 'online' && 'bg-emerald-500',
+          state === 'online' && 'bg-success',
           state === 'offline' && 'bg-muted-foreground/40',
-          state === 'processing' && 'animate-pulse bg-amber-500'
+          state === 'processing' && 'animate-pulse bg-tag'
         )}
       />
       {t(`checkout.solo.${state}`)}

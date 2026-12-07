@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   Download,
   MapPin,
+  Package,
   Users,
   Clock,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import type { SellerConditionsEvent } from '../../../../lib/sellerFees';
 import { dateLocale } from '../../../../i18n/format';
 import { toAbsoluteUrl } from '../../../../lib/seo';
 import { useTranslation } from 'react-i18next';
+import type { Id } from '../../../../lib/api/types';
 import type { TFunction } from 'i18next';
 import { formatEventPlace } from '../../../../shared/eventJsonLd';
 import { useNowPassing } from '../../../../hooks/useNowPassing';
@@ -39,14 +41,20 @@ export interface EventPageSidebarEvent {
   vendorLimit?: number;
   /** Places taken; sent with a `vendorLimit` */
   sellerCount?: number;
+  /** Places for items left on the whole market; sent with `maxItemsTotal` */
+  itemPlacesLeft?: number;
   contactInfo: string;
   features?: StoredEventFeatures;
 }
 
 interface EventPageSidebarProps {
+  /** Date, time and place; off where the page shows them above */
+  withWhenWhere?: boolean;
   event: EventPageSidebarEvent;
   /** Shown to everyone thinking about selling here and to registered sellers */
   conditions?: SellerConditionsEvent;
+  /** With it, a registered seller sees their fee group in the conditions */
+  eventId?: Id<'events'>;
 }
 
 const dateOptions: Intl.DateTimeFormatOptions = {
@@ -58,7 +66,12 @@ const timeOptions: Intl.DateTimeFormatOptions = {
   minute: '2-digit',
 };
 
-export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
+export function EventPageSidebar({
+  event,
+  conditions,
+  eventId,
+  withWhenWhere = true,
+}: EventPageSidebarProps) {
   const { t } = useTranslation('events');
   const startDate = new Date(event.startDate);
   const endDate = new Date(event.endDate);
@@ -66,6 +79,11 @@ export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
   const now = useNowPassing([event.endDate, ...registrationTimes(event)]);
   const isPast = event.endDate < now;
   const registration = isPast ? undefined : registrationText(event, now, t);
+  const maxItemsTotal = event.features?.maxItemsTotal;
+  const itemsTaken =
+    maxItemsTotal && event.itemPlacesLeft !== undefined
+      ? Math.max(0, maxItemsTotal - event.itemPlacesLeft)
+      : undefined;
 
   const eventUrl =
     typeof window !== 'undefined' ? toAbsoluteUrl(window.location.pathname) : undefined;
@@ -88,74 +106,79 @@ export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
       <div className="bg-card rounded-xl border p-6">
         <h3 className="mb-4 text-lg font-semibold">{t('sidebar.details')}</h3>
         <div className="space-y-4">
-          {isSameDay ? (
+          {/* The page's header already names date and place: not twice */}
+          {withWhenWhere && (
             <>
-              <div>
-                <div className="flex items-start gap-2 text-sm">
-                  <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+              {isSameDay ? (
+                <>
                   <div>
-                    <div className="text-muted-foreground">{t('sidebar.date')}</div>
-                    <div>{startDate.toLocaleDateString(dateLocale(), dateOptions)}</div>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div className="flex items-start gap-2 text-sm">
-                  <Clock className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
-                  <div>
-                    <div className="text-muted-foreground">{t('sidebar.time')}</div>
-                    <div>
-                      {t('time.range', {
-                        ns: 'common',
-                        start: startDate.toLocaleTimeString(dateLocale(), timeOptions),
-                        end: endDate.toLocaleTimeString(dateLocale(), timeOptions),
-                      })}
+                    <div className="flex items-start gap-2 text-sm">
+                      <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <div>
+                        <div className="text-muted-foreground">{t('sidebar.date')}</div>
+                        <div>{startDate.toLocaleDateString(dateLocale(), dateOptions)}</div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div>
-                <div className="flex items-start gap-2 text-sm">
-                  <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
                   <div>
-                    <div className="text-muted-foreground">{t('sidebar.start')}</div>
-                    <div>
-                      {t('sidebar.atTime', {
-                        date: startDate.toLocaleDateString(dateLocale(), dateOptions),
-                        time: startDate.toLocaleTimeString(dateLocale(), timeOptions),
-                      })}
+                    <div className="flex items-start gap-2 text-sm">
+                      <Clock className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <div>
+                        <div className="text-muted-foreground">{t('sidebar.time')}</div>
+                        <div>
+                          {t('time.range', {
+                            ns: 'common',
+                            start: startDate.toLocaleTimeString(dateLocale(), timeOptions),
+                            end: endDate.toLocaleTimeString(dateLocale(), timeOptions),
+                          })}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <div className="flex items-start gap-2 text-sm">
+                      <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <div>
+                        <div className="text-muted-foreground">{t('sidebar.start')}</div>
+                        <div>
+                          {t('sidebar.atTime', {
+                            date: startDate.toLocaleDateString(dateLocale(), dateOptions),
+                            time: startDate.toLocaleTimeString(dateLocale(), timeOptions),
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-start gap-2 text-sm">
+                      <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <div>
+                        <div className="text-muted-foreground">{t('sidebar.end')}</div>
+                        <div>
+                          {t('sidebar.atTime', {
+                            date: endDate.toLocaleDateString(dateLocale(), dateOptions),
+                            time: endDate.toLocaleTimeString(dateLocale(), timeOptions),
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
               <div>
                 <div className="flex items-start gap-2 text-sm">
-                  <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+                  <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
                   <div>
-                    <div className="text-muted-foreground">{t('sidebar.end')}</div>
-                    <div>
-                      {t('sidebar.atTime', {
-                        date: endDate.toLocaleDateString(dateLocale(), dateOptions),
-                        time: endDate.toLocaleTimeString(dateLocale(), timeOptions),
-                      })}
-                    </div>
+                    <div className="text-muted-foreground">{t('sidebar.location')}</div>
+                    <div>{formatEventPlace(event)}</div>
                   </div>
                 </div>
               </div>
             </>
           )}
-          <div>
-            <div className="flex items-start gap-2 text-sm">
-              <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
-              <div>
-                <div className="text-muted-foreground">{t('sidebar.location')}</div>
-                <div>{formatEventPlace(event)}</div>
-              </div>
-            </div>
-          </div>
           {registration && (
             <div className="flex items-start gap-2 text-sm">
               <CalendarClock className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
@@ -190,13 +213,39 @@ export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
               </div>
             </div>
           )}
+          {maxItemsTotal != null && maxItemsTotal > 0 && (
+            <div className="flex items-start gap-2 text-sm">
+              <Package className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="text-muted-foreground">{t('sidebar.itemLimit')}</div>
+                {itemsTaken === undefined ? (
+                  <div>{t('sidebar.spots', { count: maxItemsTotal })}</div>
+                ) : (
+                  <>
+                    <div>
+                      {t('sidebar.taken', {
+                        count: Math.min(itemsTaken, maxItemsTotal),
+                        limit: maxItemsTotal,
+                      })}
+                    </div>
+                    <Progress
+                      value={Math.min(100, (itemsTaken / maxItemsTotal) * 100)}
+                      className="mt-1.5 h-1.5"
+                      aria-hidden
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
           {!isPast && (
             <div className="pt-2 border-t">
               <div className="text-sm text-muted-foreground mb-2">{t('sidebar.calendar')}</div>
-              <div className="flex flex-col gap-2">
+              <div className="grid gap-2">
                 <Button
                   variant="outline"
                   size="sm"
+                  className="justify-start"
                   onClick={() =>
                     downloadIcsEvent({
                       title: event.title,
@@ -211,7 +260,7 @@ export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
                   <Download className="mr-2 h-4 w-4" />
                   {t('sidebar.ics')}
                 </Button>
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" size="sm" className="justify-start" asChild>
                   <a href={googleCalendarUrl} target="_blank" rel="noopener noreferrer">
                     <CalendarPlus className="mr-2 h-4 w-4" />
                     {t('sidebar.google')}
@@ -224,7 +273,13 @@ export function EventPageSidebar({ event, conditions }: EventPageSidebarProps) {
       </div>
 
       {conditions && (
-        <SellerConditions event={conditions} className="bg-card rounded-xl border p-6" compact />
+        <SellerConditions
+          id="seller-conditions"
+          event={conditions}
+          eventId={eventId}
+          className="scroll-mt-24 bg-card rounded-xl border p-6"
+          compact
+        />
       )}
 
       <EventContactCard contact={event.contactInfo} />

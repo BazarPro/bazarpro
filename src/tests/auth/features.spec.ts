@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { runBackend } from '../utils';
+import { pickCategory, runBackend } from '../utils';
 import {
   BUYER,
   ORGANIZER,
@@ -37,11 +37,12 @@ test.describe('event settings', () => {
     const showcase = createShowcase(testInfo, 'Settings');
     await login(page, ORGANIZER);
 
-    await page.goto(`/events/view/${showcase.eventId}/settings`);
+    // The discounts are in the tab "Verkauf"
+    await page.goto(`/events/view/${showcase.eventId}/settings?tab=sale`);
     await expect(page.locator('#commission')).toHaveValue('10');
     await expect(page.locator('#maxDiscountPercent')).toHaveValue('30');
     await expect(page.getByLabel('Preisvorschläge online')).toBeChecked();
-    await expect(page.getByText('Der Basar läuft gerade.')).toBeVisible();
+    await expect(page.getByText(/^Der Basar läuft:/)).toBeVisible();
     await expect(page.locator('#startDay')).toHaveAttribute('readonly', '');
     await expect(page.locator('#commission')).toHaveAttribute('readonly', '');
 
@@ -138,6 +139,7 @@ test.describe('price offers', () => {
     await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
 
     await price.fill('355');
+    await page.getByRole('button', { name: 'Beleg per E-Mail' }).click();
     await page.getByLabel(/E-Mail/).fill('kaeufer@example.com');
     await page.getByLabel('355,00 € erhalten').check();
     await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
@@ -251,7 +253,7 @@ test.describe('discounts and editing rules', () => {
     // The toast fires before both dialogs have closed; they also show the new price.
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('-20% Rabatt')).toBeVisible();
+    await expect(page.getByText('−20 % Rabatt')).toBeVisible();
     await expect(page.getByText('304,00 €')).toBeVisible();
   });
 });
@@ -274,12 +276,12 @@ test.describe('organizer tools', () => {
     await expectToast(page, 'Max Vorort wurde angelegt');
     await page.waitForURL('**/products?vendor=*');
 
-    await page.getByRole('button', { name: 'Artikel erfassen' }).click();
+    await page.getByRole('button', { name: 'Artikel hinzufügen' }).click();
+    await page.getByRole('menuitem', { name: 'Einzeln erfassen' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Titel *').fill(itemTitle);
     await dialog.getByRole('radio', { name: 'Gebraucht', exact: true }).click();
-    await dialog.locator('#categoryId').click();
-    await page.getByRole('option', { name: 'Fahrräder' }).click();
+    await pickCategory(page, 'Fahrräder', 'Trekkingräder', dialog);
     await dialog.getByLabel('Rahmennummer').fill('BAT 123');
     await dialog.getByLabel('Preis (€) *').fill('140');
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -319,15 +321,13 @@ test.describe('category fields', () => {
   test('bike categories show bike fields in the product form, others do not', async ({ page }) => {
     await login(page, SELLER);
     await page.goto('/products/new');
-    await page.locator('#categoryId').click();
-    await page.getByRole('option', { name: 'Fahrräder' }).click();
+    await pickCategory(page, 'Fahrräder', 'Trekkingräder');
     await expect(page.getByLabel('Rahmennummer')).toBeVisible();
     await expect(page.getByText(/Nicht gefunden\? Schreib „nicht gefunden“ hinein/)).toBeVisible();
     await page.getByRole('button', { name: 'Nicht gefunden' }).click();
     await expect(page.getByLabel('Rahmennummer')).toHaveValue('nicht gefunden');
 
-    await page.locator('#categoryId').click();
-    await page.getByRole('option', { name: 'Bücher' }).click();
+    await pickCategory(page, 'Bücher', 'Romane');
     await expect(page.getByLabel('Rahmennummer')).toHaveCount(0);
   });
 });

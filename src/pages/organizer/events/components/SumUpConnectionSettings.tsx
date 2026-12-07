@@ -34,10 +34,7 @@ function ConnectionState({ connected }: { connected: boolean }) {
     <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium">
       <span
         aria-hidden
-        className={cn(
-          'h-2 w-2 rounded-full',
-          connected ? 'bg-emerald-500' : 'bg-muted-foreground/40'
-        )}
+        className={cn('h-2 w-2 rounded-full', connected ? 'bg-success' : 'bg-muted-foreground/40')}
       />
       {t(connected ? 'features.sumup.linked' : 'features.sumup.notLinked')}
     </span>

@@ -6,7 +6,9 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import type { EventProductStatus, EventServices, HelperPermission } from '../../shared/constants';
+import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
+import type { FeeGroup } from '../../shared/feeGroups';
+import type { EventProductStatus, HelperPermission } from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -34,6 +36,9 @@ export type TableName =
 export type Id<T extends TableName> = string & { __tableName: T };
 
 export type Doc<T extends keyof Docs> = Docs[T];
+
+/** A service a bazaar may offer (#256); events store `name`. */
+export type EventService = { name: string; nameEn?: string };
 
 /** Names of a category in other languages; `label` counts where one is missing. */
 export type CategoryTranslations = { en?: string | undefined };
@@ -84,6 +89,8 @@ export interface Docs {
     moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
     coverImage?: Id<'_storage'> | undefined;
     eventMapImage?: Id<'_storage'> | undefined;
+    /** Picture of the region of a bazaar for its region (#304), made by the app */
+    regionMapImage?: Id<'_storage'> | undefined;
     isApproved?: boolean | undefined;
     approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
     approvedAt?: number | undefined;
@@ -111,10 +118,13 @@ export interface Docs {
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
+          maxItemsTotal?: number | undefined;
           labelFormat?: 'small' | 'standard' | undefined;
           priceOnLabel?: boolean | undefined;
           labelMark?: 'universal' | 'none' | undefined;
           intakeFee?: number | undefined;
+          maxFeesPerSeller?: number | undefined;
+          feeGroups?: FeeGroup[] | undefined;
           privateSellersOnly?: boolean | undefined;
           fixedSellerData?: boolean | undefined;
           cardPayments?: boolean | undefined;
@@ -134,6 +144,8 @@ export interface Docs {
         }
       | undefined;
     remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
+    /** The nightly cron returned the items left over after the bazaar (#305) */
+    leftoversReturnedAt?: number | undefined;
     categories: Id<'categories'>[];
     title: string;
     description: string;
@@ -146,7 +158,7 @@ export interface Docs {
     startDate: number;
     endDate: number;
     contactInfo: string;
-    services: EventServices[];
+    services: string[];
     visibility: 'public' | 'logged-in' | 'approved';
     commission: number;
     organizerId: Id<'users'>;
@@ -158,6 +170,8 @@ export interface Docs {
     attributes?: Record<string, string> | undefined;
     acceptsOffers?: boolean | undefined;
     minimumPrice?: number | undefined;
+    /** When its label was last printed; none: "label missing" */
+    labelPrintedAt?: number | undefined;
     updatedAt: number;
     title: string;
     vendorId: Id<'users'>;
@@ -175,6 +189,8 @@ export interface Docs {
     discountPercent?: number | undefined;
     locationCategoryId?: Id<'eventLocationCategories'> | undefined;
     internalNote?: string | undefined;
+    /** Returned by the nightly cron after the bazaar, not by a person (#305) */
+    autoReturnedAt?: number | undefined;
     status: EventProductStatus;
     eventId: Id<'events'>;
     productId: Id<'products'>;
@@ -186,6 +202,10 @@ export interface Docs {
     parentCategory?: Id<'categories'> | undefined;
     updatedAt: number;
     label: string;
+    /** Ids of the extra fields an admin picked; unset: those of the main category */
+    fields?: string[] | undefined;
+    /** The extra fields its items have, from its own choice or its main category */
+    fieldList: CategoryField[];
   };
   eventLocationCategories: {
     _id: Id<'eventLocationCategories'>;
@@ -296,7 +316,7 @@ export interface Docs {
     senderId: Id<'users'>;
     subject: string;
     body: string;
-    audience: 'pickup' | 'all' | 'accepted';
+    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
     important: boolean;
     recipientIds: Id<'users'>[];
     createdAt: number;
@@ -344,7 +364,7 @@ export interface Docs {
 }
 
 export type BroadcastView = {
-  audience?: 'pickup' | 'all' | 'accepted' | undefined;
+  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | undefined;
   recipientCount?: number | undefined;
   subject: string;
   body: string;
@@ -353,16 +373,11 @@ export type BroadcastView = {
   _id: Id<'eventBroadcasts'>;
 };
 
-export type CategoryFieldText =
-  | 'brand'
-  | 'frameNumber'
-  | 'frameSize'
-  | 'wheelSize'
-  | 'bikeBrand'
-  | 'clothingSize'
-  | 'shoeSize'
-  | 'sportSize'
-  | 'model';
+/** An extra field of item categories, as admins define it */
+export type CategoryFieldDefinition = CategoryField;
+
+/** A value of an item with the name of its field (in German and maybe English) */
+export type CategoryAttribute = DescribedAttribute;
 
 export type DiscountRules = {
   allowed: boolean;
@@ -441,10 +456,13 @@ export type EventFeatures = {
   publicCatalog: boolean;
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
+  maxItemsTotal?: number | undefined;
   labelFormat: 'small' | 'standard';
   priceOnLabel: boolean;
   labelMark: 'universal' | 'none';
   intakeFee?: number | undefined;
+  maxFeesPerSeller?: number | undefined;
+  feeGroups?: FeeGroup[] | undefined;
   privateSellersOnly: boolean;
   fixedSellerData: boolean;
   cardPayments: boolean;
@@ -463,6 +481,7 @@ export type ProductWithEvents = {
   attributes?: Record<string, string> | undefined;
   acceptsOffers?: boolean | undefined;
   minimumPrice?: number | undefined;
+  labelPrintedAt?: number | undefined;
   updatedAt: number;
   title: string;
   vendorId: Id<'users'>;
@@ -491,7 +510,7 @@ export type ProofItem = {
   productId?: Id<'products'> | undefined;
   title: string;
   category: string;
-  attributes: { label: string; text: CategoryFieldText; value: string }[];
+  attributes: CategoryAttribute[];
   price: number;
   status: string;
   soldFor?: number | undefined;
@@ -521,6 +540,10 @@ export type SettlementExport = {
     startDate: number;
     endDate: number;
     commission: number;
+    /** Fee cap per seller; with it the seller table has its column */
+    maxFeesPerSeller?: number | undefined;
+    /** The bazaar has fee groups; with it the seller table has a column for them */
+    feeGroups?: boolean | undefined;
   };
   sales: SettlementSale[];
   sellers: SettlementSeller[];
@@ -551,9 +574,13 @@ export type SettlementSeller = {
   revenue: number;
   commission: number;
   intakeFee: number;
+  /** Fees above the cap given back; missing from older backends */
+  feeCapCredit?: number;
   /** Negative when the seller owes the bazaar */
   payout: number;
   paid: boolean;
+  /** The fee group applied (#302) */
+  feeGroup?: string | undefined;
 };
 
 export type SaleInfo = {
@@ -622,6 +649,9 @@ export type VendorWithCalculations = {
   totalRevenue: number;
   commission: number;
   intakeFee: IntakeFee;
+  /** Fees above the cap (maxFeesPerSeller) the seller gets back */
+  feeCapCredit: number;
+  /** Sales less commission and intake fee, plus feeCapCredit */
   payout: number;
   /** Direct sales: what the seller got from the buyers and keeps; not in the payout */
   receivedDirectly: number;
@@ -638,6 +668,37 @@ export type VendorWithCalculations = {
   detailsRecorded?: boolean | undefined;
   /** The organizer took the seller out of the bazaar */
   excluded?: Exclusion | undefined;
+  /** The fee group whose fees apply (#302) */
+  feeGroup?: VendorFeeGroup | undefined;
+  /** The seller's commission in percent: their group's or the bazaar's; once paid out the one settled with */
+  commissionPercent: number;
+  /** Has not announced any item yet (#304); not for the team, walk-in or excluded sellers */
+  withoutItems?: boolean | undefined;
+};
+
+/** A seller's fee group as the team sees it (#302) */
+export type VendorFeeGroup = {
+  /** Missing once paid out: then the group as settled */
+  id?: string | undefined;
+  label: string;
+  /** Self-declared and not checked yet: the intake confirms or takes it away first */
+  pending: boolean;
+  /** By the helper role, not chosen or put in */
+  byRole: boolean;
+  /** The group the seller chose or was put in, when another one applies */
+  chosen?: string | undefined;
+};
+
+/** The signed-in seller's fee group at a bazaar (#302) */
+export type MyFeeGroup = {
+  chosen?: string | undefined;
+  /** The group whose fees apply */
+  applied?: string | undefined;
+  /** Still to be checked at the intake */
+  pending: boolean;
+  decidedAt?: number | undefined;
+  /** The seller can no longer change it */
+  locked: boolean;
 };
 
 /** The organizer took a seller out of the bazaar (#252) */
@@ -667,7 +728,7 @@ export interface Api {
   broadcasts: {
     getBroadcastPreview: FunctionReference<
       'query',
-      { eventId: Id<'events'>; audience: 'pickup' | 'all' | 'accepted' },
+      { eventId: Id<'events'>; audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' },
       { recipients: number; left: number; importantLeft: number }
     >;
     sendSellerBroadcast: FunctionReference<
@@ -676,7 +737,7 @@ export interface Api {
         eventId: Id<'events'>;
         subject: string;
         body: string;
-        audience: 'pickup' | 'all' | 'accepted';
+        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
         important: boolean;
       },
       number
@@ -695,12 +756,21 @@ export interface Api {
         parentCategory?: Id<'categories'> | undefined;
         label: string;
         translations?: CategoryTranslations | undefined;
+        fields?: string[] | undefined;
       },
       Id<'categories'>
     >;
     updateCategory: FunctionReference<
       'mutation',
-      { categoryId: Id<'categories'>; label: string; translations: CategoryTranslations },
+      {
+        categoryId: Id<'categories'>;
+        label: string;
+        translations: CategoryTranslations;
+        /** Unset: a main category */
+        parentCategory?: Id<'categories'> | undefined;
+        /** Unset: those of the main category */
+        fields?: string[] | undefined;
+      },
       null
     >;
     deleteCategory: FunctionReference<'mutation', { categoryId: Id<'categories'> }, null>;
@@ -709,18 +779,29 @@ export interface Api {
       EmptyObject,
       (Doc<'categories'> & { productCount: number; eventCount: number; childCount: number })[]
     >;
-    getAllCategories: FunctionReference<
+    getAllCategories: FunctionReference<'query', EmptyObject, Doc<'categories'>[]>;
+    listFields: FunctionReference<'query', EmptyObject, CategoryField[]>;
+    listFieldsForAdmin: FunctionReference<
       'query',
       EmptyObject,
-      {
-        _id: Id<'categories'>;
-        _creationTime: number;
-        parentCategory?: Id<'categories'> | undefined;
-        updatedAt: number;
-        label: string;
-        translations: CategoryTranslations;
-      }[]
+      (CategoryField & { categoryCount: number })[]
     >;
+    saveField: FunctionReference<
+      'mutation',
+      {
+        /** Unset: a new field */
+        fieldId?: string | undefined;
+        label: string;
+        labelEn?: string | undefined;
+        placeholder?: string | undefined;
+        placeholderEn?: string | undefined;
+        hint?: string | undefined;
+        hintEn?: string | undefined;
+        short: boolean;
+      },
+      string
+    >;
+    deleteField: FunctionReference<'mutation', { fieldId: string }, null>;
     getCategoryLabel: FunctionReference<'query', { categoryId: Id<'categories'> }, string | null>;
     getCategoryId: FunctionReference<'query', { categoryLabel: string }, Id<'categories'> | null>;
   };
@@ -837,6 +918,8 @@ export interface Api {
         locationLabel: string | undefined;
         internalNote: string | undefined;
         sale: SaleInfo | undefined;
+        /** Returned by the nightly cron after the bazaar (#305) */
+        autoReturnedAt?: number | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -978,6 +1061,15 @@ export interface Api {
       { vendorId: Id<'users'>; eventId: Id<'events'> },
       { updatedCount: number }
     >;
+    /**
+     * After the bazaar: returns the given items still available at once (#305), not those
+     * of sellers paid out. Sold, announced and rejected items stay.
+     */
+    returnLeftovers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; productIds: Id<'products'>[] },
+      { returnedCount: number; sellerCount: number }
+    >;
     undoReturn: FunctionReference<
       'mutation',
       { eventProductId: Id<'eventProducts'> },
@@ -1105,11 +1197,19 @@ export interface Api {
         accessCode?: string | undefined;
         privateSeller?: boolean | undefined;
         invitation?: string | undefined;
+        /** A self-declared fee group, checked at the intake (#302) */
+        feeGroupId?: string | undefined;
         eventId: Id<'events'>;
       },
       Id<'eventSeller'>
     >;
     removeSellerAndCoorganizerRoles: FunctionReference<'mutation', EmptyObject, false | null>;
+    /** Unregisters every seller without items (#304); returns how many */
+    removeSellersWithoutItems: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; message?: string | undefined },
+      number
+    >;
     isEventSellerForEvent: FunctionReference<'query', { eventId: Id<'events'> }, boolean>;
     checkAccessCode: FunctionReference<
       'mutation',
@@ -1141,6 +1241,33 @@ export interface Api {
       null
     >;
   };
+  feeGroups: {
+    getMyFeeGroup: FunctionReference<'query', { eventId: Id<'events'> }, MyFeeGroup | null>;
+    /** The seller chooses a self-declared group, or none, until the first item is accepted */
+    chooseFeeGroup: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; groupId: string | null },
+      null
+    >;
+    /** The team saw the proof at the intake */
+    confirmFeeGroup: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerId: Id<'users'> },
+      null
+    >;
+    /** The proof is missing: the bazaar's fees apply */
+    removeFeeGroup: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerId: Id<'users'> },
+      null
+    >;
+    /** The organizer puts a seller in a group by hand, or takes them out */
+    assignFeeGroup: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerId: Id<'users'>; groupId: string | null },
+      null
+    >;
+  };
   events: {
     getFeeLock: FunctionReference<'query', { eventId: Id<'events'> }, { locked: boolean } | null>;
     getMyEventDraft: FunctionReference<
@@ -1159,6 +1286,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1186,10 +1315,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1217,7 +1349,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1232,6 +1364,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1259,10 +1393,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1290,7 +1427,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1307,6 +1444,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1334,10 +1473,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1365,7 +1507,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1384,6 +1526,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1409,10 +1553,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1440,7 +1587,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1460,11 +1607,15 @@ export interface Api {
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
         categoryLabels: string[];
+        /** Places for items left on the whole market; only with maxItemsTotal */
+        itemPlacesLeft?: number;
         _id: Id<'events'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1492,10 +1643,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1523,7 +1677,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1536,11 +1690,15 @@ export interface Api {
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
         categoryLabels: string[];
+        /** Places for items left on the whole market; only with maxItemsTotal */
+        itemPlacesLeft?: number;
         _id: Id<'events'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1568,10 +1726,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1599,7 +1760,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1614,6 +1775,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1641,10 +1804,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1672,7 +1838,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1683,6 +1849,8 @@ export interface Api {
       {
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         accessCode?: string | undefined;
         vendorLimit?: number | undefined;
         /** Places taken by sellers, only with a vendorLimit */
@@ -1700,10 +1868,14 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              /** null clears it; left out, the stored value stays (older apps) */
+              maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | null | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1740,6 +1912,8 @@ export interface Api {
       {
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         accessCode?: string | undefined;
         vendorLimit?: number | undefined;
         /** Places taken by sellers, only with a vendorLimit */
@@ -1757,10 +1931,14 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              /** null clears it; left out, the stored value stays (older apps) */
+              maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | null | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1779,6 +1957,7 @@ export interface Api {
         clearVendorLimit?: boolean | undefined;
         clearCoverImage?: boolean | undefined;
         clearEventMapImage?: boolean | undefined;
+        clearRegionMapImage?: boolean | undefined;
         categories: Id<'categories'>[];
         id: Id<'events'>;
         title: string;
@@ -1812,6 +1991,8 @@ export interface Api {
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
+        /** Picture of the region of a bazaar for its region (#304), made by the app */
+        regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
         approvedAt?: number | undefined;
@@ -1839,10 +2020,13 @@ export interface Api {
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
+              maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              maxFeesPerSeller?: number | undefined;
+              feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
@@ -1870,7 +2054,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1893,6 +2077,8 @@ export interface Api {
         totalPaidOut: number;
         totalPendingPayout: number;
         totalIntakeFees: number;
+        /** Fees above the cap given back to sellers; missing from older backends */
+        totalFeeCapCredits?: number;
         totalFeesCollected: number;
         totalFeesToCollect: number;
         sellersToCollect: { name: string; sellerNumber: number | undefined; amount: number }[];
@@ -1909,6 +2095,34 @@ export interface Api {
   };
   featureFlags: {
     get: FunctionReference<'query', { key?: string | undefined }, { [x: string]: boolean }>;
+    /** Admins: the flags of the admin area, in a fixed order */
+    listForAdmin: FunctionReference<
+      'query',
+      EmptyObject,
+      {
+        key: string;
+        value: boolean;
+        /** Never switched: the value is the default of the code */
+        isDefault: boolean;
+        updatedAt?: number;
+        updatedBy?: string | null;
+      }[]
+    >;
+    update: FunctionReference<'mutation', { key: string; value: boolean }, null>;
+  };
+  services: {
+    /** The services organizers pick from, in the admins' order */
+    list: FunctionReference<'query', EmptyObject, EventService[]>;
+    /** Admins: with the bazaars that offer them; upcoming ones block deleting */
+    listForAdmin: FunctionReference<
+      'query',
+      EmptyObject,
+      (EventService & { activeEvents: number; pastEvents: number })[]
+    >;
+    /** Admins: adds a service, or renames `original`; its bazaars keep it */
+    save: FunctionReference<'mutation', { original?: string; name: string; nameEn?: string }, null>;
+    move: FunctionReference<'mutation', { name: string; up: boolean }, null>;
+    delete: FunctionReference<'mutation', { name: string }, null>;
   };
   instance: {
     getConfig: FunctionReference<
@@ -1923,6 +2137,8 @@ export interface Api {
         contactEmail: string | undefined;
         logoUrl: string | null;
         startPage: 'overview' | 'currentEvent';
+        /** Colour scheme for actions, chosen by an admin (src/lib/colorTheme.ts) */
+        colorTheme: 'blue' | 'petrol' | 'green' | 'violet' | 'orange' | 'red';
         plausible: {
           enabled: boolean | undefined;
           domain: string | undefined;
@@ -1937,6 +2153,7 @@ export interface Api {
         contactEmail?: string | undefined;
         logo?: Id<'_storage'> | null | undefined;
         startPage?: 'overview' | 'currentEvent' | undefined;
+        colorTheme?: 'blue' | 'petrol' | 'green' | 'violet' | 'orange' | 'red' | undefined;
         plausible?: { enabled: boolean; domain: string; apiHost: string } | undefined;
       },
       null
@@ -1960,6 +2177,11 @@ export interface Api {
     >;
     getEventLabelIds: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
     getSortMarkClashes: FunctionReference<'query', { eventIds: Id<'events'>[] }, Id<'events'>[]>;
+    markPrinted: FunctionReference<
+      'mutation',
+      { eventId?: Id<'events'> | undefined; productIds: Id<'products'>[] },
+      null
+    >;
     getLabelData: FunctionReference<
       'query',
       { eventId?: Id<'events'> | undefined; productIds: Id<'products'>[] },
@@ -2512,7 +2734,7 @@ export interface Api {
           'minimumPrice'
         > & {
           minimumPrice?: number | undefined;
-          attributeList: { label: string; value: string }[];
+          attributeList: CategoryAttribute[];
           activeListing: {
             eventId: Id<'events'>;
             eventProductId: Id<'eventProducts'>;
@@ -2615,8 +2837,14 @@ export interface Api {
         listPrice: number;
         minimumPrice: number | undefined;
         sellerPaidOut: boolean;
-        attributes: { label: string; text: CategoryFieldText; value: string }[];
+        attributes: CategoryAttribute[];
         internalNote?: string;
+        /** The seller, so a cart shares the rest of the fee cap among their items */
+        sellerId: Id<'users'>;
+        /** Direct sale with a fee cap: the commission the seller still pays at most */
+        feeCapLeft?: number;
+        /** The seller's commission in percent, when their fee group has its own (#302) */
+        commissionPercent?: number;
       } | null
     >;
     getCheckoutSnapshot: FunctionReference<
@@ -2720,7 +2948,10 @@ export interface Api {
           title: string;
           startDate: number;
           endDate: number;
+          /** The seller's commission: their fee group's or the bazaar's */
           commissionPercent: number;
+          /** The seller's fee group (#302) */
+          feeGroup?: string | undefined;
         };
         paid: boolean;
         sellerNumber: number | undefined;
@@ -2732,7 +2963,14 @@ export interface Api {
           images: Id<'_storage'>[];
           sale: SaleInfo;
         }[];
-        totals: { revenue: number; commission: number; intakeFee: IntakeFee; payout: number };
+        totals: {
+          revenue: number;
+          commission: number;
+          intakeFee: IntakeFee;
+          /** Fees above the cap given back */
+          feeCapCredit: number;
+          payout: number;
+        };
       }[]
     >;
   };
@@ -2883,6 +3121,8 @@ export interface Api {
       null
     >;
     isMyProfileFixed: FunctionReference<'query', EmptyObject, boolean>;
+    /** A bazaar for its region (#304) let the user in by postal code and country */
+    isMyPostalCodeFixed: FunctionReference<'query', EmptyObject, boolean>;
     getMissinfProfileData: FunctionReference<'query', { userId: Id<'users'> }, string[]>;
     setDeleted: FunctionReference<
       'mutation',
@@ -3104,6 +3344,22 @@ export interface Api {
         productId: Id<'products'>;
       },
       null
+    >;
+    importWalkInProducts: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        items: {
+          title: string;
+          description: string;
+          condition: 'new' | 'very-good' | 'good' | 'ok';
+          productCategory: Id<'categories'>;
+          price: number;
+          attributes?: Record<string, string> | undefined;
+        }[];
+      },
+      number
     >;
   };
 }

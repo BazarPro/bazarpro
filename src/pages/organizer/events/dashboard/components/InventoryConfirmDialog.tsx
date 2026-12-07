@@ -12,7 +12,8 @@ import {
 } from '../../../../../components/ui/select';
 import type { Doc, Id, VendorWithCalculations } from '../../../../../lib/api/types';
 import { SellerIdCheck } from '../../../../../components/sellers/SellerIdCheck';
-import { formatPriceDE } from '../../../../../lib/utils';
+import { FeeGroupCheck } from '../../../../../components/sellers/FeeGroupCheck';
+import { formatPrice } from '../../../../../lib/utils';
 import { useTranslation } from 'react-i18next';
 
 interface InventoryConfirmDialogProps {
@@ -28,6 +29,8 @@ interface InventoryConfirmDialogProps {
   initialNote?: string;
   /** For “accept product” only: the seller whose details the intake records (fixedSellerData). */
   idCheck?: VendorWithCalculations | undefined;
+  /** For “accept product” only: a self-declared fee group to check first (#302) */
+  feeGroupCheck?: React.ComponentProps<typeof FeeGroupCheck> | undefined;
   onConfirm: (options?: {
     locationCategoryId?: Id<'eventLocationCategories'>;
     internalNote?: string;
@@ -44,6 +47,7 @@ export function InventoryConfirmDialog({
   locationCategories,
   initialNote,
   idCheck,
+  feeGroupCheck,
   onConfirm,
   isSubmitting,
 }: InventoryConfirmDialogProps) {
@@ -69,7 +73,7 @@ export function InventoryConfirmDialog({
             title: productTitle,
             money:
               saleAmount !== undefined
-                ? t('confirm.theAmount', { amount: formatPriceDE(saleAmount) })
+                ? t('confirm.theAmount', { amount: formatPrice(saleAmount) })
                 : t('confirm.theirMoney'),
           }),
           actionLabel: t('confirm.undoSaleAction'),
@@ -121,12 +125,15 @@ export function InventoryConfirmDialog({
       confirmLabel={isSubmitting ? t('confirm.processing') : content.actionLabel}
       loading={isSubmitting}
       destructive={type === 'undoSale' || type === 'undoReturn'}
+      // A self-declared fee group is confirmed or removed first
+      disabled={type === 'markAvailable' && !!feeGroupCheck}
       onConfirm={(e) => {
         e.preventDefault();
         runConfirm();
       }}
     >
       {type === 'markAvailable' && idCheck && <SellerIdCheck seller={idCheck} />}
+      {type === 'markAvailable' && feeGroupCheck && <FeeGroupCheck {...feeGroupCheck} />}
       {showLocationSelect && (
         <div className="grid gap-2 py-2">
           <Label htmlFor="accept-location" className="text-foreground">

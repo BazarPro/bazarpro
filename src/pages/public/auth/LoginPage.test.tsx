@@ -152,6 +152,13 @@ describe('LoginPage', () => {
       clickRegister();
       expect(currentPath()).toBe('/register?redirect=%2Fevents%2F1');
     });
+
+    it('is not offered while registration is switched off (#334)', () => {
+      state.flags = { is_registration_enabled: false };
+      renderAt();
+      expect(screen.queryByRole('button', { name: 'Jetzt registrieren' })).toBeNull();
+      expect(screen.queryByTestId('div-login-register')).toBeNull();
+    });
   });
 
   it('closes the form while logging in is switched off', () => {
@@ -164,6 +171,25 @@ describe('LoginPage', () => {
     fireEvent.submit(screen.getByTestId('form-login'));
     expect(signIn).not.toHaveBeenCalled();
     expect(screen.queryByText('Bitte E-Mail und Passwort eingeben.')).toBeNull();
+  });
+
+  it('fills in a demo account in demo mode', () => {
+    state.flags = { is_demo_mode: true };
+    renderAt();
+    fireEvent.click(screen.getByRole('button', { name: /Verkäuferin/ }));
+    expect(screen.getByLabelText('E-Mail-Adresse')).toHaveValue('laura.zimmermann@example.org');
+    expect(screen.getByLabelText('Passwort')).toHaveValue('123456');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(signIn).toHaveBeenCalledWith(
+      'password',
+      expect.objectContaining({ email: 'laura.zimmermann@example.org', password: '123456' })
+    );
+  });
+
+  it('shows no demo accounts outside demo mode', () => {
+    renderAt();
+    expect(screen.queryByTestId('demo-accounts')).toBeNull();
   });
 
   it('reports a banned or deleted account coming back from Google or GitHub', async () => {

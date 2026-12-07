@@ -9,6 +9,7 @@ use super::banned_identities;
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
+use crate::modules::access::is_platform_admin;
 use crate::{flags, jobs};
 
 /// Job of the seed module: example products for new accounts.
@@ -57,8 +58,12 @@ pub async fn ensure_active(conn: &mut PgConnection, user_id: Uuid) -> AppResult<
 
 /// With the flag is_login_enabled off nobody can sign in, not even with a confirmed
 /// account: every sign-in path checks it, not only sign-up, confirmation and OAuth.
-pub async fn ensure_login_enabled(conn: &mut PgConnection) -> AppResult<()> {
-    if flags::get(conn, flags::LOGIN_ENABLED, true).await? {
+/// Platform admins are the exception, so the admin who switched login off can still
+/// sign in and switch it on again. `user_id` is the existing user signing in, if any.
+pub async fn ensure_login_enabled(conn: &mut PgConnection, user_id: Option<Uuid>) -> AppResult<()> {
+    if flags::get(conn, flags::LOGIN_ENABLED, true).await?
+        || is_platform_admin(conn, user_id).await?
+    {
         Ok(())
     } else {
         Err(AppError::coded(
@@ -126,7 +131,6 @@ pub async fn create_or_update_user(
     kind: SignInKind,
     profile: &Profile,
 ) -> AppResult<Uuid> {
-    ensure_login_enabled(conn).await?;
     if let Some(user_id) = existing_user_id {
         ensure_active(conn, user_id).await?;
     }
@@ -138,6 +142,7 @@ pub async fn create_or_update_user(
         (None, Some(email)) => find_by_email(conn, email).await?,
         (None, None) => None,
     };
+    ensure_login_enabled(conn, existing).await?;
     if let Some(user_id) = existing {
         ensure_active(conn, user_id).await?;
         if verified {

@@ -408,9 +408,10 @@ async fn run_flow(
             let email = normalize_email(&email);
             let account = {
                 let mut conn = state.db.acquire().await?;
+                let account = find_account(&mut conn, &email).await?;
                 // Before the password check, so the refusal costs no attempts
-                ensure_login_enabled(&mut conn).await?;
-                find_account(&mut conn, &email).await?
+                ensure_login_enabled(&mut conn, account.as_ref().map(|a| a.user_id)).await?;
+                account
             };
             let Some(account) = account else {
                 return Err(invalid_credentials());
@@ -489,11 +490,12 @@ async fn run_flow(
             let email = normalize_email(&email);
             let may_send = may_send_code(state, &email).await?;
             let mut tx = state.db.begin().await?;
+            let account = find_account(&mut tx, &email).await?;
             // The reset ends in a sign-in; no code that could not be used
-            ensure_login_enabled(&mut tx).await?;
+            ensure_login_enabled(&mut tx, account.as_ref().map(|a| a.user_id)).await?;
             // No password account (unknown or OAuth-only) or the mail limit reached: answer
             // like a sent code, so the form does not reveal which addresses exist
-            if may_send && let Some(account) = find_account(&mut tx, &email).await? {
+            if may_send && let Some(account) = account {
                 ensure_active(&mut tx, account.user_id).await?;
                 send_code(&mut tx, account.id, &email, true, redirect_to).await?;
             }
@@ -619,4 +621,33 @@ pub async fn change_password(
     session::delete_others_of_user(&mut tx, current.user_id, current.session_id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Sets the password of an account from the command line (`bazarpro-backend password
+/// <email>`), e.g. for an instance without SMTP or the admin of the demo instance. Signs
+/// the account out everywhere.
+pub async fn set_password(
+    db: &sqlx::PgPool,
+    email: &str,
+    new_password: String,
+) -> anyhow::Result<()> {
+    if !password::is_valid(&new_password) {
+        anyhow::bail!(
+            "the password needs at least {} characters",
+            password::MIN_LENGTH
+        );
+    }
+    let mut tx = db.begin().await?;
+    let Some(account) = find_account(&mut tx, email).await? else {
+        anyhow::bail!("no account with a password for {email}");
+    };
+    let secret = password::hash(new_password).await?;
+    sqlx::query("UPDATE auth_accounts SET secret = $2 WHERE id = $1")
+        .bind(account.id)
+        .bind(secret)
+        .execute(&mut *tx)
+        .await?;
+    session::delete_all_of_user(&mut tx, account.user_id).await?;
+    tx.commit().await?;
+    Ok(())
 }

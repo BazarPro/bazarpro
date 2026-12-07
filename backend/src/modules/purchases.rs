@@ -19,6 +19,7 @@ use super::event_roles::{
     Permission, assert_vendor_not_paid_out, require_permission, require_team,
 };
 use super::features::discounted_price;
+use super::fee_groups::{self, FeeBook};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Area, Category, Content, T, format_euro};
 use super::offers::{
@@ -229,11 +230,19 @@ async fn book(
         product,
     } = item;
     let total = price.total;
-    let commission = total
-        .checked_mul(event.commission)
-        .ok_or_else(|| AppError::bad_request("checkout.invalidPrice"))?
-        / Decimal::ONE_HUNDRED;
-    let commission = commission.cents();
+    // The seller's fees: their group's or the bazaar's (#302)
+    let fees = fee_groups::seller_fees(ctx.conn(), &event, product.vendor_id).await?;
+    let mut commission = fees
+        .commission_of(total)
+        .ok_or_else(|| AppError::bad_request("checkout.invalidPrice"))?;
+    // The seller pays the commission of a direct sale right away: only up to the fee cap
+    let cap = fees.max_fees_per_seller;
+    if direct && cap.is_some() {
+        // Two desks selling for the same seller at once must not both take the rest
+        sales::lock_seller_fees(ctx.conn(), event.id, product.vendor_id).await?;
+        let paid = sales::direct_commission_paid(ctx.conn(), event.id, product.vendor_id).await?;
+        commission = sales::capped_commission(commission, paid, cap);
+    }
     // Direct sale: the seller has the money already and pays the commission at the desk
     let payout = if direct {
         Decimal::ZERO
@@ -562,7 +571,7 @@ async fn send_receipt(
 ) -> AppResult<()> {
     let title = event.title.clone();
     if let [item] = items {
-        let fields = fields_of(ctx.conn(), item.product.product_category).await?;
+        let fields = &fields_of(ctx.conn(), item.product.product_category).await?;
         let attributes =
             category_fields::describe_attributes(fields, item.product.attributes.as_ref());
         let (product, total, path) = (
@@ -576,7 +585,10 @@ async fn send_receipt(
                 value: product.clone(),
             }];
             details.extend(attributes.iter().map(|a| Detail {
-                label: a.label.to_owned(),
+                label: match (&a.label_en, locale) {
+                    (Some(en), Locale::En) => en.clone(),
+                    _ => a.label.clone(),
+                },
                 value: a.value.clone(),
             }));
             details.push(Detail {
@@ -803,6 +815,60 @@ struct CheckoutItem {
     attributes: Vec<Attribute>,
     /// The team's note from the drop-off, e.g. the hook of the key
     internal_note: Option<String>,
+    /// The seller, so a cart can share the rest of the fee cap among their items
+    seller_id: Uuid,
+    /// Direct sale with a fee cap: the commission the seller still pays at most (#301)
+    fee_cap_left: Option<Decimal>,
+    /// The seller's commission in percent, when their fee group has its own (#302)
+    commission_percent: Option<Decimal>,
+}
+
+/// What the desk needs of each seller's fees: the commission when it is not the bazaar's
+/// (fee group, #302) and, at a direct sale with a fee cap, what is left of the cap after
+/// the commissions they paid at the desk.
+struct DeskFees {
+    book: FeeBook,
+    direct: bool,
+    paid: HashMap<Uuid, Decimal>,
+    commission: Decimal,
+}
+
+impl DeskFees {
+    async fn load(conn: &mut sqlx::PgConnection, event: &Event) -> sqlx::Result<Self> {
+        let direct = event.resolved_features().direct_sale;
+        let book = FeeBook::load(&mut *conn, event).await?;
+        let paid: Vec<(Uuid, Decimal)> = if direct {
+            sqlx::query_as(
+                "SELECT seller_id, sum(commission_amount) FROM purchases
+                 WHERE event_id = $1 AND direct_sale GROUP BY seller_id",
+            )
+            .bind(event.id)
+            .fetch_all(conn)
+            .await?
+        } else {
+            Vec::new()
+        };
+        Ok(Self {
+            book,
+            direct,
+            paid: paid.into_iter().collect(),
+            commission: event.commission,
+        })
+    }
+
+    fn cap_left(&self, seller: Uuid) -> Option<Decimal> {
+        let cap = self
+            .book
+            .get(seller)
+            .max_fees_per_seller
+            .filter(|_| self.direct)?;
+        let paid = self.paid.get(&seller).copied().unwrap_or_default();
+        Some((cap - paid).max(Decimal::ZERO))
+    }
+
+    fn commission_percent(&self, seller: Uuid) -> Option<Decimal> {
+        Some(self.book.get(seller).commission).filter(|percent| *percent != self.commission)
+    }
 }
 
 fn nullable<S: serde::Serializer>(value: &Option<Uuid>, serializer: S) -> Result<S::Ok, S::Error> {
@@ -834,10 +900,21 @@ async fn get_checkout_item(
         .await?
         .is_some_and(|seller| seller.payout_received);
     let list_price = current_list_price(&product, &relation);
-    let fields = fields_of(ctx.conn(), product.product_category).await?;
+    let fields = &fields_of(ctx.conn(), product.product_category).await?;
     let minimum_price = product
         .minimum_price
         .filter(|minimum| event.resolved_features().minimum_price && *minimum < list_price);
+    let features = event.resolved_features();
+    let fees = fee_groups::seller_fees(ctx.conn(), &event, product.vendor_id).await?;
+    let fee_cap_left = match fees.max_fees_per_seller.filter(|_| features.direct_sale) {
+        Some(cap) => {
+            let paid =
+                sales::direct_commission_paid(ctx.conn(), event.id, product.vendor_id).await?;
+            Some((cap - paid).max(Decimal::ZERO))
+        }
+        None => None,
+    };
+    let commission_percent = Some(fees.commission).filter(|percent| *percent != event.commission);
     Ok(Some(CheckoutItem {
         event_product_id: relation.id,
         product_id: product.id,
@@ -850,6 +927,9 @@ async fn get_checkout_item(
         seller_paid_out: paid_out,
         attributes: category_fields::describe_attributes(fields, product.attributes.as_ref()),
         internal_note: relation.internal_note,
+        seller_id: product.vendor_id,
+        fee_cap_left,
+        commission_percent,
         title: product.title,
     }))
 }
@@ -908,15 +988,16 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
     .bind(event_id)
     .fetch_all(ctx.conn())
     .await?;
-    let categories = category_fields::load_categories(ctx.conn()).await?;
+    let index = category_fields::FieldIndex::load(ctx.conn()).await?;
     let mut offers = accepted_offers_of_event(ctx, event_id).await?;
+    let desk_fees = DeskFees::load(ctx.conn(), &event).await?;
     let mut items = Vec::with_capacity(relations.len());
     for relation in relations {
         let Some(product) = products.get(&relation.product_id) else {
             continue;
         };
         let list_price = current_list_price(product, &relation);
-        let fields = category_fields::category_fields(product.product_category, &categories);
+        let fields = index.fields(product.product_category);
         items.push(SnapshotItem {
             offers: offers.remove(&relation.id).unwrap_or_default(),
             item: CheckoutItem {
@@ -933,10 +1014,13 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
                     .filter(|minimum| minimum_allowed && *minimum < list_price),
                 seller_paid_out: paid_out.contains(&product.vendor_id),
                 attributes: category_fields::describe_attributes(
-                    fields,
+                    &fields,
                     product.attributes.as_ref(),
                 ),
                 internal_note: relation.internal_note,
+                seller_id: product.vendor_id,
+                fee_cap_left: desk_fees.cap_left(product.vendor_id),
+                commission_percent: desk_fees.commission_percent(product.vendor_id),
             },
         });
     }
@@ -977,8 +1061,11 @@ struct OfflineSale {
     buyer_email: Option<String>,
     payment_method: Option<PaymentMethod>,
     card_transaction_code: Option<String>,
-    /// How the desk sold: it took only the commission. The money changed hands that way,
-    /// so it counts whatever the event says by now. Absent (older apps): as the event says
+    /// How the desk sold: true, it took only the commission. False counts whatever the
+    /// event says by now: the money changed hands that way and is in the till. True only
+    /// where the event has direct sales, else it is a conflict for the team: no desk may
+    /// book a sale whose seller then gets nothing at a bazaar without direct sales.
+    /// Absent (older apps): as the event says
     direct_sale: Option<bool>,
 }
 
@@ -1090,6 +1177,12 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
         let mut conflicts = Vec::new();
         for request in &sale.items {
             let checked = match sellable(ctx, event_id, request.event_product_id.0).await {
+                Ok(item)
+                    if sale.direct_sale == Some(true)
+                        && !item.event.resolved_features().direct_sale =>
+                {
+                    Err("checkout.directSaleMismatch")
+                }
                 Ok(item) => match offline_price(ctx, &item, request).await? {
                     Some(price) => Ok((item, price)),
                     None => Err("checkout.invalidPrice"),
@@ -1244,7 +1337,7 @@ struct Success {
 /// redeemed offer accepted again, the offers the sale closed valid again.
 async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     ctx.require_user()?;
-    if !flags::get(ctx.conn(), "allow_undo_inventory_actions", false).await? {
+    if !flags::get(ctx.conn(), flags::UNDO_INVENTORY_ACTIONS, false).await? {
         return Err(AppError::forbidden("feature.disabled"));
     }
     let relation = relation_by_id(ctx.conn(), args.event_product_id.0)
@@ -1262,17 +1355,30 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
         .await?
         .ok_or_else(|| AppError::not_found("notFound.product"))?;
     assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
-    let offer: Option<Option<Uuid>> = sqlx::query_scalar(
+    if fee_groups::seller_fees(ctx.conn(), &event, product.vendor_id)
+        .await?
+        .max_fees_per_seller
+        .is_some()
+    {
+        sales::lock_seller_fees(ctx.conn(), event.id, product.vendor_id).await?;
+    }
+    let deleted: Option<(Option<Uuid>, bool)> = sqlx::query_as(
         "DELETE FROM purchases WHERE id = (
            SELECT id FROM purchases WHERE event_id = $1 AND seller_id = $2 AND product_id = $3
            ORDER BY created_at LIMIT 1)
-         RETURNING offer_id",
+         RETURNING offer_id, direct_sale",
     )
     .bind(relation.event_id)
     .bind(product.vendor_id)
     .bind(product.id)
     .fetch_optional(ctx.conn())
     .await?;
+    // The commission of an undone direct sale no longer counts towards the fee cap: the
+    // seller's later direct sales owe theirs again, up to the cap
+    if let Some((_, true)) = deleted {
+        sales::recap_seller_direct_sales(ctx.conn(), &event, product.vendor_id).await?;
+    }
+    let offer = deleted.map(|(offer, _)| offer);
     // The buyer gets their deal back, so the offer can be redeemed at the next sale
     if let Some(Some(offer)) = offer {
         sqlx::query(
@@ -1322,6 +1428,7 @@ struct SaleItem {
     sale: SaleInfo,
 }
 
+#[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SalesEvent {
@@ -1332,7 +1439,10 @@ struct SalesEvent {
     start_date: DateTime<Utc>,
     #[serde(with = "ms")]
     end_date: DateTime<Utc>,
+    /// The seller's commission: their fee group's or the bazaar's
     commission_percent: Decimal,
+    /// The seller's fee group (#302)
+    fee_group: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1341,6 +1451,8 @@ struct Totals {
     revenue: Decimal,
     commission: Decimal,
     intake_fee: IntakeFee,
+    /// Fees above the cap given back
+    fee_cap_credit: Decimal,
     payout: Decimal,
 }
 
@@ -1426,15 +1538,36 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
         }
         let revenue: Decimal = items.iter().map(|i| i.sale.total_amount).sum();
         let commission: Decimal = items.iter().map(|i| i.sale.commission).sum();
-        let payout: Decimal =
-            items.iter().map(|i| i.sale.payout).sum::<Decimal>() - intake_fee.total;
+        let fees = fee_groups::seller_fees(ctx.conn(), &event, user).await?;
+        let fee_cap_credit =
+            sales::fee_cap_credit_of(&fees, seller.as_ref(), commission, &intake_fee);
+        let paid = seller.as_ref().is_some_and(|s| s.payout_received);
+        // Paid out: group and rate as settled, not as the settings are now
+        let (fee_group, commission_percent) = if paid {
+            (
+                seller.as_ref().and_then(|s| s.fee_group_label.clone()),
+                seller
+                    .as_ref()
+                    .and_then(|s| s.commission_percent)
+                    .unwrap_or(fees.commission),
+            )
+        } else {
+            (
+                fees.group.as_ref().map(|group| group.label.clone()),
+                fees.commission,
+            )
+        };
+        let payout: Decimal = items.iter().map(|i| i.sale.payout).sum::<Decimal>()
+            - intake_fee.total
+            + fee_cap_credit;
         groups.push(SalesGroup {
             event: SalesEvent {
                 id: event.id,
                 title: event.title.clone(),
                 start_date: event.start_date,
                 end_date: event.end_date,
-                commission_percent: event.commission,
+                commission_percent,
+                fee_group,
             },
             paid: seller.as_ref().is_some_and(|s| s.payout_received),
             seller_number: seller.and_then(|s| s.number),
@@ -1443,6 +1576,7 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 revenue,
                 commission,
                 intake_fee,
+                fee_cap_credit,
                 payout,
             },
         });

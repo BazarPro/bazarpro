@@ -1,6 +1,8 @@
+import type { PostalCodesByCountry } from './postalCodes';
 import type { LabelFormat, LabelMark } from './constants';
 import type { ErrorCode } from './errorCodes';
 import type { CategoryField } from './categoryFields';
+import type { FeeGroup } from './feeGroups';
 /**
  * Per-event feature switches chosen by the organizer. Pure helpers only, so the
  * frontend can import this file as well.
@@ -38,6 +40,11 @@ export interface EventFeatures {
   requiredFields?: string[];
   /** Upper bound of items a seller may register for this event; unset means no limit. */
   maxItemsPerSeller?: number;
+  /**
+   * Upper bound of items of all sellers together, e.g. what the hall holds; unset means no
+   * limit. Items already registered stay when it is lowered.
+   */
+  maxItemsTotal?: number;
   /** Label sheet sellers print for this event. */
   labelFormat: LabelFormat;
   /** Print the price on labels; only takes effect while discounts are off. */
@@ -49,6 +56,16 @@ export interface EventFeatures {
   labelMark: LabelMark;
   /** Fixed fee in € per accepted item (sold or not), kept from the payout; unset means none. */
   intakeFee?: number;
+  /**
+   * Upper bound in € of all fees a seller pays at this event, commission and intake fee
+   * together (src/shared/feeCap.ts); unset means no cap.
+   */
+  maxFeesPerSeller?: number;
+  /**
+   * Sellers with own fees, e.g. club members or helpers (src/shared/feeGroups.ts, #302);
+   * unset means none.
+   */
+  feeGroups?: FeeGroup[];
   /** Sellers confirm when joining that they sell as private persons, not as traders. */
   privateSellersOnly: boolean;
   /**
@@ -73,6 +90,17 @@ export interface EventFeatures {
   registrationStartsAt?: number;
   /** Joining ends at this time; unset: with the bazaar. */
   registrationEndsAt?: number;
+  /**
+   * The kind of bazaar chosen in the creation wizard (`EVENT_TYPES` in src/lib/eventTypes.ts),
+   * e.g. "bikeExchange"; the conditions pick their worked example by it (#303). Unset: none.
+   */
+  eventType?: string;
+  /**
+   * Only sellers whose postal code starts with one of the prefixes of their country join
+   * on their own (#304), e.g. `{ DE: ['89', '7322'], AT: ['6'] }`; unset or empty:
+   * everyone. Invitations and the access code pass it. See src/shared/postalCodes.ts.
+   */
+  allowedPostalCodes?: PostalCodesByCountry;
 }
 
 export type StoredEventFeatures = Partial<EventFeatures>;
@@ -212,10 +240,12 @@ export function areOffersOpen(
   return listing.status === 'available' && listing.startDate <= now && now <= listing.endDate;
 }
 
-/** Whether labels of this event show the price: a discount would make a printed price wrong. */
+/**
+ * Whether labels of this event show the price. With discounts it is the starting price:
+ * buyers see it without scanning, the cash desk takes the discount off (#327).
+ */
 export function showsPriceOnLabel(event: { features?: StoredEventFeatures }): boolean {
-  const features = resolveEventFeatures(event);
-  return features.priceOnLabel && !features.discounts;
+  return resolveEventFeatures(event).priceOnLabel;
 }
 
 /**

@@ -140,6 +140,8 @@ pub struct Event {
     pub description: String,
     pub cover_image: Option<Uuid>,
     pub event_map_image: Option<Uuid>,
+    /// Picture of the region of a bazaar for its region (#304)
+    pub region_map_image: Option<Uuid>,
     pub location: String,
     /// Address of the venue; `location` is its name or, in older events, all of it
     pub street: Option<String>,
@@ -178,6 +180,9 @@ pub struct Event {
     pub reminders_sent: Option<RemindersSent>,
     pub moderation: Option<Moderation>,
     pub organizer_id: Uuid,
+    /// The cron returned the items left over after the bazaar (#305)
+    #[serde(with = "ms_opt")]
+    pub leftovers_returned_at: Option<DateTime<Utc>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -188,6 +193,7 @@ struct EventRow {
     description: String,
     cover_image_id: Option<Uuid>,
     map_image_id: Option<Uuid>,
+    region_map_image_id: Option<Uuid>,
     location: String,
     street: Option<String>,
     postal_code: Option<String>,
@@ -225,6 +231,7 @@ struct EventRow {
     hidden_by: Option<Uuid>,
     hidden_reason: Option<String>,
     organizer_id: Uuid,
+    leftovers_returned_at: Option<DateTime<Utc>>,
 }
 
 impl From<EventRow> for Event {
@@ -254,6 +261,7 @@ impl From<EventRow> for Event {
             description: row.description,
             cover_image: row.cover_image_id,
             event_map_image: row.map_image_id,
+            region_map_image: row.region_map_image_id,
             location: row.location,
             street: row.street,
             postal_code: row.postal_code,
@@ -288,6 +296,7 @@ impl From<EventRow> for Event {
             reminders_sent: reminders,
             moderation: moderation(row.hidden_at, row.hidden_by, row.hidden_reason),
             organizer_id: row.organizer_id,
+            leftovers_returned_at: row.leftovers_returned_at,
         }
     }
 }
@@ -317,7 +326,7 @@ pub const SELLER_PLACES_SQL: &str = concat!(
 /// SELECT list of the events table aliased `e`.
 pub const EVENT_COLUMNS: &str = concat!(
     "e.id, e.created_at, e.title, e.description, e.cover_image_id,
-    e.map_image_id, e.location, e.street, e.postal_code, e.city, e.country,
+    e.map_image_id, e.region_map_image_id, e.location, e.street, e.postal_code, e.city, e.country,
     e.start_date, e.end_date, e.contact_info,
     ARRAY(SELECT c.category_id FROM event_categories c WHERE c.event_id = e.id ORDER BY c.position)
       AS categories,
@@ -330,7 +339,8 @@ pub const EVENT_COLUMNS: &str = concat!(
     ") END AS seller_count, e.last_seller_number,
     e.commission, e.sale_fee_fixed, e.sale_fee_percentage, e.features, e.dropoff_start,
     e.dropoff_end, e.pickup_start, e.pickup_end, e.logistics_note, e.reminder_day_before_sent_for,
-    e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id"
+    e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id,
+    e.leftovers_returned_at"
 );
 
 pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Event>> {
@@ -341,6 +351,17 @@ pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Eve
     .fetch_optional(conn)
     .await?;
     Ok(row.map(Event::from))
+}
+
+/// Holds the event row until the transaction ends, so checks against a limit of the whole
+/// event (the last place of the market) run one at a time.
+/// Does not block inserts that only reference the event.
+pub async fn lock_event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query("SELECT 1 FROM events WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(id)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 /// Events matching `condition` (SQL on `e`, with `$1` bound to `param`), ordered by start.
@@ -387,12 +408,16 @@ pub struct Product {
     /// Lowest price at the cash desk; never sent to buyers (see `without_private_fields`)
     pub minimum_price: Option<Decimal>,
     pub moderation: Option<Moderation>,
+    /// When its label was last printed; reset when what the label shows changes
+    #[serde(with = "ms_opt")]
+    pub label_printed_at: Option<DateTime<Utc>>,
 }
 
 impl Product {
     /// What buyers and the public may see
     pub fn without_private_fields(mut self) -> Self {
         self.minimum_price = None;
+        self.label_printed_at = None;
         self
     }
 }
@@ -417,6 +442,7 @@ struct ProductRow {
     hidden_at: Option<DateTime<Utc>>,
     hidden_by: Option<Uuid>,
     hidden_reason: Option<String>,
+    label_printed_at: Option<DateTime<Utc>>,
 }
 
 impl From<ProductRow> for Product {
@@ -442,6 +468,7 @@ impl From<ProductRow> for Product {
             accepts_offers: row.accepts_offers,
             minimum_price: row.minimum_price,
             moderation: moderation(row.hidden_at, row.hidden_by, row.hidden_reason),
+            label_printed_at: row.label_printed_at,
         }
     }
 }
@@ -452,7 +479,8 @@ pub const PRODUCT_COLUMNS: &str = "p.id, p.created_at, p.title, p.vendor_id, p.d
     ARRAY(SELECT i.file_id FROM product_images i WHERE i.product_id = p.id ORDER BY i.position)
       AS images,
     p.category_id, p.updated_at, p.price, p.ready_for_sale, p.sold, p.attributes,
-    p.accepts_offers, p.minimum_price, p.hidden_at, p.hidden_by, p.hidden_reason";
+    p.accepts_offers, p.minimum_price, p.hidden_at, p.hidden_by, p.hidden_reason,
+    p.label_printed_at";
 
 pub async fn product(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Product>> {
     let row: Option<ProductRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -498,10 +526,14 @@ pub struct EventProduct {
     pub discount_percent: Option<Decimal>,
     pub location_category_id: Option<Uuid>,
     pub internal_note: Option<String>,
+    /// Returned by the cron after the bazaar, not by a person (#305)
+    #[serde(with = "ms_opt")]
+    pub auto_returned_at: Option<DateTime<Utc>>,
 }
 
 pub const EVENT_PRODUCT_COLUMNS: &str = "ep.id, ep.created_at, ep.event_id, ep.product_id,
-    ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note";
+    ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note,
+    ep.auto_returned_at";
 
 #[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]
@@ -526,6 +558,17 @@ pub struct EventSeller {
     pub number: Option<i32>,
     pub intake_fee: Option<Decimal>,
     pub intake_fee_items: Option<i32>,
+    /// Fees above the cap given back at the payout (#301)
+    pub fee_cap_credit: Option<Decimal>,
+    /// Fee group the seller chose or the team put them in (#302)
+    pub fee_group_id: Option<String>,
+    /// When the team confirmed, assigned or took away the group
+    #[serde(with = "ms_opt")]
+    pub fee_group_decided_at: Option<DateTime<Utc>>,
+    /// The group applied at the payout
+    pub fee_group_label: Option<String>,
+    /// The commission percent applied at the payout
+    pub commission_percent: Option<Decimal>,
     #[serde(with = "ms_opt")]
     pub private_seller_confirmed_at: Option<DateTime<Utc>>,
     pub seller_snapshot: Option<Value>,
@@ -534,7 +577,8 @@ pub struct EventSeller {
 pub const EVENT_SELLER_COLUMNS: &str =
     "id, created_at, event_id, user_id, total_fee, commission_fee,
     sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, number, intake_fee,
-    intake_fee_items, private_seller_confirmed_at, seller_snapshot";
+    intake_fee_items, fee_cap_credit, fee_group_id, fee_group_decided_at, fee_group_label,
+    commission_percent, private_seller_confirmed_at, seller_snapshot";
 
 pub async fn event_seller(
     conn: &mut PgConnection,
@@ -587,9 +631,16 @@ pub struct Purchase {
 }
 
 impl Purchase {
-    /// What came into the till for the sale
+    /// What came into the till for the sale. At a direct sale the desk took the commission
+    /// as it was then; when it changed since (fee cap #301, fee group #302) the payout of
+    /// the sale holds the difference: negative what the seller still owes, positive what
+    /// they get back. Either way commission and payout together are what the desk took.
     pub fn taken(&self) -> Decimal {
-        desk_takes(self.direct_sale, self.total_amount, self.commission_amount)
+        if self.direct_sale {
+            self.commission_amount + self.payout_amount
+        } else {
+            desk_takes(false, self.total_amount, self.commission_amount)
+        }
     }
 
     /// What the seller got from the buyer at the item and keeps; 0 unless a direct sale

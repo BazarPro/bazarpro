@@ -3,6 +3,8 @@ import {
   _resetAudioContext,
   clearCachedCart,
   commissionOf,
+  parseAmount,
+  deskCommissions,
   deskTakes,
   getCheckoutCartStorageKey,
   getCheckoutSoundEnabled,
@@ -224,5 +226,43 @@ describe('what the desk takes', () => {
     expect(deskTakes([4.1, 4.1], true, 15)).toBe(1.24);
     expect(deskTakes([0.1, 0.2], false, 10)).toBe(0.3);
     expect(deskTakes([], true, 10)).toBe(0);
+  });
+
+  it('shares the rest of the fee cap among the items of a seller', () => {
+    const lines = [
+      { price: 140, sellerId: 'anna', feeCapLeft: 20 },
+      { price: 90, sellerId: 'ben', feeCapLeft: 20 },
+      { price: 90, sellerId: 'anna', feeCapLeft: 20 },
+      { price: 50, sellerId: 'anna', feeCapLeft: 20 },
+    ];
+    // Anna: 14 €, then the rest of 6 €, then nothing; Ben is on his own
+    expect(deskCommissions(lines, 10)).toEqual([14, 9, 6, 0]);
+    // Without a cap every item pays its commission
+    expect(deskCommissions([{ price: 140 }, { price: 90 }], 10)).toEqual([14, 9]);
+  });
+
+  it("takes the commission of the seller's fee group", () => {
+    expect(deskCommissions([{ price: 140, commissionPercent: 5 }, { price: 90 }], 10)).toEqual([
+      7, 9,
+    ]);
+  });
+});
+
+describe('parseAmount', () => {
+  it('reads what a helper types for the money handed over', () => {
+    expect(parseAmount('20')).toBe(20);
+    expect(parseAmount('20,5')).toBe(20.5);
+    expect(parseAmount('20.50')).toBe(20.5);
+    expect(parseAmount(' 50 € ')).toBe(50);
+    expect(parseAmount('20,-')).toBe(20);
+    expect(parseAmount('1.000')).toBe(1000);
+    expect(parseAmount('1.000,50')).toBe(1000.5);
+  });
+
+  it('is null for what is no amount yet', () => {
+    expect(parseAmount('')).toBeNull();
+    expect(parseAmount('abc')).toBeNull();
+    expect(parseAmount('20,555')).toBeNull();
+    expect(parseAmount('-5')).toBeNull();
   });
 });

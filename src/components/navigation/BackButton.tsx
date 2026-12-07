@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 import { getCurrentPath, popToPrevious } from '../../lib/navigation-history';
 import { useUserRole } from '../../context/UserRoleContext';
 import { useTranslation } from 'react-i18next';
-import { splitLocalePrefix } from '../../shared/localizedRoutes';
+import { splitLocalePrefix, SEARCH_PAGE_ROUTES } from '../../shared/localizedRoutes';
 
 interface BackButtonProps extends Omit<React.ComponentProps<typeof Button>, 'onClick'> {
   fallbackPath?: string;
@@ -33,8 +33,11 @@ export function BackButton({
       pathname.startsWith('/register') ||
       pathname.startsWith('/password-reset-request') ||
       pathname.startsWith('/features') ||
+      pathname.startsWith('/labels') ||
+      pathname.startsWith('/bazaars') ||
       pathname.startsWith('/pricing') ||
       pathname.startsWith('/about') ||
+      SEARCH_PAGE_ROUTES.includes(pathname) ||
       pathname.startsWith('/contact') ||
       pathname.startsWith('/privacy') ||
       pathname.startsWith('/terms') ||

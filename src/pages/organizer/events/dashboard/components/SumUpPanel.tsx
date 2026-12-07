@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from '../../../../../components/ui/alert-dialog';
 import { getUserFacingErrorMessage } from '../../../../../lib/errors';
-import { formatPriceDE } from '../../../../../lib/utils';
+import { formatPrice } from '../../../../../lib/utils';
 import { useSumUpReturn, type SumUpState } from '../../../../../native/sumup';
 import { useSumUpReturnToast } from '../../components/useSumUpReturnToast';
 import { sumUpSettingsPath } from './sumUpSettingsPath';
@@ -73,60 +73,60 @@ export function SumUpPanel({
       </div>
     );
   }
+  // One line, as tight as the cash row it stands in for: the device, a way to switch
+  // between reader and Tap to Pay, the reader settings and, on a device login, logging out
+  const tapToPay = sumUp.tapToPay.selected;
+  const DeviceIcon = tapToPay ? Nfc : Bluetooth;
   return (
-    <div className="w-full space-y-2 rounded-lg border px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-xs text-muted-foreground">
-          {t('checkout.sumup.connected', { merchant: sumUp.merchantCode ?? '' })}
-        </p>
-        {/* The organizer's connection is for the whole team; it is ended in the settings */}
-        {sumUp.mode !== 'oauth' && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 gap-1.5 px-2 text-xs"
-            disabled={busy}
-            onClick={act(sumUp.logout)}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            {t('checkout.sumup.logout')}
-          </Button>
+    <div className="flex w-full items-center gap-2 rounded-lg border px-3 py-1.5">
+      <DeviceIcon aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 truncate text-sm">
+        <span className="font-medium">
+          {tapToPay ? sumUp.tapToPay.name : t('checkout.sumup.reader')}
+        </span>
+        {sumUp.merchantCode && (
+          <span className="text-muted-foreground max-sm:hidden"> · SumUp {sumUp.merchantCode}</span>
         )}
-      </div>
+      </p>
       {sumUp.tapToPay.available && (
-        <div
-          role="radiogroup"
-          aria-label={t('checkout.sumup.device')}
-          className="grid grid-cols-2 gap-2"
-        >
-          {[false, true].map((tapToPay) => (
-            <Button
-              key={String(tapToPay)}
-              type="button"
-              role="radio"
-              size="sm"
-              aria-checked={sumUp.tapToPay.selected === tapToPay}
-              variant={sumUp.tapToPay.selected === tapToPay ? 'secondary' : 'outline'}
-              className="h-auto min-h-8 gap-1.5 whitespace-normal"
-              disabled={busy}
-              onClick={() => sumUp.selectTapToPay(tapToPay)}
-            >
-              {tapToPay ? <Nfc className="h-4 w-4" /> : <Bluetooth className="h-4 w-4" />}
-              {tapToPay ? sumUp.tapToPay.name : t('checkout.sumup.reader')}
-            </Button>
-          ))}
-        </div>
-      )}
-      {!sumUp.tapToPay.selected && (
         <Button
+          type="button"
           size="sm"
-          variant="outline"
-          className="w-full gap-1.5"
+          variant="ghost"
+          className="h-8 shrink-0 px-2 text-xs"
+          disabled={busy}
+          onClick={() => sumUp.selectTapToPay(!tapToPay)}
+        >
+          {tapToPay ? t('checkout.sumup.useReader') : t('checkout.sumup.useTapToPay')}
+        </Button>
+      )}
+      {!tapToPay && (
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-8 shrink-0"
+          aria-label={t('checkout.sumup.readerSettings')}
+          title={t('checkout.sumup.readerSettings')}
           disabled={busy}
           onClick={act(sumUp.openReaderSettings)}
         >
-          <Bluetooth className="h-4 w-4" />
-          {t('checkout.sumup.readerSettings')}
+          <Settings className="h-4 w-4" />
+        </Button>
+      )}
+      {/* The organizer's connection is for the whole team; it is ended in the settings */}
+      {sumUp.mode !== 'oauth' && (
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-8 shrink-0"
+          aria-label={t('checkout.sumup.logout')}
+          title={t('checkout.sumup.logout')}
+          disabled={busy}
+          onClick={act(sumUp.logout)}
+        >
+          <LogOut className="h-4 w-4" />
         </Button>
       )}
     </div>
@@ -157,7 +157,7 @@ export function SumUpUnclearDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('checkout.sumup.unclearTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('checkout.sumup.unclearText', { total: formatPriceDE(total) })}
+            {t('checkout.sumup.unclearText', { total: formatPrice(total) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

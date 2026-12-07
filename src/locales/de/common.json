@@ -57,6 +57,7 @@
     "messages": "Kontaktanfragen",
     "log": "Protokoll",
     "legalPages": "Rechtstexte",
+    "features": "Funktionen",
     "switchRole": "Bereich wechseln",
     "organizer": "Organisieren",
     "participant": "Verkaufen",
@@ -68,13 +69,18 @@
       "approvals": "{{count}} Basare warten auf Freigabe",
       "messages": "{{count}} offene Kontaktanfragen"
     },
-    "categories": "Kategorien",
+    "categories": "Kategorien & Services",
     "allBazaars": "Alle Basare",
-    "sales": "Verkäufe"
+    "switchBazaar": "Basar wechseln",
+    "newBazaar": "Neuen Basar anlegen",
+    "sales": "Verkäufe",
+    "findBazaars": "Basare finden",
+    "find": "Finden",
+    "now": "Jetzt dran"
   },
   "footer": {
-    "tagline": "Die moderne Plattform für Marktplatz-Veranstaltungen",
-    "product": "Artikel",
+    "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",
+    "product": "Produkt",
     "features": "Funktionen",
     "pricing": "Preise",
     "docs": "Dokumentation",
@@ -86,8 +92,18 @@
     "terms": "AGB",
     "imprint": "Impressum",
     "poweredBy": "Powered by",
-    "rights": "© {{year}} BazarPro. Alle Rechte vorbehalten.",
-    "version": "Version {{version}}"
+    "rights": "© {{year}} BazarPro · Open Source unter MIT-Lizenz",
+    "version": "Version {{version}}",
+    "labels": "Universal-Etiketten",
+    "bazaars": "Basare finden",
+    "demo": "Demo",
+    "kinds": "Für deinen Basar",
+    "kidsBazaar": "Kinderbasar",
+    "clothingBazaar": "Kleiderbasar & Flohmarkt",
+    "skiBazaar": "Skibasar",
+    "bikeExchange": "Fahrradbörse",
+    "comparison": "Basar-Software im Vergleich",
+    "madeWith": "Organisiert mit <brand>BazarPro</brand> – kostenlose Open-Source-Software für Basare"
   },
   "actions": {
     "back": "Zurück",
@@ -112,6 +128,12 @@
     "previous": "Zurück",
     "next": "Weiter"
   },
+  "notFound": {
+    "title": "Diese Seite gibt es nicht",
+    "text": "Unter „{{path}}“ ist nichts zu finden. Vielleicht ist der Link veraltet oder vertippt.",
+    "find": "Basar in der Nähe finden",
+    "home": "Zur Startseite"
+  },
   "close": "Schließen",
   "closeDialog": "Dialog schließen",
   "imageMissing": "Bild nicht gefunden",
@@ -128,7 +150,8 @@
       "all": "alle",
       "accepted": "mit abgegebenen Artikeln",
       "pickup": "mit abzuholenden Artikeln",
-      "unsettled": "noch nicht abgerechnet"
+      "unsettled": "noch nicht abgerechnet",
+      "withoutItems": "ohne angemeldete Artikel"
     },
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",
@@ -237,5 +260,13 @@
     "grid": "Kacheln",
     "list": "Liste"
   },
-  "moreInfo": "Mehr erfahren"
+  "moreInfo": "Mehr erfahren",
+  "saveBar": {
+    "unsaved": "Ungespeicherte Änderungen",
+    "allSaved": "Alles gespeichert",
+    "discard": "Verwerfen",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardText": "Was du seit dem letzten Speichern geändert hast, geht verloren.",
+    "discardConfirm": "Verwerfen"
+  }
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,8 +15,15 @@ import {
 } from 'lucide-react';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import type { EventVisibility } from '../../../../../shared/constants';
-import { cn, formatDateRangeDE, formatPriceDE } from '../../../../../lib/utils';
+import { cn, formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { localTime } from '../../../../../lib/eventDates';
+import type { FeeGroup } from '../../../../../shared/feeGroups';
+import {
+  formatRegion,
+  postalRegion,
+  type PostalCodesByCountry,
+} from '../../../../../shared/postalCodes';
+import { formGroupAdvantages } from '../../../../../lib/sellerFees';
 
 /** The steps a fact of the summary leads back to. */
 export type SummaryStep =
@@ -47,8 +54,13 @@ interface SummaryValues {
     minimumPrice?: boolean;
     questions?: boolean;
     maxItemsPerSeller?: number;
+    maxItemsTotal?: number;
+    maxFeesPerSeller?: number;
     intakeFee?: number;
+    feeGroups?: FeeGroup[];
     registrationOpen?: boolean;
+    regionOnly?: boolean;
+    allowedPostalCodes?: PostalCodesByCountry;
   };
   sellerLogistics?: {
     dropoffStart?: string;
@@ -76,11 +88,14 @@ function Fact({
   open?: boolean;
   children: ReactNode;
 }) {
+  // The name says what the button does; the value is read after it
+  const valueId = useId();
   return (
     <button
       type="button"
       onClick={onEdit}
       aria-label={editLabel}
+      aria-describedby={valueId}
       className="group flex min-w-0 items-start gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -92,6 +107,7 @@ function Fact({
           <Pencil className="ml-auto h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </span>
         <span
+          id={valueId}
           className={cn(
             'mt-0.5 line-clamp-2 block text-sm font-medium',
             open && 'italic text-muted-foreground'
@@ -112,6 +128,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
   const { t, i18n } = useTranslation('organizer');
   const values = useFormContext().watch() as SummaryValues;
   const features = values.features ?? {};
+  const region = features.regionOnly ? postalRegion(features) : undefined;
   const logistics = values.sellerLogistics ?? {};
   // Sellers stand at their items: hand-in and pickup are setup and teardown (#299)
   const direct = !!features.directSale;
@@ -141,16 +158,34 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
 
   const categoryCount = values.categories?.length ?? 0;
   const maxItems = given(features.maxItemsPerSeller);
+  const maxItemsTotal = given(features.maxItemsTotal);
   const items = [
     t('wizard.summary.categoryCount', { count: categoryCount }),
     maxItems ? t('wizard.summary.maxItems', { count: maxItems }) : undefined,
+    maxItemsTotal ? t('wizard.summary.maxItemsTotal', { count: maxItemsTotal }) : undefined,
   ].filter(Boolean);
 
   const commission = given(values.commission) ?? 0;
   const intakeFee = given(features.intakeFee);
+  const maxFees = given(features.maxFeesPerSeller);
+  // "10 % Provision + 3,00 € pro Artikel · höchstens 20,00 € pro Verkäufer"
   const fees = [
-    t('wizard.summary.commission', { percent: commission }),
-    intakeFee ? t('wizard.summary.intakeFee', { fee: formatPriceDE(intakeFee) }) : undefined,
+    [
+      t('wizard.summary.commission', { percent: commission }),
+      intakeFee ? t('wizard.summary.intakeFee', { fee: formatPrice(intakeFee) }) : undefined,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    maxFees !== undefined ? t('wizard.summary.maxFees', { fee: formatPrice(maxFees) }) : undefined,
+    // "Vereinsmitglieder: 5 %"
+    ...(features.feeGroups ?? [])
+      .filter((group) => group.label.trim())
+      .map((group) =>
+        t('wizard.summary.feeGroup', {
+          label: group.label.trim(),
+          advantages: formGroupAdvantages(values, group),
+        })
+      ),
   ].filter(Boolean);
 
   const joining = [
@@ -158,6 +193,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
     features.registrationOpen === false
       ? t('wizard.summary.registrationClosed')
       : t('wizard.summary.registrationOpen'),
+    region ? t('region.short', { codes: formatRegion(region, 4) }) : undefined,
   ].filter(Boolean);
 
   const time = (value?: string) => {
@@ -200,7 +236,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
       <div className="flex items-start gap-2">
-        <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+        <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-soft-foreground" />
         <div>
           <h3 className="font-semibold">{t('wizard.summary.ready')}</h3>
           <p className="text-sm text-muted-foreground">{t('wizard.summary.readyText')}</p>
@@ -239,7 +275,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
           label={t('wizard.summary.fees')}
           {...edit('fees')}
         >
-          {fees.join(' ')}
+          {fees.join(' · ')}
         </Fact>
         <Fact
           icon={<Users className="h-4 w-4" />}

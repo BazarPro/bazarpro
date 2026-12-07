@@ -14,7 +14,7 @@ import { ProductFilters } from '../../../components/products/ProductFilters';
 import { Button } from '../../../components/ui/button';
 import { downloadPrivateInvoiceForProduct } from '../../../lib/privateInvoice';
 import type { InvoiceCopy } from '../../../lib/saleBreakdown';
-import { filterAndSortProducts } from '../../../hooks/useMyProductsFilters';
+import { filterAndSortProducts, labelMissing } from '../../../hooks/useMyProductsFilters';
 import { BulkEventAssignmentDialog } from './components/BulkEventAssignmentDialog';
 import {
   CompleteProductsDialog,
@@ -37,11 +37,13 @@ import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { findProductsToComplete, type ProductToComplete } from '../../../lib/productCompletion';
 import { uploadImages } from '../../../lib/uploadImages';
-import { AlertTriangle, FileDown, Tag, Trash2 } from 'lucide-react';
+import { AlertTriangle, FileDown, Printer, Tag, Trash2 } from 'lucide-react';
+import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { Trans, useTranslation } from 'react-i18next';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
 import { Skeleton } from '../../../components/ui/skeleton';
+import { isCategoryAllowed } from '../../../shared/categoryTree';
 
 /**
  * Main Product List View for the Users Producs
@@ -97,6 +99,7 @@ export function MyProductsPage() {
   const [bulkSelectedEvents, setBulkSelectedEvents] = useState<string[]>([]);
   const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
   const [bulkLabelsOpen, setBulkLabelsOpen] = useState(false);
+  const [missingLabelsOpen, setMissingLabelsOpen] = useState(false);
   const [isBulkSelectionEnabled, setIsBulkSelectionEnabled] = useState(false);
   const [isLabelDialogOpen, setIsLabelDialogOpen] = useState(false);
   // Items that lack e.g. a photo for the target events, and the save that waits for them
@@ -151,6 +154,12 @@ export function MyProductsPage() {
   const isEventSelectionMode = !!eventSelectionEventId;
   const bulkSelectionEnabled = isEventSelectionMode || isBulkSelectionEnabled;
   const filteredEvent = events?.find((event) => event._id === filterEvent);
+  // A market with a limit of all items: how many places are still free while choosing
+  const chosenEvent = useQuery(
+    api.events.getEvent,
+    eventSelectionEventId ? { id: eventSelectionEventId } : 'skip'
+  );
+  const placesLeft = chosenEvent?.itemPlacesLeft;
 
   // Discounts are set at the bazaar running now: the filtered one, else the item's own
   const runningEventIds = useMemo(() => {
@@ -222,22 +231,62 @@ export function MyProductsPage() {
     return map;
   }, [eventProductStatuses]);
 
+  const selectionEvent = events?.find((event) => event._id === eventSelectionEventId);
+  // The bazaar only takes items of the categories it allows
+  const isCategoryRefused = (productId: Id<'products'>) => {
+    const product = productsById.get(productId);
+    return (
+      !!product &&
+      !!selectionEvent &&
+      !assignedProductIds.has(productId) &&
+      !isCategoryAllowed(product.productCategory, selectionEvent.categories, categoryList)
+    );
+  };
+
   const isSelectionLocked = (productId: Id<'products'>) => {
     if (!isEventSelectionMode) return false;
     const product = productsById.get(productId);
     if (!product) return false;
     if (product.sold) return true;
+    if (isCategoryRefused(productId)) return true;
     if (!assignedProductIds.has(productId)) return false;
     const status = eventProductStatusMap.get(productId as string);
     return status !== 'announced';
   };
 
+  // Places of the whole market still free after this selection: a new item takes one, an
+  // announced item taken off gives its place back
+  const placesAfterSelection = (() => {
+    if (placesLeft === undefined) return undefined;
+    const selected = new Set(selectedProducts);
+    const added = selectedProducts.filter((id) => !assignedProductIds.has(id)).length;
+    const freed = [...assignedSelectableIds].filter(
+      (id) => !selected.has(id) && eventProductStatusMap.get(id as string) === 'announced'
+    ).length;
+    return placesLeft - added + freed;
+  })();
+  const isNewAtEvent = (productId: Id<'products'>) =>
+    isEventSelectionMode && !assignedProductIds.has(productId);
+
   const toggleProductSelection = (productId: Id<'products'>) => {
+    if (
+      isNewAtEvent(productId) &&
+      !selectedProducts.includes(productId) &&
+      placesAfterSelection !== undefined &&
+      placesAfterSelection <= 0
+    ) {
+      toast.error(t('myProducts.noPlaceLeft'));
+      return;
+    }
     if (isEventSelectionMode) {
       const product = productsById.get(productId);
       if (!product) return;
       if (product.sold) {
         toast.error(t('myProducts.soldCannotAdd'));
+        return;
+      }
+      if (isCategoryRefused(productId)) {
+        toast.error(t('myProducts.categoryNotAllowed', { event: selectionEvent?.title ?? '' }));
         return;
       }
       if (isSelectionLocked(productId)) {
@@ -422,6 +471,15 @@ export function MyProductsPage() {
     : [];
 
   const hiddenSoldCount = products ? products.filter((p) => p.sold).length : 0;
+  // Items for a bazaar whose label was never printed, or changed since
+  const withoutLabel = (products ?? [])
+    .filter(
+      (p) =>
+        labelMissing(p) &&
+        (p.eventIds?.length ?? 0) > 0 &&
+        (effectiveFilterEvent === 'all' || p.eventIds?.includes(effectiveFilterEvent))
+    )
+    .map((p) => p._id);
   const filteredProducts = products
     ? filterAndSortProducts(visibleProducts, {
         searchTerm,
@@ -431,6 +489,7 @@ export function MyProductsPage() {
         sortBy,
         minPrice,
         maxPrice,
+        categories: categoryList,
       })
     : [];
 
@@ -542,11 +601,19 @@ export function MyProductsPage() {
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedSet.has(id));
   const toggleSelectAll = () => {
     const ids = new Set<Id<'products'>>(selectableIds);
-    setSelectedProducts((prev) =>
-      allSelected
-        ? prev.filter((id) => !ids.has(id))
-        : [...prev, ...selectableIds.filter((id) => !prev.includes(id))]
-    );
+    if (allSelected) {
+      setSelectedProducts((prev) => prev.filter((id) => !ids.has(id)));
+      return;
+    }
+    let adding = selectableIds.filter((id) => !selectedSet.has(id));
+    // A market with a limit of all items: new items only as far as places are free
+    if (placesAfterSelection !== undefined) {
+      let free = Math.max(placesAfterSelection, 0);
+      const fitting = adding.filter((id) => !isNewAtEvent(id) || free-- > 0);
+      if (fitting.length < adding.length) toast.error(t('myProducts.noPlaceLeft'));
+      adding = fitting;
+    }
+    setSelectedProducts((prev) => [...prev, ...adding]);
   };
   const selectAll =
     selectableIds.length > 0 ? { allSelected, onToggle: toggleSelectAll } : undefined;
@@ -561,9 +628,12 @@ export function MyProductsPage() {
   const currentDiscount = (productId: Id<'products'>) =>
     discountMap.get(productId) ?? productsById.get(productId)?.discountPercent ?? 0;
 
-  // Until the seller picks a layout, it follows the photos of the items
+  // Until the seller picks a layout, it follows the photos of the items; on phones the
+  // compact list, so more than one item fits on the screen
+  const onPhone =
+    typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 639px)').matches;
   const viewMode: ProductViewMode =
-    chosenView ?? autoViewMode((products ?? []).filter((p) => !p.sold));
+    chosenView ?? (onPhone ? 'list' : autoViewMode((products ?? []).filter((p) => !p.sold)));
   const changeView = (mode: ProductViewMode) => {
     setChosenView(mode);
     saveViewMode('myProducts', mode);
@@ -571,15 +641,14 @@ export function MyProductsPage() {
 
   return (
     <div className="">
-      <div className="container mx-auto">
+      <div className="page-wide">
         {clashingEvents.length > 0 && (
-          <p
-            role="alert"
-            className="mb-4 flex gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            {t('labels.clashAt', { bazaars: clashingEvents.map((e) => e.title).join(', ') })}
-          </p>
+          <Alert variant="warning" className="mb-4">
+            <AlertTriangle />
+            <AlertDescription>
+              {t('labels.clashAt', { bazaars: clashingEvents.map((e) => e.title).join(', ') })}
+            </AlertDescription>
+          </Alert>
         )}
         <MyProductsPageHeader
           onCreateProduct={onCreateProduct}
@@ -689,14 +758,29 @@ export function MyProductsPage() {
             {isEventSelectionMode && (
               <SelectionBar
                 title={filteredEvent?.title ?? t('myProducts.event')}
-                text={t('myProducts.selectedCount', { count: selectedProducts.length })}
+                text={[
+                  t('myProducts.selectedCount', { count: selectedProducts.length }),
+                  placesAfterSelection === undefined
+                    ? undefined
+                    : placesAfterSelection < 0
+                      ? t('myProducts.placesOver', { count: -placesAfterSelection })
+                      : placesAfterSelection === 0
+                        ? t('myProducts.marketFull')
+                        : t('myProducts.placesLeft', { count: placesAfterSelection }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 selectAll={selectAll}
               >
                 <Button
                   loading={isEventSelectionSaving}
                   type="button"
                   onClick={handleSaveEventSelection}
-                  disabled={isEventSelectionSaving || !eventSelectionStats.hasChanges}
+                  disabled={
+                    isEventSelectionSaving ||
+                    !eventSelectionStats.hasChanges ||
+                    (placesAfterSelection !== undefined && placesAfterSelection < 0)
+                  }
                   className="whitespace-nowrap"
                 >
                   {isEventSelectionSaving ? t('myProducts.saving') : t('myProducts.saveChanges')}
@@ -741,6 +825,23 @@ export function MyProductsPage() {
               </EmptyState>
             ) : (
               <>
+                {/* The one thing to do before the bazaar: print what has no label yet */}
+                {!isEventSelectionMode && withoutLabel.length > 0 && (
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-warning-soft-foreground">
+                    <Printer className="h-5 w-5 shrink-0" />
+                    <p className="min-w-0 flex-1 text-sm font-medium">
+                      {t('myProducts.labelsMissing', { count: withoutLabel.length })}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setMissingLabelsOpen(true)}
+                      className="max-sm:w-full"
+                    >
+                      {t('myProducts.printMissing')}
+                    </Button>
+                  </div>
+                )}
                 {!isEventSelectionMode && filterStatus === 'available' && hiddenSoldCount > 0 && (
                   <p className="text-sm text-muted-foreground mb-4">
                     {t('myProducts.soldHidden', { count: hiddenSoldCount })}{' '}
@@ -793,6 +894,13 @@ export function MyProductsPage() {
           </>
         )}
       </div>
+
+      <LabelPrintDialog
+        open={missingLabelsOpen}
+        onOpenChange={setMissingLabelsOpen}
+        selection={withoutLabel}
+        eventId={filterEvent === 'all' ? undefined : filterEvent}
+      />
 
       <LabelPrintDialog
         open={bulkLabelsOpen}

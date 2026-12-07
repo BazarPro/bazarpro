@@ -1,7 +1,17 @@
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Ban, CalendarClock, Check, Clock, Plus, Tag, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Ban,
+  CalendarClock,
+  Check,
+  Clock,
+  MapPin,
+  Plus,
+  Tag,
+  Users,
+} from 'lucide-react';
 import { useMutation, useQuery, useAuthState } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 
@@ -13,6 +23,7 @@ import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { SafeMarkdown } from '../../../components/markdown/SafeMarkdown';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
+import { ConditionFacts } from '../../../components/events/SellerConditions';
 import { Seo } from '../../../components/seo/Seo';
 import {
   buildSeoDescription,
@@ -31,16 +42,22 @@ import { AdminModerationBox } from '../../../components/moderation/AdminModerati
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { Footer } from '../../../components/layout/Footer';
+import { MadeWithBazarPro } from '../../../components/events/MadeWithBazarPro';
+import type { StoredEventFeatures } from '../../../shared/eventFeatures';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
+import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
+import { loginPath } from '../../../lib/loginRedirect';
 import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
 import { MyRejections } from '../../../components/participation/MyRejections';
 import { useTranslation } from 'react-i18next';
-import { categoryNames } from '../../../i18n/categories';
-import { serviceLabel } from '../../../i18n/services';
+import { eventCategoryNames } from '../../../i18n/categories';
+import { useServiceLabel } from '../../../i18n/services';
 import { useNowPassing } from '../../../hooks/useNowPassing';
-import { registrationTimes } from '../../../shared/eventFeatures';
+import { registrationTimes, resolveEventFeatures } from '../../../shared/eventFeatures';
+import { whenLabel } from '../../../lib/eventWhen';
 import { describeRegistration } from '../../../components/participation/registrationText';
 import { eventPhase } from '../../../shared/eventPhase';
+import { RegionMapLink } from '../../../components/events/RegionMap';
 
 /**
  *  Main Landingpage for a Public Event
@@ -53,11 +70,13 @@ interface PublicEventLandingProps {
 
 export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingProps) {
   const { isAuthenticated, isLoading: authLoading } = useAuthState();
+  const registrationOpen = useRegistrationOpen();
   const [showRegistrationDialog, setShowRegistrationDialog] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const navigate = useNavigate();
   const { brand, isSingle } = useInstanceConfig();
   const { t } = useTranslation(['events', 'common']);
+  const serviceLabel = useServiceLabel();
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
@@ -195,7 +214,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
   const phase = eventPhase(event, now);
   const isPast = phase === 'ended';
-  const isRunning = phase === 'running';
+  const status = whenLabel(event, now, phase === 'running');
   const registration = describeRegistration(event, now, isTeam ? 'team' : undefined);
   const closedText = registration.blocked;
 
@@ -203,7 +222,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
     if (isPast) return;
 
     if (!isAuthenticated) {
-      onNavigate(`register?joinEventId=${encodeURIComponent(event._id)}`);
+      if (registrationOpen) {
+        onNavigate(`register?joinEventId=${encodeURIComponent(event._id)}`);
+      } else {
+        // Without registration only an existing account can join: back here after logging in
+        navigate(loginPath(`/public-events/${event._id}?openJoinDialog=1`));
+      }
       return;
     }
 
@@ -241,6 +265,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           endDate={event.endDate}
           location={formatEventPlace(event)}
           isPast={isPast}
+          status={status}
           maxHeightClassName="min-h-[340px] md:min-h-[400px]"
         >
           {isSeller ? (
@@ -255,7 +280,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     : ''}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-green-100 px-3 py-1.5 text-sm font-medium text-green-800 sm:self-auto dark:bg-green-900 dark:text-green-200">
+                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground sm:self-auto">
                   <Check className="h-4 w-4" />
                   {isPast ? t('page.soldHere') : t('page.sellingHere')}
                   {sellerNumber
@@ -268,7 +293,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                   size="lg"
                   variant="outline"
                   className="border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
-                  onClick={handleJoinAsVendor}
+                  // Only the filter on this bazaar; editing its items is a step of its own there
+                  onClick={() => onNavigate('my-products', { filterEvent: event._id })}
                 >
                   {t('page.myProducts')}
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -291,14 +317,14 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             <div className="flex flex-col items-start gap-2 md:items-end">
               <Button
                 size="lg"
-                className="bg-white font-semibold text-primary shadow-lg hover:bg-white/90"
+                className="bg-white font-semibold text-primary shadow-lg hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                 onClick={handleJoinAsVendor}
               >
                 <Plus className="mr-2 h-5 w-5" />
                 {t('page.join')}
               </Button>
               {/* How long and how many: who hesitates sees it is worth hurrying */}
-              {(registration.until || registration.spots) && (
+              {(registration.until || registration.spots || registration.region) && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-white/85 md:justify-end">
                   {registration.until && (
                     <span className="inline-flex items-center gap-1.5">
@@ -310,6 +336,18 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
                       {registration.spots}
+                    </span>
+                  )}
+                  {registration.region && (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5" />
+                      <RegionMapLink
+                        image={event.regionMapImage}
+                        codes={registration.regionCodes}
+                        className="text-white"
+                      >
+                        {registration.region}
+                      </RegionMapLink>
                     </span>
                   )}
                 </p>
@@ -360,53 +398,68 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           </div>
         )}
 
-        <EventProductPreview eventId={event._id} isRunning={isRunning} />
+        {/* The conditions in a few words; the sidebar has them in full */}
+        {!isPast && (
+          <div className="mb-6">
+            <ConditionFacts event={event} detailsId="seller-conditions" />
+          </div>
+        )}
+
+        <EventProductPreview
+          eventId={event._id}
+          comingSoon={phase === 'running' && resolveEventFeatures(event).publicCatalog}
+        />
 
         <div className="grid md:grid-cols-3 gap-8">
           <div className="md:col-span-2 space-y-6">
-            <div className="bg-card rounded-xl border p-6 md:p-8">
+            <div className="bg-card rounded-xl border p-5 sm:p-6">
               <SafeMarkdown
                 content={event.description}
                 className="text-foreground/90 leading-7 
-                    [&_p]:mb-6 [&_p:last-child]:mb-0 
-                    [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:mb-6 [&_ol]:mb-6 [&_li]:ml-5 [&_li]:mb-2
-                    [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:mt-8 [&_h1]:mb-4 
-                    [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:mt-8 [&_h2]:mb-4 
-                    [&_h3]:text-xl [&_h3]:font-medium [&_h3]:mt-6 [&_h3]:mb-3 
-                    [&_hr]:my-10 [&_hr]:border-border/60
+                    [&_p]:mb-5 [&_p:last-child]:mb-0 
+                    [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:mb-5 [&_ol]:mb-5 [&_li]:ml-5 [&_li]:mb-2
+                    [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-8 [&_h1]:mb-4 
+                    [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-8 [&_h2]:mb-3 
+                    [&_h3]:text-lg [&_h3]:font-medium [&_h3]:mt-6 [&_h3]:mb-3 
+                    [&_hr]:my-8 [&_hr]:border-border/60
                     [&_strong]:font-semibold [&_strong]:text-foreground"
               />
-            </div>
-
-            <div className="bg-card rounded-xl border p-6">
-              <h2 className="text-lg font-semibold mb-3">{t('page.categories')}</h2>
-              <div className="flex flex-wrap gap-2">
-                {(categoryNames(event.categories, categoryList) ?? event.categoryLabels)?.map(
-                  (category: string) => (
-                    <Badge key={category} variant="secondary">
-                      <Tag className="mr-1 h-3 w-3" />
-                      {category}
-                    </Badge>
-                  )
-                )}
-              </div>
-            </div>
-
-            {event.services.length > 0 && (
-              <div className="bg-card rounded-xl border p-6">
-                <h2 className="text-lg font-semibold mb-3">{t('page.services')}</h2>
-                <div className="flex flex-wrap gap-2">
-                  {event.services.map((service: string) => (
-                    <Badge key={service} variant="outline">
-                      {serviceLabel(service)}
-                    </Badge>
-                  ))}
+              {/* What is sold and what else there is, under the text that tells about it */}
+              <dl className="mt-6 grid gap-4 border-t pt-5 sm:grid-cols-2">
+                <div>
+                  <dt className="mb-2 text-sm font-semibold text-muted-foreground">
+                    {t('page.categories')}
+                  </dt>
+                  <dd className="flex flex-wrap gap-1.5">
+                    {(
+                      eventCategoryNames(event.categories, categoryList) ?? event.categoryLabels
+                    )?.map((category: string) => (
+                      <Badge key={category} variant="secondary">
+                        <Tag className="mr-1 h-3 w-3" />
+                        {category}
+                      </Badge>
+                    ))}
+                  </dd>
                 </div>
-              </div>
-            )}
+                {event.services.length > 0 && (
+                  <div>
+                    <dt className="mb-2 text-sm font-semibold text-muted-foreground">
+                      {t('page.services')}
+                    </dt>
+                    <dd className="flex flex-wrap gap-1.5">
+                      {event.services.map((service: string) => (
+                        <Badge key={service} variant="outline">
+                          {serviceLabel(service)}
+                        </Badge>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
 
             {event.eventMapImageUrl && (
-              <div className="bg-card rounded-xl border p-6">
+              <div className="bg-card rounded-xl border p-5 sm:p-6">
                 <h2 className="text-lg font-semibold mb-3">{t('page.map')}</h2>
                 <a
                   href={event.eventMapImageUrl}
@@ -423,9 +476,19 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                 </a>
               </div>
             )}
-            <ReportButton targetType="event" targetId={event._id} label={t('page.report')} />
           </div>
-          <EventPageSidebar event={event} conditions={event} />
+          {/* On phones conditions and contact come before the long description */}
+          <div className="max-md:order-first">
+            <EventPageSidebar
+              event={event}
+              conditions={event}
+              withWhenWhere={false}
+              eventId={isSeller ? event._id : undefined}
+            />
+          </div>
+        </div>
+        <div className="mt-8 flex justify-end">
+          <ReportButton targetType="event" targetId={event._id} label={t('page.report')} />
         </div>
 
         <EventRegistrationDialog
@@ -449,6 +512,11 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
       </div>
       {/* Impressum, Datenschutz and AGB; the event page is the start page of a self-hosted instance */}
       <div className="mt-16">
+        <div className="container mx-auto mb-8 px-4">
+          <MadeWithBazarPro
+            eventType={(event.features as StoredEventFeatures | undefined)?.eventType}
+          />
+        </div>
         <Footer />
       </div>
     </div>

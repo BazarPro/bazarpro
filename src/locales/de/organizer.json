@@ -25,10 +25,11 @@
     "notFound": "Basar nicht gefunden",
     "newTitle": "Neuen Basar anlegen",
     "template": "Daten übernehmen",
-    "templateHint": "Nutze eine deiner vergangenen Basare als Vorlage.",
+    "templateHint": "Oder nimm einen deiner vergangenen Basare als Vorlage.",
     "chooseTemplate": "Vorlage wählen…",
     "creationDisabled": "Die Erstellung neuer Basare ist derzeit deaktiviert.",
-    "running": "Der Basar läuft gerade. Datum, Provision und Sichtbarkeit sind bis zum Ende gesperrt, damit Abrechnung und Freigabe stimmen. Alles andere kannst du weiter anpassen, zum Beispiel ab wann Rabatte möglich sind.",
+    "running": "Der Basar läuft: Datum, Provision und Sichtbarkeit sind bis zum Ende gesperrt.",
+    "locked": "Gesperrt",
     "adminUnlocked": "Du bist Admin: Du kannst alle Einstellungen ändern, auch die, die für Veranstalter gesperrt sind (z. B. Datum, Provision und Gebühren während des Basars oder nach der Anmeldung der ersten Verkäufer). Prüfe Änderungen an Gebühren und Direktverkauf gut, sie wirken sich auf die Abrechnung aus.",
     "creating": "Wird erstellt…",
     "draftSaved": "Entwurf gespeichert",
@@ -44,7 +45,8 @@
     "postalCodeInvalid": "Bitte eine gültige Postleitzahl eingeben",
     "cityRequired": "Bitte gib zur Postleitzahl auch den Ort an",
     "addressTooLong": "Zu lang",
-    "unsaved": "Ungespeicherte Änderungen"
+    "feeCapMax": "Höchstens 10.000 €",
+    "registeredMaxFeeCap": "Verkäufer sind angemeldet: höchstens {{fee}} €"
   },
   "basic": {
     "title": "Grundinformationen",
@@ -101,7 +103,14 @@
   "categories": {
     "title": "Kategorien & Services",
     "allowed": "Erlaubte Artikelkategorien *",
-    "services": "Zusätzliche Services"
+    "subcategories": "Unterkategorien von {{name}}",
+    "services": "Zusätzliche Services",
+    "allowedHint": "Verkäufer können nur Artikel dieser Kategorien anmelden. Klappe eine Kategorie auf, um einzelne Unterkategorien zu wählen.",
+    "selectAll": "Alle",
+    "selectNone": "Keine",
+    "chosenAll": "alle",
+    "chosenSome": "{{count}} von {{total}}",
+    "chosenSummary": "{{count}} von {{total}} Hauptkategorien gewählt"
   },
   "contact": {
     "title": "Kontakt & Finanzen",
@@ -120,7 +129,7 @@
     "codeRequiredError": "Gib einen Zugangscode ein. Ohne ihn kann sich niemand anmelden.",
     "linkOnlyTitle": "So funktioniert „Nur mit Link und Zugangscode“",
     "linkOnlyHidden": "Der Basar erscheint nicht in der Suche, auf der Startseite oder bei Suchmaschinen.",
-    "linkOnlyLink": "Wer den Link hat, sieht den Basarsseite. Den Link findest du nach dem Anlegen in den Einstellungen und gibst ihn zusammen mit dem Code selbst weiter.",
+    "linkOnlyLink": "Wer den Link hat, sieht die Basarseite. Den Link findest du nach dem Anlegen in den Einstellungen und gibst ihn zusammen mit dem Code selbst weiter.",
     "linkOnlyJoin": "Als Verkäufer anmelden kann sich nur, wer ein Konto hat und den Code eingibt.",
     "linkOnlyItems": "Die Angebote sehen nur angemeldete Verkäufer, dein Team und Administratoren. Besucher ohne Anmeldung sehen keine Artikel.",
     "limit": "Teilnehmerlimit für Verkäufer (optional)",
@@ -145,7 +154,7 @@
     "photosOptional": "Artikel ohne Foto erlauben",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
     "publicCatalog": "Artikel online zeigen",
-    "publicCatalogText": "Besucher sehen die Artikel schon vor dem Basar online, mit Preis und Fotos. Ausgeschaltet gibt es keine Online-Liste – vor Ort zeigt das QR-Etikett trotzdem den Preis. Preisvorschläge und Fragen gibt es nur mit Online-Liste.",
+    "publicCatalogText": "Besucher sehen die Artikel online mit Preis und Fotos, sobald sie abgegeben sind; verkaufte verschwinden. Ausgeschaltet gibt es keine Online-Liste – vor Ort zeigt das QR-Etikett trotzdem den Preis. Preisvorschläge und Fragen gibt es nur mit Online-Liste.",
     "needsCatalog": "Ohne Online-Liste nicht möglich",
     "maxItems": "Artikel pro Verkäufer (optional)",
     "unlimited": "unbegrenzt",
@@ -163,8 +172,8 @@
     "labelMarkUniversalHint": "Helfer sortieren erst nach der großen Ziffer auf zehn Haufen, dann nach Buchstaben und Zahl in den Korb. Das Zeichen bleibt beim Verkäufer, die Etiketten passen also auch bei anderen Basaren mit Universal-Etiketten.",
     "labelMarkNoneHint": "Die Etiketten lassen sich wiederverwenden. Zum Zurücksortieren muss das Team aber jeden Artikel scannen.",
     "priceOnLabel": "Preis aufs Etikett drucken",
-    "priceOnLabelText": "Hilft an der Kasse ohne Scanner. Der Preis auf dem Etikett ist fest – bei Rabatten wird er deshalb nicht gedruckt.",
-    "priceOnLabelDiscounts": "Rabatte sind eingeschaltet, deshalb erscheint kein Preis auf den Etiketten.",
+    "priceOnLabelText": "Käufer sehen den Preis sofort, ohne zu scannen. Bei Rabatten steht der Ausgangspreis auf dem Etikett, die Kasse zieht den Rabatt ab.",
+    "priceOnLabelDiscounts": "Rabatte sind eingeschaltet: Auf dem Etikett steht der Ausgangspreis, die Kasse zieht den Rabatt ab. Kündigt ihn am besten mit einem Schild an.",
     "payOnSite": "Bezahlt wird weiterhin vor Ort an der Kasse.",
     "cardPayments": "Kartenzahlung an der Kasse",
     "cardPaymentsText": "Die Kasse kann einen Verkauf als „mit Karte bezahlt“ buchen. In der BazarPro-App kassiert sie mit deinem SumUp-Konto direkt am Kartenleser oder per Tap to Pay; sonst wird am eigenen Kartengerät kassiert und nur gebucht. Gebühren des Kartenanbieters trägst du, Käufer zahlen den Preis auf dem Etikett. Die Abrechnung trennt Karte und Bargeld, damit der Kassenbestand stimmt.",
@@ -174,7 +183,6 @@
     "questionsDuringEventText": "Vorher sind die Artikel zu sehen, Fragen lassen sich aber erst ab Basarbeginn stellen. Bestehende Antworten bleiben sichtbar.",
     "requiredFields": "Pflichtangaben",
     "requiredFieldsText": "Diese Angaben muss jeder Artikel haben, bevor er für den Basar angemeldet werden kann, z. B. die Rahmennummer für den Nachweis gegenüber der Polizei. Sie gelten nur für Kategorien, die das Feld haben. Fehlt etwas, fragt BazarPro den Verkäufer beim Anmelden danach.",
-    "requiredFieldsNone": "Die gewählten Kategorien haben keine Zusatzfelder.",
     "privateSellers": "Nur Privatverkäufer",
     "privateSellersText": "Beim Anmelden bestätigen Verkäufer, dass sie als Privatperson verkaufen und nicht gewerblich.",
     "fixedData": "Feste Daten für den Nachweis",
@@ -189,6 +197,15 @@
     "registrationWindowHint": "Leer lassen, wenn die Anmeldung sofort und bis zum Ende des Basars offen ist. Einladungen gelten auch außerhalb dieser Zeit.",
     "registrationClosedHint": "Die Anmeldung ist geschlossen. Neue Verkäufer kommen nur über eine Einladung hinein.",
     "registrationWindow": "Das Ende der Anmeldung muss nach ihrem Beginn liegen.",
+    "maxItemsTotal": "Artikel insgesamt (optional)",
+    "maxItemsTotalHint": "Begrenzt die Artikel aller Verkäufer zusammen, z. B. auf das, was in die Halle passt. Verkäufer sehen, wie viele Plätze noch frei sind. Senkst du die Grenze, bleiben angemeldete Artikel dabei.",
+    "maxFees": "Gebühren-Deckel pro Verkäufer in € (optional)",
+    "noCap": "kein Deckel",
+    "maxFeesHint": "Ein Verkäufer zahlt insgesamt höchstens so viel Provision und Annahmegebühr, z. B. 20 € bei teuren Rädern. Was darüber liegt, geht bei der Abrechnung an ihn zurück. Beim Direktverkauf nimmt die Kasse dann keine Provision mehr.",
+    "maxFeesLater": "Sobald sich der erste Verkäufer angemeldet hat, kannst du ihn nur noch senken.",
+    "feeExample": "Rechenbeispiel für Verkäufer",
+    "feeExampleHint": "Die Bedingungen rechnen ein Beispiel, das zur Art des Basars passt, z. B. ein Rad für 150 € statt sechs Teile für je 5 €.",
+    "feeExampleNeutral": "Allgemein",
     "sumup": {
       "connectText": "Verbinde dein SumUp-Konto einmal, dann kassiert jede Kasse deines Teams damit, ohne dass sich Helfer bei SumUp anmelden. Das Geld landet auf deinem SumUp-Konto, die Gebühren trägst du.",
       "connect": "Mit SumUp verbinden",
@@ -228,8 +245,9 @@
     "from": "Von",
     "until": "Bis",
     "untilDay": "Bis Tag",
-    "clear": "Leeren",
-    "noteHint": "Steht in der Mail am Vorabend, z. B. wo der Eingang ist."
+    "noteHint": "Steht in der Mail am Vorabend, z. B. wo der Eingang ist.",
+    "enable": "{{label}}: Zeiten angeben",
+    "off": "Keine Zeiten – Verkäufer bekommen dazu nichts in der Mail."
   },
   "myEvents": {
     "rejected": "Abgelehnt",
@@ -240,9 +258,11 @@
     "new": "Neuer Basar",
     "ended": "Beendet",
     "helper": "Helfer",
-    "open": "Basar öffnen",
+    "open": "Verwalten",
     "none": "Keine Basare gefunden",
     "create": "Neuen Basar anlegen",
+    "firstTitle": "Dein erster Basar",
+    "firstText": "In sechs Schritten angelegt: Art, Termin und Ort, Verkauf, Gebühren, Beschreibung und Vorschau. Der Entwurf wird unterwegs gespeichert.",
     "draft": "Entwurf",
     "draftUntitled": "Basar ohne Titel",
     "draftSaved": "Zuletzt gespeichert am {{date}} – noch nicht angelegt",
@@ -276,13 +296,30 @@
       "intakeText_one": "{{count}} Artikel angemeldet",
       "intakeText_other": "{{count}} Artikel angemeldet",
       "sale": "An der Kasse verkaufen",
-      "saleText": "{{sold}} von {{total}} verkauft · {{revenue}} € Umsatz",
+      "saleText": "{{sold}} von {{total}} Artikeln verkauft",
       "settle": "Abrechnen und auszahlen",
       "settleText": "{{settled}} von {{total}} Verkäufern abgerechnet",
       "promote": "Werbung machen",
       "promoteText": "Plakate, Flyer und Bilder für Social Media erstellen",
       "promoteDone": "Werbematerial erstellt – jederzeit anpassen und teilen"
-    }
+    },
+    "next": {
+      "eyebrow": "Dein nächster Schritt",
+      "promote": "Werbung erstellen",
+      "sellers": "Verkäufer einladen",
+      "intake": "Annahme öffnen",
+      "sale": "Kasse öffnen",
+      "settle": "Abrechnung öffnen",
+      "allDone": "Alles erledigt – danke fürs Organisieren!",
+      "alsoOpen": "Noch offen aus früheren Schritten",
+      "now": "Jetzt dran",
+      "position": "Schritt {{position}} von {{total}}"
+    },
+    "soldOf": "{{sold}} von {{total}} verkauft",
+    "sellersTile": "Verkäufer",
+    "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
+    "qrShort": "QR-Code",
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -347,6 +384,10 @@
     "registrationOpen": "Offen bis zum Ende des Basars",
     "registrationClosed": "Geschlossen, nur mit Einladung",
     "untilTime": "bis {{time}} Uhr",
+    "maxItemsTotal": "Höchstens {{count}} Artikel insgesamt",
+    "maxFees": "Höchstens {{amount}} € Gebühren pro Verkäufer",
+    "feeGroups_one": "Gebührengruppe: {{groups}}",
+    "feeGroups_other": "Gebührengruppen: {{groups}}",
     "cardPayments": "Kartenzahlung an der Kasse"
   },
   "sellers": {
@@ -366,8 +407,7 @@
     "helpers": "Helfer",
     "participant": "Teilnehmer",
     "details": "Details",
-    "netRevenue": "Netto-Umsatz",
-    "status": "Status",
+    "status": "Abrechnung",
     "role": "Rolle",
     "noneForFilter": "Keine Einträge für diesen Filter gefunden",
     "walkInCreated": "Vor Ort angelegt",
@@ -424,7 +464,25 @@
     "readmitTitle": "Ausschluss von {{name}} zurücknehmen?",
     "readmitText": "Die Person ist danach wieder Verkäufer mit ihrer bisherigen Nummer und bekommt eine E-Mail.",
     "readmitted": "{{name}} ist wieder dabei",
-    "moreFor": "Weitere Aktionen für {{name}}"
+    "moreFor": "Weitere Aktionen für {{name}}",
+    "withoutItems": "Ohne Artikel",
+    "withoutItemsBadge": "Ohne Artikel",
+    "withoutItemsCount_one": "{{count}} Verkäufer hat noch keinen Artikel angemeldet.",
+    "withoutItemsCount_other": "{{count}} Verkäufer haben noch keine Artikel angemeldet.",
+    "withoutItemsHint": "Erinnere sie oder melde sie ab, damit ihre Plätze frei werden. Helfer und vor Ort angelegte Verkäufer sind nicht dabei.",
+    "withoutItemsNone": "Alle Verkäufer haben Artikel angemeldet.",
+    "remindWithoutItems": "Erinnern",
+    "unregisterWithoutItems": "Alle abmelden",
+    "unregisterTitle_one": "{{count}} Verkäufer ohne Artikel abmelden?",
+    "unregisterTitle_other": "{{count}} Verkäufer ohne Artikel abmelden?",
+    "unregisterText": "Sie bekommen eine Mail und ihre Plätze werden frei. Wer möchte, kann sich danach wieder anmelden, solange Plätze frei sind. Wer gerade noch einen Artikel anmeldet, bleibt dabei.",
+    "unregisterMessage": "Nachricht an sie (optional)",
+    "unregisterMessagePlaceholder": "z. B. Die Plätze sind knapp – gern beim nächsten Basar!",
+    "unregisterConfirm_one": "{{count}} Verkäufer abmelden",
+    "unregisterConfirm_other": "{{count}} Verkäufer abmelden",
+    "unregistered_one": "{{count}} Verkäufer abgemeldet",
+    "unregistered_other": "{{count}} Verkäufer abgemeldet",
+    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet."
   },
   "settle": {
     "seller": "Verkäufer",
@@ -462,14 +520,16 @@
     "confirmTitle": "Abrechnung für {{name}}",
     "returnedItems": "{{count}} unverkaufte Artikel zurückgegeben",
     "saving": "Wird gespeichert…",
-    "done": "Erledigt, abschließen"
+    "done": "Erledigt, abschließen",
+    "feeCap": "Gebühren-Deckel",
+    "commissionGroup": "Provision ({{percent}} %, {{group}})"
   },
   "cash": {
     "title": "Abrechnung",
     "shouldBe": "In der Kasse sollten sein",
-    "pending": "Noch an Verkäufer auszuzahlen",
-    "commissionAndFees": "Provision und Annahmegebühren (bleiben beim Veranstalter)",
-    "commission": "Provision (bleibt beim Veranstalter)",
+    "pending": "An Verkäufer auszuzahlen",
+    "commissionAndFees": "Provision & Gebühren",
+    "commission": "Provision",
     "split": "{{commission}} € Provision + {{fees}} € Annahmegebühren",
     "howTitle": "So kommt der Betrag zustande",
     "income_one": "Einnahmen aus {{count}} Verkauf",
@@ -490,12 +550,16 @@
     "allPaid": "Alle Verkäufer sind abgerechnet. In der Kasse bleibt die Provision.",
     "allPaidWithFees": "Alle Verkäufer sind abgerechnet. In der Kasse bleibt die Provision mit den Annahmegebühren.",
     "directNoPayout": "Direktverkauf: Die Verkäufer haben ihr Geld schon vom Käufer erhalten, es ist nichts auszuzahlen.",
-    "feesToCollect": "Annahmegebühren, die Verkäufer noch bezahlen müssen",
+    "feesToCollect": "Noch offene Annahmegebühren",
     "feesCollectedIncome": "Annahmegebühren von Verkäufern bezahlt",
-    "feesCollected": "Annahmegebühr bezahlt",
-    "feesOpen": "Annahmegebühr noch zu kassieren",
-    "sellersToCollect": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen bei der Abrechnung:",
-    "sellerNumber": "Nr. {{number}}"
+    "sellersToCollect": "Müssen noch zahlen",
+    "sellerNumber": "Nr. {{number}}",
+    "capSplit": "− {{amount}} € zurück durch den Gebühren-Deckel",
+    "settleNow_one": "Verkäufer abrechnen ({{count}} offen)",
+    "settleNow_other": "Verkäufer abrechnen ({{count}} offen)",
+    "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen die Differenz bei der Abrechnung.",
+    "keepsInfo": "Provision und Annahmegebühren bleiben beim Veranstalter.",
+    "breakdown": "So setzt sich das zusammen"
   },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
@@ -519,7 +583,8 @@
     "seller": "Verkäufer",
     "hideDetails": "Details verbergen",
     "showContact": "Kontaktdaten anzeigen",
-    "addItem": "Artikel erfassen",
+    "addItems": "Artikel hinzufügen",
+    "addItem": "Einzeln erfassen",
     "print": "Drucken",
     "labelsPdf": "Etiketten (PDF)",
     "printBasketLabel": "Korb-Etikett",
@@ -570,12 +635,23 @@
     "notHandedInYet_one": "Ein angemeldeter Artikel ist noch nicht abgegeben.",
     "notHandedInYet_other": "{{count}} angemeldete Artikel sind noch nicht abgegeben.",
     "notHandedInRejected_one": "{{count}} Artikel abgelehnt, der Verkäufer wird per E-Mail informiert",
-    "notHandedInRejected_other": "{{count}} Artikel abgelehnt, die Verkäufer werden per E-Mail informiert"
+    "notHandedInRejected_other": "{{count}} Artikel abgelehnt, die Verkäufer werden per E-Mail informiert",
+    "leftoverSellers_one": "{{count}} Verkäufer",
+    "leftoverSellers_other": "{{count}} Verkäufern",
+    "returnLeftovers": "Alle übrigen zurückgeben",
+    "returnLeftoversTitle_one": "{{count}} übrigen Artikel als zurückgegeben markieren?",
+    "returnLeftoversTitle_other": "{{count}} übrige Artikel als zurückgegeben markieren?",
+    "returnLeftoversText": "Alles, was noch als „Erhältlich“ gilt, geht zurück an {{sellers}}. Verkaufte und nie abgegebene Artikel bleiben, wie sie sind.",
+    "returnLeftoversPickup": "Mach das erst, wenn niemand mehr zur Abholung kommt. Abgerechnet wird dabei niemand.",
+    "returnLeftoversUndo": "Einzelne Rückgaben kannst du im Reiter „Rückgabe“ rückgängig machen.",
+    "returnLeftoversConfirm": "Zurückgeben",
+    "leftoversReturned_one": "{{count}} Artikel zurückgegeben",
+    "leftoversReturned_other": "{{count}} Artikel zurückgegeben"
   },
   "list": {
     "all": "Alle",
     "announced": "Annahme",
-    "available": "Verkauf",
+    "available": "Im Verkauf",
     "sold": "Verkauft",
     "returned": "Rückgabe",
     "empty": "Keine Artikel in dieser Ansicht.",
@@ -591,7 +667,14 @@
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "rejected": "Abgelehnt",
-    "undoRejection": "Zurücknehmen"
+    "undoRejection": "Zurücknehmen",
+    "autoReturnedBadge": "automatisch",
+    "autoReturnedHint": "In der Nacht nach dem Basar automatisch zurückgegeben: Niemand hat die Abholung erfasst.",
+    "autoReturnedTitle_one": "{{count}} Artikel wurde nach dem Basar automatisch zurückgegeben.",
+    "autoReturnedTitle_other": "{{count}} Artikel wurden nach dem Basar automatisch zurückgegeben.",
+    "autoReturnedText": "Niemand hat ihre Abholung erfasst. Kläre mit den Verkäufern, ob sie abgeholt wurden.",
+    "showAutoReturned": "Nur diese anzeigen",
+    "showAllReturned": "Alle anzeigen"
   },
   "confirm": {
     "undoSaleTitle": "Verkauf wirklich stornieren?",
@@ -669,7 +752,59 @@
     "seller": "Verkäufer",
     "deleteTitle": "„{{title}}“ löschen?",
     "deleteText": "Der Artikel und seine Fotos werden endgültig gelöscht. Ein schon gedrucktes Etikett ist danach ungültig.",
-    "deleted": "„{{title}}“ gelöscht"
+    "deleted": "„{{title}}“ gelöscht",
+    "import": {
+      "button": "Aus CSV-Datei importieren",
+      "title": "Artikel für {{name}} importieren",
+      "text": "Lade eine CSV-Datei hoch, z. B. die Artikelliste eines Geschäfts. Die erste Zeile enthält die Spaltennamen. Die Artikel werden als „angemeldet“ angelegt.",
+      "file": "CSV-Datei",
+      "chooseFile": "Datei auswählen",
+      "otherFile": "Andere Datei",
+      "readFailed": "Die Datei konnte nicht gelesen werden.",
+      "noRows": "Die Datei enthält keine Artikel.",
+      "columns": "Spalten zuordnen",
+      "column": "Spalte",
+      "example": "Beispiel",
+      "meaning": "Bedeutung",
+      "targets": {
+        "title": "Titel *",
+        "price": "Preis *",
+        "category": "Kategorie",
+        "condition": "Zustand",
+        "size": "Größe",
+        "description": "Beschreibung",
+        "ignore": "Nicht übernehmen"
+      },
+      "defaults": "Für Zeilen ohne eigene Angabe",
+      "defaultCategory": "Kategorie",
+      "defaultCondition": "Zustand",
+      "clearCategory": "Aus der Datei nehmen",
+      "choose": "Kategorie wählen",
+      "ready_one": "{{count}} Artikel bereit",
+      "ready_other": "{{count}} Artikel bereit",
+      "skipped_one": "{{count}} Zeile wird übersprungen:",
+      "skipped_other": "{{count}} Zeilen werden übersprungen:",
+      "moreProblems": "… und {{count}} weitere",
+      "line": "Zeile {{line}}: {{problem}}",
+      "problems": {
+        "titleTooShort": "Titel fehlt oder ist kürzer als 3 Zeichen",
+        "priceMissing": "Preis „{{value}}“ ist keine Zahl",
+        "priceTooHigh": "Preis zu hoch für das Etikett",
+        "categoryUnknown": "Kategorie „{{value}}“ gibt es nicht",
+        "categoryMissing": "Keine Kategorie",
+        "conditionUnknown": "Zustand „{{value}}“ unbekannt",
+        "conditionMissing": "Kein Zustand",
+        "sizeTooLong": "Größe „{{value}}“ ist länger als {{max}} Zeichen"
+      },
+      "preview": "Vorschau",
+      "tooMany": "Höchstens {{max}} Artikel auf einmal. Teile die Datei auf.",
+      "submit_one": "{{count}} Artikel importieren",
+      "submit_other": "{{count}} Artikel importieren",
+      "importing": "Wird importiert…",
+      "done_one": "{{count}} Artikel importiert",
+      "done_other": "{{count}} Artikel importiert",
+      "failed": "Import fehlgeschlagen, es wurde nichts angelegt"
+    }
   },
   "broadcast": {
     "all": "Alle Verkäufer",
@@ -691,7 +826,8 @@
     "sending": "Wird verschickt…",
     "sendTo": "An {{count}} Verkäufer senden",
     "send": "Senden",
-    "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln"
+    "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln",
+    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel"
   },
   "staff": {
     "negotiate": "Verhandeln",
@@ -721,7 +857,9 @@
   },
   "feeLock": {
     "running": "Während des Basars nicht änderbar, damit alle Verkäufe gleich abgerechnet werden.",
-    "sellers": "Verkäufer haben sich mit dieser Gebühr angemeldet und sich darauf eingestellt. Du kannst sie nur noch senken."
+    "sellers": "Verkäufer haben sich mit dieser Gebühr angemeldet und sich darauf eingestellt. Du kannst sie nur noch senken.",
+    "runningShort": "Gesperrt bis Basarende",
+    "sellersShort": "Nur noch senkbar"
   },
   "helperPicker": {
     "text": "Wähle einen Verkäufer dieses Basars. Neue Personen lädst du unter „Per E-Mail einladen“ ein.",
@@ -737,7 +875,7 @@
     "soundOn": "Signalton einschalten",
     "soundIsOn": "Ton an",
     "soundIsOff": "Ton aus",
-    "codePlaceholder": "Code eingeben oder Scanner",
+    "codePlaceholder": "Scannen oder Code tippen",
     "code": "Artikel-Code",
     "add": "Hinzufügen",
     "empty": "Der Warenkorb ist leer. Scanne das erste Etikett.",
@@ -800,7 +938,7 @@
     "payment": "Zahlungsart",
     "cash": "Bar",
     "card": "Karte",
-    "cardHint": "Betrag am Kartengerät eingeben und warten, bis die Zahlung bestätigt ist.",
+    "cardHint": "Betrag am Kartengerät eingeben.",
     "paidByCard": "Mit Karte bezahlt.",
     "cameraOn": "Kamera einschalten",
     "cameraOff": "Kamera ausschalten",
@@ -812,15 +950,39 @@
       "received": "{{total}} € Provision vom Verkäufer erhalten",
       "commission": "Provision {{amount}} €",
       "agreed": "Vereinbarter Preis",
-      "agreedPrice": "Vereinbarter Preis"
+      "agreedPrice": "Vereinbarter Preis",
+      "commissionCapped": "Provision {{amount}} € · Deckel",
+      "capReached": "Gebühren-Deckel erreicht, keine Provision",
+      "sumMixed_one": "Provision ({{count}} Artikel)",
+      "sumMixed_other": "Provision ({{count}} Artikel)"
     },
+    "steps": {
+      "scan": "Etiketten scannen",
+      "cart": "Warenkorb",
+      "money": "Geld annehmen",
+      "now": "(jetzt dran)"
+    },
+    "items_one": "{{count}} Artikel",
+    "items_other": "{{count}} Artikel",
+    "given": "Gegeben",
+    "change": "Rückgeld {{amount}} €",
+    "missing": "Es fehlen {{amount}} €",
+    "addEmail": "Beleg per E-Mail",
+    "changeGiven": "Rückgeld {{amount}} €.",
+    "missingButReceived": "Laut „Gegeben“ fehlen noch {{amount}} €. Bitte nachzählen.",
+    "changeUnlikely": "Rückgeld über 500 €? Bitte den Betrag bei „Gegeben“ prüfen.",
+    "givenInvalid": "Betrag wie 20 oder 20,50",
+    "fullscreen": "Vollbild-Kasse",
+    "leave": "Kasse verlassen",
+    "online": "Online",
+    "offlineShort": "Offline",
     "sumup": {
       "checking": "SumUp wird geprüft…",
       "loggedOut": "Mit deinem SumUp-Konto geht der Betrag direkt an den Kartenleser. Ohne Anmeldung: Betrag am eigenen Kartengerät eingeben.",
       "login": "Bei SumUp anmelden",
-      "connected": "SumUp verbunden · {{merchant}}",
       "logout": "Abmelden",
-      "device": "Kartenzahlung mit",
+      "useReader": "Kartenleser nutzen",
+      "useTapToPay": "Tap to Pay nutzen",
       "reader": "Kartenleser",
       "readerSettings": "Kartenleser verbinden",
       "charge": "Mit Karte kassieren",
@@ -890,7 +1052,8 @@
     "notSold": "nicht verkauft",
     "soldFor": "verkauft für {{price}} € am {{date}}",
     "empty": "Für diesen Basar sind keine Artikel angemeldet.",
-    "fileName": "Nachweis"
+    "fileName": "Nachweis",
+    "cardShort": "Alle angenommenen Artikel mit Verkäufer, z. B. für die Polizei."
   },
   "printout": {
     "itemsTitle": "Artikelliste: {{event}}",
@@ -953,7 +1116,10 @@
     "fileName": "Abrechnung",
     "fileNameSellers": "Abrechnung-Verkaeufer",
     "fileNameSales": "Abrechnung-Verkaeufe",
-    "direct": "direkt bezahlt"
+    "direct": "direkt bezahlt",
+    "feeCap": "Gebühren-Deckel (€)",
+    "feeGroup": "Gebührengruppe",
+    "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO)."
   },
   "wizard": {
     "back": "Zurück",
@@ -963,11 +1129,11 @@
     "steps": {
       "type": {
         "title": "Was für ein Basar wird's?",
-        "text": "Wähle eine Vorlage – alles lässt sich später ändern."
+        "text": "Alles lässt sich später ändern."
       },
       "sale": {
         "title": "Wie wird verkauft?",
-        "text": "Schalte ein, was dein Basar bieten soll."
+        "text": "Schalte ein, was du brauchst."
       },
       "items": {
         "title": "Welche Artikel?",
@@ -983,15 +1149,15 @@
       },
       "basics": {
         "title": "Wann und wo?",
-        "text": "Wähle den Tag – die übrigen Termine schlagen wir dir passend vor."
+        "text": "Die übrigen Termine schlagen wir passend vor."
       },
       "logistics": {
         "title": "Abgabe und Abholung",
-        "text": "Schon passend zum Termin eingetragen – pass nur die Uhrzeiten an."
+        "text": "Schon passend eingetragen – prüf nur die Uhrzeiten."
       },
       "preview": {
         "title": "So sieht dein Basar aus",
-        "text": "Alles auf einen Blick. Ändern kannst du auch danach noch alles."
+        "text": "Alles lässt sich auch danach noch ändern."
       },
       "details": {
         "title": "Beschreibung und Kontakt",
@@ -999,7 +1165,7 @@
       },
       "logisticsDirect": {
         "title": "Aufbau und Abbau",
-        "text": "Wann bauen die Verkäufer ihre Stände auf und wieder ab? Schon passend zum Termin eingetragen – pass nur die Uhrzeiten an."
+        "text": "Schon passend eingetragen – prüf nur die Uhrzeiten."
       }
     },
     "summary": {
@@ -1037,11 +1203,15 @@
         "priceOffers": "Preisvorschläge",
         "minimumPrice": "VB",
         "questions": "Fragen"
-      }
+      },
+      "maxItemsTotal_one": "max. {{count}} Artikel insgesamt",
+      "maxItemsTotal_other": "max. {{count}} Artikel insgesamt",
+      "maxFees": "höchstens {{fee}} € pro Verkäufer",
+      "feeGroup": "{{label}}: {{advantages}}"
     },
     "fixErrors": "Bitte prüfe die markierten Angaben.",
     "guestCreate": "Konto anlegen und Basar erstellen",
-    "draftRestored": "Du machst mit deinem Entwurf vom {{date}} weiter.",
+    "draftNote": "Entwurf vom {{date}}",
     "draftDiscardTitle": "Entwurf verwerfen?",
     "draftReplaceTitle": "Gespeicherten Entwurf ersetzen?",
     "draftReplaceText": "Du hast bereits den Entwurf „{{title}}“ vom {{date}} gespeichert. Es gibt nur einen Entwurf: Speicherst du diesen Basar, geht der andere verloren.",
@@ -1072,9 +1242,9 @@
       "labelOnly": "Keine Online-Liste: Den Preis zeigt der QR-Code auf dem Etikett.",
       "labelLarge": "Großes Etikett · 12 pro A4-Seite",
       "labelSmall": "Kleines Etikett · 40 pro A4-Seite",
-      "labelPriceHidden": "Ohne Preis: Rabatte ändern ihn ja noch.",
+      "labelPriceHidden": "Ohne Preis auf dem Etikett.",
       "labelReusable": "Ohne Verkäufernummer: Das Etikett passt auch beim nächsten Basar.",
-      "labelUniversal": "Universal-Etikett: Das Sortierzeichen aus Ziffer, Buchstaben und Zahl in farbigen Feldern bleibt beim Verkäufer. Das Team sortiert danach und braucht kaum zu lesen.",
+      "labelUniversal": "Universal-Etikett: Das Sortierzeichen bleibt beim Verkäufer.",
       "photoRequired": "Foto Pflicht",
       "photoOptional": "Ohne Foto",
       "maxItems": "Bis zu {{count}} Artikel pro Verkäufer",
@@ -1114,7 +1284,12 @@
       "mapExample": "Nur ein Beispiel: Hier erscheint dein eigener Plan, sobald du ihn hochlädst.",
       "mapRow": "Reihe {{row}}",
       "mapCashDesk": "Kasse",
-      "mapEntrance": "Eingang"
+      "mapEntrance": "Eingang",
+      "maxItemsTotal": "{{count}} Plätze für Artikel insgesamt",
+      "feeCap": "Höchstens {{fee}} Gebühren pro Verkäufer",
+      "feeCapExample": "Gebühren-Deckel {{fee}}",
+      "feeGroup": "{{label}}: {{advantages}}",
+      "example": "Rechenbeispiel"
     },
     "short": {
       "type": "Art",
@@ -1148,6 +1323,20 @@
       "locked": "Eigenes Titelbild und Lageplan kannst du nach dem Anmelden hochladen – dein Basar bleibt erhalten.",
       "login": "Anmelden und hochladen",
       "noCover": "Kein Titelbild"
+    },
+    "advanced": "Erweitert",
+    "advancedHint": "Brauchen die meisten Basare nicht.",
+    "merged": {
+      "items": {
+        "title": "Artikel und Verkauf",
+        "text": "Was angeboten wird und wie verkauft wird.",
+        "short": "Artikel & Verkauf"
+      },
+      "fees": {
+        "title": "Gebühren und Anmeldung",
+        "text": "Was es kostet und wer mitmachen darf.",
+        "short": "Gebühren & Anmeldung"
+      }
     }
   },
   "eventTypes": {
@@ -1179,7 +1368,7 @@
     "bikeExchange": {
       "title": "Fahrradbörse",
       "text": "Räder, Schlösser und Zubehör: abgeben, an der Kasse verkaufen, danach auszahlen.",
-      "highlights": ["Fotos Pflicht", "Verhandeln (VB)", "Große Etiketten"],
+      "highlights": ["Fotos Pflicht", "Verhandeln (VB)", "Rahmennummer Pflicht"],
       "exampleTitle": "Fahrradbörse",
       "exampleItems": ["Hollandrad, 28 Zoll", "Kinderrad 20 Zoll", "Bügelschloss"]
     }
@@ -1193,6 +1382,7 @@
       "sold": "An einer anderen Kasse schon verkauft",
       "sellerPaid": "Verkäufer war schon ausgezahlt",
       "gone": "Artikel nicht mehr beim Basar",
+      "directSale": "Als Direktverkauf kassiert, der Basar hat keinen Direktverkauf",
       "other": "Nicht buchbar"
     },
     "action": "Offline-Aktion",
@@ -1414,12 +1604,126 @@
     "noneLeft": "Alle Plätze belegt",
     "unlimited": "Kein Limit",
     "unlimitedHint": "Beliebig viele Verkäufer können sich anmelden",
+    "sellers": "Verkäufer",
+    "items": "Artikel",
+    "itemPlaces": "Plätze für Artikel",
+    "itemsLeft_one": "Noch ein Artikel möglich",
+    "itemsLeft_other": "Noch {{count}} Artikel möglich",
+    "noItemsLeft": "Alle Plätze für Artikel belegt",
+    "itemLimit_one": "Höchstens ein Artikel",
+    "itemLimit_other": "Höchstens {{count}} Artikel",
     "access": "Zugang",
     "noCode": "Ohne Code",
     "noCodeHint": "Jeder mit Konto kann sich anmelden",
     "codeNeeded": "Verkäufer brauchen diesen Code zum Anmelden",
     "copyCode": "Code kopieren",
     "copyFailed": "Kopieren nicht möglich",
-    "edit": "Ändern"
+    "edit": "Anmeldung einstellen",
+    "summarySpots": "{{taken}}/{{limit}} Plätze",
+    "summarySellers_one": "{{count}} Verkäufer",
+    "summarySellers_other": "{{count}} Verkäufer",
+    "placesUnit": "Plätze"
+  },
+  "feeGroups": {
+    "title": "Gebührengruppen (optional)",
+    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 % oder Helfer ohne Provision. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu 4 Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
+    "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder oder Helfer weniger.",
+    "unnamed": "Neue Gruppe",
+    "hasError": "Bitte prüfen",
+    "label": "Name der Gruppe",
+    "labelPlaceholder": "z. B. Vereinsmitglieder",
+    "assignmentLabel": "Wer gehört dazu?",
+    "assignment": {
+      "selfDeclared": "Angabe bei der Anmeldung",
+      "helpers": "Helfer des Basars",
+      "selfDeclaredShort": "Angabe bei der Anmeldung",
+      "helpersShort": "Helfer",
+      "selfDeclaredHint": "Verkäufer wählen die Gruppe bei der Anmeldung selbst. Bei der Abgabe prüft das Team den Nachweis und bestätigt die Gruppe oder entfernt sie. Vorher kann kein Artikel angenommen werden. Bis dahin gelten die normalen Gebühren und das normale Artikellimit.",
+      "helpersHint": "Gilt automatisch für alle mit einer Helferrolle, solange sie sie haben. Du kannst auch Helfer ohne Rechte zuordnen. Nur eine Gruppe kann für die Helfer gelten.",
+      "manual": "Nur vom Veranstalter",
+      "manualShort": "vom Veranstalter vergeben",
+      "manualHint": "Verkäufer können die Gruppe nicht selbst wählen. Du ordnest sie in der Verkäuferliste oder beim Verkäufer zu, z. B. Kuchenspender oder Vorstand."
+    },
+    "commission": "Provision",
+    "intakeFee": "Annahmegebühr",
+    "cap": "Deckel",
+    "capHint": "Leer: Es gilt der Deckel des Basars.",
+    "items": "Max. Artikel",
+    "itemsHint": "Leer: Es gilt die Grenze des Basars. Die Grenze für den ganzen Markt gilt für alle.",
+    "likeBazaar": "wie Basar ({{value}})",
+    "proofHint": "Nachweis (optional)",
+    "proofHintInfo": "Steht bei der Gruppe in den Bedingungen und bei der Abgabe, damit Verkäufer ihn mitbringen.",
+    "proofHintPlaceholder": "z. B. Mitgliedsausweis bei der Abgabe zeigen",
+    "fixed": "Verkäufer haben sich mit dieser Gruppe angemeldet: Sie bleibt und kann nur günstiger werden.",
+    "remove": "Gruppe entfernen",
+    "add": "Gebührengruppe hinzufügen",
+    "labelRequired": "Gib der Gruppe einen Namen.",
+    "labelTwice": "Diesen Namen hat schon eine andere Gruppe.",
+    "registeredMax": "Verkäufer haben sich mit dieser Gruppe angemeldet: höchstens {{value}}.",
+    "registeredMinItems": "Verkäufer haben sich mit dieser Gruppe angemeldet: mindestens {{min}} Artikel.",
+    "helpersTwice": "Es gibt schon eine Gruppe für die Helfer des Basars."
+  },
+  "feeGroupCheck": {
+    "title": "Ermäßigt: {{group}} – Nachweis prüfen",
+    "text": "Der Verkäufer hat angegeben, zu dieser Gruppe zu gehören. Bestätige die Gruppe, wenn der Nachweis stimmt, sonst entferne sie: Dann gelten die normalen Gebühren. Vorher lassen sich keine Artikel annehmen.",
+    "textWithProof": "Nachweis: {{proof}}. Bestätige die Gruppe, wenn er stimmt, sonst entferne sie: Dann gelten die normalen Gebühren. Vorher lassen sich keine Artikel annehmen.",
+    "confirm": "Bestätigen",
+    "remove": "Entfernen",
+    "confirmed": "{{group}} bestätigt",
+    "removed": "{{group}} entfernt, es gelten die normalen Gebühren"
+  },
+  "sellerFeeGroup": {
+    "title": "Gebührengruppe",
+    "pending": "prüfen",
+    "pendingHint": "Selbstauskunft: Bei der Abgabe Nachweis prüfen und bestätigen oder entfernen",
+    "assign": "Gebührengruppe zuordnen",
+    "none": "Keine Gruppe",
+    "assigned": "{{name}}: {{group}}",
+    "unassigned": "{{name}}: keine Gruppe",
+    "byRole": "{{group}} gilt durch die Helferrolle, solange sie besteht.",
+    "pendingCount_one": "{{count}} Selbstauskunft ist noch nicht geprüft. Bei der Abgabe bestätigst oder entfernst du sie.",
+    "pendingCount_other": "{{count}} Selbstauskünfte sind noch nicht geprüft. Bei der Abgabe bestätigst oder entfernst du sie.",
+    "filter": "Nach Gebührengruppe filtern",
+    "allGroups": "Alle Gruppen",
+    "withPending": "{{group}} ({{count}} prüfen)"
+  },
+  "region": {
+    "title": "Nur Verkäufer aus der Region",
+    "intro": "Nur wer mit seiner Postleitzahl aus den gewählten Gebieten kommt, meldet sich selbst an, zum Beispiel Familien aus deiner Stadt. Alle anderen nur mit Einladung, auch wenn der Basar einen Zugangscode hat. Wähle den Mittelpunkt, zieh den Umkreis und tippe einzelne Gebiete auf der Karte an oder ab.",
+    "center": "Mittelpunkt",
+    "centerVenue": "Basar",
+    "centerHere": "Mein Standort",
+    "venueUnknown": "Trag im Schritt „Termin & Ort“ die Postleitzahl des Basars ein.",
+    "venueUnknownHint": "Noch kein Ort auf der Karte: Trag die Postleitzahl des Basars ein oder nimm deinen Standort.",
+    "yourBazaar": "Dein Basar",
+    "locateUnavailable": "Dein Gerät kann den Standort nicht bestimmen.",
+    "locateDenied": "Standort nicht verfügbar. Bitte erlaube den Zugriff im Browser oder wähle die Gebiete auf der Karte.",
+    "mapLabel": "Karte der Postleitzahlgebiete",
+    "mapFailed": "Die Karte konnte nicht geladen werden. Du kannst die Postleitzahlen unten eingeben.",
+    "areaTooltip": "PLZ {{prefix}}…",
+    "areaAdd": "antippen zum Hinzufügen",
+    "areaRemove": "antippen zum Entfernen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "wholeMap": "Ganze Karte zeigen",
+    "radius": "Umkreis",
+    "radiusOff": "aus",
+    "km": "{{km}} km",
+    "chosen_one": "{{count}} Gebiet ausgewählt",
+    "chosen_other": "{{count}} Gebiete ausgewählt",
+    "chosenCodes": "Ausgewählte Postleitzahlen",
+    "clear": "Alle abwählen",
+    "prefix": "{{prefix}}…",
+    "removePrefix": "{{prefix}}… entfernen",
+    "more": "+{{count}} weitere",
+    "fewer": "weniger zeigen",
+    "manual": "Postleitzahl oder ihren Anfang hinzufügen",
+    "manualPlaceholder": "z. B. 7322 oder AT-6900",
+    "manualAdd": "Hinzufügen",
+    "manualInvalid": "Bitte eine Postleitzahl oder ihren Anfang, z. B. 89073 oder AT-6900.",
+    "summaryEmpty": "Noch kein Gebiet: So kann sich niemand selbst anmelden.",
+    "required": "Bitte wähle mindestens ein Postleitzahlgebiet oder schalte die Region aus.",
+    "short": "Nur aus PLZ {{codes}}",
+    "summaryRow": "Region"
   }
 }

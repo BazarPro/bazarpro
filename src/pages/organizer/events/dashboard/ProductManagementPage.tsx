@@ -1,5 +1,6 @@
 import { SearchInput } from '../../../../components/ui/search-input';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
+import { ActionNotice } from '../../../../components/ui/action-notice';
 import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
 import { useApiClient, useMutation, useQuery } from '../../../../lib/api/react';
@@ -20,8 +21,11 @@ import {
 } from './components/ProductManagementList';
 import { TeamScanner } from '../../../../components/scanner/TeamScanner';
 import { WalkInProductDialog } from '../../../../components/walkIn/WalkInProductDialog';
+import { WalkInImportDialog } from '../../../../components/walkIn/WalkInImportDialog';
 import { UnifiedReturnDialog } from '../../../../components/products/UnifiedReturnDialog';
 import { InventoryConfirmDialog } from './components/InventoryConfirmDialog';
+import { ReturnLeftoversDialog } from './components/ReturnLeftoversDialog';
+import { leftoversOf } from './components/leftovers';
 import { toast } from 'sonner';
 import {
   X,
@@ -36,12 +40,14 @@ import {
   ChevronUp,
   MapPin,
   Package,
+  FileUp,
   Ban,
   PackageX,
   MoreHorizontal,
   UserCheck,
   ShieldCheck,
   SlidersHorizontal,
+  HandHelping,
 } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
@@ -71,6 +77,8 @@ import {
   type SellerPrintoutKind,
 } from '../../../../lib/sellerPrintout';
 import { SellerIdCheck } from '../../../../components/sellers/SellerIdCheck';
+import { FeeGroupCheck } from '../../../../components/sellers/FeeGroupCheck';
+import { FeeGroupBadge, FeeGroupSubMenu } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
 import { matchingVendors, productMatcher } from '../../../../lib/productSearch';
 import { addToCachedCart } from '../../../../lib/checkout';
@@ -113,6 +121,8 @@ export function ProductManagementPage() {
   const activeTab = (searchParams.get('tab') as ProductManagementTab) || 'all';
   const urlSearchTerm = searchParams.get('q') || '';
   const selectedVendorId = searchParams.get('vendor') as Id<'users'> | null;
+  // The "Rückgabe" tab with only what the cron returned after the bazaar (#305)
+  const autoReturnedOnly = searchParams.get('returned') === 'auto';
 
   // Local state for immediate UI feedback while typing
   const [localSearchTerm, setLocalSearchTerm] = useState(urlSearchTerm);
@@ -122,6 +132,7 @@ export function ProductManagementPage() {
   const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
   const [isContactExpanded, setIsContactExpanded] = useState(false);
   const [walkInProductOpen, setWalkInProductOpen] = useState(false);
+  const [walkInImportOpen, setWalkInImportOpen] = useState(false);
   const [editingWalkIn, setEditingWalkIn] = useState<ProductWithStatus | null>(null);
   const [deletingWalkIn, setDeletingWalkIn] = useState<ProductWithStatus | null>(null);
   const deleteWalkInProduct = useMutation(api.walkInSellers.deleteWalkInProduct);
@@ -205,12 +216,21 @@ export function ProductManagementPage() {
   const rejectSellerCount = new Set(rejectTargets.map((p) => p.vendorId)).size;
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
   const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
-  const now = useNowPassing([event?.endDate, dropoffEnd]);
+  const pickupEnd = event?.sellerLogistics?.pickupEnd;
+  const now = useNowPassing([event?.endDate, dropoffEnd, pickupEnd]);
   const canReject = can('intake') && !!event && event.endDate >= now;
   const dropoffOver = dropoffEnd !== undefined && dropoffEnd < now;
   const canRejectAll = !selectedVendor && canReject && notHandedIn.length > 0;
   // After the drop-off a notice asks for it; before, the button waits in the header menu
   const showRejectNotice = canRejectAll && dropoffOver;
+  // After the bazaar: what is left goes back to the sellers, at night by the cron or here
+  // at once from the "…" menu (#305)
+  const leftovers = useMemo(
+    () => leftoversOf(products, (id) => paidVendorIds.has(id), event?.endDate, now),
+    [products, paidVendorIds, event?.endDate, now]
+  );
+  const canReturnLeftovers = !selectedVendor && can('return') && leftovers.length > 0;
+  const [returnLeftoversOpen, setReturnLeftoversOpen] = useState(false);
   // Organizer only, like helpers; sellers without an account belong to the bazaar anyway
   const canExclude =
     canLead &&
@@ -225,6 +245,12 @@ export function ProductManagementPage() {
     !selectedVendor.managedByEventId &&
     event?.organizerId !== selectedVendor._id;
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
+  // The fee group by hand: organizer only, chosen in the "…" menu like the helper rights
+  const canChooseFeeGroup =
+    canLead &&
+    !!selectedVendor &&
+    !selectedVendor.paid &&
+    (event?.features?.feeGroups?.length ?? 0) > 0;
 
   const stats = useMemo(() => {
     const announced = vendorProducts.filter((p) => p.status === 'announced').length;
@@ -267,7 +293,11 @@ export function ProductManagementPage() {
     );
   };
 
-  const setActiveTab = (tab: ProductManagementTab) => updateParams({ tab });
+  const setActiveTab = (tab: ProductManagementTab) =>
+    updateParams({
+      tab,
+      returned: tab === 'returned' ? (searchParams.get('returned') ?? null) : null,
+    });
   const setSearchTerm = (q: string) => updateParams({ q, vendor: null });
   const setSelectedVendorId = (vendorId: Id<'users'> | null) =>
     updateParams({ vendor: vendorId, q: null });
@@ -517,7 +547,7 @@ export function ProductManagementPage() {
   if (!canManage) return null;
 
   return (
-    <div className="container mx-auto space-y-6">
+    <div className="page-wide space-y-6">
       {intake.refusedWith && intake.pending > 0 && (
         <OfflineQueueRefused
           message={intake.refusedWith}
@@ -533,7 +563,7 @@ export function ProductManagementPage() {
           </h1>
           {/* "Neu verbinden" is in the offline banner above */}
           {intake.pending > 0 && !intake.refusedWith && (
-            <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">
+            <p className="mt-1 text-sm font-medium text-warning-soft-foreground">
               {t('products.offline.pending', { count: intake.pending })}
             </p>
           )}
@@ -570,7 +600,7 @@ export function ProductManagementPage() {
 
             {showSuggestions && vendorSuggestions.length > 0 && (
               <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-lg overflow-hidden animate-in fade-in zoom-in-95">
-                <div className="p-2 text-[10px] uppercase font-bold text-muted-foreground bg-muted/50">
+                <div className="p-2 text-xs uppercase font-bold text-muted-foreground bg-muted/50">
                   {t('products.suggestions')}
                 </div>
                 {vendorSuggestions.map((v) => (
@@ -589,9 +619,7 @@ export function ProductManagementPage() {
                         <SellerNumberBadge number={v.sellerNumber} />
                         {v.managedByEventId && <WalkInBadge />}
                       </span>
-                      {v.email && (
-                        <span className="text-[10px] text-muted-foreground">{v.email}</span>
-                      )}
+                      {v.email && <span className="text-xs text-muted-foreground">{v.email}</span>}
                     </div>
                   </button>
                 ))}
@@ -609,7 +637,7 @@ export function ProductManagementPage() {
             <QrCode className="h-5 w-5" />
           </Button>
           {/* Rarely needed before the drop-off ends: kept out of the way like the seller menu */}
-          {canRejectAll && !showRejectNotice && (
+          {((canRejectAll && !showRejectNotice) || canReturnLeftovers) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -622,12 +650,22 @@ export function ProductManagementPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-xs">
-                <DropdownMenuItem onSelect={() => setRejectScope('event')}>
-                  <PackageX /> {t('products.rejectNotHandedIn')}
-                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
-                    {notHandedIn.length}
-                  </span>
-                </DropdownMenuItem>
+                {canRejectAll && !showRejectNotice && (
+                  <DropdownMenuItem onSelect={() => setRejectScope('event')}>
+                    <PackageX /> {t('products.rejectNotHandedIn')}
+                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                      {notHandedIn.length}
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                {canReturnLeftovers && (
+                  <DropdownMenuItem onSelect={() => setReturnLeftoversOpen(true)}>
+                    <HandHelping /> {t('products.returnLeftovers')}
+                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                      {leftovers.length}
+                    </span>
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -646,6 +684,15 @@ export function ProductManagementPage() {
           onOpenChange={setWalkInProductOpen}
         />
       )}
+      {selectedVendor && selectedVendor.managedByEventId === eventId && (
+        <WalkInImportDialog
+          eventId={eventId}
+          sellerId={selectedVendor._id}
+          sellerName={selectedVendor.name ?? t('products.seller')}
+          open={walkInImportOpen}
+          onOpenChange={setWalkInImportOpen}
+        />
+      )}
 
       {selectedVendor && (
         <div className="bg-card border-2 border-primary/20 rounded-xl p-4 md:p-6 shadow-md animate-in fade-in slide-in-from-top-4">
@@ -662,6 +709,7 @@ export function ProductManagementPage() {
                   <SellerNumberBadge number={selectedVendor.sellerNumber} />
                   {selectedVendor.managedByEventId && <WalkInBadge />}
                   {selectedVendor.excluded && <ExcludedBadge exclusion={selectedVendor.excluded} />}
+                  <FeeGroupBadge group={selectedVendor.feeGroup} />
                 </div>
                 <button
                   onClick={() => setIsContactExpanded(!isContactExpanded)}
@@ -717,7 +765,9 @@ export function ProductManagementPage() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {(canManageHelper || (canExclude && !selectedVendor.excluded)) && (
+              {(canChooseFeeGroup ||
+                canManageHelper ||
+                (canExclude && !selectedVendor.excluded)) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -729,6 +779,13 @@ export function ProductManagementPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="max-w-xs">
+                    {canChooseFeeGroup && (
+                      <FeeGroupSubMenu
+                        eventId={eventId}
+                        vendor={selectedVendor}
+                        groups={event?.features?.feeGroups ?? []}
+                      />
+                    )}
                     {canManageHelper && selectedVendor.isHelper && (
                       <DropdownMenuItem
                         onSelect={() => setHelperAction({ mode: 'edit', vendor: selectedVendor })}
@@ -745,7 +802,7 @@ export function ProductManagementPage() {
                     )}
                     {canExclude && !selectedVendor.excluded && (
                       <>
-                        {canManageHelper && <DropdownMenuSeparator />}
+                        {(canManageHelper || canChooseFeeGroup) && <DropdownMenuSeparator />}
                         {/* Announced items would be lost: the team rejects them first */}
                         <DropdownMenuItem
                           variant="destructive"
@@ -805,7 +862,7 @@ export function ProductManagementPage() {
             <div className="mb-6 p-4 bg-muted/40 rounded-lg space-y-4 animate-in slide-in-from-top-2">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                  <div className="text-xs uppercase font-bold text-muted-foreground tracking-wider">
                     {t('products.contact')}
                   </div>
                   <div className="flex flex-col gap-2">
@@ -834,7 +891,7 @@ export function ProductManagementPage() {
 
                 {(selectedVendor.street || selectedVendor.city) && (
                   <div className="space-y-2 border-t md:border-t-0 md:border-l md:pl-4 pt-4 md:pt-0 border-muted-foreground/20">
-                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                    <div className="text-xs uppercase font-bold text-muted-foreground tracking-wider">
                       {t('products.address')}
                     </div>
                     <div className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -847,7 +904,7 @@ export function ProductManagementPage() {
                           </span>
                         )}
                         {selectedVendor.country && (
-                          <span className="text-[10px] uppercase">
+                          <span className="text-xs uppercase">
                             {countryName(selectedVendor.country)}
                           </span>
                         )}
@@ -882,6 +939,12 @@ export function ProductManagementPage() {
                 {selectedVendor.detailsRecorded === false && (
                   <SellerIdCheck seller={selectedVendor} />
                 )}
+                {/* A self-declared fee group: confirm or remove it before the intake */}
+                <FeeGroupCheck
+                  eventId={eventId}
+                  seller={selectedVendor}
+                  groups={event?.features?.feeGroups ?? []}
+                />
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     {selectedVendor.sortCode !== undefined && (
@@ -919,13 +982,26 @@ export function ProductManagementPage() {
                   {can('intake') && (
                     <div className="flex flex-col gap-2 sm:flex-row">
                       {selectedVendor.managedByEventId === eventId && !selectedVendor.paid && (
-                        <Button
-                          variant="outline"
-                          className="h-11 gap-2"
-                          onClick={() => setWalkInProductOpen(true)}
-                        >
-                          <Package className="h-4 w-4" /> {t('products.addItem')}
-                        </Button>
+                        // One item at a time or the whole list of a shop at once (#241)
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" className="h-11 gap-2">
+                              <Package className="h-4 w-4" /> {t('products.addItems')}
+                              <ChevronDown className="h-4 w-4 opacity-60" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="start"
+                            className="min-w-(--radix-dropdown-menu-trigger-width)"
+                          >
+                            <DropdownMenuItem onSelect={() => setWalkInProductOpen(true)}>
+                              <Package /> {t('products.addItem')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setWalkInImportOpen(true)}>
+                              <FileUp /> {t('walkIn.import.button')}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                       {canReject && stats.announced > 0 && !selectedVendor.paid && (
                         <Button
@@ -940,7 +1016,11 @@ export function ProductManagementPage() {
                       <Button
                         className="h-11 gap-2 px-6 text-base shadow-lg"
                         disabled={
-                          stats.announced === 0 || isBulkSubmitting || !!selectedVendor?.paid
+                          stats.announced === 0 ||
+                          isBulkSubmitting ||
+                          !!selectedVendor?.paid ||
+                          // The fee group is checked first (FeeGroupCheck above)
+                          !!selectedVendor?.feeGroup?.pending
                         }
                         onClick={handleBulkAccept}
                       >
@@ -955,7 +1035,8 @@ export function ProductManagementPage() {
             {sellerMode === 'payout' && can('payout') && (
               <VendorSettlement
                 vendor={selectedVendor}
-                commissionPercent={event?.commission ?? 0}
+                // The seller's fee group may have its own commission (#302); paid out: as settled
+                commissionPercent={selectedVendor.commissionPercent}
                 itemsToReturn={vendorProducts.filter((p) => p.status === 'available')}
                 soldCount={stats.sold}
                 returnedCount={stats.returned}
@@ -971,30 +1052,23 @@ export function ProductManagementPage() {
 
       {/* After the drop-off: turn down the rest at once */}
       {showRejectNotice && (
-        <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3 text-sm">
-            <PackageX className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-            <p>
-              {dropoffOver && dropoffEnd !== undefined && (
-                <span className="font-medium">
-                  {t('products.dropoffEnded', { time: formatDateTimeDE(dropoffEnd) })}{' '}
-                </span>
-              )}
-              <span className="text-muted-foreground">
-                {dropoffOver
-                  ? t('products.notHandedIn', { count: notHandedIn.length })
-                  : t('products.notHandedInYet', { count: notHandedIn.length })}
-              </span>
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            className="shrink-0 gap-2"
-            onClick={() => setRejectScope('event')}
-          >
-            <PackageX className="h-4 w-4" /> {t('products.rejectNotHandedIn')}
-          </Button>
-        </div>
+        <ActionNotice
+          icon={PackageX}
+          title={
+            dropoffOver && dropoffEnd !== undefined
+              ? t('products.dropoffEnded', { time: formatDateTimeDE(dropoffEnd) })
+              : undefined
+          }
+          action={
+            <Button variant="outline" className="gap-2" onClick={() => setRejectScope('event')}>
+              <PackageX className="h-4 w-4" /> {t('products.rejectNotHandedIn')}
+            </Button>
+          }
+        >
+          {dropoffOver
+            ? t('products.notHandedIn', { count: notHandedIn.length })
+            : t('products.notHandedInYet', { count: notHandedIn.length })}
+        </ActionNotice>
       )}
 
       <ProductManagementList
@@ -1025,6 +1099,8 @@ export function ProductManagementPage() {
         onDeleteWalkInProduct={setDeletingWalkIn}
         onUndoRejection={(product) => void handleUndoRejection(product)}
         filterKey={`${deferredSearchTerm}|${selectedVendorId ?? ''}`}
+        autoReturnedOnly={autoReturnedOnly}
+        onAutoReturnedOnlyChange={(only) => updateParams({ returned: only ? 'auto' : null })}
       />
 
       {editingWalkIn && (
@@ -1074,6 +1150,14 @@ export function ProductManagementPage() {
         </p>
       </ConfirmDialog>
 
+      <ReturnLeftoversDialog
+        eventId={eventId}
+        leftovers={leftovers}
+        undoEnabled={isUndoInventoryActionsEnabled}
+        open={returnLeftoversOpen}
+        onOpenChange={setReturnLeftoversOpen}
+      />
+
       <HelperRoleDialog eventId={eventId} action={helperAction} onActionChange={setHelperAction} />
 
       {selectedVendor && (
@@ -1099,6 +1183,15 @@ export function ProductManagementPage() {
         idCheck={
           activeProduct && vendorById.get(activeProduct.vendorId)?.detailsRecorded === false
             ? vendorById.get(activeProduct.vendorId)
+            : undefined
+        }
+        feeGroupCheck={
+          activeProduct && vendorById.get(activeProduct.vendorId)?.feeGroup?.pending
+            ? {
+                eventId,
+                seller: vendorById.get(activeProduct.vendorId)!,
+                groups: event?.features?.feeGroups ?? [],
+              }
             : undefined
         }
         onConfirm={handleExecuteAction}

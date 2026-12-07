@@ -1,4 +1,5 @@
 import type { Id } from './api/types';
+import { cappedCommission } from '../shared/feeCap';
 
 export type PriceChoice = 'list' | 'negotiated' | Id<'productOffers'>;
 
@@ -173,4 +174,45 @@ export function deskTakes(prices: number[], directSale: boolean, percent: number
     0
   );
   return cents / 100;
+}
+
+/** A line of the cart as far as the commission of a direct sale needs it. */
+export interface CommissionLine {
+  price: number;
+  sellerId?: string;
+  /** What is left of the seller's fee cap before this cart; unset without a cap */
+  feeCapLeft?: number;
+  /** The seller's commission when their fee group has its own (#302) */
+  commissionPercent?: number;
+}
+
+/**
+ * The commission of each line of a direct sale, as the backend books the cart: lines of
+ * the same seller share the rest of the fee cap in cart order.
+ */
+export function deskCommissions(lines: CommissionLine[], percent: number): number[] {
+  const paid = new Map<string, number>();
+  return lines.map(({ price, sellerId, feeCapLeft, commissionPercent }) => {
+    const commission = commissionOf(price, commissionPercent ?? percent);
+    if (feeCapLeft === undefined || sellerId === undefined) return commission;
+    const before = paid.get(sellerId) ?? 0;
+    const capped = cappedCommission(commission, before, feeCapLeft);
+    paid.set(sellerId, Math.round((before + capped) * 100) / 100);
+    return capped;
+  });
+}
+
+/**
+ * An amount typed at the desk, or null while it is not one: "20", "20,5", "20.50",
+ * "50 €", "20,-" and "1.000" (a point before three digits groups thousands).
+ */
+export function parseAmount(input: string): number | null {
+  let text = input.replace(/[\s€]/g, '').replace(/,-$/, '');
+  if (text.includes(',')) {
+    text = text.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+    text = text.replace(/\./g, '');
+  }
+  if (text === '' || !/^\d+(\.\d{0,2})?$/.test(text)) return null;
+  return Number(text);
 }

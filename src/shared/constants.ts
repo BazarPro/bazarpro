@@ -82,19 +82,6 @@ export const EVENT_VISIBILITY = ['public', 'logged-in', 'approved'] as const;
 export type EventVisibility = (typeof EVENT_VISIBILITY)[number];
 
 /**
- * Available services that can be offered at events.
- */
-export const EVENT_SERVICES = [
-  'Parkplatz',
-  'Skiservice',
-  'Fahrradcodierung',
-  'Gastronomie',
-  'Imbiss',
-  'Getränke',
-] as const;
-export type EventServices = (typeof EVENT_SERVICES)[number];
-
-/**
  * Lifecycle of an online price offer. `redeemed`: the accepted offer was used at the
  * cash desk and the item sold at its price.
  */
@@ -199,10 +186,10 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
 };
 
 /**
- * Who gets a message from the organizer: everyone, sellers with accepted items, or
- * sellers with unsold items still to pick up.
+ * Who gets a message from the organizer: everyone, sellers with accepted items, sellers
+ * with unsold items still to pick up, or sellers who have not announced an item (#304).
  */
-export const BROADCAST_AUDIENCES = ['all', 'accepted', 'pickup'] as const;
+export const BROADCAST_AUDIENCES = ['all', 'accepted', 'pickup', 'withoutItems'] as const;
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
 
 /** Languages of the app. German is the source language; more can be added here. */

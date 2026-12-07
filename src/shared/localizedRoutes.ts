@@ -2,12 +2,38 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './constants.ts';
 
 /**
+ * A page per kind of bazaar (`EVENT_TYPES` in src/lib/eventTypes.ts), each under the
+ * words people search for, e.g. "Kinderbasar Software". German addresses in every
+ * language: the pages are written for German searches, `/en/kinderbasar` translates them.
+ */
+export const BAZAAR_TYPE_PAGES = {
+  kidsBazaar: '/kinderbasar',
+  clothingBazaar: '/kleiderbasar',
+  skiBazaar: '/skibasar',
+  bikeExchange: '/fahrradboerse',
+} as const;
+
+/** BazarPro next to other bazaar software, for searches like "Basarlino Alternative". */
+export const COMPARISON_PAGE = '/vergleich';
+
+/** The pages above: advertising like /features, so not on a self-hosted instance. */
+export const SEARCH_PAGE_ROUTES: string[] = [...Object.values(BAZAAR_TYPE_PAGES), COMPARISON_PAGE];
+
+/**
  * Pages with one address per language: German without prefix (`/features`), the other
  * languages with one (`/en/features`). Search engines index each language separately
  * and link them through hreflang; the address alone decides the language, so a crawler
  * with an English browser still sees the German page under the German address.
  */
-export const LOCALIZED_ROUTES = ['/', '/features', '/pricing', '/about', '/contact'];
+export const LOCALIZED_ROUTES = [
+  '/',
+  '/features',
+  '/labels',
+  '/pricing',
+  '/about',
+  '/contact',
+  ...SEARCH_PAGE_ROUTES,
+];
 
 /** Languages with a path prefix: all except the default language. */
 export const PREFIXED_LOCALES = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
