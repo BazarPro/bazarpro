@@ -1,3 +1,4 @@
+import { APP_CARD_PARTS } from '../../../components/events/appCardParts';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../../lib/api/functions';
@@ -18,6 +19,7 @@ export const LANDING_CLASS =
 export function LandingPage() {
   const [includePast, setIncludePast] = useState(false);
   const publicEvents = usePublicQuery(api.events.get, { includePast });
+  const categories = usePublicQuery(api.categories.getAllCategories, {});
 
   // The focus moves along, so keyboard and screen reader users land there too
   function showEvents() {
@@ -37,8 +39,10 @@ export function LandingPage() {
         events={
           <LandingEventsSection
             events={publicEvents}
+            categories={categories}
             includePast={includePast}
             onIncludePastChange={setIncludePast}
+            card={APP_CARD_PARTS}
           />
         }
       />

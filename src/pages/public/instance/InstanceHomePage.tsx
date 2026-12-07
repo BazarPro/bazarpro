@@ -1,3 +1,4 @@
+import { APP_CARD_PARTS } from '../../../components/events/appCardParts';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../../../lib/api/functions';
@@ -46,6 +47,7 @@ function InstanceWelcome({ showPast }: { showPast: boolean }) {
   const { name, logoUrl } = useInstanceConfig();
   const [includePast, setIncludePast] = useState(showPast);
   const events = usePublicQuery(api.events.get, { includePast });
+  const categories = usePublicQuery(api.categories.getAllCategories, {});
   const { t } = useTranslation('landing');
   const title = name || t('instance.fallbackName');
 
@@ -91,8 +93,10 @@ function InstanceWelcome({ showPast }: { showPast: boolean }) {
 
       <LandingEventsSection
         events={events}
+        categories={categories}
         includePast={includePast}
         onIncludePastChange={setIncludePast}
+        card={APP_CARD_PARTS}
         createEventHref={isAuthenticated ? '/my-events' : '/login'}
       />
 

@@ -20,5 +20,6 @@ export function siteEnv(locale: Locale, appUrl: string = APP_URL): MarketingEnv 
     page: (path) => localizedPath(path, locale),
     app: (path) => `${appUrl}${path}`,
     Link: PlainLink,
+    navigate: (to) => window.location.assign(to),
   };
 }

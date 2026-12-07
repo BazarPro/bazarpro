@@ -2,6 +2,9 @@ import type { FunctionReference, FunctionReturnType, Id, OptionalRestArgs } from
 import { getFunctionName } from './functions';
 import type { PersistedQueries } from './persistedQueries';
 import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
+import { ApiError, readError } from './apiError';
+
+export { ApiError, type ApiErrorData, type ErrorParams } from './apiError';
 
 /**
  * Talks to the Rust backend (backend/): queries and mutations over HTTP, live updates
@@ -15,35 +18,8 @@ import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
  * every sale changes the item list, and all open pages would otherwise load it at once.
  */
 
-export type ErrorParams = Record<string, string | number>;
-
-export type ApiErrorData = {
-  code: string;
-  params?: ErrorParams;
-  /** German text, for logs and codes the app does not know */
-  message: string;
-  /** The error of one item when a whole cart fails */
-  cause?: { code: string; params?: ErrorParams };
-};
-
 /** A query of a batch that failed for now and may pass when asked again (ApiClient.batchQuery) */
 export const RETRY = Symbol('retry');
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly data: ApiErrorData;
-
-  constructor(status: number, data: ApiErrorData) {
-    super(data.message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.data = data;
-  }
-
-  get code() {
-    return this.data.code;
-  }
-}
 
 type Listener = () => void;
 
@@ -127,21 +103,6 @@ export type OptimisticStore = {
 
 function keyOf(name: string, args: Record<string, unknown>) {
   return `${name}:${JSON.stringify(args)}`;
-}
-
-async function readError(response: Response): Promise<ApiError> {
-  let body: Partial<ApiErrorData> | null = null;
-  try {
-    body = (await response.json()) as Partial<ApiErrorData>;
-  } catch {
-    // not JSON, e.g. a proxy error page
-  }
-  return new ApiError(response.status, {
-    code: typeof body?.code === 'string' ? body.code : 'internal',
-    message: typeof body?.message === 'string' ? body.message : `HTTP ${response.status}`,
-    ...(body?.params ? { params: body.params } : {}),
-    ...(body?.cause ? { cause: body.cause } : {}),
-  });
 }
 
 export class ApiClient {

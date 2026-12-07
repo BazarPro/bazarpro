@@ -212,7 +212,9 @@
     "create": "Basar anlegen",
     "where": "PLZ oder Ort",
     "wherePlaceholder": "PLZ oder Ort, z. B. 89073",
-    "nearby": "In der Nähe"
+    "nearby": "In der Nähe",
+    "unavailable": "Die Basare lassen sich gerade nicht laden.",
+    "toSearch": "Zur Basarsuche"
   },
   "demo": {
     "checkout": "Kasse",

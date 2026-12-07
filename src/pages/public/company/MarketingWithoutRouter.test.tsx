@@ -45,6 +45,7 @@ const siteEnv = (locale: 'de' | 'en'): MarketingEnv => ({
   page: (path) => localizedPath(path, locale),
   app: (path) => `${APP_URL}${path}`,
   Link: PlainLink,
+  navigate: () => {},
 });
 
 const PAGES: [string, () => ReactElement][] = [

@@ -212,7 +212,9 @@
     "create": "Create bazaar",
     "where": "Postcode or town",
     "wherePlaceholder": "Postcode or town, e.g. 89073",
-    "nearby": "Nearby"
+    "nearby": "Nearby",
+    "unavailable": "The bazaars can't be loaded right now.",
+    "toSearch": "Go to the bazaar search"
   },
   "demo": {
     "checkout": "Checkout",

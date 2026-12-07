@@ -25,6 +25,8 @@ export interface MarketingEnv {
   app: (path: string) => string;
   /** Renders a link to an address from `page` or `app` */
   Link: ComponentType<MarketingLinkProps>;
+  /** Goes to an address from `page` or `app`, e.g. after a search form */
+  navigate: (to: string) => void;
 }
 
 export interface MarketingLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
@@ -36,6 +38,8 @@ const PlainLink = ({ to, ...props }: MarketingLinkProps) =>
 
 const identity = (path: string) => path;
 
+const assign = (to: string) => window.location.assign(to);
+
 /** Without provider: plain links, nobody signed in, everything switched on. */
 const DEFAULT_ENV: MarketingEnv = {
   isAuthenticated: false,
@@ -44,6 +48,7 @@ const DEFAULT_ENV: MarketingEnv = {
   page: identity,
   app: identity,
   Link: PlainLink,
+  navigate: assign,
 };
 
 const MarketingContext = createContext<MarketingEnv>(DEFAULT_ENV);

@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useTranslation } from 'react-i18next';
 import { currentLocale } from '../../i18n';
@@ -21,6 +21,7 @@ export function AppMarketingProvider({ children }: { children: ReactNode }) {
   // Re-renders when the language changes, so the links follow it
   useTranslation();
   const locale = currentLocale();
+  const navigate = useNavigate();
   const value = useMemo(
     () => ({
       isAuthenticated,
@@ -29,8 +30,9 @@ export function AppMarketingProvider({ children }: { children: ReactNode }) {
       page: (path: string) => localizedPath(path, locale),
       app: identity,
       Link: RouterLink,
+      navigate: (to: string) => navigate(to),
     }),
-    [isAuthenticated, isRegistrationEnabled, isDemoMode, locale]
+    [isAuthenticated, isRegistrationEnabled, isDemoMode, locale, navigate]
   );
   return <MarketingProvider value={value}>{children}</MarketingProvider>;
 }
