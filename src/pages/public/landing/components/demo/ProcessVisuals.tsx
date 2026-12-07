@@ -47,7 +47,7 @@ function StatusChip({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold [&>svg]:shrink-0',
         tones[tone],
         className
       )}
@@ -199,7 +199,7 @@ export function SellScene() {
               <p className="text-[0.65rem] font-bold leading-tight">{item.title}</p>
               <p className="text-base font-extrabold tabular-nums">{item.price}</p>
               <p className="flex items-center gap-1 text-[0.6rem] text-muted-foreground">
-                <MapPin className="h-3 w-3" /> {t('landing:scenes.location')}
+                <MapPin className="h-3 w-3 shrink-0" /> {t('landing:scenes.location')}
               </p>
             </div>
           </div>
