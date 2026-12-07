@@ -99,11 +99,47 @@ ports: `5173` (Vite) and `3000` (backend).
 | Unit and integration       | `npm run test`                                               |
 | Backend                    | `cd backend && cargo test` (needs `DATABASE_URL`, see above) |
 | End-to-end                 | `npm run test:e2e`, interactive: `npx playwright test --ui`  |
+| Visual regression          | `npm run test:visual` (see below)                            |
 | Coverage                   | `npm run test:coverage`                                      |
 | Everything but the backend | `npm run test:all`                                           |
 
 The E2E tests wipe and reseed their own database (`E2E_DATABASE_URL`, default
 `bazarpro_e2e` on the Postgres of `backend/docker-compose.dev.yml`).
+
+## Visual regression tests
+
+`npm run test:visual` (`playwright.visual.config.ts`, `src/tests/visual/`) opens every page
+of the app in its states – visitors, sellers, organizers, helpers and admins, bazaars running,
+upcoming, ended, waiting for approval and rejected, with their tabs, dialogs, menus and form
+errors – on a laptop and a phone, in the light and the dark theme, and compares each with its
+screenshot in `src/tests/visual/__screenshots__/<laptop|phone>-<light|dark>/`. The diffs are
+in the HTML report (`npx playwright show-report`).
+
+Screenshots only match when the page is the same on every run, so the tests bring their own
+world:
+
+- a throwaway Postgres on port 55499 (`scripts/visual/postgres.sh`) with its clock frozen at
+  `VISUAL_NOW` (`src/tests/visual/clock.ts`), the backend on a clock that starts there and the
+  browser at the same moment, so "running" and "upcoming" never change (libfaketime,
+  `scripts/visual/faketime.sh`);
+- the demo data from a dump (`src/tests/visual/fixture`, loaded by `scripts/visual/serve.sh`),
+  not a new seed: every seed has new random ids, and every list that orders by them would come
+  out differently. Migrations newer than the dump run when the backend starts.
+
+Needs the Postgres server and libfaketime: `sudo apt install postgresql faketime`.
+
+| What                                                     | Command                      |
+| -------------------------------------------------------- | ---------------------------- |
+| Compare                                                  | `npm run test:visual`        |
+| New screenshots after a wanted change                    | `npm run test:visual:update` |
+| New demo data (after changing the seed), new screenshots | `npm run test:visual:reseed` |
+
+Fonts render slightly differently on other systems, so the screenshots in the repository
+come from CI (`ubuntu-24.04`): the job `visual-test` compares every pull request; the label
+**`visual:update`** on a pull request takes new screenshots there and commits them to its
+branch. Look at them in the diff of the pull request before merging. A new page or state gets
+its test in `src/tests/visual/*.visual.ts`; `snap(page, name)` compares the whole page,
+`openAndSnap(page, button, name)` a dialog or menu.
 
 ## Screenshots of the README
 
