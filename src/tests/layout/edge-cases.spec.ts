@@ -49,7 +49,10 @@ async function findProblems(page: Page): Promise<Problem[]> {
       }
       return false;
     };
-    /** Seen on the screen; icons count although screen readers skip them */
+    /**
+     * Seen on the screen; icons count although screen readers skip them, and also with
+     * no width left (squeezed to nothing by text next to them, which is what we look for)
+     */
     const visible = (el: Element, { icon = false } = {}) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
@@ -57,7 +60,7 @@ async function findProblems(page: Page): Promise<Problem[]> {
         style.visibility !== 'hidden' &&
         style.display !== 'none' &&
         Number(style.opacity) > 0 &&
-        rect.width > 0 &&
+        (icon || rect.width > 0) &&
         rect.height > 0 &&
         !el.closest(icon ? '.sr-only' : '[aria-hidden="true"], .sr-only')
       );
@@ -191,7 +194,9 @@ async function check(page: Page, testInfo: TestInfo, name: string) {
   const found: string[] = [];
   for (const pass of PASSES) {
     await page.evaluate((value) => localStorage.setItem('bazarpro-theme', value), pass.theme);
-    await page.emulateMedia({ colorScheme: pass.theme });
+    // Without motion: icons in the animated demos are measured at rest, not mid-scale or
+    // mid-swing (the landing renders its complete static scene then)
+    await page.emulateMedia({ colorScheme: pass.theme, reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForLoadState('networkidle');
     if (pass.textScale !== 1) {
