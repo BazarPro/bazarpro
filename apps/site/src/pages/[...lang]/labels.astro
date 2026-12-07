@@ -1,0 +1,17 @@
+---
+import type { Locale } from '@app/shared/constants';
+import { Labels } from '../../components/pages';
+import SortingGame from '../../islands/SortingGame';
+import Base from '../../layouts/Base.astro';
+import { localeStaticPaths } from '../../lib/head';
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+---
+
+<Base locale={locale} path="/labels">
+  <Labels locale={locale}>
+    <SortingGame slot="game" client:visible locale={locale} />
+  </Labels>
+</Base>

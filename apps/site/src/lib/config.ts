@@ -13,3 +13,24 @@ export const APP_URL = withoutTrailingSlash(
 
 /** The address of this site, from `site` in astro.config.mjs */
 export const SITE_URL = withoutTrailingSlash(import.meta.env.SITE ?? 'https://bazarpro.de');
+
+function hostOf(value: string | undefined): string {
+  if (!value) return '';
+  try {
+    return /^https?:\/\//.test(value) ? new URL(value).hostname : value.replace(/\/+$/, '');
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Plausible as in the app (src/lib/plausible.ts): the same site for both hosts, so the way
+ * from the site into the app stays one funnel. Off unless both values are set at build time;
+ * the switch in the app's admin settings needs the API, which the static pages do without.
+ */
+const plausibleDomain = hostOf(import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN);
+const plausibleApiHost = withoutTrailingSlash(import.meta.env.PUBLIC_PLAUSIBLE_API_HOST ?? '');
+export const PLAUSIBLE =
+  plausibleDomain && plausibleApiHost
+    ? { domain: plausibleDomain, apiHost: plausibleApiHost }
+    : null;

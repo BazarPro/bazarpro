@@ -20,16 +20,30 @@ with [Astro](https://astro.build) from the app's own components, translations an
 second package of the npm workspace, so `npm install` at the root installs it too.
 
 ```bash
-npm run dev -w apps/site      # http://127.0.0.1:4321/features
-npm run build -w apps/site    # static pages in apps/site/dist
+npm run dev -w apps/site      # http://127.0.0.1:4321
+npm run build -w apps/site    # static pages in apps/site/dist, with sitemap.xml and robots.txt
 npm run check -w apps/site    # type check of the .astro files and the app files they use
 ```
 
-Links into the app point to `PUBLIC_APP_URL` (default `https://app.bazarpro.de`), canonical and
-hreflang to `SITE_URL` (default `https://bazarpro.de`). The pages get their links, the session and
-the feature flags from `MarketingEnv` (`src/components/marketing/`): the app fills it from the
-router, the site with plain links. Start buttons lead to `/start/organizer` and `/start/seller`
-of the app, which decides on arrival.
+| Variable                    | At build time                                                                |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `SITE_URL`                  | Address of the site for canonical, hreflang, sitemap (`https://bazarpro.de`) |
+| `PUBLIC_APP_URL`            | Links into the app: sign-in, start, legal texts (`https://app.bazarpro.de`)  |
+| `PUBLIC_PLAUSIBLE_DOMAIN`   | Plausible site, as `PLAUSIBLE_DOMAIN` of the app; off without                |
+| `PUBLIC_PLAUSIBLE_API_HOST` | Plausible server, as `PLAUSIBLE_API_HOST` of the app                         |
+
+- **Same pages as the app:** each marketing page of the app exports its content (`PricingContent`
+  next to `PricingPage`); the app puts head and footer around it (`MarketingPageFrame`), the site
+  its own (`layouts/Base.astro`). Title, description and schema.org data come from
+  `src/pages/public/marketingHeads.ts` for both.
+- **Links:** the pages get links, session and feature flags from `MarketingEnv`
+  (`src/components/marketing/`): the app fills it from the router, the site with plain links.
+  Start buttons lead to `/start/organizer` and `/start/seller` of the app, which decides on
+  arrival.
+- **Islands:** pages are plain HTML. Interactive parts (process carousel, feature tabs, sorting
+  game) are React islands in `apps/site/src/islands/`; the app pages take them as props (`features`,
+  `game`), the `.astro` page passes them as named slots. An island loads only the translation files
+  it names (`NAMESPACES`); `islands.test.tsx` checks that they suffice.
 
 ### Demo data
 

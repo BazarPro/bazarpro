@@ -10,22 +10,33 @@ import '@fontsource/bricolage-grotesque/600.css';
 import '@fontsource/bricolage-grotesque/700.css';
 import '@fontsource/bricolage-grotesque/800.css';
 import '../styles/site.css';
+import { marketingHead, type MarketingPage } from '@app/pages/public/marketingHeads';
 import type { Locale } from '@app/shared/constants';
+import Plausible from '../components/Plausible.astro';
 import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
-import { SITE_URL } from '../lib/config';
+import { PLAUSIBLE, SITE_URL } from '../lib/config';
 import { pageHead } from '../lib/head';
+import { siteI18n } from '../lib/i18n';
 
 interface Props {
   locale: Locale;
   /** The page's address without language prefix, e.g. `/features` */
-  path: string;
-  title: string;
-  description: string;
-  jsonLd?: unknown;
+  path: MarketingPage;
+  /** The wrapper of the page's content, as the app has it (the start page has its own) */
+  class?: string;
 }
 
-const { locale, path, title, description, jsonLd } = Astro.props;
+const {
+  locale,
+  path,
+  class: wrapperClass = 'flex min-h-screen flex-col overflow-x-clip bg-background',
+} = Astro.props;
+// Title, description and schema.org data as the app names them (src/pages/public/marketingHeads.ts)
+const { title, description, jsonLd } = marketingHead(path, {
+  i18n: siteI18n(locale),
+  siteUrl: SITE_URL,
+});
 const head = pageHead(path, locale, SITE_URL);
 const versions = head.alternates
   .filter((alternate) => alternate.hreflang !== 'x-default' && alternate.hreflang !== locale)
@@ -74,10 +85,11 @@ const image = `${SITE_URL}/og-image.png`;
   </head>
   <body>
     <SiteHeader locale={locale} versions={versions} wide={path !== '/'} />
-    <div class="flex min-h-screen flex-col overflow-x-clip bg-background">
+    <div class={wrapperClass}>
       <slot />
       <SiteFooter locale={locale} versions={versions} />
     </div>
+    {PLAUSIBLE && <Plausible />}
     <script>
       // The light/dark button of the header: switches and remembers (key as in the app)
       for (const button of document.querySelectorAll('[data-theme-toggle]')) {
