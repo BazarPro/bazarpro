@@ -1,29 +1,20 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { EVENT_TYPES, type EventTypeId } from '../../../lib/eventTypes';
 import { DEMO_URL, docsUrl } from '../../../lib/links';
-import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 
 const STEPS = ['prepare', 'labels', 'sale', 'payout'] as const;
-
-/** Questions per kind of bazaar: texts at company.bazaarPages.<kind>.faq.<id> */
-const FAQ: Record<EventTypeId, string[]> = {
-  kidsBazaar: ['cost', 'numbers', 'hardware', 'offline'],
-  clothingBazaar: ['cost', 'fleaMarket', 'photos', 'unsold'],
-  skiBazaar: ['cost', 'negotiate', 'questions', 'hardware'],
-  bikeExchange: ['cost', 'police', 'clubs', 'hardware'],
-};
 
 /** Guides in the documentation, where there is one for the kind */
 const GUIDES: Partial<Record<EventTypeId, string>> = {
@@ -36,30 +27,26 @@ const GUIDES: Partial<Record<EventTypeId, string>> = {
  * `/fahrradboerse`): how it runs with BazarPro, questions, and a start with its template.
  */
 export function BazaarTypePage({ type }: { type: EventTypeId }) {
+  return (
+    <MarketingPageFrame page={BAZAAR_TYPE_PAGES[type]}>
+      <BazaarTypeContent type={type} />
+    </MarketingPageFrame>
+  );
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function BazaarTypeContent({ type }: { type: EventTypeId }) {
   const { t, i18n } = useTranslation(['company', 'organizer', 'landing']);
   const { isDemoMode, page, app } = useMarketing();
   const kind = EVENT_TYPES.find((entry) => entry.id === type)!;
   const key = `bazaarPages.${type}`;
   const guide = GUIDES[type];
 
-  const faq = useMemo(
-    () =>
-      FAQ[type].map((id) => ({
-        question: t(`${key}.faq.${id}.question` as never),
-        answer: t(`${key}.faq.${id}.answer` as never),
-      })),
-    [t, key, type]
-  );
-  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq(BAZAAR_TYPE_PAGES[type], i18n), [type, i18n, t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t(`${key}.seoTitle` as never)}
-        description={t(`${key}.seoDescription` as never)}
-        canonical={BAZAAR_TYPE_PAGES[type]}
-        jsonLd={jsonLd}
-      />
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t(`${key}.eyebrow` as never)}
@@ -190,8 +177,7 @@ export function BazaarTypePage({ type }: { type: EventTypeId }) {
       </main>
 
       <LandingCTA />
-      <Footer />
-    </div>
+    </>
   );
 }
 

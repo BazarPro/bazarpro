@@ -1,10 +1,11 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { SortMarkBadge } from '../../../components/sellers/SortMarkBadge';
 import { Button } from '../../../components/ui/button';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { scrollToSection } from '../../../components/marketing/scrollToSection';
 import { DEMO_URL } from '../../../lib/links';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
@@ -20,22 +21,23 @@ const PARTS = ['pile', 'letter', 'basket'] as const;
 
 /** How universal labels work, with a heap of labels to sort back as a small game. */
 export function LabelsPage() {
+  return (
+    <MarketingPageFrame page="/labels">
+      <LabelsContent />
+    </MarketingPageFrame>
+  );
+}
+
+/**
+ * The page without head and footer, which the marketing site (apps/site) brings itself, and
+ * there with the game as an island of its own.
+ */
+export function LabelsContent({ game = <SortingGame /> }: { game?: ReactNode }) {
   const { t } = useTranslation(['company', 'landing']);
   const { isDemoMode } = useMarketing();
 
-  const toGame = () => {
-    const game = document.getElementById('sortieren');
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    game?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-  };
-
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('labelsPage.seoTitle')}
-        description={t('labelsPage.seoDescription')}
-        canonical="/labels"
-      />
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t('labelsPage.eyebrow')}
@@ -48,8 +50,10 @@ export function LabelsPage() {
           }
           actions={
             <>
-              <Button size="lg" className="h-12 px-6 text-base font-semibold" onClick={toGame}>
-                <ArrowDown /> {t('labelsPage.play')}
+              <Button asChild size="lg" className="h-12 px-6 text-base font-semibold">
+                <a href="#sortieren" onClick={scrollToSection}>
+                  <ArrowDown /> {t('labelsPage.play')}
+                </a>
               </Button>
               {!isDemoMode && (
                 <Button
@@ -120,14 +124,13 @@ export function LabelsPage() {
             >
               {t('labelsPage.game.text')}
             </SectionHeading>
-            <SortingGame />
+            {game}
           </div>
         </section>
       </main>
 
       <LandingCTA />
-      <Footer />
-    </div>
+    </>
   );
 }
 

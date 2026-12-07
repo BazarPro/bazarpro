@@ -17,12 +17,10 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo } from 'react';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
+import type { ReactNode } from 'react';
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { Button } from '../../../components/ui/button';
 import { docsUrl } from '../../../lib/links';
-import { softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { LandingFeatures } from '../landing/components/LandingFeatures';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
@@ -115,57 +113,19 @@ const BAZAAR_TYPES: {
 ];
 
 /** For the structured data of the page (schema.org featureList) */
-export const FEATURE_LIST = [
-  'wizard',
-  'registration',
-  'listing',
-  'labels',
-  'scan',
-  'cart',
-  'offline',
-  'discounts',
-  'offers',
-  'questions',
-  'categoryFields',
-  'requiredFields',
-  'walkIn',
-  'notes',
-  'emails',
-  'reminders',
-  'broadcasts',
-  'map',
-  'settlement',
-  'intakeFee',
-  'pickupPass',
-  'proof',
-  'languages',
-] as const;
-
 export function FeaturesPage() {
-  const { t } = useTranslation(['company', 'landing']);
-  const jsonLd = useMemo(
-    () => softwareApplication(FEATURE_LIST.map((id) => t(`featuresPage.list.${id}`))),
-    [t]
-  );
-
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('featuresPage.seoTitle')}
-        description={t('featuresPage.seoDescription')}
-        canonical="/features"
-        jsonLd={jsonLd}
-      />
-
+    <MarketingPageFrame page="/features">
       <FeaturesContent />
-
-      <Footer />
-    </div>
+    </MarketingPageFrame>
   );
 }
 
-/** The page without head and footer, which the marketing site (apps/site) brings itself. */
-export function FeaturesContent() {
+/**
+ * The page without head and footer, which the marketing site (apps/site) brings itself, and
+ * there with the feature tabs as an island of its own.
+ */
+export function FeaturesContent({ features = <LandingFeatures /> }: { features?: ReactNode }) {
   const { isAuthenticated, page, app } = useMarketing();
   const { t, i18n } = useTranslation(['company', 'landing']);
 
@@ -261,7 +221,7 @@ export function FeaturesContent() {
         </div>
       </section>
 
-      <LandingFeatures />
+      {features}
 
       <OpenSourceSection />
 

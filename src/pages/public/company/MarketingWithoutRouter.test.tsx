@@ -86,6 +86,11 @@ describe.each(['de', 'en'] as const)('marketing pages without router in %s', (lo
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
       if (/^(https?:|mailto:)/.test(href)) continue;
+      // A section of the same page (the game on /labels, the example on /vergleich)
+      if (href.startsWith('#')) {
+        expect(container.querySelector(href), href).not.toBeNull();
+        continue;
+      }
       // Anything else is a marketing page, in the language of the page
       expect(isLocalizedRoute(localizedPath(href, 'de')), href).toBe(true);
       expect(localizedPath(href, locale), href).toBe(href);
