@@ -353,7 +353,8 @@ export function SalePreview({ type }: { type?: EventType }) {
           {questions && (
             <div className="space-y-1 rounded-lg border bg-card p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <p className="flex items-center gap-1 text-[0.6rem] font-semibold">
-                <MessageCircle className="h-2.5 w-2.5" /> {t('wizard.preview.questionsTitle')}
+                <MessageCircle className="h-2.5 w-2.5 shrink-0" />{' '}
+                {t('wizard.preview.questionsTitle')}
               </p>
               <p className="text-[0.55rem]">{t('wizard.preview.question')}</p>
               <p className="rounded bg-muted px-1 py-0.5 text-[0.55rem] text-muted-foreground">

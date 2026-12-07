@@ -34,8 +34,8 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
 
   return (
     <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
-      <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold">
-        <Archive className="h-5 w-5 text-muted-foreground" /> {t('export.cardTitle')}
+      <h2 className="mb-1 flex items-start gap-2 text-lg font-semibold">
+        <Archive className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" /> {t('export.cardTitle')}
         <InfoTip>{t('export.cardText')}</InfoTip>
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">{t('export.cardShort')}</p>

@@ -1,24 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Id } from '../../../../lib/api/types';
-import { LandingEventsSection, type LandingEvent } from './LandingEventsSection';
+import type { Doc, Id } from '../../../../lib/api/types';
+import { LandingEventsSection } from './LandingEventsSection';
 
 vi.mock('../../../../components/ui/image-with-fallback', () => ({
   ImageWithFallback: ({ alt }: { alt: string }) => <img alt={alt} />,
 }));
+vi.mock('../../../../hooks/usePublicQuery', () => ({ usePublicQuery: () => [] }));
 
 const DAY = 24 * 60 * 60 * 1000;
-const event = (id: string, title: string, offsetDays: number): LandingEvent => ({
-  _id: id as Id<'events'>,
-  title,
-  description: '**Gebrauchte** Kindersachen',
-  startDate: Date.now() + offsetDays * DAY,
-  endDate: Date.now() + offsetDays * DAY + 5 * 60 * 60 * 1000,
-  location: 'Gemeindehaus',
-});
+const event = (id: string, title: string, offsetDays: number) =>
+  ({
+    _id: id as Id<'events'>,
+    title,
+    description: '**Gebrauchte** Kindersachen',
+    startDate: Date.now() + offsetDays * DAY,
+    endDate: Date.now() + offsetDays * DAY + 5 * 60 * 60 * 1000,
+    location: 'Gemeindehaus',
+    commission: 10,
+  }) as Doc<'events'>;
 
-function renderSection(events: LandingEvent[], includePast = false) {
+function renderSection(events: Doc<'events'>[], includePast = false) {
   const handlers = {
     onIncludePastChange: vi.fn(),
     onCreateEventClick: vi.fn(),
@@ -51,10 +54,10 @@ describe('LandingEventsSection', () => {
     );
   });
 
-  it('marks past events and shows the description without Markdown', () => {
+  it('marks past events, with the same card as the bazaar search', () => {
     renderSection([event('e1', 'Frühjahrsbasar', -30), event('e2', 'Herbstbasar', 3)], true);
-    expect(screen.getAllByText('BEENDET')).toHaveLength(1);
-    expect(screen.getAllByText('Gebrauchte Kindersachen')).toHaveLength(2);
+    expect(screen.getAllByText('Vorbei')).toHaveLength(1);
+    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it('without events: hint and button to create one, depending on the past filter', () => {

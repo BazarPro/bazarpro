@@ -8,7 +8,8 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
  * running out of its button or badge or cut off by its card, and pictures stretched out
  * of shape; also with the large text a phone may be set to. Each page is attached as a
  * screenshot in the light and the dark theme and with large text (test-results, or the
- * HTML report with `--reporter=html`).
+ * HTML report with `--reporter=html`). The pages for visitors are checked on a laptop
+ * screen as well, where cards in a row are narrower than on a phone.
  */
 
 const ORGANIZER = 'grenzfall.veranstalterin@example.org';
@@ -48,7 +49,8 @@ async function findProblems(page: Page): Promise<Problem[]> {
       }
       return false;
     };
-    const visible = (el: Element) => {
+    /** Seen on the screen; icons count although screen readers skip them */
+    const visible = (el: Element, { icon = false } = {}) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       return (
@@ -57,7 +59,7 @@ async function findProblems(page: Page): Promise<Problem[]> {
         Number(style.opacity) > 0 &&
         rect.width > 0 &&
         rect.height > 0 &&
-        !el.closest('[aria-hidden="true"], .sr-only')
+        !el.closest(icon ? '.sr-only' : '[aria-hidden="true"], .sr-only')
       );
     };
 
@@ -145,6 +147,24 @@ async function findProblems(page: Page): Promise<Problem[]> {
           kind: 'picture stretched',
           element: `<img> ${img.alt}`,
           detail: `${img.naturalWidth}×${img.naturalHeight} shown as ${Math.round(rect.width)}×${Math.round(rect.height)}`,
+        });
+      }
+    }
+    // Icons squeezed by long text next to them, down to a dot (a flex item without shrink-0)
+    for (const svg of document.body.querySelectorAll('svg[viewBox]')) {
+      if (!visible(svg, { icon: true })) continue;
+      const view = (svg as SVGSVGElement).viewBox.baseVal;
+      if (!view?.width || !view.height) continue;
+      const rect = svg.getBoundingClientRect();
+      // Illustrations keep their shape in a box of another (preserveAspectRatio)
+      if (rect.height > 48) continue;
+      const shown = rect.width / rect.height;
+      const own = view.width / view.height;
+      if (Math.abs(shown / own - 1) > 0.2) {
+        problems.push({
+          kind: 'icon squeezed',
+          element: describe(svg.parentElement ?? svg),
+          detail: `${Math.round(rect.width)}×${Math.round(rect.height)}px, drawn ${view.width}×${view.height}`,
         });
       }
     }
@@ -307,4 +327,22 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
       await check(page, testInfo, `organizer-${name}${tab.replace('/', '-') || '-overview'}`);
     }
   }
+});
+
+test.describe('on a laptop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test('visitor: landing, search and a bazaar page', async ({ page }, testInfo) => {
+    test.setTimeout(300_000);
+    await page.goto('/');
+    await check(page, testInfo, 'laptop-landing');
+
+    await page.goto('/bazaars?q=24582');
+    await expect(page.getByRole('link', { name: LONG_TITLE }).first()).toBeVisible();
+    await check(page, testInfo, 'laptop-search');
+
+    await page.goto(await publicBazaar(page, LONG_TITLE));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await check(page, testInfo, 'laptop-bazaar');
+  });
 });

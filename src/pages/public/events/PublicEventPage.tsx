@@ -303,13 +303,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             </div>
           ) : isPast ? null : exclusion || closedText ? (
             // Who cannot join learns why, instead of a button that only fails
-            <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
+            <span className="inline-flex items-start gap-1.5 self-start rounded-2xl bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
               {exclusion ? (
-                <Ban className="h-4 w-4" />
+                <Ban className="mt-0.5 h-4 w-4 shrink-0" />
               ) : registration.invitationHelps ? (
-                <Clock className="h-4 w-4" />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <Users className="h-4 w-4" />
+                <Users className="mt-0.5 h-4 w-4 shrink-0" />
               )}
               {exclusion ? t('page.excluded') : closedText}
             </span>
