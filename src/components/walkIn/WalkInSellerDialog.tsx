@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TEXT_LIMITS } from '../../shared/textLimits';
 import { useMutation } from '../../lib/api/react';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
@@ -70,7 +71,7 @@ export function WalkInSellerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[450px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('walkIn.title')}</DialogTitle>
           <DialogDescription>{t('walkIn.text')}</DialogDescription>
@@ -81,6 +82,7 @@ export function WalkInSellerDialog({
               <Label htmlFor="walkin-first">{t('walkIn.firstName')}</Label>
               <Input
                 id="walkin-first"
+                maxLength={TEXT_LIMITS.personName}
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
               />
@@ -89,6 +91,7 @@ export function WalkInSellerDialog({
               <Label htmlFor="walkin-last">{t('walkIn.lastName')}</Label>
               <Input
                 id="walkin-last"
+                maxLength={TEXT_LIMITS.personName}
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
               />

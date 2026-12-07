@@ -8,7 +8,7 @@
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, EventServices, HelperPermission } from '../../shared/constants';
+import type { EventProductStatus, HelperPermission } from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -36,6 +36,9 @@ export type TableName =
 export type Id<T extends TableName> = string & { __tableName: T };
 
 export type Doc<T extends keyof Docs> = Docs[T];
+
+/** A service a bazaar may offer (#256); events store `name`. */
+export type EventService = { name: string; nameEn?: string };
 
 /** Names of a category in other languages; `label` counts where one is missing. */
 export type CategoryTranslations = { en?: string | undefined };
@@ -124,6 +127,7 @@ export interface Docs {
           feeGroups?: FeeGroup[] | undefined;
           privateSellersOnly?: boolean | undefined;
           fixedSellerData?: boolean | undefined;
+          cardPayments?: boolean | undefined;
           directSale?: boolean | undefined;
           registrationOpen?: boolean | undefined;
           registrationStartsAt?: number | undefined;
@@ -154,7 +158,7 @@ export interface Docs {
     startDate: number;
     endDate: number;
     contactInfo: string;
-    services: EventServices[];
+    services: string[];
     visibility: 'public' | 'logged-in' | 'approved';
     commission: number;
     organizerId: Id<'users'>;
@@ -166,6 +170,8 @@ export interface Docs {
     attributes?: Record<string, string> | undefined;
     acceptsOffers?: boolean | undefined;
     minimumPrice?: number | undefined;
+    /** When its label was last printed; none: "label missing" */
+    labelPrintedAt?: number | undefined;
     updatedAt: number;
     title: string;
     vendorId: Id<'users'>;
@@ -382,6 +388,62 @@ export type DiscountRules = {
 
 export type EmptyObject = { [x: string]: never };
 
+/** How a buyer paid at the cash desk; a card payment runs over the organizer's own terminal */
+export type PaymentMethod = 'cash' | 'card';
+
+/** The SumUp account a desk charges (backend/src/modules/sumup.rs) */
+export type SumUpConnection = {
+  /** The server connects SumUp with OAuth; without it each device logs in itself */
+  oauth: boolean;
+  connected: boolean;
+  merchantCode?: string;
+  /** The signed-in user's own account, which they may connect and disconnect */
+  mine: boolean;
+  connectedAt?: number;
+};
+
+/** A SumUp Solo of the organizer's account (backend/src/modules/sumup_solo.rs) */
+export type SumUpReader = {
+  id: string;
+  name: string;
+  /** `solo`, or `virtual-solo` in SumUp's sandbox */
+  model?: string;
+  /** `processing` until the Solo has confirmed its pairing code */
+  status: 'paired' | 'processing';
+  /** Missing when SumUp did not say */
+  online?: boolean;
+};
+
+/** Where a payment on the Solo stands */
+export type SumUpReaderPayment = {
+  status: 'pending' | 'successful' | 'failed' | 'cancelled';
+  /** SumUp's code of the payment, once SumUp has its transaction */
+  transactionCode?: string;
+  cardType?: string;
+  lastFour?: string;
+};
+
+/** `/api/sumup/<path>`: arguments and answer of each call for the Solo */
+export type SumUpSoloCalls = {
+  readers: [{ eventId: Id<'events'> }, { readers: SumUpReader[]; mayPair: boolean }];
+  'readers/pair': [{ eventId: Id<'events'>; pairingCode: string; name?: string }, SumUpReader];
+  'readers/remove': [{ eventId: Id<'events'>; readerId: string }, { success: boolean }];
+  checkout: [
+    { eventId: Id<'events'>; readerId: string; amountCents: number; deskSaleId: string },
+    { checkoutId?: string; clientTransactionId: string },
+  ];
+  'checkout/status': [
+    {
+      eventId: Id<'events'>;
+      readerId: string;
+      checkoutId?: string;
+      clientTransactionId: string;
+    },
+    SumUpReaderPayment,
+  ];
+  'checkout/cancel': [{ eventId: Id<'events'>; readerId: string }, { success: boolean }];
+};
+
 export type EventFeatures = {
   discounts: boolean;
   discountStartsAt?: number | undefined;
@@ -403,6 +465,7 @@ export type EventFeatures = {
   feeGroups?: FeeGroup[] | undefined;
   privateSellersOnly: boolean;
   fixedSellerData: boolean;
+  cardPayments: boolean;
   directSale: boolean;
   registrationOpen?: boolean | undefined;
   registrationStartsAt?: number | undefined;
@@ -418,6 +481,7 @@ export type ProductWithEvents = {
   attributes?: Record<string, string> | undefined;
   acceptsOffers?: boolean | undefined;
   minimumPrice?: number | undefined;
+  labelPrintedAt?: number | undefined;
   updatedAt: number;
   title: string;
   vendorId: Id<'users'>;
@@ -1260,6 +1324,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1284,7 +1349,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1337,6 +1402,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1361,7 +1427,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1416,6 +1482,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1440,7 +1507,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1495,6 +1562,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1519,7 +1587,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1584,6 +1652,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1608,7 +1677,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1666,6 +1735,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1690,7 +1760,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1743,6 +1813,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1767,7 +1838,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -1807,6 +1878,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1869,6 +1941,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1956,6 +2029,7 @@ export interface Api {
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
               fixedSellerData?: boolean | undefined;
+              cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1980,7 +2054,7 @@ export interface Api {
         startDate: number;
         endDate: number;
         contactInfo: string;
-        services: EventServices[];
+        services: string[];
         visibility: 'public' | 'logged-in' | 'approved';
         commission: number;
         organizerId: Id<'users'>;
@@ -2009,6 +2083,9 @@ export interface Api {
         totalFeesToCollect: number;
         sellersToCollect: { name: string; sellerNumber: number | undefined; amount: number }[];
         cashInHandSoll: number;
+        /** Paid by card: on the organizer's account, not in the cash box */
+        totalCardRevenue: number;
+        cardSalesCount: number;
         salesCount: number;
         vendorsPaidCount: number;
         vendorsTotalCount: number;
@@ -2018,6 +2095,34 @@ export interface Api {
   };
   featureFlags: {
     get: FunctionReference<'query', { key?: string | undefined }, { [x: string]: boolean }>;
+    /** Admins: the flags of the admin area, in a fixed order */
+    listForAdmin: FunctionReference<
+      'query',
+      EmptyObject,
+      {
+        key: string;
+        value: boolean;
+        /** Never switched: the value is the default of the code */
+        isDefault: boolean;
+        updatedAt?: number;
+        updatedBy?: string | null;
+      }[]
+    >;
+    update: FunctionReference<'mutation', { key: string; value: boolean }, null>;
+  };
+  services: {
+    /** The services organizers pick from, in the admins' order */
+    list: FunctionReference<'query', EmptyObject, EventService[]>;
+    /** Admins: with the bazaars that offer them; upcoming ones block deleting */
+    listForAdmin: FunctionReference<
+      'query',
+      EmptyObject,
+      (EventService & { activeEvents: number; pastEvents: number })[]
+    >;
+    /** Admins: adds a service, or renames `original`; its bazaars keep it */
+    save: FunctionReference<'mutation', { original?: string; name: string; nameEn?: string }, null>;
+    move: FunctionReference<'mutation', { name: string; up: boolean }, null>;
+    delete: FunctionReference<'mutation', { name: string }, null>;
   };
   instance: {
     getConfig: FunctionReference<
@@ -2032,6 +2137,8 @@ export interface Api {
         contactEmail: string | undefined;
         logoUrl: string | null;
         startPage: 'overview' | 'currentEvent';
+        /** Colour scheme for actions, chosen by an admin (src/lib/colorTheme.ts) */
+        colorTheme: 'blue' | 'petrol' | 'green' | 'violet' | 'orange' | 'red';
         plausible: {
           enabled: boolean | undefined;
           domain: string | undefined;
@@ -2046,6 +2153,7 @@ export interface Api {
         contactEmail?: string | undefined;
         logo?: Id<'_storage'> | null | undefined;
         startPage?: 'overview' | 'currentEvent' | undefined;
+        colorTheme?: 'blue' | 'petrol' | 'green' | 'violet' | 'orange' | 'red' | undefined;
         plausible?: { enabled: boolean; domain: string; apiHost: string } | undefined;
       },
       null
@@ -2069,6 +2177,11 @@ export interface Api {
     >;
     getEventLabelIds: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
     getSortMarkClashes: FunctionReference<'query', { eventIds: Id<'events'>[] }, Id<'events'>[]>;
+    markPrinted: FunctionReference<
+      'mutation',
+      { eventId?: Id<'events'> | undefined; productIds: Id<'products'>[] },
+      null
+    >;
     getLabelData: FunctionReference<
       'query',
       { eventId?: Id<'events'> | undefined; productIds: Id<'products'>[] },
@@ -2665,6 +2778,17 @@ export interface Api {
       null
     >;
   };
+  sumup: {
+    /** The event organizer's account (desks of the team), or the own one without eventId */
+    getConnection: FunctionReference<'query', { eventId?: Id<'events'> }, SumUpConnection>;
+    /** A link to SumUp's consent page; valid once, for ten minutes */
+    startConnect: FunctionReference<
+      'mutation',
+      { app?: boolean; redirectTo?: string },
+      { url: string }
+    >;
+    disconnect: FunctionReference<'mutation', EmptyObject, { success: boolean }>;
+  };
   purchases: {
     sellProduct: FunctionReference<
       'mutation',
@@ -2687,6 +2811,10 @@ export interface Api {
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;
+        /** Cash when left out; kept with `deskSaleId` only */
+        paymentMethod?: PaymentMethod | undefined;
+        /** SumUp's code of the card payment; dropped for cash or when it is no code */
+        cardTransactionCode?: string | undefined;
       },
       {
         purchaseIds: Id<'purchase'>[];
@@ -2737,6 +2865,8 @@ export interface Api {
           deskSaleId: string;
           soldAt: number;
           buyerEmail?: string | undefined;
+          paymentMethod?: PaymentMethod | undefined;
+          cardTransactionCode?: string | undefined;
           /** How the desk sold: it took only the commission. Booked that way */
           directSale?: boolean | undefined;
           items: {
@@ -2767,6 +2897,9 @@ export interface Api {
         reason: string;
         soldAt: number;
         cashier?: string;
+        /** `card`: a refund goes back over the card terminal */
+        paymentMethod: PaymentMethod;
+        cardTransactionCode?: string;
         resolvedAt?: number;
       }[]
     >;

@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { getCurrentPath, pushHistory } from '../lib/navigation-history';
 import { useAuthState } from '../lib/api/react';
 import { useUserRole } from './UserRoleContext';
-import { splitLocalePrefix } from '../shared/localizedRoutes';
+import { splitLocalePrefix, SEARCH_PAGE_ROUTES } from '../shared/localizedRoutes';
 
 /** Pages of no role: they go into the global history only. */
 function isPublicPath(fullPath: string) {
@@ -14,8 +14,11 @@ function isPublicPath(fullPath: string) {
     pathname.startsWith('/register') ||
     pathname.startsWith('/password-reset-request') ||
     pathname.startsWith('/features') ||
+    pathname.startsWith('/labels') ||
+    pathname.startsWith('/bazaars') ||
     pathname.startsWith('/pricing') ||
     pathname.startsWith('/about') ||
+    SEARCH_PAGE_ROUTES.includes(pathname) ||
     pathname.startsWith('/contact') ||
     pathname.startsWith('/privacy') ||
     pathname.startsWith('/terms') ||

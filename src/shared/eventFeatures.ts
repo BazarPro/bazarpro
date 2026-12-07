@@ -75,6 +75,11 @@ export interface EventFeatures {
    */
   fixedSellerData: boolean;
   /**
+   * The cash desk can mark a sale as paid by card. The payment itself runs over the
+   * organizer's own terminal; the cash summary then keeps card and cash apart.
+   */
+  cardPayments: boolean;
+  /**
    * Direct sale: buyers pay the seller at the item. The cash desk books the sale at the
    * agreed price and takes only the commission from the seller; nothing is paid out later.
    */
@@ -118,6 +123,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   labelMark: 'universal',
   privateSellersOnly: false,
   fixedSellerData: false,
+  cardPayments: false,
   directSale: false,
   registrationOpen: true,
 };
@@ -234,10 +240,12 @@ export function areOffersOpen(
   return listing.status === 'available' && listing.startDate <= now && now <= listing.endDate;
 }
 
-/** Whether labels of this event show the price: a discount would make a printed price wrong. */
+/**
+ * Whether labels of this event show the price. With discounts it is the starting price:
+ * buyers see it without scanning, the cash desk takes the discount off (#327).
+ */
 export function showsPriceOnLabel(event: { features?: StoredEventFeatures }): boolean {
-  const features = resolveEventFeatures(event);
-  return features.priceOnLabel && !features.discounts;
+  return resolveEventFeatures(event).priceOnLabel;
 }
 
 /**

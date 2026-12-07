@@ -1183,6 +1183,8 @@ async fn the_cash_summary(db: PgPool) {
     );
     assert_eq!(summary["totalFeesToCollect"], 4.0);
     assert_eq!(summary["cashInHandSoll"], 54.0);
+    assert_eq!(summary["totalCardRevenue"], 0.0);
+    assert_eq!(summary["cardSalesCount"], 0);
     assert_eq!(
         (
             summary["salesCount"].clone(),
@@ -1653,4 +1655,46 @@ async fn the_organizer_removes_the_vendor_limit(db: PgPool) {
             .status,
         200
     );
+}
+
+/// Texts within their limits (src/shared/textLimits.json); what was saved before a limit
+/// existed stays, as long as it is not changed.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn texts_longer_than_their_limit_are_refused_unless_unchanged(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let session = fixtures::session(&db, organizer).await;
+    let long_title = "Kinderbasar ".repeat(7);
+
+    let reply = app
+        .mutation(
+            "events.createEvent",
+            event_args(&long_title, "logged-in"),
+            Some(&session),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert!(reply.body.to_string().contains("80"), "{}", reply.body);
+
+    let id = create(&app, &session, event_args("Kinderbasar", "logged-in")).await;
+    // As if saved before the limit
+    sqlx::query("UPDATE events SET title = $2 WHERE id = $1")
+        .bind(id)
+        .bind(&long_title)
+        .execute(&db)
+        .await
+        .unwrap();
+    let reply = app
+        .mutation(
+            "events.editEvent",
+            edit_args(&app, &session, id).await,
+            Some(&session),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let mut args = edit_args(&app, &session, id).await;
+    args["title"] = json!(format!("{long_title}!"));
+    let reply = app.mutation("events.editEvent", args, Some(&session)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
 }

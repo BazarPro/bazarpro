@@ -3,6 +3,7 @@ import { useApiClient } from '../../../../../lib/api/react';
 import { Archive, FileDown, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { InfoTip } from '../../../../../components/ui/info-tip';
 import { api } from '../../../../../lib/api/functions';
 import type { Id } from '../../../../../lib/api/types';
 import { Button } from '../../../../../components/ui/button';
@@ -32,18 +33,24 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
   };
 
   return (
-    <section className="rounded-xl border bg-card p-6 shadow-xs">
+    <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
       <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold">
         <Archive className="h-5 w-5 text-muted-foreground" /> {t('export.cardTitle')}
+        <InfoTip>{t('export.cardText')}</InfoTip>
       </h2>
-      <p className="mb-4 text-sm text-muted-foreground">{t('export.cardText')}</p>
-      <div className="grid gap-2 sm:flex sm:flex-wrap">
-        <Button variant="outline" className="gap-2" disabled={busy} onClick={() => download('pdf')}>
+      <p className="mb-4 text-sm text-muted-foreground">{t('export.cardShort')}</p>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        <Button
+          variant="outline"
+          className="h-auto min-h-10 gap-2 whitespace-normal"
+          disabled={busy}
+          onClick={() => download('pdf')}
+        >
           <FileDown className="h-4 w-4" /> {t('export.pdf')}
         </Button>
         <Button
           variant="outline"
-          className="gap-2"
+          className="h-auto min-h-10 gap-2 whitespace-normal"
           disabled={busy}
           onClick={() => download('sellers')}
         >
@@ -51,7 +58,7 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
         </Button>
         <Button
           variant="outline"
-          className="gap-2"
+          className="h-auto min-h-10 gap-2 whitespace-normal"
           disabled={busy}
           onClick={() => download('sales')}
         >

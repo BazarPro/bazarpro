@@ -14,7 +14,7 @@
     "wholeNumber": "Please enter a whole number",
     "minOne": "At least 1",
     "feeNegative": "The fee cannot be negative",
-    "feeMax": "At most €100",
+    "feeMax": "At most 100 €",
     "noteMax": "At most 2000 characters",
     "endAfterStart": "The end date must be after the start date",
     "discountInEvent": "Discounts must start during the bazaar",
@@ -28,7 +28,8 @@
     "templateHint": "Use one of your past bazaars as a template.",
     "chooseTemplate": "Choose template…",
     "creationDisabled": "Creating new bazaars is currently disabled.",
-    "running": "The bazaar is running. Dates, commission and visibility are locked until the end so that settlement and approval stay correct. You can still change everything else, for example from when discounts are allowed.",
+    "running": "The bazaar is running: date, commission and visibility are locked until it ends.",
+    "locked": "Locked",
     "adminUnlocked": "You are an admin: you can change every setting, including those locked for organizers (e.g. dates, commission and fees while the bazaar runs or after the first sellers registered). Check changes to fees and direct sale carefully, they affect the settlement.",
     "creating": "Creating…",
     "draftSaved": "Draft saved",
@@ -44,8 +45,7 @@
     "postalCodeInvalid": "Please enter a valid postal code",
     "cityRequired": "Please add the town to the postal code",
     "addressTooLong": "Too long",
-    "unsaved": "Unsaved changes",
-    "feeCapMax": "At most €10,000",
+    "feeCapMax": "At most 10,000 €",
     "registeredMaxFeeCap": "Sellers have registered: at most {{fee}} €"
   },
   "basic": {
@@ -154,14 +154,14 @@
     "photosOptional": "Allow items without photo",
     "photosOptionalText": "Sellers do not have to photograph every item – useful for many small items as at a children's bazaar. Items without photo show a placeholder.",
     "publicCatalog": "Show items online",
-    "publicCatalogText": "Visitors see the items online before the bazaar, with price and photos. Switched off there is no online list – on site the QR label still shows the price. Price offers and questions need the online list.",
+    "publicCatalogText": "Visitors see the items online with price and photos once they are handed in; sold ones disappear. Switched off there is no online list – on site the QR label still shows the price. Price offers and questions need the online list.",
     "needsCatalog": "Needs the online list",
     "maxItems": "Items per seller (optional)",
     "unlimited": "unlimited",
     "maxItemsHint": "Limits how many items a seller can register – so that intake and space are sufficient.",
     "intakeFee": "Intake fee per item in € (optional)",
     "none": "none",
-    "intakeFeeHint": "Fixed fee for every accepted item, even if it does not sell – for example €3 per bike. It is deducted from the payout at settlement, in addition to the commission. Once the first seller has registered, you can only lower it.",
+    "intakeFeeHint": "Fixed fee for every accepted item, even if it does not sell – for example 3 € per bike. It is deducted from the payout at settlement, in addition to the commission. Once the first seller has registered, you can only lower it.",
     "labels": "Labels",
     "labelsLarge": "Large – 12 per A4 page (e.g. bikes)",
     "labelsSmall": "Small – 40 per A4 page (e.g. clothes)",
@@ -172,16 +172,17 @@
     "labelMarkUniversalHint": "Helpers first sort by the large digit into ten piles, then by letters and number into the basket. The mark stays with the seller, so the labels also fit other bazaars with universal labels.",
     "labelMarkNoneHint": "Labels can be reused. To sort items back, the team has to scan every one.",
     "priceOnLabel": "Print the price on the label",
-    "priceOnLabelText": "Helps at a cash desk without scanner. The printed price is fixed – so it is not printed when discounts are on.",
-    "priceOnLabelDiscounts": "Discounts are switched on, so no price appears on the labels.",
+    "priceOnLabelText": "Buyers see the price at once, without scanning. With discounts the label shows the starting price, the cash desk takes the discount off.",
+    "priceOnLabelDiscounts": "Discounts are on: the label shows the starting price, the cash desk takes the discount off. Best announce it with a sign.",
     "payOnSite": "Payment still happens on site at the cash desk.",
+    "cardPayments": "Card payments at the cash desk",
+    "cardPaymentsText": "The cash desk can book a sale as “paid by card”. In the BazarPro app it charges the card with your SumUp account, on the card reader or with Tap to Pay; otherwise you take the payment on your own card terminal and the desk only books it. You carry the card provider's fees, buyers pay the price on the label. The settlement keeps card and cash apart, so the cash on hand adds up.",
     "maxItemsLocked": "Sellers registered with this limit: you can only raise it.",
     "maxItemsLater": "Once the first seller has registered, you can only raise it.",
     "questionsDuringEvent": "Only during the bazaar",
     "questionsDuringEventText": "Items are visible beforehand, but questions can only be asked once the bazaar starts. Existing answers stay visible.",
     "requiredFields": "Required details",
     "requiredFieldsText": "Every item needs these details before it can be registered for the bazaar, e.g. the frame number as proof for the police. They only apply to categories that have the field. If something is missing, BazarPro asks the seller when registering the item.",
-    "requiredFieldsNone": "The chosen categories have no extra fields.",
     "privateSellers": "Private sellers only",
     "privateSellersText": "When registering, sellers confirm that they sell as private persons, not commercially.",
     "fixedData": "Fixed data for the record",
@@ -200,11 +201,32 @@
     "maxItemsTotalHint": "Limits the items of all sellers together, e.g. to what fits into the hall. Sellers see how many places are left. If you lower the limit, registered items stay.",
     "maxFees": "Fee cap per seller in € (optional)",
     "noCap": "no cap",
-    "maxFeesHint": "A seller pays at most this much commission and intake fee in total, e.g. €20 for expensive bikes. Whatever is above it goes back to them with the settlement. At a direct sale the cash desk then takes no more commission.",
+    "maxFeesHint": "A seller pays at most this much commission and intake fee in total, e.g. 20 € for expensive bikes. Whatever is above it goes back to them with the settlement. At a direct sale the cash desk then takes no more commission.",
     "maxFeesLater": "Once the first seller has registered, you can only lower it.",
     "feeExample": "Worked example for sellers",
     "feeExampleHint": "The conditions work out an example that fits the kind of bazaar, e.g. one bike for 150 € instead of six items for 5 € each.",
-    "feeExampleNeutral": "General"
+    "feeExampleNeutral": "General",
+    "sumup": {
+      "connectText": "Connect your SumUp account once, and every cash desk of your team charges it, without helpers logging in to SumUp. The money goes to your SumUp account, and you carry the fees.",
+      "connect": "Connect SumUp",
+      "saveFirst": "Please save your changes first.",
+      "organizerConnects": "The organizer has not connected a SumUp account yet. They can connect it here.",
+      "connectedToast": "SumUp is connected.",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect SumUp?",
+      "disconnectText": "The cash desks of your team will no longer charge your SumUp account until you connect it again. You can also revoke BazarPro's access in SumUp itself.",
+      "keep": "Keep connected",
+      "soloTitle": "Card terminals in the browser",
+      "soloText": "For desks on a PC or in a browser without the app: the SumUp Solo is online itself over Wi-Fi or mobile data and gets the amount straight from BazarPro. Pair it here once, and every desk of your team can choose it. Other card readers (Air, 3G) only work in the app.",
+      "linked": "Connected",
+      "notLinked": "Not connected",
+      "appText": "On a phone or tablet the app charges with a SumUp card reader over Bluetooth (e.g. Air or Solo) or with Tap to Pay on iPhone. You connect the card reader at the cash desk under “Card”.",
+      "merchant": "Merchant account {{merchant}}",
+      "connectedText": "Your SumUp account is connected.",
+      "connectShort": "Connect once, and every desk of your team charges it.",
+      "soloNone": "No SumUp Solo paired yet.",
+      "appShort": "In the BazarPro app you connect card readers over Bluetooth right at the desk."
+    }
   },
   "logistics": {
     "title": "Drop-off & pickup",
@@ -223,8 +245,9 @@
     "from": "From",
     "until": "Until",
     "untilDay": "Until day",
-    "clear": "Clear",
-    "noteHint": "Goes into the email the evening before, e.g. where the entrance is."
+    "noteHint": "Goes into the email the evening before, e.g. where the entrance is.",
+    "enable": "{{label}}: set times",
+    "off": "No times – sellers get nothing about it in the mail."
   },
   "myEvents": {
     "rejected": "Rejected",
@@ -235,9 +258,11 @@
     "new": "New bazaar",
     "ended": "Ended",
     "helper": "Helper",
-    "open": "Open bazaar",
+    "open": "Manage",
     "none": "No bazaars found",
     "create": "Create a new bazaar",
+    "firstTitle": "Your first bazaar",
+    "firstText": "Set up in six steps: kind, date and place, sale, fees, description and preview. The draft is saved along the way.",
     "draft": "Draft",
     "draftUntitled": "Untitled bazaar",
     "draftSaved": "Last saved {{date}} – not created yet",
@@ -271,13 +296,30 @@
       "intakeText_one": "{{count}} item registered",
       "intakeText_other": "{{count}} items registered",
       "sale": "Sell at the cash desk",
-      "saleText": "{{sold}} of {{total}} sold · €{{revenue}} revenue",
+      "saleText": "{{sold}} of {{total}} items sold",
       "settle": "Settle and pay out",
       "settleText": "{{settled}} of {{total}} sellers settled",
       "promote": "Promote",
       "promoteText": "Create posters, flyers and social media pictures",
       "promoteDone": "Promo material made – adjust and share any time"
-    }
+    },
+    "next": {
+      "eyebrow": "Your next step",
+      "promote": "Create promo material",
+      "sellers": "Invite sellers",
+      "intake": "Open intake",
+      "sale": "Open cash desk",
+      "settle": "Open settlement",
+      "allDone": "All done – thanks for organizing!",
+      "alsoOpen": "Still open from earlier steps",
+      "now": "Due now",
+      "position": "Step {{position}} of {{total}}"
+    },
+    "soldOf": "{{sold}} of {{total}} sold",
+    "sellersTile": "Sellers",
+    "qrDownload": "Download the QR code of the bazaar page (PNG)",
+    "qrShort": "QR code",
+    "qrFailed": "The QR code could not be created."
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -328,7 +370,7 @@
     "photosOptional": "Items without photo",
     "publicCatalog": "Items visible online",
     "maxItems": "At most {{count}} items per seller",
-    "intakeFee": "Intake fee €{{amount}} per item",
+    "intakeFee": "Intake fee {{amount}} € per item",
     "labelsSmall": "Small labels (40 per page)",
     "labelsLarge": "Large labels (12 per page)",
     "priceOnLabel": "Price on the label",
@@ -343,9 +385,10 @@
     "registrationClosed": "Closed, by invitation only",
     "untilTime": "until {{time}}",
     "maxItemsTotal": "At most {{count}} items in total",
-    "maxFees": "At most €{{amount}} of fees per seller",
+    "maxFees": "At most {{amount}} € of fees per seller",
     "feeGroups_one": "Fee group: {{groups}}",
-    "feeGroups_other": "Fee groups: {{groups}}"
+    "feeGroups_other": "Fee groups: {{groups}}",
+    "cardPayments": "Card payments at the cash desk"
   },
   "sellers": {
     "sortSheets": "Sorting sheets",
@@ -364,8 +407,7 @@
     "helpers": "Helpers",
     "participant": "Participant",
     "details": "Details",
-    "netRevenue": "Net revenue",
-    "status": "Status",
+    "status": "Settlement",
     "role": "Role",
     "noneForFilter": "No entries found for this filter",
     "walkInCreated": "Created on site",
@@ -485,9 +527,9 @@
   "cash": {
     "title": "Settlement",
     "shouldBe": "Should be in the till",
-    "pending": "Still to pay out to sellers",
-    "commissionAndFees": "Commission and intake fees (stay with the organizer)",
-    "commission": "Commission (stays with the organizer)",
+    "pending": "To pay out to sellers",
+    "commissionAndFees": "Commission & fees",
+    "commission": "Commission",
     "split": "{{commission}} € commission + {{fees}} € intake fees",
     "howTitle": "How the amount comes about",
     "income_one": "Income from {{count}} sale",
@@ -495,6 +537,11 @@
     "directSales": "Direct sales: paid to the seller, only the commission came into the till",
     "paidOut": "Already paid out to sellers",
     "inCash": "In the till",
+    "card_one": "Of which paid by card ({{count}} sale)",
+    "card_other": "Of which paid by card ({{count}} sales)",
+    "cardTile": "Paid by card (on your account)",
+    "cardNote": "Card payments go to your account, not into the till. Compare the {{amount}} € with the report of your card terminal; its fees are not deducted here.",
+    "cashShort": "The till does not cover the payouts, because more was paid by card. {{amount}} € in cash are missing.",
     "discounts": "Compared with the label prices ({{gross}} €), {{discounts}} € in discounts and reductions were granted.",
     "settlements": "Settlements",
     "progress": "{{paid}} of {{total}} sellers settled",
@@ -503,13 +550,16 @@
     "allPaid": "All sellers are settled. The commission stays in the till.",
     "allPaidWithFees": "All sellers are settled. The commission and the intake fees stay in the till.",
     "directNoPayout": "Direct sale: the sellers already have their money from the buyers, nothing is to be paid out.",
-    "feesToCollect": "Intake fees sellers still have to pay",
+    "feesToCollect": "Intake fees still open",
     "feesCollectedIncome": "Intake fees paid by sellers",
-    "feesCollected": "Intake fee paid",
-    "feesOpen": "Intake fee still to collect",
-    "sellersToCollect": "These sellers sold less than the intake fee costs and pay at settlement:",
+    "sellersToCollect": "Still have to pay",
     "sellerNumber": "No. {{number}}",
-    "capSplit": "− {{amount}} € back through the fee cap"
+    "capSplit": "− {{amount}} € back through the fee cap",
+    "settleNow": "Settle sellers",
+    "openCount": "{{count}} open",
+    "sellersToCollectInfo": "These sellers sold less than their intake fee costs and pay the difference at settlement.",
+    "keepsInfo": "Commission and intake fees stay with the organizer.",
+    "breakdown": "How it adds up"
   },
   "products": {
     "sellerFound": "Participant {{name}} found",
@@ -744,7 +794,9 @@
         "categoryMissing": "No category",
         "conditionUnknown": "Unknown condition “{{value}}”",
         "conditionMissing": "No condition",
-        "sizeTooLong": "Size “{{value}}” is longer than {{max}} characters"
+        "sizeTooLong": "Size “{{value}}” is longer than {{max}} characters",
+        "titleTooLong": "Name longer than {{max}} characters",
+        "descriptionTooLong": "Description longer than {{max}} characters"
       },
       "preview": "Preview",
       "tooMany": "At most {{max}} items at once. Split the file.",
@@ -807,7 +859,9 @@
   },
   "feeLock": {
     "running": "Cannot be changed during the bazaar so that all sales are settled the same way.",
-    "sellers": "Sellers registered with this fee and are counting on it. You can only lower it."
+    "sellers": "Sellers registered with this fee and are counting on it. You can only lower it.",
+    "runningShort": "Locked until the bazaar ends",
+    "sellersShort": "Can only be lowered"
   },
   "helperPicker": {
     "text": "Choose a seller of this bazaar. Invite new people with “Invite by email”.",
@@ -823,7 +877,7 @@
     "soundOn": "Turn on the beep",
     "soundIsOn": "Sound on",
     "soundIsOff": "Sound off",
-    "codePlaceholder": "Enter code or scan",
+    "codePlaceholder": "Scan or type a code",
     "code": "Item code",
     "add": "Add",
     "empty": "The cart is empty. Scan the first label.",
@@ -882,6 +936,12 @@
       "conflicts_other": "{{count}} items could not be booked – see settlement."
     },
     "received": "{{total}} € received",
+    "receivedCard": "{{total}} € paid by card",
+    "payment": "Payment method",
+    "cash": "Cash",
+    "card": "Card",
+    "cardHint": "Enter the amount on the card terminal.",
+    "paidByCard": "Paid by card.",
     "cameraOn": "Turn camera on",
     "cameraOff": "Turn camera off",
     "invoice": "Create invoice",
@@ -897,6 +957,82 @@
       "capReached": "Fee cap reached, no commission",
       "sumMixed_one": "Commission ({{count}} item)",
       "sumMixed_other": "Commission ({{count}} items)"
+    },
+    "steps": {
+      "scan": "Scan the labels",
+      "cart": "Cart",
+      "money": "Take the money",
+      "now": "(now)"
+    },
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "given": "Given",
+    "change": "Change {{amount}} €",
+    "missing": "{{amount}} € short",
+    "addEmail": "Receipt by email",
+    "changeGiven": "Change {{amount}} €.",
+    "missingButReceived": "According to \"Given\", {{amount}} € are still missing. Please count again.",
+    "changeUnlikely": "More than 500 € change? Please check the amount under \"Given\".",
+    "givenInvalid": "An amount like 20 or 20.50",
+    "fullscreen": "Full-screen desk",
+    "leave": "Leave desk",
+    "online": "Online",
+    "offlineShort": "Offline",
+    "sumup": {
+      "checking": "Checking SumUp…",
+      "loggedOut": "With your SumUp account the amount goes straight to the card reader. Without logging in: enter the amount on your own card terminal.",
+      "login": "Log in to SumUp",
+      "logout": "Log out",
+      "useReader": "Use card reader",
+      "useTapToPay": "Use Tap to Pay",
+      "reader": "Card reader",
+      "readerSettings": "Connect card reader",
+      "charge": "Charge card",
+      "charging": "Payment in progress…",
+      "minimum": "SumUp takes cards from {{min}} € only. Please take cash.",
+      "conflict": "The card is charged, but not everything could be booked ({{error}}). The sale is booked later; what fails shows under “Offline issues” in the cash summary – refund it there via SumUp.",
+      "notSaved": "The card is charged, but the sale was not saved. Please note this and check in SumUp: {{code}}",
+      "unclearTitle": "Payment unclear",
+      "unclearText": "SumUp could not confirm whether the {{total}} € were paid. Check “Sales” in the SumUp app before you book the sale or charge again.",
+      "paid": "It is paid – book the sale",
+      "notPaid": "Not paid",
+      "failed": {
+        "cancelled": "Payment cancelled.",
+        "notLoggedIn": "The SumUp login has expired. Please log in again.",
+        "permission": "SumUp needs location and Bluetooth to take cards. Please allow them in the settings.",
+        "noConnectivity": "No connection to SumUp. Please check the internet.",
+        "tapToPayActivation": "Tap to Pay is not set up on this iPhone yet.",
+        "other": "The payment failed."
+      },
+      "notConnected": "The organizer has not connected a SumUp account yet. Until then: enter the amount on your own card terminal.",
+      "tokenFailed": "Logging in with the organizer's SumUp account did not work. Until then: enter the amount on your own card terminal.",
+      "retry": "Try again"
+    },
+    "solo": {
+      "title": "SumUp Solo",
+      "refresh": "Refresh",
+      "online": "online",
+      "offline": "offline",
+      "processing": "pairing…",
+      "none": "The organizer has not paired a SumUp Solo yet. Until then: enter the amount on your own card terminal.",
+      "noneOrganizer": "No SumUp Solo paired yet. Until then: enter the amount on your own card terminal.",
+      "code": "Code from the Solo",
+      "name": "Name of the Solo",
+      "namePlaceholder": "Name, e.g. Desk 1",
+      "pair": "Pair",
+      "paired": "The Solo is paired.",
+      "remove": "Remove {{reader}}",
+      "payOnReader": "Please pay on {{reader}} with a card or phone…",
+      "cancel": "Cancel",
+      "pairTitle": "Pair a SumUp Solo",
+      "toSettings": "Settings",
+      "notConnected": "SumUp is not connected yet. Until then: enter the amount on your own card terminal.",
+      "choose": "Choose a Solo",
+      "pairButton": "Pair a Solo",
+      "pairIntro": "Pair it once, and every desk of your team can charge with it in the browser.",
+      "step1": "Switch the Solo on and connect it to Wi-Fi or mobile data.",
+      "step2": "If logged in: log the Solo out of the SumUp account.",
+      "step3": "On the Solo open Connections → API → Connect and enter the code here. It is valid for five minutes."
     }
   },
   "proof": {
@@ -918,7 +1054,8 @@
     "notSold": "not sold",
     "soldFor": "sold for {{price}} € on {{date}}",
     "empty": "No items are registered for this bazaar.",
-    "fileName": "Record"
+    "fileName": "Record",
+    "cardShort": "All accepted items with their seller, e.g. for the police."
   },
   "printout": {
     "itemsTitle": "Item list: {{event}}",
@@ -983,7 +1120,8 @@
     "fileNameSales": "Settlement-sales",
     "direct": "paid directly",
     "feeCap": "Fee cap (€)",
-    "feeGroup": "Fee group"
+    "feeGroup": "Fee group",
+    "cardShort": "Keep for 8 years (German tax law, § 147 AO)."
   },
   "wizard": {
     "back": "Back",
@@ -1044,7 +1182,7 @@
       "teardown": "Teardown",
       "open": "open",
       "commission": "{{percent}} % commission",
-      "intakeFee": "+ €{{fee}} per item",
+      "intakeFee": "+ {{fee}} € per item",
       "registrationOpen": "Registration open",
       "registrationClosed": "By invitation only",
       "plain": "Classic, at the cash desk",
@@ -1070,12 +1208,12 @@
       },
       "maxItemsTotal_one": "max. {{count}} item in total",
       "maxItemsTotal_other": "max. {{count}} items in total",
-      "maxFees": "at most €{{fee}} per seller",
+      "maxFees": "at most {{fee}} € per seller",
       "feeGroup": "{{label}}: {{advantages}}"
     },
     "fixErrors": "Please check the marked details.",
     "guestCreate": "Sign up and create bazaar",
-    "draftRestored": "You are continuing your draft from {{date}}.",
+    "draftNote": "Draft from {{date}}",
     "draftDiscardTitle": "Discard draft?",
     "draftReplaceTitle": "Replace saved draft?",
     "draftReplaceText": "You already saved the draft “{{title}}” on {{date}}. There is only one draft: if you save this bazaar, the other one is lost.",
@@ -1187,6 +1325,20 @@
       "locked": "You can upload your own cover and site plan after signing in – your bazaar is kept.",
       "login": "Log in and upload",
       "noCover": "No cover picture"
+    },
+    "advanced": "Advanced",
+    "advancedHint": "Most bazaars do not need this.",
+    "merged": {
+      "items": {
+        "title": "Items and sale",
+        "text": "What is offered and how it is sold.",
+        "short": "Items & sale"
+      },
+      "fees": {
+        "title": "Fees and registration",
+        "text": "What it costs and who may take part.",
+        "short": "Fees & registration"
+      }
     }
   },
   "eventTypes": {
@@ -1226,7 +1378,7 @@
   "conflicts": {
     "title_one": "{{count}} offline item needs your attention",
     "title_other": "{{count}} offline items need your attention",
-    "text": "This was done without internet but could not be booked afterwards. For sales the money is in the till. Please settle them (e.g. refund the buyer, check the item) and mark them as resolved – ideally before the payouts.",
+    "text": "This was done without internet or paid by card, but could not be booked afterwards. The money is in the till, or on your account for card payments. Please settle it (e.g. give the money back, refund via SumUp, check the item) and mark it as done – ideally before the payouts.",
     "resolve": "Resolved",
     "reason": {
       "sold": "Already sold at another desk",
@@ -1236,7 +1388,9 @@
       "other": "Could not be booked"
     },
     "action": "Offline action",
-    "actionRefused": "Intake refused: {{reason}}"
+    "actionRefused": "Intake refused: {{reason}}",
+    "card": "Card",
+    "cardCode": "Card, SumUp {{code}}"
   },
   "offlineReady": {
     "preparing": "Loading the bazaar for offline use…",
@@ -1400,7 +1554,7 @@
         "teardown": "Take down your stand and settle up",
         "teardownAt": "Teardown and settlement: {{time}}",
         "terms": "{{commission}} % of the proceeds go to the organizer.",
-        "termsWithFee": "{{commission}} % of the proceeds and a drop-off fee of €{{fee}} per item go to the organizer."
+        "termsWithFee": "{{commission}} % of the proceeds and a drop-off fee of {{fee}} € per item go to the organizer."
       },
       "labels": {
         "title": "Universal labels",
@@ -1466,7 +1620,11 @@
     "codeNeeded": "Sellers need this code to register",
     "copyCode": "Copy code",
     "copyFailed": "Copying failed",
-    "edit": "Change"
+    "edit": "Registration settings",
+    "summarySpots": "{{taken}}/{{limit}} places",
+    "summarySellers_one": "{{count}} seller",
+    "summarySellers_other": "{{count}} sellers",
+    "placesUnit": "places"
   },
   "feeGroups": {
     "title": "Fee groups (optional)",

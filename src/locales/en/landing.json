@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Everything a bazaar needs",
-    "subtitle": "From registration to the cash count – for everyone involved.",
+    "subtitle": "Less paperwork, no recounting – and the checkout keeps running even when the Wi-Fi drops.",
     "tablist": "Features by role",
     "docs": "Step-by-step guides for organizers and sellers are in the <docs>documentation</docs>.",
     "groups": {
@@ -76,7 +76,7 @@
           },
           "smartphone": {
             "title": "Checkout with a cart",
-            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once."
+            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once, in cash or by card."
           },
           "wifiOff": {
             "title": "Checkout without internet",
@@ -128,7 +128,56 @@
         "short": "Visitors"
       }
     },
-    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>."
+    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "moreTitle": "And also",
+    "highlights": {
+      "offline": {
+        "title": "Checkout without internet",
+        "text": "If the Wi-Fi in the gym drops, the app simply keeps selling. As soon as the network is back, every sale is booked.",
+        "demo": {
+          "online": "Online",
+          "offline": "Offline",
+          "sale": "Sale {{number}}",
+          "ready": "Checkout ready",
+          "stored_one": "{{count}} sale safe on the phone",
+          "stored_other": "{{count}} sales safe on the phone",
+          "syncing": "Network is back – booking …",
+          "synced": "Everything booked",
+          "keepsSelling": "Wi-Fi gone – the checkout keeps going"
+        }
+      },
+      "wizard": {
+        "title": "Set up in minutes",
+        "text": "Pick a template and the right settings are in place – every step explains them.",
+        "demo": {
+          "pick": "Which bazaar?"
+        }
+      },
+      "discount": {
+        "title": "Discounts without new labels",
+        "text": "Lower prices during the bazaar: the checkout charges the new price, the label stays on.",
+        "demo": {
+          "item": "Balance bike, 12 inch",
+          "sameLabel": "Same label",
+          "action": "−50 % from 2 pm",
+          "active": "Discount active"
+        }
+      },
+      "offer": {
+        "title": "Price offers & negotiable",
+        "text": "Visitors make an offer online, sellers accept it with one tap – and the checkout charges the new price.",
+        "demo": {
+          "visitor": "Visitor",
+          "offer": "Would you take {{price}}?",
+          "item": "Balance bike · {{price}}",
+          "inbox": "Price offer",
+          "accept": "Accept",
+          "decline": "Decline",
+          "accepted": "Accepted",
+          "checkout": "At the checkout"
+        }
+      }
+    }
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
@@ -138,32 +187,33 @@
     "myEvents": "My events",
     "organize": "Organize a bazaar",
     "myProducts": "My items",
-    "joinAsSeller": "Join as a seller"
+    "joinAsSeller": "Join as a seller",
+    "login": "Log in"
   },
   "hero": {
     "titleStart": "Consignment sales",
     "titleHighlight": "without",
     "titleEnd": "the paperwork",
-    "line1Start": "Sellers list their items at home",
-    "line1End": "and attach a QR code.",
-    "line2Start": "At the bazaar, you just scan –",
-    "line2End": "BazarPro does the math."
+    "text": "List items at home and print the label. On the day itself everything is just scanned."
   },
   "cta": {
     "title": "Ready for your next bazaar?",
-    "text": "Create your bazaar or sign up as a seller – for free.",
+    "text": "Create your bazaar or sign up as a seller. For free.",
     "openSource": "BazarPro is open source (MIT) – <github>code on GitHub</github> · <about>about the project</about>"
   },
   "events": {
     "badge": "Marketplace",
     "title": "Upcoming events",
-    "text": "Discover public events near you and start selling right away.",
+    "text": "Find bazaars near you – to sell or to browse.",
     "showPast": "Show past events",
     "ended": "ENDED",
     "emptyPast": "No events found",
     "empty": "No public bazaars are planned right now",
     "emptyText": "Organizing one? Create it in a few minutes – sellers will find it here.",
-    "create": "Create bazaar"
+    "create": "Create bazaar",
+    "where": "Postcode or town",
+    "wherePlaceholder": "Postcode or town, e.g. 89073",
+    "nearby": "Nearby"
   },
   "demo": {
     "checkout": "Checkout",
@@ -172,7 +222,7 @@
     "sell": "Sell",
     "sold": "Sold",
     "total": "Total",
-    "itemNumber": "No. {{number}}"
+    "raincoatShort": "Raincoat"
   },
   "process": {
     "eyebrow": "How selling works",
@@ -216,13 +266,12 @@
   "scenes": {
     "condition": "Good condition · Bike sale",
     "printLabels": "Print labels.pdf",
-    "noPrice": "No price on the label – discounts are possible at any time.",
     "seller": "Seller {{number}}",
     "product": "Item",
     "visitorScans": "Visitor scans",
     "checkoutScans": "Checkout scans",
     "location": "Hall B · Bikes",
-    "booked": "Booked – the seller sees it live",
+    "booked": "Booked",
     "settlement": "Cash count · Bike sale",
     "revenue": "Sales",
     "payout": "Payout",
@@ -230,7 +279,10 @@
     "mySettlement": "My settlement",
     "collectMoney": "Collect money",
     "collectItems": "Collect items",
-    "scanHint": "One scan of the pass shows all your own items."
+    "scanHint": "One scan of the pass shows all your own items.",
+    "nothingLeft": "Bike sold – nothing left",
+    "soldPush": "Sold! Your item is gone",
+    "payoutLine": "{{price}} − {{commission}} commission"
   },
   "instance": {
     "fallbackName": "Bazaar",
@@ -248,6 +300,20 @@
     "eyebrow": "Templates",
     "title": "A template for every bazaar",
     "text": "Kids' consignment sale, ski swap or bike swap: the template sets tags, discounts and haggling to match. Try it without an account.",
-    "start": "Start with this template"
+    "start": "Start with this template",
+    "more": "More on each kind of bazaar:"
+  },
+  "intent": {
+    "ask": "What would you like to do?",
+    "organize": "I'm organizing a bazaar",
+    "organizeText": "Free, ready in minutes",
+    "organizeSignedIn": "Manage your bazaars",
+    "nearby": "Find a bazaar nearby",
+    "nearbyText": "To sell or to browse, search by postcode",
+    "sellSignedIn": "Items and labels",
+    "find": "Find a bazaar",
+    "findText": "Near you, by postcode",
+    "try": "Try it first",
+    "tryText": "Demo with sample bazaars, no sign-up"
   }
 }

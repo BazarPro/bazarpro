@@ -220,7 +220,13 @@ describe('describeSellerSchedule', () => {
     });
     expect(schedule).toEqual({
       title: 'Abgabe & Abholung',
-      rows: [{ label: 'Abgabe', value: 'Freitag, 16. Oktober 2026, 17:00–19:00 Uhr' }],
+      rows: [
+        {
+          label: 'Abgabe',
+          value: 'Freitag, 16. Oktober 2026, 17:00–19:00 Uhr',
+          until: Date.UTC(2026, 9, 16, 17),
+        },
+      ],
       note: 'Eingang über den Hof',
     });
   });

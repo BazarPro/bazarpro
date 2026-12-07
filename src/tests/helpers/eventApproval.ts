@@ -12,8 +12,10 @@ export async function approveEventByTitle(page: Page, eventTitle: string) {
   const approveButton = row.getByRole('button', { name: 'Freigeben' });
   if (await approveButton.count()) {
     await approveButton.click();
-    await expect(page.getByText('Event wurde freigegeben')).toBeVisible();
+    await expect(page.getByText('Basar wurde freigegeben')).toBeVisible();
   }
 
-  await expect(row.getByText('Freigegeben')).toBeVisible();
+  // An approved event shows no approval status any more
+  await expect(row.getByText('Freigabe ausstehend')).toBeHidden();
+  await expect(row.getByRole('button', { name: 'Freigeben' })).toBeHidden();
 }

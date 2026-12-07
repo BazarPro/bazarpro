@@ -142,7 +142,8 @@
     "question": "Question not found.",
     "report": "Report not found.",
     "user": "User not found.",
-    "categoryField": "Extra field not found."
+    "categoryField": "Extra field not found.",
+    "service": "Service not found."
   },
   "offline": {
     "failed": "The action could not be replayed. Please do it by hand.",
@@ -184,7 +185,7 @@
     "pastNoRemove": "Items cannot be removed: the bazaar is already over.",
     "photoRequired": "“{{event}}” requires a photo. Remove the item from it or keep a photo.",
     "priceNegative": "The price must not be negative.",
-    "priceTooHigh": "The price must be at most €999.99, or up to €9999 in whole euros.",
+    "priceTooHigh": "The price must be at most 999.99 €, or up to 9999 € in whole euros.",
     "sizeTooLong": "The size must be at most {{max}} characters long.",
     "statusChanged": "The item was changed in the meantime, e.g. accepted, returned or sold on another device.",
     "soldNoDelete": "Sold items cannot be deleted.",
@@ -301,5 +302,43 @@
   },
   "leftovers": {
     "notOver": "Remaining items can only be returned all at once after the bazaar."
+  },
+  "featureFlags": {
+    "unknown": "There is no such switch."
+  },
+  "services": {
+    "inUse": "{{count}} upcoming or running bazaars still offer this service. It can be deleted once they are over.",
+    "duplicate": "A service with this name already exists.",
+    "nameLength": "The name must be 1 to {{max}} characters long."
+  },
+  "sumup": {
+    "notConfigured": "This server is not connected to SumUp.",
+    "notConnected": "The organizer has not connected a SumUp account. They can connect it under “Card payments”.",
+    "cardPaymentsOff": "This bazaar does not take card payments.",
+    "unreachable": "SumUp cannot be reached right now. Please try again in a moment.",
+    "failed": "Connecting SumUp did not work. Please try again.",
+    "cancelled": "Connecting SumUp was cancelled.",
+    "expired": "The link has expired. Please start connecting SumUp again.",
+    "organizerOnly": "Only the organizer can pair or remove card readers of their SumUp account.",
+    "readerOffline": "The SumUp Solo is not online. Please check that it is on and connected to Wi-Fi or mobile data.",
+    "readerBusy": "A payment is already running on the SumUp Solo. Please finish it or wait a minute.",
+    "readerNotFound": "This SumUp Solo is no longer paired with the account. Please choose another one or pair it again.",
+    "reconnect": "SumUp does not let BazarPro use the card terminals of this account yet. Disconnect SumUp under “Card payments” and connect it again. If that does not help, SumUp has to enable the access for BazarPro.",
+    "refused": "SumUp refused the request. Please try again.",
+    "pairingCode": "The code has 8 or 9 characters. You find it on the Solo under Connections → API → Connect.",
+    "pairingFailed": "The Solo could not be paired. The code is valid for five minutes only, and the Solo must be logged out of its SumUp account.",
+    "amount": "SumUp takes cards from 1 € only."
+  },
+  "text": {
+    "tooLong": {
+      "eventTitle": "The title must be at most {{max}} characters long.",
+      "eventLocation": "The venue must be at most {{max}} characters long.",
+      "eventDescription": "The description must be at most {{max}} characters long.",
+      "eventContact": "The contact details must be at most {{max}} characters long.",
+      "itemTitle": "The title must be at most {{max}} characters long.",
+      "itemDescription": "The description must be at most {{max}} characters long.",
+      "personName": "First and last name must be at most {{max}} characters long each.",
+      "other": "The text must be at most {{max}} characters long."
+    }
   }
 }

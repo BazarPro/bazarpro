@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Alles, was ein Basar braucht",
-    "subtitle": "Von der Anmeldung bis zum Kassenabschluss – für alle, die mitmachen.",
+    "subtitle": "Weniger Zettel, kein Nachzählen – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
     "tablist": "Funktionen nach Rolle",
     "docs": "Schritt-für-Schritt-Anleitungen für Veranstalter und Verkäufer findest du in der <docs>Dokumentation</docs>.",
     "groups": {
@@ -76,7 +76,7 @@
           },
           "smartphone": {
             "title": "Kasse mit Warenkorb",
-            "text": "Alle Artikel eines Käufers scannen – per Handykamera oder Hand-Scanner – und einmal kassieren."
+            "text": "Alle Artikel eines Käufers scannen – per Handykamera oder Hand-Scanner – und einmal kassieren, bar oder mit Karte."
           },
           "wifiOff": {
             "title": "Kasse auch ohne Internet",
@@ -128,7 +128,56 @@
         "short": "Besucher"
       }
     },
-    "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>."
+    "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
+    "moreTitle": "Und außerdem",
+    "highlights": {
+      "offline": {
+        "title": "Kasse auch ohne Internet",
+        "text": "Fällt das WLAN in der Turnhalle aus, kassiert die App einfach weiter. Sobald das Netz zurück ist, wird jeder Verkauf nachgebucht.",
+        "demo": {
+          "online": "Online",
+          "offline": "Offline",
+          "sale": "Verkauf {{number}}",
+          "ready": "Kasse bereit",
+          "stored_one": "{{count}} Verkauf sicher auf dem Handy",
+          "stored_other": "{{count}} Verkäufe sicher auf dem Handy",
+          "syncing": "Netz ist zurück – wird nachgebucht …",
+          "synced": "Alles nachgebucht",
+          "keepsSelling": "WLAN weg – die Kasse läuft weiter"
+        }
+      },
+      "wizard": {
+        "title": "In Minuten eingerichtet",
+        "text": "Vorlage wählen und die passenden Einstellungen sind gesetzt – jeder Schritt erklärt sie.",
+        "demo": {
+          "pick": "Welcher Basar?"
+        }
+      },
+      "discount": {
+        "title": "Rabatte ohne neues Etikett",
+        "text": "Preis während des Basars senken: Die Kasse kassiert den neuen Preis, das Etikett bleibt dran.",
+        "demo": {
+          "item": "Laufrad, 12 Zoll",
+          "sameLabel": "Gleiches Etikett",
+          "action": "−50 % ab 14 Uhr",
+          "active": "Rabatt aktiv"
+        }
+      },
+      "offer": {
+        "title": "Preisvorschläge & VB",
+        "text": "Besucher machen online ein Angebot, Verkäufer nehmen es mit einem Tipp an – an der Kasse gilt dann der neue Preis.",
+        "demo": {
+          "visitor": "Besucherin",
+          "offer": "Würdest du {{price}} nehmen?",
+          "item": "Laufrad · {{price}}",
+          "inbox": "Preisvorschlag",
+          "accept": "Annehmen",
+          "decline": "Ablehnen",
+          "accepted": "Angenommen",
+          "checkout": "An der Kasse"
+        }
+      }
+    }
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",
@@ -138,32 +187,33 @@
     "myEvents": "Meine Veranstaltungen",
     "organize": "Basar organisieren",
     "myProducts": "Meine Artikel",
-    "joinAsSeller": "Als Verkäufer mitmachen"
+    "joinAsSeller": "Als Verkäufer mitmachen",
+    "login": "Anmelden"
   },
   "hero": {
     "titleStart": "Second-Hand-Basare",
     "titleHighlight": "ohne",
     "titleEnd": "Zettelwirtschaft",
-    "line1Start": "Verkäufer inserieren zu Hause",
-    "line1End": "und hängen einen QR-Code dran.",
-    "line2Start": "Beim Basar wird nur noch gescannt –",
-    "line2End": "den Rest rechnet BazarPro."
+    "text": "Artikel zu Hause erfassen und Etikett drucken. Am Basartag wird nur noch gescannt."
   },
   "cta": {
     "title": "Bereit für deinen nächsten Basar?",
-    "text": "Leg deinen Basar an oder melde dich als Verkäufer – kostenlos.",
+    "text": "Leg deinen Basar an oder melde dich als Verkäufer an. Kostenlos.",
     "openSource": "BazarPro ist Open Source (MIT) – <github>Code auf GitHub</github> · <about>Über das Projekt</about>"
   },
   "events": {
     "badge": "Marktplatz",
     "title": "Aktuelle Veranstaltungen",
-    "text": "Entdecke öffentliche Events in deiner Nähe und starte direkt mit dem Verkauf.",
+    "text": "Finde Basare in deiner Nähe – zum Verkaufen oder zum Stöbern.",
     "showPast": "Vergangene anzeigen",
     "ended": "BEENDET",
     "emptyPast": "Keine Veranstaltungen gefunden",
     "empty": "Gerade sind keine öffentlichen Basare geplant",
     "emptyText": "Du organisierst einen? Leg ihn in wenigen Minuten an – Verkäufer finden ihn dann hier.",
-    "create": "Basar anlegen"
+    "create": "Basar anlegen",
+    "where": "PLZ oder Ort",
+    "wherePlaceholder": "PLZ oder Ort, z. B. 89073",
+    "nearby": "In der Nähe"
   },
   "demo": {
     "checkout": "Kasse",
@@ -172,7 +222,7 @@
     "sell": "Verkaufen",
     "sold": "Verkauft",
     "total": "Summe",
-    "itemNumber": "Nr. {{number}}"
+    "raincoatShort": "Regenjacke"
   },
   "process": {
     "eyebrow": "So funktioniert der Verkauf",
@@ -216,13 +266,12 @@
   "scenes": {
     "condition": "Gut erhalten · Fahrradbörse",
     "printLabels": "Etiketten.pdf drucken",
-    "noPrice": "Ohne Preis auf dem Etikett – Rabatte gehen jederzeit.",
     "seller": "Verkäufer {{number}}",
     "product": "Artikel",
     "visitorScans": "Besucher scannt",
     "checkoutScans": "Kasse scannt",
     "location": "Halle B · Fahrräder",
-    "booked": "Gebucht – Verkäufer sieht es live",
+    "booked": "Gebucht",
     "settlement": "Kassenabschluss · Fahrradbörse",
     "revenue": "Umsatz",
     "payout": "Auszahlung",
@@ -230,7 +279,10 @@
     "mySettlement": "Meine Abrechnung",
     "collectMoney": "Geld abholen",
     "collectItems": "Ware abholen",
-    "scanHint": "Ein Scan des Ausweises zeigt alle eigenen Artikel."
+    "scanHint": "Ein Scan des Ausweises zeigt alle eigenen Artikel.",
+    "nothingLeft": "Fahrrad verkauft – nichts übrig",
+    "soldPush": "Verkauft! Dein Artikel ist weg",
+    "payoutLine": "{{price}} − {{commission}} Provision"
   },
   "instance": {
     "fallbackName": "Basar",
@@ -248,6 +300,20 @@
     "eyebrow": "Vorlagen",
     "title": "Für jeden Basar die passende Vorlage",
     "text": "Kinderbasar, Kleiderbasar, Skibasar oder Fahrradbörse: Die Vorlage stellt Etiketten, Rabatte und Verhandeln passend ein. Ausprobieren geht ohne Konto.",
-    "start": "Mit dieser Vorlage starten"
+    "start": "Mit dieser Vorlage starten",
+    "more": "Mehr zu jeder Art von Basar:"
+  },
+  "intent": {
+    "ask": "Was hast du vor?",
+    "organize": "Ich organisiere einen Basar",
+    "organizeText": "Kostenlos, schnell startklar",
+    "organizeSignedIn": "Deine Basare verwalten",
+    "nearby": "Basar in der Nähe finden",
+    "nearbyText": "Zum Verkaufen oder Stöbern, Suche nach PLZ",
+    "sellSignedIn": "Artikel und Etiketten",
+    "find": "Basar finden",
+    "findText": "In deiner Nähe, nach PLZ",
+    "try": "Erst mal ausprobieren",
+    "tryText": "Demo mit Beispielbasaren, ohne Anmeldung"
   }
 }

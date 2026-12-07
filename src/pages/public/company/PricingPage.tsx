@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button';
 import { selfHostUrl } from '../../../lib/links';
 import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
+import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
 import { useStartActions } from './components/useStartActions';
@@ -15,23 +16,28 @@ const HOSTED_FEATURES = ['unlimited', 'labels', 'settlement', 'instant'] as cons
 
 const SELFHOSTED_FEATURES = ['allFeatures', 'ownData', 'ownDomain', 'docker'] as const;
 
-const FAQ = ['free', 'useCases', 'commission', 'hardware', 'universalLabels', 'selfHost'] as const;
+const FAQ = [
+  'free',
+  'useCases',
+  'commission',
+  'hardware',
+  'cards',
+  'universalLabels',
+  'selfHost',
+] as const;
 
 export function PricingPage() {
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
+  const { isAuthenticated, registrationOpen, goToOrganizer, goToSeller } = useStartActions();
   const { t, i18n } = useTranslation(['company', 'landing']);
-  const jsonLd = useMemo(
-    () => [
-      softwareApplication(),
-      faqPage(
-        FAQ.map((id) => ({
-          question: t(`pricing.faq.items.${id}.question`),
-          answer: t(`pricing.faq.items.${id}.answer`),
-        }))
-      ),
-    ],
+  const faq = useMemo(
+    () =>
+      FAQ.map((id) => ({
+        question: t(`pricing.faq.items.${id}.question`),
+        answer: t(`pricing.faq.items.${id}.answer`),
+      })),
     [t]
   );
+  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
@@ -63,7 +69,9 @@ export function PricingPage() {
               name="bazarpro.de"
               tagline={t('pricing.hosted.tagline')}
               priceNote={t('pricing.hosted.priceNote')}
-              features={HOSTED_FEATURES.map((id) => t(`pricing.hosted.features.${id}`))}
+              features={HOSTED_FEATURES.filter((id) => registrationOpen || id !== 'instant').map(
+                (id) => t(`pricing.hosted.features.${id}`)
+              )}
               highlighted
               action={
                 <Button
@@ -71,7 +79,11 @@ export function PricingPage() {
                   className="group h-12 w-full text-base font-semibold"
                   onClick={goToOrganizer}
                 >
-                  {isAuthenticated ? t('landing:actions.myEvents') : t('pricing.hosted.register')}
+                  {isAuthenticated
+                    ? t('landing:actions.myEvents')
+                    : registrationOpen
+                      ? t('pricing.hosted.register')
+                      : t('pricing.hosted.login')}
                   <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Button>
               }
@@ -105,24 +117,7 @@ export function PricingPage() {
         <section className="bg-muted/40 py-20 sm:py-24">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('pricing.faq.eyebrow')} title={t('pricing.faq.title')} />
-            <div className="mx-auto max-w-3xl space-y-3">
-              {FAQ.map((id) => (
-                <details
-                  key={id}
-                  className="group rounded-xl border bg-card p-5 shadow-xs open:shadow-md sm:p-6"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
-                    <h3>{t(`pricing.faq.items.${id}.question`)}</h3>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-open:rotate-45">
-                      +
-                    </span>
-                  </summary>
-                  <p className="mt-3 text-pretty leading-relaxed text-muted-foreground">
-                    {t(`pricing.faq.items.${id}.answer`)}
-                  </p>
-                </details>
-              ))}
-            </div>
+            <FaqList entries={faq} />
           </div>
         </section>
 

@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
-import { DOCS_URL, docsUrl } from '../../lib/links';
+import { BAZARPRO_URL, DEMO_URL, docsUrl } from '../../lib/links';
 import { BrandLogo } from './BrandLogo';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelect } from './LanguageSwitcher';
 import { LanguageVersionLinks } from './LanguageVersions';
 import { useLocalizedPath } from '../../i18n/useLocale';
+import { EVENT_TYPES } from '../../lib/eventTypes';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../shared/localizedRoutes';
 
 export function Footer() {
   const { t, i18n } = useTranslation();
@@ -18,8 +20,14 @@ export function Footer() {
   return (
     <footer className="py-12 border-t">
       <div className="container mx-auto px-4">
-        <div className="grid md:grid-cols-4 gap-8">
-          <div>
+        <div
+          className={
+            showMarketingLinks
+              ? 'grid grid-cols-2 gap-8 md:grid-cols-5'
+              : 'grid gap-8 md:grid-cols-4'
+          }
+        >
+          <div className={showMarketingLinks ? 'col-span-2 md:col-span-1' : undefined}>
             <Link
               to={localized('/')}
               className="flex items-center gap-2 mb-4 hover:opacity-80 transition-opacity"
@@ -47,6 +55,26 @@ export function Footer() {
                     </Link>
                   </li>
                   <li>
+                    <Link to={localized('/labels')} className="hover:text-primary">
+                      {t('footer.labels')}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/bazaars" className="hover:text-primary">
+                      {t('footer.bazaars')}
+                    </Link>
+                  </li>
+                  <li>
+                    <a
+                      href={DEMO_URL}
+                      target="_blank"
+                      rel="noopener"
+                      className="hover:text-primary"
+                    >
+                      {t('footer.demo')}
+                    </a>
+                  </li>
+                  <li>
                     <Link to={localized('/pricing')} className="hover:text-primary">
                       {t('footer.pricing')}
                     </Link>
@@ -65,6 +93,26 @@ export function Footer() {
               </li>
             </ul>
           </div>
+          {/* One page per kind of bazaar and the comparison, also for search engines */}
+          {showMarketingLinks && (
+            <div>
+              <h4 className="mb-4">{t('footer.kinds')}</h4>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                {EVENT_TYPES.map((kind) => (
+                  <li key={kind.id}>
+                    <Link to={localized(BAZAAR_TYPE_PAGES[kind.id])} className="hover:text-primary">
+                      {t(`footer.${kind.id}`)}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <Link to={localized(COMPARISON_PAGE)} className="hover:text-primary">
+                    {t('footer.comparison')}
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
           <div>
             <h4 className="mb-4">{isSingle ? t('footer.contact') : t('footer.company')}</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
@@ -117,12 +165,14 @@ export function Footer() {
         </div>
         <div className="mt-12 pt-8 border-t text-center text-sm text-muted-foreground">
           <LanguageSelect className="mb-4" />
-          <LanguageVersionLinks className="-mt-2 mb-4" />
+          {/* The same choice as plain links, for search engines and screen readers only:
+              shown as well, English would be offered twice */}
+          <LanguageVersionLinks className="sr-only" />
           {isSingle ? (
             <p>
               © {currentYear} {brand} · {t('footer.poweredBy')}{' '}
               <a
-                href={DOCS_URL}
+                href={BAZARPRO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline hover:text-primary"

@@ -408,9 +408,10 @@ async fn run_flow(
             let email = normalize_email(&email);
             let account = {
                 let mut conn = state.db.acquire().await?;
+                let account = find_account(&mut conn, &email).await?;
                 // Before the password check, so the refusal costs no attempts
-                ensure_login_enabled(&mut conn).await?;
-                find_account(&mut conn, &email).await?
+                ensure_login_enabled(&mut conn, account.as_ref().map(|a| a.user_id)).await?;
+                account
             };
             let Some(account) = account else {
                 return Err(invalid_credentials());
@@ -489,11 +490,12 @@ async fn run_flow(
             let email = normalize_email(&email);
             let may_send = may_send_code(state, &email).await?;
             let mut tx = state.db.begin().await?;
+            let account = find_account(&mut tx, &email).await?;
             // The reset ends in a sign-in; no code that could not be used
-            ensure_login_enabled(&mut tx).await?;
+            ensure_login_enabled(&mut tx, account.as_ref().map(|a| a.user_id)).await?;
             // No password account (unknown or OAuth-only) or the mail limit reached: answer
             // like a sent code, so the form does not reveal which addresses exist
-            if may_send && let Some(account) = find_account(&mut tx, &email).await? {
+            if may_send && let Some(account) = account {
                 ensure_active(&mut tx, account.user_id).await?;
                 send_code(&mut tx, account.id, &email, true, redirect_to).await?;
             }

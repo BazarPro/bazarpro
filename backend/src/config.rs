@@ -7,6 +7,14 @@ use base64::Engine;
 /// Where the Capacitor app runs: iOS and Android
 const DEFAULT_APP_ORIGINS: &str = "capacitor://localhost,https://localhost";
 
+const SUMUP_API_URL: &str = "https://api.sumup.com";
+/// Payments with the reader SDK, the merchant code for the team (`/me`), the Solo over the
+/// Cloud API (`readers.*`) and the transaction code of its payments
+const SUMUP_SCOPES: &str =
+    "payments user.profile_readonly readers.read readers.write transactions.history";
+/// The app ID SumUp ties the affiliate key to
+const SUMUP_APP_ID: &str = "de.bazarpro.app";
+
 /// Settings from the environment; see backend/README.md.
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -14,6 +22,8 @@ pub struct Config {
     pub listen_addr: SocketAddr,
     /// Max. connections per instance; several instances share the Postgres limit.
     pub database_max_connections: u32,
+    /// Jobs run at the same time per instance, plus one worker for urgent jobs (#271)
+    pub job_workers: usize,
     /// Set to false on instances that should only serve HTTP.
     pub run_workers: bool,
     /// Address of the app, e.g. https://bazarpro.de; the API is served below /api.
@@ -28,6 +38,16 @@ pub struct Config {
     pub email_from: String,
     pub google: Option<OAuthCredentials>,
     pub github: Option<OAuthCredentials>,
+    /// SumUp OAuth app for card payments at the cash desk (modules::sumup); without it the
+    /// app logs the SumUp SDK in with SumUp's own login screen on each device
+    pub sumup: Option<OAuthCredentials>,
+    /// SumUp's API; tests point it to a local stand-in
+    pub sumup_api_url: String,
+    /// What BazarPro asks the merchant for; SumUp has to enable `payments` for the app
+    pub sumup_scopes: String,
+    /// Sent with payments on the Solo (modules::sumup_solo), so SumUp counts them for
+    /// BazarPro; optional
+    pub sumup_affiliate: Option<SumUpAffiliate>,
     pub storage: StorageConfig,
     /// Days a deleted account can be reactivated before its data is anonymized
     pub account_deletion_grace_days: i32,
@@ -142,6 +162,12 @@ pub struct SmtpConfig {
 }
 
 #[derive(Clone, Debug)]
+pub struct SumUpAffiliate {
+    pub app_id: String,
+    pub key: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct OAuthCredentials {
     pub client_id: String,
     pub client_secret: String,
@@ -176,6 +202,9 @@ impl Config {
             database_max_connections: env_or("DATABASE_MAX_CONNECTIONS", "10")
                 .parse()
                 .context("DATABASE_MAX_CONNECTIONS is not a number")?,
+            job_workers: env_or("JOB_WORKERS", "2")
+                .parse()
+                .context("JOB_WORKERS is not a number")?,
             run_workers: env_or("RUN_WORKERS", "true") != "false",
             site_url: env_or("SITE_URL", "http://localhost:5173")
                 .trim_end_matches('/')
@@ -194,6 +223,15 @@ impl Config {
             email_from: decode_email_from(env("AUTH_EMAIL_FROM")),
             google: oauth("AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"),
             github: oauth("AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"),
+            sumup: oauth("SUMUP_CLIENT_ID", "SUMUP_CLIENT_SECRET"),
+            sumup_api_url: env_or("SUMUP_API_URL", SUMUP_API_URL)
+                .trim_end_matches('/')
+                .to_owned(),
+            sumup_scopes: env_or("SUMUP_SCOPES", SUMUP_SCOPES),
+            sumup_affiliate: env("SUMUP_AFFILIATE_KEY").map(|key| SumUpAffiliate {
+                app_id: env_or("SUMUP_APP_ID", SUMUP_APP_ID),
+                key,
+            }),
             storage: match env("S3_BUCKET") {
                 Some(bucket) => StorageConfig::S3 {
                     bucket,
@@ -221,7 +259,9 @@ impl Config {
         Self {
             database_url: database_url.to_owned(),
             listen_addr: "127.0.0.1:0".parse().unwrap(),
-            database_max_connections: 5,
+            // Enough for both job workers, see jobs::general_workers
+            database_max_connections: 8,
+            job_workers: 2,
             run_workers: false,
             site_url: "https://bazarpro.test".to_owned(),
             app_origins: DEFAULT_APP_ORIGINS.split(',').map(str::to_owned).collect(),
@@ -231,6 +271,10 @@ impl Config {
             email_from: "BazarPro <noreply@bazarpro.test>".to_owned(),
             google: None,
             github: None,
+            sumup: None,
+            sumup_api_url: SUMUP_API_URL.to_owned(),
+            sumup_scopes: SUMUP_SCOPES.to_owned(),
+            sumup_affiliate: None,
             storage: StorageConfig::Local {
                 dir: "unused-in-tests".to_owned(),
             },

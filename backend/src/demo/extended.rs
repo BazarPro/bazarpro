@@ -2,7 +2,8 @@
 //! running right now, an upcoming ski bazaar, a flea market that just ended and one long
 //! ago, an event waiting for approval, a rejected one, a full one and a spam event an
 //! admin hid. Around them: helpers, a walk-in seller, discounts, offers in every state,
-//! questions, messages to sellers, payouts, reports and contact messages.
+//! questions, messages to sellers, payouts, reports and contact messages. Last, edge cases
+//! for the layout tests (`edge`).
 
 use std::collections::HashMap;
 
@@ -23,6 +24,9 @@ use crate::config::InstanceMode;
 use crate::i18n::Locale;
 use crate::rpc::Ctx;
 use crate::storage;
+
+mod edge;
+pub use edge::EDGE_WORD_TITLE;
 
 pub const KIDS_TITLE: Text = t(
     "Kinderbasar Kita Sonnenschein",
@@ -686,6 +690,9 @@ pub async fn insert(seeder: &Seeder, ctx: &mut Ctx, core: &CoreUsers) -> anyhow:
     other_events(&mut demo, &people)
         .await
         .context("other events")?;
+    edge::edge_cases(&mut demo, &people)
+        .await
+        .context("edge cases")?;
     contact_messages(&mut demo)
         .await
         .context("contact messages")?;

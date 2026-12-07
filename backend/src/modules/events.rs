@@ -45,14 +45,6 @@ pub const TIME_BOUNDARIES_JOB: &str = "events.touchTimeBoundaries";
 /// covers its minute. A boundary seen twice only costs one more refetch.
 const TIME_BOUNDARY_WINDOW: Duration = Duration::minutes(2);
 const MAX_SELLER_NOTE: usize = 2000;
-const SERVICES: [&str; 6] = [
-    "Parkplatz",
-    "Skiservice",
-    "Fahrradcodierung",
-    "Gastronomie",
-    "Imbiss",
-    "Getränke",
-];
 const VISIBILITIES: [&str; 3] = ["public", "logged-in", "approved"];
 const LABEL_FORMATS: [&str; 2] = ["standard", "small"];
 const LABEL_MARKS: [&str; 2] = ["universal", "none"];
@@ -771,6 +763,7 @@ struct FeaturesArgs {
     max_fees_per_seller: Option<Option<f64>>,
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
+    card_payments: Option<bool>,
     direct_sale: Option<bool>,
     /// Absent (older apps): switch and window stay as stored
     registration_open: Option<bool>,
@@ -1166,6 +1159,15 @@ fn sanitize_features(
         ),
     );
     put(
+        "cardPayments",
+        json!(
+            features
+                .card_payments
+                .or(previous_bool("cardPayments"))
+                .unwrap_or(false)
+        ),
+    );
+    put(
         "directSale",
         json!(
             features
@@ -1438,8 +1440,8 @@ fn money(value: f64, field: &str) -> AppResult<Decimal> {
         .ok_or_else(|| invalid(field))
 }
 
-fn check_lists(services: &[String], visibility: &str) -> AppResult<()> {
-    if let Some(service) = services.iter().find(|s| !SERVICES.contains(&s.as_str())) {
+async fn check_lists(ctx: &mut Ctx, services: &[String], visibility: &str) -> AppResult<()> {
+    if let Some(service) = super::services::check(ctx.conn(), services).await? {
         return Err(invalid(&format!("services: {service}")));
     }
     if !VISIBILITIES.contains(&visibility) {
@@ -1518,8 +1520,35 @@ struct CreateArgs {
 
 /// Creates an event with the creator as organizer. Public events on the platform wait for
 /// approval; in a self-hosted instance only admins create events, without approval.
+/// The texts of an event within their limits (text_limits); unchanged ones stay as stored.
+fn check_text_lengths(
+    title: &str,
+    description: &str,
+    location: &str,
+    contact: &str,
+    stored: Option<&docs::Event>,
+) -> AppResult<()> {
+    use super::text_limits::check;
+    check("eventTitle", title, stored.map(|e| e.title.as_str()))?;
+    check(
+        "eventLocation",
+        location,
+        stored.map(|e| e.location.as_str()),
+    )?;
+    check(
+        "eventDescription",
+        description,
+        stored.map(|e| e.description.as_str()),
+    )?;
+    check(
+        "eventContact",
+        contact,
+        stored.map(|e| e.contact_info.as_str()),
+    )
+}
+
 async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
-    if !flags::get(ctx.conn(), "is_event_creation_enabled", true).await? {
+    if !flags::get(ctx.conn(), flags::EVENT_CREATION_ENABLED, true).await? {
         return Err(AppError::forbidden("feature.eventCreationDisabled"));
     }
     let user = ctx.require_user()?;
@@ -1527,7 +1556,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     if single && !is_platform_admin(ctx.conn(), Some(user)).await? {
         return Err(AppError::forbidden("auth.adminOnlyEvents"));
     }
-    check_lists(&args.services, &args.visibility)?;
+    check_text_lengths(
+        &args.title,
+        &args.description,
+        &args.location,
+        &args.contact_info,
+        None,
+    )?;
+    check_lists(ctx, &args.services, &args.visibility).await?;
     check_access_code(&args.visibility, args.access_code.as_deref())?;
     check_files(
         ctx,
@@ -1552,7 +1588,7 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
            logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::event_service[], $10::event_visibility, $11,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
            $26, $27)
          RETURNING id",
@@ -1641,7 +1677,14 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         return Err(AppError::forbidden("auth.forbidden"));
     }
     let clear_vendor_limit = args.clear_vendor_limit == Some(true);
-    check_lists(&args.services, &args.visibility)?;
+    check_text_lengths(
+        &args.title,
+        &args.description,
+        &args.location,
+        &args.contact_info,
+        Some(&event),
+    )?;
+    check_lists(ctx, &args.services, &args.visibility).await?;
     // Without a code in the arguments the stored one stays
     let event_code = args.access_code.as_deref().or(event.access_code.as_deref());
     check_access_code(&args.visibility, event_code)?;
@@ -1748,7 +1791,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
            cover_image_id = CASE WHEN $4 THEN NULL ELSE COALESCE($5, cover_image_id) END,
            map_image_id = CASE WHEN $6 THEN NULL ELSE COALESCE($7, map_image_id) END,
            location = $8, start_date = $9, end_date = $10, contact_info = $11, commission = $12,
-           services = $13::event_service[], visibility = $14::event_visibility,
+           services = $13::text[], visibility = $14::event_visibility,
            access_code = CASE WHEN $15 THEN $16 ELSE access_code END,
            vendor_limit = CASE WHEN $17 THEN $18 ELSE vendor_limit END,
            features = $19,
@@ -2006,6 +2049,9 @@ struct FinancialSummary {
     total_fees_to_collect: Decimal,
     sellers_to_collect: Vec<SellerToCollect>,
     cash_in_hand_soll: Decimal,
+    /// Paid by card: part of the revenue, but on the organizer's account, not in the cash box
+    total_card_revenue: Decimal,
+    card_sales_count: i64,
     sales_count: usize,
     vendors_paid_count: usize,
     vendors_total_count: usize,
@@ -2024,6 +2070,15 @@ async fn get_event_financial_summary(
     let net: Decimal = purchases.iter().map(|p| p.total_amount).sum();
     let commission: Decimal = purchases.iter().map(|p| p.commission_amount).sum();
     let payout_soll: Decimal = purchases.iter().map(|p| p.payout_amount).sum();
+    let (card_sales, card): (i64, Decimal) = sqlx::query_as(
+        // What the desk took by card: at a direct sale only the commission
+        "SELECT count(*),
+           COALESCE(sum(CASE WHEN direct_sale THEN commission_amount ELSE total_amount END), 0)
+         FROM purchases WHERE event_id = $1 AND payment_method = 'card'",
+    )
+    .bind(event)
+    .fetch_one(ctx.conn())
+    .await?;
     let direct: Decimal = purchases
         .iter()
         .filter(|p| p.direct_sale)
@@ -2086,7 +2141,10 @@ async fn get_event_financial_summary(
         total_fees_collected: fees_collected,
         total_fees_to_collect: to_collect.iter().map(|s| s.amount).sum(),
         sellers_to_collect: to_collect,
-        cash_in_hand_soll: taken - paid_out + fees_collected,
+        // Payouts are made in cash, so with many card payments this can be negative
+        cash_in_hand_soll: taken - card - paid_out + fees_collected,
+        total_card_revenue: card,
+        card_sales_count: card_sales,
         sales_count: purchases.len(),
         vendors_paid_count: vendors.iter().filter(|v| v.paid).count(),
         vendors_total_count: vendors.iter().filter(to_settle).count(),
