@@ -26,15 +26,15 @@ interface PageProps {
  */
 type Islands<Name extends string> = { [Key in Name]?: ReactNode };
 
-/** `/`; the upcoming bazaars follow with their island (#68, step 4). */
 export function Landing({
   locale,
   process,
+  events,
   features,
-}: PageProps & Islands<'process' | 'features'>) {
+}: PageProps & Islands<'process' | 'events' | 'features'>) {
   return (
     <SiteRoot locale={locale}>
-      <LandingContent process={process ?? null} features={features ?? null} />
+      <LandingContent process={process ?? null} events={events} features={features ?? null} />
     </SiteRoot>
   );
 }

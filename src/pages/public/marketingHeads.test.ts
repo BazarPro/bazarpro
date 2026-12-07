@@ -18,8 +18,8 @@ const FAQ_PAGES = [
 const looksLikeKey = (text: string) => /^[a-z]+(\.[a-zA-Z]+)+$/.test(text);
 
 describe('marketing heads', () => {
-  it('cover the start page and every marketing route of the server', () => {
-    expect([...MARKETING_PAGES].sort()).toEqual(['/', ...MARKETING_ROUTES].sort());
+  it('cover the start page, the contact page and every marketing route of the server', () => {
+    expect([...MARKETING_PAGES].sort()).toEqual(['/', '/contact', ...MARKETING_ROUTES].sort());
     for (const page of MARKETING_PAGES) expect(isLocalizedRoute(page), page).toBe(true);
   });
 
@@ -41,7 +41,9 @@ describe('marketing heads', () => {
       }
 
       const blocks = [head.jsonLd ?? []].flat();
-      expect(blocks.length).toBe(page === '/labels' ? 0 : page === '/features' ? 1 : 2);
+      expect(blocks.length).toBe(
+        ['/labels', '/contact'].includes(page) ? 0 : page === '/features' ? 1 : 2
+      );
       for (const block of blocks) {
         if ('url' in block) expect(block.url).toBe('https://site.test');
         if (block['@type'] === 'SoftwareApplication') expect(block.inLanguage).toBe(locale);

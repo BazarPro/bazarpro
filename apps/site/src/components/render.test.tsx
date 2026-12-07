@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { EventTypeId } from '@app/lib/eventTypes';
+import { ContactContent } from '@app/pages/public/company/ContactContent';
 import { MARKETING_PAGES, type MarketingPage } from '@app/pages/public/marketingHeads';
 import type { Locale } from '@app/shared/constants';
 import { BAZAAR_TYPE_PAGES, isLocalizedRoute, localizedPath } from '@app/shared/localizedRoutes';
@@ -9,6 +10,7 @@ import { APP_URL } from '../lib/config';
 import { About, BazaarType, Comparison, Features, Labels, Landing, Pricing } from './pages';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { SiteRoot } from './SiteRoot';
 
 /** Renders like the build does: on the server, to plain HTML. */
 function render(element: ReactElement): { html: string; hrefs: string[] } {
@@ -29,7 +31,14 @@ const TYPE_OF_PAGE = Object.fromEntries(
 function pageElement(page: MarketingPage, locale: Locale): ReactElement {
   switch (page) {
     case '/':
-      return <Landing locale={locale} process={island('process')} features={island('features')} />;
+      return (
+        <Landing
+          locale={locale}
+          process={island('process')}
+          events={island('events')}
+          features={island('features')}
+        />
+      );
     case '/features':
       return <Features locale={locale} features={island('features')} />;
     case '/labels':
@@ -38,6 +47,15 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
       return <Pricing locale={locale} />;
     case '/about':
       return <About locale={locale} />;
+    case '/contact':
+      // The form is the page's one island (Contact.tsx); its HTML from the build, as here
+      return (
+        <div data-island="contact">
+          <SiteRoot locale={locale}>
+            <ContactContent send={async () => {}} />
+          </SiteRoot>
+        </div>
+      );
     case '/vergleich':
       return <Comparison locale={locale} />;
     default:
@@ -46,7 +64,8 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
 }
 
 const ISLANDS: Partial<Record<MarketingPage, string[]>> = {
-  '/': ['process', 'features'],
+  '/': ['process', 'events', 'features'],
+  '/contact': ['contact'],
   '/features': ['features'],
   '/labels': ['game'],
 };
@@ -82,7 +101,7 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
     expectSiteLinks(hrefs);
     // A missing text would show its key
     expect(html).not.toMatch(
-      />\s*(featuresPage|landing|footer|bazaarPages|comparison|pricing|about|labelsPage)\.[a-z]+\.?[a-z]*\s*</i
+      />\s*(featuresPage|landing|footer|bazaarPages|comparison|pricing|about|labelsPage|contact)\.[a-z]+\.?[a-z]*\s*</i
     );
     // Interactive parts only as islands, where the page has some
     const islands = [...html.matchAll(/data-island="([^"]+)"/g)].map((match) => match[1]);

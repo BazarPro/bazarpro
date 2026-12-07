@@ -34,3 +34,9 @@ export const PLAUSIBLE =
   plausibleDomain && plausibleApiHost
     ? { domain: plausibleDomain, apiHost: plausibleApiHost }
     : null;
+
+/**
+ * The backend the islands ask (upcoming bazaars, contact form): the app's, under `/api`.
+ * It must allow this site's origin (APP_ORIGINS of the backend).
+ */
+export const API_URL = withoutTrailingSlash(import.meta.env.PUBLIC_API_URL ?? APP_URL);

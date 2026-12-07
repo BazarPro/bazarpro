@@ -9,13 +9,17 @@ import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../shared/localizedRoutes
  * with an i18n instance of its own and knows its address from its configuration.
  */
 
-/** The marketing pages with a head here; /contact comes with its form. */
+/**
+ * The marketing pages with a head here. /contact also stays in the app, for self-hosted
+ * instances, with their name in the head (ContactPage).
+ */
 export const MARKETING_PAGES = [
   '/',
   '/features',
   '/labels',
   '/pricing',
   '/about',
+  '/contact',
   ...Object.values(BAZAAR_TYPE_PAGES),
   COMPARISON_PAGE,
 ] as const;
@@ -142,6 +146,11 @@ export function marketingHead(page: MarketingPage, context: HeadContext): Market
         title: t('about.seoTitle'),
         description: t('about.seoDescription'),
         jsonLd: [organization(context), app()],
+      };
+    case '/contact':
+      return {
+        title: t('contact.seoTitle', { brand: 'BazarPro' }),
+        description: t('contact.seoDescription', { brand: 'BazarPro' }),
       };
     case COMPARISON_PAGE:
       return {

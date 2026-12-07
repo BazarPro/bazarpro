@@ -29,6 +29,7 @@ npm run check -w apps/site    # type check of the .astro files and the app files
 | --------------------------- | ---------------------------------------------------------------------------- |
 | `SITE_URL`                  | Address of the site for canonical, hreflang, sitemap (`https://bazarpro.de`) |
 | `PUBLIC_APP_URL`            | Links into the app: sign-in, start, legal texts (`https://app.bazarpro.de`)  |
+| `PUBLIC_API_URL`            | Backend of the islands (bazaars, contact form); `PUBLIC_APP_URL` without     |
 | `PUBLIC_PLAUSIBLE_DOMAIN`   | Plausible site, as `PLAUSIBLE_DOMAIN` of the app; off without                |
 | `PUBLIC_PLAUSIBLE_API_HOST` | Plausible server, as `PLAUSIBLE_API_HOST` of the app                         |
 
@@ -43,7 +44,16 @@ npm run check -w apps/site    # type check of the .astro files and the app files
 - **Islands:** pages are plain HTML. Interactive parts (process carousel, feature tabs, sorting
   game) are React islands in `apps/site/src/islands/`; the app pages take them as props (`features`,
   `game`), the `.astro` page passes them as named slots. An island loads only the translation files
-  it names (`NAMESPACES`); `islands.test.tsx` checks that they suffice.
+  it names (`NAMESPACES`); `islands.test.tsx` checks that they suffice, `islands.browser.test.tsx`
+  that they also suffice for the app's helpers (dates, prices, error texts) in the browser.
+- **Live data:** the upcoming bazaars and the contact form ask the app's backend from the browser
+  (`src/lib/api/publicApi.ts`: plain HTTP, no cookies, no live updates). The backend must allow
+  the site's origin in `APP_ORIGINS`. Locally:
+  `APP_ORIGINS=http://127.0.0.1:4321` for the backend and `PUBLIC_API_URL=http://127.0.0.1:3000`
+  for the site. Without an answer the start page offers the bazaar search of the app instead.
+- **Styles:** Tailwind reads only the app's components the site renders (`@source` in
+  `apps/site/src/styles/site.css`). A new one goes into that list; `sources.test.ts` names any
+  that is missing.
 
 ### Demo data
 

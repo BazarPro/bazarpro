@@ -6,12 +6,20 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from '@app/shared/constants';
  * island loads the namespaces of that island in its language, not all texts of the app.
  */
 const files = import.meta.glob<Record<string, unknown>>(
-  '../../../../src/locales/*/{account,common,company,landing,organizer,records}.json',
+  '../../../../src/locales/*/{account,common,company,errors,events,landing,organizer,records}.json',
   { import: 'default' }
 );
 
 /** The namespaces of the islands; a new one also goes into the pattern above. */
-export type Namespace = 'account' | 'common' | 'company' | 'landing' | 'organizer' | 'records';
+export type Namespace =
+  | 'account'
+  | 'common'
+  | 'company'
+  | 'errors'
+  | 'events'
+  | 'landing'
+  | 'organizer'
+  | 'records';
 
 const instances = new Map<string, Promise<I18n>>();
 
