@@ -1,11 +1,23 @@
+import type { i18n as I18n } from 'i18next';
 import { GITHUB_URL } from './links';
 import i18n from '../i18n';
 import { getSiteUrl } from './seo';
 
 /** schema.org data for the marketing pages (rich results in search engines). */
 
-export function softwareApplication(featureList?: string[]) {
-  const siteUrl = getSiteUrl();
+/**
+ * The marketing site (apps/site) renders every language in one build, each with its own
+ * i18n instance, and knows its address from its configuration; the app uses its own.
+ */
+export interface StructuredDataContext {
+  i18n?: I18n;
+  siteUrl?: string;
+}
+
+export function softwareApplication(
+  featureList?: string[],
+  { i18n: texts = i18n, siteUrl = getSiteUrl() }: StructuredDataContext = {}
+) {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -13,8 +25,8 @@ export function softwareApplication(featureList?: string[]) {
     url: siteUrl,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web, Android, iOS',
-    inLanguage: i18n.resolvedLanguage ?? 'de',
-    description: i18n.t('meta.appDescription', { ns: 'landing' }),
+    inLanguage: texts.resolvedLanguage ?? 'de',
+    description: texts.t('meta.appDescription', { ns: 'landing' }),
     isAccessibleForFree: true,
     license: 'https://opensource.org/licenses/MIT',
     codeRepository: GITHUB_URL,
@@ -23,8 +35,7 @@ export function softwareApplication(featureList?: string[]) {
   };
 }
 
-export function organization() {
-  const siteUrl = getSiteUrl();
+export function organization({ siteUrl = getSiteUrl() }: StructuredDataContext = {}) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',

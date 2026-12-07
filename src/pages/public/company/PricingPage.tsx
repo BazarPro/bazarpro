@@ -1,45 +1,39 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, Check, Cloud, Server } from 'lucide-react';
 import { useMemo } from 'react';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
 import { selfHostUrl } from '../../../lib/links';
-import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
-import { useStartActions } from './components/useStartActions';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../lib/startTargets';
 import { Trans, useTranslation } from 'react-i18next';
 
 const HOSTED_FEATURES = ['unlimited', 'labels', 'settlement', 'instant'] as const;
 
 const SELFHOSTED_FEATURES = ['allFeatures', 'ownData', 'ownDomain', 'docker'] as const;
 
-const FAQ = ['free', 'useCases', 'commission', 'hardware', 'universalLabels', 'selfHost'] as const;
-
 export function PricingPage() {
-  const { isAuthenticated, registrationOpen, goToOrganizer, goToSeller } = useStartActions();
-  const { t, i18n } = useTranslation(['company', 'landing']);
-  const faq = useMemo(
-    () =>
-      FAQ.map((id) => ({
-        question: t(`pricing.faq.items.${id}.question`),
-        answer: t(`pricing.faq.items.${id}.answer`),
-      })),
-    [t]
+  return (
+    <MarketingPageFrame page="/pricing">
+      <PricingContent />
+    </MarketingPageFrame>
   );
-  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function PricingContent() {
+  const { isAuthenticated, registrationOpen, app } = useMarketing();
+  const { t, i18n } = useTranslation(['company', 'landing']);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq('/pricing', i18n), [i18n, t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('pricing.seoTitle')}
-        description={t('pricing.seoDescription')}
-        canonical="/pricing"
-        jsonLd={jsonLd}
-      />
-
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t('pricing.eyebrow')}
@@ -66,17 +60,15 @@ export function PricingPage() {
               )}
               highlighted
               action={
-                <Button
-                  size="lg"
-                  className="group h-12 w-full text-base font-semibold"
-                  onClick={goToOrganizer}
-                >
-                  {isAuthenticated
-                    ? t('landing:actions.myEvents')
-                    : registrationOpen
-                      ? t('pricing.hosted.register')
-                      : t('pricing.hosted.login')}
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                <Button asChild size="lg" className="group h-12 w-full text-base font-semibold">
+                  <MarketingLink to={app(START_PATHS.organizer)}>
+                    {isAuthenticated
+                      ? t('landing:actions.myEvents')
+                      : registrationOpen
+                        ? t('pricing.hosted.register')
+                        : t('pricing.hosted.login')}
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </MarketingLink>
                 </Button>
               }
             />
@@ -115,15 +107,9 @@ export function PricingPage() {
 
         <OpenSourceSection />
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
-
-      <Footer />
-    </div>
+    </>
   );
 }
 

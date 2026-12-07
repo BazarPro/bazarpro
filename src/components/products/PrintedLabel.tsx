@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { LabelFormat } from '../../shared/constants';
+import { helveticaWidth } from '../../lib/labelFontMetrics';
 import { MM_PER_PT, planLabel, type LabelText, type MeasureText } from '../../lib/labelLayout';
 import { qrRuns, screenQr } from '../../lib/qrCode';
 import { cn } from '../../lib/utils';
@@ -13,13 +14,15 @@ let context: CanvasRenderingContext2D | null | undefined;
 const measure: MeasureText = (text, pt, bold) => {
   if (context === undefined) {
     try {
-      context = document.createElement('canvas').getContext('2d');
+      context =
+        typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
     } catch {
       context = null;
     }
   }
   const em = pt * MM_PER_PT;
-  if (!context) return text.length * em * (bold ? 0.58 : 0.53);
+  // Without a canvas (rendering on a server): the font's widths from a table
+  if (!context) return helveticaWidth(text, bold) * em;
   // At 100 px for precision, then scaled to the font size in mm
   context.font = `${bold ? 'bold ' : ''}100px ${FONT_FAMILY}`;
   return (context.measureText(text).width / 100) * em;

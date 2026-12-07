@@ -1,0 +1,23 @@
+---
+import type { EventTypeId } from '@app/lib/eventTypes';
+import { BAZAAR_TYPE_PAGES } from '@app/shared/localizedRoutes';
+import { BazaarType } from '../../components/pages';
+import Base from '../../layouts/Base.astro';
+import { localeStaticPaths } from '../../lib/head';
+
+/** `/kinderbasar`, `/fahrradboerse`, …: German addresses in every language (localizedRoutes.ts) */
+export function getStaticPaths() {
+  return Object.entries(BAZAAR_TYPE_PAGES).flatMap(([type, path]) =>
+    localeStaticPaths().map(({ params, props }) => ({
+      params: { ...params, bazaarType: path.slice(1) },
+      props: { ...props, type: type as EventTypeId, path },
+    }))
+  );
+}
+
+const { locale, type, path } = Astro.props;
+---
+
+<Base locale={locale} path={path}>
+  <BazaarType locale={locale} type={type} />
+</Base>

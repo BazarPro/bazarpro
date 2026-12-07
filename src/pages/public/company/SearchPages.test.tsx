@@ -9,17 +9,6 @@ import { ComparisonPage } from './ComparisonPage';
 vi.mock('../../../components/seo/Seo', () => ({ Seo: () => null }));
 vi.mock('../../../components/layout/Footer', () => ({ Footer: () => null }));
 vi.mock('../landing/components/LandingCTA', () => ({ LandingCTA: () => null }));
-vi.mock('../../../hooks/useFeatureFlags', () => ({
-  useFeatureFlags: () => ({ isDemoMode: false }),
-}));
-vi.mock('./components/useStartActions', () => ({
-  useStartActions: () => ({
-    isAuthenticated: false,
-    registrationOpen: true,
-    goToOrganizer: vi.fn(),
-    goToSeller: vi.fn(),
-  }),
-}));
 
 /** A missing text shows its key, e.g. "bazaarPages.skiBazaar.faq.cost.question". */
 function expectNoMissingTexts(container: HTMLElement) {

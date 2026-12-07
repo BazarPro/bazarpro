@@ -55,3 +55,6 @@ backend/target/
 # Lasttests (backend/bench)
 backend/bench/.data.json
 backend/bench/results/
+
+# Astro (apps/site)
+.astro

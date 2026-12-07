@@ -1,0 +1,16 @@
+---
+import { CONTACT_CLASS } from '@app/pages/public/company/ContactContent';
+import type { Locale } from '@app/shared/constants';
+import Contact from '../../islands/Contact';
+import Base from '../../layouts/Base.astro';
+import { localeStaticPaths } from '../../lib/head';
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+---
+
+<!-- The form is the page: it hydrates right away, not only when scrolled to -->
+<Base locale={locale} path="/contact" class={CONTACT_CLASS}>
+  <Contact client:load locale={locale} />
+</Base>

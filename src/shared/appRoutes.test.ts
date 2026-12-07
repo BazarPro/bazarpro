@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { START_PATHS } from '../lib/startTargets';
 import { APP_ROUTES, isAppRoute } from './appRoutes';
 
 describe('APP_ROUTES', () => {
@@ -8,6 +9,10 @@ describe('APP_ROUTES', () => {
     const app = readFileSync(path.join(import.meta.dirname, '..', 'App.tsx'), 'utf8');
     const routes = [...app.matchAll(/\spath="([^"]+)"/g)].map((match) => match[1]);
     expect(routes.filter((route) => route !== '*').sort()).toEqual([...APP_ROUTES].sort());
+  });
+
+  it('has the start routes the marketing pages link to', () => {
+    for (const path of Object.values(START_PATHS)) expect(APP_ROUTES).toContain(path);
   });
 });
 

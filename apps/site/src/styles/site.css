@@ -1,0 +1,17 @@
+/* The app's theme (colours, fonts, dark mode) and Tailwind. The classes come from the
+   site and from those components of the app it renders, not from the whole app (that
+   would be some 200 KB of CSS): src/sources.test.ts checks that every component of the
+   app the site imports is listed here. */
+@import '../../../../src/styles/index.css';
+
+@source '../../../../src/pages/public/landing';
+@source '../../../../src/pages/public/company/{AboutPage,BazaarTypePage,ComparisonPage,ContactContent,FeaturesPage,LabelsPage,PricingPage}.tsx';
+@source '../../../../src/pages/public/company/components';
+@source '../../../../src/components/marketing';
+@source '../../../../src/components/illustrations';
+@source '../../../../src/components/ui/{QrCode,StorageImage,button,checkbox,fallback-image,image-with-fallback,input,label,loading,scroll-row,skeleton,table,text-area}.tsx';
+@source '../../../../src/components/ui/button-variants.ts';
+@source '../../../../src/components/layout/{BrandLogo,BrandMark,Footer,LanguageSwitcher,LanguageVersions}.tsx';
+@source '../../../../src/components/events/BazaarCard.tsx';
+@source '../../../../src/components/products/PrintedLabel.tsx';
+@source '../../../../src/components/sellers/SortMarkBadge.tsx';

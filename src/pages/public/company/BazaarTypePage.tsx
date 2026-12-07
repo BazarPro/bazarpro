@@ -1,31 +1,20 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
 import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
-import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
-import { useLocalizedPath } from '../../../i18n/useLocale';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { EVENT_TYPES, type EventTypeId } from '../../../lib/eventTypes';
 import { DEMO_URL, docsUrl } from '../../../lib/links';
-import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
-import { useStartActions } from './components/useStartActions';
 
 const STEPS = ['prepare', 'labels', 'sale', 'payout'] as const;
-
-/** Questions per kind of bazaar: texts at company.bazaarPages.<kind>.faq.<id> */
-const FAQ: Record<EventTypeId, string[]> = {
-  kidsBazaar: ['cost', 'numbers', 'hardware', 'offline'],
-  clothingBazaar: ['cost', 'fleaMarket', 'photos', 'unsold'],
-  skiBazaar: ['cost', 'negotiate', 'questions', 'hardware'],
-  bikeExchange: ['cost', 'police', 'clubs', 'hardware'],
-};
 
 /** Guides in the documentation, where there is one for the kind */
 const GUIDES: Partial<Record<EventTypeId, string>> = {
@@ -38,33 +27,26 @@ const GUIDES: Partial<Record<EventTypeId, string>> = {
  * `/fahrradboerse`): how it runs with BazarPro, questions, and a start with its template.
  */
 export function BazaarTypePage({ type }: { type: EventTypeId }) {
+  return (
+    <MarketingPageFrame page={BAZAAR_TYPE_PAGES[type]}>
+      <BazaarTypeContent type={type} />
+    </MarketingPageFrame>
+  );
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function BazaarTypeContent({ type }: { type: EventTypeId }) {
   const { t, i18n } = useTranslation(['company', 'organizer', 'landing']);
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
-  const { isDemoMode } = useFeatureFlags();
-  const navigate = useNavigate();
-  const localized = useLocalizedPath();
+  const { isDemoMode, page, app } = useMarketing();
   const kind = EVENT_TYPES.find((entry) => entry.id === type)!;
   const key = `bazaarPages.${type}`;
   const guide = GUIDES[type];
 
-  const faq = useMemo(
-    () =>
-      FAQ[type].map((id) => ({
-        question: t(`${key}.faq.${id}.question` as never),
-        answer: t(`${key}.faq.${id}.answer` as never),
-      })),
-    [t, key, type]
-  );
-  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq(BAZAAR_TYPE_PAGES[type], i18n), [type, i18n, t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t(`${key}.seoTitle` as never)}
-        description={t(`${key}.seoDescription` as never)}
-        canonical={BAZAAR_TYPE_PAGES[type]}
-        jsonLd={jsonLd}
-      />
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t(`${key}.eyebrow` as never)}
@@ -78,13 +60,11 @@ export function BazaarTypePage({ type }: { type: EventTypeId }) {
           actions={
             <>
               {/* Opens the creation wizard with this template, also without an account */}
-              <Button
-                size="lg"
-                className="group h-12 px-6 text-base font-semibold"
-                onClick={() => navigate(`/events/new?type=${type}`)}
-              >
-                {t('bazaarPages.start')}
-                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
+                <MarketingLink to={app(`/events/new?type=${type}`)}>
+                  {t('bazaarPages.start')}
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </MarketingLink>
               </Button>
               {!isDemoMode && (
                 <Button
@@ -172,8 +152,8 @@ export function BazaarTypePage({ type }: { type: EventTypeId }) {
               <ul className="grid gap-4 sm:grid-cols-3">
                 {EVENT_TYPES.filter((other) => other.id !== type).map((other) => (
                   <li key={other.id}>
-                    <Link
-                      to={localized(BAZAAR_TYPE_PAGES[other.id])}
+                    <MarketingLink
+                      to={page(BAZAAR_TYPE_PAGES[other.id])}
                       className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
                     >
                       <ItemPhoto kind={other.item} className="aspect-[16/9]" />
@@ -186,7 +166,7 @@ export function BazaarTypePage({ type }: { type: EventTypeId }) {
                           {t(`organizer:eventTypes.${other.id}.text` as never)}
                         </span>
                       </span>
-                    </Link>
+                    </MarketingLink>
                   </li>
                 ))}
               </ul>
@@ -196,20 +176,15 @@ export function BazaarTypePage({ type }: { type: EventTypeId }) {
         </section>
       </main>
 
-      <LandingCTA
-        isAuthenticated={!!isAuthenticated}
-        onOrganizerClick={goToOrganizer}
-        onSellerClick={goToSeller}
-      />
-      <Footer />
-    </div>
+      <LandingCTA />
+    </>
   );
 }
 
 /** Points those who use other bazaar software to the comparison. */
 function ComparisonTeaser() {
   const { t } = useTranslation('company');
-  const localized = useLocalizedPath();
+  const { page } = useMarketing();
   return (
     <div className="flex flex-col items-start gap-4 rounded-[1.5rem] border bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:p-8">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -220,9 +195,9 @@ function ComparisonTeaser() {
         <p className="text-pretty text-muted-foreground">{t('bazaarPages.comparisonText')}</p>
       </div>
       <Button asChild variant="outline" className="shrink-0">
-        <Link to={localized(COMPARISON_PAGE)}>
+        <MarketingLink to={page(COMPARISON_PAGE)}>
           {t('bazaarPages.comparisonLink')} <ArrowRight />
-        </Link>
+        </MarketingLink>
       </Button>
     </div>
   );
