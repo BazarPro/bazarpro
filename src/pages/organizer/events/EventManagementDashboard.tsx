@@ -241,7 +241,8 @@ export function EventManagementDashboard() {
 
         {/* Which bazaar and where it stands: compact, the next step is what counts here */}
         <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-4">
+          {/* The picture at the top: a long title or address makes the text tall on phones */}
+          <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
             <ImageWithFallback
               alt=""
               storageId={event.coverImage}
@@ -253,12 +254,12 @@ export function EventManagementDashboard() {
                 {event.title}
               </h1>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="size-4 shrink-0" />
+                <span className="flex items-start gap-1.5">
+                  <Calendar className="mt-0.5 size-4 shrink-0" />
                   {formatDateRangeDE(event.startDate, event.endDate)}
                 </span>
                 <span className="flex min-w-0 items-start gap-1.5 sm:items-center">
-                  <MapPin className="size-4 shrink-0" />
+                  <MapPin className="mt-0.5 size-4 shrink-0 sm:mt-0" />
                   {/* Phones wrap the full address; wide screens keep it on one line */}
                   <span className="sm:truncate">{formatEventPlace(event)}</span>
                 </span>

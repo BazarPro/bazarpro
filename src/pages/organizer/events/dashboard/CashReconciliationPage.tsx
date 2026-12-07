@@ -60,6 +60,7 @@ export function CashReconciliationPage() {
   const cashShort = summary.cashInHandSoll < -0.005;
   // Direct sale: the sellers have their money, so there may be nobody to settle
   const nothingToSettle = summary.vendorsTotalCount === 0 && summary.totalDirectSales > 0.005;
+  const openCount = summary.vendorsTotalCount - summary.vendorsPaidCount;
   const payoutProgress =
     summary.vendorsTotalCount > 0
       ? (summary.vendorsPaidCount / summary.vendorsTotalCount) * 100
@@ -73,9 +74,10 @@ export function CashReconciliationPage() {
 
       {/* The one figure that matters, how it splits up, and the one thing to do */}
       <Card>
-        <CardContent className="grid gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start">
-          <div className="space-y-5">
-            <div>
+        <CardContent className="grid grid-cols-1 gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start">
+          <div className="min-w-0 space-y-5">
+            {/* A container, so the big figure fits its width: five digits with large text */}
+            <div className="@container">
               <p className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
                 {t('cash.shouldBe')}
                 <InfoTip label={t('cash.howTitle')}>
@@ -102,7 +104,7 @@ export function CashReconciliationPage() {
                   )}
                 </InfoTip>
               </p>
-              <p className="mt-1 flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold tabular-nums min-[360px]:text-4xl sm:text-5xl">
+              <p className="mt-1 flex items-center gap-3 whitespace-nowrap text-[min(2.25rem,11cqw)] font-extrabold tabular-nums sm:text-5xl">
                 <Banknote className="h-8 w-8 shrink-0 text-primary sm:h-10 sm:w-10" />
                 {formatPrice(summary.cashInHandSoll)} €
               </p>
@@ -121,13 +123,24 @@ export function CashReconciliationPage() {
             )}
             {/* The one thing to do here: pay the sellers still waiting */}
             {!allPaid && !nothingToSettle && summary.vendorsTotalCount > 0 && (
-              // Wraps on narrow phones instead of sticking out of the card
-              <Button asChild size="lg" className="h-auto min-h-11 whitespace-normal max-sm:w-full">
+              // How many are open as a small badge, so the words stay on one line on
+              // phones; with large text it wraps, rounded less so two lines do not look squeezed
+              <Button
+                asChild
+                size="lg"
+                className="h-auto min-h-11 whitespace-normal max-sm:w-full max-sm:rounded-2xl"
+              >
                 <Link to={`/events/view/${eventId}/sellers`} state={{ filter: 'open' }}>
-                  <Users className="h-5 w-5" />
-                  {t('cash.settleNow', {
-                    count: summary.vendorsTotalCount - summary.vendorsPaidCount,
-                  })}
+                  {/* Phones: room for the words and the count on one line */}
+                  <Users className="h-5 w-5 max-sm:hidden" />
+                  {t('cash.settleNow')}
+                  <span
+                    className="min-w-6 shrink-0 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
+                    title={t('cash.openCount', { count: openCount })}
+                  >
+                    <span aria-hidden="true">{openCount}</span>
+                    <span className="sr-only">{t('cash.openCount', { count: openCount })}</span>
+                  </span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -135,17 +148,18 @@ export function CashReconciliationPage() {
           </div>
 
           {/* What the sum is made of, read like a receipt */}
+          {/* Label and amount side by side; the amount moves below where words would break */}
           <dl className="divide-y rounded-xl border bg-muted/40 text-sm tabular-nums">
             <div className="px-4 py-2 text-xs font-semibold text-muted-foreground">
               {t('cash.breakdown')}
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
               <dt>{t('cash.pending')}</dt>
-              <dd className="whitespace-nowrap text-base font-semibold">
+              <dd className="ml-auto whitespace-nowrap text-base font-semibold">
                 {formatPrice(summary.totalPendingPayout)} €
               </dd>
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
               <dt>
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="text-muted-foreground">
@@ -168,25 +182,25 @@ export function CashReconciliationPage() {
                   </span>
                 )}
               </dt>
-              <dd className="whitespace-nowrap text-base font-semibold">
+              <dd className="ml-auto whitespace-nowrap text-base font-semibold">
                 {formatPrice(summary.totalCommission + summary.totalIntakeFees - capCredits)} €
               </dd>
             </div>
             {collecting && (
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3 text-warning-soft-foreground">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 text-warning-soft-foreground">
                 <dt>
                   <span aria-hidden="true" className="mr-1">
                     −
                   </span>
                   {t('cash.feesToCollect')}
                 </dt>
-                <dd className="whitespace-nowrap text-base font-semibold">
+                <dd className="ml-auto whitespace-nowrap text-base font-semibold">
                   {formatPrice(summary.totalFeesToCollect)} €
                 </dd>
               </div>
             )}
             {byCard && (
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
                 <dt>
                   <span aria-hidden="true" className="mr-1 text-muted-foreground">
                     −
@@ -198,14 +212,14 @@ export function CashReconciliationPage() {
                 </dd>
               </div>
             )}
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3 font-semibold">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-semibold">
               <dt>
                 <span aria-hidden="true" className="mr-1 text-muted-foreground">
                   =
                 </span>
                 {t('cash.shouldBe')}
               </dt>
-              <dd className="whitespace-nowrap text-base">
+              <dd className="ml-auto whitespace-nowrap text-base">
                 {formatPrice(summary.cashInHandSoll)} €
               </dd>
             </div>

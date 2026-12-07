@@ -328,5 +328,17 @@
     "pairingCode": "The code has 8 or 9 characters. You find it on the Solo under Connections → API → Connect.",
     "pairingFailed": "The Solo could not be paired. The code is valid for five minutes only, and the Solo must be logged out of its SumUp account.",
     "amount": "SumUp takes cards from 1 € only."
+  },
+  "text": {
+    "tooLong": {
+      "eventTitle": "The title must be at most {{max}} characters long.",
+      "eventLocation": "The venue must be at most {{max}} characters long.",
+      "eventDescription": "The description must be at most {{max}} characters long.",
+      "eventContact": "The contact details must be at most {{max}} characters long.",
+      "itemTitle": "The title must be at most {{max}} characters long.",
+      "itemDescription": "The description must be at most {{max}} characters long.",
+      "personName": "First and last name must be at most {{max}} characters long each.",
+      "other": "The text must be at most {{max}} characters long."
+    }
   }
 }

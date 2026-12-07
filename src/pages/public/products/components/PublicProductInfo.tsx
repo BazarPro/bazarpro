@@ -1,5 +1,6 @@
+import { formatItemPrice } from '../../../../lib/productDisplay';
 import { Badge } from '../../../../components/ui/badge';
-import { cn, formatPrice } from '../../../../lib/utils';
+import { cn } from '../../../../lib/utils';
 import { CONDITION_OPTIONS } from '../../../../constants/records';
 import { useTranslation } from 'react-i18next';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
@@ -47,10 +48,10 @@ export function PublicProductSummary({
         {discountedPrice ? (
           <>
             <span className="text-3xl sm:text-4xl font-bold tabular-nums">
-              {formatPrice(discountedPrice)} €
+              {formatItemPrice(discountedPrice)}
             </span>
             <span className="pb-1 text-muted-foreground line-through tabular-nums">
-              {formatPrice(price)} €
+              {formatItemPrice(price)}
             </span>
             {/* The discount as a yellow tag like on the cards, not in red: red means an error */}
             <span className="mb-1.5 rounded-md bg-tag px-2 py-0.5 text-xs font-bold text-tag-foreground">
@@ -64,7 +65,7 @@ export function PublicProductSummary({
               price === 0 && 'text-success-soft-foreground'
             )}
           >
-            {price === 0 ? t('price.free', { ns: 'seller' }) : `${formatPrice(price)} €`}
+            {price === 0 ? t('price.free', { ns: 'seller' }) : `${formatItemPrice(price)}`}
           </span>
         )}
         {negotiable && !sold && (

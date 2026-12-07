@@ -209,11 +209,28 @@ struct AddArgs {
     minimum_price: Option<f64>,
 }
 
+/// Title and description of an item within their limits (text_limits); unchanged ones
+/// stay as stored.
+pub(super) fn check_item_texts(
+    title: &str,
+    description: &str,
+    stored: Option<&docs::Product>,
+) -> AppResult<()> {
+    use super::text_limits::check;
+    check("itemTitle", title, stored.map(|p| p.title.as_str()))?;
+    check(
+        "itemDescription",
+        description,
+        stored.map(|p| p.description.as_str()),
+    )
+}
+
 async fn add_product(ctx: &mut Ctx, args: AddArgs) -> AppResult<Uuid> {
     let user = ctx.require_user()?;
     if args.vendor_id.0 != user {
         return Err(AppError::forbidden("auth.forbidden"));
     }
+    check_item_texts(&args.title, &args.description, None)?;
     check_condition(&args.condition)?;
     check_category(ctx.conn(), args.product_category.0).await?;
     assert_for_items(ctx.conn(), args.product_category.0).await?;
@@ -322,6 +339,7 @@ struct UpdateArgs {
 /// of a bazaar that keeps a record.
 async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     let product = own_unlocked_product(ctx, args.product_id.0).await?;
+    check_item_texts(&args.title, &args.description, Some(&product))?;
     check_condition(&args.condition)?;
     check_category(ctx.conn(), args.product_category.0).await?;
     if args.product_category.0 != product.product_category {

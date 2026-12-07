@@ -328,5 +328,17 @@
     "pairingCode": "Der Code hat 8 oder 9 Zeichen. Du findest ihn auf dem Solo unter Verbindungen → API → Verbinden.",
     "pairingFailed": "Der Solo ließ sich nicht koppeln. Der Code gilt nur fünf Minuten, und der Solo muss vom SumUp-Konto abgemeldet sein.",
     "amount": "SumUp nimmt Karten erst ab 1 €."
+  },
+  "text": {
+    "tooLong": {
+      "eventTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
+      "eventLocation": "Der Ort darf höchstens {{max}} Zeichen lang sein.",
+      "eventDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
+      "eventContact": "Die Kontaktdaten dürfen höchstens {{max}} Zeichen lang sein.",
+      "itemTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
+      "itemDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
+      "personName": "Vor- und Nachname dürfen je höchstens {{max}} Zeichen lang sein.",
+      "other": "Der Text darf höchstens {{max}} Zeichen lang sein."
+    }
   }
 }

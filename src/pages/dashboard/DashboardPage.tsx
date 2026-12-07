@@ -553,13 +553,14 @@ function BazaarHero({
           )}
         </h2>
         <div className="space-y-1 text-sm text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 shrink-0" />
+          {/* Icons at the first line, also where the address takes several */}
+          <span className="flex items-start gap-2">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0" />
             {formatDateRangeDE(event.startDate, event.endDate)}
           </span>
           {event.location && (
-            <span className="flex items-center gap-2 min-w-0">
-              <MapPin className="h-4 w-4 shrink-0" />
+            <span className="flex items-start gap-2 min-w-0">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="break-words">{formatEventPlace(event)}</span>
             </span>
           )}

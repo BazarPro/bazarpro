@@ -94,6 +94,13 @@ export default defineConfig({
       testMatch: 'admin/*.spec.ts',
     },
 
+    // Edge cases of the demo data on a phone: nothing may break the layout
+    {
+      name: 'layout chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: 'layout/*.spec.ts',
+    },
+
     ...(process.env.PLAYWRIGHT_FIREFOX !== 'false'
       ? [
           {

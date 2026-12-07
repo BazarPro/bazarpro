@@ -2,6 +2,8 @@ import { FormSection } from '../../../../components/ui/form-section';
 import { FieldError } from '../../../../components/ui/field-error';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
+import { TextLength } from '../../../../components/ui/text-length';
+import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import {
   Bold,
   CalendarDays,
@@ -222,6 +224,7 @@ export function EditEventBasicInfo({
           <Textarea
             id="description"
             {...descriptionField}
+            maxLength={TEXT_LIMITS.eventDescription}
             rows={8}
             className="min-h-48 rounded-none border-0 leading-relaxed shadow-none focus-visible:ring-0"
             onKeyDown={handleDescriptionTab}
@@ -246,6 +249,7 @@ export function EditEventBasicInfo({
           </div>
         )}
       </div>
+      <TextLength value={descriptionValue} limit="eventDescription" />
       {errors.description && <FieldError>{errors.description.message as string}</FieldError>}
     </div>
   );
@@ -256,7 +260,13 @@ export function EditEventBasicInfo({
     <FormSection>
       <div className="space-y-2" data-onboarding-id="event-form-title">
         <Label htmlFor="title">{t('basic.eventTitle')}</Label>
-        <Input id="title" {...register('title')} placeholder={t('basic.titlePlaceholder')} />
+        <Input
+          id="title"
+          {...register('title')}
+          maxLength={TEXT_LIMITS.eventTitle}
+          placeholder={t('basic.titlePlaceholder')}
+        />
+        <TextLength value={watch('title')} limit="eventTitle" />
         {errors.title && <FieldError>{errors.title.message as string}</FieldError>}
       </div>
 
@@ -296,8 +306,10 @@ export function EditEventBasicInfo({
           <Input
             id="location"
             {...register('location')}
+            maxLength={TEXT_LIMITS.eventLocation}
             placeholder={t('basic.locationPlaceholder')}
           />
+          <TextLength value={watch('location')} limit="eventLocation" />
           {errors.location && <FieldError>{errors.location.message as string}</FieldError>}
         </div>
         <div className="space-y-2">

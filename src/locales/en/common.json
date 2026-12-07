@@ -268,5 +268,6 @@
     "discardTitle": "Discard changes?",
     "discardText": "Everything you changed since the last save will be lost.",
     "discardConfirm": "Discard"
-  }
+  },
+  "textLength": "{{length}} of {{max}} characters"
 }

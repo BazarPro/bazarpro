@@ -174,11 +174,14 @@ function Segmented<T extends string>({
           key={option.value}
           type="button"
           aria-pressed={value === option.value}
+          title={fill ? option.label : undefined}
           onClick={() => onChange(option.value)}
           className={cn(
             'flex-1 rounded-md cursor-pointer whitespace-nowrap transition-colors',
             small ? 'px-2 py-0.5 text-xs' : 'py-1.5 text-sm font-medium',
-            !small && (fill ? 'min-w-0 px-1 @sm:px-3 @max-[19rem]:text-xs' : 'px-1.5 sm:px-3'),
+            // Shortened with "…" rather than running over the next one with large text
+            !small &&
+              (fill ? 'min-w-0 truncate px-1 @sm:px-3 @max-[19rem]:text-xs' : 'px-1.5 sm:px-3'),
             value === option.value
               ? 'bg-card text-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground'

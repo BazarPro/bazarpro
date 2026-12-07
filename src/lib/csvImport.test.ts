@@ -164,4 +164,20 @@ describe('buildImportRows', () => {
     );
     expect(row.problem).toEqual({ code: 'categoryMissing' });
   });
+
+  it('refuses names and descriptions longer than the form allows', () => {
+    const name = 'Hose '.repeat(17);
+    const notes = 'x'.repeat(2001);
+    const rows = buildImportRows(
+      parseCsv(`Artikel;Preis;Notiz\n${name};5;\nHose;5;${notes}`),
+      ['title', 'price', 'description'],
+      { categoryId: 'helmets', condition: 'good' },
+      CATEGORIES,
+      TITLES
+    );
+    expect(rows.map((row) => row.problem)).toEqual([
+      { code: 'titleTooLong', max: 80 },
+      { code: 'descriptionTooLong', max: 2000 },
+    ]);
+  });
 });

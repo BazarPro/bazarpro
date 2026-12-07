@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { TEXT_LIMITS } from '../../shared/textLimits';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
@@ -186,6 +187,7 @@ export function ValidateProfileInformation({
               <Label htmlFor="firstName">{t('profile.firstName', { ns: 'account' })}</Label>
               <Input
                 id="firstName"
+                maxLength={TEXT_LIMITS.personName}
                 placeholder={t('profile.firstNamePlaceholder', { ns: 'account' })}
                 {...register('firstName')}
               />
@@ -197,6 +199,7 @@ export function ValidateProfileInformation({
               <Label htmlFor="lastName">{t('profile.lastName', { ns: 'account' })}</Label>
               <Input
                 id="lastName"
+                maxLength={TEXT_LIMITS.personName}
                 placeholder={t('profile.lastNamePlaceholder', { ns: 'account' })}
                 {...register('lastName')}
               />

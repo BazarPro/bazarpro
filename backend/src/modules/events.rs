@@ -1520,6 +1520,33 @@ struct CreateArgs {
 
 /// Creates an event with the creator as organizer. Public events on the platform wait for
 /// approval; in a self-hosted instance only admins create events, without approval.
+/// The texts of an event within their limits (text_limits); unchanged ones stay as stored.
+fn check_text_lengths(
+    title: &str,
+    description: &str,
+    location: &str,
+    contact: &str,
+    stored: Option<&docs::Event>,
+) -> AppResult<()> {
+    use super::text_limits::check;
+    check("eventTitle", title, stored.map(|e| e.title.as_str()))?;
+    check(
+        "eventLocation",
+        location,
+        stored.map(|e| e.location.as_str()),
+    )?;
+    check(
+        "eventDescription",
+        description,
+        stored.map(|e| e.description.as_str()),
+    )?;
+    check(
+        "eventContact",
+        contact,
+        stored.map(|e| e.contact_info.as_str()),
+    )
+}
+
 async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     if !flags::get(ctx.conn(), flags::EVENT_CREATION_ENABLED, true).await? {
         return Err(AppError::forbidden("feature.eventCreationDisabled"));
@@ -1529,6 +1556,13 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     if single && !is_platform_admin(ctx.conn(), Some(user)).await? {
         return Err(AppError::forbidden("auth.adminOnlyEvents"));
     }
+    check_text_lengths(
+        &args.title,
+        &args.description,
+        &args.location,
+        &args.contact_info,
+        None,
+    )?;
     check_lists(ctx, &args.services, &args.visibility).await?;
     check_access_code(&args.visibility, args.access_code.as_deref())?;
     check_files(
@@ -1643,6 +1677,13 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         return Err(AppError::forbidden("auth.forbidden"));
     }
     let clear_vendor_limit = args.clear_vendor_limit == Some(true);
+    check_text_lengths(
+        &args.title,
+        &args.description,
+        &args.location,
+        &args.contact_info,
+        Some(&event),
+    )?;
     check_lists(ctx, &args.services, &args.visibility).await?;
     // Without a code in the arguments the stored one stays
     let event_code = args.access_code.as_deref().or(event.access_code.as_deref());

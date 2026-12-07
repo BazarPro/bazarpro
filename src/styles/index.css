@@ -302,16 +302,25 @@
     @apply border-border outline-ring/50;
   }
 
+  /*
+   * Words and links longer than the line break instead of pushing the page sideways:
+   * titles, addresses and descriptions are what organizers and sellers type.
+   */
   body {
     @apply bg-background text-foreground;
+    overflow-wrap: break-word;
   }
 
-  /* Headings in the display face; the size still comes from the page */
+  /*
+   * Headings in the display face; the size still comes from the page. A long word in a
+   * title may break anywhere, also where the heading sits in a flex row or a grid.
+   */
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
     letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
   }
 
   /* Some browsers take the list's colours from here; the text color is inherited otherwise */

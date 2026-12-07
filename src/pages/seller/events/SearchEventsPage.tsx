@@ -77,7 +77,7 @@ export function SearchEventsPage() {
           <>
             <BazaarResultsHeading search={search} id="bazaar-results" />
             {results.length > 0 ? (
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {results.map((result, index) => {
                   const { event } = result;
                   const isExcluded = excluded.has(event._id);
@@ -117,7 +117,8 @@ export function SearchEventsPage() {
                               // Outlined: one blue button per card made the whole page shout
                               <Button
                                 variant="outline"
-                                className="flex-1"
+                                // "Anmeldung ab …" wraps with large text, not cut off by the card
+                                className="h-auto min-h-10 flex-1 whitespace-normal"
                                 disabled={!!closed}
                                 onClick={() => handleJoinClick(event)}
                               >

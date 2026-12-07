@@ -1,3 +1,4 @@
+import { formatItemPrice } from '../../lib/productDisplay';
 import { useMemo, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import type { Id } from '../../lib/api/types';
 import { categoryName } from '../../i18n/categories';
 import { CONDITION_OPTIONS } from '../../constants/records';
 import { PRODUCT_CONDITIONS, type ProductContitions } from '../../shared/constants';
-import { formatPrice } from '../../lib/utils';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import {
   buildImportRows,
@@ -352,7 +352,7 @@ export function WalkInImportDialog({
                             </td>
                             <td className="px-3 py-1.5">{item.attributes?.size ?? ''}</td>
                             <td className="px-3 py-1.5 text-right tabular-nums">
-                              {formatPrice(item.price)} €
+                              {formatItemPrice(item.price)}
                             </td>
                           </tr>
                         );
