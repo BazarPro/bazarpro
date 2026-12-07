@@ -614,7 +614,7 @@
       "eyebrow": "Rechenbeispiel",
       "title": "So viel kostet ein typischer Kinderbasar",
       "text": "300 Familien verkaufen je für 80 € – zusammen 24.000 € Umsatz. Das geht an den Anbieter der Software. Die Provision eures Vereins kommt bei allen gleich dazu.",
-      "payer": "Bei basarlino zahlen die Verkäufer diese Gebühr; easyBasar und UnserBasar berechnen sie dem Veranstalter.",
+      "payer": "Bei basarlino zahlen die Verkäufer die Gebühr (540 €), die MwSt. stellt basarlino dem Veranstalter in Rechnung. UnserBasar berechnet die Pauschale dem Veranstalter; bei easyBasar steht nicht, wer zahlt.",
       "basarlinoAmount": "642,60 €",
       "basarlinoNote": "300 × (1 € + 1 % von 80 €) = 540 € zzgl. MwSt.",
       "easybasarAmount": "170 €",
@@ -622,7 +622,7 @@
       "bazarproAmount": "0 €",
       "bazarproNote": "keine Gebühr, keine Provision",
       "chartLabel": "Kosten für die Software bei 300 Verkäufern mit je 80 € Umsatz",
-      "footnote": "Nach den Preisseiten der Anbieter, Stand November 2026. basarlino inklusive MwSt. (540 € netto); bei easyBasar und UnserBasar ist die MwSt. nicht eindeutig angegeben.",
+      "footnote": "Nach den Preisseiten der Anbieter, Stand Dezember 2026. basarlino inklusive MwSt. (540 € netto); bei easyBasar und UnserBasar ist die MwSt. nicht eindeutig angegeben.",
       "unserbasarAmount": "40 €",
       "unserbasarNote": "Pauschale für bis zu 300 Verkäufernummern"
     },
@@ -651,9 +651,10 @@
       "app": "in der App",
       "sumup": "SumUp",
       "unserbasarPrice": "10–50 € pro Basar, je nach Zahl der Verkäufernummern",
-      "pcOrAndroid": "PC oder Android"
+      "pcOrAndroid": "PC oder Android",
+      "euOnly": "EU, kein Land genannt"
     },
-    "source": "Stand: November 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
+    "source": "Stand: Dezember 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
     "switch": {
       "eyebrow": "Wechseln",
       "title": "So einfach wechselt ihr",
@@ -696,7 +697,7 @@
     },
     "strengths": {
       "title": "Fair verglichen: Wo die anderen stark sind",
-      "basarlino": "Seit 2017 am Markt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
+      "basarlino": "Seit 2017 weiterentwickelt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
       "easybasar": "Apps für Verkäufer und Veranstalter, keine Gebühr pro Verkäufer, verschiedene Etikettendrucker – und am Ende wählt das System automatisch das günstigere Preismodell.",
       "unserbasar": "Sehr günstig: einmalig 10–50 € pro Basar, ohne Provision. Kostenlose Kasse für PC und Android, die auch offline läuft, dazu Helferverwaltung und Rundmails."
     },

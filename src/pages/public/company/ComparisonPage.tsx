@@ -18,7 +18,7 @@ import { useStartActions } from './components/useStartActions';
 type ProductId = 'bazarpro' | 'basarlino' | 'easybasar' | 'unserbasar';
 
 /**
- * The other providers as their websites describe them, as of November 2026 (see
+ * The other providers as their websites describe them, as of December 2026 (see
  * company.comparison.source). Update the date there when changing a value here.
  */
 const PRODUCTS: { id: ProductId; name: string; url?: string }[] = [
@@ -75,7 +75,7 @@ const ROWS: Row[] = [
     id: 'germanServers',
     cells: {
       bazarpro: yes,
-      basarlino: unknown,
+      basarlino: { value: 'unknown', note: 'euOnly' },
       easybasar: yes,
       unserbasar: unknown,
     },

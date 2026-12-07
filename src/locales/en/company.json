@@ -614,7 +614,7 @@
       "eyebrow": "Worked example",
       "title": "What a typical kids' bazaar costs",
       "text": "300 families sell €80 each – €24,000 in total. This goes to the software provider. Your club's own commission comes on top with all of them alike.",
-      "payer": "With basarlino, sellers pay this fee; easyBasar and UnserBasar charge the organizer.",
+      "payer": "With basarlino, sellers pay the fee (€540) and basarlino bills the VAT to the organizer. UnserBasar charges its flat fee to the organizer; easyBasar doesn't say who pays.",
       "basarlinoAmount": "€642.60",
       "basarlinoNote": "300 × (€1 + 1 % of €80) = €540 plus VAT",
       "easybasarAmount": "€170",
@@ -622,7 +622,7 @@
       "bazarproAmount": "€0",
       "bazarproNote": "no fee, no commission",
       "chartLabel": "Software costs for 300 sellers with €80 revenue each",
-      "footnote": "According to the providers' price pages, as of November 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
+      "footnote": "According to the providers' price pages, as of December 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
       "unserbasarAmount": "€40",
       "unserbasarNote": "Flat fee for up to 300 seller numbers"
     },
@@ -651,9 +651,10 @@
       "app": "in the app",
       "sumup": "SumUp",
       "unserbasarPrice": "€10–50 per bazaar, depending on the number of seller numbers",
-      "pcOrAndroid": "PC or Android"
+      "pcOrAndroid": "PC or Android",
+      "euOnly": "EU, no country named"
     },
-    "source": "As of November 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
+    "source": "As of December 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
     "switch": {
       "eyebrow": "Switching",
       "title": "Switching is easy",
@@ -696,7 +697,7 @@
     },
     "strengths": {
       "title": "A fair comparison: where the others are strong",
-      "basarlino": "On the market since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
+      "basarlino": "Developed since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
       "easybasar": "Apps for sellers and organizers, no fee per seller, various label printers – and at the end the system picks the cheaper pricing model by itself.",
       "unserbasar": "Very cheap: a one-time €10–50 per bazaar, no commission. A free cash desk for PC and Android that also works offline, plus helper management and group emails."
     },
