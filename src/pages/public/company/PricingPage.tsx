@@ -9,7 +9,9 @@ import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
-import { useStartActions } from './components/useStartActions';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../lib/startTargets';
 import { Trans, useTranslation } from 'react-i18next';
 
 const HOSTED_FEATURES = ['unlimited', 'labels', 'settlement', 'instant'] as const;
@@ -19,7 +21,7 @@ const SELFHOSTED_FEATURES = ['allFeatures', 'ownData', 'ownDomain', 'docker'] as
 const FAQ = ['free', 'useCases', 'commission', 'hardware', 'universalLabels', 'selfHost'] as const;
 
 export function PricingPage() {
-  const { isAuthenticated, registrationOpen, goToOrganizer, goToSeller } = useStartActions();
+  const { isAuthenticated, registrationOpen, app } = useMarketing();
   const { t, i18n } = useTranslation(['company', 'landing']);
   const faq = useMemo(
     () =>
@@ -66,17 +68,15 @@ export function PricingPage() {
               )}
               highlighted
               action={
-                <Button
-                  size="lg"
-                  className="group h-12 w-full text-base font-semibold"
-                  onClick={goToOrganizer}
-                >
-                  {isAuthenticated
-                    ? t('landing:actions.myEvents')
-                    : registrationOpen
-                      ? t('pricing.hosted.register')
-                      : t('pricing.hosted.login')}
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                <Button asChild size="lg" className="group h-12 w-full text-base font-semibold">
+                  <MarketingLink to={app(START_PATHS.organizer)}>
+                    {isAuthenticated
+                      ? t('landing:actions.myEvents')
+                      : registrationOpen
+                        ? t('pricing.hosted.register')
+                        : t('pricing.hosted.login')}
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </MarketingLink>
                 </Button>
               }
             />
@@ -115,11 +115,7 @@ export function PricingPage() {
 
         <OpenSourceSection />
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
 
       <Footer />

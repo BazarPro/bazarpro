@@ -22,10 +22,7 @@ const event = (id: string, title: string, offsetDays: number) =>
   }) as Doc<'events'>;
 
 function renderSection(events: Doc<'events'>[], includePast = false) {
-  const handlers = {
-    onIncludePastChange: vi.fn(),
-    onCreateEventClick: vi.fn(),
-  };
+  const handlers = { onIncludePastChange: vi.fn() };
   render(
     <MemoryRouter>
       <LandingEventsSection events={events} includePast={includePast} {...handlers} />
@@ -60,11 +57,14 @@ describe('LandingEventsSection', () => {
     expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
-  it('without events: hint and button to create one, depending on the past filter', () => {
-    const { onCreateEventClick, onIncludePastChange } = renderSection([]);
+  it('without events: hint and link to create one, depending on the past filter', () => {
+    const { onIncludePastChange } = renderSection([]);
     expect(screen.getByText('Gerade sind keine öffentlichen Basare geplant')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Basar anlegen' }));
-    expect(onCreateEventClick).toHaveBeenCalledOnce();
+    // The app decides on arrival whether that is the wizard or the login
+    expect(screen.getByRole('link', { name: 'Basar anlegen' })).toHaveAttribute(
+      'href',
+      '/start/organizer'
+    );
     fireEvent.click(screen.getByRole('checkbox'));
     expect(onIncludePastChange).toHaveBeenCalledWith(true);
   });

@@ -4,7 +4,6 @@ import { api } from '../../../lib/api/functions';
 import { Footer } from '../../../components/layout/Footer';
 import { Seo } from '../../../components/seo/Seo';
 import { organization, softwareApplication } from '../../../lib/structuredData';
-import { useStartActions } from '../company/components/useStartActions';
 import { LandingCTA } from './components/LandingCTA';
 import { LandingEventsSection } from './components/LandingEventsSection';
 import { LandingFeatures } from './components/LandingFeatures';
@@ -21,8 +20,6 @@ export function LandingPage() {
   const { t } = useTranslation('landing');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language, and t changes with it
   const jsonLd = useMemo(() => [softwareApplication(), organization()], [t]);
-
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
 
   // The focus moves along, so keyboard and screen reader users land there too
   function showEvents() {
@@ -45,11 +42,7 @@ export function LandingPage() {
         jsonLd={jsonLd}
       />
 
-      <LandingHero
-        isAuthenticated={!!isAuthenticated}
-        onOrganizerClick={goToOrganizer}
-        onSellerClick={goToSeller}
-      />
+      <LandingHero />
 
       <LandingProcess />
 
@@ -62,17 +55,12 @@ export function LandingPage() {
           events={publicEvents}
           includePast={includePast}
           onIncludePastChange={setIncludePast}
-          onCreateEventClick={goToOrganizer}
         />
       </div>
 
       <LandingFeatures compact />
 
-      <LandingCTA
-        isAuthenticated={!!isAuthenticated}
-        onOrganizerClick={goToOrganizer}
-        onSellerClick={goToSeller}
-      />
+      <LandingCTA />
 
       <Footer />
     </div>

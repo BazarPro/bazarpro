@@ -18,7 +18,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { Footer } from '../../../components/layout/Footer';
 import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
@@ -29,9 +28,10 @@ import { LandingFeatures } from '../landing/components/LandingFeatures';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
 import { UniversalLabelSection } from './components/UniversalLabelSection';
-import { useStartActions } from './components/useStartActions';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../lib/startTargets';
 import { Trans, useTranslation } from 'react-i18next';
-import { useLocalizedPath } from '../../../i18n/useLocale';
 import { BAZAAR_TYPE_PAGES } from '../../../shared/localizedRoutes';
 
 interface Highlight {
@@ -141,9 +141,8 @@ const FEATURE_LIST = [
 ] as const;
 
 export function FeaturesPage() {
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
+  const { isAuthenticated, page, app } = useMarketing();
   const { t, i18n } = useTranslation(['company', 'landing']);
-  const localized = useLocalizedPath();
   const jsonLd = useMemo(
     () => softwareApplication(FEATURE_LIST.map((id) => t(`featuresPage.list.${id}`))),
     [t]
@@ -169,13 +168,11 @@ export function FeaturesPage() {
             />
           }
           actions={
-            <Button
-              size="lg"
-              className="group h-12 px-6 text-base font-semibold"
-              onClick={goToOrganizer}
-            >
-              {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
-              <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+            <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
+              <MarketingLink to={app(START_PATHS.organizer)}>
+                {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
+                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </MarketingLink>
             </Button>
           }
         >
@@ -216,7 +213,7 @@ export function FeaturesPage() {
               {t('featuresPage.useCases.text')}
             </SectionHeading>
             <ul className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {BAZAAR_TYPES.map(({ icon: Icon, id, guide, page }) => (
+              {BAZAAR_TYPES.map(({ icon: Icon, id, guide, page: typePage }) => (
                 <li key={id} className="flex flex-col rounded-xl border bg-card p-5 shadow-xs">
                   <h3 className="mb-2 flex items-center gap-3 font-semibold">
                     <Icon className="h-5 w-5 shrink-0 text-primary" />
@@ -226,14 +223,14 @@ export function FeaturesPage() {
                     {t(`featuresPage.bazaarTypes.${id}.text`)}
                   </p>
                   <span className="mt-auto flex flex-wrap gap-x-4 pt-3">
-                    {page && (
-                      <Link
-                        to={localized(page)}
+                    {typePage && (
+                      <MarketingLink
+                        to={page(typePage)}
                         className="inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
                       >
                         {t('featuresPage.useCases.more')}
                         <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      </MarketingLink>
                     )}
                     {guide && (
                       <a
@@ -257,11 +254,7 @@ export function FeaturesPage() {
 
         <OpenSourceSection />
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
 
       <Footer />

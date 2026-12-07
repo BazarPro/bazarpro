@@ -55,6 +55,8 @@ import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { WELCOME_PATH } from './native/settings';
 import { PageSkeleton } from './components/ui/loading';
+import { AppMarketingProvider } from './components/marketing/AppMarketingProvider';
+import { StartRedirect } from './pages/public/start/StartRedirect';
 import { lazyPage, preloadPages } from './lib/lazyPage';
 import { AdminGuard } from './pages/administrator/components/AdminShared';
 
@@ -318,199 +320,212 @@ function App() {
                 <LanguageHint />
                 <ResponsiveSidebar>
                   <RouteErrorBoundary>
-                    <Routes>
-                      <Route path="/login" element={<LoginPage />} />
-                      <Route path="/" element={<HomePage landing={landingPage()} />} />
-                      {Capacitor.isNativePlatform() && (
-                        <Route path={WELCOME_PATH} element={<AppWelcome />} />
-                      )}
-                      <Route path="/register" element={<RegisterPage />} />
-                      {/* Old address: the login opens its "forgot password" form */}
-                      <Route
-                        path="/password-reset-request"
-                        element={<Navigate to="/login?mode=reset" replace />}
-                      />
-                      {/* Advertising for BazarPro; a self-hosted instance has its own start page */}
-                      <Route
-                        path="/features"
-                        element={isSingleInstance ? <Navigate to="/" replace /> : <FeaturesPage />}
-                      />
-                      <Route
-                        path="/labels"
-                        element={isSingleInstance ? <Navigate to="/" replace /> : <LabelsPage />}
-                      />
-                      <Route
-                        path="/pricing"
-                        element={isSingleInstance ? <Navigate to="/" replace /> : <PricingPage />}
-                      />
-                      <Route
-                        path="/about"
-                        element={isSingleInstance ? <Navigate to="/" replace /> : <AboutPage />}
-                      />
-                      {/* Pages for searches: kind of bazaar, comparison with other software */}
-                      <Route
-                        path="/kinderbasar"
-                        element={
-                          isSingleInstance ? (
-                            <Navigate to="/" replace />
-                          ) : (
-                            <BazaarTypePage type="kidsBazaar" />
-                          )
-                        }
-                      />
-                      <Route
-                        path="/kleiderbasar"
-                        element={
-                          isSingleInstance ? (
-                            <Navigate to="/" replace />
-                          ) : (
-                            <BazaarTypePage type="clothingBazaar" />
-                          )
-                        }
-                      />
-                      <Route
-                        path="/skibasar"
-                        element={
-                          isSingleInstance ? (
-                            <Navigate to="/" replace />
-                          ) : (
-                            <BazaarTypePage type="skiBazaar" />
-                          )
-                        }
-                      />
-                      <Route
-                        path="/fahrradboerse"
-                        element={
-                          isSingleInstance ? (
-                            <Navigate to="/" replace />
-                          ) : (
-                            <BazaarTypePage type="bikeExchange" />
-                          )
-                        }
-                      />
-                      <Route
-                        path="/vergleich"
-                        element={
-                          isSingleInstance ? <Navigate to="/" replace /> : <ComparisonPage />
-                        }
-                      />
-                      <Route path="/invite/:token" element={<InvitePage />} />
-                      <Route path="/contact" element={<ContactPage />} />
-                      <Route path="/privacy" element={<LegalPage slug="privacy" />} />
-                      <Route path="/terms" element={<LegalPage slug="terms" />} />
-                      <Route path="/imprint" element={<LegalPage slug="imprint" />} />
-                      <Route path="/benachrichtigungen/abbestellen" element={<UnsubscribePage />} />
-                      {/* The pages above with an address per language: /en, /en/features, ... */}
-                      {PREFIXED_LOCALES.flatMap((locale) =>
-                        LOCALIZED_ROUTES.map((route) => (
+                    <AppMarketingProvider>
+                      <Routes>
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/" element={<HomePage landing={landingPage()} />} />
+                        {Capacitor.isNativePlatform() && (
+                          <Route path={WELCOME_PATH} element={<AppWelcome />} />
+                        )}
+                        <Route path="/register" element={<RegisterPage />} />
+                        {/* The start buttons of the marketing pages; lib/startTargets.ts */}
+                        <Route
+                          path="/start/organizer"
+                          element={<StartRedirect role="organizer" />}
+                        />
+                        <Route path="/start/seller" element={<StartRedirect role="seller" />} />
+                        {/* Old address: the login opens its "forgot password" form */}
+                        <Route
+                          path="/password-reset-request"
+                          element={<Navigate to="/login?mode=reset" replace />}
+                        />
+                        {/* Advertising for BazarPro; a self-hosted instance has its own start page */}
+                        <Route
+                          path="/features"
+                          element={
+                            isSingleInstance ? <Navigate to="/" replace /> : <FeaturesPage />
+                          }
+                        />
+                        <Route
+                          path="/labels"
+                          element={isSingleInstance ? <Navigate to="/" replace /> : <LabelsPage />}
+                        />
+                        <Route
+                          path="/pricing"
+                          element={isSingleInstance ? <Navigate to="/" replace /> : <PricingPage />}
+                        />
+                        <Route
+                          path="/about"
+                          element={isSingleInstance ? <Navigate to="/" replace /> : <AboutPage />}
+                        />
+                        {/* Pages for searches: kind of bazaar, comparison with other software */}
+                        <Route
+                          path="/kinderbasar"
+                          element={
+                            isSingleInstance ? (
+                              <Navigate to="/" replace />
+                            ) : (
+                              <BazaarTypePage type="kidsBazaar" />
+                            )
+                          }
+                        />
+                        <Route
+                          path="/kleiderbasar"
+                          element={
+                            isSingleInstance ? (
+                              <Navigate to="/" replace />
+                            ) : (
+                              <BazaarTypePage type="clothingBazaar" />
+                            )
+                          }
+                        />
+                        <Route
+                          path="/skibasar"
+                          element={
+                            isSingleInstance ? (
+                              <Navigate to="/" replace />
+                            ) : (
+                              <BazaarTypePage type="skiBazaar" />
+                            )
+                          }
+                        />
+                        <Route
+                          path="/fahrradboerse"
+                          element={
+                            isSingleInstance ? (
+                              <Navigate to="/" replace />
+                            ) : (
+                              <BazaarTypePage type="bikeExchange" />
+                            )
+                          }
+                        />
+                        <Route
+                          path="/vergleich"
+                          element={
+                            isSingleInstance ? <Navigate to="/" replace /> : <ComparisonPage />
+                          }
+                        />
+                        <Route path="/invite/:token" element={<InvitePage />} />
+                        <Route path="/contact" element={<ContactPage />} />
+                        <Route path="/privacy" element={<LegalPage slug="privacy" />} />
+                        <Route path="/terms" element={<LegalPage slug="terms" />} />
+                        <Route path="/imprint" element={<LegalPage slug="imprint" />} />
+                        <Route
+                          path="/benachrichtigungen/abbestellen"
+                          element={<UnsubscribePage />}
+                        />
+                        {/* The pages above with an address per language: /en, /en/features, ... */}
+                        {PREFIXED_LOCALES.flatMap((locale) =>
+                          LOCALIZED_ROUTES.map((route) => (
+                            <Route
+                              key={`${locale}${route}`}
+                              path={localizedPath(route, locale)}
+                              element={localizedPage(route, locale)}
+                            />
+                          ))
+                        )}
+
+                        {/* Öffentliche Route für Produktansicht */}
+                        <Route path="/products/view/:productId" element={<PublicProduct />} />
+                        <Route path="/p/:productId" element={<ShortProductLink />} />
+                        <Route path="/public-events/:eventId" element={<PublicEventWrapper />} />
+                        <Route
+                          path="/public-events/:eventId/products"
+                          element={<PublicEventProductsPage />}
+                        />
+
+                        {/* Visitors try the creation wizard before signing up (platform only) */}
+                        <Route
+                          path="/events/new"
+                          element={
+                            isSingleInstance ? (
+                              <RequireSignIn>
+                                <EditEventForm />
+                              </RequireSignIn>
+                            ) : (
+                              <Suspense fallback={<PageSkeleton />}>
+                                <EditEventForm />
+                              </Suspense>
+                            )
+                          }
+                        />
+
+                        {/* One search, signed in with joining: each goes to their own */}
+                        <Route
+                          path="/bazaars"
+                          element={
+                            isSingleInstance ? (
+                              <Navigate to="/" replace />
+                            ) : (
+                              <SignedInToBrowseEvents>
+                                <BazaarSearchPage />
+                              </SignedInToBrowseEvents>
+                            )
+                          }
+                        />
+                        {/* Visitors find the bazaars on the public search instead of a login */}
+                        <Route
+                          path="/browse-events"
+                          element={
+                            <VisitorsToLandingEvents>
+                              {isSingleInstance ? <CurrentBazaarRedirect /> : <SearchEventsPage />}
+                            </VisitorsToLandingEvents>
+                          }
+                        />
+                        <Route element={<PrivateMainAppContent />}>
+                          <Route path="/my-products" element={<MyProductsPage />} />
+                          <Route path="/my-sales" element={<MySalesPage />} />
+                          <Route path="/products/new" element={<ProductForm />} />
+                          <Route path="/products/edit/:productId" element={<ProductForm />} />
+                          <Route path="/account" element={<AccountPage />} />
+
+                          {/* All bazaars of an organizer; `/` opens the chosen one directly */}
+                          <Route path="/my-events" element={<AllBazaarsPage />} />
+                          {/* Old address: editing is part of the settings now */}
+                          <Route path="/events/edit/:eventId" element={<EditEventRedirect />} />
                           <Route
-                            key={`${locale}${route}`}
-                            path={localizedPath(route, locale)}
-                            element={localizedPage(route, locale)}
+                            path="/events/view/:eventId"
+                            element={<EventManagementDashboard />}
                           />
-                        ))
-                      )}
+                          <Route
+                            path="/events/view/:eventId/sellers"
+                            element={<SellerManagementPage />}
+                          />
+                          <Route
+                            path="/events/view/:eventId/products"
+                            element={<ProductManagementPage />}
+                          />
+                          <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
+                          <Route
+                            path="/events/view/:eventId/checkout/fullscreen"
+                            element={<FullscreenCheckoutPage />}
+                          />
+                          <Route
+                            path="/events/view/:eventId/cash"
+                            element={<CashReconciliationPage />}
+                          />
+                          <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
+                          <Route path="/events/view/:eventId/settings" element={<SettingsPage />} />
 
-                      {/* Öffentliche Route für Produktansicht */}
-                      <Route path="/products/view/:productId" element={<PublicProduct />} />
-                      <Route path="/p/:productId" element={<ShortProductLink />} />
-                      <Route path="/public-events/:eventId" element={<PublicEventWrapper />} />
-                      <Route
-                        path="/public-events/:eventId/products"
-                        element={<PublicEventProductsPage />}
-                      />
-
-                      {/* Visitors try the creation wizard before signing up (platform only) */}
-                      <Route
-                        path="/events/new"
-                        element={
-                          isSingleInstance ? (
-                            <RequireSignIn>
-                              <EditEventForm />
-                            </RequireSignIn>
-                          ) : (
-                            <Suspense fallback={<PageSkeleton />}>
-                              <EditEventForm />
-                            </Suspense>
-                          )
-                        }
-                      />
-
-                      {/* One search, signed in with joining: each goes to their own */}
-                      <Route
-                        path="/bazaars"
-                        element={
-                          isSingleInstance ? (
-                            <Navigate to="/" replace />
-                          ) : (
-                            <SignedInToBrowseEvents>
-                              <BazaarSearchPage />
-                            </SignedInToBrowseEvents>
-                          )
-                        }
-                      />
-                      {/* Visitors find the bazaars on the public search instead of a login */}
-                      <Route
-                        path="/browse-events"
-                        element={
-                          <VisitorsToLandingEvents>
-                            {isSingleInstance ? <CurrentBazaarRedirect /> : <SearchEventsPage />}
-                          </VisitorsToLandingEvents>
-                        }
-                      />
-                      <Route element={<PrivateMainAppContent />}>
-                        <Route path="/my-products" element={<MyProductsPage />} />
-                        <Route path="/my-sales" element={<MySalesPage />} />
-                        <Route path="/products/new" element={<ProductForm />} />
-                        <Route path="/products/edit/:productId" element={<ProductForm />} />
-                        <Route path="/account" element={<AccountPage />} />
-
-                        {/* All bazaars of an organizer; `/` opens the chosen one directly */}
-                        <Route path="/my-events" element={<AllBazaarsPage />} />
-                        {/* Old address: editing is part of the settings now */}
-                        <Route path="/events/edit/:eventId" element={<EditEventRedirect />} />
-                        <Route
-                          path="/events/view/:eventId"
-                          element={<EventManagementDashboard />}
-                        />
-                        <Route
-                          path="/events/view/:eventId/sellers"
-                          element={<SellerManagementPage />}
-                        />
-                        <Route
-                          path="/events/view/:eventId/products"
-                          element={<ProductManagementPage />}
-                        />
-                        <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
-                        <Route
-                          path="/events/view/:eventId/checkout/fullscreen"
-                          element={<FullscreenCheckoutPage />}
-                        />
-                        <Route
-                          path="/events/view/:eventId/cash"
-                          element={<CashReconciliationPage />}
-                        />
-                        <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
-                        <Route path="/events/view/:eventId/settings" element={<SettingsPage />} />
-
-                        <Route element={<AdminGuard />}>
-                          <Route path="/admin-panel" element={<AdminPage />} />
-                          <Route path="/admin/users" element={<AdminUsersPage />} />
-                          <Route path="/admin/events" element={<AdminEventsPage />} />
-                          <Route path="/admin" element={<AdminOverviewPage />} />
-                          <Route path="/admin/reports" element={<AdminReportsPage />} />
-                          <Route path="/admin/content" element={<AdminContentPage />} />
-                          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-                          <Route path="/admin/messages" element={<AdminMessagesPage />} />
-                          <Route path="/admin/log" element={<AdminLogPage />} />
-                          <Route path="/admin/settings" element={<AdminSettingsPage />} />
-                          <Route path="/admin/features" element={<AdminFeaturesPage />} />
-                          <Route path="/admin/pages" element={<AdminLegalPagesPage />} />
+                          <Route element={<AdminGuard />}>
+                            <Route path="/admin-panel" element={<AdminPage />} />
+                            <Route path="/admin/users" element={<AdminUsersPage />} />
+                            <Route path="/admin/events" element={<AdminEventsPage />} />
+                            <Route path="/admin" element={<AdminOverviewPage />} />
+                            <Route path="/admin/reports" element={<AdminReportsPage />} />
+                            <Route path="/admin/content" element={<AdminContentPage />} />
+                            <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+                            <Route path="/admin/messages" element={<AdminMessagesPage />} />
+                            <Route path="/admin/log" element={<AdminLogPage />} />
+                            <Route path="/admin/settings" element={<AdminSettingsPage />} />
+                            <Route path="/admin/features" element={<AdminFeaturesPage />} />
+                            <Route path="/admin/pages" element={<AdminLegalPagesPage />} />
+                          </Route>
                         </Route>
-                      </Route>
-                      {/* An address that leads nowhere says so (not silently the start page) */}
-                      <Route path="*" element={<NotFoundPage />} />
-                    </Routes>
+                        {/* An address that leads nowhere says so (not silently the start page) */}
+                        <Route path="*" element={<NotFoundPage />} />
+                      </Routes>
+                    </AppMarketingProvider>
                   </RouteErrorBoundary>
                 </ResponsiveSidebar>
                 <OnboardingOverlay />

@@ -93,7 +93,7 @@ function InstanceWelcome({ showPast }: { showPast: boolean }) {
         events={events}
         includePast={includePast}
         onIncludePastChange={setIncludePast}
-        onCreateEventClick={() => navigate(isAuthenticated ? '/my-events' : '/login')}
+        createEventHref={isAuthenticated ? '/my-events' : '/login'}
       />
 
       <Footer />

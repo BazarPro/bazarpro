@@ -10,6 +10,9 @@ import { usePublicQuery } from '../../../../hooks/usePublicQuery';
 import { BazaarResultCard } from '../../../../components/events/BazaarSearch';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Label } from '../../../../components/ui/label';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../../lib/startTargets';
 import { CardGridSkeleton, Loading } from '../../../../components/ui/loading';
 import { useTranslation } from 'react-i18next';
 
@@ -18,16 +21,18 @@ interface LandingEventsSectionProps {
   events: Doc<'events'>[] | undefined;
   includePast: boolean;
   onIncludePastChange: (include: boolean) => void;
-  onCreateEventClick: () => void;
+  /** Where "Basar anlegen" leads without events; by default the start for organizers */
+  createEventHref?: string;
 }
 
 export function LandingEventsSection({
   events,
   includePast,
   onIncludePastChange,
-  onCreateEventClick,
+  createEventHref,
 }: LandingEventsSectionProps) {
   const { t } = useTranslation('landing');
+  const { app } = useMarketing();
   const navigate = useNavigate();
   const [place, setPlace] = useState('');
   const categories = usePublicQuery(api.categories.getAllCategories, {});
@@ -117,8 +122,10 @@ export function LandingEventsSection({
               </h3>
               <p className="text-sm text-muted-foreground">{t('events.emptyText')}</p>
             </div>
-            <Button className="shrink-0" onClick={onCreateEventClick}>
-              {t('events.create')}
+            <Button asChild className="shrink-0">
+              <MarketingLink to={createEventHref ?? app(START_PATHS.organizer)}>
+                {t('events.create')}
+              </MarketingLink>
             </Button>
           </div>
         )}

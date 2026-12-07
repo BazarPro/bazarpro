@@ -4,12 +4,11 @@ import { Footer } from '../../../components/layout/Footer';
 import { Seo } from '../../../components/seo/Seo';
 import { SortMarkBadge } from '../../../components/sellers/SortMarkBadge';
 import { Button } from '../../../components/ui/button';
-import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { DEMO_URL } from '../../../lib/links';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { SortingGame } from './components/SortingGame';
-import { useStartActions } from './components/useStartActions';
 import { SORT_PATTERNS } from '../../../shared/sortCode';
 
 /** Any code gives a realistic mark; this one has a clear digit and two colored fields. */
@@ -22,8 +21,7 @@ const PARTS = ['pile', 'letter', 'basket'] as const;
 /** How universal labels work, with a heap of labels to sort back as a small game. */
 export function LabelsPage() {
   const { t } = useTranslation(['company', 'landing']);
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
-  const { isDemoMode } = useFeatureFlags();
+  const { isDemoMode } = useMarketing();
 
   const toGame = () => {
     const game = document.getElementById('sortieren');
@@ -127,11 +125,7 @@ export function LabelsPage() {
         </section>
       </main>
 
-      <LandingCTA
-        isAuthenticated={!!isAuthenticated}
-        onOrganizerClick={goToOrganizer}
-        onSellerClick={goToSeller}
-      />
+      <LandingCTA />
       <Footer />
     </div>
   );

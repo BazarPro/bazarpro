@@ -7,7 +7,6 @@ import { GITHUB_URL, selfHostUrl } from '../../../lib/links';
 import { organization, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
-import { useStartActions } from './components/useStartActions';
 import { Trans, useTranslation } from 'react-i18next';
 
 const TEAM = ['Henning von Besser', 'Johannes Staudenraus', 'Ivo Zeitz'];
@@ -25,7 +24,6 @@ const STACK = [
 ];
 
 export function AboutPage() {
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
   const { t, i18n } = useTranslation('company');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language, and t changes with it
   const jsonLd = useMemo(() => [organization(), softwareApplication()], [t]);
@@ -216,11 +214,7 @@ export function AboutPage() {
           </div>
         </section>
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
 
       <Footer />

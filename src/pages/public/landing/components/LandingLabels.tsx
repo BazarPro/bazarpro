@@ -1,9 +1,9 @@
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { SortMarkBadge } from '../../../../components/sellers/SortMarkBadge';
 import { Button } from '../../../../components/ui/button';
-import { useLocalizedPath } from '../../../../i18n/useLocale';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { SORT_COLORS } from '../../../../shared/sortCode';
 
 /** Piles after a bazaar: the digit of the pile and the marks of labels lying on it */
@@ -16,7 +16,7 @@ const PILES = [
 /** Universal labels in short, with the way to the page that explains them with a game. */
 export function LandingLabels() {
   const { t } = useTranslation('company');
-  const localized = useLocalizedPath();
+  const { page } = useMarketing();
   return (
     <section className="py-20 sm:py-24">
       <div className="container mx-auto max-w-6xl px-4">
@@ -32,10 +32,10 @@ export function LandingLabels() {
               {t('labelsPage.teaser.text')}
             </p>
             <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
-              <Link to={localized('/labels')}>
+              <MarketingLink to={page('/labels')}>
                 {t('labelsPage.teaser.cta')}
                 <ArrowRight className="transition-transform group-hover:translate-x-1" />
-              </Link>
+              </MarketingLink>
             </Button>
           </div>
           {/* Three piles, each under its large digit */}

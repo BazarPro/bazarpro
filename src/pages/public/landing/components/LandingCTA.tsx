@@ -1,21 +1,14 @@
 import { ArrowRight, Calendar, Tag } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { useLocalizedPath } from '../../../../i18n/useLocale';
-import { useRegistrationOpen } from '../../../../hooks/useFeatureFlags';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../../lib/startTargets';
 
-interface LandingCTAProps {
-  isAuthenticated: boolean;
-  onOrganizerClick: () => void;
-  onSellerClick: () => void;
-}
-
-export function LandingCTA({ isAuthenticated, onOrganizerClick, onSellerClick }: LandingCTAProps) {
+export function LandingCTA() {
   const { t } = useTranslation('landing');
-  const localized = useLocalizedPath();
-  // Without registration the seller button logs in (see useStartActions)
-  const registrationOpen = useRegistrationOpen();
+  // Without registration the seller button logs in (lib/startTargets.ts)
+  const { isAuthenticated, registrationOpen, page, app } = useMarketing();
   // Dark petrol in both themes: white text and the yellow button read the same everywhere
   return (
     <section className="relative isolate overflow-hidden bg-brand-panel py-20 text-white sm:py-24">
@@ -30,27 +23,31 @@ export function LandingCTA({ isAuthenticated, onOrganizerClick, onSellerClick }:
         <p className="text-pretty text-lg text-white/85 sm:text-xl">{t('cta.text')}</p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
           <Button
+            asChild
             size="lg"
             // White on the blue panel: yellow is for what is due now, not for a main button
             className="group h-12 border-none bg-white px-6 text-base font-semibold text-slate-900 shadow-[0_2px_0_rgba(0,0,0,0.25)] hover:bg-white/90"
-            onClick={onOrganizerClick}
           >
-            <Calendar className="mr-2 h-5 w-5" />
-            {isAuthenticated ? t('actions.myEvents') : t('actions.organize')}
-            <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+            <MarketingLink to={app(START_PATHS.organizer)}>
+              <Calendar className="mr-2 h-5 w-5" />
+              {isAuthenticated ? t('actions.myEvents') : t('actions.organize')}
+              <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </MarketingLink>
           </Button>
           <Button
+            asChild
             size="lg"
             variant="outline"
             className="h-12 border-white/40 bg-white/10 px-6 text-base font-semibold text-white hover:bg-white/20 hover:text-white dark:border-white/40 dark:bg-white/10 dark:hover:bg-white/20"
-            onClick={onSellerClick}
           >
-            <Tag className="mr-2 h-5 w-5" />
-            {isAuthenticated
-              ? t('actions.myProducts')
-              : registrationOpen
-                ? t('actions.joinAsSeller')
-                : t('actions.login')}
+            <MarketingLink to={app(START_PATHS.seller)}>
+              <Tag className="mr-2 h-5 w-5" />
+              {isAuthenticated
+                ? t('actions.myProducts')
+                : registrationOpen
+                  ? t('actions.joinAsSeller')
+                  : t('actions.login')}
+            </MarketingLink>
           </Button>
         </div>
         <p className="text-sm text-white/80">
@@ -67,8 +64,8 @@ export function LandingCTA({ isAuthenticated, onOrganizerClick, onSellerClick }:
                 />
               ),
               about: (
-                <Link
-                  to={localized('/about')}
+                <MarketingLink
+                  to={page('/about')}
                   className="font-semibold text-white underline underline-offset-4 hover:no-underline"
                 />
               ),
