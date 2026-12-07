@@ -3,8 +3,9 @@ FROM node:24-slim AS builder
 
 WORKDIR /app
 
-# Install dependencies
+# Install dependencies; the lock file also names the marketing site (npm workspace, #68)
 COPY package.json package-lock.json ./
+COPY apps/site/package.json ./apps/site/
 RUN npm ci
 RUN npx playwright install --with-deps chromium
 

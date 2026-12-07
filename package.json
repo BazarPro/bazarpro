@@ -11,6 +11,9 @@
   },
   "homepage": "https://github.com/BazarPro/bazarpro#readme",
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "vite",
     "dev:full": "concurrently \"cargo run --manifest-path backend/Cargo.toml\" \"npm run dev -- --host 127.0.0.1 --port 5173\"",

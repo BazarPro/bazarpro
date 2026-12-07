@@ -1,0 +1,4 @@
+/* The app's theme (colours, fonts, dark mode) and Tailwind; the classes are also those of
+   the app's components, so Tailwind reads them there too */
+@import '../../../../src/styles/index.css';
+@source '../../../../src';

@@ -1,0 +1,30 @@
+---
+import { softwareApplication } from '@app/lib/structuredData';
+import { FEATURE_LIST } from '@app/pages/public/company/FeaturesPage';
+import type { Locale } from '@app/shared/constants';
+import { Features } from '../../components/pages/Features';
+import Base from '../../layouts/Base.astro';
+import { SITE_URL } from '../../lib/config';
+import { localeStaticPaths } from '../../lib/head';
+import { siteI18n } from '../../lib/i18n';
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+const i18n = siteI18n(locale);
+const t = i18n.getFixedT(locale, 'company');
+const jsonLd = softwareApplication(
+  FEATURE_LIST.map((id) => t(`featuresPage.list.${id}`)),
+  { i18n, siteUrl: SITE_URL }
+);
+---
+
+<Base
+  locale={locale}
+  path="/features"
+  title={t('featuresPage.seoTitle')}
+  description={t('featuresPage.seoDescription')}
+  jsonLd={jsonLd}
+>
+  <Features locale={locale} />
+</Base>

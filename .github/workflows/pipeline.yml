@@ -51,6 +51,30 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npx tsc -b
+      # The marketing site (apps/site, #68): its .astro files and the app files it imports
+      - run: npm run check -w apps/site
+
+  # The marketing site as static pages; not deployed yet (#68)
+  site-build:
+    if: github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build -w apps/site
+      # Every page in every language, rendered to HTML without React in the browser
+      - name: Check the built pages
+        run: |
+          for page in features en/features; do
+            test -s "apps/site/dist/$page.html" || { echo "missing $page.html"; exit 1; }
+          done
+          if grep -l 'astro-island' apps/site/dist/*.html apps/site/dist/en/*.html; then
+            echo 'static pages must not hydrate React (yet)'; exit 1
+          fi
 
   # The mobile app (Capacitor): a debug APK to install for testing, no signing.
   # On a tag also the signed bundle (AAB) for Google Play, with the upload key.

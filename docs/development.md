@@ -13,6 +13,24 @@ npm run dev:full    # backend on :3000, Vite on :5173 (forwards /api to the back
 
 Open `http://localhost:5173`. Without `AUTH_SMTP_HOST` the backend only logs emails, including the sign-in codes.
 
+### Marketing site
+
+`apps/site` is the website of bazarpro.de (#68, being moved out of the app): static pages built
+with [Astro](https://astro.build) from the app's own components, translations and styles. It is a
+second package of the npm workspace, so `npm install` at the root installs it too.
+
+```bash
+npm run dev -w apps/site      # http://127.0.0.1:4321/features
+npm run build -w apps/site    # static pages in apps/site/dist
+npm run check -w apps/site    # type check of the .astro files and the app files they use
+```
+
+Links into the app point to `PUBLIC_APP_URL` (default `https://app.bazarpro.de`), canonical and
+hreflang to `SITE_URL` (default `https://bazarpro.de`). The pages get their links, the session and
+the feature flags from `MarketingEnv` (`src/components/marketing/`): the app fills it from the
+router, the site with plain links. Start buttons lead to `/start/organizer` and `/start/seller`
+of the app, which decides on arrival.
+
 ### Demo data
 
 ```bash
@@ -34,6 +52,7 @@ ports: `5173` (Vite) and `3000` (backend).
 
 ```text
 ├── ansible/          # Deployment playbooks and server configuration
+├── apps/site/        # Marketing site of bazarpro.de (Astro, static), from the app's components
 ├── backend/          # Rust backend: migrations, modules (one per area), auth, demo data, tests
 ├── docs/             # This documentation, the README screenshots and the GitHub social preview
 ├── scripts/          # Prerendering, SEO files, backups, screenshots, link preview, event covers
