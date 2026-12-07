@@ -1,3 +1,4 @@
+import { formatItemPrice } from '../../../../../lib/productDisplay';
 import { EmptyState } from '../../../../../components/ui/empty-state';
 import {
   CheckCircle2,
@@ -345,9 +346,10 @@ function ProductRow({
             <button
               type="button"
               onClick={() => onSelectVendor(product.vendorId)}
-              className="flex items-center gap-1 hover:text-primary hover:underline"
+              // Long names wrap left-aligned, the icon stays at the first line
+              className="flex min-w-0 items-start gap-1 text-left hover:text-primary hover:underline"
             >
-              <UserCircle className="h-3 w-3" />
+              <UserCircle className="mt-0.5 h-3 w-3 shrink-0" />
               {vendorName}
             </button>
             {isWalkInVendor && <WalkInBadge className="px-1.5 py-0" />}
@@ -384,14 +386,14 @@ function ProductRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <div className="text-right tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end">
+        <div className="shrink-0 text-right tabular-nums">
           {product.sale ? (
             <>
               <div className="font-semibold">{formatPrice(product.sale.totalAmount)} €</div>
               {product.sale.totalAmount < product.sale.listPrice - 0.005 && (
                 <div className="text-xs text-muted-foreground">
-                  <span className="line-through">{formatPrice(product.sale.listPrice)} €</span>{' '}
+                  <span className="line-through">{formatItemPrice(product.sale.listPrice)}</span>{' '}
                   {priceSourceLabel(product.sale)}
                 </div>
               )}
@@ -399,21 +401,23 @@ function ProductRow({
           ) : product.discountPercent ? (
             <>
               <div className="font-semibold">
-                {formatPrice(discountedPrice(product.price, product.discountPercent))} €
+                {formatItemPrice(discountedPrice(product.price, product.discountPercent))}
               </div>
               <div className="text-xs text-muted-foreground">
-                <span className="line-through">{formatPrice(product.price)} €</span>{' '}
+                <span className="line-through">{formatItemPrice(product.price)}</span>{' '}
                 <span className="rounded-sm bg-tag px-1 font-semibold text-tag-foreground">
                   −{product.discountPercent} %
                 </span>
               </div>
             </>
           ) : (
-            <div className="font-semibold">{formatPrice(product.price)} €</div>
+            <div className="font-semibold">{formatItemPrice(product.price)}</div>
           )}
         </div>
 
-        <div className="flex w-44 shrink-0 justify-end gap-2">
+        {/* Phones: the rest of the row; below the price where a high one or large text
+            leaves too little room */}
+        <div className="flex justify-end gap-2 max-sm:flex-1 sm:w-44 sm:shrink-0">
           {isVendorPaid && product.status !== 'sold' && (
             <span className="self-center text-xs text-muted-foreground">{t('list.settled')}</span>
           )}

@@ -526,8 +526,8 @@
     "sellersToCollect": "Müssen noch zahlen",
     "sellerNumber": "Nr. {{number}}",
     "capSplit": "− {{amount}} € zurück durch den Gebühren-Deckel",
-    "settleNow_one": "Verkäufer abrechnen ({{count}} offen)",
-    "settleNow_other": "Verkäufer abrechnen ({{count}} offen)",
+    "settleNow": "Verkäufer abrechnen",
+    "openCount": "{{count}} offen",
     "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen die Differenz bei der Abrechnung.",
     "keepsInfo": "Provision und Annahmegebühren bleiben beim Veranstalter.",
     "breakdown": "So setzt sich das zusammen"
@@ -765,7 +765,9 @@
         "categoryMissing": "Keine Kategorie",
         "conditionUnknown": "Zustand „{{value}}“ unbekannt",
         "conditionMissing": "Kein Zustand",
-        "sizeTooLong": "Größe „{{value}}“ ist länger als {{max}} Zeichen"
+        "sizeTooLong": "Größe „{{value}}“ ist länger als {{max}} Zeichen",
+        "titleTooLong": "Name länger als {{max}} Zeichen",
+        "descriptionTooLong": "Beschreibung länger als {{max}} Zeichen"
       },
       "preview": "Vorschau",
       "tooMany": "Höchstens {{max}} Artikel auf einmal. Teile die Datei auf.",

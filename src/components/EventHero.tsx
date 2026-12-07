@@ -37,12 +37,14 @@ export function EventHero({
   const hasActions = publicEventButton || children;
 
   return (
-    // The picture lies behind; the box grows with the text, e.g. a long title on phones
-    <div className="relative mb-8 grid overflow-hidden rounded-xl bg-muted">
+    // The picture lies behind; the box grows with the text, e.g. a long title on phones.
+    // One column as wide as the box: the minimum height in the picture's shape would
+    // make it wider than a phone and cut the text off at the right.
+    <div className="relative mb-8 grid grid-cols-1 overflow-hidden rounded-xl bg-muted">
       <div
         aria-hidden
         className={cn(
-          'col-start-1 row-start-1 aspect-[16/10] md:aspect-[21/9] max-h-[800px] min-h-[260px] md:min-h-[380px]',
+          'col-start-1 row-start-1 w-full aspect-[16/10] md:aspect-[21/9] max-h-[800px] min-h-[260px] md:min-h-[380px]',
           maxHeightClassName
         )}
       />
@@ -78,13 +80,14 @@ export function EventHero({
               {title}
             </h1>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm md:text-base opacity-90">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 md:h-5 md:w-5" />
+              {/* Icons at the first line, also where the address takes several */}
+              <div className="flex items-start gap-2">
+                <Calendar className="mt-0.5 h-4 w-4 shrink-0 md:h-5 md:w-5" />
                 <span>{formatDateRangeDE(startDate, endDate)}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 md:h-5 md:w-5" />
-                <span>{location}</span>
+              <div className="flex min-w-0 items-start gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 md:h-5 md:w-5" />
+                <span className="min-w-0">{location}</span>
               </div>
             </div>
           </div>

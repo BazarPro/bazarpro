@@ -37,9 +37,10 @@ export function LandingHero({
 
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-12 lg:py-16">
         <div className="mx-auto min-w-0 max-w-2xl space-y-6 text-center lg:mx-0 lg:text-left">
-          {/* "Second-Hand-Basare" does not break: on phones the size follows the width */}
+          {/* On phones the size follows the width, so "Second-Hand-Basare" fits on one line;
+              only with large text it breaks at a hyphen instead of being cut off */}
           <h1 className="text-[clamp(1.75rem,8vw,2.25rem)] font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
-            <span className="whitespace-nowrap">{t('hero.titleStart')}</span>
+            <span className="[overflow-wrap:normal]">{t('hero.titleStart')}</span>
             <br />
             {/* A tag-yellow stroke under the highlighted words: below the letters, so they stay
                 readable on the light and the dark ground */}

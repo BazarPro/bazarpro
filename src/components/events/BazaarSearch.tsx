@@ -169,7 +169,8 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
             ))}
           </datalist>
         </div>
-        <div className="flex items-center gap-2">
+        {/* With large text "Suchen" moves to a line of its own */}
+        <div className="flex flex-wrap items-center gap-2">
           <RadiusSelect value={search.radius} onChange={search.setRadius} />
           <Button
             type="button"
@@ -258,8 +259,9 @@ export function BazaarFilters<E extends Doc<'events'>>({
         <div
           role="radiogroup"
           aria-label={t('finder.when.label')}
-          // Fits a 320 px phone: the three parts share the width there
-          className="flex w-full rounded-full border bg-muted p-0.5 min-[400px]:inline-flex min-[400px]:w-auto"
+          // Fits a 320 px phone: the three parts share the width there; with large text
+          // the row scrolls instead of pushing the page sideways
+          className="flex w-full overflow-x-auto rounded-full border bg-muted p-0.5 [scrollbar-width:none] min-[400px]:inline-flex min-[400px]:w-auto"
         >
           {WHEN.map((value) => (
             <button
