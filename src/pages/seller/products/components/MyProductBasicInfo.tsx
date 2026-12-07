@@ -1,5 +1,7 @@
 import { FieldError } from '../../../../components/ui/field-error';
 import { useFormContext } from 'react-hook-form';
+import { TextLength } from '../../../../components/ui/text-length';
+import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
 import { Input } from '../../../../components/ui/input';
 import { Textarea } from '../../../../components/ui/text-area';
@@ -79,8 +81,10 @@ export function MyProductBasicInfo({
           id="title"
           readOnly={fixed}
           {...register('title')}
+          maxLength={TEXT_LIMITS.itemTitle}
           placeholder={t('form.namePlaceholder')}
         />
+        <TextLength value={watch('title')} limit="itemTitle" />
         {errors.title && <FieldError>{errors.title.message as string}</FieldError>}
       </div>
 
@@ -164,9 +168,11 @@ export function MyProductBasicInfo({
         <Textarea
           id="description"
           {...register('description')}
+          maxLength={TEXT_LIMITS.itemDescription}
           placeholder={t('form.descriptionPlaceholder')}
           rows={3}
         />
+        <TextLength value={watch('description')} limit="itemDescription" />
         {errors.description && <FieldError>{errors.description.message as string}</FieldError>}
       </div>
 

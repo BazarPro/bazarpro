@@ -2,6 +2,7 @@
  * CSV import of the items of a walk-in seller, e.g. the stock list of a shop (#241).
  * Pure functions: read the file, guess what each column means, turn the rows into items.
  */
+import { TEXT_LIMITS } from '../shared/textLimits';
 import { fieldMaxLength, getCategoryFields, type CategoryField } from '../shared/categoryFields';
 import { isPriceInRange, PRODUCT_CONDITIONS, type ProductContitions } from '../shared/constants';
 
@@ -172,6 +173,8 @@ export type ImportItem = {
 
 export type ImportProblem =
   | { code: 'titleTooShort' }
+  | { code: 'titleTooLong'; max: number }
+  | { code: 'descriptionTooLong'; max: number }
   | { code: 'priceMissing'; value: string }
   | { code: 'priceTooHigh' }
   | { code: 'categoryUnknown'; value: string }
@@ -215,6 +218,9 @@ export function buildImportRows(
 
     const title = cell(row, 'title');
     if (title.length < 3) return fail({ code: 'titleTooShort' });
+    if (title.length > TEXT_LIMITS.itemTitle) {
+      return fail({ code: 'titleTooLong', max: TEXT_LIMITS.itemTitle });
+    }
 
     const priceText = cell(row, 'price');
     const price = parsePrice(priceText);
@@ -261,11 +267,16 @@ export function buildImportRows(
       }
     }
 
+    const description = descriptionParts.join('\n');
+    if (description.length > TEXT_LIMITS.itemDescription) {
+      return fail({ code: 'descriptionTooLong', max: TEXT_LIMITS.itemDescription });
+    }
+
     return {
       line,
       item: {
         title,
-        description: descriptionParts.join('\n'),
+        description,
         condition,
         productCategory: categoryId,
         price,

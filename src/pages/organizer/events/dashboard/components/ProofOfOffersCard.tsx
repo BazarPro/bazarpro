@@ -42,11 +42,21 @@ export function ProofOfOffersCard({ eventId }: { eventId: Id<'events'> }) {
         <InfoTip>{t('proof.cardText')}</InfoTip>
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">{t('proof.cardShort')}</p>
-      <div className="grid gap-2 sm:flex sm:flex-wrap">
-        <Button variant="outline" className="gap-2" disabled={busy} onClick={() => download('pdf')}>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        <Button
+          variant="outline"
+          className="h-auto min-h-10 gap-2 whitespace-normal"
+          disabled={busy}
+          onClick={() => download('pdf')}
+        >
           <FileDown className="h-4 w-4" /> {t('proof.pdf')}
         </Button>
-        <Button variant="outline" className="gap-2" disabled={busy} onClick={() => download('csv')}>
+        <Button
+          variant="outline"
+          className="h-auto min-h-10 gap-2 whitespace-normal"
+          disabled={busy}
+          onClick={() => download('csv')}
+        >
           <FileSpreadsheet className="h-4 w-4" /> {t('proof.csv')}
         </Button>
       </div>

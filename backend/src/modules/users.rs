@@ -178,6 +178,13 @@ impl UpdateArgs {
 /// The own profile. Name and address are fixed while a bazaar keeps a record of the user.
 async fn update(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     let (id, user) = me(ctx).await?;
+    // Names go on labels and lists: each part within its limit, unless unchanged
+    if let Some(first) = &args.first_name {
+        super::text_limits::check("personName", first, user.first_name.as_deref())?;
+    }
+    if let Some(last) = &args.last_name {
+        super::text_limits::check("personName", last, user.last_name.as_deref())?;
+    }
     let changes_fixed = FIXED_PROFILE_FIELDS.iter().any(|field| {
         args.get(field)
             .is_some_and(|value| value != profile_field(&user, field).unwrap_or(""))

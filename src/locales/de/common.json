@@ -268,5 +268,6 @@
     "discardTitle": "Änderungen verwerfen?",
     "discardText": "Was du seit dem letzten Speichern geändert hast, geht verloren.",
     "discardConfirm": "Verwerfen"
-  }
+  },
+  "textLength": "{{length}} von {{max}} Zeichen"
 }

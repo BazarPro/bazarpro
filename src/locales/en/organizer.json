@@ -526,8 +526,8 @@
     "sellersToCollect": "Still have to pay",
     "sellerNumber": "No. {{number}}",
     "capSplit": "− {{amount}} € back through the fee cap",
-    "settleNow_one": "Settle sellers ({{count}} open)",
-    "settleNow_other": "Settle sellers ({{count}} open)",
+    "settleNow": "Settle sellers",
+    "openCount": "{{count}} open",
     "sellersToCollectInfo": "These sellers sold less than their intake fee costs and pay the difference at settlement.",
     "keepsInfo": "Commission and intake fees stay with the organizer.",
     "breakdown": "How it adds up"
@@ -765,7 +765,9 @@
         "categoryMissing": "No category",
         "conditionUnknown": "Unknown condition “{{value}}”",
         "conditionMissing": "No condition",
-        "sizeTooLong": "Size “{{value}}” is longer than {{max}} characters"
+        "sizeTooLong": "Size “{{value}}” is longer than {{max}} characters",
+        "titleTooLong": "Name longer than {{max}} characters",
+        "descriptionTooLong": "Description longer than {{max}} characters"
       },
       "preview": "Preview",
       "tooMany": "At most {{max}} items at once. Split the file.",

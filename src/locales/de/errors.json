@@ -310,5 +310,17 @@
     "inUse": "Diesen Service bieten noch {{count}} kommende oder laufende Basare an. Er kann gelöscht werden, wenn sie vorbei sind.",
     "duplicate": "Einen Service mit diesem Namen gibt es schon.",
     "nameLength": "Der Name darf 1 bis {{max}} Zeichen lang sein."
+  },
+  "text": {
+    "tooLong": {
+      "eventTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
+      "eventLocation": "Der Ort darf höchstens {{max}} Zeichen lang sein.",
+      "eventDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
+      "eventContact": "Die Kontaktdaten dürfen höchstens {{max}} Zeichen lang sein.",
+      "itemTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
+      "itemDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
+      "personName": "Vor- und Nachname dürfen je höchstens {{max}} Zeichen lang sein.",
+      "other": "Der Text darf höchstens {{max}} Zeichen lang sein."
+    }
   }
 }

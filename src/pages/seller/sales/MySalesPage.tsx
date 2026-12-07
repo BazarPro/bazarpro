@@ -1,3 +1,4 @@
+import { formatItemPrice } from '../../../lib/productDisplay';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { PageHeader } from '../../../components/ui/page-header';
 import { useApiClient, useQuery } from '../../../lib/api/react';
@@ -140,7 +141,7 @@ export function MySalesPage() {
                               <>
                                 {' · '}
                                 <span className="line-through">
-                                  {formatPrice(item.sale.listPrice)} €
+                                  {formatItemPrice(item.sale.listPrice)}
                                 </span>{' '}
                                 {priceSourceLabel(item.sale)}
                               </>

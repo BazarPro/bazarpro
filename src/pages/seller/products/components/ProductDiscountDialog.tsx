@@ -1,3 +1,4 @@
+import { formatItemPrice } from '../../../../lib/productDisplay';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { useState, useEffect } from 'react';
 import {
@@ -119,12 +120,12 @@ export function ProductDiscountDialog({
             <div className="bg-muted p-4 rounded-lg space-y-2">
               <div className="flex justify-between text-sm">
                 <span>{t('discountDialog.originalPrice')}</span>
-                <span>{formatPrice(originalPrice)} €</span>
+                <span>{formatItemPrice(originalPrice)}</span>
               </div>
               <div className="flex justify-between font-bold text-lg">
                 <span>{t('discountDialog.newPrice')}</span>
                 <span className={discount > 0 ? 'text-destructive' : ''}>
-                  {formatPrice(discountedPrice)} €
+                  {formatItemPrice(discountedPrice)}
                 </span>
               </div>
             </div>

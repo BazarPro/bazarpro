@@ -429,10 +429,11 @@ pub async fn run(state: &AppState, options: Options) -> anyhow::Result<String> {
 }
 
 /// Bazaars that should be running whenever someone looks at a review app.
-const RUNNING_TITLES: [Text; 3] = [
+const RUNNING_TITLES: [Text; 4] = [
     core::SHOWCASE_TITLE,
     extended::KIDS_TITLE,
     extended::BIKE_MARKET_TITLE,
+    extended::EDGE_WORD_TITLE,
 ];
 
 /// Review apps keep their database across deploys, so the bazaars seeded with the first

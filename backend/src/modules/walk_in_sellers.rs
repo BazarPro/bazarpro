@@ -13,7 +13,8 @@ use super::docs::{self, Event};
 use super::event_roles::{self, Permission, Role, require_permission};
 use super::instance::EMAIL_PATTERN;
 use super::products::{
-    attributes_json, check_category, check_condition, normalize_extras, price, set_images,
+    attributes_json, check_category, check_condition, check_item_texts, normalize_extras, price,
+    set_images,
 };
 use super::seller_numbers::{self, next_seller_number};
 use crate::error::{AppError, AppResult};
@@ -82,6 +83,8 @@ async fn create_walk_in_seller(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uui
     if first.is_empty() || last.is_empty() {
         return Err(AppError::bad_request("profile.nameRequired"));
     }
+    super::text_limits::check("personName", first, None)?;
+    super::text_limits::check("personName", last, None)?;
     let email = args
         .contact_email
         .as_deref()
@@ -192,6 +195,7 @@ async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> 
             if product.sold {
                 return Err(AppError::bad_request("product.soldNoEdit"));
             }
+            check_item_texts(&args.title, &args.description, Some(&product))?;
             sqlx::query(
                 "UPDATE products SET title = $2, description = $3, condition = $4::product_condition, category_id = $5,
                    price = $6, attributes = $7, accepts_offers = false, minimum_price = $8, updated_at = now()
@@ -213,6 +217,7 @@ async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> 
             product.id
         }
         None => {
+            check_item_texts(&args.title, &args.description, None)?;
             // The hall has no more room for walk-in items than for announced ones
             seller_numbers::assert_market_space(ctx, &event, 1).await?;
             let id = insert_item(
@@ -351,6 +356,7 @@ async fn import_walk_in_products(ctx: &mut Ctx, args: ImportArgs) -> AppResult<u
     // The hall has no more room for imported items than for announced ones
     seller_numbers::assert_market_space(ctx, &event, args.items.len() as i64).await?;
     for item in &args.items {
+        check_item_texts(&item.title, &item.description, None)?;
         let checked = check_item(
             ctx,
             &item.title,

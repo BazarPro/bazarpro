@@ -1,3 +1,4 @@
+import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -1142,7 +1143,7 @@ function CartLine({
         {item?.discountPercent ? (
           // The discount as a yellow tag, as on the product page and the cards
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="line-through tabular-nums">{formatPrice(item.price)} €</span>
+            <span className="line-through tabular-nums">{formatItemPrice(item.price)}</span>
             <span className="rounded-md bg-tag px-1.5 py-0.5 font-bold text-tag-foreground">
               −{item.discountPercent} %
             </span>

@@ -20,7 +20,7 @@ export function LandingLabels() {
   return (
     <section className="py-20 sm:py-24">
       <div className="container mx-auto max-w-6xl px-4">
-        <div className="grid items-center gap-10 overflow-hidden rounded-[2rem] border bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-10 lg:grid-cols-2 lg:gap-14">
+        <div className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[2rem] border bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-10 lg:grid-cols-2 lg:gap-14">
           <div className="space-y-4">
             <p className="text-sm font-semibold uppercase tracking-wider text-primary">
               {t('labelsPage.teaser.eyebrow')}
@@ -31,7 +31,7 @@ export function LandingLabels() {
             <p className="text-pretty text-lg text-muted-foreground">
               {t('labelsPage.teaser.text')}
             </p>
-            <Button asChild size="lg" className="group">
+            <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
               <Link to={localized('/labels')}>
                 {t('labelsPage.teaser.cta')}
                 <ArrowRight className="transition-transform group-hover:translate-x-1" />
