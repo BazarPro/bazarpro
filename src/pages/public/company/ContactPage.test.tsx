@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMutation } from '../../../lib/api/react';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
+import { ApiError } from '../../../lib/api/apiError';
 import { ContactPage } from './ContactPage';
 
 vi.mock('../../../lib/api/react', () => ({ useMutation: vi.fn() }));
@@ -77,5 +78,24 @@ describe('ContactPage', () => {
       })
     );
     expect(await screen.findByText('Vielen Dank!')).toBeInTheDocument();
+  });
+
+  it('names a refusal next to the button, until the next try', async () => {
+    const { sendMessage } = renderPage({ isSingle: false, brand: 'BazarPro' });
+    sendMessage.mockRejectedValueOnce(
+      new ApiError(400, { code: 'contact.invalidEmail', message: 'Ungültige E-Mail' })
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Erika' } });
+    fireEvent.change(screen.getByLabelText('E-Mail'), { target: { value: 'erika@test.de' } });
+    fireEvent.change(screen.getByLabelText('Nachricht'), { target: { value: 'Hallo' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bitte gib eine gültige E-Mail-Adresse an, damit wir dir antworten können.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });

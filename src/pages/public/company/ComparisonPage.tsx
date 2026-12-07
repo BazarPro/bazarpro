@@ -1,19 +1,19 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { marketingFaq } from '../marketingHeads';
 import { ArrowDown, ArrowRight, Check, Minus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
-import { useLocalizedPath } from '../../../i18n/useLocale';
 import { EVENT_TYPES } from '../../../lib/eventTypes';
-import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { SectionHeading } from './components/MarketingHero';
-import { useStartActions } from './components/useStartActions';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { scrollToSection } from '../../../components/marketing/scrollToSection';
+import { START_PATHS } from '../../../lib/startTargets';
 
 type ProductId = 'bazarpro' | 'basarlino' | 'easybasar' | 'unserbasar';
 
@@ -88,44 +88,30 @@ const ROWS: Row[] = [
 
 const STRENGTHS: ProductId[] = ['basarlino', 'easybasar', 'unserbasar'];
 const WHY = ['free', 'open', 'data'] as const;
-const FAQ = ['alternative', 'app', 'devices', 'catch', 'cards'] as const;
-
 /** BazarPro next to other bazaar software: prices, worked example, features, switching, FAQ. */
 export function ComparisonPage() {
-  const { t } = useTranslation(['company', 'organizer', 'landing']);
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
-  const localized = useLocalizedPath();
-
-  const faq = useMemo(
-    () =>
-      FAQ.map((id) => ({
-        question: t(`comparison.faq.${id}.question` as never),
-        answer: t(`comparison.faq.${id}.answer` as never),
-      })),
-    [t]
+  return (
+    <MarketingPageFrame page={COMPARISON_PAGE}>
+      <ComparisonContent />
+    </MarketingPageFrame>
   );
-  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function ComparisonContent() {
+  const { t, i18n } = useTranslation(['company', 'organizer', 'landing']);
+  const { isAuthenticated, page, app } = useMarketing();
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq(COMPARISON_PAGE, i18n), [i18n, t]);
   const points = t('comparison.points', { returnObjects: true }) as string[];
   const switchSteps = t('comparison.switch.steps', { returnObjects: true }) as {
     title: string;
     text: string;
   }[];
 
-  const toExample = () => {
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    document
-      .getElementById('rechenbeispiel')
-      ?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-  };
-
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('comparison.seoTitle')}
-        description={t('comparison.seoDescription')}
-        canonical={COMPARISON_PAGE}
-        jsonLd={jsonLd}
-      />
+    <>
       <main className="flex-grow">
         {/* Hero: the message first, then all four prices at a glance */}
         <section className="relative isolate overflow-hidden">
@@ -159,21 +145,21 @@ export function ComparisonPage() {
               ))}
             </ul>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                size="lg"
-                className="group h-12 px-6 text-base font-semibold"
-                onClick={goToOrganizer}
-              >
-                {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
-                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
+                <MarketingLink to={app(START_PATHS.organizer)}>
+                  {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </MarketingLink>
               </Button>
               <Button
+                asChild
                 size="lg"
                 variant="outline"
                 className="h-12 px-6 text-base font-semibold"
-                onClick={toExample}
               >
-                <ArrowDown /> {t('comparison.toExample')}
+                <a href="#rechenbeispiel" onClick={scrollToSection}>
+                  <ArrowDown /> {t('comparison.toExample')}
+                </a>
               </Button>
             </div>
 
@@ -237,7 +223,7 @@ export function ComparisonPage() {
                 ns="company"
                 components={{
                   contact: (
-                    <Link to={localized('/contact')} className="underline hover:text-primary" />
+                    <MarketingLink to={page('/contact')} className="underline hover:text-primary" />
                   ),
                 }}
               />
@@ -316,8 +302,8 @@ export function ComparisonPage() {
             <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
               {EVENT_TYPES.map((kind) => (
                 <li key={kind.id}>
-                  <Link
-                    to={localized(BAZAAR_TYPE_PAGES[kind.id])}
+                  <MarketingLink
+                    to={page(BAZAAR_TYPE_PAGES[kind.id])}
                     className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
                   >
                     <ItemPhoto kind={kind.item} className="aspect-[16/10]" />
@@ -325,7 +311,7 @@ export function ComparisonPage() {
                       {t(`organizer:eventTypes.${kind.id}.title` as never)}
                       <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
                     </span>
-                  </Link>
+                  </MarketingLink>
                 </li>
               ))}
             </ul>
@@ -343,13 +329,8 @@ export function ComparisonPage() {
         </section>
       </main>
 
-      <LandingCTA
-        isAuthenticated={!!isAuthenticated}
-        onOrganizerClick={goToOrganizer}
-        onSellerClick={goToSeller}
-      />
-      <Footer />
-    </div>
+      <LandingCTA />
+    </>
   );
 }
 

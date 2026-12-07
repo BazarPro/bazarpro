@@ -1,0 +1,110 @@
+---
+// Fonts as in the app (src/main.tsx): self-hosted, only the subsets a page needs load
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/inter/800.css';
+import '@fontsource/inter/900.css';
+import '@fontsource/bricolage-grotesque/600.css';
+import '@fontsource/bricolage-grotesque/700.css';
+import '@fontsource/bricolage-grotesque/800.css';
+import '../styles/site.css';
+import { marketingHead, type MarketingPage } from '@app/pages/public/marketingHeads';
+import type { Locale } from '@app/shared/constants';
+import Plausible from '../components/Plausible.astro';
+import { SiteFooter } from '../components/SiteFooter';
+import { SiteHeader } from '../components/SiteHeader';
+import { PLAUSIBLE, SITE_URL } from '../lib/config';
+import { pageHead } from '../lib/head';
+import { siteI18n } from '../lib/i18n';
+
+interface Props {
+  locale: Locale;
+  /** The page's address without language prefix, e.g. `/features` */
+  path: MarketingPage;
+  /** The wrapper of the page's content, as the app has it (the start page has its own) */
+  class?: string;
+}
+
+const {
+  locale,
+  path,
+  class: wrapperClass = 'flex min-h-screen flex-col overflow-x-clip bg-background',
+} = Astro.props;
+// Title, description and schema.org data as the app names them (src/pages/public/marketingHeads.ts)
+const { title, description, jsonLd } = marketingHead(path, {
+  i18n: siteI18n(locale),
+  siteUrl: SITE_URL,
+});
+const head = pageHead(path, locale, SITE_URL);
+const versions = head.alternates
+  .filter((alternate) => alternate.hreflang !== 'x-default' && alternate.hreflang !== locale)
+  .map((alternate) => ({ locale: alternate.hreflang as Locale, href: new URL(alternate.href).pathname }));
+const image = `${SITE_URL}/og-image.png`;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={head.canonical} />
+    {head.alternates.map((alternate) => <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />)}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={head.canonical} />
+    <meta property="og:site_name" content="BazarPro" />
+    <meta property="og:locale" content={head.ogLocale} />
+    {head.ogLocaleAlternates.map((ogLocale) => <meta property="og:locale:alternate" content={ogLocale} />)}
+    <meta property="og:image" content={image} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    <!-- Light or dark before the first paint, as chosen on this site (the app keeps its own) -->
+    <script is:inline>
+      (() => {
+        let theme = 'light';
+        try {
+          theme = localStorage.getItem('bazarpro-theme') || 'light';
+        } catch {}
+        const dark =
+          theme === 'dark' ||
+          (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <SiteHeader locale={locale} versions={versions} wide={path !== '/'} />
+    <div class={wrapperClass}>
+      <slot />
+      <SiteFooter locale={locale} versions={versions} />
+    </div>
+    {PLAUSIBLE && <Plausible />}
+    <script>
+      // The light/dark button of the header: switches and remembers (key as in the app)
+      for (const button of document.querySelectorAll('[data-theme-toggle]')) {
+        button.addEventListener('click', () => {
+          const root = document.documentElement;
+          const dark = !root.classList.contains('dark');
+          root.classList.remove('light', 'dark');
+          root.classList.add(dark ? 'dark' : 'light');
+          try {
+            localStorage.setItem('bazarpro-theme', dark ? 'dark' : 'light');
+          } catch {
+            // Private mode: the choice lasts until the page is closed
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

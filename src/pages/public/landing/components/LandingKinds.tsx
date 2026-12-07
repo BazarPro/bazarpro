@@ -1,9 +1,9 @@
 import { ArrowRight } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ItemPhoto } from '../../../../components/illustrations/ItemIllustrations';
 import { EVENT_TYPES } from '../../../../lib/eventTypes';
-import { useLocalizedPath } from '../../../../i18n/useLocale';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { BAZAAR_TYPE_PAGES } from '../../../../shared/localizedRoutes';
 
 /**
@@ -12,8 +12,7 @@ import { BAZAAR_TYPE_PAGES } from '../../../../shared/localizedRoutes';
  */
 export function LandingKinds() {
   const { t } = useTranslation(['landing', 'organizer']);
-  const navigate = useNavigate();
-  const localized = useLocalizedPath();
+  const { page, app } = useMarketing();
   return (
     <section id="kinds-section" className="scroll-mt-20 bg-muted/30 py-20 sm:py-24">
       <div className="container mx-auto px-4">
@@ -32,10 +31,9 @@ export function LandingKinds() {
               returnObjects: true,
             }) as string[];
             return (
-              <button
+              <MarketingLink
                 key={type.id}
-                type="button"
-                onClick={() => navigate(`/events/new?type=${type.id}`)}
+                to={app(`/events/new?type=${type.id}`)}
                 className="group flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ItemPhoto
@@ -64,7 +62,7 @@ export function LandingKinds() {
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </span>
                 </span>
-              </button>
+              </MarketingLink>
             );
           })}
         </div>
@@ -72,13 +70,13 @@ export function LandingKinds() {
         <p className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
           <span className="text-muted-foreground">{t('landing:kinds.more')}</span>
           {EVENT_TYPES.map((type) => (
-            <Link
+            <MarketingLink
               key={type.id}
-              to={localized(BAZAAR_TYPE_PAGES[type.id])}
+              to={page(BAZAAR_TYPE_PAGES[type.id])}
               className="font-semibold text-primary underline-offset-4 hover:underline"
             >
               {t(`organizer:eventTypes.${type.id}.title`)}
-            </Link>
+            </MarketingLink>
           ))}
         </p>
       </div>

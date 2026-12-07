@@ -38,14 +38,7 @@ export function useDisconnected(): boolean {
   return disconnected;
 }
 
-/** fetch without answer: "Failed to fetch" (Chrome), "NetworkError …" (Firefox), "Load failed" (Safari) */
-const NETWORK_MESSAGE = /failed to fetch|networkerror|load failed|network request failed/i;
-
-/** A call that got no answer at all: no connection, or it timed out. */
-export function isNetworkError(error: unknown): boolean {
-  if (error instanceof DOMException && error.name === 'AbortError') return true;
-  return error instanceof TypeError && NETWORK_MESSAGE.test(error.message);
-}
+export { isNetworkError } from './networkError';
 
 /**
  * An answer of the backend that trying again will not change: the queue waits for the

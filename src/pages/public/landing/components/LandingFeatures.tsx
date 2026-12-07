@@ -33,8 +33,8 @@ import { useState } from 'react';
 import { cn } from '../../../../lib/utils';
 import { docsUrl } from '../../../../lib/links';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { useLocalizedPath } from '../../../../i18n/useLocale';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { FeatureHighlights } from './demo/FeatureHighlights';
 
 interface Feature {
@@ -118,7 +118,7 @@ const HIDDEN_WHEN_COMPACT = new Set([...HIGHLIGHTED, ...SHOWN_IN_PROCESS]);
  */
 export function LandingFeatures({ compact = false }: { compact?: boolean } = {}) {
   const { t, i18n } = useTranslation('landing');
-  const localized = useLocalizedPath();
+  const { page } = useMarketing();
   // Below lg only one role is shown at a time; from lg on all three columns
   const [activeGroup, setActiveGroup] = useState(0);
 
@@ -234,14 +234,14 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
             ns="landing"
             components={{
               features: (
-                <Link
-                  to={localized('/features')}
+                <MarketingLink
+                  to={page('/features')}
                   className="font-semibold text-primary underline-offset-4 hover:underline"
                 />
               ),
               pricing: (
-                <Link
-                  to={localized('/pricing')}
+                <MarketingLink
+                  to={page('/pricing')}
                   className="font-semibold text-primary underline-offset-4 hover:underline"
                 />
               ),

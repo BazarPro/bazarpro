@@ -1,13 +1,9 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { CheckCircle2, Github, GraduationCap, Heart, Linkedin, Server } from 'lucide-react';
-import { useMemo } from 'react';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
 import { GITHUB_URL, selfHostUrl } from '../../../lib/links';
-import { organization, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
-import { useStartActions } from './components/useStartActions';
 import { Trans, useTranslation } from 'react-i18next';
 
 const TEAM = ['Henning von Besser', 'Johannes Staudenraus', 'Ivo Zeitz'];
@@ -25,20 +21,19 @@ const STACK = [
 ];
 
 export function AboutPage() {
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
+  return (
+    <MarketingPageFrame page="/about">
+      <AboutContent />
+    </MarketingPageFrame>
+  );
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function AboutContent() {
   const { t, i18n } = useTranslation('company');
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language, and t changes with it
-  const jsonLd = useMemo(() => [organization(), softwareApplication()], [t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('about.seoTitle')}
-        description={t('about.seoDescription')}
-        canonical="/about"
-        jsonLd={jsonLd}
-      />
-
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t('about.eyebrow')}
@@ -216,15 +211,9 @@ export function AboutPage() {
           </div>
         </section>
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
-
-      <Footer />
-    </div>
+    </>
   );
 }
 

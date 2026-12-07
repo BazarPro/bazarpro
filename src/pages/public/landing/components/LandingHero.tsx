@@ -8,27 +8,17 @@ import {
   Tag,
   type LucideIcon,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useFeatureFlags } from '../../../../hooks/useFeatureFlags';
+import { MarketingLink } from '../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { DEMO_URL } from '../../../../lib/links';
+import { START_PATHS } from '../../../../lib/startTargets';
 import { cn } from '../../../../lib/utils';
 import { HeroSaleScene } from './demo/HeroSaleScene';
 import { useTranslation } from 'react-i18next';
 
-interface LandingHeroProps {
-  isAuthenticated: boolean;
-  onOrganizerClick: () => void;
-  onSellerClick: () => void;
-}
-
-export function LandingHero({
-  isAuthenticated,
-  onOrganizerClick,
-  onSellerClick,
-}: LandingHeroProps) {
+export function LandingHero() {
   const { t } = useTranslation('landing');
-  const navigate = useNavigate();
-  const { isDemoMode } = useFeatureFlags();
+  const { isAuthenticated, isDemoMode, app } = useMarketing();
   return (
     <section className="relative isolate flex items-center overflow-hidden lg:min-h-[min(calc(100svh-4rem),44rem)]">
       <div className="pointer-events-none absolute inset-0 -z-10">
@@ -74,7 +64,7 @@ export function LandingHero({
               icon={Calendar}
               title={isAuthenticated ? t('actions.myEvents') : t('intent.organize')}
               text={isAuthenticated ? t('intent.organizeSignedIn') : t('intent.organizeText')}
-              onClick={onOrganizerClick}
+              to={app(START_PATHS.organizer)}
               primary
             />
             {isAuthenticated ? (
@@ -83,13 +73,13 @@ export function LandingHero({
                   icon={Tag}
                   title={t('actions.myProducts')}
                   text={t('intent.sellSignedIn')}
-                  onClick={onSellerClick}
+                  to={app(START_PATHS.seller)}
                 />
                 <IntentCard
                   icon={Search}
                   title={t('intent.find')}
                   text={t('intent.findText')}
-                  onClick={() => navigate('/browse-events')}
+                  to={app('/browse-events')}
                 />
               </>
             ) : (
@@ -98,15 +88,15 @@ export function LandingHero({
                   icon={MapPin}
                   title={t('intent.nearby')}
                   text={t('intent.nearbyText')}
-                  onClick={() => navigate('/bazaars')}
+                  to={app('/bazaars')}
                 />
                 {/* The demo is its own instance; on it, its accounts wait at the login */}
                 <IntentCard
                   icon={PlayCircle}
                   title={t('intent.try')}
                   text={t('intent.tryText')}
+                  to={isDemoMode ? app('/login') : undefined}
                   href={isDemoMode ? undefined : DEMO_URL}
-                  onClick={isDemoMode ? () => navigate('/login') : undefined}
                 />
               </>
             )}
@@ -124,14 +114,15 @@ function IntentCard({
   icon: Icon,
   title,
   text,
-  onClick,
+  to,
   href,
   primary = false,
 }: {
   icon: LucideIcon;
   title: string;
   text: string;
-  onClick?: () => void;
+  /** A page of BazarPro */
+  to?: string;
   /** Another site, opened in a new tab */
   href?: string;
   primary?: boolean;
@@ -179,8 +170,8 @@ function IntentCard({
       {content}
     </a>
   ) : (
-    <button type="button" onClick={onClick} className={className}>
+    <MarketingLink to={to ?? '/'} className={className}>
       {content}
-    </button>
+    </MarketingLink>
   );
 }
