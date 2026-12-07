@@ -87,6 +87,21 @@ export async function login(page: Page, email: string, role: Role = 'participant
   }).toPass();
 }
 
+/**
+ * Opens a tab and waits until it is chosen and its panel shows: on a slow phone the click
+ * lands before the panel of the tab before it is gone.
+ */
+export async function selectTab(page: Page, name: string | RegExp, { exact = false } = {}) {
+  const tab = page.getByRole('tab', { name, exact }).filter({ visible: true }).first();
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  // Tabs that only filter a list have no panel of their own
+  const panel = await tab.getAttribute('aria-controls');
+  const content = page.locator(`[id="${panel}"]`);
+  if (panel && (await content.count())) await expect(content).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
 /** Lets data, fonts and pictures load, including the lazy ones further down. */
 export async function settle(page: Page) {
   await page.waitForLoadState('networkidle');

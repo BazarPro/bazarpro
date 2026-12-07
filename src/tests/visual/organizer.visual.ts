@@ -4,6 +4,7 @@ import {
   expect,
   snap,
   openAndSnap,
+  selectTab,
   login,
   bazaarPath,
   productId,
@@ -72,8 +73,7 @@ test('sellers', async ({ page, isPhone }) => {
     ['helpers', 'Helfer'],
     ['no-items', 'Ohne Artikel'],
   ] as const) {
-    await page.getByRole('tab', { name: tab }).click();
-    await page.waitForLoadState('networkidle');
+    await selectTab(page, tab);
     await snap(page, `organizer-sellers-${name}`);
   }
 
@@ -109,12 +109,11 @@ test('items', async ({ page }) => {
     ['sold', /^Verkauft/],
     ['return', /^Rückgabe/],
   ] as const) {
-    await page.getByRole('tab', { name: tab }).click();
-    await page.waitForLoadState('networkidle');
+    await selectTab(page, tab);
     await snap(page, `organizer-items-${name}`);
   }
 
-  await page.getByRole('tab', { name: /^Alle/ }).click();
+  await selectTab(page, /^Alle/);
   await openAndSnap(
     page,
     page.getByRole('button', { name: 'Weitere Aktionen' }).first(),
@@ -138,7 +137,7 @@ test('cash desk', async ({ page }) => {
   // Three items in the cart, as if scanned: "Zur Kasse" in the list of items
   for (let i = 0; i < 3; i++) {
     await page.goto(`${bazaar}/products`);
-    await page.getByRole('tab', { name: /^Im Verkauf/ }).click();
+    await selectTab(page, /^Im Verkauf/);
     await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
     await page.waitForURL(/\/checkout$/);
   }
@@ -191,12 +190,11 @@ test('settings', async ({ page }) => {
     ['items', 'Artikel'],
     ['sale', 'Verkauf'],
   ] as const) {
-    await page.getByRole('tab', { name: tab, exact: true }).click();
-    await page.waitForLoadState('networkidle');
+    await selectTab(page, tab, { exact: true });
     await snap(page, `organizer-settings-${name}`);
   }
 
-  await page.getByRole('tab', { name: 'Termin & Ort' }).click();
+  await selectTab(page, 'Termin & Ort');
   await openAndSnap(
     page,
     page.getByRole('button', { name: 'Basar löschen' }),

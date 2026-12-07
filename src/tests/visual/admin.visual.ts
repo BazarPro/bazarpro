@@ -1,4 +1,4 @@
-import { test, expect, snap, openAndSnap, login, USERS } from './fixtures';
+import { test, expect, snap, openAndSnap, selectTab, login, USERS } from './fixtures';
 
 /** The admin area: every page and its tabs, with the dialogs that decide something. */
 
@@ -62,8 +62,7 @@ test('tabs', async ({ page }) => {
   ] as const) {
     await page.goto(path);
     for (const [name, tab] of tabs) {
-      await page.getByRole('tab', { name: tab }).click();
-      await page.waitForLoadState('networkidle');
+      await selectTab(page, tab);
       await snap(page, `admin${path.replace('/admin', '').replace(/\//g, '-')}-${name}`);
     }
   }

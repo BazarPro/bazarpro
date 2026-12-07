@@ -111,7 +111,8 @@ export default defineConfig({
     },
     {
       name: 'Frontend',
-      command: `npm run dev -- --host 127.0.0.1 --port ${frontendPort} --strictPort`,
+      // Its own port, so it may run next to the dev server of the project
+      command: `npm run dev -- --host 127.0.0.1 --port ${frontendPort} --strictPort --bypass-lock`,
       url: `http://127.0.0.1:${frontendPort}`,
       reuseExistingServer: false,
     },
