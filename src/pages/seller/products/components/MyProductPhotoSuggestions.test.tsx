@@ -1,0 +1,100 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { FormProvider, useForm, type UseFormReturn } from 'react-hook-form';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useQuery } from '../../../../lib/api/react';
+import { recognize } from '../../../../lib/photoSuggestions/recognize';
+import { VOCABULARY } from '../../../../lib/photoSuggestions/vocabulary';
+import { MyProductPhotoSuggestions } from './MyProductPhotoSuggestions';
+
+// jsdom has no createImageBitmap; without it the suggestions stay hidden
+vi.hoisted(() => {
+  globalThis.createImageBitmap = (() => Promise.reject(new Error('unused'))) as never;
+});
+vi.mock('../../../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../../../lib/photoSuggestions/recognize', () => ({ recognize: vi.fn() }));
+
+const CATEGORIES = [
+  { _id: 'toys', label: 'Spielzeug', translations: { en: 'Toys' } },
+  { _id: 'plush', label: 'Puppen & Plüsch', translations: { en: 'Dolls & plush' } },
+];
+
+/** Probabilities with the given titles likely, in the vocabulary's order */
+function probs(likely: Record<string, number>) {
+  return VOCABULARY.map((entry) => likely[entry.title] ?? 0);
+}
+
+type Values = { title: string; categoryId: string; imageFiles: File[] };
+let form: UseFormReturn<Values>;
+
+function Form({ title = '' }: { title?: string }) {
+  form = useForm<Values>({ defaultValues: { title, categoryId: '', imageFiles: [] } });
+  return (
+    <FormProvider {...form}>
+      <MyProductPhotoSuggestions />
+    </FormProvider>
+  );
+}
+
+const photo = new File(['x'], 'teddy.jpg', { type: 'image/jpeg' });
+const addPhoto = () => act(() => form.setValue('imageFiles', [photo]));
+
+describe('suggestions from the photo', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(useQuery).mockReturnValue(CATEGORIES as never);
+    vi.mocked(recognize)
+      .mockReset()
+      .mockResolvedValue(probs({ Kuscheltier: 0.8, Puppe: 0.1 }));
+  });
+
+  it('shows nothing without a photo', () => {
+    render(<Form />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('asks first, then fills in name and category with one tap', async () => {
+    render(<Form />);
+    addPhoto();
+    expect(recognize).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Artikel auf dem Foto erkennen' }));
+
+    const teddy = await screen.findByRole('button', { name: 'Kuscheltier (Puppen & Plüsch)' });
+    expect(screen.getByRole('button', { name: 'Puppe (Puppen & Plüsch)' })).toBeVisible();
+    expect(recognize).toHaveBeenCalledWith(photo);
+
+    fireEvent.click(teddy);
+    expect(form.getValues()).toMatchObject({ title: 'Kuscheltier', categoryId: 'plush' });
+    // Another suggestion replaces its own title
+    fireEvent.click(screen.getByRole('button', { name: 'Puppe (Puppen & Plüsch)' }));
+    expect(form.getValues('title')).toBe('Puppe');
+  });
+
+  it('keeps a title the seller typed', async () => {
+    render(<Form title="Steiff-Teddy" />);
+    addPhoto();
+    fireEvent.click(screen.getByRole('button', { name: 'Artikel auf dem Foto erkennen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Kuscheltier/ }));
+    expect(form.getValues()).toMatchObject({ title: 'Steiff-Teddy', categoryId: 'plush' });
+  });
+
+  it('recognises by itself once used before', async () => {
+    localStorage.setItem('bazarpro.photoSuggestions.used', '1');
+    render(<Form />);
+    addPhoto();
+    expect(await screen.findByRole('button', { name: /Kuscheltier/ })).toBeVisible();
+  });
+
+  it('says so when it sees nothing it knows or fails', async () => {
+    vi.mocked(recognize).mockResolvedValueOnce(probs({}));
+    render(<Form />);
+    addPhoto();
+    fireEvent.click(screen.getByRole('button', { name: 'Artikel auf dem Foto erkennen' }));
+    expect(await screen.findByText(/nichts Bekanntes/)).toBeVisible();
+
+    vi.mocked(recognize).mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    act(() => form.setValue('imageFiles', [photo, new File(['y'], 'b.jpg')]));
+    // The newest photo counts; recognised by itself now that it was used
+    expect(await screen.findByText(/hat nicht geklappt/)).toBeVisible();
+  });
+});

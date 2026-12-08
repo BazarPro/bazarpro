@@ -481,6 +481,8 @@ export function ProductForm() {
                 setExistingImageIds={setExistingImageIds}
                 existingImageIds={existingImageIds}
                 eventsRequiringPhoto={eventsRequiringPhoto.map((event) => event.title)}
+                bazaars={chosenEvents}
+                fixed={!!fixedData?.fixed}
               />
 
               <div className="bg-card rounded-xl border p-5 sm:p-6">

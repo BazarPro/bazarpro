@@ -1,0 +1,251 @@
+/**
+ * The kinds of items a photo can be recognised as: typical things at second-hand bazaars.
+ * `title` is suggested as the item's name (German, the language sellers write in),
+ * `en` its English name for the model and the English app, `prompt` what the model compares
+ * the photo with (it only understands English), `categories` the default categories it
+ * belongs in, most specific first, by their English names (backend/src/modules/categories.rs,
+ * older names after the current ones): English instances are labelled with them, German ones
+ * keep them as translation. The first one the instance has is suggested.
+ *
+ * After changing the list run `npm run photo-vocabulary` to compute the text embeddings
+ * (vocabulary.embeddings.json) again; a test checks they belong to this list.
+ */
+export interface VocabularyEntry {
+  title: string;
+  en: string;
+  prompt: string;
+  categories: string[];
+}
+
+const entry = (title: string, en: string, prompt: string, ...categories: string[]) => ({
+  title,
+  en,
+  prompt,
+  categories,
+});
+
+// One line per entry: a table is easier to read and extend
+// prettier-ignore
+export const VOCABULARY: VocabularyEntry[] = [
+  // Clothing
+  entry('Babybody', 'Baby bodysuit', 'a baby bodysuit onesie', 'Baby clothes', 'Clothing'),
+  entry('Strampler', 'Romper', 'a baby romper sleepsuit', 'Baby clothes', 'Clothing'),
+  entry('Schlafsack', 'Baby sleeping bag', 'a baby sleeping bag', 'Baby clothes', 'Clothing'),
+  entry('Kinder-T-Shirt', "Kids' T-shirt", "a small children's t-shirt", "Children's clothes", 'Clothing'),
+  entry('Kinderhose', "Kids' trousers", "a pair of children's trousers", "Children's clothes", 'Clothing'),
+  entry('Kinderkleid', "Girl's dress", "a little girl's dress", "Children's clothes", 'Clothing'),
+  entry('Kinderpullover', "Kids' jumper", "a children's sweater", "Children's clothes", 'Clothing'),
+  entry('Schneeanzug', 'Snowsuit', "a children's snowsuit", "Children's clothes", 'Clothing'),
+  entry('Matschhose', 'Rain trousers', "children's rain trousers", "Children's clothes", 'Clothing'),
+  entry('Regenjacke', 'Rain jacket', 'a rain jacket', "Children's clothes", 'Clothing'),
+  entry('Winterjacke', 'Winter jacket', 'a padded winter jacket', 'Clothing'),
+  entry('Schlafanzug', 'Pyjamas', 'a pair of pyjamas', "Children's clothes", 'Clothing'),
+  entry('Badeanzug', 'Swimsuit', 'a swimsuit', 'Clothing'),
+  entry('Kleid', 'Dress', "a woman's dress", "Women's clothes", 'Clothing'),
+  entry('Rock', 'Skirt', 'a skirt', "Women's clothes", 'Clothing'),
+  entry('Bluse', 'Blouse', "a woman's blouse", "Women's clothes", 'Clothing'),
+  entry('Jeans', 'Jeans', 'a pair of blue jeans', 'Clothing'),
+  entry('T-Shirt', 'T-shirt', 'a t-shirt', 'Clothing'),
+  entry('Pullover', 'Jumper', 'a knitted sweater', 'Clothing'),
+  entry('Hemd', 'Shirt', "a men's button-up shirt", "Men's clothes", 'Clothing'),
+  entry('Sakko', 'Blazer', "a men's suit jacket", "Men's clothes", 'Clothing'),
+  entry('Mantel', 'Coat', 'a long coat', 'Clothing'),
+  entry('Umstandshose', 'Maternity trousers', 'maternity trousers', 'Maternity wear', 'Clothing'),
+  entry('Kostüm', 'Costume', 'a fancy dress costume', "Children's clothes", 'Clothing'),
+
+  // Shoes
+  entry('Kinderschuhe', "Kids' shoes", "a pair of small children's shoes", "Children's shoes", 'Shoes'),
+  entry('Lauflernschuhe', 'First walkers', 'a pair of baby first walking shoes', "Children's shoes", 'Shoes'),
+  entry('Gummistiefel', 'Wellies', 'a pair of rubber rain boots', "Children's shoes", 'Shoes'),
+  entry('Hausschuhe', 'Slippers', 'a pair of slippers', 'Shoes'),
+  entry('Sandalen', 'Sandals', 'a pair of sandals', 'Shoes'),
+  entry('Winterstiefel', 'Winter boots', 'a pair of winter boots', 'Shoes'),
+  entry('Damenschuhe', "Women's shoes", "a pair of women's shoes", "Women's shoes", 'Shoes'),
+  entry('Pumps', 'High heels', 'a pair of high heels', "Women's shoes", 'Shoes'),
+  entry('Herrenschuhe', "Men's shoes", "a pair of men's leather shoes", "Men's shoes", 'Shoes'),
+  entry('Sneaker', 'Sneakers', 'a pair of sneakers', 'Sports shoes', 'Shoes'),
+  entry('Fußballschuhe', 'Football boots', 'a pair of football boots with studs', 'Sports shoes', 'Shoes'),
+
+  // Sports
+  entry('Ski', 'Skis', 'a pair of skis', 'Winter sports', 'Skis & snowboards', 'Sports'),
+  entry('Snowboard', 'Snowboard', 'a snowboard', 'Winter sports', 'Skis & snowboards', 'Sports'),
+  entry('Skischuhe', 'Ski boots', 'a pair of ski boots', 'Ski boots', 'Sports'),
+  entry('Skihelm', 'Ski helmet', 'a ski helmet', 'Helmets & protectors', 'Sports'),
+  entry('Skibrille', 'Ski goggles', 'ski goggles', 'Winter sports', 'Sports'),
+  entry('Skihose', 'Ski trousers', 'a pair of ski trousers', 'Sportswear', 'Sports'),
+  entry('Skijacke', 'Ski jacket', 'a ski jacket', 'Sportswear', 'Sports'),
+  entry('Schlitten', 'Sledge', 'a wooden sled', 'Winter sports', 'Sports'),
+  entry('Schlittschuhe', 'Ice skates', 'a pair of ice skates', 'Winter sports', 'Sports'),
+  entry('Inlineskates', 'Inline skates', 'a pair of inline skates', 'Other sports', 'Sports'),
+  entry('Fahrradhelm', 'Bike helmet', 'a bicycle helmet', 'Helmets & protectors', 'Sports'),
+  entry('Protektoren', 'Protective pads', 'knee and elbow pads', 'Helmets & protectors', 'Sports'),
+  entry('Fußball', 'Football', 'a soccer ball', 'Ball sports', 'Sports'),
+  entry('Basketball', 'Basketball', 'a basketball', 'Ball sports', 'Sports'),
+  entry('Tennisschläger', 'Tennis racket', 'a tennis racket', 'Ball sports', 'Sports'),
+  entry('Badmintonschläger', 'Badminton racket', 'a badminton racket', 'Other sports', 'Sports'),
+  entry('Hanteln', 'Dumbbells', 'a pair of dumbbells', 'Fitness', 'Sports'),
+  entry('Yogamatte', 'Yoga mat', 'a yoga mat', 'Fitness', 'Sports'),
+  entry('Zelt', 'Tent', 'a camping tent', 'Camping & outdoor', 'Sports'),
+  entry('Schlafsack', 'Sleeping bag', 'a camping sleeping bag', 'Camping & outdoor', 'Sports'),
+  entry('Wanderrucksack', 'Hiking backpack', 'a hiking backpack', 'Camping & outdoor', 'Sports'),
+  entry('Skateboard', 'Skateboard', 'a skateboard', 'Other sports', 'Sports'),
+
+  // Bikes
+  entry('Fahrrad', 'Bike', 'a bicycle', 'Bikes'),
+  entry('Mountainbike', 'Mountain bike', 'a mountain bike', 'Mountain bikes (MTB)', 'Bikes'),
+  entry('Rennrad', 'Road bike', 'a road racing bike', 'Road & gravel bikes', 'Bikes'),
+  entry('Kinderfahrrad', "Kids' bike", "a small children's bicycle", "Children's & youth bikes", "Children's bikes", 'Bikes'),
+  entry('Lastenrad', 'Cargo bike', 'a cargo bike with a box', 'Cargo bikes', 'Bikes'),
+  entry('E-Bike', 'E-bike', 'an electric bicycle with a battery', 'E-bikes', 'Bikes'),
+  entry('Fahrradanhänger', 'Bike trailer', 'a bicycle child trailer', 'Bike trailers', 'Bikes'),
+  entry('Fahrradkindersitz', 'Child bike seat', 'a child seat for a bicycle', 'Child bike seats', 'Bikes'),
+  entry('Fahrradtasche', 'Pannier', 'a bicycle pannier bag', 'Bike accessories', 'Bikes'),
+  entry('Fahrradschloss', 'Bike lock', 'a bicycle lock', 'Bike accessories', 'Bikes'),
+  entry('Fahrradlampe', 'Bike light', 'a bicycle light', 'Bike accessories', 'Bikes'),
+
+  // Children's vehicles
+  entry('Laufrad', 'Balance bike', 'a wooden balance bike without pedals', 'Balance bikes', "Children's vehicles"),
+  entry('Tretroller', 'Kick scooter', 'a kick scooter', 'Scooters', "Children's vehicles"),
+  entry('Dreirad', 'Tricycle', "a children's tricycle", "Children's vehicles"),
+  entry('Einrad', 'Unicycle', 'a unicycle', 'Unicycles', "Children's vehicles"),
+  entry('Bobbycar', 'Ride-on car', 'a red plastic ride-on toy car', 'Ride-on toys', "Children's vehicles"),
+  entry('Kettcar', 'Pedal car', "a children's pedal go-kart", "Children's vehicles"),
+  entry('Kinderwagen', 'Pram', 'a baby pram', 'Prams & buggies', 'Baby & child', "Children's vehicles"),
+  entry('Buggy', 'Buggy', 'a folding baby stroller', 'Prams & buggies', 'Baby & child', "Children's vehicles"),
+  entry('Bollerwagen', 'Handcart', "a children's pull wagon", "Children's vehicles"),
+
+  // Baby gear
+  entry('Kindersitz', 'Car seat', 'a child car seat', 'Car seats', 'Baby & child'),
+  entry('Babyschale', 'Infant car seat', 'an infant carrier car seat', 'Car seats', 'Baby & child'),
+  entry('Babytrage', 'Baby carrier', 'a baby carrier', 'Baby gear', 'Baby & child'),
+  entry('Hochstuhl', 'High chair', 'a baby high chair', "Children's furniture", 'Baby gear', 'Furniture'),
+  entry('Babywippe', 'Baby bouncer', 'a baby bouncer seat', 'Baby gear', 'Baby toys', 'Toys'),
+  entry('Babybett', 'Cot', 'a baby crib', "Children's furniture", 'Furniture'),
+  entry('Reisebett', 'Travel cot', 'a foldable travel cot', 'Baby gear', "Children's furniture", 'Furniture'),
+  entry('Wickelauflage', 'Changing mat', 'a baby changing mat', 'Baby gear', 'Home textiles', 'Household'),
+  entry('Babyflaschen', 'Baby bottles', 'baby feeding bottles', 'Baby gear', 'Baby & child', 'Household'),
+  entry('Babyphone', 'Baby monitor', 'a baby monitor', 'Baby gear', 'Other electronics', 'Electronics'),
+
+  // Electronics
+  entry('Smartphone', 'Smartphone', 'a smartphone', 'Mobile phones', 'Electronics'),
+  entry('Tablet', 'Tablet', 'a tablet computer', 'Computers & tablets', 'Electronics'),
+  entry('Laptop', 'Laptop', 'a laptop computer', 'Computers & tablets', 'Electronics'),
+  entry('Monitor', 'Monitor', 'a computer monitor', 'Computers & tablets', 'Electronics'),
+  entry('Tastatur', 'Keyboard', 'a computer keyboard', 'Computers & tablets', 'Electronics'),
+  entry('Kamera', 'Camera', 'a digital camera', 'Photo & camera', 'Electronics'),
+  entry('Spielkonsole', 'Game console', 'a video game console', 'Consoles & video games', 'Electronics'),
+  entry('Controller', 'Controller', 'a game controller', 'Consoles & video games', 'Electronics'),
+  entry('Videospiel', 'Video game', 'a video game case', 'Consoles & video games', 'Electronics'),
+  entry('Kopfhörer', 'Headphones', 'a pair of headphones', 'Audio & hi-fi', 'Electronics'),
+  entry('Lautsprecher', 'Speaker', 'a loudspeaker', 'Audio & hi-fi', 'Electronics'),
+  entry('Radio', 'Radio', 'a radio', 'Audio & hi-fi', 'Electronics'),
+  entry('Kinder-Audioplayer', "Kids' audio player", "a children's audio box with figures", 'Audio & hi-fi', 'Electronics'),
+  entry('Fernseher', 'TV', 'a flat screen television', 'Other electronics', 'Electronics'),
+
+  // Books
+  entry('Bilderbuch', 'Picture book', "a children's picture book", "Children's & youth books", "Children's books", 'Books'),
+  entry('Pappbilderbuch', 'Board book', 'a baby board book', "Children's & youth books", "Children's books", 'Books'),
+  entry('Kinderbuch', "Children's book", "a children's book", "Children's & youth books", "Children's books", 'Books'),
+  entry('Roman', 'Novel', 'a paperback novel', 'Novels', 'Books'),
+  entry('Sachbuch', 'Non-fiction book', 'a non-fiction book', 'Non-fiction', 'Books'),
+  entry('Kochbuch', 'Cookbook', 'a cookbook', 'Cookbooks', 'Books'),
+  entry('Comic', 'Comic', 'a comic book', 'Comics', 'Books'),
+  entry('Bücherpaket', 'Bundle of books', 'a stack of books', 'Books'),
+
+  // Toys
+  entry('Rassel', 'Rattle', 'a baby rattle', 'Baby toys', 'Toys'),
+  entry('Spielbogen', 'Play gym', 'a baby play gym', 'Baby toys', 'Toys'),
+  entry('Stapelturm', 'Stacking toy', 'a baby stacking toy', 'Baby toys', 'Toys'),
+  entry('Puppe', 'Doll', 'a doll', 'Dolls & plush', 'Toys'),
+  entry('Puppenwagen', "Doll's pram", "a toy doll's pram", 'Dolls & plush', 'Toys'),
+  entry('Kuscheltier', 'Soft toy', 'a plush teddy bear', 'Dolls & plush', 'Toys'),
+  entry('Lego', 'Lego', 'lego bricks', 'Lego & building blocks', 'Toys'),
+  entry('Duplo', 'Duplo', 'large duplo building blocks', 'Lego & building blocks', 'Toys'),
+  entry('Holzbausteine', 'Wooden blocks', 'wooden building blocks', 'Lego & building blocks', 'Toys'),
+  entry('Playmobil', 'Playmobil', 'playmobil figures', 'Other toys', 'Toys'),
+  entry('Brettspiel', 'Board game', 'a board game box', 'Games & puzzles', 'Board & card games', 'Toys'),
+  entry('Kartenspiel', 'Card game', 'a card game', 'Games & puzzles', 'Board & card games', 'Toys'),
+  entry('Puzzle', 'Puzzle', 'a jigsaw puzzle', 'Games & puzzles', 'Board & card games', 'Toys'),
+  entry('Holzeisenbahn', 'Wooden train set', 'a wooden toy train set', 'Other toys', 'Toys'),
+  entry('Spielzeugauto', 'Toy car', 'a toy car', 'Other toys', 'Toys'),
+  entry('Kinderküche', 'Play kitchen', "a children's play kitchen", 'Other toys', 'Toys'),
+  entry('Kaufladen', 'Toy shop', "a children's toy shop", 'Other toys', 'Toys'),
+  entry('Puppenhaus', "Doll's house", "a doll's house", 'Other toys', 'Toys'),
+  entry('Musikspielzeug', 'Musical toy', "a children's musical toy", 'Baby toys', 'Toys'),
+  entry('Sandspielzeug', 'Sand toys', 'sand toys bucket and spade', 'Outdoor toys', 'Toys'),
+  entry('Planschbecken', 'Paddling pool', 'an inflatable paddling pool', 'Outdoor toys', 'Toys'),
+  entry('Rutsche', 'Slide', "a children's plastic slide", 'Outdoor toys', 'Toys'),
+  entry('Schaukel', 'Swing', "a children's swing", 'Outdoor toys', 'Toys'),
+  entry('Bastelset', 'Craft kit', "a children's craft kit", 'Crafts & needlework', 'Leisure & hobbies', 'Toys'),
+
+  // Furniture
+  entry('Kinderbett', "Kids' bed", "a children's bed", "Children's furniture", 'Furniture'),
+  entry('Kinderstuhl', "Kids' chair", "a small children's chair", "Children's furniture", 'Furniture'),
+  entry('Kindertisch', "Kids' table", "a small children's table", "Children's furniture", 'Furniture'),
+  entry('Wickelkommode', 'Changing table', 'a baby changing table', "Children's furniture", 'Furniture'),
+  entry('Regal', 'Shelf', 'a bookshelf', 'Other furniture', 'Furniture'),
+  entry('Kommode', 'Chest of drawers', 'a chest of drawers', 'Bedroom', 'Furniture'),
+  entry('Schrank', 'Wardrobe', 'a wardrobe', 'Bedroom', 'Furniture'),
+  entry('Sofa', 'Sofa', 'a sofa', 'Living room', 'Furniture'),
+  entry('Sessel', 'Armchair', 'an armchair', 'Living room', 'Furniture'),
+  entry('Couchtisch', 'Coffee table', 'a coffee table', 'Living room', 'Furniture'),
+  entry('Stuhl', 'Chair', 'a chair', 'Other furniture', 'Furniture'),
+  entry('Tisch', 'Table', 'a table', 'Other furniture', 'Furniture'),
+  entry('Schreibtisch', 'Desk', 'a desk', 'Office furniture', 'Furniture'),
+  entry('Bürostuhl', 'Office chair', 'an office chair', 'Office furniture', 'Furniture'),
+  entry('Gartenstuhl', 'Garden chair', 'a garden chair', 'Garden furniture', 'Furniture'),
+  entry('Lampe', 'Lamp', 'a lamp', 'Decoration', 'Household'),
+
+  // Household
+  entry('Kochtopf', 'Cooking pot', 'a cooking pot', 'Kitchen & cooking', 'Household'),
+  entry('Pfanne', 'Frying pan', 'a frying pan', 'Kitchen & cooking', 'Household'),
+  entry('Geschirr', 'Dishes', 'a set of plates and dishes', 'Kitchen & cooking', 'Household'),
+  entry('Gläser', 'Glasses', 'drinking glasses', 'Kitchen & cooking', 'Household'),
+  entry('Kaffeemaschine', 'Coffee machine', 'a coffee machine', 'Kitchen & cooking', 'Household'),
+  entry('Wasserkocher', 'Kettle', 'an electric kettle', 'Kitchen & cooking', 'Household'),
+  entry('Küchenmaschine', 'Food processor', 'a kitchen mixer', 'Kitchen & cooking', 'Household'),
+  entry('Kinderteller', "Kids' plate", "a children's plastic plate and cup", 'Kitchen & cooking', 'Household'),
+  entry('Vase', 'Vase', 'a vase', 'Decoration', 'Household'),
+  entry('Bilderrahmen', 'Picture frame', 'a picture frame', 'Decoration', 'Household'),
+  entry('Kerzenhalter', 'Candle holder', 'a candle holder', 'Decoration', 'Household'),
+  entry('Weihnachtsdeko', 'Christmas decoration', 'christmas decorations', 'Decoration', 'Household'),
+  entry('Bettwäsche', 'Bed linen', 'bed linen', 'Home textiles', 'Household'),
+  entry('Decke', 'Blanket', 'a blanket', 'Home textiles', 'Household'),
+  entry('Kissen', 'Cushion', 'a cushion', 'Home textiles', 'Household'),
+  entry('Vorhang', 'Curtain', 'curtains', 'Home textiles', 'Household'),
+  entry('Teppich', 'Rug', 'a rug', 'Home textiles', 'Household'),
+  entry('Handtücher', 'Towels', 'towels', 'Home textiles', 'Household'),
+  entry('Akkuschrauber', 'Cordless drill', 'a cordless drill', 'Tools & garden', 'Household'),
+  entry('Werkzeugkoffer', 'Toolbox', 'a toolbox', 'Tools & garden', 'Household'),
+  entry('Gartengeräte', 'Garden tools', 'garden tools', 'Tools & garden', 'Household'),
+  entry('Blumentopf', 'Flower pot', 'a flower pot', 'Tools & garden', 'Household'),
+  entry('Staubsauger', 'Vacuum cleaner', 'a vacuum cleaner', 'Other household goods', 'Household'),
+
+  // Accessories
+  entry('Rucksack', 'Backpack', 'a backpack', 'Bags & backpacks', 'Accessories'),
+  entry('Schulranzen', 'School bag', "a children's school satchel", 'Bags & backpacks', 'Accessories'),
+  entry('Kindergartenrucksack', 'Nursery backpack', "a small toddler's backpack", 'Bags & backpacks', 'Accessories'),
+  entry('Handtasche', 'Handbag', 'a handbag', 'Bags & backpacks', 'Accessories'),
+  entry('Wickeltasche', 'Changing bag', 'a diaper bag', 'Bags & backpacks', 'Accessories'),
+  entry('Koffer', 'Suitcase', 'a suitcase', 'Bags & backpacks', 'Accessories'),
+  entry('Halskette', 'Necklace', 'a necklace', 'Jewellery & watches', 'Accessories'),
+  entry('Armbanduhr', 'Watch', 'a wristwatch', 'Jewellery & watches', 'Accessories'),
+  entry('Mütze', 'Hat', 'a knitted beanie hat', 'Hats & scarves', 'Accessories'),
+  entry('Schal', 'Scarf', 'a scarf', 'Hats & scarves', 'Accessories'),
+  entry('Handschuhe', 'Gloves', 'a pair of gloves', 'Hats & scarves', 'Accessories'),
+  entry('Sonnenbrille', 'Sunglasses', 'sunglasses', 'Sunglasses', 'Accessories'),
+  entry('Gürtel', 'Belt', 'a leather belt', 'Belts', 'Accessories'),
+
+  // Other
+  entry('Gitarre', 'Guitar', 'a guitar', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('Keyboard', 'Keyboard', 'an electronic music keyboard', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('Blockflöte', 'Recorder', 'a recorder flute', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('DVDs', 'DVDs', 'dvd cases', 'Films & music', 'Leisure & hobbies', 'Other'),
+  entry('CDs', 'CDs', 'music cds', 'Films & music', 'Leisure & hobbies', 'Other'),
+  entry('Schallplatten', 'Records', 'vinyl records', 'Films & music', 'Leisure & hobbies', 'Other'),
+  entry('Hörspielkassetten', 'Audio cassettes', 'audio cassette tapes', 'Films & music', 'Leisure & hobbies', 'Other'),
+  entry('Wolle', 'Yarn', 'balls of knitting yarn', 'Crafts & needlework', 'Leisure & hobbies', 'Other'),
+  entry('Nähmaschine', 'Sewing machine', 'a sewing machine', 'Crafts & needlework', 'Leisure & hobbies', 'Other'),
+  entry('Sammelfiguren', 'Collectible figures', 'collectible figurines', 'Collectibles', 'Leisure & hobbies', 'Other'),
+  entry('Briefmarken', 'Stamps', 'a stamp collection', 'Collectibles', 'Leisure & hobbies', 'Other'),
+];

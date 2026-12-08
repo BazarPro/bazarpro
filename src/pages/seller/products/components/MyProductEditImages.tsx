@@ -4,6 +4,7 @@ import { Label } from '../../../../components/ui/label';
 import { ImageUpload } from '../../../../components/ui/ImageUpload';
 import type { Id } from '../../../../lib/api/types';
 import { useTranslation } from 'react-i18next';
+import { MyProductPhotoSuggestions } from './MyProductPhotoSuggestions';
 
 interface MyProductEditImagesProps {
   existingImageUrls: string[];
@@ -11,6 +12,10 @@ interface MyProductEditImagesProps {
   existingImageIds: Id<'_storage'>[];
   /** Titles of the chosen events that require a photo; photos are optional otherwise. */
   eventsRequiringPhoto?: string[];
+  /** The chosen bazaars, for the categories suggested from the photo */
+  bazaars?: { categories?: string[] }[];
+  /** Title and category are fixed: no suggestions from the photo */
+  fixed?: boolean;
 }
 
 export function MyProductEditImages({
@@ -18,6 +23,8 @@ export function MyProductEditImages({
   setExistingImageIds,
   existingImageIds,
   eventsRequiringPhoto = [],
+  bazaars,
+  fixed,
 }: MyProductEditImagesProps) {
   const { t } = useTranslation('seller');
   const {
@@ -58,6 +65,7 @@ export function MyProductEditImages({
           onRemoveExistingImage={handleRemoveExistingImage}
         />
         {imageError && <FieldError>{String(imageError)}</FieldError>}
+        <MyProductPhotoSuggestions bazaars={bazaars} fixed={fixed} />
       </div>
     </div>
   );
