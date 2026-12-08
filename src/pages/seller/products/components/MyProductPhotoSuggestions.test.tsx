@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { FormProvider, useForm, type UseFormReturn } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getFunctionName } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
 import { recognize } from '../../../../lib/photoSuggestions/recognize';
 import { VOCABULARY } from '../../../../lib/photoSuggestions/vocabulary';
@@ -35,13 +36,17 @@ function Form({ title = '' }: { title?: string }) {
   );
 }
 
+let flags: Record<string, boolean> = {};
+
 const photo = new File(['x'], 'teddy.jpg', { type: 'image/jpeg' });
 const addPhoto = () => act(() => form.setValue('imageFiles', [photo]));
 
 describe('suggestions from the photo', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.mocked(useQuery).mockReturnValue(CATEGORIES as never);
+    flags = {};
+    vi.mocked(useQuery).mockImplementation(((fn: unknown) =>
+      getFunctionName(fn) === 'featureFlags.get' ? flags : CATEGORIES) as typeof useQuery);
     vi.mocked(recognize)
       .mockReset()
       .mockResolvedValue(probs({ Kuscheltier: 0.8, Puppe: 0.1 }));
@@ -50,6 +55,15 @@ describe('suggestions from the photo', () => {
   it('shows nothing without a photo', () => {
     render(<Form />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('stays hidden when an admin switched it off', () => {
+    flags = { is_photo_suggestions_enabled: false };
+    localStorage.setItem('bazarpro.photoSuggestions.used', '1');
+    render(<Form />);
+    addPhoto();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(recognize).not.toHaveBeenCalled();
   });
 
   it('asks first, then fills in name and category with one tap', async () => {

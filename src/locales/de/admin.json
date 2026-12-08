@@ -429,6 +429,10 @@
         "title": "Verkäufe rückgängig machen",
         "text": "Das Team kann Verkäufe und Rückgaben in der Artikelliste zurücknehmen."
       },
+      "is_photo_suggestions_enabled": {
+        "title": "Artikel auf Fotos erkennen",
+        "text": "Schlägt beim Anlegen eines Artikels Name und Kategorie aus dem Foto vor. Die Erkennung läuft auf dem Gerät der Verkäufer, Fotos werden dafür nicht verschickt."
+      },
       "is_demo_mode": {
         "title": "Demo-Modus",
         "text": "Zeigt einen Demo-Hinweis. Mit dem Code DEMO kommt jeder in geschützte Basare."

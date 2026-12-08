@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Loader2, Sparkles } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
+import { useFeatureFlags } from '../../../../hooks/useFeatureFlags';
 import { isCategoryAllowed } from '../../../../shared/categoryTree';
 import { categoryName } from '../../../../i18n/categories';
 import { suggestionsFrom, type Suggestion } from '../../../../lib/photoSuggestions/suggest';
@@ -54,6 +55,7 @@ export function MyProductPhotoSuggestions({
   const { control, getValues, setValue } = useFormContext();
   const files = useWatch({ control, name: 'imageFiles' }) as File[] | undefined;
   const categoryList = useQuery(api.categories.getAllCategories);
+  const { isPhotoSuggestionsEnabled } = useFeatureFlags();
   const [state, setState] = useState<State>({ status: 'idle' });
   const [auto, setAuto] = useState(readUsed);
   /** Titles this component put in, so a later suggestion may replace them but not the seller's own */
@@ -92,13 +94,13 @@ export function MyProductPhotoSuggestions({
       return;
     }
     if (photo === analysed.current) return;
-    if (auto && categoryList) void analyse(photo);
+    if (auto && categoryList && isPhotoSuggestionsEnabled) void analyse(photo);
     else setState({ status: 'idle' });
     // analyse only reads the latest props
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, auto, categoryList]);
+  }, [photo, auto, categoryList, isPhotoSuggestionsEnabled]);
 
-  if (!supported || fixed || !photo) return null;
+  if (!supported || fixed || !photo || !isPhotoSuggestionsEnabled) return null;
 
   const english = i18n.resolvedLanguage === 'en';
   const apply = (suggestion: Suggestion) => {
