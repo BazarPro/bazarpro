@@ -45,6 +45,13 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
+      # The image model of the photo suggestions (scripts/fetch-photo-model.ts): fetched from
+      # Hugging Face once and shared, not by every job and push
+      - name: Cache the photo model
+        uses: actions/cache@v6
+        with:
+          path: models
+          key: photo-model-${{ hashFiles('src/lib/photoSuggestions/model.ts') }}
       - run: npx playwright install --with-deps chromium
       - name: Wait for Postgres
         run: >-

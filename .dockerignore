@@ -13,3 +13,5 @@ convex_export_*.zip
 *.log
 backend/target
 .uv-cache
+# The photo model comes in its own layer (Dockerfile), not with the sources
+models

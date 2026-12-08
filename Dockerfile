@@ -9,6 +9,12 @@ COPY apps/site/package.json ./apps/site/
 RUN npm ci
 RUN npx playwright install --with-deps chromium
 
+# The image model of the photo suggestions, in a layer of its own: it stays in the layer
+# cache until the model changes, instead of coming from Hugging Face on every build
+COPY scripts/fetch-photo-model.ts ./scripts/
+COPY src/lib/photoSuggestions/model.ts ./src/lib/photoSuggestions/
+RUN node scripts/fetch-photo-model.ts
+
 # Copy source code
 COPY . .
 
