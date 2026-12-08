@@ -125,14 +125,16 @@ pub async fn accepted_items_by_seller(
     conn: &mut PgConnection,
     event_id: Uuid,
 ) -> sqlx::Result<HashMap<Uuid, i64>> {
-    let rows: Vec<(Uuid, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+    let rows: Vec<(Uuid, i64)> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
         "SELECT p.vendor_id, count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND ep.status IN {ACCEPTED_STATUSES}
          GROUP BY p.vendor_id"
-    )))
-    .bind(event_id)
-    .fetch_all(conn)
-    .await?;
+    )),
+        event_id
+    );
     Ok(rows.into_iter().collect())
 }
 
@@ -166,14 +168,16 @@ pub async fn intake_fee_for_seller(
     let Some(per_item) = fees.intake_fee.filter(|fee| *fee > Decimal::ZERO) else {
         return Ok(NO_FEE);
     };
-    let items: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+    let items: i64 = sql_scalar!(
+        fetch_one,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status IN {ACCEPTED_STATUSES}"
-    )))
-    .bind(event.id)
-    .bind(seller_id)
-    .fetch_one(conn)
-    .await?;
+        )),
+        event.id,
+        seller_id
+    );
     Ok(fee_for(per_item, items))
 }
 
@@ -228,11 +232,12 @@ pub async fn lock_seller_fees(
     event_id: Uuid,
     seller_id: Uuid,
 ) -> sqlx::Result<()> {
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 301))")
-        .bind(event_id)
-        .bind(seller_id)
-        .execute(conn)
-        .await?;
+    sql_exec!(
+        conn,
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 301))",
+        event_id,
+        seller_id
+    );
     Ok(())
 }
 
@@ -281,14 +286,14 @@ pub async fn recap_seller_direct_sales(
     if cap.is_none() {
         return Ok(());
     }
-    let rows: Vec<(Uuid, Decimal, Decimal, Decimal)> = sqlx::query_as(
+    let rows: Vec<(Uuid, Decimal, Decimal, Decimal)> = sql_as!(
+        fetch_all,
+        &mut *conn,
         "SELECT id, total_amount, commission_amount, payout_amount FROM purchases
          WHERE event_id = $1 AND seller_id = $2 AND direct_sale ORDER BY created_at, id",
-    )
-    .bind(event.id)
-    .bind(seller_id)
-    .fetch_all(&mut *conn)
-    .await?;
+        event.id,
+        seller_id
+    );
     let sales: Vec<DirectSale> = rows
         .iter()
         .map(|(_, total, commission, payout)| DirectSale {
@@ -300,14 +305,13 @@ pub async fn recap_seller_direct_sales(
     let due = recap_direct_sales(&sales, cap);
     for ((id, ..), (sale, due)) in rows.iter().zip(sales.iter().zip(due)) {
         if due != sale.commission {
-            sqlx::query(
+            sql_exec!(
+                &mut *conn,
                 "UPDATE purchases SET commission_amount = $2, payout_amount = $3 WHERE id = $1",
-            )
-            .bind(id)
-            .bind(due)
-            .bind(sale.taken - due)
-            .execute(&mut *conn)
-            .await?;
+                id,
+                due,
+                sale.taken - due
+            );
         }
     }
     Ok(())

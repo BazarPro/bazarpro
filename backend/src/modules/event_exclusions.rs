@@ -86,12 +86,12 @@ pub async fn exclusions_of_event(
     conn: &mut PgConnection,
     event: Uuid,
 ) -> sqlx::Result<HashMap<Uuid, Exclusion>> {
-    let rows: Vec<(Uuid, DateTime<Utc>, Option<String>)> = sqlx::query_as(
+    let rows: Vec<(Uuid, DateTime<Utc>, Option<String>)> = sql_as!(
+        fetch_all,
+        conn,
         "SELECT user_id, created_at, reason FROM event_exclusions WHERE event_id = $1",
-    )
-    .bind(event)
-    .fetch_all(conn)
-    .await?;
+        event
+    );
     Ok(rows
         .into_iter()
         .map(|(user, excluded_at, reason)| {
@@ -168,16 +168,15 @@ async fn exclude(ctx: &mut Ctx, args: ExcludeArgs) -> AppResult<Success> {
     if has_announced(ctx.conn(), event.id, user).await? {
         return Err(AppError::bad_request("exclusion.hasItems"));
     }
-    let inserted = sqlx::query(
+    let inserted = sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_exclusions (event_id, user_id, excluded_by, reason)
          VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
-    )
-    .bind(event.id)
-    .bind(user)
-    .bind(ctx.user)
-    .bind(&reason)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        user,
+        ctx.user,
+        &reason
+    );
     if inserted.rows_affected() == 0 {
         // Excluded before: nothing more to take away, no second mail
         return Ok(Success { success: true });
@@ -311,23 +310,23 @@ async fn readmit(ctx: &mut Ctx, args: ReadmitArgs) -> AppResult<Success> {
     {
         return Err(AppError::bad_request("exclusion.vendorLimit"));
     }
-    let removed = sqlx::query("DELETE FROM event_exclusions WHERE event_id = $1 AND user_id = $2")
-        .bind(event.id)
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    let removed = sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_exclusions WHERE event_id = $1 AND user_id = $2",
+        event.id,
+        user
+    );
     if removed.rows_affected() == 0 {
         return Ok(Success { success: true });
     }
     // Not seen yet: nothing to point at any more
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "DELETE FROM unread_notices
          WHERE user_id = $1 AND area = 'participation' AND event_id = $2",
-    )
-    .bind(user)
-    .bind(event.id)
-    .execute(ctx.conn())
-    .await?;
+        user,
+        event.id
+    );
     if returns {
         event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
     }
@@ -409,13 +408,13 @@ async fn get_my_excluded_events(ctx: &mut Ctx, args: ListArgs) -> AppResult<Vec<
         user,
     )
     .await?;
-    let mut exclusions: HashMap<Uuid, Exclusion> = sqlx::query_as(
+    let mut exclusions: HashMap<Uuid, Exclusion> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id, created_at AS excluded_at, reason FROM event_exclusions
          WHERE user_id = $1",
+        user
     )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?
     .into_iter()
     .map(
         |(event, excluded_at, reason): (Uuid, DateTime<Utc>, Option<String>)| {

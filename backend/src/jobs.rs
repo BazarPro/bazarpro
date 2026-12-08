@@ -122,24 +122,18 @@ pub async fn enqueue_many<P: Serialize>(
             .push(serde_json::to_value(payload).map_err(|err| sqlx::Error::Encode(err.into()))?);
         run_ats.push(*run_at);
     }
-    sqlx::query(
-        "INSERT INTO jobs (kind, payload, run_at)
-         SELECT $1, payload, run_at FROM UNNEST($2::jsonb[], $3::timestamptz[]) AS t(payload, run_at)",
-    )
-    .bind(kind)
-    .bind(payloads)
-    .bind(run_ats)
-    .execute(conn)
-    .await?;
+    sql_exec!(conn, "INSERT INTO jobs (kind, payload, run_at)
+         SELECT $1, payload, run_at FROM UNNEST($2::jsonb[], $3::timestamptz[]) AS t(payload, run_at)", kind, payloads, run_ats);
     Ok(())
 }
 
 /// Removes a job that has not started yet, like `ctx.scheduler.cancel`.
 pub async fn cancel(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<bool> {
-    let result = sqlx::query("DELETE FROM jobs WHERE id = $1 AND locked_until IS NULL")
-        .bind(id)
-        .execute(conn)
-        .await?;
+    let result = sql_exec!(
+        conn,
+        "DELETE FROM jobs WHERE id = $1 AND locked_until IS NULL",
+        id
+    );
     Ok(result.rows_affected() > 0)
 }
 
@@ -162,7 +156,9 @@ async fn claim(
     lease: Lease,
 ) -> sqlx::Result<Option<ClaimedJob>> {
     let owner = Uuid::new_v4();
-    let row: Option<(Uuid, String, serde_json::Value, i32, i32)> = sqlx::query_as(
+    let row: Option<(Uuid, String, serde_json::Value, i32, i32)> = sql_as!(
+        fetch_optional,
+        pool,
         "UPDATE jobs SET locked_until = now() + $1, locked_by = $3, attempts = attempts + 1
          WHERE id = (
            SELECT id FROM jobs
@@ -173,13 +169,11 @@ async fn claim(
            LIMIT 1
          )
          RETURNING id, kind, payload, attempts, max_attempts",
-    )
-    .bind(lease.timeout)
-    .bind(kinds)
-    .bind(owner)
-    .bind(urgent)
-    .fetch_optional(pool)
-    .await?;
+        lease.timeout,
+        kinds,
+        owner,
+        urgent
+    );
     Ok(
         row.map(|(id, kind, payload, attempts, max_attempts)| ClaimedJob {
             id,
@@ -194,13 +188,13 @@ async fn claim(
 
 /// Extends the lock of a running job. False when another worker has taken it over.
 async fn renew(pool: &PgPool, job: &ClaimedJob, lease: Lease) -> sqlx::Result<bool> {
-    let result =
-        sqlx::query("UPDATE jobs SET locked_until = now() + $3 WHERE id = $1 AND locked_by = $2")
-            .bind(job.id)
-            .bind(job.owner)
-            .bind(lease.timeout)
-            .execute(pool)
-            .await?;
+    let result = sql_exec!(
+        pool,
+        "UPDATE jobs SET locked_until = now() + $3 WHERE id = $1 AND locked_by = $2",
+        job.id,
+        job.owner,
+        lease.timeout
+    );
     Ok(result.rows_affected() > 0)
 }
 
@@ -314,37 +308,36 @@ async fn run_next_until(
         Outcome::Interrupted => {
             tracing::warn!(job = %job.id, kind = job.kind, "job not done at shutdown, unlocked for another instance");
             // Not counted as an attempt: the job did not fail
-            sqlx::query(
+            sql_exec!(
+                &state.db,
                 "UPDATE jobs SET locked_until = NULL, locked_by = NULL, attempts = attempts - 1
                  WHERE id = $1 AND locked_by = $2",
-            )
-            .bind(job.id)
-            .bind(job.owner)
-            .execute(&state.db)
-            .await?;
+                job.id,
+                job.owner
+            );
         }
         Outcome::Done(Ok(())) => {
-            sqlx::query("DELETE FROM jobs WHERE id = $1 AND locked_by = $2")
-                .bind(job.id)
-                .bind(job.owner)
-                .execute(&state.db)
-                .await?;
+            sql_exec!(
+                &state.db,
+                "DELETE FROM jobs WHERE id = $1 AND locked_by = $2",
+                job.id,
+                job.owner
+            );
         }
         Outcome::Done(Err(err)) => {
             tracing::error!(job = %job.id, kind = job.kind, attempt = job.attempts, error = ?err, "job failed");
             // Failed jobs stay in the table for inspection; 'infinity' means given up
             let retry_in = Duration::from_secs(30 * 2u64.pow(job.attempts.clamp(0, 10) as u32));
-            sqlx::query(
+            sql_exec!(
+                &state.db,
                 "UPDATE jobs SET locked_until = NULL, locked_by = NULL, last_error = $3,
                    run_at = CASE WHEN attempts >= max_attempts THEN 'infinity' ELSE now() + $4 END
                  WHERE id = $1 AND locked_by = $2",
-            )
-            .bind(job.id)
-            .bind(job.owner)
-            .bind(format!("{err:#}"))
-            .bind(retry_in)
-            .execute(&state.db)
-            .await?;
+                job.id,
+                job.owner,
+                format!("{err:#}"),
+                retry_in
+            );
             if job.attempts >= job.max_attempts {
                 tracing::error!(job = %job.id, kind = job.kind, "job gave up");
             }
@@ -469,16 +462,16 @@ pub async fn schedule_cron(
     let pattern = Cron::from_str(cron.schedule)?;
     let slot = pattern.find_previous_occurrence(&now, true)?;
     let mut tx = pool.begin().await?;
-    let advanced: Option<String> = sqlx::query_scalar(
+    let advanced: Option<String> = sql_scalar!(
+        fetch_optional,
+        &mut *tx,
         "INSERT INTO cron_runs (name, last_slot) VALUES ($1, $2)
          ON CONFLICT (name) DO UPDATE SET last_slot = EXCLUDED.last_slot
            WHERE cron_runs.last_slot < EXCLUDED.last_slot
          RETURNING name",
-    )
-    .bind(cron.name)
-    .bind(slot)
-    .fetch_optional(&mut *tx)
-    .await?;
+        cron.name,
+        slot
+    );
     if advanced.is_some() {
         enqueue(&mut tx, cron.kind, &(cron.payload)(), now).await?;
     }

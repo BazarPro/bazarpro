@@ -31,8 +31,7 @@ async fn setup(db: PgPool) -> Setup {
 impl Setup {
     /// Sends the invitation and returns the token from the link in the mail.
     async fn invite(&self, email: &str, helper: bool) -> String {
-        let reply = self.send(email, helper).await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        self.send(email, helper).await.ok();
         self.app.run_jobs().await;
         let sent = self.app.sent.lock().unwrap();
         let mail = sent.last().expect("no mail sent");
@@ -106,8 +105,7 @@ async fn a_helper_invitation_makes_the_invited_account_helper_once(db: PgPool) {
     assert_eq!(view.body["value"]["event"]["title"], json!("Fahrradbörse"));
 
     let hanna = fixtures::user(&s.db, "Hanna").await;
-    let reply = s.accept(hanna, &token).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    s.accept(hanna, &token).await.ok();
     assert_eq!(s.roles(hanna).await, ["coorganizer", "seller"]);
     assert_eq!(s.open().await, json!([]));
 
@@ -201,10 +199,10 @@ async fn only_the_organizer_invites_and_within_the_limit(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn the_demo_sends_invitations_too(db: PgPool) {
     let s = setup(db).await;
-    sqlx::query("INSERT INTO feature_flags (key, value) VALUES ('is_demo_mode', true)")
-        .execute(&s.db)
-        .await
-        .unwrap();
+    exec!(
+        &s.db,
+        "INSERT INTO feature_flags (key, value) VALUES ('is_demo_mode', true)"
+    );
     assert_eq!(
         s.send("gast@example.com", false).await.status,
         StatusCode::OK
@@ -214,11 +212,11 @@ async fn the_demo_sends_invitations_too(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn the_link_opens_a_bazaar_with_an_access_code(db: PgPool) {
     let s = setup(db).await;
-    sqlx::query("UPDATE events SET access_code = 'GEHEIM', visibility = 'approved' WHERE id = $1")
-        .bind(s.event)
-        .execute(&s.db)
-        .await
-        .unwrap();
+    exec!(
+        &s.db,
+        "UPDATE events SET access_code = 'GEHEIM', visibility = 'approved' WHERE id = $1",
+        s.event
+    );
     let token = s.invite("sina@test.example", false).await;
     let sina = fixtures::user(&s.db, "Sina").await;
     assert_eq!(s.accept(sina, &token).await.status, StatusCode::OK);

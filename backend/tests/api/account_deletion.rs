@@ -18,38 +18,28 @@ async fn app(db: &PgPool) -> TestApp {
 }
 
 async fn count(db: &PgPool, sql: &str, user: Uuid) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(user)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, sqlx::AssertSqlSafe(sql), user)
 }
 
 async fn status(db: &PgPool, user: Uuid) -> Option<String> {
-    sqlx::query_scalar("SELECT status::text FROM users WHERE id = $1")
-        .bind(user)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, "SELECT status::text FROM users WHERE id = $1", user)
 }
 
 /// Name, address and anonymization of the user
 async fn profile(db: &PgPool, user: Uuid) -> (Option<String>, Option<String>, bool) {
-    sqlx::query_as("SELECT name, email, anonymized_at IS NOT NULL FROM users WHERE id = $1")
-        .bind(user)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    row!(
+        db,
+        "SELECT name, email, anonymized_at IS NOT NULL FROM users WHERE id = $1",
+        user
+    )
 }
 
 async fn grace_over(db: &PgPool, user: Uuid) {
-    sqlx::query(
+    exec!(
+        db,
         "UPDATE users SET deletion_requested_at = now() - interval '31 days' WHERE id = $1",
-    )
-    .bind(user)
-    .execute(db)
-    .await
-    .unwrap();
+        user
+    );
 }
 
 async fn anonymize_due(app: &TestApp) -> Value {
@@ -67,10 +57,9 @@ async fn a_deleted_account_can_come_back_until_the_grace_period_is_over(db: PgPo
     let reactivate =
         || app.password(json!({ "flow": "reactivate", "email": email, "password": "geheim123" }));
 
-    let reply = app
-        .mutation("users.setDeleted", json!({}), Some(&session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("users.setDeleted", json!({}), Some(&session))
+        .await
+        .ok();
     // Within the grace period nothing is anonymized, and the account comes back
     assert_eq!(anonymize_due(&app).await["anonymized"], 0);
     assert_eq!(reactivate().await.body, json!({ "signingIn": false }));
@@ -89,16 +78,14 @@ async fn a_deleted_account_can_come_back_until_the_grace_period_is_over(db: PgPo
     let session = fixtures::session(&db, user).await;
     app.mutation("users.setDeleted", json!({}), Some(&session))
         .await;
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO auth_rate_limits (identifier, attempts_left, last_attempt_at)
          VALUES ('password:' || $1, 99, now()), ('password:' || $1 || '|203.0.113.7', 9, now()),
                 ('code:' || $1 || '|-', 9, now()), ('codeMail:' || $1, 9, now())
          ON CONFLICT DO NOTHING",
-    )
-    .bind(email)
-    .execute(&db)
-    .await
-    .unwrap();
+        email
+    );
     grace_over(&db, user).await;
     assert_eq!(
         anonymize_due(&app).await,
@@ -123,10 +110,7 @@ async fn a_deleted_account_can_come_back_until_the_grace_period_is_over(db: PgPo
         .await,
         0
     );
-    let limits: i64 = sqlx::query_scalar("SELECT count(*) FROM auth_rate_limits")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let limits: i64 = scalar!(&db, "SELECT count(*) FROM auth_rate_limits");
     assert_eq!(limits, 0);
     assert_eq!(reactivate().await.body["code"], "INVALID_CREDENTIALS");
 
@@ -170,32 +154,21 @@ async fn anonymizing_keeps_the_settlement_and_sold_items(db: PgPool) {
     .await;
     let recorded = fixtures::product(&db, seller, "Rahmen", 30.0).await;
     fixtures::event_product(&db, record, recorded, "returned").await;
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO offer_records (event_id, product_id, seller_id, title, price)
          VALUES ($1, $2, $3, 'Rahmen', 30)",
-    )
-    .bind(record)
-    .bind(recorded)
-    .bind(seller)
-    .execute(&db)
-    .await
-    .unwrap();
+        record,
+        recorded,
+        seller
+    );
 
     // The seller offered on an item of someone else at an upcoming bazaar
     let upcoming = fixtures::event(&db, EventSpec::new("Bald", organizer)).await;
     let wanted = fixtures::product(&db, other, "Rad", 100.0).await;
     let relation = fixtures::event_product(&db, upcoming, wanted, "announced").await;
-    sqlx::query(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
-         VALUES ($1, $2, $3, $4, 80, 'Ginge das?', 'accepted')",
-    )
-    .bind(upcoming)
-    .bind(wanted)
-    .bind(relation)
-    .bind(seller)
-    .execute(&db)
-    .await
-    .unwrap();
+    exec!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
+         VALUES ($1, $2, $3, $4, 80, 'Ginge das?', 'accepted')", upcoming, wanted, relation, seller);
 
     let organizer_session = fixtures::session(&db, organizer).await;
     let vendors = || {
@@ -208,14 +181,13 @@ async fn anonymizing_keeps_the_settlement_and_sold_items(db: PgPool) {
     let before = vendors().await.body["value"].clone();
     assert_eq!(before[0]["name"], "Erika Muster");
 
-    let reply = app
-        .mutation(
-            "users.setDeleted",
-            json!({ "immediately": true }),
-            Some(&fixtures::session(&db, seller).await),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "users.setDeleted",
+        json!({ "immediately": true }),
+        Some(&fixtures::session(&db, seller).await),
+    )
+    .await
+    .ok();
     assert_eq!(profile(&db, seller).await, (None, None, true));
 
     // The organizer's settlement is unchanged, from the snapshot
@@ -232,19 +204,15 @@ async fn anonymizing_keeps_the_settlement_and_sold_items(db: PgPool) {
             .unwrap();
     assert_eq!(products, vec![sold]);
     assert!(!products.contains(&unsold));
-    let kept: (Option<Uuid>, String) =
-        sqlx::query_as("SELECT product_id, title FROM offer_records WHERE event_id = $1")
-            .bind(record)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let kept: (Option<Uuid>, String) = row!(
+        &db,
+        "SELECT product_id, title FROM offer_records WHERE event_id = $1",
+        record
+    );
     assert_eq!(kept, (None, "Rahmen".to_owned()));
     // The offer is withdrawn without its message, and its seller is told
     let offer: (String, Option<String>) =
-        sqlx::query_as("SELECT status::text, message FROM product_offers")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        row!(&db, "SELECT status::text, message FROM product_offers");
     assert_eq!(offer, ("withdrawn".into(), None));
     let mails: Vec<Value> =
         sqlx::query_scalar("SELECT payload FROM jobs WHERE kind = 'mail.notification'")
@@ -265,20 +233,19 @@ async fn an_anonymized_banned_user_cannot_sign_up_again(db: PgPool) {
     let admin_session = fixtures::session(&db, admin).await;
     app.user_session("spam@example.org", false).await;
     let (user, ..) = app.user("spam@example.org").await;
-    sqlx::query("UPDATE users SET status = 'banned' WHERE id = $1")
-        .bind(user)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET status = 'banned' WHERE id = $1",
+        user
+    );
 
-    let reply = app
-        .mutation(
-            "users.deleteUserForAdmin",
-            json!({ "userId": user }),
-            Some(&admin_session),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "users.deleteUserForAdmin",
+        json!({ "userId": user }),
+        Some(&admin_session),
+    )
+    .await
+    .ok();
     assert_eq!(profile(&db, user).await, (None, None, true));
     // Neither listed nor counted any more
     let listed = app
@@ -302,12 +269,10 @@ async fn an_anonymized_banned_user_cannot_sign_up_again(db: PgPool) {
     assert_eq!(again.status, StatusCode::FORBIDDEN);
     assert_eq!(again.body["code"], "ACCOUNT_BANNED");
     // Only an HMAC of the address is kept
-    let stored: i64 = sqlx::query_scalar(
+    let stored: i64 = scalar!(
+        &db,
         "SELECT count(*) FROM banned_identities WHERE expires_at > now() + interval '700 days'",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(stored, 1);
     app.sign_up("other@example.org").await;
 
@@ -358,10 +323,7 @@ async fn an_account_banned_within_the_grace_period_is_still_anonymized(db: PgPoo
         json!({ "anonymized": 1, "more": false })
     );
     assert_eq!(profile(&db, user).await, (None, None, true));
-    let banned: i64 = sqlx::query_scalar("SELECT count(*) FROM banned_identities")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let banned: i64 = scalar!(&db, "SELECT count(*) FROM banned_identities");
     assert_eq!(banned, 1);
 }
 
@@ -377,10 +339,9 @@ async fn the_last_admin_cannot_delete_their_account(db: PgPool) {
     assert_eq!(reply.body["code"], "ACCOUNT_IS_LAST_ADMIN");
 
     fixtures::admin(&db, "Second").await;
-    let reply = app
-        .mutation("users.setDeleted", json!({}), Some(&session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("users.setDeleted", json!({}), Some(&session))
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -428,8 +389,7 @@ async fn organizers_hand_past_events_over_before_deleting(db: PgPool) {
         )
     };
     assert_eq!(transfer(stranger).await.body["code"], "seller.notHelper");
-    let reply = transfer(helper).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    transfer(helper).await.ok();
     let roles: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT user_id, role::text FROM event_roles WHERE event_id = $1 ORDER BY role",
     )
@@ -455,10 +415,9 @@ async fn organizers_hand_past_events_over_before_deleting(db: PgPool) {
     );
 
     // Now the account goes; the helper role with it
-    let reply = app
-        .mutation("users.setDeleted", json!({}), Some(&session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("users.setDeleted", json!({}), Some(&session))
+        .await
+        .ok();
     assert_eq!(
         count(
             &db,
@@ -526,35 +485,34 @@ async fn mails_waiting_for_a_deleted_user_are_not_sent(db: PgPool) {
         })
     };
     for subject in ["Vorher", "Später"] {
-        sqlx::query("INSERT INTO jobs (kind, payload) VALUES ('mail.notification', $1)")
-            .bind(mail(subject))
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "INSERT INTO jobs (kind, payload) VALUES ('mail.notification', $1)",
+            mail(subject)
+        );
     }
-    sqlx::query("UPDATE users SET status = 'deleted' WHERE id = $1")
-        .bind(user)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET status = 'deleted' WHERE id = $1",
+        user
+    );
     app.run_jobs().await;
     assert!(app.sent.lock().unwrap().is_empty());
 
     // Anonymizing removes what is still queued
-    sqlx::query("INSERT INTO jobs (kind, payload, run_at) VALUES ('mail.notification', $1, now() + interval '1 hour')")
-        .bind(mail("Viel später"))
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "INSERT INTO jobs (kind, payload, run_at) VALUES ('mail.notification', $1, now() + interval '1 hour')",
+        mail("Viel später")
+    );
     let admin = fixtures::admin(&db, "Admin").await;
-    let reply = app
-        .mutation(
-            "users.deleteUserForAdmin",
-            json!({ "userId": user }),
-            Some(&fixtures::session(&db, admin).await),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "users.deleteUserForAdmin",
+        json!({ "userId": user }),
+        Some(&fixtures::session(&db, admin).await),
+    )
+    .await
+    .ok();
     assert_eq!(
         count(
             &db,

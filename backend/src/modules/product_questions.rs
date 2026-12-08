@@ -78,13 +78,13 @@ async fn list_for_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Vec<Que
     if product.moderation.is_some() && !can_answer {
         return Ok(Vec::new());
     }
-    let rows: Vec<QuestionRow> = sqlx::query_as(
+    let rows: Vec<QuestionRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, asker_id, question, answer, created_at, answered_at FROM product_questions
          WHERE product_id = $1 ORDER BY created_at, id",
-    )
-    .bind(product.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        product.id
+    );
     let mut views = Vec::new();
     for row in rows {
         let asker = docs::user(ctx.conn(), row.asker_id).await?;
@@ -154,25 +154,25 @@ async fn ask(ctx: &mut Ctx, args: AskArgs) -> AppResult<Uuid> {
     if length > MAX_QUESTION_LENGTH {
         return Err(too_long("question.tooLong", MAX_QUESTION_LENGTH));
     }
-    let open: i64 = sqlx::query_scalar(
+    let open: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT count(*) FROM product_questions WHERE product_id = $1 AND asker_id = $2 AND answer IS NULL",
-    )
-    .bind(product.id)
-    .bind(user)
-    .fetch_one(ctx.conn())
-    .await?;
+        product.id,
+        user
+    );
     if open >= MAX_OPEN_QUESTIONS_PER_USER {
         return Err(AppError::bad_request("question.waitForAnswers"));
     }
-    let id: Uuid = sqlx::query_scalar(
+    let id: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO product_questions (event_id, product_id, asker_id, question) VALUES ($1, $2, $3, $4) RETURNING id",
-    )
-    .bind(event.id)
-    .bind(product.id)
-    .bind(user)
-    .bind(&text)
-    .fetch_one(ctx.conn())
-    .await?;
+        event.id,
+        product.id,
+        user,
+        &text
+    );
     ctx.touch(Topic::Product(product.id));
     ctx.touch(Topic::User(product.vendor_id));
     let (title, path) = (
@@ -211,12 +211,12 @@ struct AnswerArgs {
 /// The seller (or the organizer of a walk-in seller) answers or edits the answer.
 async fn answer(ctx: &mut Ctx, args: AnswerArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    let question: Option<(Uuid, Uuid, String, Option<String>)> = sqlx::query_as(
+    let question: Option<(Uuid, Uuid, String, Option<String>)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT product_id, asker_id, question, answer FROM product_questions WHERE id = $1",
-    )
-    .bind(args.question_id.0)
-    .fetch_optional(ctx.conn())
-    .await?;
+        args.question_id.0
+    );
     let (product_id, asker, question, previous) =
         question.ok_or_else(|| AppError::not_found("notFound.question"))?;
     let product = docs::product(ctx.conn(), product_id).await?;
@@ -233,12 +233,13 @@ async fn answer(ctx: &mut Ctx, args: AnswerArgs) -> AppResult<()> {
     if text.chars().count() > MAX_ANSWER_LENGTH {
         return Err(too_long("question.answerTooLong", MAX_ANSWER_LENGTH));
     }
-    sqlx::query("UPDATE product_questions SET answer = $2, answered_by = $3, answered_at = now() WHERE id = $1")
-        .bind(args.question_id.0)
-        .bind(&text)
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE product_questions SET answer = $2, answered_by = $3, answered_at = now() WHERE id = $1",
+        args.question_id.0,
+        &text,
+        user
+    );
     ctx.touch(Topic::Product(product.id));
     ctx.touch(Topic::User(product.vendor_id));
     if previous.is_none() {
@@ -277,12 +278,12 @@ struct RemoveArgs {
 /// Removes a question: the asker, the seller and the event organizers may.
 async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    let question: Option<(Uuid, Uuid, Uuid)> = sqlx::query_as(
+    let question: Option<(Uuid, Uuid, Uuid)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT asker_id, product_id, event_id FROM product_questions WHERE id = $1",
-    )
-    .bind(args.question_id.0)
-    .fetch_optional(ctx.conn())
-    .await?;
+        args.question_id.0
+    );
     let Some((asker, product_id, event)) = question else {
         return Ok(());
     };
@@ -296,10 +297,11 @@ async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<()> {
     if !allowed {
         return Err(AppError::forbidden("auth.forbidden"));
     }
-    sqlx::query("DELETE FROM product_questions WHERE id = $1")
-        .bind(args.question_id.0)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM product_questions WHERE id = $1",
+        args.question_id.0
+    );
     ctx.touch(Topic::Product(product_id));
     Ok(())
 }

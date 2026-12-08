@@ -76,6 +76,6 @@ async fn run_to_completion(request: Request, next: Next) -> Response {
 
 /// For the Docker healthcheck and Traefik: also fails when the database is unreachable.
 async fn healthz(State(state): State<AppState>) -> AppResult<Json<Value>> {
-    sqlx::query("SELECT 1").execute(&state.db).await?;
+    sql_exec!(&state.db, "SELECT 1");
     Ok(Json(json!({ "ok": true })))
 }

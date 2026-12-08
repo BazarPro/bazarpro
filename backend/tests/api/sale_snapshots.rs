@@ -3,7 +3,6 @@
 
 use crate::common;
 
-use axum::http::StatusCode;
 use bazarpro_backend::modules::seller_records::backfill_snapshots;
 use common::desk::Desk;
 use common::fixtures;
@@ -12,11 +11,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 async fn exec(db: &PgPool, sql: &str, id: Uuid) {
-    sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(id)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(db, sqlx::AssertSqlSafe(sql), id);
 }
 
 /// A desk whose seller has a seller row (number 7) and a full profile.
@@ -34,15 +29,13 @@ async fn desk(db: &PgPool, features: Value) -> Desk {
 }
 
 async fn end_event(db: &PgPool, event: Uuid, days_ago: i32) {
-    sqlx::query(
+    exec!(
+        db,
         "UPDATE events SET start_date = now() - make_interval(days => $2, hours => 5),
            end_date = now() - make_interval(days => $2) WHERE id = $1",
-    )
-    .bind(event)
-    .bind(days_ago)
-    .execute(db)
-    .await
-    .unwrap();
+        event,
+        days_ago
+    );
 }
 
 async fn vendors(desk: &Desk) -> Value {
@@ -53,8 +46,8 @@ async fn vendors(desk: &Desk) -> Value {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"].clone()
 }
 
@@ -77,14 +70,11 @@ async fn a_sale_keeps_its_item_when_the_product_changes_or_goes(db: PgPool) {
         product,
     )
     .await;
-    let reply = desk.sell(json!({ "eventProductId": relation })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let kept: (Option<String>, Option<String>, Option<Value>, Option<i32>) = sqlx::query_as(
+    desk.sell(json!({ "eventProductId": relation })).await.ok();
+    let kept: (Option<String>, Option<String>, Option<Value>, Option<i32>) = row!(
+        &db,
         "SELECT product_title, category_label, product_attributes, seller_number FROM purchases",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(
         kept,
         (
@@ -144,15 +134,14 @@ async fn the_settlement_shows_the_seller_as_recorded_once_the_bazaar_is_over(db:
     assert_eq!(over[0]["lastName"], "Muster");
 
     // The payout takes the details again
-    let paid = desk
-        .app
+    desk.app
         .mutation(
             "eventSeller.markVendorPayoutReceived",
             json!({ "eventId": desk.event, "vendorUserId": desk.seller }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(paid.status, StatusCode::OK, "{}", paid.body);
+        .await
+        .ok();
     assert_eq!(vendors(&desk).await[0]["firstName"], "Neu");
 }
 
@@ -180,15 +169,14 @@ async fn a_seller_without_role_stays_in_the_settlement(db: PgPool) {
     assert_eq!(vendors[0]["totalRevenue"], 50.0);
 
     // And can still be paid out
-    let paid = desk
-        .app
+    desk.app
         .mutation(
             "eventSeller.markVendorPayoutReceived",
             json!({ "eventId": desk.event, "vendorUserId": desk.seller }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(paid.status, StatusCode::OK, "{}", paid.body);
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -204,8 +192,8 @@ async fn the_proof_of_offers_lists_sold_items_whose_product_is_gone(db: PgPool) 
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let items = reply.body["value"]["items"].clone();
     assert_eq!(items.as_array().unwrap().len(), 1);
     let item = &items[0];
@@ -229,12 +217,10 @@ async fn the_proof_of_offers_lists_sold_items_whose_product_is_gone(db: PgPool) 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn sales_and_returns_are_final_after_the_settlement_period(db: PgPool) {
     let desk = desk(&db, json!({})).await;
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO feature_flags (key, value) VALUES ('allow_undo_inventory_actions', true)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     let (_, sold) = desk.item("Ski", 50.0).await;
     let (_, returned) = desk.item("Helm", 10.0).await;
     desk.sell(json!({ "eventProductId": sold })).await;
@@ -285,21 +271,19 @@ async fn intake_records_the_seller(db: PgPool) {
     let desk = desk(&db, json!({})).await;
     let product = fixtures::product(&db, desk.seller, "Ski", 50.0).await;
     let relation = fixtures::event_product(&db, desk.event, product, "announced").await;
-    let reply = desk
-        .app
+    desk.app
         .mutation(
             "eventProducts.updateProductStatus",
             json!({ "eventProductId": relation, "status": "available" }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let snapshot: Option<Value> =
-        sqlx::query_scalar("SELECT seller_snapshot FROM event_sellers WHERE user_id = $1")
-            .bind(desk.seller)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        .await
+        .ok();
+    let snapshot: Option<Value> = scalar!(
+        &db,
+        "SELECT seller_snapshot FROM event_sellers WHERE user_id = $1",
+        desk.seller
+    );
     let snapshot = snapshot.unwrap();
     assert_eq!(
         (
@@ -324,18 +308,13 @@ async fn the_backfill_fills_sales_and_seller_rows_without_snapshot(db: PgPool) {
     backfill_snapshots(&mut conn).await.unwrap();
     backfill_snapshots(&mut conn).await.unwrap();
     let sale: (Option<String>, Option<String>) =
-        sqlx::query_as("SELECT product_title, category_label FROM purchases")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        row!(&db, "SELECT product_title, category_label FROM purchases");
     assert_eq!(sale, (Some("Ski".into()), Some("Allgemein".into())));
-    let row: (bool, Option<Value>) = sqlx::query_as(
+    let row: (bool, Option<Value>) = row!(
+        &db,
         "SELECT payout_received, seller_snapshot FROM event_sellers WHERE user_id = $1",
-    )
-    .bind(seller)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        seller
+    );
     assert!(!row.0);
     assert_eq!(row.1.unwrap()["name"], "Seller");
 }
@@ -348,26 +327,15 @@ async fn the_export_has_sales_payouts_offers_questions_and_roles(db: PgPool) {
     // The seller also asked about and bid for another item
     let other = fixtures::user(&db, "Other").await;
     let (helmet, helmet_relation) = desk.item_of(other, "Helm", 20.0).await;
-    sqlx::query(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
-         VALUES ($1, $2, $3, $4, 15, 'Geht 15?', 'pending')",
-    )
-    .bind(desk.event)
-    .bind(helmet)
-    .bind(helmet_relation)
-    .bind(desk.seller)
-    .execute(&db)
-    .await
-    .unwrap();
-    sqlx::query(
+    exec!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
+         VALUES ($1, $2, $3, $4, 15, 'Geht 15?', 'pending')", desk.event, helmet, helmet_relation, desk.seller);
+    exec!(
+        &db,
         "INSERT INTO product_questions (event_id, product_id, asker_id, question) VALUES ($1, $2, $3, 'Größe?')",
-    )
-    .bind(desk.event)
-    .bind(helmet)
-    .bind(desk.seller)
-    .execute(&db)
-    .await
-    .unwrap();
+        desk.event,
+        helmet,
+        desk.seller
+    );
 
     let seller = fixtures::session(&db, desk.seller).await;
     let export = desk

@@ -182,10 +182,11 @@ pub async fn load_brand(conn: &mut PgConnection, config: &Config) -> sqlx::Resul
             is_instance: false,
         });
     }
-    let settings: Option<(Option<String>, Option<uuid::Uuid>)> =
-        sqlx::query_as("SELECT name, logo_id FROM site_settings")
-            .fetch_optional(conn)
-            .await?;
+    let settings: Option<(Option<String>, Option<uuid::Uuid>)> = sql_as!(
+        fetch_optional,
+        conn,
+        "SELECT name, logo_id FROM site_settings"
+    );
     let (name, logo) = settings.unwrap_or_default();
     Ok(Brand {
         name: name
@@ -335,12 +336,12 @@ pub async fn render_verification(
 ) -> anyhow::Result<Mail> {
     let brand = load_brand(conn, config).await?;
     // The account exists already: sign-up stores the language chosen in the app
-    let locale: Option<Locale> = sqlx::query_scalar(
+    let locale: Option<Locale> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
         "SELECT locale FROM users WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 1",
+        &mail.to
     )
-    .bind(&mail.to)
-    .fetch_optional(&mut *conn)
-    .await?
     .flatten();
     let locale = locale.unwrap_or_default();
     let flow = if mail.reset { "reset" } else { "verify" };
@@ -396,14 +397,13 @@ pub async fn queue_verification(
     mail: VerificationMail,
 ) -> anyhow::Result<()> {
     if flags::get(conn, flags::E2E_AUTH_SKIP_EMAIL, false).await? {
-        sqlx::query(
+        sql_exec!(
+            conn,
             "INSERT INTO e2e_auth_tokens (email, code) VALUES ($1, $2)
              ON CONFLICT (email) DO UPDATE SET code = EXCLUDED.code, created_at = now()",
-        )
-        .bind(&mail.to)
-        .bind(&mail.code)
-        .execute(conn)
-        .await?;
+            &mail.to,
+            &mail.code
+        );
         return Ok(());
     }
     crate::jobs::enqueue(conn, VERIFICATION_JOB, &mail, Utc::now()).await?;
@@ -545,13 +545,8 @@ pub fn send_notification(
         }
         // Delayed mails may come due after the user deleted the account or was banned
         if let Some(user) = mail.user_id {
-            let blocked: Option<bool> = sqlx::query_scalar(
-                "SELECT COALESCE(status IN ('deleted', 'banned'), false) OR anonymized_at IS NOT NULL
-                 FROM users WHERE id = $1",
-            )
-            .bind(user)
-            .fetch_optional(&mut *conn)
-            .await?
+            let blocked: Option<bool> = sql_scalar!(fetch_optional, &mut *conn, "SELECT COALESCE(status IN ('deleted', 'banned'), false) OR anonymized_at IS NOT NULL
+                 FROM users WHERE id = $1", user)
             .flatten();
             if blocked != Some(false) {
                 return Ok(());

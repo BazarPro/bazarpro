@@ -285,18 +285,17 @@ pub(super) async fn edge_cases(demo: &mut Demo<'_>, people: &People) -> anyhow::
         "24582", "24589", "24598", "24113", "24114", "24116", "24118", "24119", "24601", "24610",
         "24613", "24619", "24620", "24622", "24623", "24625",
     ]);
-    sqlx::query(
+    sql_exec!(
+        demo.ctx.conn(),
         "UPDATE events SET cover_image_id = $2,
            features = features || jsonb_build_object('registrationStartsAt', $3::bigint,
              'allowedPostalCodes', $4::jsonb)
          WHERE id = $1",
-    )
-    .bind(upcoming)
-    .bind(panorama)
-    .bind(opens)
-    .bind(codes)
-    .execute(demo.ctx.conn())
-    .await?;
+        upcoming,
+        panorama,
+        opens,
+        codes
+    );
 
     // Running: the tower as cover, the long-named seller with odd items and pictures
     let running = demo
@@ -320,11 +319,12 @@ pub(super) async fn edge_cases(demo: &mut Demo<'_>, people: &People) -> anyhow::
             true,
         )
         .await?;
-    sqlx::query("UPDATE events SET cover_image_id = $2 WHERE id = $1")
-        .bind(running)
-        .bind(tower)
-        .execute(demo.ctx.conn())
-        .await?;
+    sql_exec!(
+        demo.ctx.conn(),
+        "UPDATE events SET cover_image_id = $2 WHERE id = $1",
+        running,
+        tower
+    );
     demo.join(seller, running, None).await?;
     let items: Vec<&'static Item> = ITEMS.iter().collect();
     let listed = demo.bring(seller, running, &items, true).await?;
@@ -337,10 +337,11 @@ pub(super) async fn edge_cases(demo: &mut Demo<'_>, people: &People) -> anyhow::
         &[],
     ];
     for (listed, images) in listed.iter().zip(pictures) {
-        sqlx::query("DELETE FROM product_images WHERE product_id = $1")
-            .bind(listed.product)
-            .execute(demo.ctx.conn())
-            .await?;
+        sql_exec!(
+            demo.ctx.conn(),
+            "DELETE FROM product_images WHERE product_id = $1",
+            listed.product
+        );
         crate::demo::Seeder::set_images(demo.ctx, listed.product, images).await?;
     }
     for item in &listed[..4] {

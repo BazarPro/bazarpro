@@ -52,15 +52,14 @@ impl Team {
     }
 
     async fn allow(&self, permissions: &[&str]) {
-        let reply = self
-            .app
+        self.app
             .mutation(
                 "eventRoles.setHelperPermissions",
                 json!({ "eventId": self.event, "userId": self.helper, "permissions": permissions }),
                 Some(&self.as_organizer),
             )
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            .await
+            .ok();
     }
 
     async fn item(&self, status: &str) -> Uuid {
@@ -124,10 +123,7 @@ impl Team {
                     )
                     .await;
                 // Paid out again for the next round
-                sqlx::query("UPDATE event_sellers SET payout_received = false")
-                    .execute(&self.db)
-                    .await
-                    .unwrap();
+                exec!(&self.db, "UPDATE event_sellers SET payout_received = false");
                 reply
             }
             "cashSummary" => {
@@ -181,15 +177,14 @@ async fn the_organizer_chooses_and_sees_the_permissions(db: PgPool) {
     let team = Team::new(db.clone()).await;
     let newcomer = fixtures::user(&db, "Neu").await;
     fixtures::role(&db, team.event, newcomer, "seller").await;
-    let reply = team
-        .app
+    team.app
         .mutation(
             "eventRoles.addCoOrganizerForEvent",
             json!({ "eventId": team.event, "userId": newcomer, "permissions": ["sale", "intake"] }),
             Some(&team.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let as_newcomer = fixtures::session(&db, newcomer).await;
     // Stored in a fixed order, each once
     assert_eq!(
@@ -303,15 +298,14 @@ async fn offline_intake_of_a_helper_without_the_right_is_refused(db: PgPool) {
             }] }),
             Some(&team.as_helper),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["error"], "helper.intake");
-    let status: String =
-        sqlx::query_scalar("SELECT status::text FROM event_products WHERE id = $1")
-            .bind(relation)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let status: String = scalar!(
+        &db,
+        "SELECT status::text FROM event_products WHERE id = $1",
+        relation
+    );
     assert_eq!(status, "announced");
 }
 
@@ -329,37 +323,34 @@ async fn settling_a_seller_with_unsold_items_also_needs_the_return(db: PgPool) {
     };
     let refused = settle().await;
     assert_eq!(refused.body["code"], "helper.return", "{}", refused.body);
-    let status: String =
-        sqlx::query_scalar("SELECT status::text FROM event_products WHERE id = $1")
-            .bind(unsold)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let status: String = scalar!(
+        &db,
+        "SELECT status::text FROM event_products WHERE id = $1",
+        unsold
+    );
     assert_eq!(status, "available");
 
     // Nothing left to give back: the payout right is enough
-    sqlx::query("UPDATE event_products SET status = 'returned' WHERE id = $1")
-        .bind(unsold)
-        .execute(&db)
-        .await
-        .unwrap();
-    let settled = settle().await;
-    assert_eq!(settled.status, StatusCode::OK, "{}", settled.body);
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'returned' WHERE id = $1",
+        unsold
+    );
+    settle().await.ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn appointing_a_helper_again_sets_the_permissions_anew(db: PgPool) {
     let team = Team::new(db).await;
     team.allow(&["intake"]).await;
-    let reply = team
-        .app
+    team.app
         .mutation(
             "eventRoles.addCoOrganizerForEvent",
             json!({ "eventId": team.event, "userId": team.helper }),
             Some(&team.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(team.my_permissions(&team.as_helper).await, json!(ALL));
 }
 

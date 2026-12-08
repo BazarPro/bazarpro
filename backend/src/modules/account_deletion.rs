@@ -39,26 +39,26 @@ fn conflict(code: &'static str) -> AppError {
 /// organizers of bazaars that are not over, the last administrator, and organizers of past
 /// bazaars who neither handed them over nor confirmed they exported the settlement.
 async fn ensure_deletable(ctx: &mut Ctx, user: Uuid, settlement_exported: bool) -> AppResult<()> {
-    let organizes_upcoming: bool = sqlx::query_scalar(
+    let organizes_upcoming: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_roles r JOIN events e ON e.id = r.event_id
                         WHERE r.user_id = $1 AND r.role = 'organizer' AND e.end_date >= now())",
-    )
-    .bind(user)
-    .fetch_one(ctx.conn())
-    .await?;
+        user
+    );
     if organizes_upcoming {
         return Err(conflict("ACCOUNT_IS_ORGANIZER"));
     }
-    let last_admin: bool = sqlx::query_scalar(
+    let last_admin: bool = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT u.system_role = 'admin' AND NOT EXISTS (
            SELECT 1 FROM users o
            WHERE o.system_role = 'admin' AND o.id <> u.id AND o.anonymized_at IS NULL
              AND o.status IS DISTINCT FROM 'deleted' AND o.status IS DISTINCT FROM 'banned')
          FROM users u WHERE u.id = $1",
+        user
     )
-    .bind(user)
-    .fetch_optional(ctx.conn())
-    .await?
     .unwrap_or(false);
     if last_admin {
         return Err(conflict("ACCOUNT_IS_LAST_ADMIN"));
@@ -74,20 +74,20 @@ async fn ensure_deletable(ctx: &mut Ctx, user: Uuid, settlement_exported: bool) 
 pub async fn close_account(ctx: &mut Ctx, user: Uuid, settlement_exported: bool) -> AppResult<()> {
     ensure_deletable(ctx, user, settlement_exported).await?;
     remove_seller_and_coorganizer_roles_for_user(ctx, user).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET deletion_requested_at = COALESCE(deletion_requested_at, now()),
            -- A ban stays visible until `anonymize` records the address
            status = CASE WHEN status = 'banned' THEN status ELSE 'deleted' END
          WHERE id = $1",
-    )
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        user
+    );
     // Reactivating confirms the address again
-    sqlx::query("UPDATE auth_accounts SET email_verified = NULL WHERE user_id = $1")
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE auth_accounts SET email_verified = NULL WHERE user_id = $1",
+        user
+    );
     revoke_sessions(ctx.conn(), user).await?;
     ctx.touch(Topic::User(user));
     ctx.touch(Topic::Admin);
@@ -103,17 +103,17 @@ struct OpenOffer {
 
 /// The buyer is gone: open and accepted offers end, the sellers are told.
 async fn withdraw_offers(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
-    let offers: Vec<OpenOffer> = sqlx::query_as(
+    let offers: Vec<OpenOffer> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "WITH open AS (
            SELECT id, product_id, amount, status::text AS status FROM product_offers
            WHERE buyer_id = $1 AND status IN ('pending', 'accepted') FOR UPDATE)
          UPDATE product_offers o SET status = 'withdrawn', responded_at = now()
          FROM open WHERE o.id = open.id
          RETURNING open.product_id, open.amount, open.status",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     for offer in offers {
         let Some(product) = docs::product(ctx.conn(), offer.product_id).await? else {
             continue;
@@ -147,10 +147,11 @@ async fn withdraw_offers(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         .await?;
     }
     // What the buyer wrote goes too; amount and status stay for the seller's overview
-    sqlx::query("UPDATE product_offers SET message = NULL WHERE buyer_id = $1")
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE product_offers SET message = NULL WHERE buyer_id = $1",
+        user
+    );
     Ok(())
 }
 
@@ -159,14 +160,14 @@ async fn withdraw_offers(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
 /// modules::retention.
 async fn delete_unsold_products(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
     // The images are left to the cleanup of orphaned uploads
-    let deleted: Vec<Uuid> = sqlx::query_scalar(
+    let deleted: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "DELETE FROM products p WHERE p.vendor_id = $1
            AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.product_id = p.id)
          RETURNING p.id",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     for product in deleted {
         ctx.touch(Topic::Product(product));
     }
@@ -175,13 +176,13 @@ async fn delete_unsold_products(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
 
 /// Removes the personal data of the account for good. Idempotent.
 pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
-    let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+    let row: Option<(Option<String>, Option<String>, Option<String>)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT email, image, status::text FROM users
          WHERE id = $1 AND anonymized_at IS NULL FOR UPDATE",
-    )
-    .bind(user)
-    .fetch_optional(ctx.conn())
-    .await?;
+        user
+    );
     let Some((email, image, status)) = row else {
         return Ok(());
     };
@@ -197,7 +198,8 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
 
     // Settlements read the seller rows' snapshots from now on; rows with sales got one at
     // the sale, this only covers rows from before #167 that the backfill missed
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_sellers s
          SET seller_snapshot = jsonb_strip_nulls(jsonb_build_object(
            'name', u.name, 'firstName', u.first_name, 'lastName', u.last_name, 'street', u.street,
@@ -208,10 +210,8 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
          WHERE u.id = s.user_id AND s.user_id = $1 AND s.seller_snapshot IS NULL
            AND EXISTS (SELECT 1 FROM purchases pu
                        WHERE pu.event_id = s.event_id AND pu.seller_id = s.user_id)",
-    )
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        user
+    );
     withdraw_offers(ctx, user).await?;
     delete_unsold_products(ctx, user).await?;
 
@@ -223,32 +223,32 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         "unread_notices",
         "event_broadcast_recipients",
     ] {
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "DELETE FROM {table} WHERE user_id = $1"
-        )))
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+        sql_exec!(
+            ctx.conn(),
+            sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE user_id = $1")),
+            user
+        );
     }
-    sqlx::query("UPDATE reports SET reporter_email = NULL WHERE reporter_id = $1")
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reports SET reporter_email = NULL WHERE reporter_id = $1",
+        user
+    );
     // Mails and other work still waiting for the user, e.g. starter items
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "DELETE FROM jobs WHERE payload->>'userId' = $1::uuid::text
            OR ($2::text IS NOT NULL AND lower(payload->>'to') = $2)",
-    )
-    .bind(user)
-    .bind(&email)
-    .execute(ctx.conn())
-    .await?;
+        user,
+        &email
+    );
     if let Some(email) = &email {
         crate::auth::rate_limit::forget(ctx.conn(), email).await?;
-        sqlx::query("DELETE FROM e2e_auth_tokens WHERE lower(email) = $1")
-            .bind(email)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM e2e_auth_tokens WHERE lower(email) = $1",
+            email
+        );
     }
     // A profile picture uploaded here (imported accounts); OAuth pictures are only links
     if let Some(file) = image
@@ -259,7 +259,8 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         crate::storage::delete_later(ctx.conn(), file).await?;
     }
 
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET
            name = NULL, image = NULL, email = NULL, email_verified_at = NULL, phone = NULL,
            phone_verified_at = NULL, first_name = NULL, last_name = NULL, street = NULL,
@@ -272,10 +273,8 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
            status = 'deleted', deletion_requested_at = COALESCE(deletion_requested_at, now()),
            anonymized_at = now()
          WHERE id = $1",
-    )
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        user
+    );
     ctx.touch(Topic::User(user));
     ctx.touch(Topic::Admin);
     Ok(())
@@ -302,24 +301,24 @@ struct PastEvent {
 }
 
 async fn past_organized_events(ctx: &mut Ctx, user: Uuid) -> AppResult<Vec<PastEvent>> {
-    let events: Vec<(Uuid, String, DateTime<Utc>)> = sqlx::query_as(
+    let events: Vec<(Uuid, String, DateTime<Utc>)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, title, end_date FROM events
          WHERE organizer_id = $1 AND end_date < now() ORDER BY end_date DESC",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     let mut result = Vec::new();
     for (id, title, end_date) in events {
-        let co_organizers: Vec<(Uuid, Option<String>)> = sqlx::query_as(
+        let co_organizers: Vec<(Uuid, Option<String>)> = sql_as!(
+            fetch_all,
+            ctx.conn(),
             "SELECT u.id, u.name FROM event_roles r JOIN users u ON u.id = r.user_id
              WHERE r.event_id = $1 AND r.role = 'coorganizer' AND u.anonymized_at IS NULL
                AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
              ORDER BY r.created_at",
-        )
-        .bind(id)
-        .fetch_all(ctx.conn())
-        .await?;
+            id
+        );
         result.push(PastEvent {
             id,
             title,
@@ -409,16 +408,16 @@ struct Anonymized {
 /// run again. Accounts banned within the grace period count too; `anonymize` records
 /// their address.
 async fn anonymize_due_accounts(ctx: &mut Ctx, _: DueArgs) -> AppResult<Anonymized> {
-    let due: Vec<Uuid> = sqlx::query_scalar(
+    let due: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id FROM users
          WHERE deletion_requested_at < now() - make_interval(days => $1)
            AND anonymized_at IS NULL AND status IN ('deleted', 'banned')
          ORDER BY deletion_requested_at LIMIT $2",
-    )
-    .bind(ctx.state.config.account_deletion_grace_days)
-    .bind(ANONYMIZE_BATCH_SIZE)
-    .fetch_all(ctx.conn())
-    .await?;
+        ctx.state.config.account_deletion_grace_days,
+        ANONYMIZE_BATCH_SIZE
+    );
     for user in &due {
         anonymize(ctx, *user).await?;
     }

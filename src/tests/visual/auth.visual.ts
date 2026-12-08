@@ -7,8 +7,11 @@ test('login', async ({ page }) => {
   await expect(page.getByTestId('button-login-submit')).toBeVisible();
   await snap(page, 'auth-login');
 
-  // Empty form
+  // Empty form: the field the browser marks as missing; its own bubble comes and goes on a
+  // timer of the browser, a click beside the form closes it
   await page.getByTestId('button-login-submit').click();
+  await expect(page.locator('#email')).toBeFocused();
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
   await snap(page, 'auth-login-empty');
 
   await page.locator('#email').fill(USERS.seller);

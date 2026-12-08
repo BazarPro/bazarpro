@@ -47,8 +47,7 @@ async fn joining_creates_the_seller_with_a_running_number(db: PgPool) {
         fixtures::user(&db, "C").await,
     );
 
-    let reply = join(&app, &db, event, a, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = join(&app, &db, event, a, json!({})).await.ok();
     // Joining again returns the same row
     assert_eq!(
         join(&app, &db, event, a, json!({})).await.body["value"],
@@ -136,11 +135,11 @@ async fn joining_is_refused_when_it_should_be(db: PgPool) {
     );
 
     let limited = fixtures::event(&db, EventSpec::new("Voll", organizer)).await;
-    sqlx::query("UPDATE events SET vendor_limit = 1 WHERE id = $1")
-        .bind(limited)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET vendor_limit = 1 WHERE id = $1",
+        limited
+    );
     join(
         &app,
         &db,
@@ -167,13 +166,11 @@ async fn joining_is_refused_when_it_should_be(db: PgPool) {
         "join.privateRequired"
     );
     join(&app, &db, private, user, json!({ "privateSeller": true })).await;
-    let confirmed: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
+    let confirmed: Option<chrono::DateTime<chrono::Utc>> = scalar!(
+        &db,
         "SELECT private_seller_confirmed_at FROM event_sellers WHERE event_id = $1",
-    )
-    .bind(private)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        private
+    );
     assert!(confirmed.is_some());
 
     let record = fixtures::event(
@@ -190,14 +187,12 @@ async fn joining_is_refused_when_it_should_be(db: PgPool) {
     );
 
     let blocked = fixtures::event(&db, EventSpec::new("Gesperrt", organizer)).await;
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET hidden_at = now(), hidden_by = $2, hidden_reason = 'x' WHERE id = $1",
-    )
-    .bind(blocked)
-    .bind(organizer)
-    .execute(&db)
-    .await
-    .unwrap();
+        blocked,
+        organizer
+    );
     assert_eq!(
         join(&app, &db, blocked, user, json!({})).await.body["code"],
         "event.blocked"
@@ -210,11 +205,11 @@ async fn parallel_guesses_at_an_access_code_do_not_get_past_the_limit(db: PgPool
     let organizer = fixtures::user(&db, "Orga").await;
     let user = fixtures::user(&db, "User").await;
     let event = fixtures::event(&db, EventSpec::new("Geschlossen", organizer)).await;
-    sqlx::query("UPDATE events SET access_code = 'geheim' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET access_code = 'geheim' WHERE id = $1",
+        event
+    );
     let session = fixtures::session(&db, user).await;
     let check = |code: &'static str| {
         let args = json!({ "eventId": event, "accessCode": code });
@@ -242,11 +237,11 @@ async fn access_codes_and_the_demo_code(db: PgPool) {
     let organizer = fixtures::user(&db, "Orga").await;
     let user = fixtures::user(&db, "User").await;
     let event = fixtures::event(&db, EventSpec::new("Geschlossen", organizer)).await;
-    sqlx::query("UPDATE events SET access_code = 'geheim' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET access_code = 'geheim' WHERE id = $1",
+        event
+    );
     let session = fixtures::session(&db, user).await;
     let check = |code: &str| {
         let (app, session) = (&app, &session);
@@ -268,10 +263,10 @@ async fn access_codes_and_the_demo_code(db: PgPool) {
         "join.invalidCode"
     );
 
-    sqlx::query("INSERT INTO feature_flags (key, value) VALUES ('is_demo_mode', true)")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "INSERT INTO feature_flags (key, value) VALUES ('is_demo_mode', true)"
+    );
     assert_eq!(check("DEMO").await, true);
     assert_eq!(check("falsch").await, false);
     assert_eq!(
@@ -321,11 +316,11 @@ async fn wrong_access_codes_are_limited_per_user(db: PgPool) {
     let guesser = fixtures::user(&db, "Guesser").await;
     let other = fixtures::user(&db, "Other").await;
     let event = fixtures::event(&db, EventSpec::new("Geschlossen", organizer)).await;
-    sqlx::query("UPDATE events SET access_code = 'geheim' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET access_code = 'geheim' WHERE id = $1",
+        event
+    );
     let session = fixtures::session(&db, guesser).await;
     let check = |code: &'static str| {
         let (app, session) = (&app, &session);
@@ -429,12 +424,11 @@ async fn payout_stores_the_totals_and_the_intake_fee(db: PgPool) {
         )
         .await;
     assert_eq!(settled.body["value"], json!({ "returned": 1 }));
-    let status: String =
-        sqlx::query_scalar("SELECT status::text FROM event_products WHERE id = $1")
-            .bind(unsold_relation)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let status: String = scalar!(
+        &db,
+        "SELECT status::text FROM event_products WHERE id = $1",
+        unsold_relation
+    );
     assert_eq!(status, "returned");
     assert_eq!(
         seller_row(&db, event, vendor).await,
@@ -442,11 +436,11 @@ async fn payout_stores_the_totals_and_the_intake_fee(db: PgPool) {
     );
 
     // A later change of the fee does not alter the settlement
-    sqlx::query("UPDATE events SET features = '{\"intakeFee\": 5}' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET features = '{\"intakeFee\": 5}' WHERE id = $1",
+        event
+    );
     app.mutation(
         "eventSeller.markVendorPayoutReceived",
         args.clone(),
@@ -499,17 +493,8 @@ async fn settling_closes_the_open_offers_of_returned_items(db: PgPool) {
     fixtures::role(&db, event, vendor, "seller").await;
     let product = fixtures::product(&db, vendor, "Ski", 100.0).await;
     let relation = fixtures::event_product(&db, event, product, "available").await;
-    sqlx::query(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
-         VALUES ($1, $2, $3, $4, 80, 'pending')",
-    )
-    .bind(event)
-    .bind(product)
-    .bind(relation)
-    .bind(buyer)
-    .execute(&db)
-    .await
-    .unwrap();
+    exec!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 80, 'pending')", event, product, relation, buyer);
     let args = json!({ "eventId": event, "vendorUserId": vendor });
     app.mutation(
         "eventSeller.settleVendor",
@@ -517,12 +502,10 @@ async fn settling_closes_the_open_offers_of_returned_items(db: PgPool) {
         Some(&fixtures::session(&db, organizer).await),
     )
     .await;
-    let offer: (String, Option<String>, Option<String>) = sqlx::query_as(
+    let offer: (String, Option<String>, Option<String>) = row!(
+        &db,
         "SELECT status::text, closed_by::text, closed_from_status::text FROM product_offers",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(
         offer,
         (
@@ -548,15 +531,8 @@ async fn sellers_from_before_numbers_get_theirs_in_order(db: PgPool) {
     fixtures::role(&db, event, first, "seller").await;
     fixtures::role(&db, event, second, "seller").await;
     // The first one has a row without number, the second none at all
-    sqlx::query(
-        "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received)
-         VALUES ($1, $2, 0, 0, 0, false)",
-    )
-    .bind(event)
-    .bind(first)
-    .execute(&db)
-    .await
-    .unwrap();
+    exec!(&db, "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received)
+         VALUES ($1, $2, 0, 0, 0, false)", event, first);
     let session = fixtures::session(&db, organizer).await;
     let assigned = app
         .mutation(
@@ -701,12 +677,12 @@ async fn location_categories(db: PgPool) {
 
     let product = fixtures::product(&db, organizer, "Ski", 10.0).await;
     let relation = fixtures::event_product(&db, event, product, "available").await;
-    sqlx::query("UPDATE event_products SET location_category_id = $2 WHERE id = $1")
-        .bind(relation)
-        .bind(uuid::Uuid::parse_str(id.as_str().unwrap()).unwrap())
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET location_category_id = $2 WHERE id = $1",
+        relation,
+        uuid::Uuid::parse_str(id.as_str().unwrap()).unwrap()
+    );
     assert_eq!(
         app.mutation(
             "eventLocationCategories.deleteCategory",
@@ -723,12 +699,11 @@ async fn location_categories(db: PgPool) {
         Some(&session),
     )
     .await;
-    let location: Option<Uuid> =
-        sqlx::query_scalar("SELECT location_category_id FROM event_products WHERE id = $1")
-            .bind(relation)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let location: Option<Uuid> = scalar!(
+        &db,
+        "SELECT location_category_id FROM event_products WHERE id = $1",
+        relation
+    );
     assert_eq!(location, None);
     assert_eq!(
         app.mutation(

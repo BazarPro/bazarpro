@@ -75,11 +75,11 @@ async fn vendors_with_their_sales_and_payout(db: PgPool) {
     let announced = fixtures::product(&db, vendor, "Angemeldet", 5.0).await;
     fixtures::event_product(&db, event, announced, "announced").await;
     let purchase = fixtures::purchase(&db, event, sold, vendor, (80.0, 8.0, 72.0)).await;
-    sqlx::query("UPDATE purchases SET discount_percent = 20 WHERE id = $1")
-        .bind(purchase)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE purchases SET discount_percent = 20 WHERE id = $1",
+        purchase
+    );
     fixtures::event_seller(&db, event, vendor, 7, false).await;
 
     let session = fixtures::session(&db, organizer).await;
@@ -159,11 +159,11 @@ async fn a_paid_out_seller_keeps_the_stored_intake_fee(db: PgPool) {
     fixtures::role(&db, event, vendor, "seller").await;
     let seller = fixtures::event_seller(&db, event, vendor, 1, true).await;
     // Paid out with 3 items at 0.50 € before the fee changed
-    sqlx::query("UPDATE event_sellers SET intake_fee = 1.5, intake_fee_items = 3 WHERE id = $1")
-        .bind(seller)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_sellers SET intake_fee = 1.5, intake_fee_items = 3 WHERE id = $1",
+        seller
+    );
     let session = fixtures::session(&db, organizer).await;
     let vendors = app
         .query(

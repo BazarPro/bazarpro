@@ -75,11 +75,7 @@ pub async fn touch(conn: &mut PgConnection, topics: &[Topic]) -> sqlx::Result<()
         }
     }
     for payload in payloads {
-        sqlx::query("SELECT pg_notify($1, $2)")
-            .bind(CHANNEL)
-            .bind(payload)
-            .execute(&mut *conn)
-            .await?;
+        sql_exec!(&mut *conn, "SELECT pg_notify($1, $2)", CHANNEL, payload);
     }
     Ok(())
 }

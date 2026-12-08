@@ -24,21 +24,22 @@ pub const ADMIN_FLAGS: [(&str, bool); 6] = [
 
 /// The flag's value, `default` if it was never set.
 pub async fn get(conn: &mut PgConnection, key: &str, default: bool) -> sqlx::Result<bool> {
-    let value: Option<bool> = sqlx::query_scalar("SELECT value FROM feature_flags WHERE key = $1")
-        .bind(key)
-        .fetch_optional(conn)
-        .await?;
+    let value: Option<bool> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT value FROM feature_flags WHERE key = $1",
+        key
+    );
     Ok(value.unwrap_or(default))
 }
 
 pub async fn set(conn: &mut PgConnection, key: &str, value: bool) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        conn,
         "INSERT INTO feature_flags (key, value) VALUES ($1, $2)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-    )
-    .bind(key)
-    .bind(value)
-    .execute(conn)
-    .await?;
+        key,
+        value
+    );
     Ok(())
 }

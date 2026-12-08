@@ -134,16 +134,16 @@ async fn create_category(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     if let Some(parent) = parent {
         check_parent(ctx, None, parent).await?;
     }
-    let id = sqlx::query_scalar(
+    let id = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO categories (label, parent_id, translations, fields) VALUES ($1, $2, $3, $4)
          RETURNING id",
-    )
-    .bind(&label)
-    .bind(parent)
-    .bind(Json(args.translations.unwrap_or_default().trimmed()))
-    .bind(fields)
-    .fetch_one(ctx.conn())
-    .await?;
+        &label,
+        parent,
+        Json(args.translations.unwrap_or_default().trimmed()),
+        fields
+    );
     ctx.touch(TOPIC);
     Ok(id)
 }
@@ -166,11 +166,12 @@ struct UpdateArgs {
 /// must be a main category without items of its own, and a category with sub-categories
 /// cannot become one itself.
 async fn check_parent(ctx: &mut Ctx, category: Option<Uuid>, parent: Uuid) -> AppResult<()> {
-    let parent_of_parent: Option<Option<Uuid>> =
-        sqlx::query_scalar("SELECT parent_id FROM categories WHERE id = $1")
-            .bind(parent)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let parent_of_parent: Option<Option<Uuid>> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT parent_id FROM categories WHERE id = $1",
+        parent
+    );
     let Some(parent_of_parent) = parent_of_parent else {
         return Err(AppError::not_found("notFound.category"));
     };
@@ -178,20 +179,22 @@ async fn check_parent(ctx: &mut Ctx, category: Option<Uuid>, parent: Uuid) -> Ap
         return Err(AppError::bad_request("category.parentNotMain"));
     }
     // Items only go into categories without sub-categories: one with items stays as it is
-    let parent_has_items: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE category_id = $1)")
-            .bind(parent)
-            .fetch_one(ctx.conn())
-            .await?;
+    let parent_has_items: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM products WHERE category_id = $1)",
+        parent
+    );
     if parent_has_items {
         return Err(AppError::bad_request("category.parentHasItems"));
     }
     if let Some(category) = category {
-        let has_children: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE parent_id = $1)")
-                .bind(category)
-                .fetch_one(ctx.conn())
-                .await?;
+        let has_children: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM categories WHERE parent_id = $1)",
+            category
+        );
         if has_children {
             return Err(AppError::bad_request("category.hasSubcategories"));
         }
@@ -201,11 +204,12 @@ async fn check_parent(ctx: &mut Ctx, category: Option<Uuid>, parent: Uuid) -> Ap
 
 /// Items go into a category without sub-categories: a main category only groups them.
 pub async fn assert_for_items(conn: &mut sqlx::PgConnection, category: Uuid) -> AppResult<()> {
-    let has_children: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE parent_id = $1)")
-            .bind(category)
-            .fetch_one(conn)
-            .await?;
+    let has_children: bool = sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM categories WHERE parent_id = $1)",
+        category
+    );
     if has_children {
         return Err(AppError::bad_request("product.chooseSubcategory"));
     }
@@ -217,13 +221,13 @@ async fn update_category(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     require_admin(ctx).await?;
     let label = clean_label(&args.label)?;
     let fields = checked_fields(ctx, args.fields).await?;
-    let taken: bool = sqlx::query_scalar(
+    let taken: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM categories WHERE lower(label) = lower($1) AND id <> $2)",
-    )
-    .bind(&label)
-    .bind(args.category_id.0)
-    .fetch_one(ctx.conn())
-    .await?;
+        &label,
+        args.category_id.0
+    );
     if taken {
         return Err(AppError::bad_request("category.labelTaken"));
     }
@@ -231,18 +235,17 @@ async fn update_category(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     if let Some(parent) = parent {
         check_parent(ctx, Some(args.category_id.0), parent).await?;
     }
-    let updated = sqlx::query(
+    let updated = sql_exec!(
+        ctx.conn(),
         "UPDATE categories SET label = $2, translations = $3, parent_id = $4, fields = $5,
            updated_at = now()
          WHERE id = $1",
-    )
-    .bind(args.category_id.0)
-    .bind(&label)
-    .bind(Json(args.translations.trimmed()))
-    .bind(parent)
-    .bind(fields)
-    .execute(ctx.conn())
-    .await?;
+        args.category_id.0,
+        &label,
+        Json(args.translations.trimmed()),
+        parent,
+        fields
+    );
     if updated.rows_affected() == 0 {
         return Err(AppError::not_found("notFound.category"));
     }
@@ -261,16 +264,16 @@ struct DeleteArgs {
 async fn delete_category(ctx: &mut Ctx, args: DeleteArgs) -> AppResult<()> {
     require_admin(ctx).await?;
     let id = args.category_id.0;
-    let (exists, in_use, others): (bool, bool, bool) = sqlx::query_as(
+    let (exists, in_use, others): (bool, bool, bool) = sql_as!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1),
                 EXISTS (SELECT 1 FROM products WHERE category_id = $1)
                   OR EXISTS (SELECT 1 FROM event_categories WHERE category_id = $1)
                   OR EXISTS (SELECT 1 FROM categories WHERE parent_id = $1),
                 EXISTS (SELECT 1 FROM categories WHERE id <> $1)",
-    )
-    .bind(id)
-    .fetch_one(ctx.conn())
-    .await?;
+        id
+    );
     if !exists {
         return Err(AppError::not_found("notFound.category"));
     }
@@ -281,10 +284,7 @@ async fn delete_category(ctx: &mut Ctx, args: DeleteArgs) -> AppResult<()> {
     if !others {
         return Err(AppError::bad_request("category.lastOne"));
     }
-    sqlx::query("DELETE FROM categories WHERE id = $1")
-        .bind(id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(ctx.conn(), "DELETE FROM categories WHERE id = $1", id);
     ctx.touch(TOPIC);
     Ok(())
 }
@@ -303,15 +303,15 @@ struct AdminCategory {
 async fn list_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminCategory>> {
     require_admin(ctx).await?;
     ctx.read(TOPIC);
-    let mut rows: Vec<AdminCategory> = sqlx::query_as(
+    let mut rows: Vec<AdminCategory> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT c.id, c.created_at, c.label, c.parent_id, c.updated_at, c.translations, c.fields,
            (SELECT count(*) FROM products p WHERE p.category_id = c.id) AS product_count,
            (SELECT count(*) FROM event_categories e WHERE e.category_id = c.id) AS event_count,
            (SELECT count(*) FROM categories s WHERE s.parent_id = c.id) AS child_count
-         FROM categories c ORDER BY c.created_at, c.id",
-    )
-    .fetch_all(ctx.conn())
-    .await?;
+         FROM categories c ORDER BY c.created_at, c.id"
+    );
     let index = FieldIndex::load(ctx.conn()).await?;
     with_fields(rows.iter_mut().map(|row| &mut row.category), &index);
     Ok(rows)
@@ -331,12 +331,12 @@ fn same_for_everybody<'a>(
 
 async fn get_all_categories(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Category>> {
     ctx.read(TOPIC);
-    let mut categories: Vec<Category> = sqlx::query_as(
+    let mut categories: Vec<Category> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT c.id, c.created_at, c.label, c.parent_id, c.updated_at, c.translations, c.fields
-         FROM categories c ORDER BY c.created_at, c.id",
-    )
-    .fetch_all(ctx.conn())
-    .await?;
+         FROM categories c ORDER BY c.created_at, c.id"
+    );
     let index = FieldIndex::load(ctx.conn()).await?;
     with_fields(categories.iter_mut(), &index);
     Ok(categories)
@@ -350,12 +350,12 @@ struct LabelArgs {
 
 async fn get_category_label(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Option<String>> {
     ctx.read(TOPIC);
-    Ok(
-        sqlx::query_scalar("SELECT label FROM categories WHERE id = $1")
-            .bind(args.category_id.0)
-            .fetch_optional(ctx.conn())
-            .await?,
-    )
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT label FROM categories WHERE id = $1",
+        args.category_id.0
+    ))
 }
 
 #[derive(Deserialize)]
@@ -388,10 +388,11 @@ async fn list_fields_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminF
     require_admin(ctx).await?;
     ctx.read(TOPIC);
     let definitions = category_fields::load_definitions(ctx.conn()).await?;
-    let counts: Vec<(String, i64)> =
-        sqlx::query_as("SELECT f, count(*) FROM categories, unnest(fields) AS f GROUP BY f")
-            .fetch_all(ctx.conn())
-            .await?;
+    let counts: Vec<(String, i64)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT f, count(*) FROM categories, unnest(fields) AS f GROUP BY f"
+    );
     Ok(definitions
         .into_iter()
         .map(|field| AdminField {
@@ -440,21 +441,20 @@ async fn save_field(ctx: &mut Ctx, args: FieldArgs) -> AppResult<String> {
     );
     let id = match args.field_id {
         Some(id) => {
-            let updated = sqlx::query(
+            let updated = sql_exec!(
+                ctx.conn(),
                 "UPDATE category_field_definitions SET label = $2, label_en = $3, placeholder = $4,
                    placeholder_en = $5, hint = $6, hint_en = $7, short = $8
                  WHERE id = $1",
-            )
-            .bind(&id)
-            .bind(&values.0)
-            .bind(&values.1)
-            .bind(&values.2)
-            .bind(&values.3)
-            .bind(&values.4)
-            .bind(&values.5)
-            .bind(args.short)
-            .execute(ctx.conn())
-            .await?;
+                &id,
+                &values.0,
+                &values.1,
+                &values.2,
+                &values.3,
+                &values.4,
+                &values.5,
+                args.short
+            );
             if updated.rows_affected() == 0 {
                 return Err(AppError::not_found("notFound.categoryField"));
             }
@@ -463,23 +463,22 @@ async fn save_field(ctx: &mut Ctx, args: FieldArgs) -> AppResult<String> {
         None => {
             // Its own key: the value of a new field is stored apart from all others
             let id = format!("f{}", &Uuid::new_v4().simple().to_string()[..10]);
-            sqlx::query(
+            sql_exec!(
+                ctx.conn(),
                 "INSERT INTO category_field_definitions
                    (id, key, label, label_en, placeholder, placeholder_en, hint, hint_en, short,
                     position)
                  VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8,
                    (SELECT coalesce(max(position), 0) + 1 FROM category_field_definitions))",
-            )
-            .bind(&id)
-            .bind(&values.0)
-            .bind(&values.1)
-            .bind(&values.2)
-            .bind(&values.3)
-            .bind(&values.4)
-            .bind(&values.5)
-            .bind(args.short)
-            .execute(ctx.conn())
-            .await?;
+                &id,
+                &values.0,
+                &values.1,
+                &values.2,
+                &values.3,
+                &values.4,
+                &values.5,
+                args.short
+            );
             id
         }
     };
@@ -496,18 +495,20 @@ struct DeleteFieldArgs {
 /// Admins only, and only a field no category picked; items keep their values.
 async fn delete_field(ctx: &mut Ctx, args: DeleteFieldArgs) -> AppResult<()> {
     require_admin(ctx).await?;
-    let in_use: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE $1 = ANY (fields))")
-            .bind(&args.field_id)
-            .fetch_one(ctx.conn())
-            .await?;
+    let in_use: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM categories WHERE $1 = ANY (fields))",
+        &args.field_id
+    );
     if in_use {
         return Err(AppError::bad_request("categoryField.inUse"));
     }
-    let deleted = sqlx::query("DELETE FROM category_field_definitions WHERE id = $1")
-        .bind(&args.field_id)
-        .execute(ctx.conn())
-        .await?;
+    let deleted = sql_exec!(
+        ctx.conn(),
+        "DELETE FROM category_field_definitions WHERE id = $1",
+        &args.field_id
+    );
     if deleted.rows_affected() == 0 {
         return Err(AppError::not_found("notFound.categoryField"));
     }
@@ -781,19 +782,18 @@ pub async fn insert_default_tree(ctx: &mut Ctx, english: bool) -> sqlx::Result<(
             .fields
             .map(|ids| ids.iter().map(|id| (*id).to_owned()).collect());
         // Lists follow the creation time, and one run is one transaction with one now()
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "INSERT INTO categories (label, parent_id, translations, fields, created_at)
              VALUES ($1, $2, $3, $4, now() + $5 * interval '1 millisecond')",
-        )
-        .bind(label)
-        .bind(parent)
-        .bind(Json(Translations {
-            en: (!english).then(|| category.en.to_owned()),
-        }))
-        .bind(fields)
-        .bind(position as f64)
-        .execute(ctx.conn())
-        .await?;
+            label,
+            parent,
+            Json(Translations {
+                en: (!english).then(|| category.en.to_owned()),
+            }),
+            fields,
+            position as f64
+        );
     }
     ctx.touch(TOPIC);
     Ok(())
@@ -802,9 +802,11 @@ pub async fn insert_default_tree(ctx: &mut Ctx, english: bool) -> sqlx::Result<(
 /// On every start of the server: without categories no bazaar can be created, and the app
 /// has no page to add them. An instance that already has categories keeps exactly those.
 async fn seed_if_empty(ctx: &mut Ctx, args: NoArgs) -> AppResult<&'static str> {
-    let any: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories)")
-        .fetch_one(ctx.conn())
-        .await?;
+    let any: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM categories)"
+    );
     if any {
         return Ok("Categories already exist");
     }

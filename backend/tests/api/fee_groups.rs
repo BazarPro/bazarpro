@@ -61,15 +61,14 @@ impl Market {
     async fn join(&self, name: &str, group: Option<&str>) -> (Uuid, String) {
         let user = fixtures::user(&self.db, name).await;
         let session = fixtures::session(&self.db, user).await;
-        let joined = self
-            .app
+        self.app
             .mutation(
                 "eventSeller.joinEvent",
                 json!({ "eventId": self.event, "feeGroupId": group }),
                 Some(&session),
             )
-            .await;
-        assert_eq!(joined.status, StatusCode::OK, "{}", joined.body);
+            .await
+            .ok();
         (user, session)
     }
 
@@ -107,8 +106,8 @@ impl Market {
                 json!({ "eventId": self.event }),
                 Some(&self.organizer),
             )
-            .await;
-        assert_eq!(vendors.status, StatusCode::OK, "{}", vendors.body);
+            .await
+            .ok();
         vendors.body["value"]
             .as_array()
             .unwrap()
@@ -131,23 +130,22 @@ impl Market {
     }
 
     async fn sell(&self, relation: Uuid) {
-        let sold = self
-            .app
+        self.app
             .mutation(
                 "purchases.sellProduct",
                 json!({ "eventProductId": relation }),
                 Some(&self.organizer),
             )
-            .await;
-        assert_eq!(sold.status, StatusCode::OK, "{}", sold.body);
+            .await
+            .ok();
     }
 
     async fn commission(&self, product: Uuid) -> f64 {
-        sqlx::query_scalar("SELECT commission_amount::float8 FROM purchases WHERE product_id = $1")
-            .bind(product)
-            .fetch_one(&self.db)
-            .await
-            .unwrap()
+        scalar!(
+            &self.db,
+            "SELECT commission_amount::float8 FROM purchases WHERE product_id = $1",
+            product
+        )
     }
 }
 
@@ -186,13 +184,11 @@ async fn a_self_declared_group_is_checked_before_the_first_item(db: PgPool) {
     fixtures::role(&db, m.event, helper, "seller").await;
     fixtures::role(&db, m.event, helper, "coorganizer").await;
     let helper_session = fixtures::session(&db, helper).await;
-    let confirmed = m
-        .team("feeGroups.confirmFeeGroup", seller, &helper_session)
-        .await;
-    assert_eq!(confirmed.status, StatusCode::OK, "{}", confirmed.body);
+    m.team("feeGroups.confirmFeeGroup", seller, &helper_session)
+        .await
+        .ok();
     assert_eq!(m.vendor(seller).await["feeGroup"]["pending"], false);
-    let accepted = m.accept(relation, &helper_session).await;
-    assert_eq!(accepted.status, StatusCode::OK, "{}", accepted.body);
+    m.accept(relation, &helper_session).await.ok();
 
     // The seller can no longer change it
     let changed = m
@@ -220,33 +216,28 @@ async fn a_self_declared_group_is_checked_before_the_first_item(db: PgPool) {
     assert_eq!(event["feeGroup"], "Vereinsmitglieder");
 
     // The payout keeps the group
-    let paid = m
-        .app
+    m.app
         .mutation(
             "eventSeller.settleVendor",
             json!({ "eventId": m.event, "vendorUserId": seller }),
             Some(&m.organizer),
         )
-        .await;
-    assert_eq!(paid.status, StatusCode::OK, "{}", paid.body);
-    let label: Option<String> = sqlx::query_scalar(
+        .await
+        .ok();
+    let label: Option<String> = scalar!(
+        &db,
         "SELECT fee_group_label FROM event_sellers WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(m.event)
-    .bind(seller)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        m.event,
+        seller
+    );
     assert_eq!(label.as_deref(), Some("Vereinsmitglieder"));
     // The rate as settled, even when the group changes afterwards
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET features = jsonb_set(features, '{feeGroups,0,commission}', '7')
          WHERE id = $1",
-    )
-    .bind(m.event)
-    .execute(&db)
-    .await
-    .unwrap();
+        m.event
+    );
     assert_eq!(m.vendor(seller).await["commissionPercent"], json!(5.0));
     let sales = m
         .app
@@ -279,10 +270,9 @@ async fn without_proof_the_bazaars_fees_apply(db: PgPool) {
     // Only the event team decides
     let by_seller = m.team("feeGroups.removeFeeGroup", seller, &session).await;
     assert_eq!(by_seller.status, StatusCode::FORBIDDEN);
-    let removed = m
-        .team("feeGroups.removeFeeGroup", seller, &m.organizer)
-        .await;
-    assert_eq!(removed.status, StatusCode::OK, "{}", removed.body);
+    m.team("feeGroups.removeFeeGroup", seller, &m.organizer)
+        .await
+        .ok();
     assert_eq!(m.vendor(seller).await["feeGroup"], Value::Null);
     let group = m.my_group(&session).await;
     assert_eq!(group["chosen"], Value::Null, "{group}");
@@ -372,15 +362,14 @@ async fn a_group_only_the_team_hands_out(db: PgPool) {
         )
         .await;
     assert_eq!(chosen.body["code"], "feeGroup.unknown");
-    let assigned = m
-        .app
+    m.app
         .mutation(
             "feeGroups.assignFeeGroup",
             json!({ "eventId": m.event, "sellerId": seller, "groupId": "bakers" }),
             Some(&m.organizer),
         )
-        .await;
-    assert_eq!(assigned.status, StatusCode::OK, "{}", assigned.body);
+        .await
+        .ok();
     // Put in by the team: nothing left to check at the intake
     let group = &m.vendor(seller).await["feeGroup"];
     assert_eq!(group["label"], "Kuchenspender", "{group}");
@@ -397,15 +386,14 @@ async fn helpers_are_in_their_group_while_they_have_the_role(db: PgPool) {
     assert_eq!(desk.purchase(product).await.unwrap().1, 30.0);
 
     // Made a helper after the sale: the sale is booked anew at 0 %
-    let made = desk
-        .app
+    desk.app
         .mutation(
             "eventRoles.addCoOrganizerForEvent",
             json!({ "eventId": desk.event, "userId": desk.seller, "permissions": [] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+        .await
+        .ok();
     assert_eq!(desk.purchase(product).await.unwrap().1, 0.0);
     let vendors = desk
         .app
@@ -422,15 +410,14 @@ async fn helpers_are_in_their_group_while_they_have_the_role(db: PgPool) {
     assert_eq!(vendor["payout"], json!(300.0));
 
     // Without the role again: the bazaar's fees
-    let removed = desk
-        .app
+    desk.app
         .mutation(
             "eventRoles.removeCoOrganizerForEvent",
             json!({ "eventId": desk.event, "userId": desk.seller }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(removed.status, StatusCode::OK, "{}", removed.body);
+        .await
+        .ok();
     assert_eq!(desk.purchase(product).await.unwrap().1, 30.0);
 }
 
@@ -462,8 +449,7 @@ async fn the_organizer_puts_sellers_in_a_group_by_hand(db: PgPool) {
         assign(json!("unknown"), m.organizer.clone()).await.body["code"],
         "feeGroup.unknown"
     );
-    let assigned = assign(json!("helpers"), m.organizer.clone()).await;
-    assert_eq!(assigned.status, StatusCode::OK, "{}", assigned.body);
+    assign(json!("helpers"), m.organizer.clone()).await.ok();
     let group = &m.vendor(seller).await["feeGroup"];
     assert_eq!(group["label"], "Helfer", "{group}");
     assert_eq!(group["byRole"], false);
@@ -473,15 +459,14 @@ async fn the_organizer_puts_sellers_in_a_group_by_hand(db: PgPool) {
     // The group's item limit: 40 instead of 2
     for n in 0..3 {
         let product = fixtures::product(&db, seller, &format!("Rad {n}"), 10.0).await;
-        let added = m
-            .app
+        m.app
             .mutation(
                 "eventProducts.addProductToEvent",
                 json!({ "eventId": m.event, "productId": product }),
                 Some(&session),
             )
-            .await;
-        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+            .await
+            .ok();
     }
 }
 
@@ -631,41 +616,37 @@ async fn after_the_first_seller_groups_only_get_cheaper(db: PgPool) {
 async fn an_unchecked_group_does_not_count_when_the_helper_role_goes(db: PgPool) {
     let m = Market::new(db.clone()).await;
     let (seller, _) = m.join("Helfendes Mitglied", Some("members")).await;
-    let made = m
-        .app
+    m.app
         .mutation(
             "eventRoles.addCoOrganizerForEvent",
             json!({ "eventId": m.event, "userId": seller, "permissions": [] }),
             Some(&m.organizer),
         )
-        .await;
-    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+        .await
+        .ok();
     // As helper the helper group applies: nothing to check at the intake
     let (product, relation) = m.announced(seller, "Tandem", 100.0).await;
-    let accepted = m.accept(relation, &m.organizer).await;
-    assert_eq!(accepted.status, StatusCode::OK, "{}", accepted.body);
+    m.accept(relation, &m.organizer).await.ok();
     m.sell(relation).await;
     assert_eq!(m.commission(product).await, 0.0);
 
     // Without the role: the bazaar's 10 %, not the 5 % of the group nobody checked
-    let removed = m
-        .app
+    m.app
         .mutation(
             "eventRoles.removeCoOrganizerForEvent",
             json!({ "eventId": m.event, "userId": seller }),
             Some(&m.organizer),
         )
-        .await;
-    assert_eq!(removed.status, StatusCode::OK, "{}", removed.body);
+        .await
+        .ok();
     assert_eq!(m.commission(product).await, 10.0);
     let vendor = m.vendor(seller).await;
     assert_eq!(vendor["feeGroup"]["pending"], true, "{vendor}");
     assert_eq!(vendor["commissionPercent"], json!(10.0));
     // Once the team saw the proof
-    let confirmed = m
-        .team("feeGroups.confirmFeeGroup", seller, &m.organizer)
-        .await;
-    assert_eq!(confirmed.status, StatusCode::OK, "{}", confirmed.body);
+    m.team("feeGroups.confirmFeeGroup", seller, &m.organizer)
+        .await
+        .ok();
     assert_eq!(m.commission(product).await, 5.0);
 }
 
@@ -679,15 +660,14 @@ async fn the_intake_only_decides_on_groups_still_to_be_checked(db: PgPool) {
 
     // Put in by the organizer: helpers cannot take it away or confirm it
     let (baker, _) = m.join("Bäcker", None).await;
-    let assigned = m
-        .app
+    m.app
         .mutation(
             "feeGroups.assignFeeGroup",
             json!({ "eventId": m.event, "sellerId": baker, "groupId": "bakers" }),
             Some(&m.organizer),
         )
-        .await;
-    assert_eq!(assigned.status, StatusCode::OK, "{}", assigned.body);
+        .await
+        .ok();
     for action in ["feeGroups.removeFeeGroup", "feeGroups.confirmFeeGroup"] {
         let refused = m.team(action, baker, &helper).await;
         assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
@@ -695,24 +675,22 @@ async fn the_intake_only_decides_on_groups_still_to_be_checked(db: PgPool) {
     }
     assert_eq!(m.vendor(baker).await["feeGroup"]["label"], "Kuchenspender");
     // The organizer may
-    let removed = m
-        .team("feeGroups.removeFeeGroup", baker, &m.organizer)
-        .await;
-    assert_eq!(removed.status, StatusCode::OK, "{}", removed.body);
+    m.team("feeGroups.removeFeeGroup", baker, &m.organizer)
+        .await
+        .ok();
 
     // Without a group there is nothing to take away, and the seller may still choose one
     let (seller, session) = m.join("Ohne", None).await;
     let none = m.team("feeGroups.removeFeeGroup", seller, &helper).await;
     assert_eq!(none.body["code"], "feeGroup.none", "{}", none.body);
-    let chosen = m
-        .app
+    m.app
         .mutation(
             "feeGroups.chooseFeeGroup",
             json!({ "eventId": m.event, "groupId": "members" }),
             Some(&session),
         )
-        .await;
-    assert_eq!(chosen.status, StatusCode::OK, "{}", chosen.body);
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -723,15 +701,14 @@ async fn excluding_a_helper_books_their_sales_anew(db: PgPool) {
     let (product, relation) = desk.item("Lastenrad", 300.0).await;
     desk.sell(json!({ "eventProductId": relation })).await;
     assert_eq!(desk.purchase(product).await.unwrap().1, 0.0);
-    let excluded = desk
-        .app
+    desk.app
         .mutation(
             "eventExclusions.exclude",
             json!({ "eventId": desk.event, "userId": desk.seller }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(excluded.status, StatusCode::OK, "{}", excluded.body);
+        .await
+        .ok();
     assert_eq!(desk.purchase(product).await.unwrap().1, 30.0);
 }
 
@@ -744,19 +721,18 @@ async fn a_cheaper_group_gives_back_what_the_desk_took_for_a_direct_sale(db: PgP
     let (product, relation) = desk.item("Faltrad", 100.0).await;
     let sold = desk
         .cart(json!([{ "eventProductId": relation }]), None)
-        .await;
-    assert_eq!(sold.status, StatusCode::OK, "{}", sold.body);
+        .await
+        .ok();
     assert_eq!(sold.body["value"]["taken"], json!(10.0));
     // Made a helper: 0 %, the 10 € the desk took come back with the payout
-    let made = desk
-        .app
+    desk.app
         .mutation(
             "eventRoles.addCoOrganizerForEvent",
             json!({ "eventId": desk.event, "userId": desk.seller, "permissions": [] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+        .await
+        .ok();
     let (_, commission, payout, _, _) = desk.purchase(product).await.unwrap();
     assert_eq!((commission, payout), (0.0, 10.0));
     let vendors = desk

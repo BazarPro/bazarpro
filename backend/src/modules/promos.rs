@@ -74,16 +74,15 @@ async fn save_promo(ctx: &mut Ctx, args: SaveArgs) -> AppResult<()> {
     if serde_json::to_vec(&args.promo).is_ok_and(|json| json.len() > MAX_PROMO_BYTES) {
         return Err(invalid("promoTooLarge"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_promos (event_id, promo, updated_by) VALUES ($1, $2, $3)
          ON CONFLICT (event_id) DO UPDATE
          SET promo = EXCLUDED.promo, updated_by = EXCLUDED.updated_by, updated_at = now()",
-    )
-    .bind(event)
-    .bind(args.promo)
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        event,
+        args.promo,
+        user
+    );
     ctx.touch(Topic::Promo(event));
     Ok(())
 }

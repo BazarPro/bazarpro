@@ -26,13 +26,11 @@ async fn setup(db: PgPool) -> Setup {
     let event = fixtures::event(&db, EventSpec::new("Fahrradbörse", organizer)).await;
     let anna = fixtures::user(&db, "Anna").await;
     let ben = fixtures::user(&db, "Ben").await;
-    let walk_in: Uuid = sqlx::query_scalar(
+    let walk_in: Uuid = scalar!(
+        &db,
         "INSERT INTO users (name, contact_email, managed_by_event_id, status) VALUES ('Walk-in', 'walkin@example.org', $1, 'active') RETURNING id",
-    )
-    .bind(event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        event
+    );
     for (seller, status) in [(anna, "available"), (ben, "announced"), (walk_in, "sold")] {
         fixtures::role(&db, event, seller, "seller").await;
         let product = fixtures::product(&db, seller, "Rad", 50.0).await;
@@ -144,11 +142,11 @@ async fn audiences_accepted_items_or_items_to_pick_up(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn sellers_get_a_marker_per_bazaar_also_with_emails_off(db: PgPool) {
     let s = setup(db.clone()).await;
-    sqlx::query("UPDATE users SET notification_prefs = '{\"organizer\": false}' WHERE id = $1")
-        .bind(s.anna)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET notification_prefs = '{\"organizer\": false}' WHERE id = $1",
+        s.anna
+    );
     s.send(json!({})).await;
     let anna = fixtures::session(&db, s.anna).await;
     let counts = s
@@ -175,12 +173,10 @@ async fn sellers_get_a_marker_per_bazaar_also_with_emails_off(db: PgPool) {
             .iter()
             .any(|(to, ..)| to == "anna@test.example")
     );
-    let walk_in_markers: i64 = sqlx::query_scalar(
+    let walk_in_markers: i64 = scalar!(
+        &db,
         "SELECT count(*) FROM unread_notices n JOIN users u ON u.id = n.user_id WHERE u.managed_by_event_id IS NOT NULL",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(walk_in_markers, 0);
 
     // Opening the bazaar page clears its markers

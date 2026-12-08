@@ -33,8 +33,10 @@ async fn uploads_need_a_sign_in(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn uploaded_images_can_be_downloaded(db: PgPool) {
     let (app, session) = signed_in(&db).await;
-    let reply = app.upload(PNG.to_vec(), "image/png", Some(&session)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = app
+        .upload(PNG.to_vec(), "image/png", Some(&session))
+        .await
+        .ok();
     let id = reply.body["storageId"].as_str().unwrap().to_owned();
 
     let file = app.get(&format!("/api/files/{id}"), None).await;
@@ -49,10 +51,7 @@ async fn uploaded_images_can_be_downloaded(db: PgPool) {
             .contains("immutable")
     );
 
-    let uploader: Option<Uuid> = sqlx::query_scalar("SELECT uploaded_by FROM files")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let uploader: Option<Uuid> = scalar!(&db, "SELECT uploaded_by FROM files");
     assert_eq!(uploader, Some(app.user("erika@example.org").await.0));
     assert_eq!(
         storage::url(&app.state.config, id.parse().unwrap()),
@@ -105,19 +104,18 @@ async fn unsaved_uploads_of_a_user_are_limited_in_bytes(db: PgPool) {
     set_size(saved, 10 * storage::MAX_UNREFERENCED_BYTES)
         .await
         .unwrap();
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO site_settings (logo_id, updated_at, updated_by) VALUES ($1, now(), $2)",
-    )
-    .bind(saved)
-    .bind(user_id)
-    .execute(&db)
-    .await
-    .unwrap();
+        saved,
+        user_id
+    );
     set_size(unsaved, storage::MAX_UNREFERENCED_BYTES - PNG.len() as i64)
         .await
         .unwrap();
-    let fits = app.upload(PNG.to_vec(), "image/png", Some(&session)).await;
-    assert_eq!(fits.status, StatusCode::OK, "{}", fits.body);
+    app.upload(PNG.to_vec(), "image/png", Some(&session))
+        .await
+        .ok();
 
     let refused = app.upload(PNG.to_vec(), "image/png", Some(&session)).await;
     assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
@@ -128,21 +126,20 @@ async fn unsaved_uploads_of_a_user_are_limited_in_bytes(db: PgPool) {
             .unwrap()
             .starts_with("Du hast zu viele Bilder hochgeladen")
     );
-    let files: i64 = sqlx::query_scalar("SELECT count(*) FROM files")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let files: i64 = scalar!(&db, "SELECT count(*) FROM files");
     assert_eq!(files, 3);
 
     // Other users go on, and so does this one once the files are gone
-    let others = app.upload(PNG.to_vec(), "image/png", Some(&other)).await;
-    assert_eq!(others.status, StatusCode::OK, "{}", others.body);
+    app.upload(PNG.to_vec(), "image/png", Some(&other))
+        .await
+        .ok();
     let mut conn = db.acquire().await.unwrap();
     storage::delete(&app.state, &mut conn, unsaved)
         .await
         .unwrap();
-    let again = app.upload(PNG.to_vec(), "image/png", Some(&session)).await;
-    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    app.upload(PNG.to_vec(), "image/png", Some(&session))
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -150,12 +147,12 @@ async fn parallel_uploads_do_not_get_past_the_quota(db: PgPool) {
     let (app, session) = signed_in(&db).await;
     let first = upload(&app, &session, 0).await;
     // Room for exactly two more
-    sqlx::query("UPDATE files SET size_bytes = $2 WHERE id = $1")
-        .bind(first)
-        .bind(storage::MAX_UNREFERENCED_BYTES - 2 * PNG.len() as i64)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE files SET size_bytes = $2 WHERE id = $1",
+        first,
+        storage::MAX_UNREFERENCED_BYTES - 2 * PNG.len() as i64
+    );
     let uploads = (0..8).map(|_| app.upload(PNG.to_vec(), "image/png", Some(&session)));
     let replies = futures::future::join_all(uploads).await;
     let stored = replies
@@ -177,21 +174,20 @@ async fn uploads_of_a_user_are_limited_per_hour(db: PgPool) {
         StatusCode::OK
     );
     // 300 per hour: the first one is counted, the rest is used up
-    let left: f64 = sqlx::query_scalar(
+    let left: f64 = scalar!(
+        &db,
         "UPDATE auth_rate_limits SET attempts_left = 0 WHERE identifier = $1
          RETURNING (SELECT attempts_left FROM auth_rate_limits WHERE identifier = $1)",
-    )
-    .bind(format!("upload:{user_id}"))
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        format!("upload:{user_id}")
+    );
     assert_eq!(left, 299.0);
 
     let refused = app.upload(PNG.to_vec(), "image/png", Some(&session)).await;
     assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(refused.body["code"], "upload.tooMany");
-    let others = app.upload(PNG.to_vec(), "image/png", Some(&other)).await;
-    assert_eq!(others.status, StatusCode::OK, "{}", others.body);
+    app.upload(PNG.to_vec(), "image/png", Some(&other))
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -208,12 +204,12 @@ async fn unknown_files_are_not_found(db: PgPool) {
 async fn upload(app: &TestApp, session: &str, days_old: i32) -> Uuid {
     let reply = app.upload(PNG.to_vec(), "image/png", Some(session)).await;
     let id: Uuid = reply.body["storageId"].as_str().unwrap().parse().unwrap();
-    sqlx::query("UPDATE files SET created_at = now() - make_interval(days => $2) WHERE id = $1")
-        .bind(id)
-        .bind(days_old)
-        .execute(&app.state.db)
-        .await
-        .unwrap();
+    exec!(
+        &app.state.db,
+        "UPDATE files SET created_at = now() - make_interval(days => $2) WHERE id = $1",
+        id,
+        days_old
+    );
     id
 }
 
@@ -226,35 +222,30 @@ async fn cleanup_deletes_old_files_nothing_references(db: PgPool) {
     let product_image = upload(&app, &session, 3).await;
     let logo = upload(&app, &session, 3).await;
 
-    let category: Uuid =
-        sqlx::query_scalar("INSERT INTO categories (label) VALUES ('Ski') RETURNING id")
-            .fetch_one(&db)
-            .await
-            .unwrap();
-    let product: Uuid = sqlx::query_scalar(
+    let category: Uuid = scalar!(
+        &db,
+        "INSERT INTO categories (label) VALUES ('Ski') RETURNING id"
+    );
+    let product: Uuid = scalar!(
+        &db,
         "INSERT INTO products (title, vendor_id, description, condition, category_id, price,
                                ready_for_sale, sold)
          VALUES ('Ski', $1, '', 'good', $2, 50, true, false) RETURNING id",
-    )
-    .bind(user_id)
-    .bind(category)
-    .fetch_one(&db)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO product_images (product_id, position, file_id) VALUES ($1, 0, $2)")
-        .bind(product)
-        .bind(product_image)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query(
+        user_id,
+        category
+    );
+    exec!(
+        &db,
+        "INSERT INTO product_images (product_id, position, file_id) VALUES ($1, 0, $2)",
+        product,
+        product_image
+    );
+    exec!(
+        &db,
         "INSERT INTO site_settings (logo_id, updated_at, updated_by) VALUES ($1, now(), $2)",
-    )
-    .bind(logo)
-    .bind(user_id)
-    .execute(&db)
-    .await
-    .unwrap();
+        logo,
+        user_id
+    );
 
     storage::cleanup_orphaned_uploads(app.state.clone(), json!({ "batchSize": 500 }))
         .await
@@ -278,14 +269,12 @@ async fn a_referenced_file_cannot_be_deleted(db: PgPool) {
     let (app, session) = signed_in(&db).await;
     let (user_id, ..) = app.user("erika@example.org").await;
     let logo = upload(&app, &session, 0).await;
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO site_settings (logo_id, updated_at, updated_by) VALUES ($1, now(), $2)",
-    )
-    .bind(logo)
-    .bind(user_id)
-    .execute(&db)
-    .await
-    .unwrap();
+        logo,
+        user_id
+    );
     let mut conn = db.acquire().await.unwrap();
     assert!(storage::delete(&app.state, &mut conn, logo).await.is_err());
     let file = app.get(&format!("/api/files/{logo}"), None).await;

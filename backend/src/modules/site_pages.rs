@@ -67,12 +67,12 @@ struct Page {
 /// Public: the current text of a legal page, or null if admins have not saved one yet.
 async fn get(ctx: &mut Ctx, args: SlugArgs) -> AppResult<Option<Page>> {
     ctx.read(TOPIC);
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT title, markdown, version, updated_at FROM site_pages WHERE slug = $1::site_page_slug",
-    )
-    .bind(args.slug.as_str())
-    .fetch_optional(ctx.conn())
-    .await?)
+        args.slug.as_str()
+    ))
 }
 
 #[derive(Deserialize)]
@@ -108,14 +108,14 @@ async fn list_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminPage>> {
     ctx.read(TOPIC);
     let mut pages = Vec::new();
     for slug in Slug::ALL {
-        let row: Option<PageWithEditor> = sqlx::query_as(
+        let row: Option<PageWithEditor> = sql_as!(
+            fetch_optional,
+            ctx.conn(),
             "SELECT p.title, p.markdown, p.version, p.updated_at, u.name
              FROM site_pages p LEFT JOIN users u ON u.id = p.updated_by
              WHERE p.slug = $1::site_page_slug",
-        )
-        .bind(slug.as_str())
-        .fetch_optional(ctx.conn())
-        .await?;
+            slug.as_str()
+        );
         pages.push(match row {
             Some(page) => AdminPage {
                 slug,
@@ -169,12 +169,12 @@ async fn save(ctx: &mut Ctx, args: SaveArgs) -> AppResult<i32> {
         return Err(AppError::bad_request("pages.tooLong"));
     }
 
-    let existing: Option<(String, String, i32)> = sqlx::query_as(
+    let existing: Option<(String, String, i32)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT title, markdown, version FROM site_pages WHERE slug = $1::site_page_slug",
-    )
-    .bind(args.slug.as_str())
-    .fetch_optional(ctx.conn())
-    .await?;
+        args.slug.as_str()
+    );
     if let Some((old_title, old_markdown, version)) = &existing
         && old_title == title
         && old_markdown == markdown
@@ -182,30 +182,28 @@ async fn save(ctx: &mut Ctx, args: SaveArgs) -> AppResult<i32> {
         return Ok(*version);
     }
     let version = existing.map_or(0, |(_, _, version)| version) + 1;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO site_pages (slug, title, markdown, version, updated_at, updated_by)
          VALUES ($1::site_page_slug, $2, $3, $4, now(), $5)
          ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, markdown = EXCLUDED.markdown,
            version = EXCLUDED.version, updated_at = now(), updated_by = EXCLUDED.updated_by",
-    )
-    .bind(args.slug.as_str())
-    .bind(title)
-    .bind(markdown)
-    .bind(version)
-    .bind(admin)
-    .execute(ctx.conn())
-    .await?;
-    sqlx::query(
+        args.slug.as_str(),
+        title,
+        markdown,
+        version,
+        admin
+    );
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO site_page_versions (slug, version, title, markdown, created_at, created_by)
          VALUES ($1::site_page_slug, $2, $3, $4, now(), $5)",
-    )
-    .bind(args.slug.as_str())
-    .bind(version)
-    .bind(title)
-    .bind(markdown)
-    .bind(admin)
-    .execute(ctx.conn())
-    .await?;
+        args.slug.as_str(),
+        version,
+        title,
+        markdown,
+        admin
+    );
     ctx.touch(TOPIC);
     Ok(version)
 }

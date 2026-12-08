@@ -135,7 +135,8 @@ Needs the Postgres server and libfaketime: `sudo apt install postgresql faketime
 | New demo data (after changing the seed), new screenshots | `npm run test:visual:reseed` |
 
 Fonts render slightly differently on other systems, so the screenshots in the repository
-come from CI (`ubuntu-24.04`): the job `visual-test` compares every pull request; the label
+come from CI (`ubuntu-24.04`): the job `visual-test` compares every pull request that changes
+something a screenshot can show, the four projects side by side; the label
 **`visual:update`** on a pull request takes new screenshots there and commits them to its
 branch. Look at them in the diff of the pull request before merging. A new page or state gets
 its test in `src/tests/visual/*.visual.ts`; `snap(page, name)` compares the whole page,

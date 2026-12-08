@@ -48,22 +48,20 @@ fn product_args(seller: &Seller, category: Uuid, images: Vec<Value>) -> Value {
 async fn add(app: &TestApp, seller: &Seller, args: Value) -> Uuid {
     let reply = app
         .mutation("products.addProduct", args, Some(&seller.session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"].as_str().unwrap().parse().unwrap()
 }
 
 /// The seller takes part in the event, as after joining (tested in event_seller.rs).
 async fn takes_part(app: &TestApp, event: Uuid, seller: &Seller) {
-    sqlx::query(
+    exec!(
+        &app.state.db,
         "INSERT INTO event_roles (event_id, user_id, role) VALUES ($1, $2, 'seller')
          ON CONFLICT DO NOTHING",
-    )
-    .bind(event)
-    .bind(seller.id)
-    .execute(&app.state.db)
-    .await
-    .unwrap();
+        event,
+        seller.id
+    );
 }
 
 async fn announce(app: &TestApp, seller: &Seller, event: Uuid, product: Uuid) -> common::Reply {
@@ -88,13 +86,13 @@ async fn status_of(db: &PgPool, event: Uuid, product: Uuid) -> Option<String> {
 }
 
 async fn set_status(db: &PgPool, event: Uuid, product: Uuid, status: &str) {
-    sqlx::query("UPDATE event_products SET status = $3::event_product_status WHERE event_id = $1 AND product_id = $2")
-        .bind(event)
-        .bind(product)
-        .bind(status)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(
+        db,
+        "UPDATE event_products SET status = $3::event_product_status WHERE event_id = $1 AND product_id = $2",
+        event,
+        product,
+        status
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -544,11 +542,11 @@ async fn the_item_limit_of_the_whole_market(db: PgPool) {
     );
 
     // A rejected item frees its place
-    sqlx::query("UPDATE event_products SET status = 'rejected' WHERE product_id = $1")
-        .bind(erikas[0])
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'rejected' WHERE product_id = $1",
+        erikas[0]
+    );
     assert_eq!(places().await, json!(1));
     assert_eq!(
         announce(&app, &max, event, late).await.status,
@@ -556,11 +554,11 @@ async fn the_item_limit_of_the_whole_market(db: PgPool) {
     );
 
     // Lowering the limit keeps the items that are in
-    sqlx::query("UPDATE events SET features = '{\"photosOptional\": true, \"maxItemsTotal\": 1}' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET features = '{\"photosOptional\": true, \"maxItemsTotal\": 1}' WHERE id = $1",
+        event
+    );
     assert_eq!(
         status_of(&db, event, late).await.as_deref(),
         Some("announced")
@@ -653,11 +651,7 @@ async fn handed_in_items_are_locked_until_returned_or_the_bazaar_ends(db: PgPool
         Some(&erika.session),
     )
     .await;
-    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM products WHERE id = $1")
-        .bind(item)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let left: i64 = scalar!(&db, "SELECT count(*) FROM products WHERE id = $1", item);
     assert_eq!(left, 0);
     let mine = app
         .query("products.getMyProducts", json!({}), Some(&erika.session))
@@ -698,8 +692,7 @@ async fn set_product_events_replaces_announcements_only(db: PgPool) {
     set(vec![a, b]).await;
     set_status(&db, b, item, "available").await;
     // Deselecting B keeps its intake, A goes, C is new
-    let reply = set(vec![c]).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    set(vec![c]).await.ok();
     assert_eq!(status_of(&db, a, item).await, None);
     assert_eq!(status_of(&db, b, item).await.as_deref(), Some("available"));
     assert_eq!(status_of(&db, c, item).await.as_deref(), Some("announced"));
@@ -905,11 +898,11 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
         json!({ "updatedCount": 2 })
     );
 
-    let relation: Uuid = sqlx::query_scalar("SELECT id FROM event_products WHERE product_id = $1")
-        .bind(a)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let relation: Uuid = scalar!(
+        &db,
+        "SELECT id FROM event_products WHERE product_id = $1",
+        a
+    );
     assert_eq!(
         app.mutation(
             "eventProducts.undoReturn",
@@ -920,12 +913,10 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
         .body["code"],
         "feature.disabled"
     );
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO feature_flags (key, value) VALUES ('allow_undo_inventory_actions', true)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(
         app.mutation(
             "eventProducts.undoReturn",
@@ -949,13 +940,11 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
     );
 
     // A location only with the intake, and only one of the event
-    let location: Uuid = sqlx::query_scalar(
+    let location: Uuid = scalar!(
+        &db,
         "INSERT INTO event_location_categories (event_id, label) VALUES ($1, 'Halle') RETURNING id",
-    )
-    .bind(event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        event
+    );
     let with_location = |status: &str, location: Uuid| json!({ "eventProductId": relation, "status": status, "locationCategoryId": location });
     assert_eq!(
         app.mutation(
@@ -1001,12 +990,11 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
         Some(&team),
     )
     .await;
-    let note: Option<String> =
-        sqlx::query_scalar("SELECT internal_note FROM event_products WHERE id = $1")
-            .bind(relation)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let note: Option<String> = scalar!(
+        &db,
+        "SELECT internal_note FROM event_products WHERE id = $1",
+        relation
+    );
     assert_eq!(note.as_deref(), Some("Haken 12"));
     assert_eq!(
         app.mutation(
@@ -1020,12 +1008,12 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
     );
 
     // Paid out: no more changes to the seller's items
-    sqlx::query("INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received) VALUES ($1, $2, 0, 0, 0, true)")
-        .bind(event)
-        .bind(erika.id)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received) VALUES ($1, $2, 0, 0, 0, true)",
+        event,
+        erika.id
+    );
     let reply = app
         .mutation(
             "eventProducts.updateProductStatus",
@@ -1151,16 +1139,23 @@ async fn my_products_with_offers_questions_and_sales(db: PgPool) {
     let relation: Uuid =
         serde_json::from_value(announce(&app, &erika, event, open).await.body["value"].clone())
             .unwrap();
-    sqlx::query("INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 30, 'pending')")
-        .bind(event).bind(open).bind(relation).bind(buyer).execute(&db).await.unwrap();
-    sqlx::query("INSERT INTO product_questions (event_id, product_id, asker_id, question) VALUES ($1, $2, $3, 'Größe?')")
-        .bind(event).bind(open).bind(buyer).execute(&db).await.unwrap();
+    exec!(
+        &db,
+        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 30, 'pending')",
+        event,
+        open,
+        relation,
+        buyer
+    );
+    exec!(
+        &db,
+        "INSERT INTO product_questions (event_id, product_id, asker_id, question) VALUES ($1, $2, $3, 'Größe?')",
+        event,
+        open,
+        buyer
+    );
     let sold = add(&app, &erika, product_args(&erika, category, vec![])).await;
-    sqlx::query("UPDATE products SET sold = true WHERE id = $1")
-        .bind(sold)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "UPDATE products SET sold = true WHERE id = $1", sold);
     fixtures::purchase(&db, event, sold, erika.id, (40.0, 4.0, 36.0)).await;
 
     let mine = app
@@ -1220,13 +1215,11 @@ async fn organizers_see_the_seller_and_hidden_items_are_hidden(db: PgPool) {
     .await;
     let item = add(&app, &erika, product_args(&erika, category, vec![])).await;
     announce(&app, &erika, event, item).await;
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE users SET first_name = 'Erika', last_name = 'Muster', phone = '0731' WHERE id = $1",
-    )
-    .bind(erika.id)
-    .execute(&db)
-    .await
-    .unwrap();
+        erika.id
+    );
 
     let public = app
         .query("products.getProduct", json!({ "productId": item }), None)
@@ -1257,14 +1250,12 @@ async fn organizers_see_the_seller_and_hidden_items_are_hidden(db: PgPool) {
     );
     assert_eq!(team["organizerEventId"], json!(event));
 
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE products SET hidden_at = now(), hidden_by = $2, hidden_reason = 'x' WHERE id = $1",
-    )
-    .bind(item)
-    .bind(organizer)
-    .execute(&db)
-    .await
-    .unwrap();
+        item,
+        organizer
+    );
     assert_eq!(
         app.query("products.getProduct", json!({ "productId": item }), None)
             .await
@@ -1289,14 +1280,8 @@ async fn a_bazaar_keeping_a_record_fixes_seller_and_item_data(db: PgPool) {
     let organizer = fixtures::user(&db, "Orga").await;
     let as_organizer = fixtures::session(&db, organizer).await;
     let anna = seller(&db, "Anna Rad").await;
-    sqlx::query(
-        "UPDATE users SET first_name = 'Anna', last_name = 'Rad', phone = '0731 123', street = 'Münsterplatz 1',
-           zip_code = '89073', city = 'Ulm', country = 'Deutschland' WHERE id = $1",
-    )
-    .bind(anna.id)
-    .execute(&db)
-    .await
-    .unwrap();
+    exec!(&db, "UPDATE users SET first_name = 'Anna', last_name = 'Rad', phone = '0731 123', street = 'Münsterplatz 1',
+           zip_code = '89073', city = 'Ulm', country = 'Deutschland' WHERE id = $1", anna.id);
     let bikes = fixtures::category(&db, "Fahrräder").await;
     let now = chrono::Utc::now().timestamp_millis() as f64;
     let event: Uuid = app
@@ -1376,20 +1361,18 @@ async fn a_bazaar_keeping_a_record_fixes_seller_and_item_data(db: PgPool) {
     );
 
     // Accepted on site: seller and item are recorded and fixed
-    let accept = app
-        .mutation(
-            "eventProducts.updateProductStatus",
-            json!({ "eventProductId": relation, "status": "available" }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(accept.status, StatusCode::OK, "{}", accept.body);
-    let snapshot: Value =
-        sqlx::query_scalar("SELECT seller_snapshot FROM event_sellers WHERE event_id = $1")
-            .bind(event)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    app.mutation(
+        "eventProducts.updateProductStatus",
+        json!({ "eventProductId": relation, "status": "available" }),
+        Some(&as_organizer),
+    )
+    .await
+    .ok();
+    let snapshot: Value = scalar!(
+        &db,
+        "SELECT seller_snapshot FROM event_sellers WHERE event_id = $1",
+        event
+    );
     assert_eq!(
         (
             snapshot["lastName"].clone(),
@@ -1407,23 +1390,21 @@ async fn a_bazaar_keeping_a_record_fixes_seller_and_item_data(db: PgPool) {
 
     // Handed in, the item is locked anyway. Returned during the bazaar, title, price and
     // required fields stay fixed; the description does not
-    let returned = app
-        .mutation(
-            "eventProducts.updateProductStatus",
-            json!({ "eventProductId": relation, "status": "returned" }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(returned.status, StatusCode::OK, "{}", returned.body);
+    app.mutation(
+        "eventProducts.updateProductStatus",
+        json!({ "eventProductId": relation, "status": "returned" }),
+        Some(&as_organizer),
+    )
+    .await
+    .ok();
     update["description"] = json!("Neu: mit Licht");
-    let described = app
-        .mutation(
-            "products.updateProduct",
-            update.clone(),
-            Some(&anna.session),
-        )
-        .await;
-    assert_eq!(described.status, StatusCode::OK, "{}", described.body);
+    app.mutation(
+        "products.updateProduct",
+        update.clone(),
+        Some(&anna.session),
+    )
+    .await
+    .ok();
     update["price"] = json!(140);
     assert_eq!(
         app.mutation(
@@ -1449,32 +1430,30 @@ async fn a_bazaar_keeping_a_record_fixes_seller_and_item_data(db: PgPool) {
 
     // Taken in again and sold: later profile changes do not reach the record, the sale is
     // linked to it
-    let again = app
-        .mutation(
-            "eventProducts.updateProductStatus",
-            json!({ "eventProductId": relation, "status": "available" }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
-    sqlx::query("UPDATE users SET street = 'Später 9' WHERE id = $1")
-        .bind(anna.id)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE events SET start_date = now() - interval '1 hour' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
-    let sale = app
-        .mutation(
-            "purchases.sellProduct",
-            json!({ "eventProductId": relation }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(sale.status, StatusCode::OK, "{}", sale.body);
+    app.mutation(
+        "eventProducts.updateProductStatus",
+        json!({ "eventProductId": relation, "status": "available" }),
+        Some(&as_organizer),
+    )
+    .await
+    .ok();
+    exec!(
+        &db,
+        "UPDATE users SET street = 'Später 9' WHERE id = $1",
+        anna.id
+    );
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '1 hour' WHERE id = $1",
+        event
+    );
+    app.mutation(
+        "purchases.sellProduct",
+        json!({ "eventProductId": relation }),
+        Some(&as_organizer),
+    )
+    .await
+    .ok();
     assert_eq!(
         app.query(
             "sellerRecords.getProofOfOffers",
@@ -1562,25 +1541,23 @@ async fn the_proof_lists_accepted_items_also_after_the_seller_deleted_them(db: P
     assert_eq!(status("available").await.status, StatusCode::OK);
 
     // Not handed in: the seller may still withdraw it after the start
-    let withdraw = app
-        .mutation(
-            "eventProducts.removeProductFromEvent",
-            json!({ "eventId": event, "productId": missing }),
-            Some(&erika.session),
-        )
-        .await;
-    assert_eq!(withdraw.status, StatusCode::OK, "{}", withdraw.body);
+    app.mutation(
+        "eventProducts.removeProductFromEvent",
+        json!({ "eventId": event, "productId": missing }),
+        Some(&erika.session),
+    )
+    .await
+    .ok();
 
     // Returned and deleted: the record stays
     assert_eq!(status("returned").await.status, StatusCode::OK);
-    let delete = app
-        .mutation(
-            "products.deleteProduct",
-            json!({ "id": accepted }),
-            Some(&erika.session),
-        )
-        .await;
-    assert_eq!(delete.status, StatusCode::OK, "{}", delete.body);
+    app.mutation(
+        "products.deleteProduct",
+        json!({ "id": accepted }),
+        Some(&erika.session),
+    )
+    .await
+    .ok();
     assert_eq!(status_of(&db, event, accepted).await, None);
     let proof = app
         .query(
@@ -1640,25 +1617,23 @@ async fn upload_url_and_image_urls(db: PgPool) {
 
 /// A category below another one, as an admin arranges them.
 async fn sub_category(db: &PgPool, label: &str, parent: Uuid) -> Uuid {
-    sqlx::query_scalar("INSERT INTO categories (label, parent_id) VALUES ($1, $2) RETURNING id")
-        .bind(label)
-        .bind(parent)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(
+        db,
+        "INSERT INTO categories (label, parent_id) VALUES ($1, $2) RETURNING id",
+        label,
+        parent
+    )
 }
 
 async fn allow(db: &PgPool, event: Uuid, categories: &[Uuid]) {
     for (position, category) in categories.iter().enumerate() {
-        sqlx::query(
+        exec!(
+            db,
             "INSERT INTO event_categories (event_id, position, category_id) VALUES ($1, $2, $3)",
-        )
-        .bind(event)
-        .bind(position as i32)
-        .bind(category)
-        .execute(db)
-        .await
-        .unwrap();
+            event,
+            position as i32,
+            category
+        );
     }
 }
 
@@ -1738,8 +1713,8 @@ async fn items_go_into_sub_categories_a_bazaar_allows(db: PgPool) {
 async fn label_printed(app: &TestApp, seller: &Seller) -> bool {
     let reply = app
         .query("products.getMyProducts", json!({}), Some(&seller.session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"][0]["labelPrintedAt"].is_number()
 }
 
@@ -1764,52 +1739,43 @@ async fn labels_are_missing_until_printed_and_again_after_a_change(db: PgPool) {
     assert_eq!(foreign.body["code"], "auth.forbidden");
     assert!(!label_printed(&app, &erika).await);
 
-    let printed = app
-        .mutation(
-            "labels.markPrinted",
-            json!({ "productIds": [id] }),
-            Some(&erika.session),
-        )
-        .await;
-    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    app.mutation(
+        "labels.markPrinted",
+        json!({ "productIds": [id] }),
+        Some(&erika.session),
+    )
+    .await
+    .ok();
     assert!(label_printed(&app, &erika).await);
 
     // Something that is not on the label keeps it
-    sqlx::query("UPDATE products SET description = 'Neu' WHERE id = $1")
-        .bind(id)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET description = 'Neu' WHERE id = $1",
+        id
+    );
     assert!(label_printed(&app, &erika).await);
     // Category fields other than the size are not printed either
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE products SET attributes = coalesce(attributes, '{}') || '{\"brand\": \"Puky\"}'
          WHERE id = $1",
-    )
-    .bind(id)
-    .execute(&db)
-    .await
-    .unwrap();
+        id
+    );
     assert!(label_printed(&app, &erika).await);
     // The size is
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE products SET attributes = attributes || '{\"size\": \"128\"}' WHERE id = $1",
-    )
-    .bind(id)
-    .execute(&db)
-    .await
-    .unwrap();
+        id
+    );
     assert!(!label_printed(&app, &erika).await);
-    sqlx::query("UPDATE products SET label_printed_at = now() WHERE id = $1")
-        .bind(id)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET label_printed_at = now() WHERE id = $1",
+        id
+    );
     // A new price makes the printed label out of date
-    sqlx::query("UPDATE products SET price = 41 WHERE id = $1")
-        .bind(id)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "UPDATE products SET price = 41 WHERE id = $1", id);
     assert!(!label_printed(&app, &erika).await);
 }

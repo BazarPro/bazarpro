@@ -206,13 +206,13 @@ async fn online_price(ctx: &mut Ctx, item: &Sellable, request: &SaleRequest) -> 
 }
 
 async fn accepted_offer(ctx: &mut Ctx, offer: Uuid, relation: Uuid) -> AppResult<Option<Decimal>> {
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT amount FROM product_offers WHERE id = $1 AND event_product_id = $2 AND status = 'accepted'",
-    )
-    .bind(offer)
-    .bind(relation)
-    .fetch_optional(ctx.conn())
-    .await?)
+        offer,
+        relation
+    ))
 }
 
 /// Books a checked item at its price: purchase record, closing its offers and other
@@ -250,38 +250,39 @@ async fn book(
         total - commission
     };
 
-    sqlx::query("UPDATE event_products SET status = 'sold' WHERE id = $1")
-        .bind(relation.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET status = 'sold' WHERE id = $1",
+        relation.id
+    );
     // The redeemed offer cannot be used again; every other open offer is void now
     if let Some(offer) = price.offer {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE product_offers SET status = 'redeemed', responded_at = now() WHERE id = $1",
-        )
-        .bind(offer)
-        .execute(ctx.conn())
-        .await?;
+            offer
+        );
     }
     close_offers_for_event_product(ctx, relation.id, &product.title, "sale").await?;
-    sqlx::query("UPDATE products SET sold = true WHERE id = $1")
-        .bind(product.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET sold = true WHERE id = $1",
+        product.id
+    );
     // Sold: the item leaves all other events
     for other in relations_of_product(ctx.conn(), product.id).await? {
         if other.event_id != event.id {
             close_offers_for_event_product(ctx, other.id, &product.title, "removed").await?;
-            sqlx::query("DELETE FROM event_products WHERE id = $1")
-                .bind(other.id)
-                .execute(ctx.conn())
-                .await?;
+            sql_exec!(
+                ctx.conn(),
+                "DELETE FROM event_products WHERE id = $1",
+                other.id
+            );
             ctx.touch(Topic::Event(other.event_id));
         }
     }
     // An offline sale counts from when the buyer paid, not from when it was booked
-    let purchase: Uuid = sqlx::query_scalar(
-        "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount, payout_amount,
+    let purchase: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount, payout_amount,
            payout_status, payout_date, discount_percent, list_price, price_source, offer_id,
            product_title, category_id, category_label, product_attributes, seller_number,
            offer_record_id, desk_sale_id, created_at, direct_sale)
@@ -290,26 +291,7 @@ async fn book(
            (SELECT number FROM event_sellers WHERE event_id = $2 AND user_id = $3),
            (SELECT id FROM offer_records WHERE event_id = $2 AND product_id = $1),
            $14, COALESCE($15, now()), $16)
-         RETURNING id",
-    )
-    .bind(product.id)
-    .bind(event.id)
-    .bind(product.vendor_id)
-    .bind(total)
-    .bind(commission)
-    .bind(payout)
-    .bind(price.discount)
-    .bind(product.price)
-    .bind(price.source)
-    .bind(price.offer)
-    .bind(&product.title)
-    .bind(product.product_category)
-    .bind(&product.attributes)
-    .bind(desk_sale.map(|sale| sale.id))
-    .bind(desk_sale.map(|sale| sale.sold_at))
-    .bind(direct)
-    .fetch_one(ctx.conn())
-    .await?;
+         RETURNING id", product.id, event.id, product.vendor_id, total, commission, payout, price.discount, product.price, price.source, price.offer, &product.title, product.product_category, &product.attributes, desk_sale.map(|sale| sale.id), desk_sale.map(|sale| sale.sold_at), direct);
     snapshot_seller(ctx.conn(), &event, product.vendor_id, false).await?;
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::Product(product.id));
@@ -374,31 +356,29 @@ async fn claim_desk_sale(
     event: Uuid,
     user: Uuid,
 ) -> AppResult<Claim> {
-    let existing: Option<Uuid> =
-        sqlx::query_scalar("SELECT event_id FROM desk_sales WHERE id = $1")
-            .bind(sale.id)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let existing: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT event_id FROM desk_sales WHERE id = $1",
+        sale.id
+    );
     match existing {
         Some(other) if other != event => Err(AppError::bad_request("checkout.mixedEvents")),
-        Some(_) => Ok(Claim::Booked(
-            sqlx::query_scalar(
-                "SELECT id FROM purchases WHERE desk_sale_id = $1 ORDER BY created_at, id",
-            )
-            .bind(sale.id)
-            .fetch_all(ctx.conn())
-            .await?,
-        )),
+        Some(_) => Ok(Claim::Booked(sql_scalar!(
+            fetch_all,
+            ctx.conn(),
+            "SELECT id FROM purchases WHERE desk_sale_id = $1 ORDER BY created_at, id",
+            sale.id
+        ))),
         None => {
-            sqlx::query(
+            sql_exec!(
+                ctx.conn(),
                 "INSERT INTO desk_sales (id, event_id, user_id, sold_at) VALUES ($1, $2, $3, $4)",
-            )
-            .bind(sale.id)
-            .bind(event)
-            .bind(user)
-            .bind(sale.sold_at)
-            .execute(ctx.conn())
-            .await?;
+                sale.id,
+                event,
+                user,
+                sale.sold_at
+            );
             Ok(Claim::New)
         }
     }
@@ -599,11 +579,13 @@ async fn send_receipt(
 }
 
 async fn cash_desk_locale(ctx: &mut Ctx, user: Uuid) -> AppResult<Locale> {
-    let locale: Option<Locale> = sqlx::query_scalar("SELECT locale FROM users WHERE id = $1")
-        .bind(user)
-        .fetch_optional(ctx.conn())
-        .await?
-        .flatten();
+    let locale: Option<Locale> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT locale FROM users WHERE id = $1",
+        user
+    )
+    .flatten();
     Ok(locale.unwrap_or_default())
 }
 
@@ -790,13 +772,13 @@ impl DeskFees {
         let direct = event.resolved_features().direct_sale;
         let book = FeeBook::load(&mut *conn, event).await?;
         let paid: Vec<(Uuid, Decimal)> = if direct {
-            sqlx::query_as(
+            sql_as!(
+                fetch_all,
+                conn,
                 "SELECT seller_id, sum(commission_amount) FROM purchases
                  WHERE event_id = $1 AND direct_sale GROUP BY seller_id",
+                event.id
             )
-            .bind(event.id)
-            .fetch_all(conn)
-            .await?
         } else {
             Vec::new()
         };
@@ -918,13 +900,15 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;
     let minimum_allowed = event.resolved_features().minimum_price;
-    let relations: Vec<EventProduct> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {} FROM event_products ep WHERE ep.event_id = $1",
-        docs::EVENT_PRODUCT_COLUMNS
-    )))
-    .bind(event_id)
-    .fetch_all(ctx.conn())
-    .await?;
+    let relations: Vec<EventProduct> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM event_products ep WHERE ep.event_id = $1",
+            docs::EVENT_PRODUCT_COLUMNS
+        )),
+        event_id
+    );
     let products: HashMap<Uuid, Product> = docs::products_where(
         ctx.conn(),
         "p.id IN (SELECT product_id FROM event_products WHERE event_id = $1)",
@@ -934,12 +918,12 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
     .into_iter()
     .map(|product| (product.id, product))
     .collect();
-    let paid_out: Vec<Uuid> = sqlx::query_scalar(
+    let paid_out: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT user_id FROM event_sellers WHERE event_id = $1 AND payout_received",
-    )
-    .bind(event_id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event_id
+    );
     let index = category_fields::FieldIndex::load(ctx.conn()).await?;
     let mut offers = accepted_offers_of_event(ctx, event_id).await?;
     let desk_fees = DeskFees::load(ctx.conn(), &event).await?;
@@ -1223,7 +1207,9 @@ struct SaleConflict {
 async fn get_sale_conflicts(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Vec<SaleConflict>> {
     require_team(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT c.id, c.product_id, c.title, c.amount, c.reason, d.sold_at, u.name AS cashier,
                 c.resolved_at
          FROM sale_conflicts c
@@ -1231,10 +1217,8 @@ async fn get_sale_conflicts(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Vec<S
          LEFT JOIN users u ON u.id = d.user_id
          WHERE c.event_id = $1
          ORDER BY c.resolved_at IS NOT NULL, d.sold_at",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0
+    ))
 }
 
 #[derive(Deserialize)]
@@ -1246,20 +1230,21 @@ struct ConflictArgs {
 /// The team settled a conflict by hand (money back to the buyer, or booked otherwise).
 async fn resolve_sale_conflict(ctx: &mut Ctx, args: ConflictArgs) -> AppResult<Success> {
     let user = ctx.require_user()?;
-    let event: Uuid = sqlx::query_scalar("SELECT event_id FROM sale_conflicts WHERE id = $1")
-        .bind(args.conflict_id.0)
-        .fetch_optional(ctx.conn())
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.content"))?;
+    let event: Uuid = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT event_id FROM sale_conflicts WHERE id = $1",
+        args.conflict_id.0
+    )
+    .ok_or_else(|| AppError::not_found("notFound.content"))?;
     require_permission(ctx, event, Permission::Sale).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE sale_conflicts SET resolved_at = now(), resolved_by = $2
          WHERE id = $1 AND resolved_at IS NULL",
-    )
-    .bind(args.conflict_id.0)
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        args.conflict_id.0,
+        user
+    );
     ctx.touch(Topic::Event(event));
     Ok(Success { success: true })
 }
@@ -1304,17 +1289,17 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     {
         sales::lock_seller_fees(ctx.conn(), event.id, product.vendor_id).await?;
     }
-    let deleted: Option<(Option<Uuid>, bool)> = sqlx::query_as(
+    let deleted: Option<(Option<Uuid>, bool)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "DELETE FROM purchases WHERE id = (
            SELECT id FROM purchases WHERE event_id = $1 AND seller_id = $2 AND product_id = $3
            ORDER BY created_at LIMIT 1)
          RETURNING offer_id, direct_sale",
-    )
-    .bind(relation.event_id)
-    .bind(product.vendor_id)
-    .bind(product.id)
-    .fetch_optional(ctx.conn())
-    .await?;
+        relation.event_id,
+        product.vendor_id,
+        product.id
+    );
     // The commission of an undone direct sale no longer counts towards the fee cap: the
     // seller's later direct sales owe theirs again, up to the cap
     if let Some((_, true)) = deleted {
@@ -1323,21 +1308,22 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     let offer = deleted.map(|(offer, _)| offer);
     // The buyer gets their deal back, so the offer can be redeemed at the next sale
     if let Some(Some(offer)) = offer {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE product_offers SET status = 'accepted' WHERE id = $1 AND status = 'redeemed'",
-        )
-        .bind(offer)
-        .execute(ctx.conn())
-        .await?;
+            offer
+        );
     }
-    sqlx::query("UPDATE event_products SET status = 'available' WHERE id = $1")
-        .bind(relation.id)
-        .execute(ctx.conn())
-        .await?;
-    sqlx::query("UPDATE products SET sold = false WHERE id = $1")
-        .bind(product.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET status = 'available' WHERE id = $1",
+        relation.id
+    );
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET sold = false WHERE id = $1",
+        product.id
+    );
     reopen_closed_offers(ctx, relation.id, &product.title, "sale").await?;
     ctx.touch(Topic::Event(relation.event_id));
     ctx.touch(Topic::Product(product.id));
@@ -1427,12 +1413,12 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
             events.push(purchase.event_id);
         }
     }
-    let seller_events: Vec<Uuid> = sqlx::query_scalar(
+    let seller_events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id FROM event_roles WHERE user_id = $1 AND role = 'seller'",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     for event in seller_events {
         if !events.contains(&event) {
             events.push(event);

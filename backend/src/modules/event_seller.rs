@@ -117,19 +117,19 @@ async fn remove_sellers_without_items(
     let (title, path) = (event.title.clone(), format!("/public-events/{}", event.id));
     let reopens = super::features::registration_unavailable(&event, chrono::Utc::now()).is_none();
     // Rejected items stay, as when sellers leave on their own (`events::leave_event`)
-    sqlx::query("DELETE FROM event_sellers WHERE event_id = $1 AND user_id = ANY($2)")
-        .bind(event.id)
-        .bind(&sellers)
-        .execute(ctx.conn())
-        .await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_sellers WHERE event_id = $1 AND user_id = ANY($2)",
+        event.id,
+        &sellers
+    );
+    sql_exec!(
+        ctx.conn(),
         "DELETE FROM event_roles WHERE event_id = $1 AND user_id = ANY($2) AND role = $3::event_role_kind",
-    )
-    .bind(event.id)
-    .bind(&sellers)
-    .bind(Role::Seller.as_str())
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        &sellers,
+        Role::Seller.as_str()
+    );
     for seller in &sellers {
         ctx.touch(Topic::User(*seller));
     }
@@ -329,20 +329,20 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
         return Err(AppError::bad_request("join.vendorLimit"));
     }
     let number = next_seller_number(ctx, event.id).await?;
-    let id: Uuid = sqlx::query_scalar(
+    let id: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
            payout_received, number, private_seller_confirmed_at, fee_group_id, admitted_by_region)
          VALUES ($1, $2, 0, 0, 0, false, $3, CASE WHEN $4 THEN now() END, $5, $6)
          RETURNING id",
-    )
-    .bind(event.id)
-    .bind(user)
-    .bind(number)
-    .bind(features.private_sellers_only)
-    .bind(&args.fee_group_id)
-    .bind(region.is_some())
-    .fetch_one(ctx.conn())
-    .await?;
+        event.id,
+        user,
+        number,
+        features.private_sellers_only,
+        &args.fee_group_id,
+        region.is_some()
+    );
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
     if let (Some(token), Some(helper)) = (args.invitation.as_deref(), invited_as_helper) {
         event_invitations::redeem(ctx, event.id, token, user, helper).await?;
@@ -362,7 +362,9 @@ pub async fn remove_seller_and_coorganizer_roles_for_user(
     ctx: &mut Ctx,
     user: Uuid,
 ) -> AppResult<()> {
-    let unsettled: bool = sqlx::query_scalar(
+    let unsettled: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (
            SELECT 1 FROM event_products ep
            JOIN products p ON p.id = ep.product_id
@@ -372,11 +374,9 @@ pub async fn remove_seller_and_coorganizer_roles_for_user(
              AND (e.end_date >= now()
                   OR (e.end_date >= now() - make_interval(days => $2)
                       AND s.payout_received IS NOT TRUE)))",
-    )
-    .bind(user)
-    .bind(sales::SETTLEMENT_DAYS as i32)
-    .fetch_one(ctx.conn())
-    .await?;
+        user,
+        sales::SETTLEMENT_DAYS as i32
+    );
     if unsettled {
         return Err(AppError::coded(
             axum::http::StatusCode::CONFLICT,
@@ -385,12 +385,12 @@ pub async fn remove_seller_and_coorganizer_roles_for_user(
         ));
     }
 
-    let events: Vec<Uuid> = sqlx::query_scalar(
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT DISTINCT event_id FROM event_roles WHERE user_id = $1 AND role IN ('seller', 'coorganizer')",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     let now = chrono::Utc::now();
     for event_id in events {
         if event_roles::has_role(ctx.conn(), event_id, user, Role::Coorganizer).await? {
@@ -404,35 +404,36 @@ pub async fn remove_seller_and_coorganizer_roles_for_user(
         if event.end_date < now {
             continue;
         }
-        let has_history: bool = sqlx::query_scalar(
+        let has_history: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                             WHERE ep.event_id = $1 AND p.vendor_id = $2
                               AND ep.status NOT IN ('announced', 'rejected'))",
-        )
-        .bind(event_id)
-        .bind(user)
-        .fetch_one(ctx.conn())
-        .await?;
+            event_id,
+            user
+        );
         if has_history {
             continue;
         }
-        let products: Vec<Uuid> = sqlx::query_scalar(
+        let products: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            ctx.conn(),
             "DELETE FROM event_products ep USING products p
              WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2
              RETURNING ep.product_id",
-        )
-        .bind(event_id)
-        .bind(user)
-        .fetch_all(ctx.conn())
-        .await?;
+            event_id,
+            user
+        );
         for product in products {
             ctx.touch(Topic::Product(product));
         }
-        sqlx::query("DELETE FROM event_sellers WHERE event_id = $1 AND user_id = $2")
-            .bind(event_id)
-            .bind(user)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM event_sellers WHERE event_id = $1 AND user_id = $2",
+            event_id,
+            user
+        );
         event_roles::remove_role(ctx, event_id, user, Role::Seller).await?;
     }
     ctx.touch(Topic::User(user));
@@ -501,14 +502,14 @@ struct Settled {
 /// with the payout right; with unsold items left also the return right.
 async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
     let (event, vendor) = (args.event_id.0, args.vendor_user_id.0);
-    let has_unsold: bool = sqlx::query_scalar(
+    let has_unsold: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available')",
-    )
-    .bind(event)
-    .bind(vendor)
-    .fetch_one(ctx.conn())
-    .await?;
+        event,
+        vendor
+    );
     if has_unsold {
         event_roles::require_permission_or(
             ctx,
@@ -519,15 +520,9 @@ async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
         .await?;
     }
     record_payout(ctx, event, vendor).await?;
-    let unsold: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
-        "UPDATE event_products ep SET status = 'returned' FROM products p
+    let unsold: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned' FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
-         RETURNING ep.id, p.id, p.title",
-    )
-    .bind(event)
-    .bind(vendor)
-    .fetch_all(ctx.conn())
-    .await?;
+         RETURNING ep.id, p.id, p.title", event, vendor);
     for (relation, product, title) in &unsold {
         ctx.touch(Topic::Product(*product));
         close_offers_for_event_product(ctx, *relation, title, "return").await?;
@@ -588,10 +583,8 @@ const WITHOUT_MONEY_CANDIDATES: &str = "SELECT p.vendor_id FROM event_products e
 /// else stays open: settled means the money changed hands, which only the team knows.
 /// Gives how many were settled.
 pub async fn settle_sellers_without_money(ctx: &mut Ctx, event: &docs::Event) -> AppResult<usize> {
-    let candidates: Vec<Uuid> = sqlx::query_scalar(WITHOUT_MONEY_CANDIDATES)
-        .bind(event.id)
-        .fetch_all(ctx.conn())
-        .await?;
+    let candidates: Vec<Uuid> =
+        sql_scalar!(fetch_all, ctx.conn(), WITHOUT_MONEY_CANDIDATES, event.id);
     let mut settled = 0;
     for vendor in candidates {
         if write_payout(ctx, event, vendor, true).await? {
@@ -613,14 +606,14 @@ async fn write_payout(
     if row.as_ref().is_some_and(|row| row.payout_received) {
         return Ok(false);
     }
-    let (commission, payout): (Decimal, Decimal) = sqlx::query_as(
+    let (commission, payout): (Decimal, Decimal) = sql_as!(
+        fetch_one,
+        ctx.conn(),
         "SELECT COALESCE(sum(commission_amount), 0), COALESCE(sum(payout_amount), 0)
          FROM purchases WHERE event_id = $1 AND seller_id = $2",
-    )
-    .bind(event.id)
-    .bind(vendor)
-    .fetch_one(ctx.conn())
-    .await?;
+        event.id,
+        vendor
+    );
     let fee = intake_fee_for_seller(ctx.conn(), event, vendor, row.as_ref()).await?;
     let fees = fee_groups::seller_fees(ctx.conn(), event, vendor).await?;
     // Fees above the cap go back to the seller with the payout
@@ -634,43 +627,28 @@ async fn write_payout(
     let credit = (!credit.is_zero()).then_some(credit);
     match row {
         Some(row) => {
-            sqlx::query(
+            sql_exec!(
+                ctx.conn(),
                 "UPDATE event_sellers SET commission_fee = $2, payout_amount = $3, intake_fee = $4,
                    intake_fee_items = $5, fee_cap_credit = $6, fee_group_label = $7,
                    commission_percent = $8, payout_received = true
                  WHERE id = $1",
-            )
-            .bind(row.id)
-            .bind(commission)
-            .bind(payout)
-            .bind(fee.total)
-            .bind(fee.items as i32)
-            .bind(credit)
-            .bind(&group)
-            .bind(fees.commission)
-            .execute(ctx.conn())
-            .await?;
+                row.id,
+                commission,
+                payout,
+                fee.total,
+                fee.items as i32,
+                credit,
+                &group,
+                fees.commission
+            );
         }
         None => {
             let number = next_seller_number(ctx, event.id).await?;
-            sqlx::query(
-                "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
+            sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
                    intake_fee, intake_fee_items, fee_cap_credit, fee_group_label, commission_percent,
                    payout_received, number)
-                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, true, $10)",
-            )
-            .bind(event.id)
-            .bind(vendor)
-            .bind(commission)
-            .bind(payout)
-            .bind(fee.total)
-            .bind(fee.items as i32)
-            .bind(credit)
-            .bind(&group)
-            .bind(fees.commission)
-            .bind(number)
-            .execute(ctx.conn())
-            .await?;
+                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, true, $10)", event.id, vendor, commission, payout, fee.total, fee.items as i32, credit, &group, fees.commission, number);
         }
     }
     // Who was paid out, as they are now
@@ -683,16 +661,15 @@ async fn write_payout(
 async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppResult<()> {
     let (event, vendor) = (args.event_id.0, args.vendor_user_id.0);
     require_staff_and_seller(ctx, event, vendor, "seller.undoPayoutStaffOnly").await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_sellers SET payout_received = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
            fee_group_label = NULL, commission_percent = NULL
          WHERE event_id = $1 AND user_id = $2 AND payout_received",
-    )
-    .bind(event)
-    .bind(vendor)
-    .execute(ctx.conn())
-    .await?;
+        event,
+        vendor
+    );
     ctx.touch(Topic::Event(event));
     ctx.touch(Topic::User(vendor));
     Ok(())

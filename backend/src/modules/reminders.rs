@@ -482,15 +482,18 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
     if sent_for(&event, "dayBefore") == Some(event.start_date) {
         return Ok(0);
     }
-    sqlx::query("UPDATE events SET reminder_day_before_sent_for = start_date WHERE id = $1")
-        .bind(event.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET reminder_day_before_sent_for = start_date WHERE id = $1",
+        event.id
+    );
     let items = items(ctx, event.id).await?;
-    let sellers: Vec<Uuid> = sqlx::query_scalar("SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller' ORDER BY created_at")
-        .bind(event.id)
-        .fetch_all(ctx.conn())
-        .await?;
+    let sellers: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller' ORDER BY created_at",
+        event.id
+    );
     let mut sent = 0;
     for seller in sellers {
         let count = items
@@ -527,10 +530,11 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
     if sent_for(&event, "pickup") == Some(event.end_date) {
         return Ok(0);
     }
-    sqlx::query("UPDATE events SET reminder_pickup_sent_for = end_date WHERE id = $1")
-        .bind(event.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET reminder_pickup_sent_for = end_date WHERE id = $1",
+        event.id
+    );
     let items = items(ctx, event.id).await?;
     let mut sent = 0;
     for vendor in load_vendors_with_calculations(ctx, event.id).await? {
@@ -577,27 +581,26 @@ async fn send_export_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
     let Some(deadline) = export_deadline(event.end_date, &retention, Utc::now()) else {
         return Ok(0);
     };
-    let marked = sqlx::query(
+    let marked = sql_exec!(
+        ctx.conn(),
         "UPDATE events SET export_reminder_sent_for = $2
          WHERE id = $1 AND export_reminder_sent_for IS DISTINCT FROM $2
            AND EXISTS (SELECT 1 FROM purchases WHERE event_id = $1)",
+        event.id,
+        deadline
     )
-    .bind(event.id)
-    .bind(deadline)
-    .execute(ctx.conn())
-    .await?
     .rows_affected();
     if marked == 0 {
         return Ok(0);
     }
     let mut organizers = vec![event.organizer_id];
-    let helpers: Vec<Uuid> = sqlx::query_scalar(
+    let helpers: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'coorganizer'
          ORDER BY created_at",
-    )
-    .bind(event.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event.id
+    );
     for helper in helpers {
         if !organizers.contains(&helper) {
             organizers.push(helper);

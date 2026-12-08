@@ -36,11 +36,13 @@ pub struct Profile {
 
 /// Rejects banned and deleted accounts with the codes the login pages know.
 pub async fn ensure_active(conn: &mut PgConnection, user_id: Uuid) -> AppResult<()> {
-    let status: Option<String> = sqlx::query_scalar("SELECT status::text FROM users WHERE id = $1")
-        .bind(user_id)
-        .fetch_optional(conn)
-        .await?
-        .flatten();
+    let status: Option<String> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT status::text FROM users WHERE id = $1",
+        user_id
+    )
+    .flatten();
     match status.as_deref() {
         Some("deleted") => Err(AppError::coded(
             StatusCode::FORBIDDEN,
@@ -88,10 +90,11 @@ pub async fn promote_configured_admin(
     if !email.trim().eq_ignore_ascii_case(admin_email.trim()) {
         return Ok(());
     }
-    sqlx::query("UPDATE users SET system_role = 'admin' WHERE id = $1 AND system_role IS DISTINCT FROM 'admin'")
-        .bind(user_id)
-        .execute(conn)
-        .await?;
+    sql_exec!(
+        conn,
+        "UPDATE users SET system_role = 'admin' WHERE id = $1 AND system_role IS DISTINCT FROM 'admin'",
+        user_id
+    );
     Ok(())
 }
 
@@ -112,12 +115,11 @@ async fn find_by_email(conn: &mut PgConnection, email: &str) -> sqlx::Result<Opt
 }
 
 async fn mark_email_verified(conn: &mut PgConnection, user_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        conn,
         "UPDATE users SET is_mail_confirmed = true, email_verified_at = now() WHERE id = $1",
-    )
-    .bind(user_id)
-    .execute(conn)
-    .await?;
+        user_id
+    );
     Ok(())
 }
 
@@ -171,19 +173,19 @@ pub async fn create_or_update_user(
             &[],
         ));
     }
-    let user_id: Uuid = sqlx::query_scalar(
+    let user_id: Uuid = sql_scalar!(
+        fetch_one,
+        &mut *conn,
         "INSERT INTO users (name, email, image, locale, status, system_role, is_mail_confirmed,
                             email_verified_at, needs_onboarding)
          VALUES ($1, $2, $3, $4, 'active', 'user', $5, CASE WHEN $5 THEN now() END, true)
          RETURNING id",
-    )
-    .bind(&profile.name)
-    .bind(&profile.email)
-    .bind(&profile.image)
-    .bind(profile.locale)
-    .bind(verified)
-    .fetch_one(&mut *conn)
-    .await?;
+        &profile.name,
+        &profile.email,
+        &profile.image,
+        profile.locale,
+        verified
+    );
     if verified && let Some(email) = &profile.email {
         promote_configured_admin(conn, config, user_id, email).await?;
     }

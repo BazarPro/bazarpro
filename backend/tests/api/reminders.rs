@@ -32,13 +32,11 @@ async fn setup(db: PgPool, start_hours: i32) -> Setup {
         },
     )
     .await;
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET logistics_note = 'Bitte Räder mit Schloss abgeben.' WHERE id = $1",
-    )
-    .bind(event)
-    .execute(&db)
-    .await
-    .unwrap();
+        event
+    );
     let anna = fixtures::user(&db, "Anna").await;
     let ben = fixtures::user(&db, "Ben").await;
     let dora = fixtures::user(&db, "Dora").await;
@@ -81,10 +79,10 @@ impl Setup {
         .fetch_all(&self.db)
         .await
         .unwrap();
-        sqlx::query("DELETE FROM jobs WHERE kind = 'mail.notification'")
-            .execute(&self.db)
-            .await
-            .unwrap();
+        exec!(
+            &self.db,
+            "DELETE FROM jobs WHERE kind = 'mail.notification'"
+        );
         mails
     }
 
@@ -136,11 +134,11 @@ async fn the_evening_before_only_sellers_with_items_once(db: PgPool) {
 
     // Not twice, but again when the bazaar is moved
     assert_eq!(s.run("reminders.sendDayBeforeInfo").await, 0);
-    sqlx::query("UPDATE events SET start_date = now() + interval '2 hours' WHERE id = $1")
-        .bind(s.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() + interval '2 hours' WHERE id = $1",
+        s.event
+    );
     assert_eq!(s.run("reminders.sendDayBeforeInfo").await, 2);
 }
 
@@ -176,20 +174,20 @@ async fn the_hourly_job_picks_due_bazaars_only(db: PgPool) {
     assert_eq!(soon.due().await["dayBefore"], json!([soon.event]));
 
     // Starts in two days: the evening before has not come yet
-    sqlx::query("UPDATE events SET start_date = now() + interval '47 hours', end_date = now() + interval '53 hours'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() + interval '47 hours', end_date = now() + interval '53 hours'"
+    );
     assert_eq!(
         soon.due().await,
         json!({ "dayBefore": [], "pickup": [], "export": [] })
     );
 
     // Ended an hour ago: pickup reminder; once sent: nothing
-    sqlx::query("UPDATE events SET start_date = now() - interval '7 hours', end_date = now() - interval '1 hour'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '7 hours', end_date = now() - interval '1 hour'"
+    );
     assert_eq!(soon.due().await["pickup"], json!([soon.event]));
     let mut conn = db.acquire().await.unwrap();
     bazarpro_backend::jobs::enqueue(
@@ -208,11 +206,11 @@ async fn the_hourly_job_picks_due_bazaars_only(db: PgPool) {
 async fn nothing_for_bazaars_that_are_not_approved(db: PgPool) {
     let s = setup(db.clone(), 1).await;
     for status in ["pending", "rejected"] {
-        sqlx::query("UPDATE events SET approval_status = $1::approval_status")
-            .bind(status)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE events SET approval_status = $1::approval_status",
+            status
+        );
         assert_eq!(
             s.due().await,
             json!({ "dayBefore": [], "pickup": [], "export": [] })
@@ -223,18 +221,21 @@ async fn nothing_for_bazaars_that_are_not_approved(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_later_pickup_gets_its_reminder_two_hours_before(db: PgPool) {
     let s = setup(db.clone(), -7).await;
-    sqlx::query("UPDATE events SET pickup_start = now() + interval '20 hours', pickup_end = now() + interval '22 hours'").execute(&db).await.unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET pickup_start = now() + interval '20 hours', pickup_end = now() + interval '22 hours'"
+    );
     assert_eq!(s.due().await["pickup"], json!([]));
-    sqlx::query("UPDATE events SET end_date = now() - interval '24 hours', pickup_start = now() + interval '90 minutes', pickup_end = now() + interval '4 hours'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET end_date = now() - interval '24 hours', pickup_start = now() + interval '90 minutes', pickup_end = now() + interval '4 hours'"
+    );
     assert_eq!(s.due().await["pickup"], json!([s.event]));
     // Pickup over: nothing
-    sqlx::query("UPDATE events SET end_date = now() - interval '5 hours', pickup_start = now() - interval '3 hours', pickup_end = now() - interval '1 hour'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET end_date = now() - interval '5 hours', pickup_start = now() - interval '3 hours', pickup_end = now() - interval '1 hour'"
+    );
     assert_eq!(s.due().await["pickup"], json!([]));
 }
 
@@ -325,19 +326,15 @@ async fn label_data_for_sellers_and_the_team(db: PgPool) {
     fixtures::role(&db, event, seller, "seller").await;
     fixtures::event_seller(&db, event, seller, 12, false).await;
     let jacket = fixtures::product(&db, seller, "Jacke", 15.0).await;
-    sqlx::query("UPDATE products SET attributes = '{\"size\": \"128\"}' WHERE id = $1")
-        .bind(jacket)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET attributes = '{\"size\": \"128\"}' WHERE id = $1",
+        jacket
+    );
     fixtures::event_product(&db, event, jacket, "announced").await;
     let loose = fixtures::product(&db, seller, "Ohne Basar", 5.0).await;
 
-    let code: i32 = sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let code: i32 = scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", seller);
 
     let as_seller = fixtures::session(&db, seller).await;
     let data = app
@@ -399,11 +396,7 @@ async fn the_bazaar_decides_what_marks_the_seller_on_labels(db: PgPool) {
     let as_seller = fixtures::session(&db, seller).await;
     let jacket = fixtures::product(&db, seller, "Jacke", 15.0).await;
     // The first item brings the seller's code
-    let code: i32 = sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let code: i32 = scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", seller);
     let label_for = async |features: serde_json::Value| {
         let event = fixtures::event(
             &db,
@@ -448,11 +441,7 @@ async fn only_sellers_get_a_sort_code_and_never_the_same(db: PgPool) {
     let seller = fixtures::user(&db, "Seller").await;
     let walk_in = fixtures::user(&db, "Walk-in").await;
     let code_of = async |user: Uuid| -> Option<i32> {
-        sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_one(&db)
-            .await
-            .unwrap()
+        scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", user)
     };
     assert_eq!(code_of(seller).await, None);
 
@@ -488,12 +477,12 @@ async fn the_team_exports_the_labels_of_all_sellers(db: PgPool) {
     item(second, event, "returned").await;
     item(second, other_event, "available").await;
     for (seller, code) in [(first, 10), (second, 20)] {
-        sqlx::query("UPDATE users SET sort_code = $2 WHERE id = $1")
-            .bind(seller)
-            .bind(code)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE users SET sort_code = $2 WHERE id = $1",
+            seller,
+            code
+        );
     }
 
     let team = fixtures::session(&db, organizer).await;
@@ -533,11 +522,7 @@ async fn sellers_get_their_own_basket_label(db: PgPool) {
     assert_eq!(label().await, Value::Null);
 
     fixtures::product(&db, seller, "Jacke", 15.0).await;
-    let code: i32 = sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let code: i32 = scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", seller);
     let body = label().await;
     assert_eq!(body["sortCode"], code);
     assert_eq!(body["name"], "Seller");
@@ -549,13 +534,11 @@ async fn sort_codes_are_random_and_tell_nothing_about_the_order(db: PgPool) {
     for i in 0..30 {
         let seller = fixtures::user(&db, &format!("Seller {i}")).await;
         fixtures::product(&db, seller, "Jacke", 15.0).await;
-        codes.push(
-            sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-                .bind(seller)
-                .fetch_one(&db)
-                .await
-                .unwrap(),
-        );
+        codes.push(scalar!(
+            &db,
+            "SELECT sort_code FROM users WHERE id = $1",
+            seller
+        ));
     }
     assert!(codes.iter().all(|code| (0..9_956_000).contains(code)));
     // 30 draws from 9,956,000 are neither sorted nor all small
@@ -568,24 +551,18 @@ async fn sort_codes_are_random_and_tell_nothing_about_the_order(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_new_letter_starts_when_the_codes_without_one_are_taken(db: PgPool) {
     // 100 codes per letter instead of 9,956,000, all taken by users who sell nothing
-    sqlx::query("CREATE OR REPLACE FUNCTION sort_code_patterns() RETURNS integer LANGUAGE sql STABLE AS 'SELECT 100'")
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query(
+    exec!(
+        &db,
+        "CREATE OR REPLACE FUNCTION sort_code_patterns() RETURNS integer LANGUAGE sql STABLE AS 'SELECT 100'"
+    );
+    exec!(
+        &db,
         "INSERT INTO users (name, email, sort_code)
          SELECT 'Filled', 'filled' || n || '@example.org', n FROM generate_series(0, 99) n",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     let seller = fixtures::user(&db, "Seller").await;
     fixtures::product(&db, seller, "Jacke", 15.0).await;
-    let code: i32 = sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let code: i32 = scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", seller);
     assert!((100..200).contains(&code));
 }
 
@@ -598,12 +575,12 @@ async fn sellers_are_warned_about_the_same_pattern_at_a_bazaar(db: PgPool) {
     let other = fixtures::user(&db, "Other").await;
     let as_seller = fixtures::session(&db, seller).await;
     for (user, code) in [(seller, 247), (twin, 9_956_247), (other, 248)] {
-        sqlx::query("UPDATE users SET sort_code = $2 WHERE id = $1")
-            .bind(user)
-            .bind(code)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE users SET sort_code = $2 WHERE id = $1",
+            user,
+            code
+        );
     }
     let bazaar = async |features: serde_json::Value, sellers: &[Uuid]| {
         let event = fixtures::event(
@@ -636,15 +613,13 @@ async fn sellers_are_warned_about_the_same_pattern_at_a_bazaar(db: PgPool) {
 }
 
 async fn end_days_ago(db: &PgPool, event: Uuid, days: i32) {
-    sqlx::query(
+    exec!(
+        db,
         "UPDATE events SET start_date = now() - make_interval(days => $2, hours => 6),
            end_date = now() - make_interval(days => $2) WHERE id = $1",
-    )
-    .bind(event)
-    .bind(days)
-    .execute(db)
-    .await
-    .unwrap();
+        event,
+        days
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -715,9 +690,6 @@ async fn organizers_are_reminded_to_export_the_settlement_once_per_deadline(db: 
 
     // After the deadline it is too late for a reminder
     end_days_ago(&db, s.event, 370).await;
-    sqlx::query("UPDATE events SET export_reminder_sent_for = NULL")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "UPDATE events SET export_reminder_sent_for = NULL");
     assert_eq!(export(s.due().await), json!([]));
 }

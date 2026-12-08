@@ -103,11 +103,11 @@ async fn only_admins_create_categories_and_labels_are_unique(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn convex_ids_of_imported_rows_are_accepted(db: PgPool) {
     let app = app(&db).await;
-    sqlx::query("INSERT INTO categories (id, legacy_id, label) VALUES ($1, 'kd7abc', 'Fahrräder')")
-        .bind(uuid_for("kd7abc"))
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "INSERT INTO categories (id, legacy_id, label) VALUES ($1, 'kd7abc', 'Fahrräder')",
+        uuid_for("kd7abc")
+    );
     let label = app
         .query(
             "categories.getCategoryLabel",
@@ -163,11 +163,10 @@ async fn parallel_mutations_are_serialized_and_retried(db: PgPool) {
     for result in futures::future::join_all(runs).await {
         result.unwrap();
     }
-    let (count, distinct): (i64, i64) =
-        sqlx::query_as("SELECT count(*), count(DISTINCT label) FROM categories")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let (count, distinct): (i64, i64) = row!(
+        &db,
+        "SELECT count(*), count(DISTINCT label) FROM categories"
+    );
     assert_eq!((count, distinct), (89, 89));
 }
 
@@ -188,26 +187,17 @@ async fn the_start_of_the_server_only_fills_an_empty_table(db: PgPool) {
     let start = || rpc::call(&app.state, None, "categories.seedIfEmpty", json!({}));
 
     // As after removing all data: the fields of the default categories come back with them
-    sqlx::query("DELETE FROM category_field_definitions")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "DELETE FROM category_field_definitions");
     // A new instance gets the defaults, and a second start adds nothing
     start().await.unwrap();
-    let fields: i64 = sqlx::query_scalar("SELECT count(*) FROM category_field_definitions")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let fields: i64 = scalar!(&db, "SELECT count(*) FROM category_field_definitions");
     assert_eq!(fields, 9);
     assert_eq!(labels().await.len(), 89);
     start().await.unwrap();
     assert_eq!(labels().await.len(), 89);
 
     // An instance with categories of its own does not get the defaults back
-    sqlx::query("DELETE FROM categories WHERE label <> 'Kleidung'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "DELETE FROM categories WHERE label <> 'Kleidung'");
     start().await.unwrap();
     assert_eq!(labels().await, ["Kleidung"]);
 }
@@ -336,20 +326,15 @@ async fn only_unused_categories_can_be_deleted(db: PgPool) {
 
     // An item uses it: the count shows why, and the category stays
     let used = create(json!({ "label": "Bücher" })).await;
-    let seller: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users LIMIT 1")
-        .fetch_one(&db)
-        .await
-        .unwrap();
-    sqlx::query(
+    let seller: uuid::Uuid = scalar!(&db, "SELECT id FROM users LIMIT 1");
+    exec!(
+        &db,
         "INSERT INTO products (title, vendor_id, description, condition, category_id, price,
            ready_for_sale, sold)
          VALUES ('Atlas', $1, 'Alt', 'good', $2, 5, true, false)",
-    )
-    .bind(seller)
-    .bind(uuid::Uuid::parse_str(&used).unwrap())
-    .execute(&db)
-    .await
-    .unwrap();
+        seller,
+        uuid::Uuid::parse_str(&used).unwrap()
+    );
     assert_eq!(
         delete(used.clone(), Some(&admin)).await.body["code"],
         "category.inUse"
@@ -373,10 +358,7 @@ async fn only_unused_categories_can_be_deleted(db: PgPool) {
     );
 
     // The last category stays: no bazaar can be created without one
-    sqlx::query("DELETE FROM products")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "DELETE FROM products");
     assert_eq!(delete(used, Some(&admin)).await.status, StatusCode::OK);
     assert_eq!(
         delete(parent, Some(&admin)).await.body["code"],
@@ -486,12 +468,12 @@ async fn admins_move_categories_one_level_deep(db: PgPool) {
     // A category holding items stays without sub-categories
     let seller = fixtures::user(&db, "Seller").await;
     let item = fixtures::product(&db, seller, "Anhänger", 80.0).await;
-    sqlx::query("UPDATE products SET category_id = $2 WHERE id = $1")
-        .bind(item)
-        .bind(uuid::Uuid::parse_str(&trailers).unwrap())
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET category_id = $2 WHERE id = $1",
+        item,
+        uuid::Uuid::parse_str(&trailers).unwrap()
+    );
     assert_eq!(
         create(json!({ "label": "Lastenanhänger", "parentCategory": trailers }))
             .await
