@@ -48,8 +48,7 @@ impl Desk {
                 json!({ "eventId": self.event, "firstName": " Erika ", "lastName": "Muster", "contactEmail": "erika@example.com" }),
                 Some(&self.team),
             )
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            .await.ok();
         reply.body["value"].as_str().unwrap().parse().unwrap()
     }
 
@@ -101,22 +100,20 @@ async fn the_organizer_creates_a_seller_without_login_and_lists_items(db: PgPool
         desk.save(seller, json!({}), &desk.team).await.body["value"].clone(),
     )
     .unwrap();
-    let (status, accepts): (String, Option<bool>) = sqlx::query_as(
+    let (status, accepts): (String, Option<bool>) = row!(
+        &db,
         "SELECT ep.status::text, p.accepts_offers FROM event_products ep JOIN products p ON p.id = ep.product_id WHERE p.id = $1",
-    )
-    .bind(product)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        product
+    );
     // Announced like any item; never online offers, nobody could answer them
     assert_eq!((status.as_str(), accepts), ("announced", Some(false)));
 
     // Walk-ins cannot sign in: no account, no password
-    let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM auth_accounts WHERE user_id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let accounts: i64 = scalar!(
+        &db,
+        "SELECT count(*) FROM auth_accounts WHERE user_id = $1",
+        seller
+    );
     assert_eq!(accounts, 0);
 }
 
@@ -160,11 +157,11 @@ async fn no_new_or_changed_items_once_settled(db: PgPool) {
     let desk = Desk::new(db.clone()).await;
     let seller = desk.walk_in().await;
     let product = desk.save(seller, json!({}), &desk.team).await.body["value"].clone();
-    sqlx::query("UPDATE event_sellers SET payout_received = true WHERE user_id = $1")
-        .bind(seller)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_sellers SET payout_received = true WHERE user_id = $1",
+        seller
+    );
     assert_eq!(
         desk.save(seller, json!({}), &desk.team).await.body["code"],
         "seller.paidOut"
@@ -246,11 +243,11 @@ async fn deleting_a_walk_in_item_with_its_photos(db: PgPool) {
         .await
         .body["value"]
         .clone();
-    sqlx::query("UPDATE products SET sold = true WHERE id = $1")
-        .bind(serde_json::from_value::<Uuid>(sold.clone()).unwrap())
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET sold = true WHERE id = $1",
+        serde_json::from_value::<Uuid>(sold.clone()).unwrap()
+    );
     let delete = |product: &Value| {
         let (app, args, team) = (
             &desk.app,
@@ -291,11 +288,11 @@ async fn organizers_answer_for_walk_ins_and_sale_mail_goes_to_the_contact(db: Pg
     let desk = Desk::new(db.clone()).await;
     let seller = desk.walk_in().await;
     let product = desk.save(seller, json!({}), &desk.team).await.body["value"].clone();
-    let relation: Uuid = sqlx::query_scalar("SELECT id FROM event_products WHERE product_id = $1")
-        .bind(serde_json::from_value::<Uuid>(product.clone()).unwrap())
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let relation: Uuid = scalar!(
+        &db,
+        "SELECT id FROM event_products WHERE product_id = $1",
+        serde_json::from_value::<Uuid>(product.clone()).unwrap()
+    );
     let buyer = fixtures::session(&db, fixtures::user(&db, "Buyer").await).await;
     let question = desk
         .app
@@ -317,11 +314,11 @@ async fn organizers_answer_for_walk_ins_and_sale_mail_goes_to_the_contact(db: Pg
         .await;
     assert_eq!(answer.status, StatusCode::OK);
 
-    sqlx::query("UPDATE event_products SET status = 'available' WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'available' WHERE id = $1",
+        relation
+    );
     desk.app
         .mutation(
             "purchases.sellProduct",
@@ -340,11 +337,11 @@ async fn organizers_answer_for_walk_ins_and_sale_mail_goes_to_the_contact(db: Pg
         .collect();
     assert!(to.contains(&"erika@example.com".to_owned()));
     // No marker: walk-ins cannot sign in
-    let markers: i64 = sqlx::query_scalar("SELECT count(*) FROM unread_notices WHERE user_id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let markers: i64 = scalar!(
+        &db,
+        "SELECT count(*) FROM unread_notices WHERE user_id = $1",
+        seller
+    );
     assert_eq!(markers, 0);
 }
 
@@ -393,17 +390,15 @@ async fn importing_the_list_of_a_shop_all_or_nothing(db: PgPool) {
         item("Skisch. D Neu", Some("39")),
         item("Skisch. H", None)
     ]))
-    .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    .await
+    .ok();
     assert_eq!(reply.body["value"], json!(2));
     assert_eq!(count().await, 2);
-    let size: Value = sqlx::query_scalar(
+    let size: Value = scalar!(
+        &db,
         "SELECT attributes FROM products WHERE vendor_id = $1 AND title = 'Skisch. D Neu'",
-    )
-    .bind(seller)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        seller
+    );
     assert_eq!(size, json!({ "size": "39" }));
 
     // Only for walk-in sellers
@@ -422,24 +417,23 @@ async fn importing_the_list_of_a_shop_all_or_nothing(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn walk_in_items_count_towards_the_limit_of_the_whole_market(db: PgPool) {
     let desk = Desk::new(db.clone()).await;
-    sqlx::query("UPDATE events SET features = '{\"maxItemsTotal\": 2}' WHERE id = $1")
-        .bind(desk.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET features = '{\"maxItemsTotal\": 2}' WHERE id = $1",
+        desk.event
+    );
     let seller = desk.walk_in().await;
     for _ in 0..2 {
-        let reply = desk.save(seller, json!({}), &desk.team).await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        desk.save(seller, json!({}), &desk.team).await.ok();
     }
     // The hall is full: the desk cannot take a third item either
     let reply = desk.save(seller, json!({}), &desk.team).await;
     assert_eq!(reply.body["code"], "event.full", "{}", reply.body);
-    let items: i64 = sqlx::query_scalar("SELECT count(*) FROM event_products WHERE event_id = $1")
-        .bind(desk.event)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let items: i64 = scalar!(
+        &db,
+        "SELECT count(*) FROM event_products WHERE event_id = $1",
+        desk.event
+    );
     assert_eq!(items, 2);
 
     // Nor a list of a shop

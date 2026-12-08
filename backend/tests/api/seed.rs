@@ -35,10 +35,7 @@ async fn new_accounts_get_two_starter_items(db: PgPool) {
             ),
         ]
     );
-    let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let pending: i64 = scalar!(&db, "SELECT count(*) FROM jobs");
     assert_eq!(pending, 0);
 }
 
@@ -82,9 +79,6 @@ async fn flags_and_wiping_a_test_database(db: PgPool) {
         .await
         .unwrap_err();
     assert_eq!(refused.code(), Some("REMOVE_ALL_DATA_NOT_ALLOWED"));
-    let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let users: i64 = scalar!(&db, "SELECT count(*) FROM users");
     assert_eq!(users, 1);
 }

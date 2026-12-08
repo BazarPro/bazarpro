@@ -105,10 +105,7 @@ fn always_fail(
 }
 
 async fn job_count(db: &PgPool) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM jobs")
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, "SELECT count(*) FROM jobs")
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -151,28 +148,27 @@ async fn failed_jobs_are_retried_later_and_given_up_after_max_attempts(db: PgPoo
         .unwrap();
 
     assert!(jobs::run_next(&state, &registry).await.unwrap());
-    let (attempts, error, retry_later): (i32, String, bool) =
-        sqlx::query_as("SELECT attempts, last_error, run_at > now() FROM jobs WHERE id = $1")
-            .bind(id)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let (attempts, error, retry_later): (i32, String, bool) = row!(
+        &db,
+        "SELECT attempts, last_error, run_at > now() FROM jobs WHERE id = $1",
+        id
+    );
     assert_eq!(
         (attempts, error.as_str(), retry_later),
         (1, "SMTP nicht erreichbar", true)
     );
 
-    sqlx::query("UPDATE jobs SET run_at = now(), attempts = max_attempts - 1 WHERE id = $1")
-        .bind(id)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE jobs SET run_at = now(), attempts = max_attempts - 1 WHERE id = $1",
+        id
+    );
     assert!(jobs::run_next(&state, &registry).await.unwrap());
-    let gave_up: bool = sqlx::query_scalar("SELECT run_at = 'infinity' FROM jobs WHERE id = $1")
-        .bind(id)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let gave_up: bool = scalar!(
+        &db,
+        "SELECT run_at = 'infinity' FROM jobs WHERE id = $1",
+        id
+    );
     assert!(gave_up);
 }
 
@@ -309,15 +305,13 @@ async fn a_job_of_a_crashed_worker_is_taken_over(db: PgPool) {
         .await
         .unwrap();
     // Claimed by a worker that stopped renewing
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE jobs SET locked_until = now() - interval '1 second', locked_by = $2,
            attempts = 1 WHERE id = $1",
-    )
-    .bind(id)
-    .bind(Uuid::new_v4())
-    .execute(&db)
-    .await
-    .unwrap();
+        id,
+        Uuid::new_v4()
+    );
 
     assert!(jobs::run_next(&state(db.clone()), &registry).await.unwrap());
     assert_eq!(job_count(&db).await, 0);
@@ -336,12 +330,12 @@ async fn a_worker_that_lost_its_lock_stops_and_leaves_the_job(db: PgPool) {
     // Meanwhile another worker takes the job over, e.g. after a long database outage
     let take_over = async {
         tokio::time::sleep(Duration::from_millis(50)).await;
-        sqlx::query("UPDATE jobs SET locked_by = $2 WHERE id = $1")
-            .bind(id)
-            .bind(Uuid::new_v4())
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE jobs SET locked_by = $2 WHERE id = $1",
+            id,
+            Uuid::new_v4()
+        );
     };
     let started = std::time::Instant::now();
     let (ran, ()) = tokio::join!(run, take_over);
@@ -383,13 +377,11 @@ async fn a_panicking_handler_fails_its_job_and_the_next_job_runs(db: PgPool) {
         .unwrap();
 
     assert!(jobs::run_next(&state, &registry).await.unwrap());
-    let (attempts, error, locked): (i32, Option<String>, bool) = sqlx::query_as(
+    let (attempts, error, locked): (i32, Option<String>, bool) = row!(
+        &db,
         "SELECT attempts, last_error, locked_until IS NOT NULL FROM jobs WHERE id = $1",
-    )
-    .bind(panicking)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        panicking
+    );
     assert_eq!(attempts, 1);
     assert!(error.unwrap().contains("unexpected data"));
     assert!(!locked);
@@ -407,15 +399,13 @@ async fn a_job_without_attempts_left_is_not_claimed_again(db: PgPool) {
         .await
         .unwrap();
     // Its last attempt ended its worker, the lock has run out
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE jobs SET locked_until = now() - interval '1 second', locked_by = $2,
            attempts = max_attempts WHERE id = $1",
-    )
-    .bind(id)
-    .bind(Uuid::new_v4())
-    .execute(&db)
-    .await
-    .unwrap();
+        id,
+        Uuid::new_v4()
+    );
 
     assert!(!jobs::run_next(&state(db.clone()), &registry).await.unwrap());
     assert_eq!(job_count(&db).await, 1);
@@ -561,10 +551,7 @@ async fn jobs_of_unknown_kinds_wait_untouched(db: PgPool) {
         .await
         .unwrap();
     assert!(!jobs::run_next(&state(db.clone()), &registry).await.unwrap());
-    let attempts: i32 = sqlx::query_scalar("SELECT attempts FROM jobs")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let attempts: i32 = scalar!(&db, "SELECT attempts FROM jobs");
     assert_eq!(attempts, 0);
 }
 
@@ -582,33 +569,22 @@ fn every_cron_has_a_handler() {
 
 /// An event of a new organizer, starting and ending `start`/`end` seconds from now.
 async fn event_at(db: &PgPool, start: i64, end: i64, discount_from: Option<i64>) -> Uuid {
-    let organizer: Uuid = sqlx::query_scalar(
+    let organizer: Uuid = scalar!(
+        db,
         "INSERT INTO users (email, name) VALUES (gen_random_uuid() || '@example.org', 'Orga')
          RETURNING id",
-    )
-    .fetch_one(db)
-    .await
-    .unwrap();
+    );
     let features = match discount_from {
         Some(seconds) => serde_json::json!({
             "discountStartsAt": (Utc::now() + chrono::Duration::seconds(seconds)).timestamp_millis()
         }),
         None => serde_json::json!({}),
     };
-    sqlx::query_scalar(
-        "INSERT INTO events (title, description, location, start_date, end_date, contact_info,
+    scalar!(db, "INSERT INTO events (title, description, location, start_date, end_date, contact_info,
            visibility, commission, organizer_id, features)
          VALUES ('Basar', '', '', now() + make_interval(secs => $1), now() + make_interval(secs => $2),
            '', 'public', 10, $3, $4)
-         RETURNING id",
-    )
-    .bind(start as f64)
-    .bind(end as f64)
-    .bind(organizer)
-    .bind(features)
-    .fetch_one(db)
-    .await
-    .unwrap()
+         RETURNING id", start as f64, end as f64, organizer, features)
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -690,10 +666,7 @@ async fn a_job_not_done_at_shutdown_is_unlocked(db: PgPool) {
         .unwrap();
     // Another instance can run it right away, and the interruption does not count
     let (locked, attempts): (bool, i32) =
-        sqlx::query_as("SELECT locked_until IS NOT NULL, attempts FROM jobs")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        row!(&db, "SELECT locked_until IS NOT NULL, attempts FROM jobs");
     assert!(!locked);
     assert_eq!(attempts, 0);
 }

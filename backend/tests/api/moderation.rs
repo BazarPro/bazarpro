@@ -63,10 +63,10 @@ impl Setup {
         .fetch_all(&self.db)
         .await
         .unwrap();
-        sqlx::query("DELETE FROM jobs WHERE kind = 'mail.notification'")
-            .execute(&self.db)
-            .await
-            .unwrap();
+        exec!(
+            &self.db,
+            "DELETE FROM jobs WHERE kind = 'mail.notification'"
+        );
         mails
     }
 }
@@ -319,15 +319,13 @@ async fn a_blocked_event_is_gone_and_sellers_cannot_join(db: PgPool) {
 async fn deleting_a_question_keeps_both_texts_in_the_log(db: PgPool) {
     let s = setup(db.clone()).await;
     let asker = fixtures::user(&db, "Asker").await;
-    let question: Uuid = sqlx::query_scalar(
+    let question: Uuid = scalar!(
+        &db,
         "INSERT INTO product_questions (event_id, product_id, asker_id, question, answer) VALUES ($1, $2, $3, 'Echt?', 'Ja') RETURNING id",
-    )
-    .bind(s.event)
-    .bind(s.product)
-    .bind(asker)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        s.event,
+        s.product,
+        asker
+    );
     s.app
         .mutation(
             "moderation.deleteQuestion",
@@ -335,10 +333,7 @@ async fn deleting_a_question_keeps_both_texts_in_the_log(db: PgPool) {
             Some(&s.admin),
         )
         .await;
-    let label: String = sqlx::query_scalar("SELECT target_label FROM moderation_log")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let label: String = scalar!(&db, "SELECT target_label FROM moderation_log");
     assert_eq!(label, "„Echt?“ / Antwort: „Ja“");
     let mails = s.mails().await;
     assert_eq!(mails[0]["to"], "asker@test.example");
@@ -420,11 +415,11 @@ async fn banning_needs_a_reason_spares_admins_and_ends_sessions(db: PgPool) {
             Some(&s.admin),
         )
         .await;
-    let status: Option<String> = sqlx::query_scalar("SELECT status::text FROM users WHERE id = $1")
-        .bind(s.seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let status: Option<String> = scalar!(
+        &db,
+        "SELECT status::text FROM users WHERE id = $1",
+        s.seller
+    );
     assert_eq!(status.as_deref(), Some("active"));
 }
 
@@ -483,13 +478,14 @@ async fn resolving_a_report_without_touching_the_content(db: PgPool) {
 async fn overview_browsing_messages_and_stats(db: PgPool) {
     let s = setup(db.clone()).await;
     fixtures::product(&db, s.seller, "Verborgen", 5.0).await;
-    sqlx::query("UPDATE products SET hidden_at = now(), hidden_by = vendor_id, hidden_reason = 'x' WHERE title = 'Verborgen'").execute(&db).await.unwrap();
-    sqlx::query(
+    exec!(
+        &db,
+        "UPDATE products SET hidden_at = now(), hidden_by = vendor_id, hidden_reason = 'x' WHERE title = 'Verborgen'"
+    );
+    exec!(
+        &db,
         "INSERT INTO users (name, managed_by_event_id, status) SELECT 'Walk-in', id, 'active' FROM events LIMIT 1",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     s.app.mutation("messages.sendMessage", json!({ "name": "Max", "email": "max@example.org", "message": "Hallo", "acceptedPrivacyPolicy": true }), None).await;
 
     rpc::call(

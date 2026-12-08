@@ -35,8 +35,8 @@ fn event_args(title: &str, visibility: &str) -> Value {
 async fn create(app: &TestApp, session: &str, args: Value) -> Uuid {
     let reply = app
         .mutation("events.createEvent", args, Some(session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"].as_str().unwrap().parse().unwrap()
 }
 
@@ -92,21 +92,21 @@ async fn the_address_is_stored_kept_by_older_apps_and_cleared(db: PgPool) {
     assert_eq!(stored["country"], "AT");
 
     // An app from before the address sends none: it stays
-    let reply = app
-        .mutation(
-            "events.editEvent",
-            edit_args(&app, &session, id).await,
-            Some(&session),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "events.editEvent",
+        edit_args(&app, &session, id).await,
+        Some(&session),
+    )
+    .await
+    .ok();
     assert_eq!(get_event(&app, &session, id).await["city"], "Innsbruck");
 
     // Empty parts clear it; an event without address leaves the fields out
     let mut args = edit_args(&app, &session, id).await;
     args["address"] = json!({ "street": "", "postalCode": " ", "city": null });
-    let reply = app.mutation("events.editEvent", args, Some(&session)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("events.editEvent", args, Some(&session))
+        .await
+        .ok();
     let cleared = get_event(&app, &session, id).await;
     assert!(cleared.get("street").is_none() && cleared.get("country").is_none());
 
@@ -180,12 +180,10 @@ async fn creating_an_event_makes_the_creator_organizer(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn event_creation_can_be_switched_off(db: PgPool) {
     let app = TestApp::new(db.clone());
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO feature_flags (key, value) VALUES ('is_event_creation_enabled', false)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     let session = fixtures::session(&db, fixtures::user(&db, "Orga").await).await;
     let reply = app
         .mutation(
@@ -268,11 +266,7 @@ async fn public_events_wait_for_approval_and_admins_are_mailed(db: PgPool) {
     .await;
     let public = app.query("events.get", json!({}), None).await.body["value"].clone();
     assert_eq!(public[0]["_id"], json!(id));
-    let log: (String, String) =
-        sqlx::query_as("SELECT action::text, target_label FROM moderation_log")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let log: (String, String) = row!(&db, "SELECT action::text, target_label FROM moderation_log");
     assert_eq!(log, ("approveEvent".to_owned(), "Flohmarkt".to_owned()));
 }
 
@@ -439,11 +433,11 @@ async fn visibility_of_events(db: PgPool) {
     let admin = fixtures::session(&db, fixtures::admin(&db, "Admin").await).await;
     let public = fixtures::event(&db, EventSpec::new("Öffentlich", organizer)).await;
     let members = fixtures::event(&db, EventSpec::new("Mitglieder", organizer)).await;
-    sqlx::query("UPDATE events SET visibility = 'logged-in' WHERE id = $1")
-        .bind(members)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'logged-in' WHERE id = $1",
+        members
+    );
     let past = fixtures::event(
         &db,
         EventSpec {
@@ -454,14 +448,12 @@ async fn visibility_of_events(db: PgPool) {
     )
     .await;
     let blocked = fixtures::event(&db, EventSpec::new("Gesperrt", organizer)).await;
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET hidden_at = now(), hidden_by = $2, hidden_reason = 'x' WHERE id = $1",
-    )
-    .bind(blocked)
-    .bind(organizer)
-    .execute(&db)
-    .await
-    .unwrap();
+        blocked,
+        organizer
+    );
     let ids = |reply: &common::Reply| -> Vec<Uuid> {
         reply.body["value"]
             .as_array()
@@ -563,8 +555,9 @@ async fn only_the_organizer_edits_and_making_it_public_needs_approval(db: PgPool
     );
 
     args["visibility"] = json!("public");
-    let reply = app.mutation("events.editEvent", args, Some(&session)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("events.editEvent", args, Some(&session))
+        .await
+        .ok();
     let event = app
         .query("events.getEvent", json!({ "id": id }), Some(&session))
         .await
@@ -652,18 +645,15 @@ async fn stores_and_drops_the_picture_of_the_region(db: PgPool) {
     let second = upload("region-2").await.body["storageId"].clone();
     let mut change = args.clone();
     change["regionMapImage"] = second.clone();
-    let reply = app
-        .mutation("events.editEvent", change, Some(&session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("events.editEvent", change, Some(&session))
+        .await
+        .ok();
     assert_eq!(picture().await, Some(second));
-    let referenced: bool = sqlx::query_scalar(
+    let referenced: bool = scalar!(
+        &db,
         "SELECT EXISTS (SELECT 1 FROM events WHERE region_map_image_id = $1::uuid)",
-    )
-    .bind(first.as_str().unwrap())
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        first.as_str().unwrap()
+    );
     assert!(!referenced);
 
     let mut clear = args.clone();
@@ -855,21 +845,19 @@ async fn deleting_events(db: PgPool) {
     let organizer = fixtures::user(&db, "Orga").await;
     let session = fixtures::session(&db, organizer).await;
     let id = fixtures::event(&db, EventSpec::new("Basar", organizer)).await;
-    let location: Uuid = sqlx::query_scalar(
+    let location: Uuid = scalar!(
+        &db,
         "INSERT INTO event_location_categories (event_id, label) VALUES ($1, 'Halle') RETURNING id",
-    )
-    .bind(id)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        id
+    );
     let product = fixtures::product(&db, organizer, "Ski", 10.0).await;
     let relation = fixtures::event_product(&db, id, product, "announced").await;
-    sqlx::query("UPDATE event_products SET location_category_id = $2 WHERE id = $1")
-        .bind(relation)
-        .bind(location)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET location_category_id = $2 WHERE id = $1",
+        relation,
+        location
+    );
 
     let other = fixtures::session(&db, fixtures::user(&db, "Other").await).await;
     assert_eq!(
@@ -902,11 +890,10 @@ async fn deleting_events(db: PgPool) {
         "event_products",
         "event_roles",
     ] {
-        let count: i64 =
-            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
-                .fetch_one(&db)
-                .await
-                .unwrap();
+        let count: i64 = scalar!(
+            &db,
+            sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}"))
+        );
         assert_eq!(count, 0, "{table}");
     }
     // The item itself stays with its seller
@@ -1061,28 +1048,17 @@ async fn leaving_an_event(db: PgPool) {
         .body["code"],
         "leave.itemsHandledIn"
     );
-    sqlx::query("DELETE FROM event_products WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "DELETE FROM event_products WHERE id = $1", relation);
 
-    let reply = app
-        .mutation(
-            "events.leaveEvent",
-            json!({ "eventId": event }),
-            Some(&session),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let left: (i64, i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM event_roles WHERE user_id = $1), (SELECT count(*) FROM event_sellers),
-                (SELECT count(*) FROM event_products)",
+    app.mutation(
+        "events.leaveEvent",
+        json!({ "eventId": event }),
+        Some(&session),
     )
-    .bind(seller)
-    .fetch_one(&db)
     .await
-    .unwrap();
+    .ok();
+    let left: (i64, i64, i64) = row!(&db, "SELECT (SELECT count(*) FROM event_roles WHERE user_id = $1), (SELECT count(*) FROM event_sellers),
+                (SELECT count(*) FROM event_products)", seller);
     assert_eq!(left, (0, 0, 0));
 
     let past = fixtures::event(
@@ -1143,11 +1119,11 @@ async fn the_cash_summary(db: PgPool) {
     let item = fixtures::product(&db, rich, "Ski", 62.5).await;
     fixtures::event_product(&db, event, item, "sold").await;
     let sale = fixtures::purchase(&db, event, item, rich, (50.0, 5.0, 45.0)).await;
-    sqlx::query("UPDATE purchases SET discount_percent = 20 WHERE id = $1")
-        .bind(sale)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE purchases SET discount_percent = 20 WHERE id = $1",
+        sale
+    );
     // Poor handed in two items and sold nothing: owes 4 € intake fee
     for title in ["A", "B"] {
         let item = fixtures::product(&db, poor, title, 5.0).await;
@@ -1211,16 +1187,16 @@ async fn admin_lists(db: PgPool) {
     let organizer = fixtures::user(&db, "Orga").await;
     let old = fixtures::event(&db, EventSpec::new("Alt", organizer)).await;
     let public = fixtures::event(&db, EventSpec::new("Öffentlich", organizer)).await;
-    sqlx::query("UPDATE events SET approval_status = 'pending', is_approved = false WHERE id = $1")
-        .bind(public)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE events SET visibility = 'logged-in' WHERE id = $1")
-        .bind(old)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET approval_status = 'pending', is_approved = false WHERE id = $1",
+        public
+    );
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'logged-in' WHERE id = $1",
+        old
+    );
     let admin = fixtures::session(&db, fixtures::admin(&db, "Admin").await).await;
     let user = fixtures::session(&db, organizer).await;
     for name in ["events.getEventsForAdmin", "events.getPublicEventsForAdmin"] {
@@ -1268,11 +1244,11 @@ async fn who_sees_events_that_are_not_public(db: PgPool) {
     let product = json!({ "productId": item });
     let by_ids = json!({ "ids": [event] });
 
-    sqlx::query("UPDATE events SET visibility = 'logged-in' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'logged-in' WHERE id = $1",
+        event
+    );
 
     // Visitors learn nothing about the event, its items or their questions
     let page_for = async |session: Option<&str>| {
@@ -1344,29 +1320,25 @@ async fn who_sees_events_that_are_not_public(db: PgPool) {
     );
 
     // A status left from when it was public does not lock out members
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET approval_status = 'rejected', is_approved = false WHERE id = $1",
-    )
-    .bind(event)
-    .execute(&db)
-    .await
-    .unwrap();
+        event
+    );
     assert_eq!(page_for(Some(&stranger)).await["title"], "Mitglieder");
-    sqlx::query("UPDATE events SET approval_status = 'approved', is_approved = true WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET approval_status = 'approved', is_approved = true WHERE id = $1",
+        event
+    );
 
     // A rejected public event: its items are not public either
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET visibility = 'public', approval_status = 'rejected', is_approved = false
          WHERE id = $1",
-    )
-    .bind(event)
-    .execute(&db)
-    .await
-    .unwrap();
+        event
+    );
     assert_eq!(
         app.query(
             "eventProducts.getProductsForEvent",
@@ -1423,11 +1395,7 @@ async fn events_reached_by_link_and_access_code(db: PgPool) {
             .status,
         200
     );
-    sqlx::query("DELETE FROM events WHERE id = $1")
-        .bind(open)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "DELETE FROM events WHERE id = $1", open);
 
     let vendor = fixtures::user(&db, "Verkäufer").await;
     let item = fixtures::product(&db, vendor, "Inliner", 20.0).await;
@@ -1532,11 +1500,11 @@ async fn events_reached_by_link_and_access_code(db: PgPool) {
 
     // An older event without a code stays closed until it has one
     let legacy = fixtures::event(&db, EventSpec::new("Alt", organizer)).await;
-    sqlx::query("UPDATE events SET visibility = 'approved' WHERE id = $1")
-        .bind(legacy)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'approved' WHERE id = $1",
+        legacy
+    );
     let joined = app
         .mutation(
             "eventSeller.joinEvent",
@@ -1676,20 +1644,19 @@ async fn texts_longer_than_their_limit_are_refused_unless_unchanged(db: PgPool) 
 
     let id = create(&app, &session, event_args("Kinderbasar", "logged-in")).await;
     // As if saved before the limit
-    sqlx::query("UPDATE events SET title = $2 WHERE id = $1")
-        .bind(id)
-        .bind(&long_title)
-        .execute(&db)
-        .await
-        .unwrap();
-    let reply = app
-        .mutation(
-            "events.editEvent",
-            edit_args(&app, &session, id).await,
-            Some(&session),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    exec!(
+        &db,
+        "UPDATE events SET title = $2 WHERE id = $1",
+        id,
+        &long_title
+    );
+    app.mutation(
+        "events.editEvent",
+        edit_args(&app, &session, id).await,
+        Some(&session),
+    )
+    .await
+    .ok();
 
     let mut args = edit_args(&app, &session, id).await;
     args["title"] = json!(format!("{long_title}!"));

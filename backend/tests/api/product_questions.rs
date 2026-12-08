@@ -215,10 +215,10 @@ async fn questions_during_the_event_only(db: PgPool) {
         s.ask(&s.buyer, "Schon vorher?").await.body["code"],
         "question.notYet"
     );
-    sqlx::query("UPDATE events SET start_date = now() - interval '1 hour'")
-        .execute(&s.db)
-        .await
-        .unwrap();
+    exec!(
+        &s.db,
+        "UPDATE events SET start_date = now() - interval '1 hour'"
+    );
     assert_eq!(s.ask(&s.buyer, "Jetzt aber?").await.status, StatusCode::OK);
 }
 
@@ -273,17 +273,14 @@ async fn only_asker_seller_or_organizer_may_delete(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn visibility_of_the_event_decides_who_asks(db: PgPool) {
     let s = setup(db.clone(), json!({ "questions": true }), -1).await;
-    sqlx::query("UPDATE events SET visibility = 'approved', access_code = 'geheim'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'approved', access_code = 'geheim'"
+    );
     assert_eq!(
         s.ask(&s.buyer, "Noch zu haben?").await.body["code"],
         "question.notAllowed"
     );
-    sqlx::query("UPDATE events SET visibility = 'logged-in'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(&db, "UPDATE events SET visibility = 'logged-in'");
     assert_eq!(s.ask(&s.buyer, "Noch zu haben?").await.status, 200);
 }

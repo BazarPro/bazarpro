@@ -90,11 +90,10 @@ async fn sign_in_with_password(db: PgPool) {
         .await;
     assert_eq!(ok.body, json!({ "signingIn": true }));
     assert!(ok.session.is_some());
-    let last_login: Option<chrono::DateTime<chrono::Utc>> =
-        sqlx::query_scalar("SELECT last_login_at FROM users WHERE email = 'erika@example.org'")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let last_login: Option<chrono::DateTime<chrono::Utc>> = scalar!(
+        &db,
+        "SELECT last_login_at FROM users WHERE email = 'erika@example.org'"
+    );
     assert!(last_login.is_some());
 
     let wrong = app
@@ -150,10 +149,10 @@ async fn codes_expire_and_are_used_once(db: PgPool) {
     app.password(json!({ "flow": "signUp", "email": "a@example.org", "password": "geheim123" }))
         .await;
     let code = app.last_code().await;
-    sqlx::query("UPDATE verification_codes SET expires_at = now() - interval '1 second'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE verification_codes SET expires_at = now() - interval '1 second'"
+    );
     let expired = app
         .password(json!({ "flow": "email-verification", "email": "a@example.org", "code": code }))
         .await;
@@ -198,10 +197,10 @@ async fn repeated_wrong_passwords_are_rate_limited(db: PgPool) {
     assert_eq!(blocked.body["code"], "TOO_MANY_FAILED_ATTEMPTS");
 
     // An hour later the attempts are back
-    sqlx::query("UPDATE auth_rate_limits SET last_attempt_at = now() - interval '1 hour'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE auth_rate_limits SET last_attempt_at = now() - interval '1 hour'"
+    );
     let ok = app
         .password(
             json!({ "flow": "signIn", "email": "erika@example.org", "password": "geheim123" }),
@@ -257,13 +256,11 @@ async fn many_clients_together_cannot_guess_a_password_forever(db: PgPool) {
     disable_starter_products(&db).await;
     app.sign_up("erika@example.org").await;
     // 99 of the 100 guesses per address and hour are used up
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO auth_rate_limits (identifier, attempts_left, last_attempt_at)
          VALUES ('password:erika@example.org', 1, now())",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     let last = app
         .password_from("203.0.113.1", wrong_password("erika@example.org"))
         .await;
@@ -276,10 +273,7 @@ async fn many_clients_together_cannot_guess_a_password_forever(db: PgPool) {
 }
 
 async fn failed_code_guesses(db: &PgPool) -> i32 {
-    sqlx::query_scalar("SELECT failed_attempts FROM verification_codes")
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, "SELECT failed_attempts FROM verification_codes")
 }
 
 fn reset_with(code: &str) -> Value {
@@ -344,25 +338,21 @@ async fn a_code_is_used_up_by_wrong_guesses_of_any_client(db: PgPool) {
 
 /// A user and password account as the import creates them from Convex.
 async fn imported_account(db: &PgPool, email: &str, status: &str) -> Uuid {
-    let user_id: Uuid = sqlx::query_scalar(
+    let user_id: Uuid = scalar!(
+        db,
         "INSERT INTO users (email, status, system_role, is_mail_confirmed)
          VALUES ($1, $2::user_status, 'user', true) RETURNING id",
-    )
-    .bind(email)
-    .bind(status)
-    .fetch_one(db)
-    .await
-    .unwrap();
-    sqlx::query(
+        email,
+        status
+    );
+    exec!(
+        db,
         "INSERT INTO auth_accounts (user_id, provider, provider_account_id, secret, email_verified)
          VALUES ($1, 'password', $2, $3, $2)",
-    )
-    .bind(user_id)
-    .bind(email)
-    .bind(LUCIA_HASH)
-    .execute(db)
-    .await
-    .unwrap();
+        user_id,
+        email,
+        LUCIA_HASH
+    );
     user_id
 }
 
@@ -374,10 +364,7 @@ async fn passwords_imported_from_convex_work_and_are_rehashed(db: PgPool) {
         .password(json!({ "flow": "signIn", "email": "alt@example.org", "password": "geheim123" }))
         .await;
     assert_eq!(reply.body, json!({ "signingIn": true }));
-    let secret: String = sqlx::query_scalar("SELECT secret FROM auth_accounts")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let secret: String = scalar!(&db, "SELECT secret FROM auth_accounts");
     assert!(secret.starts_with("$argon2id$"));
     let again = app
         .password(json!({ "flow": "signIn", "email": "alt@example.org", "password": "geheim123" }))
@@ -390,12 +377,10 @@ async fn addresses_are_compared_without_case(db: PgPool) {
     let app = TestApp::new(db.clone());
     disable_starter_products(&db).await;
     app.sign_up(" Erika@Example.org ").await;
-    let stored: (String, String) = sqlx::query_as(
+    let stored: (String, String) = row!(
+        &db,
         "SELECT u.email, a.provider_account_id FROM users u JOIN auth_accounts a ON a.user_id = u.id",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(
         stored,
         ("erika@example.org".into(), "erika@example.org".into())
@@ -472,10 +457,7 @@ async fn flags_switch_off_registration_and_login(db: PgPool) {
         .password(json!({ "flow": "signUp", "email": "a@example.org", "password": "geheim123" }))
         .await;
     assert_eq!(reply.body["code"], "LOGIN_DISABLED");
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let count: i64 = scalar!(&db, "SELECT count(*) FROM users");
     assert_eq!(count, 0);
 }
 
@@ -606,13 +588,11 @@ async fn a_sign_up_while_signed_in_cannot_claim_another_address(db: PgPool) {
         )
         .await;
     assert_eq!(reply.body, json!({ "signingIn": false }));
-    let owner: Uuid = sqlx::query_scalar(
+    let owner: Uuid = scalar!(
+        &db,
         "SELECT user_id FROM auth_accounts WHERE provider = 'password' AND provider_account_id = $1",
-    )
-    .bind("admin@example.org")
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        "admin@example.org"
+    );
     assert_ne!(owner, attacker);
 
     // The owner resets the password with the code: they become admin, not the attacker
@@ -756,12 +736,10 @@ async fn oauth_links_to_the_user_with_the_verified_address(db: PgPool) {
     )
     .await
     .unwrap();
-    let linked: Uuid = sqlx::query_scalar(
+    let linked: Uuid = scalar!(
+        &db,
         "SELECT user_id FROM auth_accounts WHERE provider = 'github' AND provider_account_id = '42'",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(linked, user_id);
 
     // Signs in again through the link, even with another address at GitHub now
@@ -831,11 +809,10 @@ async fn with_login_disabled_nobody_can_sign_in(db: PgPool) {
         )
         .await;
     assert_eq!(wrong.body["code"], "LOGIN_DISABLED");
-    let used: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM auth_rate_limits WHERE attempts_left < 10")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let used: i64 = scalar!(
+        &db,
+        "SELECT count(*) FROM auth_rate_limits WHERE attempts_left < 10"
+    );
     assert_eq!(used, 0);
 
     let reset = app
@@ -870,10 +847,10 @@ async fn with_login_disabled_admins_still_sign_in(db: PgPool) {
     let app = TestApp::new(db.clone());
     disable_starter_products(&db).await;
     app.sign_up("admin@example.org").await;
-    sqlx::query("UPDATE users SET system_role = 'admin' WHERE email = 'admin@example.org'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET system_role = 'admin' WHERE email = 'admin@example.org'"
+    );
     let mut conn = db.acquire().await.unwrap();
     flags::set(&mut conn, flags::LOGIN_ENABLED, false)
         .await
@@ -954,10 +931,7 @@ async fn sign_ups_of_one_client_are_limited(db: PgPool) {
         .await;
     assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(limited.body["code"], "account.tooManySignUps");
-    let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let users: i64 = scalar!(&db, "SELECT count(*) FROM users");
     assert_eq!(users, 20);
 
     // Another client is not affected

@@ -1,6 +1,31 @@
 //! Test app with an in-memory mailer and file store; requests go through the router.
 #![allow(dead_code)]
 
+/// Runs a statement with its parameters and fails the test on an error:
+/// `exec!(&db, "UPDATE events SET status = $1 WHERE id = $2", "ended", event)`.
+#[allow(unused_macros)]
+macro_rules! exec {
+    ($db:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query($sql)$(.bind($arg))*.execute($db).await.unwrap()
+    };
+}
+
+/// The single value of a query (`sqlx::query_scalar`), its type from where it is used.
+#[allow(unused_macros)]
+macro_rules! scalar {
+    ($db:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query_scalar($sql)$(.bind($arg))*.fetch_one($db).await.unwrap()
+    };
+}
+
+/// The single row of a query as a tuple (`sqlx::query_as`), its type from where it is used.
+#[allow(unused_macros)]
+macro_rules! row {
+    ($db:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as($sql)$(.bind($arg))*.fetch_one($db).await.unwrap()
+    };
+}
+
 pub mod desk;
 pub mod fixtures;
 
@@ -31,6 +56,15 @@ pub struct Reply {
     pub location: Option<String>,
     pub headers: axum::http::HeaderMap,
     pub bytes: Vec<u8>,
+}
+
+impl Reply {
+    /// Fails the test unless the request succeeded, with the body in the message
+    #[track_caller]
+    pub fn ok(self) -> Self {
+        assert_eq!(self.status, StatusCode::OK, "{}", self.body);
+        self
+    }
 }
 
 impl TestApp {

@@ -2,7 +2,6 @@
 
 use crate::common;
 
-use axum::http::StatusCode;
 use common::desk::Desk;
 use common::fixtures::{self, EventSpec};
 use serde_json::{Value, json};
@@ -13,8 +12,7 @@ use uuid::Uuid;
 async fn half_cents_round_up_like_in_the_app(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (product, relation) = desk.item("Mütze", 1.25).await;
-    let reply = desk.sell(json!({ "eventProductId": relation })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.sell(json!({ "eventProductId": relation })).await.ok();
     // 10 % of 1.25 is 0.125: 0.13 commission, not 0.12 as rounding to even would give
     assert_eq!(
         desk.purchase(product).await,
@@ -35,23 +33,20 @@ async fn a_sale_records_the_price_and_mails_seller_and_buyer(db: PgPool) {
             .unwrap()
             .contains("gültige E-Mail")
     );
-    let reply = desk
-        .sell(json!({ "eventProductId": relation, "buyerEmail": "kaeufer@example.com" }))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.sell(json!({ "eventProductId": relation, "buyerEmail": "kaeufer@example.com" }))
+        .await
+        .ok();
 
     // 10 % of 19.99 is 2.00 after rounding; commission and payout add up to the price
     assert_eq!(
         desk.purchase(product).await,
         Some((19.99, 2.0, 17.99, Some("list".into()), None))
     );
-    let sold: (bool, String) = sqlx::query_as(
+    let sold: (bool, String) = row!(
+        &db,
         "SELECT p.sold, ep.status::text FROM products p JOIN event_products ep ON ep.product_id = p.id WHERE p.id = $1",
-    )
-    .bind(product)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        product
+    );
     assert_eq!(sold, (true, "sold".to_owned()));
     let mails = desk.mails().await;
     assert_eq!(
@@ -93,11 +88,11 @@ async fn a_sale_records_the_price_and_mails_seller_and_buyer(db: PgPool) {
 async fn discounts_offers_and_negotiated_prices(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({ "minimumPrice": true })).await;
     let (discounted, relation) = desk.item("Rabatt", 50.0).await;
-    sqlx::query("UPDATE event_products SET discount_percent = 20 WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET discount_percent = 20 WHERE id = $1",
+        relation
+    );
     desk.sell(json!({ "eventProductId": relation })).await;
     assert_eq!(
         desk.purchase(discounted).await,
@@ -105,11 +100,11 @@ async fn discounts_offers_and_negotiated_prices(db: PgPool) {
     );
 
     let (negotiable, relation) = desk.item("VB", 50.0).await;
-    sqlx::query("UPDATE products SET minimum_price = 30 WHERE id = $1")
-        .bind(negotiable)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET minimum_price = 30 WHERE id = $1",
+        negotiable
+    );
     let below = desk
         .sell(json!({ "eventProductId": relation, "negotiatedPrice": 25 }))
         .await;
@@ -133,17 +128,8 @@ async fn discounts_offers_and_negotiated_prices(db: PgPool) {
         "checkout.noNegotiation"
     );
     let buyer = fixtures::user(&db, "Buyer").await;
-    let offer: Uuid = sqlx::query_scalar(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
-         VALUES ($1, $2, $3, $4, 42, 'pending') RETURNING id",
-    )
-    .bind(desk.event)
-    .bind(fixed)
-    .bind(relation)
-    .bind(buyer)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    let offer: Uuid = scalar!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 42, 'pending') RETURNING id", desk.event, fixed, relation, buyer);
     assert_eq!(
         desk.sell(json!({ "eventProductId": relation, "offerId": offer }))
             .await
@@ -156,23 +142,22 @@ async fn discounts_offers_and_negotiated_prices(db: PgPool) {
             .body["code"],
         "checkout.offerOrNegotiated"
     );
-    sqlx::query("UPDATE product_offers SET status = 'accepted' WHERE id = $1")
-        .bind(offer)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE product_offers SET status = 'accepted' WHERE id = $1",
+        offer
+    );
     desk.sell(json!({ "eventProductId": relation, "offerId": offer }))
         .await;
     assert_eq!(
         desk.purchase(fixed).await,
         Some((42.0, 4.2, 37.8, Some("offer".into()), None))
     );
-    let status: String =
-        sqlx::query_scalar("SELECT status::text FROM product_offers WHERE id = $1")
-            .bind(offer)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let status: String = scalar!(
+        &db,
+        "SELECT status::text FROM product_offers WHERE id = $1",
+        offer
+    );
     assert_eq!(status, "redeemed");
 }
 
@@ -190,8 +175,8 @@ async fn the_cart_sells_everything_or_nothing(db: PgPool) {
             json!([{ "eventProductId": ra }, { "eventProductId": rb }, { "eventProductId": rc }]),
             Some("k@example.com"),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"]["total"], 35.0);
     assert_eq!(
         reply.body["value"]["purchaseIds"].as_array().unwrap().len(),
@@ -263,11 +248,11 @@ async fn the_cart_sells_everything_or_nothing(db: PgPool) {
 async fn items_of_two_events_cannot_be_sold_together(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (_, here) = desk.item("Hier", 10.0).await;
-    let organizer: Uuid = sqlx::query_scalar("SELECT organizer_id FROM events WHERE id = $1")
-        .bind(desk.event)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let organizer: Uuid = scalar!(
+        &db,
+        "SELECT organizer_id FROM events WHERE id = $1",
+        desk.event
+    );
     let second = fixtures::event(
         &db,
         EventSpec {
@@ -303,16 +288,22 @@ async fn a_paid_out_seller_sells_nothing_more(db: PgPool) {
 async fn a_sold_item_leaves_its_other_events_and_offers(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (product, relation) = desk.item("Ski", 10.0).await;
-    let organizer: Uuid = sqlx::query_scalar("SELECT organizer_id FROM events WHERE id = $1")
-        .bind(desk.event)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let organizer: Uuid = scalar!(
+        &db,
+        "SELECT organizer_id FROM events WHERE id = $1",
+        desk.event
+    );
     let later = fixtures::event(&db, EventSpec::new("Später", organizer)).await;
     fixtures::event_product(&db, later, product, "announced").await;
     let buyer = fixtures::user(&db, "Buyer").await;
-    sqlx::query("INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 8, 'pending')")
-        .bind(desk.event).bind(product).bind(relation).bind(buyer).execute(&db).await.unwrap();
+    exec!(
+        &db,
+        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 8, 'pending')",
+        desk.event,
+        product,
+        relation,
+        buyer
+    );
     desk.sell(json!({ "eventProductId": relation })).await;
     let events: Vec<Uuid> =
         sqlx::query_scalar("SELECT event_id FROM event_products WHERE product_id = $1")
@@ -321,11 +312,10 @@ async fn a_sold_item_leaves_its_other_events_and_offers(db: PgPool) {
             .await
             .unwrap();
     assert_eq!(events, vec![desk.event]);
-    let offer: (String, Option<String>) =
-        sqlx::query_as("SELECT status::text, closed_by::text FROM product_offers")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let offer: (String, Option<String>) = row!(
+        &db,
+        "SELECT status::text, closed_by::text FROM product_offers"
+    );
     assert_eq!(offer, ("rejected".into(), Some("sale".into())));
 }
 
@@ -335,13 +325,16 @@ async fn undoing_a_sale_restores_item_and_offers(db: PgPool) {
     let (product, relation) = desk.item("Ski", 50.0).await;
     let buyer = fixtures::user(&db, "Buyer").await;
     let other_buyer = fixtures::user(&db, "Other Buyer").await;
-    let offer: Uuid = sqlx::query_scalar(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
-         VALUES ($1, $2, $3, $4, 40, 'accepted') RETURNING id",
-    )
-    .bind(desk.event).bind(product).bind(relation).bind(buyer).fetch_one(&db).await.unwrap();
-    sqlx::query("INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 30, 'pending')")
-        .bind(desk.event).bind(product).bind(relation).bind(other_buyer).execute(&db).await.unwrap();
+    let offer: Uuid = scalar!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 40, 'accepted') RETURNING id", desk.event, product, relation, buyer);
+    exec!(
+        &db,
+        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status) VALUES ($1, $2, $3, $4, 30, 'pending')",
+        desk.event,
+        product,
+        relation,
+        other_buyer
+    );
     desk.sell(json!({ "eventProductId": relation, "offerId": offer }))
         .await;
 
@@ -353,12 +346,10 @@ async fn undoing_a_sale_restores_item_and_offers(db: PgPool) {
         )
     };
     assert_eq!(undo().await.body["code"], "feature.disabled");
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO feature_flags (key, value) VALUES ('allow_undo_inventory_actions', true)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(undo().await.body["value"], json!({ "success": true }));
     assert!(desk.purchase(product).await.is_none());
     let statuses: Vec<String> =
@@ -367,13 +358,11 @@ async fn undoing_a_sale_restores_item_and_offers(db: PgPool) {
             .await
             .unwrap();
     assert_eq!(statuses, vec!["accepted", "pending"]);
-    let (sold, status): (bool, String) = sqlx::query_as(
+    let (sold, status): (bool, String) = row!(
+        &db,
         "SELECT p.sold, ep.status::text FROM products p JOIN event_products ep ON ep.product_id = p.id WHERE p.id = $1",
-    )
-    .bind(product)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        product
+    );
     assert_eq!((sold, status.as_str()), (false, "available"));
     assert_eq!(undo().await.body["code"], "product.notSold");
 }
@@ -382,18 +371,16 @@ async fn undoing_a_sale_restores_item_and_offers(db: PgPool) {
 async fn the_checkout_item_for_the_scanner(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({ "minimumPrice": true })).await;
     let (product, relation) = desk.item("Ski", 50.0).await;
-    sqlx::query("UPDATE products SET minimum_price = 30 WHERE id = $1")
-        .bind(product)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query(
+    exec!(
+        &db,
+        "UPDATE products SET minimum_price = 30 WHERE id = $1",
+        product
+    );
+    exec!(
+        &db,
         "UPDATE event_products SET discount_percent = 10, internal_note = 'Haken 12' WHERE id = $1",
-    )
-    .bind(relation)
-    .execute(&db)
-    .await
-    .unwrap();
+        relation
+    );
     let item = |id: String| {
         let (app, args, team) = (
             &desk.app,
@@ -512,16 +499,16 @@ async fn an_offline_sale_is_booked_once_at_the_price_taken(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (product, relation) = desk.item("Ski", 20.0).await;
     // The seller gave a discount after the desk loaded its copy: the buyer paid 20 €
-    sqlx::query("UPDATE event_products SET discount_percent = 50 WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET discount_percent = 50 WHERE id = $1",
+        relation
+    );
     let sale = Uuid::new_v4();
     let reply = desk
         .sync(json!([offline_sale(sale, &[(relation, product, 20.0)])]))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let first = &reply.body["value"][0];
     assert_eq!(first["bookedNow"], true);
     assert_eq!(first["conflicts"], json!([]));
@@ -530,13 +517,11 @@ async fn an_offline_sale_is_booked_once_at_the_price_taken(db: PgPool) {
         Some((20.0, 2.0, 18.0, Some("list".into()), Some(50.0)))
     );
     // Counted from when the buyer paid
-    let created: f64 = sqlx::query_scalar(
+    let created: f64 = scalar!(
+        &db,
         "SELECT extract(epoch FROM created_at)::float8 FROM purchases WHERE product_id = $1",
-    )
-    .bind(product)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        product
+    );
     assert_eq!(created, 1_700_000_000.0);
 
     // The reply got lost and the app sends the sale again: nothing is booked twice
@@ -545,15 +530,9 @@ async fn an_offline_sale_is_booked_once_at_the_price_taken(db: PgPool) {
         .await;
     assert_eq!(again.body["value"][0]["bookedNow"], false);
     assert_eq!(again.body["value"][0]["purchaseIds"], first["purchaseIds"]);
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM purchases")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let count: i64 = scalar!(&db, "SELECT count(*) FROM purchases");
     assert_eq!(count, 1);
-    let conflicts: i64 = sqlx::query_scalar("SELECT count(*) FROM sale_conflicts")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let conflicts: i64 = scalar!(&db, "SELECT count(*) FROM sale_conflicts");
     assert_eq!(conflicts, 0);
 }
 
@@ -576,8 +555,8 @@ async fn an_item_sold_at_two_offline_desks_becomes_a_conflict(db: PgPool) {
             Uuid::new_v4(),
             &[(ski_relation, ski, 18.0), (helm_relation, helm, 5.0)]
         )]))
-        .await;
-    assert_eq!(second.status, StatusCode::OK, "{}", second.body);
+        .await
+        .ok();
     assert_eq!(second.body["value"][0]["conflicts"], json!([ski]));
     assert_eq!(
         second.body["value"][0]["purchaseIds"]
@@ -607,15 +586,14 @@ async fn an_item_sold_at_two_offline_desks_becomes_a_conflict(db: PgPool) {
     assert_eq!(conflict["cashier"], "Orga");
     assert!(conflict.get("resolvedAt").is_none());
 
-    let resolved = desk
-        .app
+    desk.app
         .mutation(
             "purchases.resolveSaleConflict",
             json!({ "conflictId": conflict["_id"] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(resolved.status, StatusCode::OK, "{}", resolved.body);
+        .await
+        .ok();
     let after = desk
         .app
         .query(
@@ -657,8 +635,8 @@ async fn an_impossible_offline_amount_is_a_conflict_and_the_batch_is_booked(db: 
                 ]
             ),
         ]))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["conflicts"], json!([]));
     assert_eq!(reply.body["value"][1]["conflicts"], json!([helm, jacke]));
     assert!(desk.purchase(ski).await.is_some());
@@ -690,8 +668,8 @@ async fn offline_sales_after_the_payout_and_of_vanished_items_are_conflicts(db: 
             Uuid::new_v4(),
             &[(paid_relation, paid, 10.0), (Uuid::new_v4(), gone, 3.0)]
         )]))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["conflicts"], json!([paid, gone]));
     let reasons: Vec<(Option<Uuid>, String, String)> =
         sqlx::query_as("SELECT product_id, title, reason FROM sale_conflicts ORDER BY amount DESC")
@@ -718,13 +696,9 @@ async fn no_desk_books_a_direct_sale_at_a_bazaar_without_them(db: PgPool) {
     let (product, relation) = desk.item("Ski", 50.0).await;
     let mut sale = offline_sale(Uuid::new_v4(), &[(relation, product, 50.0)]);
     sale["directSale"] = json!(true);
-    let reply = desk.sync(json!([sale])).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = desk.sync(json!([sale])).await.ok();
     assert_eq!(reply.body["value"][0]["conflicts"], json!([product]));
-    let reason: String = sqlx::query_scalar("SELECT reason FROM sale_conflicts")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let reason: String = scalar!(&db, "SELECT reason FROM sale_conflicts");
     assert_eq!(reason, "checkout.directSaleMismatch");
     // The seller is not booked with nothing to get
     assert!(desk.purchase(product).await.is_none());
@@ -738,13 +712,13 @@ async fn a_cart_sent_twice_is_sold_once(db: PgPool) {
     let first = desk
         .app
         .mutation("purchases.sellProducts", args.clone(), Some(&desk.team))
-        .await;
-    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+        .await
+        .ok();
     let second = desk
         .app
         .mutation("purchases.sellProducts", args, Some(&desk.team))
-        .await;
-    assert_eq!(second.status, StatusCode::OK, "{}", second.body);
+        .await
+        .ok();
     assert_eq!(second.body["value"], first.body["value"]);
     assert_eq!(second.body["value"]["total"], 20.0);
     assert!(desk.purchase(product).await.is_some());
@@ -756,30 +730,21 @@ async fn a_cart_sent_twice_is_sold_once(db: PgPool) {
 async fn the_snapshot_for_an_offline_desk(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({ "minimumPrice": true })).await;
     let (product, relation) = desk.item("Ski", 50.0).await;
-    sqlx::query("UPDATE products SET minimum_price = 30 WHERE id = $1")
-        .bind(product)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE event_products SET discount_percent = 10 WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET minimum_price = 30 WHERE id = $1",
+        product
+    );
+    exec!(
+        &db,
+        "UPDATE event_products SET discount_percent = 10 WHERE id = $1",
+        relation
+    );
     let (sold, sold_relation) = desk.item("Helm", 5.0).await;
     desk.sell(json!({ "eventProductId": sold_relation })).await;
     let buyer = fixtures::user(&db, "Buyer").await;
-    let offer: Uuid = sqlx::query_scalar(
-        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
-         VALUES ($1, $2, $3, $4, 40, 'accepted') RETURNING id",
-    )
-    .bind(desk.event)
-    .bind(product)
-    .bind(relation)
-    .bind(buyer)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    let offer: Uuid = scalar!(&db, "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 40, 'accepted') RETURNING id", desk.event, product, relation, buyer);
 
     let reply = desk
         .app
@@ -788,8 +753,8 @@ async fn the_snapshot_for_an_offline_desk(db: PgPool) {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let snapshot = &reply.body["value"];
     assert!(snapshot["takenAt"].is_number());
     let items = snapshot["items"].as_array().unwrap();
@@ -844,8 +809,8 @@ async fn a_direct_sale_takes_only_the_commission(db: PgPool) {
             ]),
             None,
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     // The desk took 10 % of 440 €, nothing is paid out
     assert_eq!(reply.body["value"]["total"], json!(440.0));
     assert_eq!(reply.body["value"]["taken"], json!(44.0));
@@ -857,10 +822,7 @@ async fn a_direct_sale_takes_only_the_commission(db: PgPool) {
         desk.purchase(listed).await,
         Some((190.0, 19.0, 0.0, Some("list".into()), None))
     );
-    let direct: i64 = sqlx::query_scalar("SELECT count(*) FROM purchases WHERE direct_sale")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let direct: i64 = scalar!(&db, "SELECT count(*) FROM purchases WHERE direct_sale");
     assert_eq!(direct, 2);
 
     // The till holds the commission only; the seller is owed nothing
@@ -871,8 +833,8 @@ async fn a_direct_sale_takes_only_the_commission(db: PgPool) {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(summary.status, StatusCode::OK, "{}", summary.body);
+        .await
+        .ok();
     let summary = &summary.body["value"];
     assert_eq!(summary["cashInHandSoll"], json!(44.0), "{summary}");
     assert_eq!(summary["totalDirectSales"], json!(440.0));
@@ -933,11 +895,11 @@ async fn switch_direct_sale(desk: &Desk, on: bool) -> common::Reply {
 }
 
 async fn is_direct(db: &PgPool, product: Uuid) -> bool {
-    sqlx::query_scalar("SELECT direct_sale FROM purchases WHERE product_id = $1")
-        .bind(product)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(
+        db,
+        "SELECT direct_sale FROM purchases WHERE product_id = $1",
+        product
+    )
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -948,8 +910,7 @@ async fn an_offline_sale_is_booked_the_way_the_desk_sold_it(db: PgPool) {
     let (older, older_relation) = desk.item("Roller", 30.0).await;
     // The desk took 50 € into the till offline; before the queue is booked the organizer
     // switches to direct sale, which is possible while nothing is sold
-    let switched = switch_direct_sale(&desk, true).await;
-    assert_eq!(switched.status, StatusCode::OK, "{}", switched.body);
+    switch_direct_sale(&desk, true).await.ok();
 
     let mut as_normal = offline_sale(Uuid::new_v4(), &[(normal_relation, normal, 50.0)]);
     as_normal["directSale"] = json!(false);
@@ -957,8 +918,7 @@ async fn an_offline_sale_is_booked_the_way_the_desk_sold_it(db: PgPool) {
     as_direct["directSale"] = json!(true);
     // An older app does not say how it sold: as the event says
     let unsaid = offline_sale(Uuid::new_v4(), &[(older_relation, older, 30.0)]);
-    let reply = desk.sync(json!([as_normal, as_direct, unsaid])).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.sync(json!([as_normal, as_direct, unsaid])).await.ok();
 
     // The seller is still owed the 45 € that are in the till
     assert_eq!(
@@ -992,8 +952,7 @@ async fn an_offline_sale_is_booked_the_way_the_desk_sold_it(db: PgPool) {
     // With sales booked the way of selling stays
     let back = switch_direct_sale(&desk, false).await;
     assert_eq!(back.body["code"], "event.directSaleLocked", "{}", back.body);
-    let same = switch_direct_sale(&desk, true).await;
-    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    switch_direct_sale(&desk, true).await.ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -1002,16 +961,15 @@ async fn direct_sellers_have_nothing_to_settle(db: PgPool) {
     // A label of one cent can be booked at one cent: no minimum price is involved
     let (cheap, cheap_relation) = desk.item("Klingel", 0.01).await;
     let (_, bike_relation) = desk.item("Rad", 250.0).await;
-    let reply = desk
-        .cart(
-            json!([
-                { "eventProductId": cheap_relation, "negotiatedPrice": 0.01 },
-                { "eventProductId": bike_relation, "negotiatedPrice": 200 },
-            ]),
-            None,
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.cart(
+        json!([
+            { "eventProductId": cheap_relation, "negotiatedPrice": 0.01 },
+            { "eventProductId": bike_relation, "negotiatedPrice": 200 },
+        ]),
+        None,
+    )
+    .await
+    .ok();
     assert_eq!(
         desk.purchase(cheap).await,
         Some((0.01, 0.0, 0.0, Some("negotiated".into()), None))
@@ -1038,8 +996,8 @@ async fn direct_sellers_have_nothing_to_settle(db: PgPool) {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(vendors.status, StatusCode::OK, "{}", vendors.body);
+        .await
+        .ok();
     let seller = &vendors.body["value"][0];
     assert_eq!(seller["payout"], json!(0.0), "{seller}");
     // 200.01 € from the buyers, less 20 € commission
@@ -1054,8 +1012,8 @@ async fn vendor_of(desk: &Desk) -> Value {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(vendors.status, StatusCode::OK, "{}", vendors.body);
+        .await
+        .ok();
     vendors.body["value"][0].clone()
 }
 
@@ -1093,28 +1051,23 @@ async fn the_fee_cap_gives_back_what_is_above_it_at_the_payout(db: PgPool) {
 
     // The payout stores the credit; a later change of the cap does not alter it
     let args = json!({ "eventId": desk.event, "vendorUserId": desk.seller });
-    let paid = desk
-        .app
+    desk.app
         .mutation("eventSeller.settleVendor", args.clone(), Some(&desk.team))
-        .await;
-    assert_eq!(paid.status, StatusCode::OK, "{}", paid.body);
-    let stored: (f64, Option<f64>) = sqlx::query_as(
+        .await
+        .ok();
+    let stored: (f64, Option<f64>) = row!(
+        &db,
         "SELECT payout_amount::float8, fee_cap_credit::float8 FROM event_sellers
          WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(desk.event)
-    .bind(desk.seller)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        desk.event,
+        desk.seller
+    );
     assert_eq!(stored, (210.0, Some(9.0)));
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE events SET features = '{\"intakeFee\": 3, \"maxFeesPerSeller\": 10}' WHERE id = $1",
-    )
-    .bind(desk.event)
-    .execute(&db)
-    .await
-    .unwrap();
+        desk.event
+    );
     assert_eq!(vendor_of(&desk).await["payout"], json!(210.0));
     let summary = desk
         .app
@@ -1132,15 +1085,14 @@ async fn the_fee_cap_gives_back_what_is_above_it_at_the_payout(db: PgPool) {
     assert_eq!(summary["cashInHandSoll"], json!(20.0));
 
     // Taking the payout back clears it; the new cap counts from then on
-    let undone = desk
-        .app
+    desk.app
         .mutation(
             "eventSeller.unmarkVendorPayoutReceived",
             args,
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(undone.status, StatusCode::OK, "{}", undone.body);
+        .await
+        .ok();
     let vendor = vendor_of(&desk).await;
     assert_eq!(vendor["feeCapCredit"], json!(19.0), "{vendor}");
     assert_eq!(vendor["payout"], json!(220.0));
@@ -1177,8 +1129,8 @@ async fn a_direct_sale_takes_commission_only_up_to_the_cap(db: PgPool) {
             json!([{ "eventProductId": ebike_relation }, { "eventProductId": trekking_relation }]),
             None,
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     // 14 € for the first bike, the rest of the cap (6 € instead of 9 €) for the second
     assert_eq!(reply.body["value"]["taken"], json!(20.0));
     assert_eq!(desk.purchase(ebike).await.unwrap().1, 14.0);
@@ -1196,21 +1148,18 @@ async fn a_direct_sale_takes_commission_only_up_to_the_cap(db: PgPool) {
 
     // Undone, its commission goes back; the room under the cap goes to the other sales,
     // which owe their full commission again
-    sqlx::query(
+    exec!(
+        &db,
         "INSERT INTO feature_flags (key, value) VALUES ('allow_undo_inventory_actions', true)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
-    let undo = desk
-        .app
+    );
+    desk.app
         .mutation(
             "purchases.undoSale",
             json!({ "eventProductId": ebike_relation }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(undo.status, StatusCode::OK, "{}", undo.body);
+        .await
+        .ok();
     // 9 € for the trekking bike, 5 € for the city bike: 6 € of the cap are left
     assert_eq!(desk.purchase(trekking).await.unwrap().1, 9.0);
     assert_eq!(desk.purchase(city).await.unwrap().1, 5.0);

@@ -14,14 +14,14 @@ use uuid::Uuid;
 
 /// Ends the bazaar `ago` (an interval) before now.
 async fn end(desk: &Desk, ago: &str) {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE events SET start_date = now() - interval '{ago}' - interval '5 hours',
+    exec!(
+        &desk.db,
+        sqlx::AssertSqlSafe(format!(
+            "UPDATE events SET start_date = now() - interval '{ago}' - interval '5 hours',
            end_date = now() - interval '{ago}' WHERE id = $1"
-    )))
-    .bind(desk.event)
-    .execute(&desk.db)
-    .await
-    .unwrap();
+        )),
+        desk.event
+    );
 }
 
 /// Runs the nightly cron and what it schedules.
@@ -34,13 +34,11 @@ async fn run_cron(desk: &Desk) {
 }
 
 async fn status(desk: &Desk, relation: Uuid) -> (String, bool) {
-    sqlx::query_as(
+    row!(
+        &desk.db,
         "SELECT status::text, auto_returned_at IS NOT NULL FROM event_products WHERE id = $1",
+        relation
     )
-    .bind(relation)
-    .fetch_one(&desk.db)
-    .await
-    .unwrap()
 }
 
 async fn settled(desk: &Desk, seller: Uuid) -> Option<(bool, f64)> {
@@ -79,8 +77,7 @@ async fn the_team_returns_what_is_left_after_the_bazaar(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (left, left_rel) = desk.item("Jacke", 20.0).await;
     let (sold, sold_rel) = desk.item("Ski", 50.0).await;
-    let reply = desk.sell(json!({ "eventProductId": sold_rel })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.sell(json!({ "eventProductId": sold_rel })).await.ok();
     let announced = fixtures::product(&db, desk.seller, "Helm", 10.0).await;
     let announced_rel = fixtures::event_product(&db, desk.event, announced, "announced").await;
     // A seller paid out already: their settlement is done
@@ -101,8 +98,7 @@ async fn the_team_returns_what_is_left_after_the_bazaar(db: PgPool) {
     let reply = return_leftovers(&desk, &all, &as_seller).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
 
-    let reply = return_leftovers(&desk, &all, &desk.team).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = return_leftovers(&desk, &all, &desk.team).await.ok();
     assert_eq!(
         reply.body["value"],
         json!({ "returnedCount": 1, "sellerCount": 1 })
@@ -130,8 +126,7 @@ async fn the_night_after_the_bazaar_the_rest_goes_back_and_sellers_without_money
     let desk = Desk::new(db.clone(), json!({})).await;
     // The seller sold one item, one is left
     let (_, sold_rel) = desk.item("Ski", 50.0).await;
-    let reply = desk.sell(json!({ "eventProductId": sold_rel })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    desk.sell(json!({ "eventProductId": sold_rel })).await.ok();
     let (_, left_rel) = desk.item("Jacke", 20.0).await;
     // Another sold nothing: settled with 0 €; their announced item stays as it is
     let nothing = seller(&desk, "Nora").await;
@@ -189,15 +184,14 @@ async fn the_night_after_the_bazaar_the_rest_goes_back_and_sellers_without_money
     assert_eq!(reply.body["value"]["recipients"], 2, "{}", reply.body);
 
     // Once per bazaar: what the team takes back in stays, a second run changes nothing
-    let reply = desk
-        .app
+    desk.app
         .mutation(
             "eventProducts.updateProductStatus",
             json!({ "eventProductId": left_rel, "status": "available" }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(status(&desk, left_rel).await, ("available".into(), false));
     run_cron(&desk).await;
     assert_eq!(status(&desk, left_rel).await, ("available".into(), false));
@@ -219,20 +213,20 @@ async fn the_cron_waits_for_the_pickup(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let (_, rel) = desk.item("Jacke", 20.0).await;
     end(&desk, "2 hours").await;
-    sqlx::query("UPDATE events SET pickup_end = now() + interval '1 hour' WHERE id = $1")
-        .bind(desk.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET pickup_end = now() + interval '1 hour' WHERE id = $1",
+        desk.event
+    );
     run_cron(&desk).await;
     assert_eq!(status(&desk, rel).await, ("available".into(), false));
     assert_eq!(settled(&desk, desk.seller).await, None);
 
-    sqlx::query("UPDATE events SET pickup_end = now() - interval '1 minute' WHERE id = $1")
-        .bind(desk.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET pickup_end = now() - interval '1 minute' WHERE id = $1",
+        desk.event
+    );
     run_cron(&desk).await;
     assert_eq!(status(&desk, rel).await, ("returned".into(), true));
     assert_eq!(settled(&desk, desk.seller).await, Some((true, 0.0)));
