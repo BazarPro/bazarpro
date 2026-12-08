@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { PageSkeleton } from '../../../components/ui/loading';
-import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
-import { useAuthState } from '../../../lib/api/react';
+import { api } from '../../../lib/api/functions';
+import { useAuthState, useQueryResult } from '../../../lib/api/react';
 import { startTarget, type StartRole } from '../../../lib/startTargets';
 
 /**
@@ -11,13 +11,10 @@ import { startTarget, type StartRole } from '../../../lib/startTargets';
  */
 export function StartRedirect({ role }: { role: StartRole }) {
   const { isAuthenticated, isLoading } = useAuthState();
-  const { isRegistrationEnabled, isLoading: flagsLoading } = useFeatureFlags();
-  // A signed-in user needs no flags; visitors wait for them, a wrong guess would lock them out
-  if (isLoading || (!isAuthenticated && flagsLoading)) return <PageSkeleton />;
-  return (
-    <Navigate
-      to={startTarget(role, { isAuthenticated, registrationOpen: isRegistrationEnabled })}
-      replace
-    />
-  );
+  const flags = useQueryResult(api.featureFlags.get, {});
+  // A signed-in user needs no flags; visitors wait for them, a wrong guess would lock them out.
+  // Flags that fail for good count as open, like useRegistrationOpen: never an error page.
+  if (isLoading || (!isAuthenticated && flags.loading)) return <PageSkeleton />;
+  const registrationOpen = flags.value?.['is_registration_enabled'] ?? true;
+  return <Navigate to={startTarget(role, { isAuthenticated, registrationOpen })} replace />;
 }

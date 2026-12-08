@@ -58,6 +58,22 @@ export function useOptionalQuery<Query extends FunctionReference<'query'>>(
   return state?.error ? undefined : state?.value;
 }
 
+/**
+ * The query's state for pages that must decide on an error themselves: `failed` once it
+ * gave up (after the client's retries), `value` undefined while it loads or failed.
+ */
+export function useQueryResult<Query extends FunctionReference<'query'>>(
+  query: Query,
+  ...rest: OptionalRestArgsOrSkip<Query>
+): { value: FunctionReturnType<Query> | undefined; loading: boolean; failed: boolean } {
+  const state = useQueryState(query, ...rest);
+  return {
+    value: state?.error ? undefined : state?.value,
+    loading: state === undefined,
+    failed: !!state?.error,
+  };
+}
+
 function useQueryState<Query extends FunctionReference<'query'>>(
   query: Query,
   ...rest: OptionalRestArgsOrSkip<Query>
