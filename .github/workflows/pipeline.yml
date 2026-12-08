@@ -270,6 +270,81 @@ jobs:
           name: playwright-report
           path: playwright-report/
 
+  # Visual regression tests (playwright.visual.config.ts): every page in its states,
+  # compared with the screenshots in src/tests/visual/__screenshots__. The label
+  # visual:update takes new screenshots instead and commits them to the PR branch, after a
+  # wanted change of the design; look at them in the diff before merging.
+  visual-test:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+        (github.event.action == 'labeled' && github.event.label.name == 'visual:update'))
+    # Pinned like the E2E tests; the screenshots are taken on this image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPDATE: ${{ github.event.action == 'labeled' && github.event.label.name == 'visual:update' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The branch itself, to push new screenshots to it
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+      # A Postgres of its own and libfaketime for the fixed clock of the tests
+      - name: Install Postgres and libfaketime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql faketime
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Build the backend
+        run: cargo build --manifest-path backend/Cargo.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium firefox
+      - name: Install Playwright system dependencies
+        run: npx playwright install-deps chromium
+      - name: Run the visual tests
+        run: npx playwright test -c playwright.visual.config.ts --workers=4 ${{ env.UPDATE == 'true' && '--update-snapshots' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Commit the new screenshots
+        if: env.UPDATE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr edit "$PR" --remove-label visual:update || true
+          git add -A src/tests/visual/__screenshots__
+          if git diff --cached --quiet; then
+            echo "The screenshots did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test(visual): new screenshots"
+          git push
+          gh pr comment "$PR" --body "New screenshots of the visual tests committed ($(git rev-parse --short HEAD)). Pushes of the GITHUB_TOKEN start no checks: push again (or an empty commit) to run them on it."
+
   # Images only for review apps and releases. Branch pushes just validate; the
   # release tag builds the image that gets deployed and moves `latest`.
   build-image:

@@ -49,6 +49,8 @@ Simulates real user interactions against the backend of the commit.
   - Locally: create the database once (`createdb bazarpro_e2e` on the dev Postgres of `backend/docker-compose.dev.yml`), then `npm run test:e2e`. The database name must end in `_e2e` or `_test`, so a real database is never wiped; another one is set with `E2E_DATABASE_URL`.
   - Chromium runs for every PR. Firefox runs only for PRs into `main` (`PLAYWRIGHT_FIREFOX`); locally both run by default.
 
+- **`visual-test`**: (PR only) Visual regression tests (`playwright.visual.config.ts`, see [development.md](./development.md#visual-regression-tests)): every page in its states compared with the screenshots in `src/tests/visual/__screenshots__`; the diffs are in the artifact `visual-report`. Brings its own Postgres and libfaketime. The label `visual:update` takes new screenshots instead and commits them to the branch of the PR; that commit starts no new checks (`GITHUB_TOKEN`), so push again afterwards.
+
 ### 4. `build-image` (Containerization)
 
 Packages the application for deployment.

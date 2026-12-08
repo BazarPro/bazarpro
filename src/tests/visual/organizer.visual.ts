@@ -1,0 +1,253 @@
+import type { Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  snap,
+  openAndSnap,
+  selectTab,
+  login,
+  bazaarPath,
+  productId,
+  USERS,
+  KIDS_BAZAAR,
+  SKI_BAZAAR,
+  YARD_SALE,
+  BOOK_SALE,
+  PENDING_BAZAAR,
+  REJECTED_BAZAAR,
+} from './fixtures';
+
+/**
+ * The organizer's side: every page of the running kids' bazaar with its tabs and dialogs,
+ * bazaars in the other states (upcoming, ended, waiting for approval, rejected), creating
+ * a new bazaar and the helper at the cash desk. Nothing is saved: dialogs are opened and
+ * closed, the cart of the cash desk lives in the browser only.
+ */
+
+async function kidsBazaar(page: Page) {
+  await login(page, USERS.organizer, 'organizer');
+  return bazaarPath(page, KIDS_BAZAAR);
+}
+
+test('overview and bazaars', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'organizer-home');
+
+  await page.goto('/my-events');
+  await snap(page, 'organizer-bazaars');
+
+  await page.goto(bazaar);
+  await expect(page.getByRole('heading', { name: KIDS_BAZAAR })).toBeVisible();
+  await snap(page, 'organizer-overview');
+
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Teilen' }).first(),
+    'organizer-overview-share'
+  );
+});
+
+test('switch bazaar', async ({ page, isPhone }) => {
+  await kidsBazaar(page);
+  if (isPhone) {
+    await page.getByRole('button', { name: 'Menü öffnen' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await snap(page, 'organizer-menu', { viewport: true });
+  }
+  await page.getByRole('button', { name: 'Basar wechseln' }).first().click();
+  await expect(page.getByRole('menu').or(page.getByRole('listbox')).first()).toBeVisible();
+  await snap(page, 'organizer-switch-bazaar', { viewport: true });
+});
+
+test('sellers', async ({ page, isPhone }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/sellers`);
+  await expect(page.getByRole('tab', { name: 'Alle' })).toBeVisible();
+  await snap(page, 'organizer-sellers');
+
+  for (const [name, tab] of [
+    ['paid', 'Bezahlt'],
+    ['open', 'Offen'],
+    ['helpers', 'Helfer'],
+    ['no-items', 'Ohne Artikel'],
+  ] as const) {
+    await selectTab(page, tab);
+    await snap(page, `organizer-sellers-${name}`);
+  }
+
+  for (const [name, button] of [
+    ['message', 'Nachricht an Verkäufer'],
+    ['add', 'Hinzufügen'],
+  ] as const) {
+    await page.goto(`${bazaar}/sellers`);
+    await openAndSnap(
+      page,
+      page.getByRole('button', { name: button }),
+      `organizer-sellers-${name}`
+    );
+  }
+
+  // Phones fold the registration panel to its state; it opens to the rest
+  if (isPhone) {
+    await page.goto(`${bazaar}/sellers`);
+    await page.getByRole('button', { name: /^Anmeldung: Offen/ }).click();
+    await snap(page, 'organizer-sellers-registration');
+  }
+});
+
+test('items', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/products`);
+  await expect(page.getByRole('tab', { name: /^Alle/ })).toBeVisible();
+  await snap(page, 'organizer-items');
+
+  for (const [name, tab] of [
+    ['check-in', /^Annahme/],
+    ['on-sale', /^Im Verkauf/],
+    ['sold', /^Verkauft/],
+    ['return', /^Rückgabe/],
+  ] as const) {
+    await selectTab(page, tab);
+    await snap(page, `organizer-items-${name}`);
+  }
+
+  await selectTab(page, /^Alle/);
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Weitere Aktionen' }).first(),
+    'organizer-items-actions'
+  );
+});
+
+test('item seen by the organizer', async ({ page }) => {
+  await kidsBazaar(page);
+  await page.goto(`/products/view/${productId('Holzeisenbahn mit Bahnhof', KIDS_BAZAAR)}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await snap(page, 'organizer-item-public');
+});
+
+test('cash desk', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/checkout`);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await snap(page, 'organizer-checkout-empty');
+
+  // Three items in the cart, as if scanned: "Zur Kasse" in the list of items
+  for (let i = 0; i < 3; i++) {
+    await page.goto(`${bazaar}/products`);
+    await selectTab(page, /^Im Verkauf/);
+    await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
+    await page.waitForURL(/\/checkout$/);
+  }
+  await expect(page.getByText('Der Warenkorb ist leer')).toBeHidden();
+  await snap(page, 'organizer-checkout-cart');
+
+  await page.goto(`${bazaar}/checkout/fullscreen`);
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'organizer-checkout-fullscreen');
+});
+
+test('settlement', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/cash`);
+  await expect(page.getByRole('button', { name: 'Abrechnung als PDF' })).toBeVisible();
+  await snap(page, 'organizer-settlement');
+
+  await page.getByRole('button', { name: 'So kommt der Betrag zustande' }).click();
+  await snap(page, 'organizer-settlement-explained');
+});
+
+test('promotion', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/promo`);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await snap(page, 'organizer-promo');
+
+  for (const [name, format] of [
+    ['flyer', 'Flyer'],
+    ['post', 'Beitrag'],
+    ['story', 'Story'],
+    ['banner', 'Banner'],
+  ] as const) {
+    await page.getByRole('button', { name: format, exact: true }).click();
+    await page.waitForLoadState('networkidle');
+    await snap(page, `organizer-promo-${name}`);
+  }
+});
+
+test('settings', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/settings`);
+  await expect(page.getByRole('tab', { name: 'Termin & Ort' })).toBeVisible();
+  await snap(page, 'organizer-settings');
+
+  for (const [name, tab] of [
+    ['participation', 'Mitmachen'],
+    ['fees', 'Gebühren'],
+    ['dropoff', 'Abgabe'],
+    ['items', 'Artikel'],
+    ['sale', 'Verkauf'],
+  ] as const) {
+    await selectTab(page, tab, { exact: true });
+    await snap(page, `organizer-settings-${name}`);
+  }
+
+  await selectTab(page, 'Termin & Ort');
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Basar löschen' }),
+    'organizer-settings-delete'
+  );
+});
+
+// Bazaars of other organizers in the other states of their life
+const OTHER_BAZAARS = [
+  ['upcoming', USERS.skiOrganizer, SKI_BAZAAR],
+  ['ended', USERS.pastOrganizer, YARD_SALE],
+  ['ended-long-ago', USERS.pastOrganizer, BOOK_SALE],
+  ['pending-approval', USERS.newOrganizer, PENDING_BAZAAR],
+  ['rejected', USERS.newOrganizer, REJECTED_BAZAAR],
+] as const;
+
+for (const [name, email, title] of OTHER_BAZAARS) {
+  test(`bazaar ${name}`, async ({ page }) => {
+    await login(page, email, 'organizer');
+    const bazaar = await bazaarPath(page, title);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await snap(page, `organizer-${name}`);
+    await page.goto(`${bazaar}/sellers`);
+    await page.waitForLoadState('networkidle');
+    await snap(page, `organizer-${name}-sellers`);
+    await page.goto(`${bazaar}/cash`);
+    await page.waitForLoadState('networkidle');
+    await snap(page, `organizer-${name}-settlement`);
+  });
+}
+
+test('new bazaar', async ({ page }) => {
+  await login(page, USERS.organizer, 'organizer');
+  await page.goto('/events/new');
+  await expect(page.getByRole('button', { name: 'Ohne Vorlage weiter' })).toBeVisible();
+  await snap(page, 'organizer-new-template');
+
+  await page.getByRole('button', { name: /^Kinderbasar Kinderkleidung/ }).click();
+  await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
+  await snap(page, 'organizer-new-when-where');
+
+  // "Weiter" without a date shows what is missing
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await snap(page, 'organizer-new-when-where-errors');
+});
+
+test('helper at the cash desk', async ({ page }) => {
+  await login(page, USERS.helper, 'organizer');
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'helper-home');
+  const bazaar = await bazaarPath(page, KIDS_BAZAAR);
+  await page.goto(`${bazaar}/checkout`);
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'helper-checkout');
+});
