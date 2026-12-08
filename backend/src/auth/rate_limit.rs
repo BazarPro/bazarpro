@@ -42,7 +42,9 @@ pub async fn may_sign_up(db: &PgPool, client: &Client) -> sqlx::Result<bool> {
 pub async fn try_consume(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::Result<bool> {
     // A full bucket is not stored. An existing one is only updated while an attempt is
     // left: the row lock makes parallel requests see each other's attempt
-    let taken: Option<bool> = sqlx::query_scalar(
+    let taken: Option<bool> = sql_scalar!(
+        fetch_optional,
+        db,
         "INSERT INTO auth_rate_limits AS l (identifier, attempts_left, last_attempt_at)
          VALUES ($1, $2 - 1, now())
          ON CONFLICT (identifier) DO UPDATE SET
@@ -52,47 +54,44 @@ pub async fn try_consume(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::
          WHERE least($2, l.attempts_left
              + extract(epoch FROM now() - l.last_attempt_at) * $3) >= 1
          RETURNING true",
-    )
-    .bind(identifier)
-    .bind(per_hour)
-    .bind(per_hour / 3600.0)
-    .fetch_optional(db)
-    .await?;
+        identifier,
+        per_hour,
+        per_hour / 3600.0
+    );
     Ok(taken.is_some())
 }
 
 /// Gives back an attempt taken with `try_consume`.
 pub async fn refund(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        db,
         "UPDATE auth_rate_limits SET attempts_left = least($2, attempts_left + 1)
          WHERE identifier = $1",
-    )
-    .bind(identifier)
-    .bind(per_hour)
-    .execute(db)
-    .await?;
+        identifier,
+        per_hour
+    );
     Ok(())
 }
 
 pub async fn reset(db: &PgPool, identifier: &str) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM auth_rate_limits WHERE identifier = $1")
-        .bind(identifier)
-        .execute(db)
-        .await?;
+    sql_exec!(
+        db,
+        "DELETE FROM auth_rate_limits WHERE identifier = $1",
+        identifier
+    );
     Ok(())
 }
 
 /// Forgets the attempts for an address, when its account is anonymized.
 pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        conn,
         "DELETE FROM auth_rate_limits
          WHERE identifier = ANY($1) OR starts_with(identifier, $2) OR starts_with(identifier, $3)",
-    )
-    .bind([format!("password:{email}"), format!("codeMail:{email}")])
-    .bind(format!("password:{email}|"))
-    .bind(format!("code:{email}|"))
-    .execute(conn)
-    .await?;
+        [format!("password:{email}"), format!("codeMail:{email}")],
+        format!("password:{email}|"),
+        format!("code:{email}|")
+    );
     Ok(())
 }
 

@@ -113,12 +113,12 @@ impl Seeder {
         let mut categories = HashMap::new();
         for (cat, names) in CATEGORIES {
             let label = names.get(locale);
-            let existing: Option<Uuid> = sqlx::query_scalar(
+            let existing: Option<Uuid> = sql_scalar!(
+                fetch_optional,
+                ctx.conn(),
                 "SELECT id FROM categories WHERE label = $1 ORDER BY created_at LIMIT 1",
-            )
-            .bind(label)
-            .fetch_optional(ctx.conn())
-            .await?;
+                label
+            );
             let id = match existing {
                 Some(id) => id,
                 None => {
@@ -127,13 +127,13 @@ impl Seeder {
                         Locale::De => json!({ "en": names.en }),
                         Locale::En => json!({}),
                     };
-                    sqlx::query_scalar(
+                    sql_scalar!(
+                        fetch_one,
+                        ctx.conn(),
                         "INSERT INTO categories (label, translations) VALUES ($1, $2) RETURNING id",
+                        label,
+                        translations
                     )
-                    .bind(label)
-                    .bind(translations)
-                    .fetch_one(ctx.conn())
-                    .await?
                 }
             };
             categories.insert(*cat, id);
@@ -143,12 +143,12 @@ impl Seeder {
         let mut subs = HashMap::new();
         for category in &crate::modules::categories::DEFAULT_CATEGORIES {
             let label = crate::modules::categories::default_label(category.label, english);
-            let id: Option<Uuid> = sqlx::query_scalar(
+            let id: Option<Uuid> = sql_scalar!(
+                fetch_optional,
+                ctx.conn(),
                 "SELECT id FROM categories WHERE label = $1 ORDER BY created_at LIMIT 1",
-            )
-            .bind(label)
-            .fetch_optional(ctx.conn())
-            .await?;
+                label
+            );
             if let Some(id) = id {
                 subs.insert(category.label, id);
             }
@@ -160,9 +160,7 @@ impl Seeder {
                 .filter_map(|key| images.get(key).copied())
                 .collect()
         });
-        let now: DateTime<Utc> = sqlx::query_scalar("SELECT now()")
-            .fetch_one(ctx.conn())
-            .await?;
+        let now: DateTime<Utc> = sql_scalar!(fetch_one, ctx.conn(), "SELECT now()");
         Ok(Self {
             locale,
             now,
@@ -197,11 +195,12 @@ impl Seeder {
 
     /// The user with this email, created with a password account if missing.
     pub async fn ensure_user(&self, ctx: &mut Ctx, spec: &UserSpec<'_>) -> AppResult<Uuid> {
-        let existing: Option<Uuid> =
-            sqlx::query_scalar("SELECT id FROM users WHERE email = $1 ORDER BY created_at LIMIT 1")
-                .bind(spec.email)
-                .fetch_optional(ctx.conn())
-                .await?;
+        let existing: Option<Uuid> = sql_scalar!(
+            fetch_optional,
+            ctx.conn(),
+            "SELECT id FROM users WHERE email = $1 ORDER BY created_at LIMIT 1",
+            spec.email
+        );
         if let Some(id) = existing {
             return Ok(id);
         }
@@ -209,40 +208,13 @@ impl Seeder {
         let first = spec.first_name.or(parts.next()).unwrap_or(spec.name);
         let last = spec.last_name.or(parts.next()).unwrap_or("User");
         let created = self.now - Duration::days(spec.days_ago);
-        let id: Uuid = sqlx::query_scalar(
-            "INSERT INTO users (name, email, first_name, last_name, system_role, status, is_mail_confirmed,
+        let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO users (name, email, first_name, last_name, system_role, status, is_mail_confirmed,
                email_verified_at, needs_onboarding, street, zip_code, city, country, phone, locale, created_at)
              VALUES ($1, $2, $3, $4, $5::system_role, $6::user_status, $7, $8, false, $9, $10, $11, $12,
                $13, $14::locale, $15)
-             RETURNING id",
-        )
-        .bind(spec.name)
-        .bind(spec.email)
-        .bind(first)
-        .bind(last)
-        .bind(if spec.admin { "admin" } else { "user" })
-        .bind(spec.status)
-        .bind(spec.verified)
-        .bind(spec.verified.then_some(created))
-        .bind(spec.street.as_deref())
-        .bind(spec.zip_code)
-        .bind(spec.city)
-        .bind(spec.country)
-        .bind(spec.phone.as_deref())
-        .bind(spec.locale.map(Locale::as_str))
-        .bind(created)
-        .fetch_one(ctx.conn())
-        .await?;
-        sqlx::query(
-            "INSERT INTO auth_accounts (user_id, provider, provider_account_id, secret, email_verified)
-             VALUES ($1, 'password', $2, $3, $4)",
-        )
-        .bind(id)
-        .bind(spec.email)
-        .bind(PASSWORD_HASH)
-        .bind(spec.verified.then_some(spec.email))
-        .execute(ctx.conn())
-        .await?;
+             RETURNING id", spec.name, spec.email, first, last, if spec.admin { "admin" } else { "user" }, spec.status, spec.verified, spec.verified.then_some(created), spec.street.as_deref(), spec.zip_code, spec.city, spec.country, spec.phone.as_deref(), spec.locale.map(Locale::as_str), created);
+        sql_exec!(ctx.conn(), "INSERT INTO auth_accounts (user_id, provider, provider_account_id, secret, email_verified)
+             VALUES ($1, 'password', $2, $3, $4)", id, spec.email, PASSWORD_HASH, spec.verified.then_some(spec.email));
         Ok(id)
     }
 
@@ -253,15 +225,14 @@ impl Seeder {
         user: Uuid,
         role: &str,
     ) -> AppResult<()> {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "INSERT INTO event_roles (event_id, user_id, role) VALUES ($1, $2, $3::event_role_kind)
              ON CONFLICT DO NOTHING",
-        )
-        .bind(event)
-        .bind(user)
-        .bind(role)
-        .execute(ctx.conn())
-        .await?;
+            event,
+            user,
+            role
+        );
         Ok(())
     }
 
@@ -274,37 +245,28 @@ impl Seeder {
         payout_received: bool,
     ) -> AppResult<()> {
         self.add_role(ctx, event, user, "seller").await?;
-        let number: i32 = sqlx::query_scalar(
+        let number: i32 = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "UPDATE events SET last_seller_number = COALESCE(last_seller_number, 0) + 1
              WHERE id = $1 RETURNING last_seller_number",
-        )
-        .bind(event)
-        .fetch_one(ctx.conn())
-        .await?;
-        sqlx::query(
-            "INSERT INTO event_sellers (event_id, user_id, payout_received, total_fee, commission_fee,
+            event
+        );
+        sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, payout_received, total_fee, commission_fee,
                payout_amount, number)
-             VALUES ($1, $2, $3, 0, 0, 0, $4)",
-        )
-        .bind(event)
-        .bind(user)
-        .bind(payout_received)
-        .bind(number)
-        .execute(ctx.conn())
-        .await?;
+             VALUES ($1, $2, $3, 0, 0, 0, $4)", event, user, payout_received, number);
         Ok(())
     }
 
     pub async fn set_images(ctx: &mut Ctx, product: Uuid, images: &[Uuid]) -> AppResult<()> {
         for (position, file) in images.iter().enumerate() {
-            sqlx::query(
+            sql_exec!(
+                ctx.conn(),
                 "INSERT INTO product_images (product_id, position, file_id) VALUES ($1, $2, $3)",
-            )
-            .bind(product)
-            .bind(position as i16)
-            .bind(file)
-            .execute(ctx.conn())
-            .await?;
+                product,
+                position as i16,
+                file
+            );
         }
         Ok(())
     }
@@ -366,10 +328,12 @@ async fn load_images(
 /// Inserts the demo data. Skips when the database is already seeded, because review
 /// apps run it on every deploy; then it only moves the running demo bazaars to today.
 pub async fn run(state: &AppState, options: Options) -> anyhow::Result<String> {
-    let seeded: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)")
-        .bind(core::SEED_ADMIN_EMAIL)
-        .fetch_one(&state.db)
-        .await?;
+    let seeded: bool = sql_scalar!(
+        fetch_one,
+        &state.db,
+        "SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)",
+        core::SEED_ADMIN_EMAIL
+    );
     if seeded && !options.force {
         let mut ctx = Ctx::begin(state).await?;
         refresh_running(&mut ctx).await?;
@@ -384,9 +348,10 @@ pub async fn run(state: &AppState, options: Options) -> anyhow::Result<String> {
     let mut ctx = Ctx::begin(state).await?;
     // The backend created the German default categories on its first start. Without users
     // nothing uses them yet, and `--locale en` would show them next to the English ones.
-    sqlx::query("DELETE FROM categories WHERE NOT EXISTS (SELECT 1 FROM users)")
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM categories WHERE NOT EXISTS (SELECT 1 FROM users)"
+    );
     ctx.call(None, "seed.seedFeatureFlags", json!({}))
         .await
         .map_err(failed)?;
@@ -404,16 +369,16 @@ pub async fn run(state: &AppState, options: Options) -> anyhow::Result<String> {
     extended::insert(&seeder, &mut ctx, &users).await?;
 
     // Reminders are due by the dates; the demo bazaars count as reminded
-    sqlx::query(
-        "UPDATE events SET reminder_day_before_sent_for = start_date, reminder_pickup_sent_for = end_date",
-    )
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET reminder_day_before_sent_for = start_date, reminder_pickup_sent_for = end_date"
+    );
     // Emails the functions scheduled for the demo accounts
-    sqlx::query("DELETE FROM jobs WHERE created_at = now() AND kind = ANY($1)")
-        .bind([mail::NOTIFICATION_JOB, mail::VERIFICATION_JOB])
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM jobs WHERE created_at = now() AND kind = ANY($1)",
+        [mail::NOTIFICATION_JOB, mail::VERIFICATION_JOB]
+    );
     // Sales and sellers inserted directly get their snapshots like real ones
     crate::modules::seller_records::backfill_snapshots(ctx.conn()).await?;
     ctx.call(None, "moderation.refreshPlatformStats", json!({}))
@@ -445,8 +410,7 @@ pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
         .iter()
         .flat_map(|title| [title.de, title.en])
         .collect();
-    let moved: Vec<Uuid> = sqlx::query_scalar(
-        "UPDATE events SET
+    let moved: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "UPDATE events SET
            dropoff_start = dropoff_start + (date_trunc('hour', now()) - interval '2 hours' - start_date),
            dropoff_end = dropoff_end + (date_trunc('hour', now()) - interval '2 hours' - start_date),
            pickup_start = pickup_start + (date_trunc('hour', now()) - interval '2 hours' - start_date),
@@ -459,15 +423,12 @@ pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
              ELSE features END,
            reminder_day_before_sent_for = date_trunc('hour', now()) - interval '2 hours'
          WHERE title = ANY($1) AND end_date < now() + interval '1 day'
-         RETURNING id",
-    )
-    .bind(&titles)
-    .fetch_all(ctx.conn())
-    .await?;
-    sqlx::query("UPDATE events SET reminder_pickup_sent_for = end_date WHERE id = ANY($1)")
-        .bind(&moved)
-        .execute(ctx.conn())
-        .await?;
+         RETURNING id", &titles);
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET reminder_pickup_sent_for = end_date WHERE id = ANY($1)",
+        &moved
+    );
     for id in moved {
         ctx.touch(crate::realtime::Topic::Event(id));
     }
@@ -482,18 +443,20 @@ pub async fn create_feature_showcase(
     title: &str,
     locale: Locale,
 ) -> AppResult<core::Showcase> {
-    let images: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT file_id FROM product_images GROUP BY file_id ORDER BY min(position), file_id",
-    )
-    .fetch_all(ctx.conn())
-    .await?;
+    let images: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT file_id FROM product_images GROUP BY file_id ORDER BY min(position), file_id"
+    );
     let cover = images.first().copied();
     let seeder = Seeder::load(ctx, locale, HashMap::new(), Some(images)).await?;
     let mut user = async |email: &str| -> AppResult<Uuid> {
-        let id: Option<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
-            .bind(email)
-            .fetch_optional(ctx.conn())
-            .await?;
+        let id: Option<Uuid> = sql_scalar!(
+            fetch_optional,
+            ctx.conn(),
+            "SELECT id FROM users WHERE email = $1",
+            email
+        );
         id.ok_or_else(|| {
             crate::error::AppError::coded(
                 axum::http::StatusCode::NOT_FOUND,

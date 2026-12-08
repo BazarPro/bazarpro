@@ -80,19 +80,8 @@ pub struct LogEntry<'a> {
 }
 
 pub async fn log_action(ctx: &mut Ctx, entry: LogEntry<'_>) -> sqlx::Result<()> {
-    sqlx::query(
-        "INSERT INTO moderation_log (admin_id, action, target_type, target_id, target_label, reason, report_id)
-         VALUES ($1, $2::moderation_action, $3::report_target, $4, $5, $6, $7)",
-    )
-    .bind(entry.admin)
-    .bind(entry.action)
-    .bind(entry.target_type)
-    .bind(entry.target_id)
-    .bind(entry.target_label)
-    .bind(entry.reason)
-    .bind(entry.report)
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(ctx.conn(), "INSERT INTO moderation_log (admin_id, action, target_type, target_id, target_label, reason, report_id)
+         VALUES ($1, $2::moderation_action, $3::report_target, $4, $5, $6, $7)", entry.admin, entry.action, entry.target_type, entry.target_id, entry.target_label, entry.reason, entry.report);
     ctx.touch(Topic::Admin);
     Ok(())
 }
@@ -221,12 +210,12 @@ async fn describe_target(ctx: &mut Ctx, target: Target, id: Uuid) -> AppResult<T
             }
         },
         Target::Question => {
-            let question: Option<(String, Uuid, Uuid)> = sqlx::query_as(
+            let question: Option<(String, Uuid, Uuid)> = sql_as!(
+                fetch_optional,
+                ctx.conn(),
                 "SELECT question, product_id, asker_id FROM product_questions WHERE id = $1",
-            )
-            .bind(id)
-            .fetch_optional(ctx.conn())
-            .await?;
+                id
+            );
             match question {
                 None => missing,
                 Some((question, product, asker)) => {
@@ -276,17 +265,9 @@ async fn close_report(
     status: &str,
     note: Option<&str>,
 ) -> AppResult<()> {
-    let row: Option<(String, Uuid, Option<Uuid>, Option<String>)> = sqlx::query_as(
-        "UPDATE reports SET status = $2::report_status, resolved_at = now(), resolved_by = $3, resolution_note = $4
+    let row: Option<(String, Uuid, Option<Uuid>, Option<String>)> = sql_as!(fetch_optional, ctx.conn(), "UPDATE reports SET status = $2::report_status, resolved_at = now(), resolved_by = $3, resolution_note = $4
          WHERE id = $1 AND status = 'open'
-         RETURNING target_type::text, target_id, reporter_id, reporter_email",
-    )
-    .bind(report)
-    .bind(status)
-    .bind(admin)
-    .bind(note)
-    .fetch_optional(ctx.conn())
-    .await?;
+         RETURNING target_type::text, target_id, reporter_id, reporter_email", report, status, admin, note);
     let Some((target_type, target_id, reporter, email)) = row else {
         return Ok(());
     };
@@ -340,13 +321,13 @@ async fn close_reports_for_target(
     status: &str,
     note: Option<&str>,
 ) -> AppResult<()> {
-    let reports: Vec<Uuid> = sqlx::query_scalar(
+    let reports: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id FROM reports WHERE target_type = $1::report_target AND target_id = $2 AND status = 'open' ORDER BY created_at",
-    )
-    .bind(target.as_str())
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
+        target.as_str(),
+        id
+    );
     for report in reports {
         close_report(ctx, admin, report, status, note).await?;
     }
@@ -432,52 +413,34 @@ async fn report_content(ctx: &mut Ctx, args: ReportArgs) -> AppResult<()> {
     if !target.exists {
         return Err(AppError::not_found("notFound.content"));
     }
-    let (last_hour, anonymous_last_hour): (i64, i64) = sqlx::query_as(
-        "SELECT count(*), count(*) FILTER (WHERE reporter_id IS NULL) FROM reports WHERE created_at >= now() - interval '1 hour'",
-    )
-    .fetch_one(ctx.conn())
-    .await?;
+    let (last_hour, anonymous_last_hour): (i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*), count(*) FILTER (WHERE reporter_id IS NULL) FROM reports WHERE created_at >= now() - interval '1 hour'"
+    );
     if user.is_none() && anonymous_last_hour >= MAX_ANONYMOUS_REPORTS_PER_HOUR {
         return Err(AppError::too_many_requests("report.rateLimited"));
     }
-    let open_for_target: i64 = sqlx::query_scalar(
+    let open_for_target: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT count(*) FROM reports WHERE target_type = $1::report_target AND target_id = $2 AND status = 'open'",
-    )
-    .bind(args.target_type.as_str())
-    .bind(target_id)
-    .fetch_one(ctx.conn())
-    .await?;
+        args.target_type.as_str(),
+        target_id
+    );
     if open_for_target >= MAX_OPEN_REPORTS_PER_TARGET {
         return Err(AppError::bad_request("report.alreadyReported"));
     }
-    let (mine, mine_for_target): (i64, i64) = sqlx::query_as(
-        "SELECT count(*), count(*) FILTER (WHERE target_type = $3::report_target AND target_id = $4)
-         FROM reports WHERE status = 'open' AND (reporter_id = $1 OR ($1 IS NULL AND reporter_email = $2))",
-    )
-    .bind(user)
-    .bind(&email)
-    .bind(args.target_type.as_str())
-    .bind(target_id)
-    .fetch_one(ctx.conn())
-    .await?;
+    let (mine, mine_for_target): (i64, i64) = sql_as!(fetch_one, ctx.conn(), "SELECT count(*), count(*) FILTER (WHERE target_type = $3::report_target AND target_id = $4)
+         FROM reports WHERE status = 'open' AND (reporter_id = $1 OR ($1 IS NULL AND reporter_email = $2))", user, &email, args.target_type.as_str(), target_id);
     if mine_for_target > 0 {
         return Err(AppError::bad_request("report.youReported"));
     }
     if mine >= MAX_OPEN_REPORTS_PER_REPORTER {
         return Err(AppError::bad_request("report.tooManyOpen"));
     }
-    sqlx::query(
-        "INSERT INTO reports (target_type, target_id, reason, details, reporter_id, reporter_email, status)
-         VALUES ($1::report_target, $2, $3::report_reason, $4, $5, $6, 'open')",
-    )
-    .bind(args.target_type.as_str())
-    .bind(target_id)
-    .bind(args.reason.as_str())
-    .bind(&details)
-    .bind(user)
-    .bind(if user.is_some() { None } else { email })
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(ctx.conn(), "INSERT INTO reports (target_type, target_id, reason, details, reporter_id, reporter_email, status)
+         VALUES ($1::report_target, $2, $3::report_reason, $4, $5, $6, 'open')", args.target_type.as_str(), target_id, args.reason.as_str(), &details, user, if user.is_some() { None } else { email });
     ctx.touch(Topic::Admin);
     // Further reports about the same content and floods only raise the badge count
     if open_for_target == 0 && last_hour < MAX_REPORT_MAILS_PER_HOUR {
@@ -514,8 +477,7 @@ async fn get_overview(ctx: &mut Ctx, _: NoArgs) -> AppResult<Overview> {
     require_admin(ctx).await?;
     ctx.read(Topic::Admin);
     ctx.read(Topic::Events);
-    Ok(sqlx::query_as(
-        "SELECT
+    Ok(sql_as!(fetch_one, ctx.conn(), "SELECT
            (SELECT count(*) FROM reports WHERE status = 'open') AS open_reports,
            (SELECT count(*) FROM events WHERE approval_status = 'pending' AND visibility = 'public') AS pending_events,
            (SELECT count(*) FROM contact_messages WHERE handled_at IS NULL) AS unhandled_messages,
@@ -528,23 +490,16 @@ async fn get_overview(ctx: &mut Ctx, _: NoArgs) -> AppResult<Overview> {
            (SELECT products FROM platform_stats) AS products,
            (SELECT updated_at FROM platform_stats) AS stats_updated_at,
            (SELECT count(*) FROM products WHERE hidden_at IS NOT NULL) AS hidden_products,
-           (SELECT count(*) FROM events WHERE hidden_at IS NOT NULL) AS hidden_events",
-    )
-    .fetch_one(ctx.conn())
-    .await?)
+           (SELECT count(*) FROM events WHERE hidden_at IS NOT NULL) AS hidden_events"))
 }
 
 /// Counts users (people, not walk-ins or deleted accounts) and items for the overview.
 async fn refresh_platform_stats(ctx: &mut Ctx, _: NoArgs) -> AppResult<()> {
-    sqlx::query(
-        "INSERT INTO platform_stats (users, products, updated_at)
+    sql_exec!(ctx.conn(), "INSERT INTO platform_stats (users, products, updated_at)
          SELECT (SELECT count(*) FROM users WHERE managed_by_event_id IS NULL AND status IS DISTINCT FROM 'deleted'),
                 (SELECT count(*) FROM products), now()
          ON CONFLICT (singleton) DO UPDATE SET users = EXCLUDED.users, products = EXCLUDED.products,
-           updated_at = EXCLUDED.updated_at",
-    )
-    .execute(ctx.conn())
-    .await?;
+           updated_at = EXCLUDED.updated_at");
     ctx.touch(Topic::Admin);
     Ok(())
 }
@@ -623,15 +578,9 @@ async fn list_reports(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Vec<ReportVi
         ));
     }
     ctx.read(Topic::Admin);
-    let reports: Vec<ReportRow> = sqlx::query_as(
-        "SELECT id, created_at, target_type::text AS target_type, target_id, reason::text AS reason, details,
+    let reports: Vec<ReportRow> = sql_as!(fetch_all, ctx.conn(), "SELECT id, created_at, target_type::text AS target_type, target_id, reason::text AS reason, details,
                 reporter_id, reporter_email, status::text AS status, resolved_at, resolved_by, resolution_note
-         FROM reports WHERE status = $1::report_status ORDER BY created_at DESC LIMIT $2",
-    )
-    .bind(&args.status)
-    .bind(LIST_LIMIT)
-    .fetch_all(ctx.conn())
-    .await?;
+         FROM reports WHERE status = $1::report_status ORDER BY created_at DESC LIMIT $2", &args.status, LIST_LIMIT);
     let mut views = Vec::new();
     for report in reports {
         let target = describe_target(
@@ -640,13 +589,13 @@ async fn list_reports(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Vec<ReportVi
             report.target_id,
         )
         .await?;
-        let count: i64 = sqlx::query_scalar(
+        let count: i64 = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "SELECT count(*) FROM reports WHERE target_type = $1::report_target AND target_id = $2",
-        )
-        .bind(&report.target_type)
-        .bind(report.target_id)
-        .fetch_one(ctx.conn())
-        .await?;
+            &report.target_type,
+            report.target_id
+        );
         let reporter = match report.reporter_id {
             Some(id) => docs::user(ctx.conn(), id).await?,
             None => None,
@@ -702,12 +651,12 @@ async fn resolve_report(ctx: &mut Ctx, args: ResolveArgs) -> AppResult<()> {
             &[("details", "status")],
         ));
     }
-    let report: Option<(String, String, Uuid)> = sqlx::query_as(
+    let report: Option<(String, String, Uuid)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT status::text, target_type::text, target_id FROM reports WHERE id = $1",
-    )
-    .bind(args.report_id.0)
-    .fetch_optional(ctx.conn())
-    .await?;
+        args.report_id.0
+    );
     let (status, target_type, target_id) =
         report.ok_or_else(|| AppError::not_found("notFound.report"))?;
     if status != "open" {
@@ -760,14 +709,13 @@ async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
         .await?
         .ok_or_else(|| AppError::not_found("notFound.product"))?;
     let reason = require_reason(&args.reason)?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE products SET hidden_at = now(), hidden_by = $2, hidden_reason = $3 WHERE id = $1",
-    )
-    .bind(product.id)
-    .bind(admin)
-    .bind(&reason)
-    .execute(ctx.conn())
-    .await?;
+        product.id,
+        admin,
+        &reason
+    );
     touch_product(ctx, product.id, product.vendor_id).await?;
     log_action(
         ctx,
@@ -819,11 +767,12 @@ async fn touch_product(ctx: &mut Ctx, product: Uuid, vendor: Uuid) -> sqlx::Resu
     ctx.touch(Topic::Product(product));
     ctx.touch(Topic::User(vendor));
     ctx.touch(Topic::Table("products"));
-    let events: Vec<Uuid> =
-        sqlx::query_scalar("SELECT event_id FROM event_products WHERE product_id = $1")
-            .bind(product)
-            .fetch_all(ctx.conn())
-            .await?;
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT event_id FROM event_products WHERE product_id = $1",
+        product
+    );
     for event in events {
         ctx.touch(Topic::Event(event));
     }
@@ -844,10 +793,11 @@ async fn restore_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<()> {
     if product.moderation.is_none() {
         return Ok(());
     }
-    sqlx::query("UPDATE products SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL WHERE id = $1")
-        .bind(product.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL WHERE id = $1",
+        product.id
+    );
     touch_product(ctx, product.id, product.vendor_id).await?;
     log_action(
         ctx,
@@ -897,14 +847,13 @@ async fn hide_event(ctx: &mut Ctx, args: HideEventArgs) -> AppResult<()> {
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;
     let reason = require_reason(&args.reason)?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET hidden_at = now(), hidden_by = $2, hidden_reason = $3 WHERE id = $1",
-    )
-    .bind(event.id)
-    .bind(admin)
-    .bind(&reason)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        admin,
+        &reason
+    );
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::Events);
     log_action(
@@ -964,12 +913,11 @@ async fn restore_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
     if event.moderation.is_none() {
         return Ok(());
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL WHERE id = $1",
-    )
-    .bind(event.id)
-    .execute(ctx.conn())
-    .await?;
+        event.id
+    );
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::Events);
     log_action(
@@ -1012,12 +960,12 @@ struct DeleteQuestionArgs {
 
 async fn delete_question(ctx: &mut Ctx, args: DeleteQuestionArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
-    let question: Option<(String, Option<String>, Uuid, Uuid)> = sqlx::query_as(
+    let question: Option<(String, Option<String>, Uuid, Uuid)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT question, answer, product_id, asker_id FROM product_questions WHERE id = $1",
-    )
-    .bind(args.question_id.0)
-    .fetch_optional(ctx.conn())
-    .await?;
+        args.question_id.0
+    );
     let (question, answer, product_id, asker) =
         question.ok_or_else(|| AppError::not_found("notFound.question"))?;
     let reason = require_reason(&args.reason)?;
@@ -1031,10 +979,11 @@ async fn delete_question(ctx: &mut Ctx, args: DeleteQuestionArgs) -> AppResult<(
         Some(&reason),
     )
     .await?;
-    sqlx::query("DELETE FROM product_questions WHERE id = $1")
-        .bind(args.question_id.0)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM product_questions WHERE id = $1",
+        args.question_id.0
+    );
     ctx.touch(Topic::Product(product_id));
     let label = match &answer {
         Some(answer) => format!("„{question}“ / Antwort: „{answer}“"),
@@ -1122,10 +1071,11 @@ async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
         Duration::zero(),
     )
     .await?;
-    sqlx::query("UPDATE users SET status = 'banned' WHERE id = $1")
-        .bind(target)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET status = 'banned' WHERE id = $1",
+        target
+    );
     revoke_sessions(ctx.conn(), target).await?;
     ctx.touch(Topic::User(target));
     let label = user
@@ -1164,14 +1114,9 @@ async fn unban_user(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
         return Ok(());
     }
     // An account deleted before the ban stays deleted and is anonymized after the grace period
-    sqlx::query(
-        "UPDATE users
+    sql_exec!(ctx.conn(), "UPDATE users
          SET status = CASE WHEN deletion_requested_at IS NULL THEN 'active' ELSE 'deleted' END::user_status
-         WHERE id = $1",
-    )
-        .bind(user.id)
-        .execute(ctx.conn())
-        .await?;
+         WHERE id = $1", user.id);
     ctx.touch(Topic::User(user.id));
     let label = user
         .name
@@ -1268,32 +1213,32 @@ async fn list_products(
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty());
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT count(*) FROM products
          WHERE ($1::uuid IS NULL OR vendor_id = $1) AND (NOT $2 OR hidden_at IS NOT NULL)
            AND ($3::text IS NULL OR title ILIKE $3 OR description ILIKE $3 OR id::text = $4)",
-    )
-    .bind(args.vendor_id.map(|id| id.0))
-    .bind(args.only_hidden == Some(true))
-    .bind(term.map(like))
-    .bind(term.map(str::to_lowercase))
-    .fetch_one(ctx.conn())
-    .await?;
+        args.vendor_id.map(|id| id.0),
+        args.only_hidden == Some(true),
+        term.map(like),
+        term.map(str::to_lowercase)
+    );
     let (page, total_pages, offset) = content_page(args.page, total);
-    let ids: Vec<Uuid> = sqlx::query_scalar(
+    let ids: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id FROM products
          WHERE ($1::uuid IS NULL OR vendor_id = $1) AND (NOT $2 OR hidden_at IS NOT NULL)
            AND ($3::text IS NULL OR title ILIKE $3 OR description ILIKE $3 OR id::text = $4)
          ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6",
-    )
-    .bind(args.vendor_id.map(|id| id.0))
-    .bind(args.only_hidden == Some(true))
-    .bind(term.map(like))
-    .bind(term.map(str::to_lowercase))
-    .bind(CONTENT_PAGE_SIZE)
-    .bind(offset)
-    .fetch_all(ctx.conn())
-    .await?;
+        args.vendor_id.map(|id| id.0),
+        args.only_hidden == Some(true),
+        term.map(like),
+        term.map(str::to_lowercase),
+        CONTENT_PAGE_SIZE,
+        offset
+    );
     let config = ctx.state.config.clone();
     let mut result = Vec::new();
     for id in ids {
@@ -1368,28 +1313,14 @@ async fn list_questions(
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty());
-    let total: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM product_questions q
-         WHERE ($1::uuid IS NULL OR q.asker_id = $1) AND ($2::text IS NULL OR q.question ILIKE $2 OR q.answer ILIKE $2)",
-    )
-    .bind(args.asker_id.map(|id| id.0))
-    .bind(term.map(like))
-    .fetch_one(ctx.conn())
-    .await?;
+    let total: i64 = sql_scalar!(fetch_one, ctx.conn(), "SELECT count(*) FROM product_questions q
+         WHERE ($1::uuid IS NULL OR q.asker_id = $1) AND ($2::text IS NULL OR q.question ILIKE $2 OR q.answer ILIKE $2)", args.asker_id.map(|id| id.0), term.map(like));
     let (page, total_pages, offset) = content_page(args.page, total);
-    let mut questions: Vec<AdminQuestion> = sqlx::query_as(
-        "SELECT q.id, q.created_at AS creation_time, q.event_id, q.product_id, q.asker_id, q.question, q.answer,
+    let mut questions: Vec<AdminQuestion> = sql_as!(fetch_all, ctx.conn(), "SELECT q.id, q.created_at AS creation_time, q.event_id, q.product_id, q.asker_id, q.question, q.answer,
                 q.answered_by, q.created_at, q.answered_at, COALESCE(p.title, 'Gelöschter Artikel') AS product_title
          FROM product_questions q LEFT JOIN products p ON p.id = q.product_id
          WHERE ($1::uuid IS NULL OR q.asker_id = $1) AND ($2::text IS NULL OR q.question ILIKE $2 OR q.answer ILIKE $2)
-         ORDER BY q.created_at DESC, q.id DESC LIMIT $3 OFFSET $4",
-    )
-    .bind(args.asker_id.map(|id| id.0))
-    .bind(term.map(like))
-    .bind(CONTENT_PAGE_SIZE)
-    .bind(offset)
-    .fetch_all(ctx.conn())
-    .await?;
+         ORDER BY q.created_at DESC, q.id DESC LIMIT $3 OFFSET $4", args.asker_id.map(|id| id.0), term.map(like), CONTENT_PAGE_SIZE, offset);
     for question in &mut questions {
         let asker = docs::user(ctx.conn(), question.asker_id).await?;
         question.asker_name = name_or_email(asker.as_ref())
@@ -1468,28 +1399,30 @@ async fn get_user_summary(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<Use
     let Some(user) = docs::user(ctx.conn(), args.user_id.0).await? else {
         return Ok(None);
     };
-    let (products, hidden, questions, seller_events, reports): (i64, i64, i64, i64, i64) =
-        sqlx::query_as(
-            "SELECT (SELECT count(*) FROM products WHERE vendor_id = $1),
+    let (products, hidden, questions, seller_events, reports): (i64, i64, i64, i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT (SELECT count(*) FROM products WHERE vendor_id = $1),
                 (SELECT count(*) FROM products WHERE vendor_id = $1 AND hidden_at IS NOT NULL),
                 (SELECT count(*) FROM product_questions WHERE asker_id = $1),
                 (SELECT count(*) FROM event_roles WHERE user_id = $1 AND role = 'seller'),
                 (SELECT count(*) FROM reports WHERE target_type = 'user' AND target_id = $1)",
-        )
-        .bind(user.id)
-        .fetch_one(ctx.conn())
-        .await?;
-    let events: Vec<(Uuid, String, bool)> =
-        sqlx::query_as("SELECT id, title, hidden_at IS NOT NULL FROM events WHERE organizer_id = $1 ORDER BY created_at")
-            .bind(user.id)
-            .fetch_all(ctx.conn())
-            .await?;
-    let history: Vec<LogView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {LOG_COLUMNS} FROM moderation_log WHERE target_type = 'user' AND target_id = $1 ORDER BY created_at DESC"
-    )))
-    .bind(user.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        user.id
+    );
+    let events: Vec<(Uuid, String, bool)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id, title, hidden_at IS NOT NULL FROM events WHERE organizer_id = $1 ORDER BY created_at",
+        user.id
+    );
+    let history: Vec<LogView> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {LOG_COLUMNS} FROM moderation_log WHERE target_type = 'user' AND target_id = $1 ORDER BY created_at DESC"
+        )),
+        user.id
+    );
     Ok(Some(UserSummary {
         id: user.id,
         email: user.email.clone().or_else(|| user.contact_email.clone()),
@@ -1547,14 +1480,11 @@ async fn list_messages(ctx: &mut Ctx, args: MessagesArgs) -> AppResult<Vec<Messa
     } else {
         "handled_at IS NULL ORDER BY created_at DESC"
     };
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+    Ok(sql_as!(fetch_all, ctx.conn(), sqlx::AssertSqlSafe(format!(
         "SELECT id, created_at AS creation_time, name, email, message, accepted_privacy_policy, created_at,
                 handled_at, handled_by
          FROM contact_messages WHERE {condition} LIMIT $1"
-    )))
-    .bind(LIST_LIMIT)
-    .fetch_all(ctx.conn())
-    .await?)
+    )), LIST_LIMIT))
 }
 
 #[derive(Deserialize)]
@@ -1566,15 +1496,8 @@ struct HandledArgs {
 
 async fn set_message_handled(ctx: &mut Ctx, args: HandledArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
-    sqlx::query(
-        "UPDATE contact_messages SET handled_at = CASE WHEN $2 THEN now() END, handled_by = CASE WHEN $2 THEN $3 END
-         WHERE id = $1",
-    )
-    .bind(args.message_id.0)
-    .bind(args.handled)
-    .bind(admin)
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(ctx.conn(), "UPDATE contact_messages SET handled_at = CASE WHEN $2 THEN now() END, handled_by = CASE WHEN $2 THEN $3 END
+         WHERE id = $1", args.message_id.0, args.handled, admin);
     ctx.touch(Topic::Admin);
     Ok(())
 }
@@ -1582,12 +1505,14 @@ async fn set_message_handled(ctx: &mut Ctx, args: HandledArgs) -> AppResult<()> 
 async fn list_log(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<LogView>> {
     require_admin(ctx).await?;
     ctx.read(Topic::Admin);
-    let mut entries: Vec<LogView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {LOG_COLUMNS} FROM moderation_log ORDER BY created_at DESC LIMIT $1"
-    )))
-    .bind(LIST_LIMIT)
-    .fetch_all(ctx.conn())
-    .await?;
+    let mut entries: Vec<LogView> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {LOG_COLUMNS} FROM moderation_log ORDER BY created_at DESC LIMIT $1"
+        )),
+        LIST_LIMIT
+    );
     for entry in &mut entries {
         let admin = docs::user(ctx.conn(), entry.admin_id).await?;
         // An anonymized admin has neither name nor address left
@@ -1624,12 +1549,12 @@ async fn get_menu_counts(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<MenuCount
         return Ok(None);
     }
     ctx.read(Topic::Admin);
-    let (open_reports, unhandled_messages): (i64, i64) = sqlx::query_as(
+    let (open_reports, unhandled_messages): (i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
         "SELECT (SELECT count(*) FROM reports WHERE status = 'open'),
-                (SELECT count(*) FROM contact_messages WHERE handled_at IS NULL)",
-    )
-    .fetch_one(ctx.conn())
-    .await?;
+                (SELECT count(*) FROM contact_messages WHERE handled_at IS NULL)"
+    );
     Ok(Some(MenuCounts {
         open_reports,
         unhandled_messages,

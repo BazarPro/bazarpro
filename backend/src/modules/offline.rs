@@ -89,11 +89,12 @@ async fn replay(ctx: &mut Ctx, args: ReplayArgs) -> AppResult<Vec<Replayed>> {
     let mut result = Vec::with_capacity(args.actions.len());
     for action in args.actions {
         let id = action.id.0;
-        let known: Option<Option<String>> =
-            sqlx::query_scalar("SELECT error FROM offline_actions WHERE id = $1")
-                .bind(id)
-                .fetch_optional(ctx.conn())
-                .await?;
+        let known: Option<Option<String>> = sql_scalar!(
+            fetch_optional,
+            ctx.conn(),
+            "SELECT error FROM offline_actions WHERE id = $1",
+            id
+        );
         if let Some(error) = known {
             result.push(Replayed {
                 id,
@@ -108,17 +109,13 @@ async fn replay(ctx: &mut Ctx, args: ReplayArgs) -> AppResult<Vec<Replayed>> {
             // Stored and shown at this bazaar, so it must be about one of its items
             Some(Refusal::of(AppError::bad_request("offline.wrongEvent")))
         } else {
-            sqlx::query("SAVEPOINT offline_action")
-                .execute(ctx.conn())
-                .await?;
+            sql_exec!(ctx.conn(), "SAVEPOINT offline_action");
             match ctx
                 .call(Some(user), &action.name, action.args.clone())
                 .await
             {
                 Ok(_) => {
-                    sqlx::query("RELEASE SAVEPOINT offline_action")
-                        .execute(ctx.conn())
-                        .await?;
+                    sql_exec!(ctx.conn(), "RELEASE SAVEPOINT offline_action");
                     None
                 }
                 // A conflict with a parallel mutation: the whole call is retried
@@ -126,9 +123,7 @@ async fn replay(ctx: &mut Ctx, args: ReplayArgs) -> AppResult<Vec<Replayed>> {
                 // Refused like online (withdrawn item, paid-out seller): undo what it did.
                 // Also an unexpected error, else it would hold up the queue behind it.
                 Err(err) => {
-                    sqlx::query("ROLLBACK TO SAVEPOINT offline_action")
-                        .execute(ctx.conn())
-                        .await?;
+                    sql_exec!(ctx.conn(), "ROLLBACK TO SAVEPOINT offline_action");
                     if err.code().is_none() {
                         tracing::error!(function = %action.name, error = %err, "offline action failed");
                     }
@@ -136,24 +131,23 @@ async fn replay(ctx: &mut Ctx, args: ReplayArgs) -> AppResult<Vec<Replayed>> {
                 }
             }
         };
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "INSERT INTO offline_actions (id, event_id, user_id, name, args, label, done_at,
                error, error_message, error_params, error_cause)
              VALUES ($1, $2, $3, $4, $5, $6, LEAST($7, now()), $8, $9, $10, $11)",
-        )
-        .bind(id)
-        .bind(event)
-        .bind(user)
-        .bind(&action.name)
-        .bind(&action.args)
-        .bind(&action.label)
-        .bind(action.done_at)
-        .bind(refused.as_ref().map(|r| r.code))
-        .bind(refused.as_ref().map(|r| &r.message))
-        .bind(refused.as_ref().map(|r| &r.params))
-        .bind(refused.as_ref().and_then(|r| r.cause.as_ref()))
-        .execute(ctx.conn())
-        .await?;
+            id,
+            event,
+            user,
+            &action.name,
+            &action.args,
+            &action.label,
+            action.done_at,
+            refused.as_ref().map(|r| r.code),
+            refused.as_ref().map(|r| &r.message),
+            refused.as_ref().map(|r| &r.params),
+            refused.as_ref().and_then(|r| r.cause.as_ref())
+        );
         if refused.is_some() {
             ctx.touch(Topic::Event(event));
         }
@@ -208,11 +202,12 @@ async fn targets_event(ctx: &mut Ctx, args: &Value, event: Uuid) -> AppResult<bo
     let Some(relation) = id("eventProductId") else {
         return Ok(false);
     };
-    let target: Option<Uuid> =
-        sqlx::query_scalar("SELECT event_id FROM event_products WHERE id = $1")
-            .bind(relation)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let target: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT event_id FROM event_products WHERE id = $1",
+        relation
+    );
     Ok(target.is_none_or(|target| target == event))
 }
 
@@ -249,16 +244,11 @@ struct FailedAction {
 async fn get_failed_actions(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<FailedAction>> {
     require_team(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sqlx::query_as(
-        "SELECT a.id, a.name, a.label, a.error, COALESCE(a.error_message, a.error) AS error_message,
+    Ok(sql_as!(fetch_all, ctx.conn(), "SELECT a.id, a.name, a.label, a.error, COALESCE(a.error_message, a.error) AS error_message,
                 a.error_params, a.error_cause, a.done_at, u.name AS user_name, a.resolved_at
          FROM offline_actions a LEFT JOIN users u ON u.id = a.user_id
          WHERE a.event_id = $1 AND a.error IS NOT NULL
-         ORDER BY a.resolved_at IS NOT NULL, a.done_at",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+         ORDER BY a.resolved_at IS NOT NULL, a.done_at", args.event_id.0))
 }
 
 #[derive(Deserialize)]
@@ -275,22 +265,21 @@ struct Success {
 /// The team settled a refused offline action by hand.
 async fn resolve_failed_action(ctx: &mut Ctx, args: ActionArgs) -> AppResult<Success> {
     let user = ctx.require_user()?;
-    let event: Uuid = sqlx::query_scalar(
+    let event: Uuid = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT event_id FROM offline_actions WHERE id = $1 AND error IS NOT NULL",
+        args.action_id.0
     )
-    .bind(args.action_id.0)
-    .fetch_optional(ctx.conn())
-    .await?
     .ok_or_else(|| AppError::not_found("notFound.content"))?;
     require_team(ctx, event).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE offline_actions SET resolved_at = now(), resolved_by = $2
          WHERE id = $1 AND resolved_at IS NULL",
-    )
-    .bind(args.action_id.0)
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
+        args.action_id.0,
+        user
+    );
     ctx.touch(Topic::Event(event));
     Ok(Success { success: true })
 }
@@ -342,29 +331,30 @@ pub fn event_key(secret: &[u8], event: Uuid, version: i32) -> Vec<u8> {
 
 /// The current key version of the event; 0 for an unknown one.
 pub async fn check_in_key_version(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<i32> {
-    Ok(
-        sqlx::query_scalar("SELECT check_in_key_version FROM events WHERE id = $1")
-            .bind(event)
-            .fetch_optional(ctx.conn())
-            .await?
-            .unwrap_or(0),
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT check_in_key_version FROM events WHERE id = $1",
+        event
     )
+    .unwrap_or(0))
 }
 
 /// New keys for the ID codes at the event: the old ones, also those on the devices of a
 /// former helper, make no valid codes any more. The phones of the sellers and the team's
 /// devices fetch the new ones while online (getOwnCheckInVersions, getPreparationStamp).
 pub async fn renew_check_in_keys(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<()> {
-    sqlx::query("UPDATE events SET check_in_key_version = check_in_key_version + 1 WHERE id = $1")
-        .bind(event)
-        .execute(ctx.conn())
-        .await?;
-    let sellers: Vec<Uuid> = sqlx::query_scalar(
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET check_in_key_version = check_in_key_version + 1 WHERE id = $1",
+        event
+    );
+    let sellers: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller'",
-    )
-    .bind(event)
-    .fetch_all(ctx.conn())
-    .await?;
+        event
+    );
     for seller in sellers {
         ctx.touch(Topic::User(seller));
     }
@@ -397,31 +387,31 @@ pub fn event_code_matches(
 /// update of every row would make a new version of each and conflict with their
 /// profile changes.
 async fn check_in_secrets(ctx: &mut Ctx, users: &[Uuid]) -> AppResult<Vec<(Uuid, Vec<u8>)>> {
-    let missing: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM users WHERE id = ANY($1) AND check_in_secret IS NULL")
-            .bind(users)
-            .fetch_all(ctx.conn())
-            .await?;
+    let missing: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id FROM users WHERE id = ANY($1) AND check_in_secret IS NULL",
+        users
+    );
     if !missing.is_empty() {
         let fresh: Vec<Vec<u8>> = missing
             .iter()
             .map(|_| rand::random::<[u8; 20]>().to_vec())
             .collect();
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE users u SET check_in_secret = COALESCE(u.check_in_secret, f.secret)
              FROM unnest($1::uuid[], $2::bytea[]) AS f (id, secret) WHERE u.id = f.id",
-        )
-        .bind(&missing)
-        .bind(&fresh)
-        .execute(ctx.conn())
-        .await?;
+            &missing,
+            &fresh
+        );
     }
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, check_in_secret FROM users WHERE id = ANY($1) AND check_in_secret IS NOT NULL",
-    )
-    .bind(users)
-    .fetch_all(ctx.conn())
-    .await?)
+        users
+    ))
 }
 
 /// Bazaars the phone shows a code for at once; each makes the QR code denser.
@@ -513,12 +503,12 @@ async fn get_check_in_secrets_for_event(
 ) -> AppResult<Vec<CheckInSecret>> {
     let event = args.event_id.0;
     require_team(ctx, event).await?;
-    let sellers: Vec<Uuid> = sqlx::query_scalar(
+    let sellers: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT DISTINCT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller'",
-    )
-    .bind(event)
-    .fetch_all(ctx.conn())
-    .await?;
+        event
+    );
     let version = check_in_key_version(ctx, event).await?;
     Ok(check_in_secrets(ctx, &sellers)
         .await?
@@ -565,7 +555,9 @@ async fn get_preparation_stamp(ctx: &mut Ctx, args: EventArgs) -> AppResult<Prep
     let event = args.event_id.0;
     require_team(ctx, event).await?;
     ctx.read(Topic::Event(event));
-    sqlx::query_as(
+    sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT md5(e.check_in_key_version || ':' || COALESCE((
                   SELECT string_agg(DISTINCT r.user_id::text, ',' ORDER BY r.user_id::text)
                   FROM event_roles r
@@ -574,10 +566,8 @@ async fn get_preparation_stamp(ctx: &mut Ctx, args: EventArgs) -> AppResult<Prep
                   SELECT string_agg(ep.product_id::text, ',' ORDER BY ep.product_id)
                   FROM event_products ep WHERE ep.event_id = e.id), '')) AS products
          FROM events e WHERE e.id = $1",
+        event
     )
-    .bind(event)
-    .fetch_optional(ctx.conn())
-    .await?
     .ok_or_else(|| AppError::not_found("notFound.event"))
 }
 

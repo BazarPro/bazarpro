@@ -333,16 +333,15 @@ pub async fn add_tagged_notice(
     event: Option<Uuid>,
     reason: Option<&str>,
 ) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO unread_notices (user_id, area, event_id, reason)
          VALUES ($1, $2::notice_area, $3, $4)",
-    )
-    .bind(user)
-    .bind(area.as_str())
-    .bind(event)
-    .bind(reason)
-    .execute(ctx.conn())
-    .await?;
+        user,
+        area.as_str(),
+        event,
+        reason
+    );
     ctx.touch(Topic::User(user));
     Ok(())
 }
@@ -399,12 +398,12 @@ async fn get_unread_notice_counts(
         return Ok(counts);
     };
     ctx.read(Topic::User(user));
-    let rows: Vec<(String, i64)> = sqlx::query_as(
+    let rows: Vec<(String, i64)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT area::text, count(*) FROM unread_notices WHERE user_id = $1 GROUP BY area",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     for (area, count) in rows {
         if let Some(entry) = Area::ALL.iter().find(|a| a.as_str() == area) {
             counts.insert(entry.as_str(), count);
@@ -423,15 +422,14 @@ struct SeenArgs {
 /// The user opened the page of `area` (or of one bazaar): its marker goes away.
 async fn mark_notices_seen(ctx: &mut Ctx, args: SeenArgs) -> AppResult<()> {
     let Some(user) = ctx.user else { return Ok(()) };
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "DELETE FROM unread_notices WHERE user_id = $1 AND area = $2::notice_area
            AND ($3::uuid IS NULL OR event_id = $3)",
-    )
-    .bind(user)
-    .bind(args.area.as_str())
-    .bind(args.event_id.map(|id| id.0))
-    .execute(ctx.conn())
-    .await?;
+        user,
+        args.area.as_str(),
+        args.event_id.map(|id| id.0)
+    );
     ctx.touch(Topic::User(user));
     Ok(())
 }
@@ -445,11 +443,12 @@ async fn get_my_notification_prefs(
         return Ok(None);
     };
     ctx.read(Topic::User(user));
-    let prefs: Option<Value> =
-        sqlx::query_scalar("SELECT notification_prefs FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let prefs: Option<Value> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT notification_prefs FROM users WHERE id = $1",
+        user
+    );
     Ok(prefs.map(|prefs| {
         Category::ALL
             .iter()
@@ -484,11 +483,12 @@ struct Prefs {
 async fn update_my_notification_prefs(ctx: &mut Ctx, args: PrefsArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
     let changes = serde_json::to_value(args.prefs).map_err(anyhow::Error::from)?;
-    sqlx::query("UPDATE users SET notification_prefs = notification_prefs || $2 WHERE id = $1")
-        .bind(user)
-        .bind(changes)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET notification_prefs = notification_prefs || $2 WHERE id = $1",
+        user,
+        changes
+    );
     ctx.touch(Topic::User(user));
     Ok(())
 }
@@ -552,11 +552,12 @@ pub async fn unsubscribe_by_token(
     let Some((user, ..)) = find_by_unsubscribe_token(ctx, token).await? else {
         return Ok(false);
     };
-    sqlx::query("UPDATE users SET notification_prefs = notification_prefs || $2 WHERE id = $1")
-        .bind(user)
-        .bind(json!({ category.as_str(): false }))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET notification_prefs = notification_prefs || $2 WHERE id = $1",
+        user,
+        json!({ category.as_str(): false })
+    );
     ctx.touch(Topic::User(user));
     Ok(true)
 }

@@ -91,11 +91,12 @@ async fn e2e_code(
     if !flags::get(&mut conn, flags::E2E_AUTH_SKIP_EMAIL, false).await? {
         return Err(AppError::forbidden("E2E_AUTH_DISABLED"));
     }
-    let code: Option<String> =
-        sqlx::query_scalar("SELECT code FROM e2e_auth_tokens WHERE email = $1")
-            .bind(&query.email)
-            .fetch_optional(&mut *conn)
-            .await?;
+    let code: Option<String> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
+        "SELECT code FROM e2e_auth_tokens WHERE email = $1",
+        &query.email
+    );
     let code = code.ok_or_else(|| AppError::not_found("E2E_CODE_NOT_FOUND"))?;
     Ok(Json(json!({ "code": code })))
 }

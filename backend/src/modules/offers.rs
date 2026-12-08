@@ -72,12 +72,13 @@ pub async fn can_act_for_seller(
     if product.vendor_id == user {
         return Ok(true);
     }
-    let managed_by: Option<Uuid> =
-        sqlx::query_scalar("SELECT managed_by_event_id FROM users WHERE id = $1")
-            .bind(product.vendor_id)
-            .fetch_optional(ctx.conn())
-            .await?
-            .flatten();
+    let managed_by: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT managed_by_event_id FROM users WHERE id = $1",
+        product.vendor_id
+    )
+    .flatten();
     match managed_by {
         Some(event) => has_any_role_or_admin(ctx.conn(), event, user, &TEAM).await,
         None => Ok(false),
@@ -140,12 +141,12 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
         })
         .filter(|m| !m.is_empty());
 
-    let offers: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+    let offers: Vec<(Uuid, Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, buyer_id, status::text FROM product_offers WHERE event_product_id = $1",
-    )
-    .bind(relation.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        relation.id
+    );
     if offers
         .iter()
         .any(|(_, buyer, status)| *buyer == user && status == "accepted")
@@ -160,27 +161,18 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
         .find(|(_, buyer, status)| *buyer == user && status == "pending");
     let id: Uuid = match pending {
         Some((id, ..)) => {
-            sqlx::query("UPDATE product_offers SET amount = $2, message = $3, created_at = now() WHERE id = $1")
-                .bind(id)
-                .bind(amount)
-                .bind(&message)
-                .execute(ctx.conn())
-                .await?;
+            sql_exec!(
+                ctx.conn(),
+                "UPDATE product_offers SET amount = $2, message = $3, created_at = now() WHERE id = $1",
+                id,
+                amount,
+                &message
+            );
             *id
         }
         None => {
-            sqlx::query_scalar(
-                "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
-                 VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING id",
-            )
-            .bind(event.id)
-            .bind(product.id)
-            .bind(relation.id)
-            .bind(user)
-            .bind(amount)
-            .bind(&message)
-            .fetch_one(ctx.conn())
-            .await?
+            sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, message, status)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING id", event.id, product.id, relation.id, user, amount, &message)
         }
     };
     touch_offer(ctx, &product, user);
@@ -279,12 +271,11 @@ async fn withdraw_offer(ctx: &mut Ctx, args: OfferArgs) -> AppResult<()> {
     if offer.status != "pending" && offer.status != "accepted" {
         return Err(AppError::bad_request("offer.closed"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE product_offers SET status = 'withdrawn', responded_at = now() WHERE id = $1",
-    )
-    .bind(offer.id)
-    .execute(ctx.conn())
-    .await?;
+        offer.id
+    );
     if let Some(product) = docs::product(ctx.conn(), offer.product_id).await? {
         touch_offer(ctx, &product, user);
     }
@@ -332,13 +323,12 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
     if args.accept && others.iter().any(|other| other.status == "accepted") {
         return Err(AppError::bad_request("offer.youAccepted"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE product_offers SET status = $2::offer_status, responded_at = now() WHERE id = $1",
-    )
-    .bind(offer.id)
-    .bind(if args.accept { "accepted" } else { "rejected" })
-    .execute(ctx.conn())
-    .await?;
+        offer.id,
+        if args.accept { "accepted" } else { "rejected" }
+    );
     touch_offer(ctx, &product, offer.buyer_id);
     let (title, path) = (
         product.title.clone(),
@@ -396,12 +386,11 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
         .iter()
         .filter(|o| o.id != offer.id && o.status == "pending")
     {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE product_offers SET status = 'rejected', responded_at = now() WHERE id = $1",
-        )
-        .bind(other.id)
-        .execute(ctx.conn())
-        .await?;
+            other.id
+        );
         ctx.touch(Topic::User(other.buyer_id));
         notifications::notify_user(
             ctx,
@@ -475,12 +464,14 @@ pub async fn accepted_offers_of_event(
     ctx: &mut Ctx,
     event: Uuid,
 ) -> AppResult<HashMap<Uuid, Vec<OfferView>>> {
-    let rows: Vec<OfferRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {OFFER_COLUMNS} FROM product_offers WHERE event_id = $1 AND status = 'accepted' ORDER BY created_at"
-    )))
-    .bind(event)
-    .fetch_all(ctx.conn())
-    .await?;
+    let rows: Vec<OfferRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {OFFER_COLUMNS} FROM product_offers WHERE event_id = $1 AND status = 'accepted' ORDER BY created_at"
+        )),
+        event
+    );
     let keys: Vec<Uuid> = rows.iter().map(|row| row.event_product_id).collect();
     let mut result: HashMap<Uuid, Vec<OfferView>> = HashMap::new();
     for (key, view) in keys.into_iter().zip(views(ctx, rows, true).await?) {
@@ -637,24 +628,21 @@ struct Expired {
 /// Offers still open or accepted when their event is over cannot be answered or redeemed
 /// any more: one batch is closed and the buyers are told. `more`: run again.
 async fn expire_offers_of_ended_events(ctx: &mut Ctx, _: ExpireArgs) -> AppResult<Expired> {
-    let offers: Vec<OfferRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT o.{} FROM product_offers o JOIN events e ON e.id = o.event_id
+    let offers: Vec<OfferRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT o.{} FROM product_offers o JOIN events e ON e.id = o.event_id
          WHERE o.status IN ('pending', 'accepted') AND e.end_date < now()
          ORDER BY o.created_at LIMIT $1",
-        OFFER_COLUMNS.replace(", ", ", o.")
-    )))
-    .bind(EXPIRE_BATCH_SIZE)
-    .fetch_all(ctx.conn())
-    .await?;
+            OFFER_COLUMNS.replace(", ", ", o.")
+        )),
+        EXPIRE_BATCH_SIZE
+    );
     for offer in &offers {
-        sqlx::query(
-            "UPDATE product_offers SET status = 'rejected', responded_at = now(), closed_by = 'expired',
+        sql_exec!(ctx.conn(), "UPDATE product_offers SET status = 'rejected', responded_at = now(), closed_by = 'expired',
                closed_from_status = status
-             WHERE id = $1",
-        )
-        .bind(offer.id)
-        .execute(ctx.conn())
-        .await?;
+             WHERE id = $1", offer.id);
         ctx.touch(Topic::Product(offer.product_id));
         ctx.touch(Topic::User(offer.buyer_id));
         let product = docs::product(ctx.conn(), offer.product_id).await?;
@@ -752,15 +740,14 @@ pub async fn close_offers_for_event_product(
         if offer.status != "pending" && offer.status != "accepted" {
             continue;
         }
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE product_offers SET status = 'rejected', responded_at = now(),
                closed_by = $2::offer_close_reason, closed_from_status = status
              WHERE id = $1",
-        )
-        .bind(offer.id)
-        .bind(reason)
-        .execute(ctx.conn())
-        .await?;
+            offer.id,
+            reason
+        );
         ctx.touch(Topic::Product(offer.product_id));
         ctx.touch(Topic::User(offer.buyer_id));
         let amount = format_euro(offer.amount);
@@ -811,16 +798,15 @@ pub async fn reopen_closed_offers(
         if status == "accepted" {
             has_accepted = true;
         }
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "UPDATE product_offers SET status = $2::offer_status,
                responded_at = CASE WHEN $2 = 'accepted' THEN responded_at END,
                closed_by = NULL, closed_from_status = NULL
              WHERE id = $1",
-        )
-        .bind(offer.id)
-        .bind(status)
-        .execute(ctx.conn())
-        .await?;
+            offer.id,
+            status
+        );
         ctx.touch(Topic::Product(offer.product_id));
         ctx.touch(Topic::User(offer.buyer_id));
         let amount = format_euro(offer.amount);

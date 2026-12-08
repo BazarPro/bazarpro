@@ -169,26 +169,25 @@ pub async fn insert_default_fields(conn: &mut sqlx::PgConnection) -> sqlx::Resul
     for (position, field) in DEFAULT_FIELDS.iter().enumerate() {
         let (id, key, label, label_en, placeholder, placeholder_en, hint, hint_en, short, nf) =
             *field;
-        sqlx::query(
+        sql_exec!(
+            &mut *conn,
             "INSERT INTO category_field_definitions
                (id, key, label, label_en, placeholder, placeholder_en, hint, hint_en, short,
                 not_found_button, position)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
              ON CONFLICT (id) DO NOTHING",
-        )
-        .bind(id)
-        .bind(key)
-        .bind(label)
-        .bind(label_en)
-        .bind(placeholder)
-        .bind(placeholder_en)
-        .bind(hint)
-        .bind(hint_en)
-        .bind(short)
-        .bind(nf)
-        .bind(position as i32 + 1)
-        .execute(&mut *conn)
-        .await?;
+            id,
+            key,
+            label,
+            label_en,
+            placeholder,
+            placeholder_en,
+            hint,
+            hint_en,
+            short,
+            nf,
+            position as i32 + 1
+        );
     }
     Ok(())
 }
@@ -304,9 +303,11 @@ pub async fn load_categories(conn: &mut sqlx::PgConnection) -> sqlx::Result<Vec<
         parent_id: Option<Uuid>,
         fields: Option<Vec<String>>,
     }
-    let rows: Vec<Row> = sqlx::query_as("SELECT id, parent_id, fields FROM categories")
-        .fetch_all(conn)
-        .await?;
+    let rows: Vec<Row> = sql_as!(
+        fetch_all,
+        conn,
+        "SELECT id, parent_id, fields FROM categories"
+    );
     Ok(rows
         .into_iter()
         .map(|row| CategoryRef {

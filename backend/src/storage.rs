@@ -134,29 +134,29 @@ pub async fn store(
         .storage
         .put(&object_path(&storage_key), PutPayload::from_bytes(bytes))
         .await?;
-    sqlx::query(
+    sql_exec!(
+        conn,
         "INSERT INTO files (id, storage_key, content_type, size_bytes, sha256, uploaded_by)
          VALUES ($1, $2, $3, $4, $5, $6)",
-    )
-    .bind(id)
-    .bind(&storage_key)
-    .bind(content_type)
-    .bind(size)
-    .bind(sha256)
-    .bind(uploaded_by)
-    .execute(conn)
-    .await?;
+        id,
+        &storage_key,
+        content_type,
+        size,
+        sha256,
+        uploaded_by
+    );
     Ok(id)
 }
 
 /// Deletes a file that nothing references any more, like `ctx.storage.delete`. The row
 /// goes first: if the object deletion fails, only unreachable bytes remain.
 pub async fn delete(state: &AppState, conn: &mut PgConnection, id: Uuid) -> anyhow::Result<()> {
-    let key: Option<String> =
-        sqlx::query_scalar("DELETE FROM files WHERE id = $1 RETURNING storage_key")
-            .bind(id)
-            .fetch_optional(conn)
-            .await?;
+    let key: Option<String> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "DELETE FROM files WHERE id = $1 RETURNING storage_key",
+        id
+    );
     if let Some(key) = key {
         match state.storage.delete(&object_path(&key)).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
@@ -188,17 +188,20 @@ async fn upload(
     }
     let mut tx = state.db.begin().await?;
     // One upload of a user at a time: parallel ones would all see the same sum
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(&limit)
-        .execute(&mut *tx)
-        .await?;
-    let unreferenced: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT coalesce(sum(size_bytes), 0)::bigint FROM files f
+    sql_exec!(
+        &mut *tx,
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        &limit
+    );
+    let unreferenced: i64 = sql_scalar!(
+        fetch_one,
+        &mut *tx,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT coalesce(sum(size_bytes), 0)::bigint FROM files f
          WHERE uploaded_by = $1 AND {UNREFERENCED}"
-    )))
-    .bind(current.user_id)
-    .fetch_one(&mut *tx)
-    .await?;
+        )),
+        current.user_id
+    );
     if unreferenced + body.len() as i64 > MAX_UNREFERENCED_BYTES {
         return Err(AppError::too_many_requests("upload.quotaExceeded"));
     }
@@ -210,11 +213,12 @@ async fn upload(
 async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Response> {
     let not_found = || AppError::not_found("notFound.page");
     let id = Uuid::parse_str(&id).map_err(|_| not_found())?;
-    let row: Option<(String, Option<String>, Option<i64>)> =
-        sqlx::query_as("SELECT storage_key, content_type, size_bytes FROM files WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&state.db)
-            .await?;
+    let row: Option<(String, Option<String>, Option<i64>)> = sql_as!(
+        fetch_optional,
+        &state.db,
+        "SELECT storage_key, content_type, size_bytes FROM files WHERE id = $1",
+        id
+    );
     let (key, content_type, size) = row.ok_or_else(not_found)?;
     let object = match state.storage.get(&object_path(&key)).await {
         Ok(object) => object,
@@ -256,10 +260,12 @@ async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppR
 
 /// For arguments that name a file: a clean error instead of a foreign key violation.
 pub async fn ensure_exists(conn: &mut PgConnection, id: Uuid) -> AppResult<()> {
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM files WHERE id = $1)")
-        .bind(id)
-        .fetch_one(conn)
-        .await?;
+    let exists: bool = sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM files WHERE id = $1)",
+        id
+    );
     if exists {
         Ok(())
     } else {
@@ -287,12 +293,14 @@ pub fn delete_if_unreferenced(
     async move {
         let id: Uuid = serde_json::from_value(payload["id"].clone())?;
         let mut conn = state.db.acquire().await?;
-        let unreferenced: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT id FROM files f WHERE id = $1 AND {UNREFERENCED}"
-        )))
-        .bind(id)
-        .fetch_optional(&mut *conn)
-        .await?;
+        let unreferenced: Option<Uuid> = sql_scalar!(
+            fetch_optional,
+            &mut *conn,
+            sqlx::AssertSqlSafe(format!(
+                "SELECT id FROM files f WHERE id = $1 AND {UNREFERENCED}"
+            )),
+            id
+        );
         if unreferenced.is_some() {
             delete(&state, &mut conn, id).await?;
         }
@@ -318,16 +326,18 @@ pub fn cleanup_orphaned_uploads(
         let args: CleanupArgs = serde_json::from_value(payload)?;
         let batch_size = args.batch_size.unwrap_or(500).clamp(1, 5000);
         let mut conn = state.db.acquire().await?;
-        let orphans: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT id FROM files f
+        let orphans: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            &mut *conn,
+            sqlx::AssertSqlSafe(format!(
+                "SELECT id FROM files f
              WHERE f.created_at < now() - make_interval(hours => $2) AND {UNREFERENCED}
              ORDER BY created_at
              LIMIT $1"
-        )))
-        .bind(batch_size)
-        .bind(ORPHAN_AGE_HOURS)
-        .fetch_all(&mut *conn)
-        .await?;
+            )),
+            batch_size,
+            ORPHAN_AGE_HOURS
+        );
         for id in &orphans {
             delete(&state, &mut conn, *id).await?;
         }

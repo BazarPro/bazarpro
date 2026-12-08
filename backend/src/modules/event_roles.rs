@@ -142,14 +142,14 @@ pub async fn team_permissions(
     if is_platform_admin(conn, Some(user)).await? {
         return Ok(Some(Permission::ALL.to_vec()));
     }
-    let roles: Vec<(String, Option<Vec<String>>)> = sqlx::query_as(
+    let roles: Vec<(String, Option<Vec<String>>)> = sql_as!(
+        fetch_all,
+        conn,
         "SELECT role::text, permissions FROM event_roles
          WHERE event_id = $1 AND user_id = $2 AND role IN ('organizer', 'coorganizer')",
-    )
-    .bind(event)
-    .bind(user)
-    .fetch_all(conn)
-    .await?;
+        event,
+        user
+    );
     if roles
         .iter()
         .any(|(role, _)| role == Role::Organizer.as_str())
@@ -294,12 +294,12 @@ pub async fn require_team(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
 /// joins, leaves, is excluded or changes sides with the team moves them. Other bazaars
 /// show no places, so their sellers do not make every open list load anew.
 pub async fn touch_seller_places(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<()> {
-    let limited: bool = sqlx::query_scalar(
+    let limited: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM events WHERE id = $1 AND vendor_limit > 0)",
-    )
-    .bind(event)
-    .fetch_one(ctx.conn())
-    .await?;
+        event
+    );
     if limited {
         ctx.touch(Topic::Events);
     }
@@ -313,25 +313,25 @@ async fn touch_roles(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<()>
 }
 
 pub async fn add_role(ctx: &mut Ctx, event: Uuid, user: Uuid, role: Role) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_roles (event_id, user_id, role) VALUES ($1, $2, $3::event_role_kind)
          ON CONFLICT DO NOTHING",
-    )
-    .bind(event)
-    .bind(user)
-    .bind(role.as_str())
-    .execute(ctx.conn())
-    .await?;
+        event,
+        user,
+        role.as_str()
+    );
     touch_roles(ctx, event, user).await
 }
 
 pub async fn remove_role(ctx: &mut Ctx, event: Uuid, user: Uuid, role: Role) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM event_roles WHERE event_id = $1 AND user_id = $2 AND role = $3::event_role_kind")
-        .bind(event)
-        .bind(user)
-        .bind(role.as_str())
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_roles WHERE event_id = $1 AND user_id = $2 AND role = $3::event_role_kind",
+        event,
+        user,
+        role.as_str()
+    );
     touch_roles(ctx, event, user).await
 }
 
@@ -342,13 +342,13 @@ pub async fn assert_vendor_not_paid_out(
     event: Uuid,
     vendor: Uuid,
 ) -> AppResult<()> {
-    let paid: Option<bool> = sqlx::query_scalar(
+    let paid: Option<bool> = sql_scalar!(
+        fetch_optional,
+        conn,
         "SELECT payout_received FROM event_sellers WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(event)
-    .bind(vendor)
-    .fetch_optional(conn)
-    .await?;
+        event,
+        vendor
+    );
     if paid == Some(true) {
         return Err(AppError::bad_request("seller.paidOutUndoFirst"));
     }
@@ -362,15 +362,15 @@ pub async fn find_organizer_event(
     events: &[Uuid],
     user: Uuid,
 ) -> sqlx::Result<Option<Uuid>> {
-    let organized: Option<Uuid> = sqlx::query_scalar(
+    let organized: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
         "SELECT event_id FROM event_roles
          WHERE event_id = ANY($1) AND user_id = $2 AND role IN ('organizer', 'coorganizer')
          ORDER BY array_position($1, event_id) LIMIT 1",
-    )
-    .bind(events)
-    .bind(user)
-    .fetch_optional(&mut *conn)
-    .await?;
+        events,
+        user
+    );
     if organized.is_some() || events.is_empty() || !is_platform_admin(conn, Some(user)).await? {
         return Ok(organized);
     }
@@ -396,12 +396,12 @@ async fn is_organizer_of_any_product_event(
     };
     ctx.read(Topic::Product(args.product_id.0));
     ctx.read(Topic::User(user.0));
-    let events: Vec<Uuid> = sqlx::query_scalar(
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id FROM event_products WHERE product_id = $1 ORDER BY created_at",
-    )
-    .bind(args.product_id.0)
-    .fetch_all(ctx.conn())
-    .await?;
+        args.product_id.0
+    );
     Ok(find_organizer_event(ctx.conn(), &events, user.0).await?)
 }
 
@@ -475,18 +475,13 @@ pub async fn load_vendors_with_calculations(
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(Vec::new());
     };
-    let vendor_ids: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT user_id FROM (
+    let vendor_ids: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "SELECT user_id FROM (
            SELECT user_id, created_at, 0 AS source FROM event_roles WHERE event_id = $1 AND role = 'seller'
            UNION ALL SELECT user_id, created_at, 1 FROM event_sellers WHERE event_id = $1
            UNION ALL SELECT seller_id, created_at, 2 FROM purchases WHERE event_id = $1
          ) sellers
          GROUP BY user_id
-         ORDER BY min(source), min(created_at) FILTER (WHERE source = 0), min(created_at), user_id",
-    )
-    .bind(event_id)
-    .fetch_all(ctx.conn())
-    .await?;
+         ORDER BY min(source), min(created_at) FILTER (WHERE source = 0), min(created_at), user_id", event_id);
     let features = event.resolved_features();
     let groups = !features.fee_groups.is_empty();
     let accepted = if features.intake_fee.is_some()
@@ -496,12 +491,12 @@ pub async fn load_vendors_with_calculations(
     } else {
         Default::default()
     };
-    let helpers: Vec<(Uuid, Option<Vec<String>>)> = sqlx::query_as(
+    let helpers: Vec<(Uuid, Option<Vec<String>>)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT user_id, permissions FROM event_roles WHERE event_id = $1 AND role = 'coorganizer'",
-    )
-    .bind(event_id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event_id
+    );
 
     let mut exclusions = exclusions_of_event(ctx.conn(), event_id).await?;
     let all_purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
@@ -656,23 +651,23 @@ struct UserArgs {
 
 async fn is_seller(ctx: &mut Ctx, args: UserArgs) -> AppResult<bool> {
     ctx.read(Topic::User(args.user_id.0));
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_roles WHERE user_id = $1 AND role = 'seller')",
-    )
-    .bind(args.user_id.0)
-    .fetch_one(ctx.conn())
-    .await?)
+        args.user_id.0
+    ))
 }
 
 async fn get_co_organizer_ids_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<Uuid>> {
     require_team(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'coorganizer' ORDER BY created_at",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0
+    ))
 }
 
 async fn get_my_roles_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<String>> {
@@ -683,13 +678,13 @@ async fn get_my_roles_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
     if is_platform_admin(ctx.conn(), Some(user)).await? {
         return Ok(vec!["organizer".to_owned()]);
     }
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT role::text FROM event_roles WHERE event_id = $1 AND user_id = $2 ORDER BY created_at",
-    )
-    .bind(args.event_id.0)
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0,
+        user
+    ))
 }
 
 /// What the signed-in user may do at the event (`Permission`); empty outside the team.
@@ -724,14 +719,14 @@ async fn get_my_roles_for_events(ctx: &mut Ctx, args: EventsArgs) -> AppResult<V
     };
     ctx.read(Topic::User(user));
     let ids: Vec<Uuid> = args.event_ids.iter().map(|id| id.0).collect();
-    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+    let rows: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id, role::text FROM event_roles WHERE user_id = $1 AND event_id = ANY($2)
          ORDER BY created_at",
-    )
-    .bind(user)
-    .bind(ids)
-    .fetch_all(ctx.conn())
-    .await?;
+        user,
+        ids
+    );
     let mut by_event: Vec<EventRoles> = Vec::new();
     for (event_id, role) in rows {
         match by_event.iter_mut().find(|entry| entry.event_id == event_id) {
@@ -763,11 +758,12 @@ async fn organizer_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
     if !has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
         return Err(AppError::forbidden("auth.forbidden"));
     }
-    let organizer: Option<Uuid> =
-        sqlx::query_scalar("SELECT organizer_id FROM events WHERE id = $1")
-            .bind(event)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let organizer: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT organizer_id FROM events WHERE id = $1",
+        event
+    );
     organizer.ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
@@ -825,15 +821,14 @@ async fn store_permissions(
     user: Uuid,
     permissions: Option<&[Permission]>,
 ) -> sqlx::Result<()> {
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_roles SET permissions = $3
          WHERE event_id = $1 AND user_id = $2 AND role = 'coorganizer'",
-    )
-    .bind(event)
-    .bind(user)
-    .bind(permissions.map(permission_names))
-    .execute(ctx.conn())
-    .await?;
+        event,
+        user,
+        permissions.map(permission_names)
+    );
     ctx.touch(Topic::Event(event));
     ctx.touch(Topic::User(user));
     Ok(())
@@ -862,11 +857,12 @@ async fn transfer_organizer(ctx: &mut Ctx, args: EventUserArgs) -> AppResult<Suc
     if !has_role(ctx.conn(), event, user, Role::Coorganizer).await? {
         return Err(AppError::bad_request("seller.notHelper"));
     }
-    sqlx::query("UPDATE events SET organizer_id = $2 WHERE id = $1")
-        .bind(event)
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET organizer_id = $2 WHERE id = $1",
+        event,
+        user
+    );
     remove_role(ctx, event, user, Role::Coorganizer).await?;
     add_role(ctx, event, user, Role::Organizer).await?;
     remove_role(ctx, event, organizer, Role::Organizer).await?;

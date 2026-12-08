@@ -38,13 +38,13 @@ struct EventArgs {
 async fn list_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<LocationCategory>> {
     require_team(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, created_at, event_id, label FROM event_location_categories
          WHERE event_id = $1 ORDER BY created_at, id",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0
+    ))
 }
 
 fn label(label: &str) -> AppResult<String> {
@@ -65,13 +65,13 @@ struct CreateArgs {
 async fn create_category(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     require_team(ctx, args.event_id.0).await?;
     let label = label(&args.label)?;
-    let id = sqlx::query_scalar(
+    let id = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO event_location_categories (event_id, label) VALUES ($1, $2) RETURNING id",
-    )
-    .bind(args.event_id.0)
-    .bind(label)
-    .fetch_one(ctx.conn())
-    .await?;
+        args.event_id.0,
+        label
+    );
     ctx.touch(Topic::Event(args.event_id.0));
     Ok(id)
 }
@@ -79,11 +79,12 @@ async fn create_category(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
 /// The event of a location category, after checking the viewer is in its team.
 async fn team_event_of(ctx: &mut Ctx, category: Uuid) -> AppResult<Uuid> {
     ctx.require_user()?;
-    let event: Option<Uuid> =
-        sqlx::query_scalar("SELECT event_id FROM event_location_categories WHERE id = $1")
-            .bind(category)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let event: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT event_id FROM event_location_categories WHERE id = $1",
+        category
+    );
     let event = event.ok_or_else(|| AppError::not_found("notFound.category"))?;
     require_team(ctx, event).await?;
     Ok(event)
@@ -99,11 +100,12 @@ struct UpdateArgs {
 async fn update_category_label(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     let event = team_event_of(ctx, args.category_id.0).await?;
     let label = label(&args.label)?;
-    sqlx::query("UPDATE event_location_categories SET label = $2 WHERE id = $1")
-        .bind(args.category_id.0)
-        .bind(label)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_location_categories SET label = $2 WHERE id = $1",
+        args.category_id.0,
+        label
+    );
     ctx.touch(Topic::Event(event));
     Ok(())
 }
@@ -118,10 +120,11 @@ struct DeleteArgs {
 async fn delete_category(ctx: &mut Ctx, args: DeleteArgs) -> AppResult<()> {
     let event = team_event_of(ctx, args.category_id.0).await?;
     // event_products.location_category_id is set to NULL by the foreign key
-    sqlx::query("DELETE FROM event_location_categories WHERE id = $1")
-        .bind(args.category_id.0)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_location_categories WHERE id = $1",
+        args.category_id.0
+    );
     ctx.touch(Topic::Event(event));
     Ok(())
 }

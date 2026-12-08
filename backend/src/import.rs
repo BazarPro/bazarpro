@@ -316,9 +316,7 @@ pub async fn run(state: &AppState, path: &str) -> anyhow::Result<Report> {
     let mut archive = ZipArchive::new(file).context("not a ZIP file")?;
     let export = read_tables(&mut archive)?;
 
-    let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
-        .fetch_one(&state.db)
-        .await?;
+    let users: i64 = sql_scalar!(fetch_one, &state.db, "SELECT count(*) FROM users");
     if users > 0 {
         bail!("the database already has users; the import only fills an empty database");
     }
@@ -329,19 +327,8 @@ pub async fn run(state: &AppState, path: &str) -> anyhow::Result<Report> {
     let mut tx = state.db.begin().await?;
     let mut known = Known::default();
     for file in files {
-        sqlx::query(
-            "INSERT INTO files (id, legacy_id, storage_key, content_type, size_bytes, sha256, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind(file.id)
-        .bind(&file.legacy_id)
-        .bind(&file.storage_key)
-        .bind(&file.content_type)
-        .bind(file.size)
-        .bind(&file.sha256)
-        .bind(file.created)
-        .execute(&mut *tx)
-        .await?;
+        sql_exec!(&mut *tx, "INSERT INTO files (id, legacy_id, storage_key, content_type, size_bytes, sha256, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)", file.id, &file.legacy_id, &file.storage_key, &file.content_type, file.size, &file.sha256, file.created);
         known.add("files", file.id);
         report.count("files");
     }
@@ -355,10 +342,11 @@ pub async fn run(state: &AppState, path: &str) -> anyhow::Result<Report> {
         .filter(|doc| doc.time("archivedAt").is_some())
         .map(|doc| doc.id())
         .collect();
-    sqlx::query("DELETE FROM products WHERE id = ANY($1)")
-        .bind(&archived)
-        .execute(&mut *tx)
-        .await?;
+    sql_exec!(
+        &mut *tx,
+        "DELETE FROM products WHERE id = ANY($1)",
+        &archived
+    );
     tx.commit().await?;
     Ok(report)
 }
@@ -400,46 +388,14 @@ async fn users(
     report: &mut Report,
 ) -> anyhow::Result<()> {
     for doc in export.docs("users") {
-        sqlx::query(
-            "INSERT INTO users (id, legacy_id, created_at, name, image, email, email_verified_at, phone,
+        sql_exec!(&mut *tx, "INSERT INTO users (id, legacy_id, created_at, name, image, email, email_verified_at, phone,
                phone_verified_at, is_anonymous, first_name, last_name, street, city, zip_code, country,
                verification_token, is_mail_confirmed, status, last_login_at, system_role,
                needs_onboarding, check_in_token, check_in_token_expires_at, contact_email,
                notification_prefs, unsubscribe_token, locale)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
                $19::user_status, $20, $21::system_role, $22, $23, $24, $25, $26,
-               COALESCE($27, replace(gen_random_uuid()::text, '-', '')), $28::locale)",
-        )
-        .bind(doc.id())
-        .bind(doc.legacy_id())
-        .bind(doc.created())
-        .bind(doc.str("name"))
-        .bind(doc.str("image"))
-        .bind(doc.str("email"))
-        .bind(doc.time("emailVerificationTime"))
-        .bind(doc.str("phone"))
-        .bind(doc.time("phoneVerificationTime"))
-        .bind(doc.bool("isAnonymous"))
-        .bind(doc.str("firstName"))
-        .bind(doc.str("lastName"))
-        .bind(doc.str("street"))
-        .bind(doc.str("city"))
-        .bind(doc.str("zipCode"))
-        .bind(doc.str("country"))
-        .bind(doc.str("verificationToken"))
-        .bind(doc.bool("isMailConfirmed"))
-        .bind(doc.str("status"))
-        .bind(doc.time("lastLoginAt"))
-        .bind(doc.str("systemRole"))
-        .bind(doc.bool("needsOnboarding"))
-        .bind(doc.str("checkInToken"))
-        .bind(doc.time("checkInTokenExpires"))
-        .bind(doc.str("contactEmail"))
-        .bind(doc.json("notificationPrefs").unwrap_or_else(|| Value::Object(Map::new())))
-        .bind(doc.str("unsubscribeToken"))
-        .bind(doc.str("locale"))
-        .execute(&mut *tx)
-        .await?;
+               COALESCE($27, replace(gen_random_uuid()::text, '-', '')), $28::locale)", doc.id(), doc.legacy_id(), doc.created(), doc.str("name"), doc.str("image"), doc.str("email"), doc.time("emailVerificationTime"), doc.str("phone"), doc.time("phoneVerificationTime"), doc.bool("isAnonymous"), doc.str("firstName"), doc.str("lastName"), doc.str("street"), doc.str("city"), doc.str("zipCode"), doc.str("country"), doc.str("verificationToken"), doc.bool("isMailConfirmed"), doc.str("status"), doc.time("lastLoginAt"), doc.str("systemRole"), doc.bool("needsOnboarding"), doc.str("checkInToken"), doc.time("checkInTokenExpires"), doc.str("contactEmail"), doc.json("notificationPrefs").unwrap_or_else(|| Value::Object(Map::new())), doc.str("unsubscribeToken"), doc.str("locale"));
         report.count("users");
     }
 
@@ -459,23 +415,10 @@ async fn users(
     }
     for (id, legacy, user, created, raw) in accounts {
         let doc = Doc(&raw);
-        let inserted = sqlx::query(
-            "INSERT INTO auth_accounts (id, legacy_id, user_id, provider, provider_account_id, secret,
+        let inserted = sql_exec!(&mut *tx, "INSERT INTO auth_accounts (id, legacy_id, user_id, provider, provider_account_id, secret,
                email_verified, phone_verified, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-             ON CONFLICT (provider, provider_account_id) DO NOTHING",
-        )
-        .bind(id)
-        .bind(legacy)
-        .bind(user)
-        .bind(doc.string("provider"))
-        .bind(doc.string("providerAccountId"))
-        .bind(doc.str("secret"))
-        .bind(doc.str("emailVerified"))
-        .bind(doc.str("phoneVerified"))
-        .bind(created)
-        .execute(&mut *tx)
-        .await?;
+             ON CONFLICT (provider, provider_account_id) DO NOTHING", id, legacy, user, doc.string("provider"), doc.string("providerAccountId"), doc.str("secret"), doc.str("emailVerified"), doc.str("phoneVerified"), created);
         if inserted.rows_affected() == 1 {
             report.count("auth_accounts");
         } else {
@@ -494,32 +437,30 @@ async fn categories(
     // The backend ran before the import and created the default categories. Nothing uses them
     // yet, the database has no users; the export would add its own next to them.
     if export.docs("categories").next().is_some() {
-        sqlx::query("DELETE FROM categories")
-            .execute(&mut *tx)
-            .await?;
+        sql_exec!(&mut *tx, "DELETE FROM categories");
     }
     for doc in export.docs("categories") {
-        sqlx::query(
+        sql_exec!(
+            &mut *tx,
             "INSERT INTO categories (id, legacy_id, label, updated_at, created_at)
              VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(doc.id())
-        .bind(doc.legacy_id())
-        .bind(doc.string("label"))
-        .bind(doc.time("updatedAt").unwrap_or_else(|| doc.created()))
-        .bind(doc.created())
-        .execute(&mut *tx)
-        .await?;
+            doc.id(),
+            doc.legacy_id(),
+            doc.string("label"),
+            doc.time("updatedAt").unwrap_or_else(|| doc.created()),
+            doc.created()
+        );
         report.count("categories");
     }
     let mut refs = Refs { known, report };
     for doc in export.docs("categories") {
         if let Some(parent) = refs.optional(&doc, "parentCategory", "categories", "categories") {
-            sqlx::query("UPDATE categories SET parent_id = $2 WHERE id = $1")
-                .bind(doc.id())
-                .bind(parent)
-                .execute(&mut *tx)
-                .await?;
+            sql_exec!(
+                &mut *tx,
+                "UPDATE categories SET parent_id = $2 WHERE id = $1",
+                doc.id(),
+                parent
+            );
         }
     }
     Ok(())
@@ -574,8 +515,7 @@ async fn events(
             let (hidden_at, hidden_by, hidden_reason) =
                 checked_moderation(&mut refs, &doc, "events");
             let services: Vec<String> = doc.ids("services");
-            sqlx::query(
-                "INSERT INTO events (id, legacy_id, created_at, title, description, cover_image_id,
+            sql_exec!(&mut *tx, "INSERT INTO events (id, legacy_id, created_at, title, description, cover_image_id,
                    map_image_id, location, start_date, end_date, contact_info, services, visibility,
                    is_approved, approval_status, approved_at, approved_by, rejected_at, rejected_by,
                    rejection_reason, access_code, vendor_limit, last_seller_number, commission,
@@ -584,48 +524,7 @@ async fn events(
                    reminder_pickup_sent_for, hidden_at, hidden_by, hidden_reason, organizer_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text[],
                    $13::event_visibility, $14, $15::approval_status, $16, $17, $18, $19, $20, $21, $22,
-                   $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)",
-            )
-            .bind(doc.id())
-            .bind(doc.legacy_id())
-            .bind(doc.created())
-            .bind(doc.string("title"))
-            .bind(doc.string("description"))
-            .bind(refs.optional(&doc, "coverImage", "files", "events"))
-            .bind(refs.optional(&doc, "eventMapImage", "files", "events"))
-            .bind(doc.string("location"))
-            .bind(doc.time("startDate"))
-            .bind(doc.time("endDate"))
-            .bind(doc.string("contactInfo"))
-            .bind(services)
-            .bind(doc.str("visibility").unwrap_or_else(|| "public".to_owned()))
-            .bind(doc.bool("isApproved"))
-            .bind(doc.str("approvalStatus"))
-            .bind(doc.time("approvedAt"))
-            .bind(refs.optional(&doc, "approvedBy", "users", "events"))
-            .bind(doc.time("rejectedAt"))
-            .bind(refs.optional(&doc, "rejectedBy", "users", "events"))
-            .bind(doc.str("rejectionReason"))
-            .bind(doc.str("accessCode"))
-            .bind(doc.int("vendorLimit").map(|value| value as i32))
-            .bind(doc.int("lastSellerNumber").map(|value| value as i32))
-            .bind(doc.decimal("commission").unwrap_or_default())
-            .bind(doc.decimal("saleFeeFixed"))
-            .bind(doc.decimal("saleFeePercentage"))
-            .bind(doc.json("features").unwrap_or_else(|| Value::Object(Map::new())))
-            .bind(logistics.as_ref().and_then(|l| l.time("dropoffStart")))
-            .bind(logistics.as_ref().and_then(|l| l.time("dropoffEnd")))
-            .bind(logistics.as_ref().and_then(|l| l.time("pickupStart")))
-            .bind(logistics.as_ref().and_then(|l| l.time("pickupEnd")))
-            .bind(logistics.as_ref().and_then(|l| l.str("note")))
-            .bind(reminders.as_ref().and_then(|r| r.time("dayBefore")))
-            .bind(reminders.as_ref().and_then(|r| r.time("pickup")))
-            .bind(hidden_at)
-            .bind(hidden_by)
-            .bind(hidden_reason)
-            .bind(organizer)
-            .execute(&mut *tx)
-            .await?;
+                   $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)", doc.id(), doc.legacy_id(), doc.created(), doc.string("title"), doc.string("description"), refs.optional(&doc, "coverImage", "files", "events"), refs.optional(&doc, "eventMapImage", "files", "events"), doc.string("location"), doc.time("startDate"), doc.time("endDate"), doc.string("contactInfo"), services, doc.str("visibility").unwrap_or_else(|| "public".to_owned()), doc.bool("isApproved"), doc.str("approvalStatus"), doc.time("approvedAt"), refs.optional(&doc, "approvedBy", "users", "events"), doc.time("rejectedAt"), refs.optional(&doc, "rejectedBy", "users", "events"), doc.str("rejectionReason"), doc.str("accessCode"), doc.int("vendorLimit").map(|value| value as i32), doc.int("lastSellerNumber").map(|value| value as i32), doc.decimal("commission").unwrap_or_default(), doc.decimal("saleFeeFixed"), doc.decimal("saleFeePercentage"), doc.json("features").unwrap_or_else(|| Value::Object(Map::new())), logistics.as_ref().and_then(|l| l.time("dropoffStart")), logistics.as_ref().and_then(|l| l.time("dropoffEnd")), logistics.as_ref().and_then(|l| l.time("pickupStart")), logistics.as_ref().and_then(|l| l.time("pickupEnd")), logistics.as_ref().and_then(|l| l.str("note")), reminders.as_ref().and_then(|r| r.time("dayBefore")), reminders.as_ref().and_then(|r| r.time("pickup")), hidden_at, hidden_by, hidden_reason, organizer);
             refs.report.count("events");
 
             for (position, category) in refs
@@ -633,15 +532,8 @@ async fn events(
                 .into_iter()
                 .enumerate()
             {
-                sqlx::query(
-                    "INSERT INTO event_categories (event_id, position, category_id) VALUES ($1, $2, $3)
-                     ON CONFLICT DO NOTHING",
-                )
-                .bind(doc.id())
-                .bind(position as i16)
-                .bind(category)
-                .execute(&mut *tx)
-                .await?;
+                sql_exec!(&mut *tx, "INSERT INTO event_categories (event_id, position, category_id) VALUES ($1, $2, $3)
+                     ON CONFLICT DO NOTHING", doc.id(), position as i16, category);
             }
         }
     }
@@ -651,11 +543,12 @@ async fn events(
     let mut refs = Refs { known, report };
     for doc in export.docs("users") {
         if let Some(event) = refs.optional(&doc, "managedByEventId", "events", "users") {
-            sqlx::query("UPDATE users SET managed_by_event_id = $2 WHERE id = $1")
-                .bind(doc.id())
-                .bind(event)
-                .execute(&mut *tx)
-                .await?;
+            sql_exec!(
+                &mut *tx,
+                "UPDATE users SET managed_by_event_id = $2 WHERE id = $1",
+                doc.id(),
+                event
+            );
         }
     }
     Ok(())
@@ -771,12 +664,13 @@ async fn rest(
             .bind(hidden_reason);
             insert(query, tx, refs.report, "products").await?;
             for (position, file) in images.into_iter().enumerate() {
-                sqlx::query("INSERT INTO product_images (product_id, position, file_id) VALUES ($1, $2, $3)")
-                    .bind(doc.id())
-                    .bind(position as i16)
-                    .bind(file)
-                    .execute(&mut *tx)
-                    .await?;
+                sql_exec!(
+                    &mut *tx,
+                    "INSERT INTO product_images (product_id, position, file_id) VALUES ($1, $2, $3)",
+                    doc.id(),
+                    position as i16,
+                    file
+                );
                 refs.report.count("product_images");
             }
         }
@@ -902,14 +796,13 @@ async fn rest(
                 continue;
             }
             for user in refs.list(&doc, "recipientIds", "users", "eventBroadcasts") {
-                sqlx::query(
+                sql_exec!(
+                    &mut *tx,
                     "INSERT INTO event_broadcast_recipients (broadcast_id, user_id) VALUES ($1, $2)
                      ON CONFLICT DO NOTHING",
-                )
-                .bind(doc.id())
-                .bind(user)
-                .execute(&mut *tx)
-                .await?;
+                    doc.id(),
+                    user
+                );
                 refs.report.count("event_broadcast_recipients");
             }
         }

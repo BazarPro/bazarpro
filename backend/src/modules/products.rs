@@ -140,10 +140,12 @@ pub(super) fn check_condition(condition: &str) -> AppResult<()> {
 }
 
 pub(super) async fn check_category(conn: &mut PgConnection, category: Uuid) -> AppResult<()> {
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)")
-        .bind(category)
-        .fetch_one(conn)
-        .await?;
+    let exists: bool = sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)",
+        category
+    );
     if exists {
         Ok(())
     } else {
@@ -155,19 +157,19 @@ pub async fn set_images(ctx: &mut Ctx, product: Uuid, images: &[Id]) -> AppResul
     for image in images {
         storage::ensure_exists(ctx.conn(), image.0).await?;
     }
-    sqlx::query("DELETE FROM product_images WHERE product_id = $1")
-        .bind(product)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM product_images WHERE product_id = $1",
+        product
+    );
     for (position, image) in images.iter().enumerate() {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "INSERT INTO product_images (product_id, position, file_id) VALUES ($1, $2, $3)",
-        )
-        .bind(product)
-        .bind(position as i16)
-        .bind(image.0)
-        .execute(ctx.conn())
-        .await?;
+            product,
+            position as i16,
+            image.0
+        );
     }
     Ok(())
 }
@@ -181,11 +183,12 @@ async fn touch_product(ctx: &mut Ctx, product: Uuid, vendor: Uuid) -> sqlx::Resu
     ctx.touch(Topic::Product(product));
     ctx.touch(Topic::User(vendor));
     ctx.touch(Topic::Table("products"));
-    let events: Vec<Uuid> =
-        sqlx::query_scalar("SELECT event_id FROM event_products WHERE product_id = $1")
-            .bind(product)
-            .fetch_all(ctx.conn())
-            .await?;
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT event_id FROM event_products WHERE product_id = $1",
+        product
+    );
     for event in events {
         ctx.touch(Topic::Event(event));
     }
@@ -243,24 +246,9 @@ async fn add_product(ctx: &mut Ctx, args: AddArgs) -> AppResult<Uuid> {
         args.minimum_price,
     )
     .await?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale,
+    let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale,
            sold, attributes, accepts_offers, minimum_price)
-         VALUES ($1, $2, $3, $4::product_condition, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
-    )
-    .bind(&args.title)
-    .bind(user)
-    .bind(&args.description)
-    .bind(&args.condition)
-    .bind(args.product_category.0)
-    .bind(price)
-    .bind(args.ready_for_sale)
-    .bind(args.sold)
-    .bind(attributes_json(attributes))
-    .bind(args.accepts_offers)
-    .bind(minimum)
-    .fetch_one(ctx.conn())
-    .await?;
+         VALUES ($1, $2, $3, $4::product_condition, $5, $6, $7, $8, $9, $10, $11) RETURNING id", &args.title, user, &args.description, &args.condition, args.product_category.0, price, args.ready_for_sale, args.sold, attributes_json(attributes), args.accepts_offers, minimum);
     set_images(ctx, id, &args.images).await?;
     touch_product(ctx, id, user).await?;
     Ok(id)
@@ -345,12 +333,12 @@ async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     if args.product_category.0 != product.product_category {
         assert_for_items(ctx.conn(), args.product_category.0).await?;
         // The bazaars it is announced for must take the new category
-        let events: Vec<Uuid> = sqlx::query_scalar(
+        let events: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            ctx.conn(),
             "SELECT event_id FROM event_products WHERE product_id = $1 AND status = 'announced'",
-        )
-        .bind(product.id)
-        .fetch_all(ctx.conn())
-        .await?;
+            product.id
+        );
         for event in events {
             if let Some(event) = docs::event(ctx.conn(), event).await? {
                 assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
@@ -394,24 +382,10 @@ async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
         ..product.clone()
     };
     assert_ready_for_upcoming_events(ctx, &next).await?;
-    sqlx::query(
-        "UPDATE products SET title = $2, description = $3, condition = $4::product_condition, category_id = $5,
+    sql_exec!(ctx.conn(), "UPDATE products SET title = $2, description = $3, condition = $4::product_condition, category_id = $5,
            price = $6, ready_for_sale = $7, attributes = $8, accepts_offers = $9, minimum_price = $10,
            updated_at = now()
-         WHERE id = $1",
-    )
-    .bind(product.id)
-    .bind(&args.title)
-    .bind(&args.description)
-    .bind(&args.condition)
-    .bind(args.product_category.0)
-    .bind(price)
-    .bind(args.ready_for_sale)
-    .bind(attributes_json(attributes))
-    .bind(args.accepts_offers)
-    .bind(minimum)
-    .execute(ctx.conn())
-    .await?;
+         WHERE id = $1", product.id, &args.title, &args.description, &args.condition, args.product_category.0, price, args.ready_for_sale, attributes_json(attributes), args.accepts_offers, minimum);
     set_images(ctx, product.id, &args.images).await?;
     touch_product(ctx, product.id, product.vendor_id).await?;
     Ok(())
@@ -430,10 +404,11 @@ async fn add_product_images(ctx: &mut Ctx, args: ImagesArgs) -> AppResult<()> {
     let mut images: Vec<Id> = product.images.iter().map(|id| Id(*id)).collect();
     images.extend(args.images);
     set_images(ctx, product.id, &images).await?;
-    sqlx::query("UPDATE products SET updated_at = now() WHERE id = $1")
-        .bind(product.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET updated_at = now() WHERE id = $1",
+        product.id
+    );
     touch_product(ctx, product.id, product.vendor_id).await?;
     Ok(())
 }
@@ -469,11 +444,12 @@ async fn add_product_attributes(ctx: &mut Ctx, args: AttributesArgs) -> AppResul
         },
     )
     .await?;
-    sqlx::query("UPDATE products SET attributes = $2, updated_at = now() WHERE id = $1")
-        .bind(product.id)
-        .bind(attributes_json(merged))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET attributes = $2, updated_at = now() WHERE id = $1",
+        product.id,
+        attributes_json(merged)
+    );
     touch_product(ctx, product.id, product.vendor_id).await?;
     Ok(())
 }
@@ -487,11 +463,12 @@ struct ReadyArgs {
 
 async fn set_product_ready_for_sale(ctx: &mut Ctx, args: ReadyArgs) -> AppResult<()> {
     let product = own_product(ctx, args.product_id.0).await?;
-    sqlx::query("UPDATE products SET ready_for_sale = $2 WHERE id = $1")
-        .bind(product.id)
-        .bind(args.ready_for_sale)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET ready_for_sale = $2 WHERE id = $1",
+        product.id,
+        args.ready_for_sale
+    );
     touch_product(ctx, product.id, product.vendor_id).await?;
     Ok(())
 }
@@ -541,10 +518,7 @@ async fn delete_own_product(ctx: &mut Ctx, id: Uuid) -> AppResult<()> {
         ));
     }
     touch_product(ctx, id, user).await?;
-    sqlx::query("DELETE FROM products WHERE id = $1")
-        .bind(id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(ctx.conn(), "DELETE FROM products WHERE id = $1", id);
     Ok(())
 }
 
@@ -831,10 +805,12 @@ async fn get_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Option<Produ
     } else {
         None
     };
-    let category: Option<String> = sqlx::query_scalar("SELECT label FROM categories WHERE id = $1")
-        .bind(product.product_category)
-        .fetch_optional(ctx.conn())
-        .await?;
+    let category: Option<String> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT label FROM categories WHERE id = $1",
+        product.product_category
+    );
     let is_negotiable = listing.as_ref().is_some_and(|(event, _)| {
         event.resolved_features().minimum_price && product.minimum_price.is_some()
     });
@@ -889,10 +865,12 @@ struct ImageUrlsArgs {
 
 async fn get_image_urls(ctx: &mut Ctx, args: ImageUrlsArgs) -> AppResult<Vec<String>> {
     let ids: Vec<Uuid> = args.storage_ids.iter().map(|id| id.0).collect();
-    let existing: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM files WHERE id = ANY($1)")
-        .bind(&ids)
-        .fetch_all(ctx.conn())
-        .await?;
+    let existing: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id FROM files WHERE id = ANY($1)",
+        &ids
+    );
     let config = ctx.state.config.clone();
     Ok(ids
         .into_iter()
@@ -959,19 +937,19 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         let is_locked = are_relations_locked(ctx.conn(), &relations, &mut events, now).await?;
         let running = running_event_info(ctx.conn(), &relations, &mut events, now).await?;
         // Offers belong to an event of the item; only running or upcoming ones count
-        let pending_offers: i64 = sqlx::query_scalar(
+        let pending_offers: i64 = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "SELECT count(*) FROM product_offers o JOIN events e ON e.id = o.event_id
              WHERE o.product_id = $1 AND o.status = 'pending' AND e.end_date >= now()",
-        )
-        .bind(product.id)
-        .fetch_one(ctx.conn())
-        .await?;
-        let unanswered: i64 = sqlx::query_scalar(
+            product.id
+        );
+        let unanswered: i64 = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "SELECT count(*) FROM product_questions WHERE product_id = $1 AND answer IS NULL",
-        )
-        .bind(product.id)
-        .fetch_one(ctx.conn())
-        .await?;
+            product.id
+        );
         result.push(ProductWithEvents {
             event_ids,
             discount_percent: running.discount_percent,
@@ -993,12 +971,12 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
 async fn get_products_with_events(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithEvents>> {
     ctx.read(Topic::Table("products"));
     let products = docs::products_where(ctx.conn(), "p.hidden_at IS NULL AND $1", true).await?;
-    let relations: Vec<(Uuid, Uuid)> = sqlx::query_as(
+    let relations: Vec<(Uuid, Uuid)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT product_id, event_id FROM event_products WHERE status <> 'rejected'
-             ORDER BY created_at, id",
-    )
-    .fetch_all(ctx.conn())
-    .await?;
+             ORDER BY created_at, id"
+    );
     Ok(products
         .into_iter()
         .map(|product| ProductWithEvents {

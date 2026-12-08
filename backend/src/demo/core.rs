@@ -99,45 +99,44 @@ pub async fn insert_feature_showcase(
     let tr = |de: &'static str, en: &'static str| seeder.text(t(de, en));
     let category = seeder.category(Cat::Bikes);
 
-    let event_id: Uuid = sqlx::query_scalar(
+    let event_id: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO events (title, description, location, start_date, end_date, contact_info,
            services, visibility, is_approved, approval_status, commission, organizer_id,
            cover_image_id, features)
          VALUES ($1, $2, $3, $4, $5, $6, '{Parkplatz,Getränke}', 'public', true, 'approved', $7,
            $8, $9, $10) RETURNING id",
-    )
-    .bind(title)
-    .bind(tr(
-        "Laufende Demo-Börse mit allen Funktionen: Rabatte ab einer Uhrzeit, Preisvorschläge, Verhandeln bis zum Mindestpreis und Fragen an die Verkäufer.",
-        "A running demo bazaar with every feature: discounts from a set time, price offers, haggling down to a minimum price and questions to the sellers.",
-    ))
-    .bind(tr(
-        "Bürgerhalle, Parkplatz an der Wendeplatte",
-        "Community hall, car park by the turning circle",
-    ))
-    .bind(ms(-2 * HOUR, now))
-    .bind(now + Duration::hours(SHOWCASE_DURATION_HOURS))
-    .bind("fahrradboerse@bazarpro.de")
-    .bind(Decimal::from(COMMISSION))
-    .bind(users.organizer)
-    .bind(cover)
-    .bind(json!({
-        "discounts": true,
-        "discountStartsAt": (now - Duration::hours(1)).timestamp_millis(),
-        "maxDiscountPercent": 30,
-        "priceOffers": true,
-        "minimumPrice": true,
-        "questions": true,
-    }))
-    .fetch_one(ctx.conn())
-    .await?;
-    sqlx::query(
+        title,
+        tr(
+            "Laufende Demo-Börse mit allen Funktionen: Rabatte ab einer Uhrzeit, Preisvorschläge, Verhandeln bis zum Mindestpreis und Fragen an die Verkäufer.",
+            "A running demo bazaar with every feature: discounts from a set time, price offers, haggling down to a minimum price and questions to the sellers.",
+        ),
+        tr(
+            "Bürgerhalle, Parkplatz an der Wendeplatte",
+            "Community hall, car park by the turning circle",
+        ),
+        ms(-2 * HOUR, now),
+        now + Duration::hours(SHOWCASE_DURATION_HOURS),
+        "fahrradboerse@bazarpro.de",
+        Decimal::from(COMMISSION),
+        users.organizer,
+        cover,
+        json!({
+            "discounts": true,
+            "discountStartsAt": (now - Duration::hours(1)).timestamp_millis(),
+            "maxDiscountPercent": 30,
+            "priceOffers": true,
+            "minimumPrice": true,
+            "questions": true,
+        })
+    );
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_categories (event_id, position, category_id) VALUES ($1, 0, $2)",
-    )
-    .bind(event_id)
-    .bind(category)
-    .execute(ctx.conn())
-    .await?;
+        event_id,
+        category
+    );
     seeder
         .add_role(ctx, event_id, users.organizer, "organizer")
         .await?;
@@ -148,17 +147,17 @@ pub async fn insert_feature_showcase(
         seeder.add_seller(ctx, event_id, user, false).await?;
     }
 
-    let walk_in: Uuid = sqlx::query_scalar(
+    let walk_in: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO users (name, first_name, last_name, phone, status, system_role,
            needs_onboarding, managed_by_event_id)
          VALUES ($1, $2, $3, '0151 2345678', 'active', 'user', false, $4) RETURNING id",
-    )
-    .bind(tr("Erika Muster", "Erica Sample"))
-    .bind(tr("Erika", "Erica"))
-    .bind(tr("Muster", "Sample"))
-    .bind(event_id)
-    .fetch_one(ctx.conn())
-    .await?;
+        tr("Erika Muster", "Erica Sample"),
+        tr("Erika", "Erica"),
+        tr("Muster", "Sample"),
+        event_id
+    );
     seeder.add_seller(ctx, event_id, walk_in, false).await?;
 
     let product_images: Vec<Uuid> = seeder.product_images();
@@ -178,34 +177,25 @@ pub async fn insert_feature_showcase(
             image_counter += 1;
             vec![product_images[(image_counter - 1) % product_images.len()]]
         };
-        let product: Uuid = sqlx::query_scalar(
+        let product: Uuid = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "INSERT INTO products (title, description, price, vendor_id, condition, category_id,
                ready_for_sale, sold, attributes, accepts_offers, minimum_price)
              VALUES ($1, $2, $3, $4, 'good', $5, true, $6, $7, $8, $9) RETURNING id",
-        )
-        .bind(bike.title)
-        .bind(bike.description)
-        .bind(Decimal::from(bike.price))
-        .bind(vendor)
-        .bind(seeder.item_category(Cat::Bikes, bike.title))
-        .bind(listing.status == "sold")
-        .bind(bike.attributes)
-        .bind(bike.accepts_offers.then_some(true))
-        .bind(bike.minimum_price.map(Decimal::from))
-        .fetch_one(ctx.conn())
-        .await?;
+            bike.title,
+            bike.description,
+            Decimal::from(bike.price),
+            vendor,
+            seeder.item_category(Cat::Bikes, bike.title),
+            listing.status == "sold",
+            bike.attributes,
+            bike.accepts_offers.then_some(true),
+            bike.minimum_price.map(Decimal::from)
+        );
         Seeder::set_images(ctx, product, &images).await?;
-        let relation: Uuid = sqlx::query_scalar(
-            "INSERT INTO event_products (event_id, product_id, status, discount_percent, internal_note)
-             VALUES ($1, $2, $3::event_product_status, $4, $5) RETURNING id",
-        )
-        .bind(event_id)
-        .bind(product)
-        .bind(listing.status)
-        .bind(listing.discount_percent.map(Decimal::from))
-        .bind(listing.internal_note)
-        .fetch_one(ctx.conn())
-        .await?;
+        let relation: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO event_products (event_id, product_id, status, discount_percent, internal_note)
+             VALUES ($1, $2, $3::event_product_status, $4, $5) RETURNING id", event_id, product, listing.status, listing.discount_percent.map(Decimal::from), listing.internal_note);
         Ok((product, relation))
     };
 
@@ -220,23 +210,9 @@ pub async fn insert_feature_showcase(
            -> AppResult<()> {
         let total = Decimal::from(total);
         let commission = (total * Decimal::from(COMMISSION) / Decimal::from(100)).cents();
-        sqlx::query(
-            "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount,
+        sql_exec!(ctx.conn(), "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount,
                payout_amount, payout_status, payout_date, list_price, price_source, discount_percent, offer_id)
-             VALUES ($1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10)",
-        )
-        .bind(product)
-        .bind(event_id)
-        .bind(seller)
-        .bind(total)
-        .bind(commission)
-        .bind(total - commission)
-        .bind(Decimal::from(list_price))
-        .bind(source)
-        .bind(discount.map(Decimal::from))
-        .bind(offer)
-        .execute(ctx.conn())
-        .await?;
+             VALUES ($1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10)", product, event_id, seller, total, commission, total - commission, Decimal::from(list_price), source, discount.map(Decimal::from), offer);
         Ok(())
     };
 
@@ -249,22 +225,22 @@ pub async fn insert_feature_showcase(
                        created: i64,
                        responded: Option<i64>|
            -> AppResult<Uuid> {
-        Ok(sqlx::query_scalar(
+        Ok(sql_scalar!(
+            fetch_one,
+            ctx.conn(),
             "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount,
                message, status, created_at, responded_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7::offer_status, $8, $9) RETURNING id",
-        )
-        .bind(event_id)
-        .bind(product)
-        .bind(relation)
-        .bind(buyer)
-        .bind(Decimal::from(amount))
-        .bind(message)
-        .bind(status)
-        .bind(ms(created, now))
-        .bind(responded.map(|offset| ms(offset, now)))
-        .fetch_one(ctx.conn())
-        .await?)
+            event_id,
+            product,
+            relation,
+            buyer,
+            Decimal::from(amount),
+            message,
+            status,
+            ms(created, now),
+            responded.map(|offset| ms(offset, now))
+        ))
     };
 
     let attrs = |pairs: &[(&str, &str)]| {
@@ -308,33 +284,18 @@ pub async fn insert_feature_showcase(
         },
     )
     .await?;
-    sqlx::query(
-        "INSERT INTO product_questions (event_id, product_id, asker_id, question, answer, answered_by,
+    sql_exec!(ctx.conn(), "INSERT INTO product_questions (event_id, product_id, asker_id, question, answer, answered_by,
            created_at, answered_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8), ($1, $2, $9, $10, NULL, NULL, $11, NULL)",
-    )
-    .bind(event_id)
-    .bind(trekking.0)
-    .bind(buyer_a)
-    .bind(tr(
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8), ($1, $2, $9, $10, NULL, NULL, $11, NULL)", event_id, trekking.0, buyer_a, tr(
         "Ist das Licht dabei und funktioniert es?",
         "Are the lights included and do they work?",
-    ))
-    .bind(tr(
+    ), tr(
         "Ja, Nabendynamo vorne und LED hinten, beides funktioniert.",
         "Yes, hub dynamo at the front and an LED at the back, both work.",
-    ))
-    .bind(seller)
-    .bind(ms(-90 * 60 * 1000, now))
-    .bind(ms(-80 * 60 * 1000, now))
-    .bind(buyer_b)
-    .bind(tr(
+    ), seller, ms(-90 * 60 * 1000, now), ms(-80 * 60 * 1000, now), buyer_b, tr(
         "Gibt es noch die Rechnung vom Kauf?",
         "Do you still have the original receipt?",
-    ))
-    .bind(ms(-20 * 60 * 1000, now))
-    .execute(ctx.conn())
-    .await?;
+    ), ms(-20 * 60 * 1000, now));
     offer(
         ctx,
         trekking,
@@ -714,32 +675,31 @@ struct EventSpec<'a> {
 }
 
 async fn insert_event(seeder: &Seeder, ctx: &mut Ctx, spec: EventSpec<'_>) -> AppResult<Uuid> {
-    let id: Uuid = sqlx::query_scalar(
+    let id: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO events (title, description, location, start_date, end_date, contact_info,
            services, visibility, commission, organizer_id, cover_image_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7::text[], 'public', $8, $9, $10) RETURNING id",
-    )
-    .bind(spec.title)
-    .bind(spec.description)
-    .bind(spec.location)
-    .bind(ms(spec.start_offset_ms, seeder.now))
-    .bind(ms(spec.end_offset_ms, seeder.now))
-    .bind(spec.contact_info)
-    .bind(spec.services)
-    .bind(Decimal::from(spec.commission))
-    .bind(spec.organizer)
-    .bind(spec.cover)
-    .fetch_one(ctx.conn())
-    .await?;
-    sqlx::query(
+        spec.title,
+        spec.description,
+        spec.location,
+        ms(spec.start_offset_ms, seeder.now),
+        ms(spec.end_offset_ms, seeder.now),
+        spec.contact_info,
+        spec.services,
+        Decimal::from(spec.commission),
+        spec.organizer,
+        spec.cover
+    );
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_categories (event_id, position, category_id)
          VALUES ($1, 0, $2), ($1, 1, $3)",
-    )
-    .bind(id)
-    .bind(seeder.category(Cat::Sports))
-    .bind(seeder.category(Cat::Bikes))
-    .execute(ctx.conn())
-    .await?;
+        id,
+        seeder.category(Cat::Sports),
+        seeder.category(Cat::Bikes)
+    );
     seeder
         .add_role(ctx, id, spec.organizer, "organizer")
         .await?;
@@ -760,21 +720,21 @@ struct ProductSpec<'a> {
 
 async fn insert_product(seeder: &Seeder, ctx: &mut Ctx, spec: ProductSpec<'_>) -> AppResult<Uuid> {
     let at = ms(-spec.days_ago * DAY, seeder.now);
-    let id: Uuid = sqlx::query_scalar(
+    let id: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO products (title, description, condition, price, vendor_id, category_id,
            ready_for_sale, sold, updated_at, created_at)
          VALUES ($1, $2, $3::product_condition, $4, $5, $6, true, $7, $8, $8) RETURNING id",
-    )
-    .bind(spec.title)
-    .bind(spec.description)
-    .bind(spec.condition)
-    .bind(Decimal::from(spec.price))
-    .bind(spec.vendor)
-    .bind(seeder.item_category(spec.cat, spec.title))
-    .bind(spec.sold)
-    .bind(at)
-    .fetch_one(ctx.conn())
-    .await?;
+        spec.title,
+        spec.description,
+        spec.condition,
+        Decimal::from(spec.price),
+        spec.vendor,
+        seeder.item_category(spec.cat, spec.title),
+        spec.sold,
+        at
+    );
     let images: Vec<Uuid> = spec
         .images
         .iter()
@@ -785,14 +745,13 @@ async fn insert_product(seeder: &Seeder, ctx: &mut Ctx, spec: ProductSpec<'_>) -
 }
 
 async fn list(ctx: &mut Ctx, event: Uuid, product: Uuid, status: &str) -> AppResult<()> {
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_products (event_id, product_id, status) VALUES ($1, $2, $3::event_product_status)",
-    )
-    .bind(event)
-    .bind(product)
-    .bind(status)
-    .execute(ctx.conn())
-    .await?;
+        event,
+        product,
+        status
+    );
     Ok(())
 }
 
@@ -1057,17 +1016,16 @@ pub async fn insert(seeder: &Seeder, ctx: &mut Ctx, users: &CoreUsers) -> AppRes
     .await?;
     list(ctx, past, ball, "sold").await?;
     list(ctx, past, skates, "returned").await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO purchases (event_id, seller_id, product_id, total_amount, commission_amount,
            payout_amount, payout_status, payout_date, created_at)
          VALUES ($1, $2, $3, 45, 4.5, 40.5, true, $4, $4)",
-    )
-    .bind(past)
-    .bind(user3)
-    .bind(ball)
-    .bind(ms(-180 * DAY, seeder.now))
-    .execute(ctx.conn())
-    .await?;
+        past,
+        user3,
+        ball,
+        ms(-180 * DAY, seeder.now)
+    );
 
     let showcase = insert_feature_showcase(
         seeder,

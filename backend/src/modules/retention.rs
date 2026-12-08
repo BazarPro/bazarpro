@@ -116,26 +116,27 @@ async fn delete_files(ctx: &mut Ctx, files: Vec<Uuid>) -> AppResult<()> {
 /// Sellers without money either way are settled; everyone else stays open in the cash
 /// summary. Once per bazaar, within the settlement.
 async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
-    let events: Vec<Uuid> = sqlx::query_scalar(
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id FROM events
          WHERE leftovers_returned_at IS NULL
            AND GREATEST(end_date, pickup_end) < now()
            AND end_date > now() - make_interval(days => $1)
          ORDER BY end_date LIMIT $2",
-    )
-    .bind(SETTLEMENT_DAYS as i32)
-    .bind(args.size())
-    .fetch_all(ctx.conn())
-    .await?;
+        SETTLEMENT_DAYS as i32,
+        args.size()
+    );
     for &id in &events {
         return_leftover_items(ctx, id, None, true).await?;
         if let Some(event) = docs::event(ctx.conn(), id).await? {
             settle_sellers_without_money(ctx, &event).await?;
         }
-        sqlx::query("UPDATE events SET leftovers_returned_at = now() WHERE id = $1")
-            .bind(id)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE events SET leftovers_returned_at = now() WHERE id = $1",
+            id
+        );
         ctx.touch(Topic::Event(id));
     }
     Ok(Done::of(events.len(), args.size()))
@@ -145,53 +146,52 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 /// title, category and seller (#167). So do the questions and offers of returned items,
 /// and the record of accepted items unless the bazaar keeps one (fixedSellerData).
 async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
-    let events: Vec<Uuid> = sqlx::query_scalar(
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id FROM events
          WHERE products_purged_at IS NULL AND end_date < now() - make_interval(days => $1)
          ORDER BY end_date LIMIT $2",
-    )
-    .bind(SETTLEMENT_DAYS as i32)
-    .bind(args.size())
-    .fetch_all(ctx.conn())
-    .await?;
+        SETTLEMENT_DAYS as i32,
+        args.size()
+    );
     for &event in &events {
-        let files: Vec<Uuid> = sqlx::query_scalar(
+        let files: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            ctx.conn(),
             "SELECT i.file_id FROM product_images i
              JOIN purchases pu ON pu.product_id = i.product_id WHERE pu.event_id = $1",
-        )
-        .bind(event)
-        .fetch_all(ctx.conn())
-        .await?;
+            event
+        );
         // Relations, images, offers and questions go with the product (foreign keys)
-        let deleted: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        let deleted: Vec<(Uuid, Uuid)> = sql_as!(
+            fetch_all,
+            ctx.conn(),
             "DELETE FROM products p USING purchases pu
              WHERE pu.product_id = p.id AND pu.event_id = $1
              RETURNING p.id, p.vendor_id",
-        )
-        .bind(event)
-        .fetch_all(ctx.conn())
-        .await?;
+            event
+        );
         for table in ["product_questions", "product_offers"] {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "DELETE FROM {table} WHERE event_id = $1"
-            )))
-            .bind(event)
-            .execute(ctx.conn())
-            .await?;
+            sql_exec!(
+                ctx.conn(),
+                sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE event_id = $1")),
+                event
+            );
         }
         // Who offered what is only kept by bazaars with fixedSellerData
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "DELETE FROM offer_records r USING events e
              WHERE e.id = r.event_id AND e.id = $1
                AND NOT COALESCE((e.features->>'fixedSellerData')::boolean, false)",
-        )
-        .bind(event)
-        .execute(ctx.conn())
-        .await?;
-        sqlx::query("UPDATE events SET products_purged_at = now() WHERE id = $1")
-            .bind(event)
-            .execute(ctx.conn())
-            .await?;
+            event
+        );
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE events SET products_purged_at = now() WHERE id = $1",
+            event
+        );
         delete_files(ctx, files).await?;
         for (product, vendor) in deleted {
             ctx.touch(Topic::Product(product));
@@ -209,7 +209,9 @@ type EventFiles = (Uuid, Option<Uuid>, Option<Uuid>, Option<Uuid>);
 /// cover, map, picture of the region, description, logistics note, messages, promo texts, storage locations and
 /// internal notes go. From now on only the team sees it (`is_archived`).
 async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
-    let events: Vec<EventFiles> = sqlx::query_as(
+    let events: Vec<EventFiles> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "UPDATE events SET cover_image_id = NULL, map_image_id = NULL, region_map_image_id = NULL,
            description = '', logistics_note = NULL, content_purged_at = now()
          FROM (SELECT id, cover_image_id, map_image_id, region_map_image_id FROM events
@@ -217,11 +219,9 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
                ORDER BY end_date LIMIT $2 FOR UPDATE) old
          WHERE events.id = old.id
          RETURNING old.id, old.cover_image_id, old.map_image_id, old.region_map_image_id",
-    )
-    .bind(ctx.state.config.retention.event_public_days)
-    .bind(args.size())
-    .fetch_all(ctx.conn())
-    .await?;
+        ctx.state.config.retention.event_public_days,
+        args.size()
+    );
     let ids: Vec<Uuid> = events.iter().map(|(id, ..)| *id).collect();
     for table in [
         "event_broadcasts",
@@ -229,17 +229,17 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         "event_promos",
         "unread_notices",
     ] {
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "DELETE FROM {table} WHERE event_id = ANY($1)"
-        )))
-        .bind(&ids)
-        .execute(ctx.conn())
-        .await?;
+        sql_exec!(
+            ctx.conn(),
+            sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE event_id = ANY($1)")),
+            &ids
+        );
     }
-    sqlx::query("UPDATE event_products SET internal_note = NULL WHERE event_id = ANY($1)")
-        .bind(&ids)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET internal_note = NULL WHERE event_id = ANY($1)",
+        &ids
+    );
     let files = events
         .iter()
         .flat_map(|(_, cover, map, region)| [*cover, *map, *region])
@@ -262,17 +262,18 @@ async fn reduce_seller_records(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
     // Rows, not bazaars: a batch of bazaars could be thousands of sellers and items
     let batch = args.size() * 50;
     let years = ctx.state.config.retention.seller_record_years;
-    let items = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "DELETE FROM offer_records WHERE id IN (
+    let items = sql_exec!(
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "DELETE FROM offer_records WHERE id IN (
            SELECT r.id FROM offer_records r JOIN events e ON e.id = r.event_id
            WHERE {YEARS_AFTER_ITS_YEAR} LIMIT $2)"
-    )))
-    .bind(years)
-    .bind(batch)
-    .execute(ctx.conn())
-    .await?
+        )),
+        years,
+        batch
+    )
     .rows_affected();
-    let sellers = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let sellers = sql_exec!(ctx.conn(), sqlx::AssertSqlSafe(format!(
         "UPDATE event_sellers SET seller_snapshot = seller_snapshot
            - ARRAY['street', 'zipCode', 'city', 'country', 'phone', 'email']
          WHERE id IN (
@@ -281,11 +282,7 @@ async fn reduce_seller_records(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
              AND s.seller_snapshot ?| ARRAY['street', 'zipCode', 'city', 'country', 'phone', 'email']
              AND {YEARS_AFTER_ITS_YEAR}
            LIMIT $2)"
-    )))
-    .bind(years)
-    .bind(batch)
-    .execute(ctx.conn())
-    .await?
+    )), years, batch)
     .rows_affected();
     Ok(Done::of(items.max(sellers) as usize, batch))
 }
@@ -293,7 +290,9 @@ async fn reduce_seller_records(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// Walk-in sellers gave an address and phone only to be told about their items; both go
 /// some time after their last bazaar. Name and address stay with the seller rows.
 async fn clear_walk_in_contacts(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
-    let cleared: Vec<Uuid> = sqlx::query_scalar(
+    let cleared: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "UPDATE users SET contact_email = NULL, phone = NULL
          WHERE id IN (
            SELECT u.id FROM users u
@@ -306,11 +305,9 @@ async fn clear_walk_in_contacts(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Don
                       OR e.id IN (SELECT event_id FROM event_sellers WHERE user_id = u.id)))
            LIMIT $2)
          RETURNING id",
-    )
-    .bind(ctx.state.config.retention.walk_in_contact_days)
-    .bind(args.size() * 50)
-    .fetch_all(ctx.conn())
-    .await?;
+        ctx.state.config.retention.walk_in_contact_days,
+        args.size() * 50
+    );
     for user in &cleared {
         ctx.touch(Topic::User(*user));
     }
@@ -320,29 +317,30 @@ async fn clear_walk_in_contacts(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Don
 /// The retention period of the books is over (§ 147 AO): sales, sellers, roles and the
 /// bazaar go. Its walk-in sellers are anonymized; items the sellers got back stay theirs.
 async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
-    let events: Vec<EventFiles> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT e.id, e.cover_image_id, e.map_image_id, e.region_map_image_id FROM events e
+    let events: Vec<EventFiles> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT e.id, e.cover_image_id, e.map_image_id, e.region_map_image_id FROM events e
              WHERE {YEARS_AFTER_ITS_YEAR} ORDER BY e.end_date LIMIT $2"
-    )))
-    .bind(ctx.state.config.retention.records_years)
-    .bind(args.size())
-    .fetch_all(ctx.conn())
-    .await?;
+        )),
+        ctx.state.config.retention.records_years,
+        args.size()
+    );
     for &(event, cover, map, region) in &events {
-        let walk_ins: Vec<Uuid> =
-            sqlx::query_scalar("SELECT id FROM users WHERE managed_by_event_id = $1")
-                .bind(event)
-                .fetch_all(ctx.conn())
-                .await?;
-        sqlx::query("DELETE FROM purchases WHERE event_id = $1")
-            .bind(event)
-            .execute(ctx.conn())
-            .await?;
+        let walk_ins: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            ctx.conn(),
+            "SELECT id FROM users WHERE managed_by_event_id = $1",
+            event
+        );
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM purchases WHERE event_id = $1",
+            event
+        );
         // Sellers, roles, relations, offers, questions and messages go with it
-        sqlx::query("DELETE FROM events WHERE id = $1")
-            .bind(event)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(ctx.conn(), "DELETE FROM events WHERE id = $1", event);
         for user in walk_ins {
             account_deletion::anonymize(ctx, user).await?;
         }

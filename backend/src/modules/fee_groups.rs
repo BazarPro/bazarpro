@@ -215,7 +215,9 @@ impl FeeBook {
         let default = SellerFees::of_event(event);
         let mut by_seller = HashMap::new();
         if !event.resolved_features().fee_groups.is_empty() {
-            let rows: Vec<FeeBookRow> = sqlx::query_as(
+            let rows: Vec<FeeBookRow> = sql_as!(
+                fetch_all,
+                conn,
                 "SELECT u.user_id, s.fee_group_id, s.fee_group_decided_at, bool_or(u.helper) FROM (
                    SELECT user_id, false AS helper FROM event_sellers
                    WHERE event_id = $1 AND fee_group_id IS NOT NULL
@@ -224,10 +226,8 @@ impl FeeBook {
                  ) u
                  LEFT JOIN event_sellers s ON s.event_id = $1 AND s.user_id = u.user_id
                  GROUP BY u.user_id, s.fee_group_id, s.fee_group_decided_at",
-            )
-            .bind(event.id)
-            .fetch_all(conn)
-            .await?;
+                event.id
+            );
             for (seller, stored, decided_at, helper) in rows {
                 let member = Membership {
                     stored,
@@ -274,14 +274,14 @@ pub async fn reprice_seller_sales(
     seller: Uuid,
 ) -> sqlx::Result<()> {
     let fees = seller_fees(&mut *conn, event, seller).await?;
-    let rows: Vec<(Uuid, Decimal, Decimal, Decimal, bool)> = sqlx::query_as(
+    let rows: Vec<(Uuid, Decimal, Decimal, Decimal, bool)> = sql_as!(
+        fetch_all,
+        &mut *conn,
         "SELECT id, total_amount, commission_amount, payout_amount, direct_sale FROM purchases
          WHERE event_id = $1 AND seller_id = $2 ORDER BY created_at, id",
-    )
-    .bind(event.id)
-    .bind(seller)
-    .fetch_all(&mut *conn)
-    .await?;
+        event.id,
+        seller
+    );
     let mut paid_directly = Decimal::ZERO;
     for (id, total, commission, payout, direct) in rows {
         let full = fees.commission_of(total).unwrap_or(commission);
@@ -294,14 +294,13 @@ pub async fn reprice_seller_sales(
             (full, total - full)
         };
         if due != commission {
-            sqlx::query(
+            sql_exec!(
+                &mut *conn,
                 "UPDATE purchases SET commission_amount = $2, payout_amount = $3 WHERE id = $1",
-            )
-            .bind(id)
-            .bind(due)
-            .bind(rest)
-            .execute(&mut *conn)
-            .await?;
+                id,
+                due,
+                rest
+            );
         }
     }
     Ok(())
@@ -449,12 +448,13 @@ async fn choose_fee_group(ctx: &mut Ctx, args: ChooseArgs) -> AppResult<()> {
     if has_accepted_items(ctx.conn(), event.id, user).await? {
         return Err(AppError::bad_request("feeGroup.locked"));
     }
-    sqlx::query("UPDATE event_sellers SET fee_group_id = $3 WHERE event_id = $1 AND user_id = $2")
-        .bind(event.id)
-        .bind(user)
-        .bind(args.group_id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_sellers SET fee_group_id = $3 WHERE event_id = $1 AND user_id = $2",
+        event.id,
+        user,
+        args.group_id
+    );
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(user));
     Ok(())
@@ -483,18 +483,17 @@ async fn decide(
         return Err(AppError::bad_request("seller.notSeller"));
     }
     sales::lock_seller_fees(ctx.conn(), event.id, seller).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_sellers SET fee_group_id = CASE WHEN $3 THEN $4 ELSE fee_group_id END,
            fee_group_decided_at = now(), fee_group_decided_by = $5
          WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(event.id)
-    .bind(seller)
-    .bind(group.is_some())
-    .bind(group.flatten())
-    .bind(by)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        seller,
+        group.is_some(),
+        group.flatten(),
+        by
+    );
     reprice_seller_sales(ctx.conn(), event, seller).await?;
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(seller));

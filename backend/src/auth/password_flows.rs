@@ -142,15 +142,15 @@ struct Account {
 }
 
 async fn find_account(conn: &mut PgConnection, email: &str) -> sqlx::Result<Option<Account>> {
-    let row: Option<(Uuid, Uuid, Option<String>, bool)> = sqlx::query_as(
+    let row: Option<(Uuid, Uuid, Option<String>, bool)> = sql_as!(
+        fetch_optional,
+        conn,
         "SELECT id, user_id, secret, email_verified IS NOT NULL FROM auth_accounts
          WHERE provider = $1 AND lower(provider_account_id) = lower($2)
          ORDER BY provider_account_id = $2 DESC, created_at LIMIT 1",
-    )
-    .bind(PROVIDER)
-    .bind(email)
-    .fetch_optional(conn)
-    .await?;
+        PROVIDER,
+        email
+    );
     Ok(row.map(|(id, user_id, secret, email_verified)| Account {
         id,
         user_id,
@@ -172,19 +172,18 @@ async fn send_code(
     redirect_to: Option<String>,
 ) -> anyhow::Result<()> {
     let code = rand::random_range(100_000..1_000_000).to_string();
-    sqlx::query(
+    sql_exec!(
+        &mut *conn,
         "INSERT INTO verification_codes (account_id, provider, code_hash, expires_at)
          VALUES ($1, $2, $3, now() + make_interval(mins => $4))
          ON CONFLICT (account_id) DO UPDATE SET
            code_hash = EXCLUDED.code_hash, created_at = now(), expires_at = EXCLUDED.expires_at,
            failed_attempts = 0",
-    )
-    .bind(account_id)
-    .bind(OTP_PROVIDER)
-    .bind(code_hash(&code))
-    .bind(OTP_VALID_MINUTES)
-    .execute(&mut *conn)
-    .await?;
+        account_id,
+        OTP_PROVIDER,
+        code_hash(&code),
+        OTP_VALID_MINUTES
+    );
     mail::queue_verification(
         conn,
         VerificationMail {
@@ -219,17 +218,17 @@ async fn claim_code(state: &AppState, email: &str, code: &str) -> AppResult<Acco
     let account = find_account(&mut conn, email)
         .await?
         .ok_or_else(invalid_code)?;
-    let matches: Option<bool> = sqlx::query_scalar(
+    let matches: Option<bool> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
         "UPDATE verification_codes
          SET failed_attempts = failed_attempts + (code_hash <> $2)::int
          WHERE account_id = $1 AND expires_at > now() AND failed_attempts < $3
          RETURNING code_hash = $2",
-    )
-    .bind(account.id)
-    .bind(code_hash(code))
-    .bind(MAX_CODE_GUESSES)
-    .fetch_optional(&mut *conn)
-    .await?;
+        account.id,
+        code_hash(code),
+        MAX_CODE_GUESSES
+    );
     match matches {
         Some(true) => Ok(account),
         _ => Err(invalid_code()),
@@ -244,22 +243,22 @@ async fn confirm_code(
     email: &str,
     code: &str,
 ) -> AppResult<Account> {
-    let used = sqlx::query(
+    let used = sql_exec!(
+        &mut *conn,
         "DELETE FROM verification_codes
          WHERE account_id = $1 AND code_hash = $2 AND expires_at > now()",
-    )
-    .bind(account.id)
-    .bind(code_hash(code))
-    .execute(&mut *conn)
-    .await?;
+        account.id,
+        code_hash(code)
+    );
     if used.rows_affected() == 0 {
         return Err(invalid_code());
     }
-    sqlx::query("UPDATE auth_accounts SET email_verified = $2 WHERE id = $1")
-        .bind(account.id)
-        .bind(email)
-        .execute(&mut *conn)
-        .await?;
+    sql_exec!(
+        &mut *conn,
+        "UPDATE auth_accounts SET email_verified = $2 WHERE id = $1",
+        account.id,
+        email
+    );
     let profile = Profile {
         email: Some(email.to_owned()),
         ..Profile::default()
@@ -382,18 +381,18 @@ async fn run_flow(
                 &profile,
             )
             .await?;
-            let account_id: Uuid = sqlx::query_scalar(
+            let account_id: Uuid = sql_scalar!(
+                fetch_optional,
+                &mut *tx,
                 "INSERT INTO auth_accounts (user_id, provider, provider_account_id, secret)
                  VALUES ($1, $2, $3, $4)
                  ON CONFLICT (provider, provider_account_id) DO NOTHING
                  RETURNING id",
+                user_id,
+                PROVIDER,
+                &email,
+                secret
             )
-            .bind(user_id)
-            .bind(PROVIDER)
-            .bind(&email)
-            .bind(secret)
-            .fetch_optional(&mut *tx)
-            .await?
             // A parallel sign-up with the same address won
             .ok_or_else(|| AppError::coded(StatusCode::CONFLICT, "ACCOUNT_ALREADY_EXISTS", &[]))?;
             send_code(&mut tx, account_id, &email, false, redirect_to).await?;
@@ -435,11 +434,12 @@ async fn run_flow(
             let mut tx = state.db.begin().await?;
             ensure_active(&mut tx, account.user_id).await?;
             if let Some(secret) = rehashed {
-                sqlx::query("UPDATE auth_accounts SET secret = $2 WHERE id = $1")
-                    .bind(account.id)
-                    .bind(secret)
-                    .execute(&mut *tx)
-                    .await?;
+                sql_exec!(
+                    &mut *tx,
+                    "UPDATE auth_accounts SET secret = $2 WHERE id = $1",
+                    account.id,
+                    secret
+                );
             }
             let outcome = if account.email_verified {
                 Outcome::SignedIn {
@@ -517,11 +517,12 @@ async fn run_flow(
             let mut tx = state.db.begin().await?;
             let account = confirm_code(state, &mut tx, account, &email, &code).await?;
             ensure_active(&mut tx, account.user_id).await?;
-            sqlx::query("UPDATE auth_accounts SET secret = $2 WHERE id = $1")
-                .bind(account.id)
-                .bind(secret)
-                .execute(&mut *tx)
-                .await?;
+            sql_exec!(
+                &mut *tx,
+                "UPDATE auth_accounts SET secret = $2 WHERE id = $1",
+                account.id,
+                secret
+            );
             // Whoever knew the old password is signed out
             session::delete_all_of_user(&mut tx, account.user_id).await?;
             let token = session::create(&mut tx, account.user_id).await?;
@@ -547,13 +548,12 @@ async fn run_flow(
             }
             let mut tx = state.db.begin().await?;
             // Banned accounts stay banned; anonymized ones have no password account left
-            let reactivated = sqlx::query(
+            let reactivated = sql_exec!(
+                &mut *tx,
                 "UPDATE users SET status = 'active', deletion_requested_at = NULL
                  WHERE id = $1 AND status = 'deleted' AND anonymized_at IS NULL",
-            )
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+                user_id
+            );
             if reactivated.rows_affected() == 0 {
                 return Err(AppError::bad_request("account.cannotReactivate"));
             }
@@ -581,14 +581,14 @@ pub async fn change_password(
     client: Client,
     Json(args): Json<ChangePassword>,
 ) -> AppResult<StatusCode> {
-    let account: Option<(Uuid, String, Option<String>)> = sqlx::query_as(
+    let account: Option<(Uuid, String, Option<String>)> = sql_as!(
+        fetch_optional,
+        &state.db,
         "SELECT id, provider_account_id, secret FROM auth_accounts
          WHERE user_id = $1 AND provider = $2",
-    )
-    .bind(current.user_id)
-    .bind(PROVIDER)
-    .fetch_optional(&state.db)
-    .await?;
+        current.user_id,
+        PROVIDER
+    );
     let Some((account, email, secret)) = account else {
         return Err(AppError::not_found("PASSWORD_ACCOUNT_NOT_FOUND"));
     };
@@ -612,11 +612,12 @@ pub async fn change_password(
     }
     let secret = password::hash(args.new_password).await?;
     let mut tx = state.db.begin().await?;
-    sqlx::query("UPDATE auth_accounts SET secret = $2 WHERE id = $1")
-        .bind(account)
-        .bind(secret)
-        .execute(&mut *tx)
-        .await?;
+    sql_exec!(
+        &mut *tx,
+        "UPDATE auth_accounts SET secret = $2 WHERE id = $1",
+        account,
+        secret
+    );
     // Whoever knew the old password is signed out, this device stays signed in
     session::delete_others_of_user(&mut tx, current.user_id, current.session_id).await?;
     tx.commit().await?;
@@ -642,11 +643,12 @@ pub async fn set_password(
         anyhow::bail!("no account with a password for {email}");
     };
     let secret = password::hash(new_password).await?;
-    sqlx::query("UPDATE auth_accounts SET secret = $2 WHERE id = $1")
-        .bind(account.id)
-        .bind(secret)
-        .execute(&mut *tx)
-        .await?;
+    sql_exec!(
+        &mut *tx,
+        "UPDATE auth_accounts SET secret = $2 WHERE id = $1",
+        account.id,
+        secret
+    );
     session::delete_all_of_user(&mut tx, account.user_id).await?;
     tx.commit().await?;
     Ok(())
