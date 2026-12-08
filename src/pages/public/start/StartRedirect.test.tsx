@@ -6,11 +6,16 @@ import { StartRedirect } from './StartRedirect';
 
 const state = vi.hoisted(() => ({
   flags: {} as Record<string, boolean> | undefined,
+  failed: false,
   auth: { isLoading: false, isAuthenticated: false },
 }));
 vi.mock('../../../lib/api/react', () => ({
   useAuthState: () => state.auth,
-  useQuery: () => state.flags,
+  useQueryResult: () => ({
+    value: state.failed ? undefined : state.flags,
+    loading: !state.failed && state.flags === undefined,
+    failed: state.failed,
+  }),
 }));
 
 function Target() {
@@ -33,6 +38,7 @@ function renderAt(path: string) {
 describe('StartRedirect', () => {
   beforeEach(() => {
     state.flags = {};
+    state.failed = false;
     state.auth = { isLoading: false, isAuthenticated: false };
   });
 
@@ -64,5 +70,12 @@ describe('StartRedirect', () => {
     state.flags = undefined;
     renderAt(START_PATHS.organizer);
     expect(screen.queryByTestId('target')).not.toBeInTheDocument();
+  });
+
+  it('still leads visitors on when the flags fail for good, never to an error page', () => {
+    state.flags = undefined;
+    state.failed = true;
+    renderAt(START_PATHS.organizer);
+    expect(screen.getByTestId('target')).toHaveTextContent('/events/new');
   });
 });

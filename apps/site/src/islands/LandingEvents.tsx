@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { api } from '@app/lib/api/functions';
-import type { Id } from '@app/lib/api/types';
 import { LandingEventsSection } from '@app/pages/public/landing/components/LandingEventsSection';
 import type { Locale } from '@app/shared/constants';
+import { coverUrls } from '../lib/coverUrls';
 import { siteCardParts } from '../lib/siteCardParts';
 import { usePublicData } from '../lib/usePublicData';
 import { IslandRoot } from './IslandRoot';
@@ -37,11 +37,7 @@ function Events() {
     api.products.getImageUrls,
     covers.length > 0 ? { storageIds: covers } : 'skip'
   );
-  const images = useMemo(
-    () =>
-      Object.fromEntries(covers.map((id: Id<'_storage'>, index) => [id, urls.data?.[index] ?? ''])),
-    [covers, urls.data]
-  );
+  const images = useMemo(() => coverUrls(covers, urls.data), [covers, urls.data]);
   const card = useMemo(() => siteCardParts(app, images), [app, images]);
   // Without pictures the cards still work, just with the empty frame
   const ready = events.data !== undefined && (covers.length === 0 || urls.data || urls.failed);
