@@ -53,6 +53,17 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Umstandshose', 'Maternity trousers', 'maternity trousers', 'Maternity wear', 'Clothing'),
   entry('Kostüm', 'Costume', 'a fancy dress costume', "Children's clothes", 'Clothing'),
 
+  entry('Leggings', 'Leggings', 'a pair of leggings', "Children's clothes", 'Clothing'),
+  entry('Shorts', 'Shorts', 'a pair of shorts', 'Clothing'),
+  entry('Strumpfhose', 'Tights', 'a pair of tights', "Children's clothes", 'Clothing'),
+  entry('Socken', 'Socks', 'a pile of socks', 'Clothing'),
+  entry('Fleecejacke', 'Fleece jacket', 'a fleece jacket', 'Clothing'),
+  entry('Softshelljacke', 'Softshell jacket', 'a softshell jacket', "Children's clothes", 'Clothing'),
+  entry('Übergangsjacke', 'Light jacket', 'a light jacket', 'Clothing'),
+  entry('Anzug', 'Suit', "a men's suit", "Men's clothes", 'Clothing'),
+  entry('Dirndl', 'Dirndl', 'a dirndl dress', "Women's clothes", 'Clothing'),
+  entry('Kleiderpaket', 'Bundle of clothes', 'a pile of folded clothes', 'Clothing'),
+
   // Shoes
   entry('Kinderschuhe', "Kids' shoes", "a pair of small children's shoes", "Children's shoes", 'Shoes'),
   entry('Lauflernschuhe', 'First walkers', 'a pair of baby first walking shoes', "Children's shoes", 'Shoes'),
@@ -90,6 +101,22 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Wanderrucksack', 'Hiking backpack', 'a hiking backpack', 'Camping & outdoor', 'Sports'),
   entry('Skateboard', 'Skateboard', 'a skateboard', 'Other sports', 'Sports'),
 
+  entry('Skistöcke', 'Ski poles', 'a pair of ski poles', 'Winter sports', 'Skis & snowboards', 'Sports'),
+  entry('Langlaufski', 'Cross-country skis', 'a pair of cross-country skis', 'Winter sports', 'Skis & snowboards', 'Sports'),
+  entry('Snowboardschuhe', 'Snowboard boots', 'a pair of snowboard boots', 'Winter sports', 'Sports'),
+  entry('Schwimmflügel', 'Armbands', 'inflatable swimming armbands', 'Other sports', 'Sports'),
+  entry('Taucherbrille', 'Swimming goggles', 'swimming goggles and a snorkel', 'Other sports', 'Sports'),
+  entry('Tischtennisschläger', 'Table tennis bat', 'a table tennis bat', 'Ball sports', 'Sports'),
+  entry('Golfschläger', 'Golf clubs', 'golf clubs in a bag', 'Other sports', 'Sports'),
+  entry('Angel', 'Fishing rod', 'a fishing rod', 'Camping & outdoor', 'Sports'),
+  entry('Boxhandschuhe', 'Boxing gloves', 'a pair of boxing gloves', 'Fitness', 'Sports'),
+  entry('Rollschuhe', 'Roller skates', 'a pair of roller skates', 'Other sports', 'Sports'),
+  entry('Hockeyschläger', 'Hockey stick', 'a hockey stick', 'Ball sports', 'Sports'),
+  entry('Schienbeinschoner', 'Shin pads', 'a pair of shin guards', 'Helmets & protectors', 'Sports'),
+  entry('Reithelm', 'Riding helmet', 'a horse riding helmet', 'Helmets & protectors', 'Sports'),
+  entry('Reitstiefel', 'Riding boots', 'a pair of horse riding boots', 'Other sports', 'Sports'),
+  entry('Trampolin', 'Trampoline', 'a garden trampoline', 'Outdoor toys', 'Toys'),
+
   // Bikes
   entry('Fahrrad', 'Bike', 'a bicycle', 'Bikes'),
   entry('Mountainbike', 'Mountain bike', 'a mountain bike', 'Mountain bikes (MTB)', 'Bikes'),
@@ -102,6 +129,22 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Fahrradtasche', 'Pannier', 'a bicycle pannier bag', 'Bike accessories', 'Bikes'),
   entry('Fahrradschloss', 'Bike lock', 'a bicycle lock', 'Bike accessories', 'Bikes'),
   entry('Fahrradlampe', 'Bike light', 'a bicycle light', 'Bike accessories', 'Bikes'),
+
+  entry('Cityrad', 'City bike', 'a city bike with a basket and mudguards', 'City & Dutch bikes', 'Bikes'),
+  entry('Hollandrad', 'Dutch bike', 'an upright dutch bicycle', 'City & Dutch bikes', 'Bikes'),
+  entry('Trekkingrad', 'Trekking bike', 'a trekking bike with a rack', 'Trekking bikes', 'Bikes'),
+  entry('Gravelbike', 'Gravel bike', 'a gravel bike with drop handlebars', 'Road & gravel bikes', 'Bikes'),
+  entry('BMX', 'BMX', 'a bmx bike', 'BMX & dirt bikes', 'Bikes'),
+  entry('Faltrad', 'Folding bike', 'a folding bike', 'Folding bikes', 'Bikes'),
+  entry('Jugendfahrrad', 'Youth bike', "a teenager's bicycle", "Children's & youth bikes", "Children's bikes", 'Bikes'),
+  entry('Fahrradreifen', 'Bike tyre', 'a bicycle tyre', 'Bike accessories', 'Bikes'),
+  entry('Laufradsatz', 'Wheelset', 'a bicycle wheel', 'Bike accessories', 'Bikes'),
+  entry('Fahrradsattel', 'Bike saddle', 'a bicycle saddle', 'Bike accessories', 'Bikes'),
+  entry('Fahrradpumpe', 'Bike pump', 'a bicycle pump', 'Bike accessories', 'Bikes'),
+  entry('Fahrradkorb', 'Bike basket', 'a bicycle basket', 'Bike accessories', 'Bikes'),
+  entry('Fahrradcomputer', 'Bike computer', 'a bicycle computer', 'Bike accessories', 'Bikes'),
+  entry('Gepäckträger', 'Bike rack', 'a bicycle luggage rack', 'Bike accessories', 'Bikes'),
+  entry('Fahrradträger', 'Bike carrier', 'a car bike rack', 'Bike accessories', 'Bikes'),
 
   // Children's vehicles
   entry('Laufrad', 'Balance bike', 'a wooden balance bike without pedals', 'Balance bikes', "Children's vehicles"),
@@ -126,6 +169,16 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Babyflaschen', 'Baby bottles', 'baby feeding bottles', 'Baby gear', 'Baby & child', 'Household'),
   entry('Babyphone', 'Baby monitor', 'a baby monitor', 'Baby gear', 'Other electronics', 'Electronics'),
 
+  entry('Laufgitter', 'Playpen', 'a baby playpen', "Children's furniture", 'Furniture'),
+  entry('Töpfchen', 'Potty', 'a baby potty', 'Baby gear', 'Baby & child'),
+  entry('Babybadewanne', 'Baby bath', 'a baby bathtub', 'Baby gear', 'Baby & child'),
+  entry('Stillkissen', 'Nursing pillow', 'a nursing pillow', 'Baby gear', 'Baby & child'),
+  entry('Krabbeldecke', 'Play mat', 'a baby play mat', 'Baby toys', 'Toys'),
+  entry('Lauflernwagen', 'Baby walker', 'a baby push walker toy', 'Baby toys', 'Toys'),
+  entry('Spieluhr', 'Musical mobile', 'a baby musical mobile', 'Baby toys', 'Toys'),
+  entry('Fußsack', 'Footmuff', 'a pram footmuff', 'Baby gear', 'Baby & child'),
+  entry('Treppenschutzgitter', 'Stair gate', 'a baby safety stair gate', 'Baby gear', 'Baby & child'),
+
   // Electronics
   entry('Smartphone', 'Smartphone', 'a smartphone', 'Mobile phones', 'Electronics'),
   entry('Tablet', 'Tablet', 'a tablet computer', 'Computers & tablets', 'Electronics'),
@@ -142,6 +195,13 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Kinder-Audioplayer', "Kids' audio player", "a children's audio box with figures", 'Audio & hi-fi', 'Electronics'),
   entry('Fernseher', 'TV', 'a flat screen television', 'Other electronics', 'Electronics'),
 
+  entry('Drucker', 'Printer', 'a printer', 'Other electronics', 'Electronics'),
+  entry('Handheld-Konsole', 'Handheld console', 'a handheld game console', 'Consoles & video games', 'Electronics'),
+  entry('Smartwatch', 'Smartwatch', 'a smartwatch', 'Other electronics', 'Electronics'),
+  entry('E-Reader', 'E-reader', 'an e-book reader', 'Computers & tablets', 'Electronics'),
+  entry('Föhn', 'Hair dryer', 'a hair dryer', 'Other electronics', 'Electronics'),
+  entry('Bügeleisen', 'Iron', 'a clothes iron', 'Other household goods', 'Household'),
+
   // Books
   entry('Bilderbuch', 'Picture book', "a children's picture book", "Children's & youth books", "Children's books", 'Books'),
   entry('Pappbilderbuch', 'Board book', 'a baby board book', "Children's & youth books", "Children's books", 'Books'),
@@ -151,6 +211,10 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Kochbuch', 'Cookbook', 'a cookbook', 'Cookbooks', 'Books'),
   entry('Comic', 'Comic', 'a comic book', 'Comics', 'Books'),
   entry('Bücherpaket', 'Bundle of books', 'a stack of books', 'Books'),
+
+  entry('Lexikon', 'Encyclopedia', 'an encyclopedia volume', 'Non-fiction', 'Books'),
+  entry('Schulbuch', 'School book', 'a school textbook', 'Non-fiction', 'Books'),
+  entry('Malbuch', 'Colouring book', "a children's colouring book", "Children's & youth books", "Children's books", 'Books'),
 
   // Toys
   entry('Rassel', 'Rattle', 'a baby rattle', 'Baby toys', 'Toys'),
@@ -178,6 +242,17 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Schaukel', 'Swing', "a children's swing", 'Outdoor toys', 'Toys'),
   entry('Bastelset', 'Craft kit', "a children's craft kit", 'Crafts & needlework', 'Leisure & hobbies', 'Toys'),
 
+  entry('Schaukelpferd', 'Rocking horse', 'a rocking horse', 'Other toys', 'Toys'),
+  entry('Murmelbahn', 'Marble run', 'a marble run', 'Other toys', 'Toys'),
+  entry('Experimentierkasten', 'Science kit', "a children's science experiment kit", 'Games & puzzles', 'Toys'),
+  entry('Spielzelt', 'Play tent', "a children's play tent", 'Other toys', 'Toys'),
+  entry('Sandkasten', 'Sandpit', "a children's sandpit", 'Outdoor toys', 'Toys'),
+  entry('Wasserpistole', 'Water pistol', 'a water pistol', 'Outdoor toys', 'Toys'),
+  entry('Ferngesteuertes Auto', 'Remote-control car', 'a remote control toy car', 'Other toys', 'Toys'),
+  entry('Actionfiguren', 'Action figures', 'action figures', 'Other toys', 'Toys'),
+  entry('Ritterburg', 'Toy castle', 'a toy knights castle', 'Other toys', 'Toys'),
+  entry('Spielzeugwerkzeug', 'Toy tools', "a children's toy tool set", 'Other toys', 'Toys'),
+
   // Furniture
   entry('Kinderbett', "Kids' bed", "a children's bed", "Children's furniture", 'Furniture'),
   entry('Kinderstuhl', "Kids' chair", "a small children's chair", "Children's furniture", 'Furniture'),
@@ -195,6 +270,10 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Bürostuhl', 'Office chair', 'an office chair', 'Office furniture', 'Furniture'),
   entry('Gartenstuhl', 'Garden chair', 'a garden chair', 'Garden furniture', 'Furniture'),
   entry('Lampe', 'Lamp', 'a lamp', 'Decoration', 'Household'),
+
+  entry('Hochbett', 'Loft bed', "a children's loft bed", "Children's furniture", 'Furniture'),
+  entry('Spielzeugkiste', 'Toy box', 'a toy storage box', "Children's furniture", 'Furniture'),
+  entry('Spiegel', 'Mirror', 'a wall mirror', 'Decoration', 'Household'),
 
   // Household
   entry('Kochtopf', 'Cooking pot', 'a cooking pot', 'Kitchen & cooking', 'Household'),
@@ -221,6 +300,16 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Blumentopf', 'Flower pot', 'a flower pot', 'Tools & garden', 'Household'),
   entry('Staubsauger', 'Vacuum cleaner', 'a vacuum cleaner', 'Other household goods', 'Household'),
 
+  entry('Thermoskanne', 'Vacuum flask', 'a vacuum flask', 'Kitchen & cooking', 'Household'),
+  entry('Brotdose', 'Lunch box', "a children's lunch box", 'Kitchen & cooking', 'Household'),
+  entry('Trinkflasche', 'Water bottle', 'a reusable water bottle', 'Kitchen & cooking', 'Household'),
+  entry('Besteck', 'Cutlery', 'a set of cutlery', 'Kitchen & cooking', 'Household'),
+  entry('Backformen', 'Baking tins', 'baking tins', 'Kitchen & cooking', 'Household'),
+  entry('Toaster', 'Toaster', 'a toaster', 'Kitchen & cooking', 'Household'),
+  entry('Bettdecke', 'Duvet', 'a duvet', 'Home textiles', 'Household'),
+  entry('Gartenschlauch', 'Garden hose', 'a garden hose', 'Tools & garden', 'Household'),
+  entry('Rasenmäher', 'Lawn mower', 'a lawn mower', 'Tools & garden', 'Household'),
+
   // Accessories
   entry('Rucksack', 'Backpack', 'a backpack', 'Bags & backpacks', 'Accessories'),
   entry('Schulranzen', 'School bag', "a children's school satchel", 'Bags & backpacks', 'Accessories'),
@@ -236,6 +325,13 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Sonnenbrille', 'Sunglasses', 'sunglasses', 'Sunglasses', 'Accessories'),
   entry('Gürtel', 'Belt', 'a leather belt', 'Belts', 'Accessories'),
 
+  entry('Federmäppchen', 'Pencil case', 'a school pencil case', 'Bags & backpacks', 'Accessories'),
+  entry('Sporttasche', 'Sports bag', 'a sports bag', 'Bags & backpacks', 'Accessories'),
+  entry('Geldbörse', 'Wallet', 'a wallet', 'Bags & backpacks', 'Accessories'),
+  entry('Ohrringe', 'Earrings', 'a pair of earrings', 'Jewellery & watches', 'Accessories'),
+  entry('Haarschmuck', 'Hair accessories', 'hair clips and hair bands', 'Hats & scarves', 'Accessories'),
+  entry('Regenschirm', 'Umbrella', 'an umbrella', 'Other accessories', 'Accessories'),
+
   // Other
   entry('Gitarre', 'Guitar', 'a guitar', 'Musical instruments', 'Leisure & hobbies', 'Other'),
   entry('Keyboard', 'Keyboard', 'an electronic music keyboard', 'Musical instruments', 'Leisure & hobbies', 'Other'),
@@ -248,4 +344,12 @@ export const VOCABULARY: VocabularyEntry[] = [
   entry('Nähmaschine', 'Sewing machine', 'a sewing machine', 'Crafts & needlework', 'Leisure & hobbies', 'Other'),
   entry('Sammelfiguren', 'Collectible figures', 'collectible figurines', 'Collectibles', 'Leisure & hobbies', 'Other'),
   entry('Briefmarken', 'Stamps', 'a stamp collection', 'Collectibles', 'Leisure & hobbies', 'Other'),
+  entry('Geige', 'Violin', 'a violin', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('Trommel', 'Drum', 'a drum', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('Ukulele', 'Ukulele', 'a ukulele', 'Musical instruments', 'Leisure & hobbies', 'Other'),
+  entry('Hörspiel-CDs', 'Audio book CDs', "children's audio book cds", 'Films & music', 'Leisure & hobbies', 'Other'),
+  entry('Münzen', 'Coins', 'a coin collection', 'Collectibles', 'Leisure & hobbies', 'Other'),
+  entry('Modellauto', 'Model car', 'a collectible model car', 'Collectibles', 'Leisure & hobbies', 'Other'),
+  entry('Stoffe', 'Fabric', 'a pile of sewing fabric', 'Crafts & needlework', 'Leisure & hobbies', 'Other'),
+  entry('Malfarben', 'Paints', 'paint set and brushes', 'Crafts & needlework', 'Leisure & hobbies', 'Other'),
 ];

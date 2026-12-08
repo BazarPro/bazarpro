@@ -23,7 +23,7 @@ const { text_embeds } = await textModel(inputs);
 const vectors = text_embeds.normalize().tolist() as number[][];
 
 // One scale for all: the vectors are unit length, so their entries stay well below 1
-const scale = Math.max(...vectors.flat().map(Math.abs)) / 127;
+const scale = vectors.flat().reduce((max, value) => Math.max(max, Math.abs(value)), 0) / 127;
 const bytes = Int8Array.from(vectors.flat().map((value) => Math.round(value / scale)));
 
 const out = new URL('../src/lib/photoSuggestions/vocabulary.embeddings.json', import.meta.url);
