@@ -1,9 +1,6 @@
 import { useEffect } from 'react';
-import { TEXT_LIMITS } from '../../shared/textLimits';
-import { Label } from '../ui/label';
-import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { CountrySelect } from '../ui/country-select';
+import { ProfileAddressFields, ProfileNameFields } from '../profile/ProfileFields';
 import { useMutation } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Doc } from '../../lib/api/types';
@@ -182,81 +179,12 @@ export function ValidateProfileInformation({
     >
       {currentStep == 'basic' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">{t('profile.firstName', { ns: 'account' })}</Label>
-              <Input
-                id="firstName"
-                maxLength={TEXT_LIMITS.personName}
-                placeholder={t('profile.firstNamePlaceholder', { ns: 'account' })}
-                {...register('firstName')}
-              />
-              {errors.firstName && (
-                <p className="text-xs text-destructive">{errors.firstName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lastName">{t('profile.lastName', { ns: 'account' })}</Label>
-              <Input
-                id="lastName"
-                maxLength={TEXT_LIMITS.personName}
-                placeholder={t('profile.lastNamePlaceholder', { ns: 'account' })}
-                {...register('lastName')}
-              />
-              {errors.lastName && (
-                <p className="text-xs text-destructive">{errors.lastName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="phone">{t('profile.phone', { ns: 'account' })}</Label>
-              <Input
-                id="phone"
-                placeholder={t('profile.phonePlaceholder', { ns: 'account' })}
-                {...register('phone')}
-              />
-              {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
-            </div>
-          </div>
+          <ProfileNameFields register={register} errors={errors} />
         </div>
       )}
       {currentStep == 'address' && (
         <div className="space-y-4" data-testid="join-event-address-form">
-          <div className="space-y-2">
-            <Label htmlFor="street">{t('profile.street', { ns: 'account' })}</Label>
-            <Input
-              id="street"
-              placeholder={t('profile.streetPlaceholder', { ns: 'account' })}
-              {...register('street')}
-            />
-            {errors.street && <p className="text-xs text-destructive">{errors.street.message}</p>}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="zipCode">{t('profile.zipCode', { ns: 'account' })}</Label>
-              <Input
-                id="zipCode"
-                placeholder={t('profile.zipCodePlaceholder', { ns: 'account' })}
-                {...register('zipCode')}
-              />
-              {errors.zipCode && (
-                <p className="text-xs text-destructive">{errors.zipCode.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="city">{t('profile.city', { ns: 'account' })}</Label>
-              <Input
-                id="city"
-                placeholder={t('profile.cityPlaceholder', { ns: 'account' })}
-                {...register('city')}
-              />
-              {errors.city && <p className="text-xs text-destructive">{errors.city.message}</p>}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="country">{t('profile.country', { ns: 'account' })}</Label>
-            <CountrySelect id="country" saved={user.country} {...register('country')} />
-            {errors.country && <p className="text-xs text-destructive">{errors.country.message}</p>}
-          </div>
+          <ProfileAddressFields register={register} errors={errors} savedCountry={user.country} />
         </div>
       )}
 

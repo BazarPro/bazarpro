@@ -365,11 +365,6 @@ export function describeSellerSchedule(event: SellerConditionsEvent) {
   };
 }
 
-export function formatSignedEuro(amount: number) {
-  const sign = amount < 0 ? '−' : amount > 0 ? '+' : '';
-  return `${sign}${formatPrice(Math.abs(amount))} €`;
-}
-
 export function formatPercent(value: number) {
   return value.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
 }

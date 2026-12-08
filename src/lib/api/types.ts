@@ -372,9 +372,6 @@ export type BroadcastView = {
   _id: Id<'eventBroadcasts'>;
 };
 
-/** An extra field of item categories, as admins define it */
-export type CategoryFieldDefinition = CategoryField;
-
 /** A value of an item with the name of its field (in German and maybe English) */
 export type CategoryAttribute = DescribedAttribute;
 
