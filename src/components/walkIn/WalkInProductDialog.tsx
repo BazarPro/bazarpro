@@ -193,7 +193,7 @@ export function WalkInProductDialog({
                 bazaars={event ? [event] : []}
               />
             </div>
-            <DialogFooter>
+            <DialogFooter className="mt-4">
               {!product && (
                 <Button
                   type="button"
