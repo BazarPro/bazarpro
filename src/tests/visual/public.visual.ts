@@ -144,3 +144,17 @@ test('item that does not exist', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await snap(page, 'public-item-missing');
 });
+
+/*
+ * The colour schemes an admin can choose (src/lib/colorTheme.ts): each swaps the action
+ * colour of buttons, links and focus rings, in the light and the dark theme.
+ */
+for (const scheme of ['petrol', 'green', 'violet', 'orange', 'red'] as const) {
+  test(`colour scheme ${scheme}`, async ({ page }) => {
+    await page.goto('/contact');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate((brand) => (document.documentElement.dataset.brand = brand), scheme);
+    await page.getByPlaceholder('Dein Name').focus();
+    await snap(page, `public-scheme-${scheme}`, { viewport: true });
+  });
+}

@@ -136,3 +136,14 @@ test('find a bazaar and register', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await snap(page, 'seller-bazaar-full');
 });
+
+test('register with a profile that is missing data', async ({ page }) => {
+  // Name only: the dialog asks for the phone (the address would follow once it is saved;
+  // its fields are on the account page); nothing is sent
+  await login(page, USERS.fresh);
+  await page.goto('/browse-events');
+  await expect(page.getByRole('link', { name: FULL_BAZAAR }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).first().click();
+  await expect(page.getByTestId('join-event-form')).toBeVisible();
+  await snap(page, 'seller-register-profile', { viewport: true });
+});

@@ -160,6 +160,11 @@ test('settlement', async ({ page }) => {
 });
 
 test('promotion', async ({ page }) => {
+  // The page saves every change: answered here, so the overview's step "Werbung machen"
+  // stays open whichever test runs first
+  await page.route('**/api/mutation/promos.savePromo', (route) =>
+    route.fulfill({ json: { value: null, topics: [] } })
+  );
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/promo`);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
