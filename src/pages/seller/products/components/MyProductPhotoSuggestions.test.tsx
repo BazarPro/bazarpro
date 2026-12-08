@@ -52,6 +52,24 @@ describe('suggestions from the photo', () => {
       .mockResolvedValue(probs({ Kuscheltier: 0.8, Puppe: 0.1 }));
   });
 
+  it('says what a photo is good for before the first one, where photos come first', () => {
+    function First() {
+      form = useForm<Values>({ defaultValues: { title: '', categoryId: '', imageFiles: [] } });
+      return (
+        <FormProvider {...form}>
+          <MyProductPhotoSuggestions hint />
+        </FormProvider>
+      );
+    }
+    render(<First />);
+    expect(
+      screen.getByText(/Mit einem Foto schlagen wir dir Name und Kategorie vor/)
+    ).toBeVisible();
+    addPhoto();
+    expect(screen.queryByText(/Mit einem Foto schlagen wir/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Artikel auf dem Foto erkennen' })).toBeVisible();
+  });
+
   it('shows nothing without a photo', () => {
     render(<Form />);
     expect(screen.queryByRole('button')).toBeNull();

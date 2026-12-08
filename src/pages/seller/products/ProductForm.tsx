@@ -434,6 +434,19 @@ export function ProductForm() {
     setImageUploadKey((key) => key + 1);
   };
 
+  const images = (
+    <MyProductEditImages
+      key={imageUploadKey}
+      existingImageUrls={existingImageUrls}
+      setExistingImageIds={setExistingImageIds}
+      existingImageIds={existingImageIds}
+      eventsRequiringPhoto={eventsRequiringPhoto.map((event) => event.title)}
+      bazaars={chosenEvents}
+      fixed={!!fixedData?.fixed}
+      hint={!isEditing && existingImageIds.length === 0}
+    />
+  );
+
   return (
     <div>
       <div>
@@ -468,22 +481,15 @@ export function ProductForm() {
                   <AlertDescription>{t('form.fixedHint')}</AlertDescription>
                 </Alert>
               )}
+              {/* A new item starts with the photo: name and category can be suggested from it */}
+              {!isEditing && images}
               <MyProductBasicInfo
                 bazaars={chosenEvents}
                 requiredFields={requiredFields}
                 fixedFields={fixedData?.fixed ? fixedData.fieldKeys : undefined}
                 negotiation={negotiation}
               />
-
-              <MyProductEditImages
-                key={imageUploadKey}
-                existingImageUrls={existingImageUrls}
-                setExistingImageIds={setExistingImageIds}
-                existingImageIds={existingImageIds}
-                eventsRequiringPhoto={eventsRequiringPhoto.map((event) => event.title)}
-                bazaars={chosenEvents}
-                fixed={!!fixedData?.fixed}
-              />
+              {isEditing && images}
 
               <div className="bg-card rounded-xl border p-5 sm:p-6">
                 <MyProductSelectEvents />

@@ -157,6 +157,7 @@
     "imagesOptional": "Photos (optional)",
     "photoRequiredBy": "At {{events}} every item needs a photo.",
     "photoSuggest": "Recognise the item in the photo",
+    "photoSuggestTeaser": "Tip: add a photo and we suggest a name and category.",
     "photoSuggestWorking": "Recognising the photo …",
     "photoSuggestions": "Seen in the photo – tap to use:",
     "photoSuggestHint": "Recognition runs on your device; the photo is not sent anywhere for it.",

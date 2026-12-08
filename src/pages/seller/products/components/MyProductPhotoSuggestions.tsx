@@ -44,15 +44,18 @@ type State =
  * `bazaars`: the chosen bazaars; only categories all of them take are suggested.
  * `fixed`: title and category cannot change, nothing to suggest.
  * `files`: the new photos, where the form does not keep them as `imageFiles`.
+ * `hint`: before the first photo, say what a photo is good for (new items, photos first).
  */
 export function MyProductPhotoSuggestions({
   bazaars = [],
   fixed = false,
   files: givenFiles,
+  hint = false,
 }: {
   bazaars?: { categories?: string[] }[];
   fixed?: boolean;
   files?: File[];
+  hint?: boolean;
 }) {
   const { t, i18n } = useTranslation('seller');
   const { control, getValues, setValue } = useFormContext();
@@ -104,7 +107,15 @@ export function MyProductPhotoSuggestions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photo, auto, categoryList, isPhotoSuggestionsEnabled]);
 
-  if (!supported || fixed || !photo || !isPhotoSuggestionsEnabled) return null;
+  if (!supported || fixed || !isPhotoSuggestionsEnabled) return null;
+  if (!photo) {
+    return hint ? (
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+        {t('form.photoSuggestTeaser')}
+      </p>
+    ) : null;
+  }
 
   const english = i18n.resolvedLanguage === 'en';
   const apply = (suggestion: Suggestion) => {

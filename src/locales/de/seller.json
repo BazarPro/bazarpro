@@ -157,6 +157,7 @@
     "imagesOptional": "Bilder (optional)",
     "photoRequiredBy": "Bei {{events}} braucht jeder Artikel ein Foto.",
     "photoSuggest": "Artikel auf dem Foto erkennen",
+    "photoSuggestTeaser": "Tipp: Mit einem Foto schlagen wir dir Name und Kategorie vor.",
     "photoSuggestWorking": "Foto wird erkannt …",
     "photoSuggestions": "Auf dem Foto erkannt – antippen zum Übernehmen:",
     "photoSuggestHint": "Die Erkennung läuft auf deinem Gerät, das Foto wird dafür nicht verschickt.",

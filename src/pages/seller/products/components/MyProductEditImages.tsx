@@ -16,6 +16,8 @@ interface MyProductEditImagesProps {
   bazaars?: { categories?: string[] }[];
   /** Title and category are fixed: no suggestions from the photo */
   fixed?: boolean;
+  /** Photos come first (new item): tell what a photo is good for */
+  hint?: boolean;
 }
 
 export function MyProductEditImages({
@@ -25,6 +27,7 @@ export function MyProductEditImages({
   eventsRequiringPhoto = [],
   bazaars,
   fixed,
+  hint,
 }: MyProductEditImagesProps) {
   const { t } = useTranslation('seller');
   const {
@@ -65,7 +68,7 @@ export function MyProductEditImages({
           onRemoveExistingImage={handleRemoveExistingImage}
         />
         {imageError && <FieldError>{String(imageError)}</FieldError>}
-        <MyProductPhotoSuggestions bazaars={bazaars} fixed={fixed} />
+        <MyProductPhotoSuggestions bazaars={bazaars} fixed={fixed} hint={hint} />
       </div>
     </div>
   );
