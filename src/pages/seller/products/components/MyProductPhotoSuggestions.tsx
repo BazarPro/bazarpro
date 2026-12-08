@@ -43,17 +43,21 @@ type State =
  * model (about 40 MB with the runtime), after that by itself.
  * `bazaars`: the chosen bazaars; only categories all of them take are suggested.
  * `fixed`: title and category cannot change, nothing to suggest.
+ * `files`: the new photos, where the form does not keep them as `imageFiles`.
  */
 export function MyProductPhotoSuggestions({
   bazaars = [],
   fixed = false,
+  files: givenFiles,
 }: {
   bazaars?: { categories?: string[] }[];
   fixed?: boolean;
+  files?: File[];
 }) {
   const { t, i18n } = useTranslation('seller');
   const { control, getValues, setValue } = useFormContext();
-  const files = useWatch({ control, name: 'imageFiles' }) as File[] | undefined;
+  const formFiles = useWatch({ control, name: 'imageFiles' }) as File[] | undefined;
+  const files = givenFiles ?? formFiles;
   const categoryList = useQuery(api.categories.getAllCategories);
   const { isPhotoSuggestionsEnabled } = useFeatureFlags();
   const [state, setState] = useState<State>({ status: 'idle' });

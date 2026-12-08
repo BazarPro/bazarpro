@@ -98,6 +98,21 @@ describe('suggestions from the photo', () => {
     expect(await screen.findByRole('button', { name: /Kuscheltier/ })).toBeVisible();
   });
 
+  it('takes the photos from outside the form, e.g. in the walk-in dialog', async () => {
+    localStorage.setItem('bazarpro.photoSuggestions.used', '1');
+    function Outside() {
+      form = useForm<Values>({ defaultValues: { title: '', categoryId: '', imageFiles: [] } });
+      return (
+        <FormProvider {...form}>
+          <MyProductPhotoSuggestions files={[photo]} />
+        </FormProvider>
+      );
+    }
+    render(<Outside />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kuscheltier (Puppen & Plüsch)' }));
+    expect(form.getValues('categoryId')).toBe('plush');
+  });
+
   it('says so when it sees nothing it knows or fails', async () => {
     vi.mocked(recognize).mockResolvedValueOnce(probs({}));
     render(<Form />);

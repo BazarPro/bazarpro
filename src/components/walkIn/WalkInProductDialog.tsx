@@ -19,6 +19,7 @@ import { Button } from '../ui/button';
 import { ImageUpload } from '../ui/ImageUpload';
 import { Label } from '../ui/label';
 import { MyProductBasicInfo } from '../../pages/seller/products/components/MyProductBasicInfo';
+import { MyProductPhotoSuggestions } from '../../pages/seller/products/components/MyProductPhotoSuggestions';
 import {
   isMinimumPriceBelowPrice,
   minimumPriceError,
@@ -186,6 +187,11 @@ export function WalkInProductDialog({
                 </p>
               )}
               <ImageUpload key={uploadKey} onFilesChange={setImageFiles} />
+              <MyProductPhotoSuggestions
+                key={`suggestions-${uploadKey}`}
+                files={imageFiles}
+                bazaars={event ? [event] : []}
+              />
             </div>
             <DialogFooter>
               {!product && (
