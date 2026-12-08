@@ -274,22 +274,77 @@ jobs:
   # compared with the screenshots in src/tests/visual/__screenshots__. The label
   # visual:update takes new screenshots instead and commits them to the PR branch, after a
   # wanted change of the design; look at them in the diff before merging.
-  visual-test:
+  #
+  # visual-scope decides whether they run at all: not for pull requests that only change
+  # what no screenshot shows (the Android/iOS shell, Ansible, docs, the marketing site,
+  # other tests). The label visual:update always runs them.
+  visual-scope:
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
         (github.event.action == 'labeled' && github.event.label.name == 'visual:update'))
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+      update: ${{ steps.scope.outputs.update }}
+    steps:
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          UPDATE: ${{ github.event.action == 'labeled' && github.event.label.name == 'visual:update' }}
+          # Paths no screenshot depends on; everything else (also files added later) runs
+          # them. Not every .md: the legal pages in src/content/legal are shown in the app
+          INVISIBLE: >-
+            ^(android|ios|ansible|docs|apps/site|assets|\.devcontainer|\.vscode)/|
+            ^scripts/(screenshots|social-preview|app-assets|event-covers|postal-areas)/|
+            ^src/tests/(admin|auth|helpers|layout|public)/|^src/tests/[^/]+\.ts$|
+            \.test\.tsx?$|^backend/(tests|bench)/|^backend/(Dockerfile|deny\.toml)$|
+            ^\.github/workflows/screenshots\.yml$|^[^/]+\.md$|^LICENSE$|
+            ^(Dockerfile|\.dockerignore|traefik\.yml|\.env\.selfhost\.example|capacitor\.config\.ts)$|
+            ^(docker-compose[^/]*\.yml|playwright\.(config|screenshots\.config)\.ts|vitest[^/]*\.config\.ts)$|
+            ^(eslint\.config\.js|\.prettierrc\.json|\.prettierignore)$
+        run: |
+          echo "update=$UPDATE" >> "$GITHUB_OUTPUT"
+          if [ "$UPDATE" = true ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern=$(printf '%s' "$INVISIBLE" | tr -d ' \n')
+          # When the list of files cannot be read: run, rather than miss a change
+          if ! files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          visible=$(printf '%s\n' "$files" | grep -vE "$pattern" || true)
+          if [ -n "$visible" ]; then
+            echo "Changes the screenshots may show:"
+            printf '%s\n' "$visible" | head -20
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No change any screenshot shows; the visual tests are skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # One job per project (laptop/phone, light/dark) at the same time instead of one after
+  # the other
+  visual-test:
+    needs: visual-scope
+    if: needs.visual-scope.outputs.run == 'true'
     # Pinned like the E2E tests; the screenshots are taken on this image
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [laptop-light, laptop-dark, phone-light, phone-dark]
     env:
-      UPDATE: ${{ github.event.action == 'labeled' && github.event.label.name == 'visual:update' }}
+      UPDATE: ${{ needs.visual-scope.outputs.update }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # The branch itself, to push new screenshots to it
+          # The branch itself, where visual-update pushes new screenshots to
           ref: ${{ github.event.pull_request.head.ref }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
       # A Postgres of its own and libfaketime for the fixed clock of the tests
@@ -320,20 +375,51 @@ jobs:
       - name: Install Playwright system dependencies
         run: npx playwright install-deps chromium
       - name: Run the visual tests
-        run: npx playwright test -c playwright.visual.config.ts --workers=4 ${{ env.UPDATE == 'true' && '--update-snapshots' || '' }}
+        run: >-
+          npx playwright test -c playwright.visual.config.ts --project=${{ matrix.project }}
+          --workers=4 ${{ env.UPDATE == 'true' && '--update-snapshots' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: visual-report
+          name: visual-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
-      - name: Commit the new screenshots
+      # The jobs run side by side, so visual-update commits all of them at once
+      - uses: actions/upload-artifact@v4
         if: env.UPDATE == 'true'
+        with:
+          name: visual-screenshots-${{ matrix.project }}
+          path: src/tests/visual/__screenshots__/${{ matrix.project }}/
+          retention-days: 1
+
+  # After the label visual:update: the new screenshots of all projects in one commit
+  visual-update:
+    needs: [visual-scope, visual-test]
+    if: needs.visual-scope.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: visual-screenshots-*
+          path: ${{ runner.temp }}/screenshots
+      - name: Commit the new screenshots
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          SHOTS: ${{ runner.temp }}/screenshots
         run: |
           gh pr edit "$PR" --remove-label visual:update || true
+          for project in laptop-light laptop-dark phone-light phone-dark; do
+            rm -rf "src/tests/visual/__screenshots__/$project"
+            mv "$SHOTS/visual-screenshots-$project" "src/tests/visual/__screenshots__/$project"
+          done
           git add -A src/tests/visual/__screenshots__
           if git diff --cached --quiet; then
             echo "The screenshots did not change."
