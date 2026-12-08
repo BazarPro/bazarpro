@@ -676,7 +676,7 @@ async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUs
         "SELECT id, created_at, name, email, phone, status::text AS status,
                 system_role::text AS system_role, last_login_at,
                 managed_by_event_id IS NOT NULL AS is_walk_in
-         FROM users WHERE anonymized_at IS NULL ORDER BY created_at"
+         FROM users WHERE anonymized_at IS NULL ORDER BY created_at, id"
     ))
 }
 
