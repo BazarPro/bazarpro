@@ -31,7 +31,7 @@ jobs:
           postgres:17-alpine -c fsync=off > /tmp/postgres.log 2>&1 &)
       # development, the target of the pull request; right after a release it holds the
       # released code
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: development
       - uses: dtolnay/rust-toolchain@stable
@@ -40,7 +40,7 @@ jobs:
           workspaces: backend
       - name: Build the backend
         run: cargo build --manifest-path backend/Cargo.toml
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
