@@ -314,7 +314,7 @@
     "title": "Karte dranhalten – der Verkauf bucht sich von selbst",
     "text": "Die Kasse schickt den Betrag an den Kartenleser, niemand muss ihn eintippen. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro.",
     "points": {
-      "sumup": "Mit SumUp: in der App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
+      "sumup": "Mit SumUp: in der Android-App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
       "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",
       "settlement": "Bar und Karte stehen getrennt in der Abrechnung. Das Geld geht direkt auf dein Konto, BazarPro nimmt nichts dafür."
     },

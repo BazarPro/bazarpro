@@ -142,7 +142,7 @@
         },
         "sumup": {
           "title": "With SumUp: the amount goes over by itself",
-          "text": "Connect your SumUp account once in the settings. The desk then sends the amount to the card reader – over Bluetooth in the app, to a SumUp Solo in the browser. The buyer only taps card or phone, and the sale books itself once paid."
+          "text": "Connect your SumUp account once in the settings. The desk then sends the amount to the card reader – over Bluetooth in the Android app, to a SumUp Solo in the browser. The buyer only taps card or phone, and the sale books itself once paid."
         },
         "settlement": {
           "title": "Cash box and account apart",
@@ -153,9 +153,9 @@
       "setup": {
         "title": "Set up SumUp in three steps",
         "steps": {
-          "account": "Create a merchant account with SumUp and order a card reader. In the browser only the SumUp Solo can charge; in the BazarPro app also the Air and other Bluetooth readers.",
+          "account": "Create a merchant account with SumUp and order a card reader. In the browser only the SumUp Solo can charge; in the BazarPro app for Android also the Air and other Bluetooth readers.",
           "connect": "In the settings of your bazaar, switch on “Card payments at the cash desk” and choose “Connect SumUp”. Log in to SumUp and allow BazarPro access.",
-          "reader": "Pair the card reader: the Solo once in the settings with the code on its display, Bluetooth readers in the app right at the cash desk. Then every cash desk of your team can charge."
+          "reader": "Pair the card reader: the Solo once in the settings with the code on its display, Bluetooth readers in the Android app right at the cash desk. Then every cash desk of your team can charge."
         },
         "guide": "Detailed guide in the documentation"
       }
@@ -487,7 +487,7 @@
         },
         "offline": {
           "question": "What if the internet fails in the hall?",
-          "answer": "In the BazarPro app for Android and iOS, the cash desk keeps selling without internet and books the sales once the connection is back."
+          "answer": "In the BazarPro app for Android, the cash desk keeps selling without internet and books the sales once the connection is back."
         }
       }
     },
@@ -762,7 +762,7 @@
       },
       "cards": {
         "question": "Can buyers pay by card with BazarPro?",
-        "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the card reader itself – over Bluetooth in the app, to a SumUp Solo in the browser. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
+        "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the card reader itself – over Bluetooth in the Android app, to a SumUp Solo in the browser. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
       }
     }
   }

@@ -176,7 +176,7 @@
     "priceOnLabelDiscounts": "Discounts are on: the label shows the starting price, the cash desk takes the discount off. Best announce it with a sign.",
     "payOnSite": "Payment still happens on site at the cash desk.",
     "cardPayments": "Card payments at the cash desk",
-    "cardPaymentsText": "The cash desk can book a sale as “paid by card”. In the BazarPro app it charges the card with your SumUp account, on the card reader or with Tap to Pay; otherwise you take the payment on your own card terminal and the desk only books it. You carry the card provider's fees, buyers pay the price on the label. The settlement keeps card and cash apart, so the cash on hand adds up.",
+    "cardPaymentsText": "The cash desk can book a sale as “paid by card”. In the BazarPro app for Android it charges the card with your SumUp account on the card reader; otherwise you take the payment on your own card terminal and the desk only books it. You carry the card provider's fees, buyers pay the price on the label. The settlement keeps card and cash apart, so the cash on hand adds up.",
     "maxItemsLocked": "Sellers registered with this limit: you can only raise it.",
     "maxItemsLater": "Once the first seller has registered, you can only raise it.",
     "questionsDuringEvent": "Only during the bazaar",
@@ -220,12 +220,12 @@
       "soloText": "For desks on a PC or in a browser without the app: the SumUp Solo is online itself over Wi-Fi or mobile data and gets the amount straight from BazarPro. Pair it here once, and every desk of your team can choose it. Other card readers (Air, 3G) only work in the app.",
       "linked": "Connected",
       "notLinked": "Not connected",
-      "appText": "On a phone or tablet the app charges with a SumUp card reader over Bluetooth (e.g. Air or Solo) or with Tap to Pay on iPhone. You connect the card reader at the cash desk under “Card”.",
+      "appText": "On Android phones and tablets the app charges with a SumUp card reader over Bluetooth (e.g. Air or Solo). You connect the card reader at the cash desk under “Card”.",
       "merchant": "Merchant account {{merchant}}",
       "connectedText": "Your SumUp account is connected.",
       "connectShort": "Connect once, and every desk of your team charges it.",
       "soloNone": "No SumUp Solo paired yet.",
-      "appShort": "In the BazarPro app you connect card readers over Bluetooth right at the desk."
+      "appShort": "In the BazarPro app for Android you connect card readers over Bluetooth right at the desk."
     }
   },
   "logistics": {

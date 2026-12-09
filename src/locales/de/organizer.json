@@ -176,7 +176,7 @@
     "priceOnLabelDiscounts": "Rabatte sind eingeschaltet: Auf dem Etikett steht der Ausgangspreis, die Kasse zieht den Rabatt ab. Kündigt ihn am besten mit einem Schild an.",
     "payOnSite": "Bezahlt wird weiterhin vor Ort an der Kasse.",
     "cardPayments": "Kartenzahlung an der Kasse",
-    "cardPaymentsText": "Die Kasse kann einen Verkauf als „mit Karte bezahlt“ buchen. In der BazarPro-App kassiert sie mit deinem SumUp-Konto direkt am Kartenleser oder per Tap to Pay; sonst wird am eigenen Kartengerät kassiert und nur gebucht. Gebühren des Kartenanbieters trägst du, Käufer zahlen den Preis auf dem Etikett. Die Abrechnung trennt Karte und Bargeld, damit der Kassenbestand stimmt.",
+    "cardPaymentsText": "Die Kasse kann einen Verkauf als „mit Karte bezahlt“ buchen. In der BazarPro-App für Android kassiert sie mit deinem SumUp-Konto direkt am Kartenleser; sonst wird am eigenen Kartengerät kassiert und nur gebucht. Gebühren des Kartenanbieters trägst du, Käufer zahlen den Preis auf dem Etikett. Die Abrechnung trennt Karte und Bargeld, damit der Kassenbestand stimmt.",
     "maxItemsLocked": "Verkäufer haben sich mit diesem Limit angemeldet: Du kannst es nur noch erhöhen.",
     "maxItemsLater": "Sobald sich der erste Verkäufer angemeldet hat, kannst du es nur noch erhöhen.",
     "questionsDuringEvent": "Erst während des Basars",
@@ -220,12 +220,12 @@
       "soloText": "Für Kassen am PC oder im Browser ohne App: Der SumUp Solo ist selbst per WLAN oder Mobilfunk online und bekommt den Betrag direkt von BazarPro. Kopple ihn hier einmal, dann kann jede Kasse deines Teams ihn wählen. Andere Kartenleser (Air, 3G) gehen nur in der App.",
       "linked": "Verbunden",
       "notLinked": "Nicht verbunden",
-      "appText": "Am Handy oder Tablet kassiert die App mit einem SumUp-Kartenleser per Bluetooth (z. B. Air oder Solo) oder per Tap to Pay auf dem iPhone. Den Kartenleser verbindest du an der Kasse unter „Karte“.",
+      "appText": "Auf Android-Handys und -Tablets kassiert die App mit einem SumUp-Kartenleser per Bluetooth (z. B. Air oder Solo). Den Kartenleser verbindest du an der Kasse unter „Karte“.",
       "merchant": "Händlerkonto {{merchant}}",
       "connectedText": "Dein SumUp-Konto ist verbunden.",
       "connectShort": "Einmal verbinden, dann kassieren alle Kassen deines Teams damit.",
       "soloNone": "Noch kein SumUp Solo gekoppelt.",
-      "appShort": "In der BazarPro-App verbindest du Kartenleser per Bluetooth direkt an der Kasse."
+      "appShort": "In der BazarPro-App für Android verbindest du Kartenleser per Bluetooth direkt an der Kasse."
     }
   },
   "logistics": {

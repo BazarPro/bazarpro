@@ -314,7 +314,7 @@
     "title": "Tap the card – the sale books itself",
     "text": "The cash desk sends the amount to the card reader, so nobody has to type it in. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro.",
     "points": {
-      "sumup": "With SumUp: in the app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
+      "sumup": "With SumUp: in the Android app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
       "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",
       "settlement": "Cash and card are kept apart in the settlement. The money goes straight to your account, BazarPro takes nothing for it."
     },
