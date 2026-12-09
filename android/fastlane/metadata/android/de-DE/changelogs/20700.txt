@@ -1,0 +1,3 @@
+Neu: Kartenzahlung an der Kasse. Die Kasse schickt den Betrag per Bluetooth an den SumUp-Kartenleser, der Verkauf bucht sich nach der Zahlung. Mit einem anderen Terminal hakt ihr die Kartenzahlung einfach ab. Die Abrechnung trennt Bar und Karte.
+
+Außerdem: neues Design, Kasse in drei Schritten, Basar-Übersicht mit dem nächsten Schritt, Basarsuche nach Postleitzahl.
