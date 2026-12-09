@@ -26,6 +26,7 @@ import { LandingFeatures } from '../landing/components/LandingFeatures';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
 import { UniversalLabelSection } from './components/UniversalLabelSection';
+import { CardPaymentSection } from './components/CardPaymentSection';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { START_PATHS } from '../../../lib/startTargets';
@@ -173,6 +174,8 @@ export function FeaturesContent({ features = <LandingFeatures /> }: { features?:
       </section>
 
       <UniversalLabelSection />
+
+      <CardPaymentSection />
 
       {/* Use cases */}
       <section className="pb-20 sm:pb-24">

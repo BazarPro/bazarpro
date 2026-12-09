@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Everything a bazaar needs",
-    "subtitle": "Less paperwork, no recounting – and the checkout keeps running even when the Wi-Fi drops.",
+    "subtitle": "Less paperwork, no recounting, cash or card – and the checkout keeps running even when the Wi-Fi drops.",
     "tablist": "Features by role",
     "docs": "Step-by-step guides for organizers and sellers are in the <docs>documentation</docs>.",
     "groups": {
@@ -76,7 +76,11 @@
           },
           "smartphone": {
             "title": "Checkout with a cart",
-            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once."
+            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once, in cash or by card."
+          },
+          "creditCard": {
+            "title": "Card payments",
+            "text": "The desk sends the amount to the SumUp card reader, or you tick off the payment taken on your own terminal. The settlement keeps cash and card apart."
           },
           "wifiOff": {
             "title": "Checkout without internet",
@@ -129,6 +133,7 @@
       }
     },
     "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "morePricing": "See <pricing>what BazarPro costs</pricing>.",
     "moreTitle": "And also",
     "highlights": {
       "offline": {
@@ -181,7 +186,7 @@
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
-    "description": "Run a kids' consignment sale, bike swap or rummage sale: online consignor sign-up, QR price tags, smartphone checkout and automatic payouts. Free and open source."
+    "description": "Run a kids' consignment sale, bike swap or rummage sale: online consignor sign-up, QR price tags, smartphone checkout with card payments and automatic payouts. Free and open source."
   },
   "actions": {
     "myEvents": "My events",
@@ -294,8 +299,8 @@
     "login": "Log in"
   },
   "meta": {
-    "defaultDescription": "Free open-source software for kids' consignment sales, bike swaps and rummage sales: QR price tags, smartphone checkout, automatic consignor payouts.",
-    "appDescription": "Open-source software for consignment sales such as kids' consignment sales, bike swaps, ski swaps and rummage sales: consignors list items online, print QR price tags, the team scans at checkout with a smartphone, payouts are calculated automatically."
+    "defaultDescription": "Free open-source software for kids' consignment sales, bike swaps and rummage sales: QR price tags, smartphone checkout with cash or card, automatic consignor payouts.",
+    "appDescription": "Open-source software for consignment sales such as kids' consignment sales, bike swaps, ski swaps and rummage sales: consignors list items online, print QR price tags, the team scans at checkout with a smartphone and takes cash or card, payouts are calculated automatically."
   },
   "kinds": {
     "eyebrow": "Templates",
@@ -303,6 +308,27 @@
     "text": "Kids' consignment sale, ski swap or bike swap: the template sets tags, discounts and haggling to match. Try it without an account.",
     "start": "Start with this template",
     "more": "More on each kind of bazaar:"
+  },
+  "cardPayment": {
+    "eyebrow": "New: card payments",
+    "title": "Tap the card – the sale books itself",
+    "text": "The cash desk sends the amount to the card reader, so nobody has to type it in. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro.",
+    "points": {
+      "sumup": "With SumUp: in the Android app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
+      "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",
+      "settlement": "Cash and card are kept apart in the settlement. The money goes straight to your account, BazarPro takes nothing for it."
+    },
+    "cta": "How card payments work",
+    "demo": {
+      "cash": "Cash",
+      "card": "Card",
+      "charge": "Charge by card",
+      "waiting": "Waiting for card …",
+      "sold": "Sold",
+      "ready": "Ready",
+      "present": "Tap card",
+      "paid": "Paid"
+    }
   },
   "intent": {
     "ask": "What would you like to do?",

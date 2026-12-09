@@ -6,6 +6,8 @@ WORKDIR /app
 # Install dependencies; the lock file also names the marketing site (npm workspace, #68)
 COPY package.json package-lock.json ./
 COPY apps/site/package.json ./apps/site/
+# Local packages of package.json (file:plugins/…)
+COPY plugins ./plugins
 RUN npm ci
 RUN npx playwright install --with-deps chromium
 

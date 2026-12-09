@@ -22,13 +22,27 @@ Stand: [[Datum]]
 
 (5) Der Anbieter schuldet die Bereitstellung der Plattform im Rahmen der technischen, betrieblichen und wirtschaftlichen Möglichkeiten. Ein Anspruch auf ununterbrochene Verfügbarkeit besteht nicht.
 
-(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse und öffentliche Fragen an Verkäufer. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung.
+(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
 
 (7) Nimmt ein Verkäufer einen Preisvorschlag an, kann der Käufer den Artikel während der Veranstaltung zu diesem Preis an der Kasse kaufen. Der Kaufvertrag kommt erst vor Ort zustande. Bis dahin kann der Artikel nicht garantiert werden, etwa wenn er vorher verkauft oder zurückgegeben wird.
 
 (8) Mit der Angabe eines Mindestpreises ermächtigt der Verkäufer das Kassenteam des Veranstalters, den Artikel zu einem Preis zwischen Mindestpreis und angegebenem Preis zu verkaufen.
 
 (9) Veranstalter, die vor Ort Verkäufer ohne eigenes Konto anlegen, sind dafür verantwortlich, dass sie deren Daten erfassen dürfen und die Personen über die Verarbeitung informieren.
+
+## § 2a Kartenzahlung an der Kasse
+
+(1) Veranstalter können für ihre Veranstaltung die Kartenzahlung an der Kasse einschalten. Die Zahlung wickelt allein der Kartenanbieter des Veranstalters ab, z. B. SumUp, auf Grundlage eines eigenen Vertrags zwischen Veranstalter und Kartenanbieter. der Anbieter ist kein Zahlungsdienstleister, nimmt keine Zahlungen entgegen und ist nicht Partei dieses Vertrags.
+
+(2) Mit einem Terminal eines beliebigen Anbieters erfasst das Kassenteam die Kartenzahlung in der Plattform von Hand. Verbindet der Veranstalter sein SumUp-Konto, übermittelt die Plattform den Betrag an den Kartenleser und bucht den Verkauf, sobald SumUp die Zahlung meldet.
+
+(3) Mit der Verbindung erlaubt der Veranstalter der Anbieter, über sein SumUp-Konto Zahlungen anzustoßen, seine Kartenleser zu verwalten und seine Transaktionen abzufragen. Alle Mitglieder seines Teams mit Zugang zur Kasse können dann über dieses Konto kassieren; der Veranstalter ist dafür verantwortlich, wen er in sein Team aufnimmt. Er kann die Verbindung jederzeit in den Einstellungen der Veranstaltung trennen oder bei SumUp widerrufen.
+
+(4) Die Gebühren des Kartenanbieters trägt der Veranstalter. Von Verbrauchern darf für die Zahlung mit Karte kein Aufschlag verlangt werden (§ 270a BGB); an der Kasse gilt der Preis des Artikels.
+
+(5) Erstattungen und Stornierungen von Kartenzahlungen nimmt der Veranstalter selbst beim Kartenanbieter vor. Konnte ein mit Karte bezahlter Verkauf nicht gebucht werden, etwa weil der Artikel bereits verkauft war, zeigt die Plattform dies in der Abrechnung an; der Veranstalter gleicht ihn mit dem Kartenanbieter ab und erstattet den Betrag gegebenenfalls.
+
+(6) Der Veranstalter prüft die Zahlungen in seinem Konto beim Kartenanbieter. Für Verfügbarkeit und Funktion der Dienste, Geräte und Schnittstellen des Kartenanbieters ist der Anbieter nicht verantwortlich; § 12 bleibt unberührt.
 
 ## § 3 Registrierung und Nutzerkonto
 
