@@ -129,6 +129,7 @@ export function EventSettingsSummary({
             : undefined
         )}
         {feature(features.publicCatalog, t('summary.publicCatalog'))}
+        {feature(features.cardPayments, t('summary.cardPayments'))}
       </Features>,
     ],
     items: [

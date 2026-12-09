@@ -16,8 +16,11 @@ import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
+import type { Id } from '../../../../lib/api/types';
+import { SumUpConnectionSettings } from './SumUpConnectionSettings';
 import {
   BadgeEuro,
+  CreditCard,
   Globe,
   HandCoins,
   Handshake,
@@ -46,7 +49,8 @@ type FeatureKey =
   | 'privateSellersOnly'
   | 'fixedSellerData'
   | 'directSale'
-  | 'registrationOpen';
+  | 'registrationOpen'
+  | 'cardPayments';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   discounts: Percent,
@@ -60,6 +64,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
   registrationOpen: UserPlus,
+  cardPayments: CreditCard,
 };
 
 /**
@@ -382,10 +387,13 @@ export function EditEventFeatures({
   bare = false,
   feeExampleKind = false,
   advanced = 'include',
+  eventId,
 }: {
   feeLock?: FeeLock;
   /** The kind of bazaar for the worked example of the conditions (#303); the wizard asks first */
   feeExampleKind?: boolean;
+  /** An event that is already there: its SumUp account can be connected */
+  eventId?: Id<'events'>;
   parts?: FeaturePart[];
   showHeader?: boolean;
   /** Without its own card, e.g. the intake fee next to the commission */
@@ -493,6 +501,14 @@ export function EditEventFeatures({
               title={t('features.questionsDuringEvent')}
               description={t('features.questionsDuringEventText')}
             />
+          </FeatureToggle>
+
+          <FeatureToggle
+            name="cardPayments"
+            title={t('features.cardPayments')}
+            description={t('features.cardPaymentsText')}
+          >
+            {eventId && <SumUpConnectionSettings eventId={eventId} />}
           </FeatureToggle>
         </>
       )}

@@ -40,5 +40,6 @@ mod seed;
 mod services;
 mod site_pages;
 mod storage;
+mod sumup;
 mod users;
 mod walk_in_sellers;

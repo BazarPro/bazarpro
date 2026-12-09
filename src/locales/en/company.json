@@ -17,7 +17,7 @@
       },
       "phoneCheckout": {
         "title": "Checkout with a cart",
-        "text": "Scan all items of a buyer and take payment once – with the phone camera in the browser or a hand scanner, no till needed. If the internet drops, the BazarPro app keeps selling and books the sales later."
+        "text": "Scan all items of a buyer and take the money once – in cash or by card, with the phone camera in the browser or a hand scanner, no till needed. If the internet goes down, the BazarPro app keeps selling and books the sales later."
       },
       "settlement": {
         "title": "Settlement at the push of a button",
@@ -109,6 +109,7 @@
       "scan": "Drop-off and checkout by smartphone scan",
       "cart": "Checkout with a cart, by phone camera or hand scanner",
       "offline": "Offline checkout in the app: sells without internet and books the sales later",
+      "cardPayment": "Card payments at the cash desk, with your own terminal or SumUp",
       "discounts": "Discounts during the bazaar, from a set time",
       "offers": "Price offers and negotiable prices with a minimum price",
       "questions": "Public questions and answers on items",
@@ -125,6 +126,30 @@
       "pickupPass": "Digital pickup pass for sellers",
       "proof": "Record of offered items as PDF and CSV",
       "languages": "In German and English"
+    },
+    "cardPayment": {
+      "eyebrow": "Card payments",
+      "title": "Cash or card – at the same desk",
+      "text": "Switch on “Card payments at the cash desk” in the settings of your bazaar. The desk then chooses between cash and card for every buyer. The money of card payments goes straight to your account; BazarPro earns nothing from it.",
+      "example": "Cash desk with the choice of cash or card: three items for 23 €, the SumUp Solo is ready, the button says “Charge card”",
+      "exampleSum": "Total (3 items)",
+      "exampleReader": "SumUp Solo · Desk 1",
+      "exampleOnline": "online",
+      "steps": {
+        "terminal": {
+          "title": "With any card terminal",
+          "text": "Already have a terminal, from whichever provider? The helper types the amount there and ticks “paid by card” in BazarPro. No contract, no setup."
+        },
+        "sumup": {
+          "title": "With SumUp: the amount goes over by itself",
+          "text": "Connect your SumUp account once in the settings. The desk then sends the amount to the card reader – over Bluetooth in the app, to a SumUp Solo in the browser. The buyer only taps card or phone, and the sale books itself once paid."
+        },
+        "settlement": {
+          "title": "Cash box and account apart",
+          "text": "The settlement shows cash and card apart: only the cash should be in the cash box. If it is not enough for the payouts to the sellers, BazarPro tells you how much is missing."
+        }
+      },
+      "fees": "The organizer pays the card provider's fees; SumUp takes payments from 1 €. Without internet the desk records a card payment by hand, as with your own terminal."
     }
   },
   "githubCode": "Code on GitHub",
@@ -249,6 +274,10 @@
         "selfHost": {
           "question": "Can I run BazarPro on my own server?",
           "answer": "Yes. BazarPro is open source under the MIT license. With Docker Compose it runs on your own server – the guide is in the documentation at docs.bazarpro.de."
+        },
+        "cards": {
+          "question": "Can buyers pay by card?",
+          "answer": "Yes, once you switch it on in the settings of your bazaar. The desk sends the amount to a SumUp card reader, or you use your own terminal. The money goes straight to your account. BazarPro takes nothing for it; only the card provider charges its usual fees."
         }
       }
     }
@@ -579,6 +608,10 @@
         "hardware": {
           "question": "Do we need till hardware?",
           "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well."
+        },
+        "cards": {
+          "question": "Can buyers pay for a bike by card?",
+          "answer": "Yes. Switch on card payments at the cash desk: with SumUp the amount goes straight to the card reader, with another terminal you type it there. Nobody has to bring a lot of cash for an expensive bike, and the settlement keeps cash box and account apart."
         }
       }
     }
@@ -720,7 +753,7 @@
       },
       "cards": {
         "question": "Can buyers pay by card with BazarPro?",
-        "answer": "Card payment is not built into BazarPro. You can put your own card terminal next to the cash desk and take the amount there."
+        "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the card reader itself – over Bluetooth in the app, to a SumUp Solo in the browser. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
       }
     }
   }

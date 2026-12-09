@@ -76,7 +76,7 @@
           },
           "smartphone": {
             "title": "Checkout with a cart",
-            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once."
+            "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once, in cash or by card."
           },
           "wifiOff": {
             "title": "Checkout without internet",

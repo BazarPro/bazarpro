@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { ArrowRight, Banknote, CheckCircle2, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, CreditCard, Users } from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
@@ -18,8 +18,10 @@ import { InfoTip } from '../../../../components/ui/info-tip';
 
 /**
  * What should be in the cash box right now, and whose money it is:
- * cash = sales − payouts so far + intake fees paid in
- *      = payouts still due − intake fees still to collect + commission + intake fees.
+ * cash = sales − card payments − payouts so far + intake fees paid in
+ *      = payouts still due − intake fees still to collect + commission + intake fees
+ *        − card payments.
+ * Card payments are on the organizer's account, while payouts are made in cash.
  */
 export function CashReconciliationPage() {
   const { t } = useTranslation('organizer');
@@ -52,6 +54,10 @@ export function CashReconciliationPage() {
   const collecting = summary.totalFeesToCollect > 0.005;
   // Older backends do not send it
   const capCredits = summary.totalFeeCapCredits ?? 0;
+  const cardRevenue = summary.totalCardRevenue ?? 0;
+  const byCard = cardRevenue > 0.005;
+  // Card payments are on the account, payouts are in cash: the box may run short
+  const cashShort = summary.cashInHandSoll < -0.005;
   // Direct sale: the sellers have their money, so there may be nobody to settle
   const nothingToSettle = summary.vendorsTotalCount === 0 && summary.totalDirectSales > 0.005;
   const openCount = summary.vendorsTotalCount - summary.vendorsPaidCount;
@@ -81,6 +87,8 @@ export function CashReconciliationPage() {
                     {formatPrice(summary.totalNetRevenue)} €
                     {summary.totalDirectSales > 0.005 &&
                       ` · ${t('cash.directSales')}: −${formatPrice(summary.totalDirectSales - summary.totalDirectCommission)} €`}
+                    {byCard &&
+                      ` · ${t('cash.card', { count: summary.cardSalesCount })}: −${formatPrice(cardRevenue)} €`}
                     {' · '}
                     {t('cash.paidOut')}: −{formatPrice(summary.totalPaidOut)} €
                     {summary.totalFeesCollected > 0.005 &&
@@ -100,7 +108,19 @@ export function CashReconciliationPage() {
                 <Banknote className="h-8 w-8 shrink-0 text-primary sm:h-10 sm:w-10" />
                 {formatPrice(summary.cashInHandSoll)} €
               </p>
+              {byCard && (
+                <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
+                  {t('cash.cardNote', { amount: formatPrice(cardRevenue) })}
+                </p>
+              )}
             </div>
+            {cashShort && (
+              <p className="flex items-start gap-2 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {t('cash.cashShort', { amount: formatPrice(-summary.cashInHandSoll) })}
+              </p>
+            )}
             {/* The one thing to do here: pay the sellers still waiting */}
             {!allPaid && !nothingToSettle && summary.vendorsTotalCount > 0 && (
               // How many are open as a small badge, so the words stay on one line on
@@ -176,6 +196,19 @@ export function CashReconciliationPage() {
                 </dt>
                 <dd className="ml-auto whitespace-nowrap text-base font-semibold">
                   {formatPrice(summary.totalFeesToCollect)} €
+                </dd>
+              </div>
+            )}
+            {byCard && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+                <dt>
+                  <span aria-hidden="true" className="mr-1 text-muted-foreground">
+                    −
+                  </span>
+                  {t('cash.cardTile')}
+                </dt>
+                <dd className="whitespace-nowrap text-base font-semibold">
+                  {formatPrice(cardRevenue)} €
                 </dd>
               </div>
             )}
