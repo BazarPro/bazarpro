@@ -90,6 +90,13 @@ jobs:
           java-version: '21'
           cache: 'gradle'
       - run: npm ci
+      # The image model of the photo suggestions (scripts/fetch-photo-model.ts): fetched from
+      # Hugging Face once and shared, not by every job and push
+      - name: Cache the photo model
+        uses: actions/cache@v6
+        with:
+          path: models
+          key: photo-model-${{ hashFiles('src/lib/photoSuggestions/model.ts') }}
       - run: npm run build:app
       - name: Build debug APK
         working-directory: android
@@ -243,6 +250,13 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
+      # The image model of the photo suggestions (scripts/fetch-photo-model.ts): fetched from
+      # Hugging Face once and shared, not by every job and push
+      - name: Cache the photo model
+        uses: actions/cache@v6
+        with:
+          path: models
+          key: photo-model-${{ hashFiles('src/lib/photoSuggestions/model.ts') }}
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v6
@@ -363,6 +377,13 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
+      # The image model of the photo suggestions (scripts/fetch-photo-model.ts): fetched from
+      # Hugging Face once and shared, not by every job and push
+      - name: Cache the photo model
+        uses: actions/cache@v6
+        with:
+          path: models
+          key: photo-model-${{ hashFiles('src/lib/photoSuggestions/model.ts') }}
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v6

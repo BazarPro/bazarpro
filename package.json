@@ -15,9 +15,12 @@
     "apps/*"
   ],
   "scripts": {
+    "predev": "node scripts/fetch-photo-model.ts --optional",
     "dev": "vite",
     "dev:full": "concurrently \"cargo run --manifest-path backend/Cargo.toml\" \"npm run dev -- --host 127.0.0.1 --port 5173\"",
+    "prebuild": "node scripts/fetch-photo-model.ts",
     "build": "tsc -b && vite build",
+    "prebuild:app": "node scripts/fetch-photo-model.ts",
     "build:app": "tsc -b && vite build --mode app && cap sync",
     "lint": "eslint .",
     "test": "vitest",
@@ -34,6 +37,7 @@
     "seo:files": "node scripts/generate-seo-files.js",
     "build:prerender": "npm run build && npm run prerender && npm run seo:files",
     "format": "prettier --write .",
+    "photo-vocabulary": "npm i --no-save @huggingface/transformers@4.3.2 && node scripts/photo-vocabulary.ts",
     "smtp:test": "node scripts/test-smtp.js",
     "seed": "cargo run -q --manifest-path backend/Cargo.toml -- seed",
     "clearDB": "cargo run -q --manifest-path backend/Cargo.toml -- run seed.removeAllData"
@@ -70,6 +74,7 @@
     "i18next": "^26.4.2",
     "jspdf": "^4.2.0",
     "lucide-react": "^0.553.0",
+    "onnxruntime-web": "1.31.1",
     "qrcode": "^1.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

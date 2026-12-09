@@ -10,6 +10,7 @@ export function useFeatureFlags() {
     isRegistrationEnabled: flags?.['is_registration_enabled'] ?? true,
     isEventCreationEnabled: flags?.['is_event_creation_enabled'] ?? true,
     isUndoInventoryActionsEnabled: flags?.['allow_undo_inventory_actions'] ?? false,
+    isPhotoSuggestionsEnabled: flags?.['is_photo_suggestions_enabled'] ?? true,
     isLoading: flags === undefined,
   };
 }

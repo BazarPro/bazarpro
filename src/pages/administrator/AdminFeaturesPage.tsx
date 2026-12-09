@@ -6,6 +6,7 @@ import {
   FlaskConical,
   LogIn,
   PackagePlus,
+  Sparkles,
   TriangleAlert,
   Undo2,
   UserPlus,
@@ -27,6 +28,7 @@ const ICONS = {
   is_registration_enabled: UserPlus,
   is_event_creation_enabled: CalendarPlus,
   allow_undo_inventory_actions: Undo2,
+  is_photo_suggestions_enabled: Sparkles,
   is_create_products_on_signup_enabled: PackagePlus,
   is_demo_mode: FlaskConical,
 } satisfies Record<string, LucideIcon>;
@@ -54,6 +56,7 @@ const GROUPS: { id: 'access' | 'bazaars' | 'presentation'; flags: FlagKey[] }[] 
       'is_event_creation_enabled',
       'allow_undo_inventory_actions',
       'is_create_products_on_signup_enabled',
+      'is_photo_suggestions_enabled',
     ],
   },
   { id: 'presentation', flags: ['is_demo_mode'] },
