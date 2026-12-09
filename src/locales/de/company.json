@@ -8,7 +8,7 @@
     "intro": "Von der Anmeldung der Verkäufer über die Kasse bis zur Auszahlung: BazarPro ersetzt Zettellisten, handgeschriebene Etiketten und das Nachzählen am Abend.",
     "highlights": {
       "wizard": {
-        "title": "In acht Schritten zum Basar",
+        "title": "In sechs Schritten zum Basar",
         "text": "Wähle Fahrradbörse, Kinderbasar oder Flohmarkt: Der Assistent setzt passende Einstellungen und erklärt jeden Schritt. Am Ende siehst du die Bedingungen so, wie Verkäufer sie sehen."
       },
       "qrLabels": {
@@ -149,7 +149,16 @@
           "text": "Die Abrechnung zeigt Bar und Karte getrennt: In der Kasse sollte nur das Bargeld sein. Reicht es nicht für die Auszahlungen an die Verkäufer, sagt BazarPro, wie viel fehlt."
         }
       },
-      "fees": "Die Gebühren des Kartenanbieters zahlt der Veranstalter, bei SumUp ab 1 € pro Zahlung. Ohne Internet bucht die Kasse eine Kartenzahlung von Hand, wie mit einem eigenen Terminal."
+      "fees": "Die Gebühren des Kartenanbieters zahlt der Veranstalter, bei SumUp ab 1 € pro Zahlung. Ist die Kasse offline, kann sie den Betrag nicht an SumUp schicken. Dann kassiert ihr wie mit einem eigenen Terminal: Betrag am Kartengerät eingeben und die Zahlung in BazarPro abhaken.",
+      "setup": {
+        "title": "SumUp in drei Schritten einrichten",
+        "steps": {
+          "account": "Lege bei SumUp ein Händlerkonto an und bestelle einen Kartenleser. Im Browser kassiert nur der SumUp Solo, in der BazarPro-App auch Air und andere Bluetooth-Leser.",
+          "connect": "Schalte in den Einstellungen deines Basars „Kartenzahlung an der Kasse“ ein und wähle „Mit SumUp verbinden“. Melde dich bei SumUp an und erlaube BazarPro den Zugriff.",
+          "reader": "Kopple den Kartenleser: den Solo einmal in den Einstellungen mit dem Code von seinem Display, Bluetooth-Leser in der App direkt an der Kasse. Danach kassiert jede Kasse deines Teams."
+        },
+        "guide": "Ausführliche Anleitung in der Dokumentation"
+      }
     }
   },
   "githubCode": "Code auf GitHub",

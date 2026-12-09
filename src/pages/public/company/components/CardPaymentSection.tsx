@@ -1,5 +1,14 @@
-import { Banknote, Calculator, CreditCard, Monitor, Wifi, type LucideIcon } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Banknote,
+  Calculator,
+  CreditCard,
+  Monitor,
+  Wifi,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { docsUrl } from '../../../../lib/links';
 import { cn, formatPrice } from '../../../../lib/utils';
 import { SectionHeading } from './MarketingHero';
 
@@ -8,6 +17,12 @@ const STEPS: { icon: LucideIcon; id: 'terminal' | 'sumup' | 'settlement' }[] = [
   { icon: Wifi, id: 'sumup' },
   { icon: Calculator, id: 'settlement' },
 ];
+
+/** Setting up SumUp, in order: texts at featuresPage.cardPayment.setup.steps.<id> */
+const SETUP = ['account', 'connect', 'reader'] as const;
+
+/** The guide to card payments in the documentation */
+export const CARD_PAYMENT_GUIDE = '/veranstalter/kartenzahlung/';
 
 /** Id of the section, for links to it, e.g. from the start page */
 export const CARD_PAYMENT_ANCHOR = 'card-payment';
@@ -20,7 +35,7 @@ const EXAMPLE_TOTAL = 23;
  * the three ways it fits in, from any terminal to SumUp and the settlement.
  */
 export function CardPaymentSection() {
-  const { t } = useTranslation(['company', 'organizer']);
+  const { t, i18n } = useTranslation(['company', 'organizer']);
 
   return (
     <section id={CARD_PAYMENT_ANCHOR} className="scroll-mt-20 pb-20 sm:pb-24">
@@ -53,6 +68,32 @@ export function CardPaymentSection() {
               {t('featuresPage.cardPayment.fees')}
             </p>
           </div>
+        </div>
+
+        {/* Setting up SumUp in short, the rest in the documentation */}
+        <div className="mt-12 rounded-[1.5rem] border bg-card p-6 shadow-xs sm:p-8">
+          <h3 className="mb-5 text-xl font-bold">{t('featuresPage.cardPayment.setup.title')}</h3>
+          <ol className="grid gap-5 md:grid-cols-3">
+            {SETUP.map((id, index) => (
+              <li key={id} className="flex gap-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm font-extrabold text-primary-foreground">
+                  {index + 1}
+                </span>
+                <p className="text-pretty text-sm text-muted-foreground">
+                  {t(`featuresPage.cardPayment.setup.steps.${id}`)}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <a
+            href={docsUrl(i18n.resolvedLanguage, CARD_PAYMENT_GUIDE)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            {t('featuresPage.cardPayment.setup.guide')}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
     </section>

@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Everything a bazaar needs",
-    "subtitle": "Less paperwork, no recounting – and the checkout keeps running even when the Wi-Fi drops.",
+    "subtitle": "Less paperwork, no recounting, cash or card – and the checkout keeps running even when the Wi-Fi drops.",
     "tablist": "Features by role",
     "docs": "Step-by-step guides for organizers and sellers are in the <docs>documentation</docs>.",
     "groups": {
@@ -78,6 +78,10 @@
             "title": "Checkout with a cart",
             "text": "Scan all items of a buyer – with the phone camera or a hand scanner – and take payment once, in cash or by card."
           },
+          "creditCard": {
+            "title": "Card payments",
+            "text": "The desk sends the amount to the SumUp card reader, or you tick off the payment taken on your own terminal. The settlement keeps cash and card apart."
+          },
           "wifiOff": {
             "title": "Checkout without internet",
             "text": "The app keeps selling when the hall loses its connection and books everything later."
@@ -129,6 +133,7 @@
       }
     },
     "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "morePricing": "See <pricing>what BazarPro costs</pricing>.",
     "moreTitle": "And also",
     "highlights": {
       "offline": {
@@ -307,7 +312,7 @@
   "cardPayment": {
     "eyebrow": "New: card payments",
     "title": "Tap the card – the sale books itself",
-    "text": "The cash desk sends the amount to the card reader. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro. Nothing to type, nothing to mistype.",
+    "text": "The cash desk sends the amount to the card reader, so nobody has to type it in. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro.",
     "points": {
       "sumup": "With SumUp: in the app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
       "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",

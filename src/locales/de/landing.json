@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Alles, was ein Basar braucht",
-    "subtitle": "Weniger Zettel, kein Nachzählen – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
+    "subtitle": "Weniger Zettel, kein Nachzählen, bar oder mit Karte – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
     "tablist": "Funktionen nach Rolle",
     "docs": "Schritt-für-Schritt-Anleitungen für Veranstalter und Verkäufer findest du in der <docs>Dokumentation</docs>.",
     "groups": {
@@ -78,6 +78,10 @@
             "title": "Kasse mit Warenkorb",
             "text": "Alle Artikel eines Käufers scannen – per Handykamera oder Hand-Scanner – und einmal kassieren, bar oder mit Karte."
           },
+          "creditCard": {
+            "title": "Kartenzahlung",
+            "text": "Die Kasse schickt den Betrag an den SumUp-Kartenleser, oder ihr hakt die Zahlung am eigenen Terminal ab. Die Abrechnung trennt Bar und Karte."
+          },
           "wifiOff": {
             "title": "Kasse auch ohne Internet",
             "text": "Die App verkauft weiter, wenn das Netz in der Halle ausfällt, und bucht später nach."
@@ -129,6 +133,7 @@
       }
     },
     "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
+    "morePricing": "Sieh dir an, <pricing>was BazarPro kostet</pricing>.",
     "moreTitle": "Und außerdem",
     "highlights": {
       "offline": {
@@ -307,7 +312,7 @@
   "cardPayment": {
     "eyebrow": "Neu: Kartenzahlung",
     "title": "Karte dranhalten – der Verkauf bucht sich von selbst",
-    "text": "Die Kasse schickt den Betrag an den Kartenleser. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro. Nichts abtippen, nichts vertippen.",
+    "text": "Die Kasse schickt den Betrag an den Kartenleser, niemand muss ihn eintippen. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro.",
     "points": {
       "sumup": "Mit SumUp: in der App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
       "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",

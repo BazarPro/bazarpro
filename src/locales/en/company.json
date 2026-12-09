@@ -8,7 +8,7 @@
     "intro": "From seller registration to checkout to payout: BazarPro replaces paper lists, handwritten labels and counting cash in the evening.",
     "highlights": {
       "wizard": {
-        "title": "Your bazaar in eight steps",
+        "title": "Your bazaar in six steps",
         "text": "Pick a kids' consignment sale, bike swap or rummage sale: the wizard presets suitable settings and explains each step. At the end you see the conditions exactly as consignors will."
       },
       "qrLabels": {
@@ -149,7 +149,16 @@
           "text": "The settlement shows cash and card apart: only the cash should be in the cash box. If it is not enough for the payouts to the sellers, BazarPro tells you how much is missing."
         }
       },
-      "fees": "The organizer pays the card provider's fees; SumUp takes payments from 1 €. Without internet the desk records a card payment by hand, as with your own terminal."
+      "fees": "The organizer pays the card provider's fees; SumUp takes payments from 1 €. When the desk is offline, it cannot send the amount to SumUp. Then you charge as with your own terminal: type the amount on the card device and tick off the payment in BazarPro.",
+      "setup": {
+        "title": "Set up SumUp in three steps",
+        "steps": {
+          "account": "Create a merchant account with SumUp and order a card reader. In the browser only the SumUp Solo can charge; in the BazarPro app also the Air and other Bluetooth readers.",
+          "connect": "In the settings of your bazaar, switch on “Card payments at the cash desk” and choose “Connect SumUp”. Log in to SumUp and allow BazarPro access.",
+          "reader": "Pair the card reader: the Solo once in the settings with the code on its display, Bluetooth readers in the app right at the cash desk. Then every cash desk of your team can charge."
+        },
+        "guide": "Detailed guide in the documentation"
+      }
     }
   },
   "githubCode": "Code on GitHub",

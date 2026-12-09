@@ -77,7 +77,7 @@ export function CardPaymentScene({ className }: { className?: string }) {
         {/* The way of the amount from the phone to the terminal */}
         <div className="relative h-8 min-w-0 flex-1">
           <span className="absolute inset-x-2 top-1/2 border-t-2 border-dashed border-primary/30" />
-          <span className="landing-card-send absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary px-1.5 py-0.5 text-[0.55rem] font-bold tabular-nums text-primary-foreground shadow-md sm:text-[0.65rem]">
+          <span className="landing-card-send absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-1.5 py-0.5 text-[0.55rem] font-bold tabular-nums text-primary-foreground shadow-md sm:text-[0.65rem]">
             {amount}
           </span>
         </div>
@@ -141,10 +141,12 @@ function CardTerminal({ amount }: { amount: string }) {
 
       {/* The buyer's card, held over the terminal */}
       <div className="landing-card-card absolute -right-4 bottom-0 w-[80%] rotate-[-10deg] sm:-right-6">
-        <div className="relative aspect-[85.6/54] rounded-md bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 p-[8%] shadow-lg ring-1 ring-black/10">
-          <span className="block h-[24%] w-[20%] rounded-[3px] bg-gradient-to-br from-amber-200 to-amber-400" />
-          <Nfc className="absolute right-[8%] top-[10%] h-[26%] w-auto text-white/80" />
-          <span className="absolute bottom-[14%] left-[8%] right-[30%] h-[7%] rounded-full bg-white/50" />
+        {/* Like a real card: the chip on the left at half height, the contactless mark
+            beside it, the number below */}
+        <div className="relative aspect-[85.6/54] rounded-md bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 shadow-lg ring-1 ring-black/10">
+          <span className="absolute left-[9%] top-[32%] h-[26%] w-[17%] rounded-[3px] bg-gradient-to-br from-amber-200 to-amber-400" />
+          <Nfc className="absolute left-[30%] top-[34%] h-[22%] w-auto text-white/80" />
+          <span className="absolute bottom-[16%] left-[9%] right-[30%] h-[7%] rounded-full bg-white/50" />
         </div>
       </div>
     </div>

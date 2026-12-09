@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   Camera,
   ClipboardCheck,
+  CreditCard,
   HandCoins,
   Handshake,
   IdCard,
@@ -20,9 +21,9 @@ import {
   Receipt,
   ScanLine,
   Search,
-  Tag,
   SlidersHorizontal,
   Smartphone,
+  Tag,
   UserPlus,
   Users,
   Wallet,
@@ -66,6 +67,7 @@ const groups: FeatureGroup[] = [
       { icon: Users, id: 'users' },
       { icon: PackageCheck, id: 'packageCheck' },
       { icon: Smartphone, id: 'smartphone' },
+      { icon: CreditCard, id: 'creditCard' },
       { icon: WifiOff, id: 'wifiOff' },
       { icon: UserPlus, id: 'userPlus' },
       { icon: Wallet, id: 'wallet' },
@@ -230,7 +232,8 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
         </p>
         <p className="mt-3 text-center text-muted-foreground">
           <Trans
-            i18nKey="features.more"
+            // On /features itself only the way to the prices
+            i18nKey={compact ? 'features.more' : 'features.morePricing'}
             ns="landing"
             components={{
               features: (
