@@ -2,7 +2,7 @@
   "start": "Start for free",
   "featuresPage": {
     "seoTitle": "Features: QR Tags, Checkout & Payouts for Consignment Sales | BazarPro",
-    "seoDescription": "Consignor sign-up, QR price tags, smartphone checkout with a cart, automatic payouts and email reminders for kids' consignment sales, bike swaps and rummage sales.",
+    "seoDescription": "Consignor sign-up, QR price tags, smartphone checkout with a cart and card payments, automatic payouts and email reminders for kids' consignment sales, bike swaps and rummage sales.",
     "eyebrow": "Features",
     "title": "Everything for your bazaar – <highlight>in one app</highlight>",
     "intro": "From seller registration to checkout to payout: BazarPro replaces paper lists, handwritten labels and counting cash in the evening.",
@@ -229,7 +229,7 @@
       "register": "Sign up for free",
       "features": {
         "unlimited": "Unlimited bazaars and sellers",
-        "labels": "QR labels, drop-off and checkout",
+        "labels": "QR labels, drop-off and checkout, cash or card",
         "settlement": "Automatic settlement",
         "instant": "Ready right away – just sign up"
       },
@@ -456,7 +456,7 @@
         },
         "sale": {
           "title": "Check out with a phone",
-          "text": "At the cash desk, helpers scan all of a buyer's items into one cart with the phone camera. The desk applies late-day discounts by itself."
+          "text": "At the cash desk, helpers scan all of a buyer's items into one cart with the phone camera. Buyers pay cash or by card, and the desk applies late-day discounts by itself."
         },
         "payout": {
           "title": "Sort back and pay out",
@@ -474,7 +474,7 @@
         },
         "hardware": {
           "question": "Do we need scanners or tills?",
-          "answer": "No. A phone or tablet with a camera is enough per cash desk, and every family prints their labels at home. You can add a handheld scanner."
+          "answer": "No. A phone or tablet with a camera is enough per cash desk, and every family prints their labels at home. You can add a handheld scanner. For card payments, add a card reader, for example from SumUp, or your own terminal."
         },
         "offline": {
           "question": "What if the internet fails in the hall?",
@@ -499,7 +499,7 @@
         },
         "sale": {
           "title": "Questions, offers, one cart",
-          "text": "Visitors browse the online catalog, ask the seller or send a price offer. At the cash desk everything goes into one cart."
+          "text": "Visitors browse the online catalog, ask the seller or send a price offer. At the cash desk everything goes into one cart, paid in cash or by card."
         },
         "payout": {
           "title": "Payouts at a click",
@@ -542,7 +542,7 @@
         },
         "sale": {
           "title": "Haggle down to the minimum",
-          "text": "Buyers send price offers or ask questions beforehand. At the cash desk, prices can go down to the minimum the seller set."
+          "text": "Buyers send price offers or ask questions beforehand. At the cash desk, prices can go down to the minimum the seller set. Buyers pay cash or by card."
         },
         "payout": {
           "title": "Clean accounting",
@@ -564,7 +564,7 @@
         },
         "hardware": {
           "question": "What do we need on the day?",
-          "answer": "Phones or tablets for intake and checkout – nothing else. Sellers print their labels at home."
+          "answer": "Phones or tablets for intake and checkout – nothing else. Sellers print their labels at home. To take cards, add a card reader, for example from SumUp, or your own terminal."
         }
       }
     },
@@ -585,7 +585,7 @@
         },
         "sale": {
           "title": "Haggling at the cash desk",
-          "text": "Buyers send price offers beforehand or haggle on site down to the minimum price. The cash desk books the agreed price."
+          "text": "Buyers send price offers beforehand or haggle on site down to the minimum price. The cash desk books the agreed price, paid in cash or by card."
         },
         "payout": {
           "title": "Payout and record",
@@ -607,7 +607,7 @@
         },
         "hardware": {
           "question": "Do we need till hardware?",
-          "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well."
+          "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well, and for card payments a SumUp card reader or your own terminal."
         },
         "cards": {
           "question": "Can buyers pay for a bike by card?",

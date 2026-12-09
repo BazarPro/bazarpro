@@ -9,6 +9,9 @@ const STEPS: { icon: LucideIcon; id: 'terminal' | 'sumup' | 'settlement' }[] = [
   { icon: Calculator, id: 'settlement' },
 ];
 
+/** Id of the section, for links to it, e.g. from the start page */
+export const CARD_PAYMENT_ANCHOR = 'card-payment';
+
 /** The total of the example cart */
 const EXAMPLE_TOTAL = 23;
 
@@ -20,7 +23,7 @@ export function CardPaymentSection() {
   const { t } = useTranslation(['company', 'organizer']);
 
   return (
-    <section className="pb-20 sm:pb-24">
+    <section id={CARD_PAYMENT_ANCHOR} className="scroll-mt-20 pb-20 sm:pb-24">
       <div className="container mx-auto max-w-5xl px-4">
         <SectionHeading
           eyebrow={t('featuresPage.cardPayment.eyebrow')}

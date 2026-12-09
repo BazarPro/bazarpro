@@ -81,10 +81,12 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
     for (const href of hrefs) {
       if (/^(https?:|mailto:)/.test(href)) continue;
       if (href.startsWith('#')) continue;
-      expect(isLocalizedRoute(localizedPath(href, 'de')), href).toBe(true);
+      // A section of a page, e.g. /features#card-payment: the page counts
+      const path = href.replace(/#.*$/, '');
+      expect(isLocalizedRoute(localizedPath(path, 'de')), href).toBe(true);
       // The other language only where the visitor switches to it
-      if (!versions.some((version) => version.href === href)) {
-        expect(localizedPath(href, locale), href).toBe(href);
+      if (!versions.some((version) => version.href === path)) {
+        expect(localizedPath(path, locale), href).toBe(path);
       }
     }
   }

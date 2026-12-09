@@ -2,7 +2,7 @@
   "start": "Kostenlos starten",
   "featuresPage": {
     "seoTitle": "Funktionen – Software für Kinderbasar, Fahrradbörse und Flohmarkt | BazarPro",
-    "seoDescription": "Verkäuferanmeldung, QR-Etiketten, Smartphone-Kasse mit Warenkorb, automatische Abrechnung und E-Mail-Erinnerungen für Kleiderbasar, Fahrradbörse und Flohmarkt.",
+    "seoDescription": "Verkäuferanmeldung, QR-Etiketten, Smartphone-Kasse mit Warenkorb und Kartenzahlung, automatische Abrechnung und E-Mail-Erinnerungen für Kleiderbasar, Fahrradbörse und Flohmarkt.",
     "eyebrow": "Funktionen",
     "title": "Alles für deinen Basar – <highlight>in einer App</highlight>",
     "intro": "Von der Anmeldung der Verkäufer über die Kasse bis zur Auszahlung: BazarPro ersetzt Zettellisten, handgeschriebene Etiketten und das Nachzählen am Abend.",
@@ -229,7 +229,7 @@
       "register": "Kostenlos registrieren",
       "features": {
         "unlimited": "Unbegrenzt viele Basare und Verkäufer",
-        "labels": "QR-Etiketten, Warenannahme und Kasse",
+        "labels": "QR-Etiketten, Warenannahme und Kasse, bar oder mit Karte",
         "settlement": "Automatische Abrechnung",
         "instant": "Sofort startklar – nur registrieren"
       },
@@ -456,7 +456,7 @@
         },
         "sale": {
           "title": "Kassieren mit dem Handy",
-          "text": "An der Kasse scannen Helfer alle Teile eines Käufers mit der Handykamera in einen Warenkorb. Rabatte gegen Ende rechnet die Kasse selbst."
+          "text": "An der Kasse scannen Helfer alle Teile eines Käufers mit der Handykamera in einen Warenkorb. Bezahlt wird bar oder mit Karte, Rabatte gegen Ende rechnet die Kasse selbst."
         },
         "payout": {
           "title": "Zurücksortieren und auszahlen",
@@ -474,7 +474,7 @@
         },
         "hardware": {
           "question": "Brauchen wir Scanner oder Kassen?",
-          "answer": "Nein. Pro Kasse reicht ein Smartphone oder Tablet mit Kamera, die Etiketten druckt jede Familie zu Hause. Einen Hand-Scanner kannst du zusätzlich anschließen."
+          "answer": "Nein. Pro Kasse reicht ein Smartphone oder Tablet mit Kamera, die Etiketten druckt jede Familie zu Hause. Einen Hand-Scanner kannst du zusätzlich anschließen. Für Kartenzahlung kommt ein Kartenleser dazu, zum Beispiel von SumUp, oder euer eigenes Terminal."
         },
         "offline": {
           "question": "Was passiert, wenn das Internet in der Halle ausfällt?",
@@ -499,7 +499,7 @@
         },
         "sale": {
           "title": "Fragen, Preisvorschläge, Warenkorb",
-          "text": "Besucher stöbern im Online-Katalog, fragen beim Verkäufer nach oder schicken einen Preisvorschlag. An der Kasse landet alles in einem Warenkorb."
+          "text": "Besucher stöbern im Online-Katalog, fragen beim Verkäufer nach oder schicken einen Preisvorschlag. An der Kasse landet alles in einem Warenkorb, bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Abrechnung auf Knopfdruck",
@@ -542,7 +542,7 @@
         },
         "sale": {
           "title": "Verhandeln bis zum Mindestpreis",
-          "text": "Käufer schicken vorab Preisvorschläge oder fragen nach. An der Kasse darf bis zum Mindestpreis verhandelt werden, den der Verkäufer festgelegt hat."
+          "text": "Käufer schicken vorab Preisvorschläge oder fragen nach. An der Kasse darf bis zum Mindestpreis verhandelt werden, den der Verkäufer festgelegt hat. Bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Sauber abgerechnet",
@@ -564,7 +564,7 @@
         },
         "hardware": {
           "question": "Was brauchen wir am Basartag?",
-          "answer": "Smartphones oder Tablets für Annahme und Kasse – mehr nicht. Die Etiketten drucken die Verkäufer zu Hause."
+          "answer": "Smartphones oder Tablets für Annahme und Kasse – mehr nicht. Die Etiketten drucken die Verkäufer zu Hause. Wer Kartenzahlung anbietet, nimmt dazu einen Kartenleser, zum Beispiel von SumUp, oder ein eigenes Terminal."
         }
       }
     },
@@ -585,7 +585,7 @@
         },
         "sale": {
           "title": "Verhandeln an der Kasse",
-          "text": "Käufer schicken vorab Preisvorschläge oder verhandeln vor Ort bis zum Mindestpreis. Die Kasse bucht den vereinbarten Preis."
+          "text": "Käufer schicken vorab Preisvorschläge oder verhandeln vor Ort bis zum Mindestpreis. Die Kasse bucht den vereinbarten Preis, bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Auszahlung und Nachweis",
@@ -607,7 +607,7 @@
         },
         "hardware": {
           "question": "Brauchen wir Kassentechnik?",
-          "answer": "Nein. Annahme und Kasse laufen über die Kamera von Smartphones oder Tablets. Ein Hand-Scanner geht zusätzlich."
+          "answer": "Nein. Annahme und Kasse laufen über die Kamera von Smartphones oder Tablets. Ein Hand-Scanner geht zusätzlich, für Kartenzahlung ein Kartenleser von SumUp oder ein eigenes Terminal."
         },
         "cards": {
           "question": "Können Käufer ein Rad mit Karte bezahlen?",

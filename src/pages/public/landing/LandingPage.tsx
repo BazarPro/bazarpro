@@ -3,6 +3,7 @@ import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../../lib/api/functions';
 import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { LandingCardPayment } from './components/LandingCardPayment';
 import { LandingCTA } from './components/LandingCTA';
 import { LandingEventsSection } from './components/LandingEventsSection';
 import { LandingFeatures } from './components/LandingFeatures';
@@ -71,6 +72,8 @@ export function LandingContent({
       {process}
 
       <LandingLabels />
+
+      <LandingCardPayment />
 
       <LandingKinds />
 
