@@ -1,4 +1,4 @@
-import { Banknote, CheckCircle2, CreditCard, Loader2, Nfc } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, Nfc } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, formatPrice } from '../../../../../lib/utils';
@@ -48,11 +48,11 @@ export function CardPaymentScene({ className }: { className?: string }) {
             {/* Cash or card, card chosen */}
             <div className="flex rounded-full border bg-muted/60 p-0.5 text-[0.55rem] font-semibold">
               <span className="flex flex-1 items-center justify-center gap-1 rounded-full py-0.5 text-muted-foreground">
-                <Banknote className="h-2.5 w-2.5" />
+                <Banknote className="h-2.5 w-2.5 shrink-0" />
                 {t('cardPayment.demo.cash')}
               </span>
               <span className="flex flex-1 items-center justify-center gap-1 rounded-full bg-background py-0.5 shadow-sm">
-                <CreditCard className="h-2.5 w-2.5" />
+                <CreditCard className="h-2.5 w-2.5 shrink-0" />
                 {t('cardPayment.demo.card')}
               </span>
             </div>
@@ -62,13 +62,13 @@ export function CardPaymentScene({ className }: { className?: string }) {
               <div className="landing-card-tap rounded-lg bg-primary px-1 py-1.5 text-center text-[0.6rem] font-bold text-primary-foreground">
                 {t('cardPayment.demo.charge')}
               </div>
-              <div className="landing-card-wait absolute inset-0 flex items-center justify-center gap-1 rounded-lg border bg-card text-[0.6rem] font-semibold text-muted-foreground">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                {t('cardPayment.demo.waiting')}
+              <div className="landing-card-wait absolute inset-0 flex items-center justify-center gap-1 rounded-lg border bg-card px-1 text-[0.6rem] font-semibold text-muted-foreground">
+                <Nfc className="h-3 w-3 shrink-0 text-primary" />
+                <span className="truncate">{t('cardPayment.demo.waiting')}</span>
               </div>
-              <div className="landing-card-done absolute inset-0 flex items-center justify-center gap-1 rounded-lg bg-success text-[0.6rem] font-bold text-white">
-                <CheckCircle2 className="h-3 w-3" />
-                {t('cardPayment.demo.sold')}
+              <div className="landing-card-done absolute inset-0 flex items-center justify-center gap-1 rounded-lg bg-success px-1 text-[0.6rem] font-bold text-white">
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
+                <span className="truncate">{t('cardPayment.demo.sold')}</span>
               </div>
             </div>
           </div>
@@ -112,7 +112,7 @@ function CardTerminal({ amount }: { amount: string }) {
         <div className="relative h-[62%] overflow-hidden rounded-[1rem] bg-background text-foreground">
           {/* Ready */}
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-1.5 text-center">
-            <Nfc className="h-5 w-5 text-muted-foreground" />
+            <Nfc className="h-5 w-5 shrink-0 text-muted-foreground" />
             <span className="text-[0.55rem] font-semibold text-muted-foreground">
               {t('cardPayment.demo.ready')}
             </span>
@@ -124,18 +124,18 @@ function CardTerminal({ amount }: { amount: string }) {
               {t('cardPayment.demo.present')}
             </span>
             <span className="landing-card-waves mt-0.5 text-primary">
-              <Nfc className="h-4 w-4" />
+              <Nfc className="h-4 w-4 shrink-0" />
             </span>
           </div>
           {/* Paid */}
           <div className="landing-card-paid absolute inset-0 flex flex-col items-center justify-center gap-1 bg-success p-1.5 text-center text-white">
-            <CheckCircle2 className="h-6 w-6" />
+            <CheckCircle2 className="h-6 w-6 shrink-0" />
             <span className="text-[0.6rem] font-bold">{t('cardPayment.demo.paid')}</span>
           </div>
         </div>
         {/* Below the screen: where the card goes */}
         <div className="flex flex-1 items-center justify-center text-zinc-500">
-          <Nfc className="h-5 w-5" />
+          <Nfc className="h-5 w-5 shrink-0" />
         </div>
       </div>
 
