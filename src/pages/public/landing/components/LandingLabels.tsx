@@ -18,7 +18,7 @@ export function LandingLabels() {
   const { t } = useTranslation('company');
   const { page } = useMarketing();
   return (
-    <section className="py-20 sm:py-24">
+    <section className="landing-reveal py-14 sm:py-20">
       <div className="container mx-auto max-w-6xl px-4">
         <div className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[2rem] border bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-10 lg:grid-cols-2 lg:gap-14">
           <div className="space-y-4">

@@ -196,10 +196,22 @@
     "login": "Log in"
   },
   "hero": {
-    "titleStart": "Consignment sales",
-    "titleHighlight": "without",
-    "titleEnd": "the paperwork",
-    "text": "List items at home and print the label. On the day itself everything is just scanned."
+    "eyebrow": "Consignment sales",
+    "titleStart": "Your bazaar.",
+    "titleHighlight": "Made simple.",
+    "text": "Run your consignment sale for free with BazarPro. Sellers list their items at home and your team scans them at checkout.",
+    "labels": {
+      "title": "Print labels",
+      "text": "One QR code per item"
+    },
+    "scan": {
+      "title": "Scan at checkout",
+      "text": "Use your phone, even offline"
+    },
+    "payout": {
+      "title": "Calculate payouts",
+      "text": "See what each seller earned"
+    }
   },
   "cta": {
     "title": "Ready for your next bazaar?",
@@ -233,7 +245,7 @@
   "process": {
     "eyebrow": "How selling works",
     "title": "From the basement to the payout",
-    "text": "Using an old bike as an example: one QR code follows the item from the listing to the settlement.",
+    "text": "Follow the bike from its first photo to the final payout, all with one QR code.",
     "previous": "Previous step",
     "next": "Next step",
     "stepLabel": "Step {{number}}: {{title}}",
@@ -331,16 +343,7 @@
     }
   },
   "intent": {
-    "ask": "What would you like to do?",
-    "organize": "I'm organizing a bazaar",
-    "organizeText": "Free, ready in minutes",
-    "organizeSignedIn": "Manage your bazaars",
-    "nearby": "Find a bazaar nearby",
-    "nearbyText": "To sell or to browse, search by postcode",
-    "sellSignedIn": "Items and labels",
     "find": "Find a bazaar",
-    "findText": "Near you, by postcode",
-    "try": "Try it first",
-    "tryText": "Demo with sample bazaars, no sign-up"
+    "try": "Try the demo"
   }
 }

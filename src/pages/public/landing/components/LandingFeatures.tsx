@@ -109,7 +109,7 @@ const groups: FeatureGroup[] = [
 
 /** Shown by the tiles of FeatureHighlights */
 const HIGHLIGHTED = ['wifiOff', 'calendarPlus', 'badgePercent', 'handshake', 'handCoins'];
-/** Shown on the landing page already: by the hero (cart) and the process section */
+/** Shown on the landing page already: in the opening overview and the process section */
 const SHOWN_IN_PROCESS = ['printer', 'packageCheck', 'idCard', 'wallet', 'scanLine', 'smartphone'];
 const HIDDEN_WHEN_COMPACT = new Set([...HIGHLIGHTED, ...SHOWN_IN_PROCESS]);
 

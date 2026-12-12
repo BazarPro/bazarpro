@@ -190,9 +190,9 @@ export function LandingProcess() {
   const ActiveRoleIcon = ROLE_STYLES[activeStep.group.role].icon;
 
   return (
-    <section id="process-section" className="scroll-mt-20 py-20 sm:py-24">
+    <section id="process-section" className="scroll-mt-20 pt-14 sm:pt-20">
       <div className="container mx-auto px-4">
-        <div className="mx-auto mb-10 max-w-2xl space-y-4 text-center sm:mb-16">
+        <div className="landing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('process.eyebrow')}
           </p>

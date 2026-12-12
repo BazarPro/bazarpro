@@ -1,177 +1,109 @@
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Calendar,
-  MapPin,
-  PlayCircle,
-  Search,
-  Tag,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, CirclePlay, MapPin, Tag, ScanLine, Printer, Calculator } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { DEMO_URL } from '../../../../lib/links';
 import { START_PATHS } from '../../../../lib/startTargets';
-import { cn } from '../../../../lib/utils';
-import { HeroSaleScene } from './demo/HeroSaleScene';
-import { useTranslation } from 'react-i18next';
+import { MarketBike } from './demo/MarketBike';
+
+const benefits = [
+  { id: 'labels', icon: Printer, color: 'bg-primary/10 text-primary' },
+  { id: 'scan', icon: ScanLine, color: 'bg-tag-soft text-tag-soft-foreground' },
+  {
+    id: 'payout',
+    icon: Calculator,
+    color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+] as const;
 
 export function LandingHero() {
   const { t } = useTranslation('landing');
   const { isAuthenticated, isDemoMode, app } = useMarketing();
+  const demo = (
+    <>
+      <CirclePlay className="size-5" />
+      {t('intent.try')}
+    </>
+  );
+  const SecondaryIcon = isAuthenticated ? Tag : MapPin;
   return (
-    <section className="relative isolate flex items-center overflow-hidden lg:min-h-[min(calc(100svh-4rem),44rem)]">
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-      </div>
-
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-12 lg:py-16">
-        <div className="mx-auto min-w-0 max-w-2xl space-y-6 text-center lg:mx-0 lg:text-left">
-          {/* On phones the size follows the width, so "Second-Hand-Basare" fits on one line;
-              only with large text it breaks at a hyphen instead of being cut off */}
-          <h1 className="text-[clamp(1.75rem,8vw,2.25rem)] font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
-            <span className="[overflow-wrap:normal]">{t('hero.titleStart')}</span>
-            <br />
-            {/* A tag-yellow stroke under the highlighted words: below the letters, so they stay
-                readable on the light and the dark ground */}
-            <span className="relative isolate inline-block">
+    <section className="landing-intro">
+      <div className="mx-auto grid max-w-6xl items-center gap-4 px-5 pt-9 pb-9 sm:px-8 sm:pt-16 lg:grid-cols-[1fr_1.04fr] lg:gap-2 lg:py-18 xl:px-4">
+        <div className="min-w-0 text-center lg:text-left">
+          <p className="landing-enter inline-flex items-center gap-2 text-sm font-bold tracking-widest text-primary uppercase">
+            <Tag className="size-4 -rotate-12" />
+            {t('hero.eyebrow')}
+          </p>
+          <h1 className="landing-enter mt-4 font-extrabold text-[clamp(2.4rem,10.6vw,4.75rem)] leading-[1.04] tracking-[-0.055em] lg:text-[clamp(3.5rem,5.55vw,4.75rem)]">
+            {t('hero.titleStart')} <br />
+            <span className="relative inline-block text-primary">
               {t('hero.titleHighlight')}
-              <span
+              <svg
                 aria-hidden="true"
-                className="absolute -inset-x-1 -bottom-[0.06em] -z-10 h-[0.2em] -rotate-1 rounded-full bg-tag"
-              />
-            </span>{' '}
-            {t('hero.titleEnd')}
+                viewBox="0 0 310 16"
+                preserveAspectRatio="none"
+                className="absolute -bottom-[0.17em] left-0 h-[0.21em] w-full fill-tag"
+              >
+                <path
+                  className="landing-stroke"
+                  d="M2 12Q112 -6 261 4Q305 7 308 11Q308 14 295 13Q154 5 7 16Q-2 16 2 12"
+                />
+              </svg>
+            </span>
           </h1>
-
-          <p className="mx-auto max-w-xl text-balance text-lg text-muted-foreground sm:text-xl lg:mx-0 lg:leading-relaxed">
+          <p className="landing-enter mx-auto mt-7 max-w-[29rem] text-balance text-base sm:text-lg lg:text-pretty leading-relaxed text-muted-foreground lg:mx-0">
             {t('hero.text')}
           </p>
-
-          {/* One way in per intention, so nobody has to guess which button is theirs */}
-          <div
-            role="group"
-            aria-labelledby="landing-intent"
-            className="mx-auto max-w-xl space-y-2.5 text-left lg:mx-0"
-          >
-            <p
-              id="landing-intent"
-              className="text-center font-display text-sm font-semibold text-muted-foreground lg:text-left"
-            >
-              {t('intent.ask')}
-            </p>
-            <IntentCard
-              icon={Calendar}
-              title={isAuthenticated ? t('actions.myEvents') : t('intent.organize')}
-              text={isAuthenticated ? t('intent.organizeSignedIn') : t('intent.organizeText')}
+          <div className="landing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
+            <MarketingLink
               to={app(START_PATHS.organizer)}
-              primary
-            />
+              className="landing-action group bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
+            >
+              {isAuthenticated ? t('actions.myEvents') : t('actions.organize')}
+              <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+            </MarketingLink>
+            <MarketingLink
+              to={app(isAuthenticated ? START_PATHS.seller : '/bazaars')}
+              className="landing-action border border-border bg-card shadow-sm hover:border-primary/50"
+            >
+              <SecondaryIcon className="size-5 text-primary" />
+              {isAuthenticated ? t('actions.myProducts') : t('intent.find')}
+            </MarketingLink>
+          </div>
+          <div className="landing-enter mt-2">
             {isAuthenticated ? (
-              <>
-                <IntentCard
-                  icon={Tag}
-                  title={t('actions.myProducts')}
-                  text={t('intent.sellSignedIn')}
-                  to={app(START_PATHS.seller)}
-                />
-                <IntentCard
-                  icon={Search}
-                  title={t('intent.find')}
-                  text={t('intent.findText')}
-                  to={app('/browse-events')}
-                />
-              </>
+              <MarketingLink className="landing-more" to={app('/browse-events')}>
+                <MapPin className="size-5" />
+                {t('intent.find')}
+              </MarketingLink>
+            ) : isDemoMode ? (
+              <MarketingLink className="landing-more" to={app('/login')}>
+                {demo}
+              </MarketingLink>
             ) : (
-              <>
-                <IntentCard
-                  icon={MapPin}
-                  title={t('intent.nearby')}
-                  text={t('intent.nearbyText')}
-                  to={app('/bazaars')}
-                />
-                {/* The demo is its own instance; on it, its accounts wait at the login */}
-                <IntentCard
-                  icon={PlayCircle}
-                  title={t('intent.try')}
-                  text={t('intent.tryText')}
-                  to={isDemoMode ? app('/login') : undefined}
-                  href={isDemoMode ? undefined : DEMO_URL}
-                />
-              </>
+              <a className="landing-more" href={DEMO_URL} target="_blank" rel="noopener">
+                {demo}
+              </a>
             )}
           </div>
         </div>
-
-        <HeroSaleScene />
+        <MarketBike />
+      </div>
+      <div className="border-y bg-card/80">
+        <ul className="mx-auto grid max-w-6xl gap-5 px-6 py-7 md:grid-cols-3 md:gap-0 md:divide-x md:px-4 md:py-9">
+          {benefits.map(({ id, icon: Icon, color }) => (
+            <li key={id} className="flex items-center gap-4 md:px-5 lg:px-8">
+              <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${color}`}>
+                <Icon className="size-6" />
+              </span>
+              <div>
+                <h2 className="text-lg font-bold">{t(`hero.${id}.title`)}</h2>
+                <p className="text-sm text-muted-foreground">{t(`hero.${id}.text`)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
-  );
-}
-
-/** A way in: what the visitor wants to do, in their words, with one line on what follows. */
-function IntentCard({
-  icon: Icon,
-  title,
-  text,
-  to,
-  href,
-  primary = false,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-  /** A page of BazarPro */
-  to?: string;
-  /** Another site, opened in a new tab */
-  href?: string;
-  primary?: boolean;
-}) {
-  const className = cn(
-    'group flex w-full items-center gap-4 rounded-2xl border p-3 pr-4 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    primary
-      ? // Dark theme: a petrol tint, a full light block would glare
-        'border-primary bg-primary text-primary-foreground shadow-[0_3px_0_var(--primary-shade)] hover:bg-primary/90 dark:shadow-none'
-      : 'bg-card hover:bg-accent'
-  );
-  const content = (
-    <>
-      <span
-        className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-xl',
-          primary ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary'
-        )}
-      >
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold sm:text-[1.0625rem]">{title}</span>
-        <span
-          className={cn(
-            'block text-sm',
-            primary ? 'text-primary-foreground/85' : 'text-muted-foreground'
-          )}
-        >
-          {text}
-        </span>
-      </span>
-      <span
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5',
-          primary ? 'bg-tag text-tag-foreground' : 'bg-muted'
-        )}
-      >
-        {href ? <ArrowUpRight className="size-4" /> : <ArrowRight className="size-4" />}
-      </span>
-    </>
-  );
-  return href ? (
-    <a href={href} target="_blank" rel="noopener" className={className}>
-      {content}
-    </a>
-  ) : (
-    <MarketingLink to={to ?? '/'} className={className}>
-      {content}
-    </MarketingLink>
   );
 }

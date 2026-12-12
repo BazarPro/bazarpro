@@ -42,7 +42,7 @@ export function LandingEventsSection({
   const [place, setPlace] = useState('');
 
   return (
-    <section className="py-20 bg-muted/30 border-y">
+    <section className="py-14 sm:py-20">
       <div className="container mx-auto px-4">
         <div className="max-w-3xl mx-auto text-center mb-12 space-y-4">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">

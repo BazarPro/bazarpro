@@ -196,10 +196,22 @@
     "login": "Anmelden"
   },
   "hero": {
-    "titleStart": "Second-Hand-Basare",
-    "titleHighlight": "ohne",
-    "titleEnd": "Zettelwirtschaft",
-    "text": "Artikel zu Hause erfassen und Etikett drucken. Am Basartag wird nur noch gescannt."
+    "eyebrow": "Second-Hand-Basare",
+    "titleStart": "Dein Basar.",
+    "titleHighlight": "Einfach digital.",
+    "text": "Organisiere deinen Basar kostenlos mit BazarPro. Verkäufer melden Artikel online an, dein Team scannt sie an der Kasse.",
+    "labels": {
+      "title": "Etiketten drucken",
+      "text": "Ein QR-Code für jeden Artikel"
+    },
+    "scan": {
+      "title": "Per Handy kassieren",
+      "text": "Auch ohne WLAN in der Halle"
+    },
+    "payout": {
+      "title": "Automatisch abrechnen",
+      "text": "Auszahlung pro Verkäufer im Blick"
+    }
   },
   "cta": {
     "title": "Bereit für deinen nächsten Basar?",
@@ -233,7 +245,7 @@
   "process": {
     "eyebrow": "So funktioniert der Verkauf",
     "title": "Vom Keller bis zur Auszahlung",
-    "text": "Am Beispiel eines alten Fahrrads: Ein QR-Code begleitet den Artikel vom Inserat bis zur Abrechnung.",
+    "text": "So begleitet ein QR-Code das Fahrrad vom ersten Foto bis zur Abrechnung.",
     "previous": "Vorheriger Schritt",
     "next": "Nächster Schritt",
     "stepLabel": "Schritt {{number}}: {{title}}",
@@ -331,16 +343,7 @@
     }
   },
   "intent": {
-    "ask": "Was hast du vor?",
-    "organize": "Ich organisiere einen Basar",
-    "organizeText": "Kostenlos, schnell startklar",
-    "organizeSignedIn": "Deine Basare verwalten",
-    "nearby": "Basar in der Nähe finden",
-    "nearbyText": "Zum Verkaufen oder Stöbern, Suche nach PLZ",
-    "sellSignedIn": "Artikel und Etiketten",
     "find": "Basar finden",
-    "findText": "In deiner Nähe, nach PLZ",
-    "try": "Erst mal ausprobieren",
-    "tryText": "Demo mit Beispielbasaren, ohne Anmeldung"
+    "try": "Demo ausprobieren"
   }
 }
