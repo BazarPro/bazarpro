@@ -10,6 +10,10 @@ vi.mock('../../lib/api/react', async () => {
   return {
     useQuery: (fn: unknown, args: unknown) =>
       args === 'skip' ? undefined : answers.current[getFunctionName(fn)],
+    useQueryResult: (fn: unknown) => ({
+      value: answers.current[getFunctionName(fn)],
+      loading: false,
+    }),
     useMutation: () => vi.fn(),
   };
 });

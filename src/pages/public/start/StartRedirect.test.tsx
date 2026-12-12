@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppMarketingProvider } from '../../../components/marketing/AppMarketingProvider';
 import { START_PATHS } from '../../../lib/startTargets';
 import { StartRedirect } from './StartRedirect';
 
@@ -26,11 +27,13 @@ function Target() {
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path={START_PATHS.organizer} element={<StartRedirect role="organizer" />} />
-        <Route path={START_PATHS.seller} element={<StartRedirect role="seller" />} />
-        <Route path="*" element={<Target />} />
-      </Routes>
+      <AppMarketingProvider>
+        <Routes>
+          <Route path={START_PATHS.organizer} element={<StartRedirect role="organizer" />} />
+          <Route path={START_PATHS.seller} element={<StartRedirect role="seller" />} />
+          <Route path="*" element={<Target />} />
+        </Routes>
+      </AppMarketingProvider>
     </MemoryRouter>
   );
 }

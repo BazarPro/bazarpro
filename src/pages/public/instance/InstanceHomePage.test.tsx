@@ -6,7 +6,11 @@ import { type FunctionReference } from '../../../lib/api/types';
 import { getFunctionName } from '../../../lib/api/functions';
 import { CurrentBazaarRedirect, InstanceHomePage } from './InstanceHomePage';
 
-vi.mock('../../../lib/api/react', () => ({ useQuery: vi.fn(), useAuthState: () => ({}) }));
+vi.mock('../../../lib/api/react', () => ({
+  useQuery: vi.fn(),
+  useQueryResult: () => ({ value: {}, loading: false }),
+  useAuthState: () => ({}),
+}));
 vi.mock('../../../hooks/usePublicQuery', () => ({ usePublicQuery: () => [] }));
 vi.mock('../../../hooks/useInstanceConfig', () => ({
   useInstanceConfig: () => ({ name: 'Kinderbasar Ulm', logoUrl: null }),

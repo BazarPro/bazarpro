@@ -8,6 +8,7 @@ import { WalkInProductDialog } from './WalkInProductDialog';
 
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useQueryResult: () => ({ value: {}, loading: false }),
   useMutation: vi.fn(),
   useApiClient: () => ({}),
 }));

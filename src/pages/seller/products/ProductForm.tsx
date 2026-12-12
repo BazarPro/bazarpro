@@ -442,7 +442,7 @@ export function ProductForm() {
       existingImageIds={existingImageIds}
       eventsRequiringPhoto={eventsRequiringPhoto.map((event) => event.title)}
       bazaars={chosenEvents}
-      fixed={!!fixedData?.fixed}
+      fixed={isEditing && (fixedData?.fixed ?? true)}
       hint={!isEditing && existingImageIds.length === 0}
     />
   );

@@ -1,8 +1,9 @@
-import { useQuery } from '../lib/api/react';
+import { useQueryResult } from '../lib/api/react';
 import { api } from '../lib/api/functions';
 
 export function useFeatureFlags() {
-  const flags = useQuery(api.featureFlags.get, {});
+  // A failed request uses the defaults too, but must not keep auth pages waiting.
+  const { value: flags, loading } = useQueryResult(api.featureFlags.get, {});
 
   return {
     isDemoMode: flags?.['is_demo_mode'] ?? false,
@@ -11,7 +12,7 @@ export function useFeatureFlags() {
     isEventCreationEnabled: flags?.['is_event_creation_enabled'] ?? true,
     isUndoInventoryActionsEnabled: flags?.['allow_undo_inventory_actions'] ?? false,
     isPhotoSuggestionsEnabled: flags?.['is_photo_suggestions_enabled'] ?? true,
-    isLoading: flags === undefined,
+    isLoading: loading,
   };
 }
 

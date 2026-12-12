@@ -117,6 +117,12 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
     expect(html).toContain(locale === 'de' ? '4,00' : '4.00');
   });
 
+  it('lets the app check whether registration is open from the header', () => {
+    const { hrefs } = render(<SiteHeader locale={locale} versions={versions} wide />);
+    expect(hrefs).toContain(`${APP_URL}/start/seller`);
+    expect(hrefs).not.toContain(`${APP_URL}/register`);
+  });
+
   it('leads the start buttons, sign-in and legal texts into the app', () => {
     const { hrefs } = render(
       <>

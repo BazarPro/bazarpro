@@ -7,6 +7,10 @@ import { EditEventForm } from './EditEventForm';
 
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useQueryResult: (ref: Parameters<typeof useQuery>[0]) => ({
+    value: useQuery(ref, {}),
+    loading: false,
+  }),
   useMutation: vi.fn(),
   useApiClient: () => ({}),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
