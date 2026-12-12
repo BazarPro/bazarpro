@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { FormProvider, useForm, type UseFormReturn } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getFunctionName } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
 import { recognize } from '../../../../lib/photoSuggestions/recognize';
 import { VOCABULARY } from '../../../../lib/photoSuggestions/vocabulary';
@@ -11,7 +10,10 @@ import { MyProductPhotoSuggestions } from './MyProductPhotoSuggestions';
 vi.hoisted(() => {
   globalThis.createImageBitmap = (() => Promise.reject(new Error('unused'))) as never;
 });
-vi.mock('../../../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../../../lib/api/react', () => ({
+  useQuery: vi.fn(),
+  useQueryResult: () => ({ value: flags, loading: false }),
+}));
 vi.mock('../../../../lib/photoSuggestions/recognize', () => ({ recognize: vi.fn() }));
 
 const CATEGORIES = [
@@ -27,11 +29,18 @@ function probs(likely: Record<string, number>) {
 type Values = { title: string; categoryId: string; imageFiles: File[] };
 let form: UseFormReturn<Values>;
 
-function Form({ title = '' }: { title?: string }) {
+function Form({
+  title = '',
+  ...props
+}: {
+  title?: string;
+  fixed?: boolean;
+  bazaars?: { categories: string[] }[];
+}) {
   form = useForm<Values>({ defaultValues: { title, categoryId: '', imageFiles: [] } });
   return (
     <FormProvider {...form}>
-      <MyProductPhotoSuggestions />
+      <MyProductPhotoSuggestions {...props} />
     </FormProvider>
   );
 }
@@ -45,8 +54,7 @@ describe('suggestions from the photo', () => {
   beforeEach(() => {
     localStorage.clear();
     flags = {};
-    vi.mocked(useQuery).mockImplementation(((fn: unknown) =>
-      getFunctionName(fn) === 'featureFlags.get' ? flags : CATEGORIES) as typeof useQuery);
+    vi.mocked(useQuery).mockReturnValue(CATEGORIES);
     vi.mocked(recognize)
       .mockReset()
       .mockResolvedValue(probs({ Kuscheltier: 0.8, Puppe: 0.1 }));
@@ -82,6 +90,26 @@ describe('suggestions from the photo', () => {
     addPhoto();
     expect(screen.queryByRole('button')).toBeNull();
     expect(recognize).not.toHaveBeenCalled();
+  });
+
+  it('skips automatic recognition when the title and category are fixed', async () => {
+    localStorage.setItem('bazarpro.photoSuggestions.used', '1');
+    render(<Form fixed />);
+    addPhoto();
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(recognize).not.toHaveBeenCalled();
+  });
+
+  it('updates allowed categories without recognizing the same photo again', async () => {
+    localStorage.setItem('bazarpro.photoSuggestions.used', '1');
+    const { rerender } = render(<Form />);
+    addPhoto();
+    await screen.findByRole('button', { name: 'Kuscheltier (Puppen & Plüsch)' });
+    rerender(<Form bazaars={[{ categories: ['toys'] }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Kuscheltier (Spielzeug)' }));
+    expect(form.getValues('categoryId')).toBe('toys');
+    expect(recognize).toHaveBeenCalledTimes(1);
   });
 
   it('asks first, then fills in name and category with one tap', async () => {

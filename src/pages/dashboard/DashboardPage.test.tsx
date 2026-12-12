@@ -12,6 +12,10 @@ import { resetSelectedEvent, selectEvent } from '../../lib/selectedEvent';
 const markSeen = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useQueryResult: (ref: Parameters<typeof useQuery>[0]) => ({
+    value: useQuery(ref, {}),
+    loading: false,
+  }),
   useAuthState: vi.fn(),
   useMutation: () => markSeen,
 }));

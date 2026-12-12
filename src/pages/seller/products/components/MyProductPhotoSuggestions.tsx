@@ -34,7 +34,7 @@ const supported = typeof WebAssembly === 'object' && typeof createImageBitmap ==
 type State =
   | { status: 'idle' }
   | { status: 'working' }
-  | { status: 'done'; suggestions: Suggestion[] }
+  | { status: 'done'; probabilities: number[] }
   | { status: 'failed' };
 
 /**
@@ -69,7 +69,8 @@ export function MyProductPhotoSuggestions({
   const suggestedTitles = useRef(new Set<string>());
   const analysed = useRef<File | null>(null);
 
-  const photo = files?.at(-1);
+  const enabled = supported && !fixed && isPhotoSuggestionsEnabled;
+  const photo = enabled ? files?.at(-1) : undefined;
 
   const analyse = async (file: File) => {
     analysed.current = file;
@@ -80,13 +81,7 @@ export function MyProductPhotoSuggestions({
       if (analysed.current !== file) return;
       rememberUsed();
       setAuto(true);
-      const restricting = bazaars.filter((event) => (event.categories?.length ?? 0) > 0);
-      const isAllowed = (id: string) =>
-        restricting.every((event) => isCategoryAllowed(id, event.categories, categoryList));
-      setState({
-        status: 'done',
-        suggestions: suggestionsFrom(probs, VOCABULARY, categoryList ?? [], isAllowed),
-      });
+      setState({ status: 'done', probabilities: probs });
     } catch (error) {
       console.error('Photo suggestions failed:', error);
       if (analysed.current === file) setState({ status: 'failed' });
@@ -101,13 +96,11 @@ export function MyProductPhotoSuggestions({
       return;
     }
     if (photo === analysed.current) return;
-    if (auto && categoryList && isPhotoSuggestionsEnabled) void analyse(photo);
+    if (auto && categoryList) void analyse(photo);
     else setState({ status: 'idle' });
-    // analyse only reads the latest props
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, auto, categoryList, isPhotoSuggestionsEnabled]);
+  }, [photo, auto, categoryList]);
 
-  if (!supported || fixed || !isPhotoSuggestionsEnabled) return null;
+  if (!enabled) return null;
   if (!photo) {
     return hint ? (
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -117,6 +110,13 @@ export function MyProductPhotoSuggestions({
     ) : null;
   }
 
+  // The chosen bazaars can change during or after recognition. Reuse the scores.
+  const suggestions =
+    state.status === 'done'
+      ? suggestionsFrom(state.probabilities, VOCABULARY, categoryList ?? [], (id) =>
+          bazaars.every((event) => isCategoryAllowed(id, event.categories, categoryList))
+        )
+      : [];
   const english = i18n.resolvedLanguage === 'en';
   const apply = (suggestion: Suggestion) => {
     const title = english ? suggestion.en : suggestion.title;
@@ -152,17 +152,17 @@ export function MyProductPhotoSuggestions({
       {state.status === 'failed' && (
         <p className="text-muted-foreground">{t('form.photoSuggestFailed')}</p>
       )}
-      {state.status === 'done' && state.suggestions.length === 0 && (
+      {state.status === 'done' && suggestions.length === 0 && (
         <p className="text-muted-foreground">{t('form.photoSuggestNone')}</p>
       )}
-      {state.status === 'done' && state.suggestions.length > 0 && (
+      {state.status === 'done' && suggestions.length > 0 && (
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
             {t('form.photoSuggestions')}
           </p>
           <div className="flex flex-wrap gap-2">
-            {state.suggestions.map((suggestion) => {
+            {suggestions.map((suggestion) => {
               const category = categoryList?.find((c) => c._id === suggestion.categoryId);
               const name = english ? suggestion.en : suggestion.title;
               return (

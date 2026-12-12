@@ -10,9 +10,9 @@ const flags = vi.hoisted(() => ({ current: {} as Record<string, boolean> }));
 vi.mock('../../../lib/api/react', () => ({
   useAuthState: () => ({ isLoading: false, isAuthenticated: false }),
   useAuthActions: () => ({ signIn }),
+  useQueryResult: () => ({ value: flags.current, loading: flags.current === undefined }),
   useQuery: (ref: FunctionReference<'query'>) =>
     ({
-      'featureFlags.get': flags.current,
       'authProviders.configured': { google: true, github: true },
     })[getFunctionName(ref)],
 }));

@@ -18,8 +18,9 @@ const { signIn, state } = vi.hoisted(() => ({
 vi.mock('../../../lib/api/react', () => ({
   useAuthState: () => ({ isLoading: false, isAuthenticated: false }),
   useAuthActions: () => ({ signIn }),
+  useQueryResult: () => ({ value: state.flags, loading: state.flags === undefined }),
   useQuery: (ref: FunctionReference<'query'>) =>
-    ({ 'featureFlags.get': state.flags, 'authProviders.configured': {} })[getFunctionName(ref)],
+    ({ 'authProviders.configured': {} })[getFunctionName(ref)],
 }));
 vi.mock('../../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock('../../../hooks/useRedirectAfterLogin', () => ({

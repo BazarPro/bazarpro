@@ -4,6 +4,7 @@ import { BrandMark } from '@app/components/layout/BrandMark';
 import { MarketingLink } from '@app/components/marketing/MarketingLink';
 import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { Button } from '@app/components/ui/button';
+import { START_PATHS } from '@app/lib/startTargets';
 import { LOCALE_NAMES, type Locale } from '@app/shared/constants';
 import { SiteRoot } from './SiteRoot';
 
@@ -50,7 +51,7 @@ function HeaderBar({ versions, wide }: SiteHeaderProps) {
             <MarketingLink to={app('/login')}>{t('header.login')}</MarketingLink>
           </Button>
           <Button asChild variant="ghost" className="hidden md:inline-flex">
-            <MarketingLink to={app('/register')}>{t('header.register')}</MarketingLink>
+            <MarketingLink to={app(START_PATHS.seller)}>{t('header.register')}</MarketingLink>
           </Button>
           {versions.map((version) => (
             <a
