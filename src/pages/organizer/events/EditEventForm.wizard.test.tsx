@@ -403,7 +403,7 @@ describe('event creation wizard', () => {
 
     // The template's picture is preselected and uploaded with the new bazaar
     expect(await screen.findByText('So sieht dein Basar aus')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Vorlage „Holzeisenbahn“ wählen' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Vorlage „Teddybär“ wählen' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
@@ -420,6 +420,7 @@ describe('event creation wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Basar anlegen' }));
     await waitFor(() => expect(createEvent).toHaveBeenCalledTimes(1));
     expect(fetch).toHaveBeenCalledWith('/images/covers/kids.webp');
+    expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('cardPayments');
     expect(createEvent.mock.calls[0][0]).toMatchObject({
       coverImage: 'file1',
       startDate: new Date('2099-04-18T09:00').getTime(),

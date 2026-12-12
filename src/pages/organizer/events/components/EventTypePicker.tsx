@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ItemPhoto } from '../../../../components/illustrations/ItemIllustrations';
+import { MarketPoster } from '../../../../components/illustrations/MarketScene';
 import { EVENT_TYPES, type EventTypeId } from '../../../../lib/eventTypes';
 import { cn } from '../../../../lib/utils';
 import {
@@ -44,15 +44,12 @@ export function EventTypePicker({
               aria-pressed={active}
               className={cn(
                 'group flex h-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-all',
-                'hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'motion-safe:hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active && 'border-primary ring-2 ring-primary/30'
               )}
             >
               <div className="relative">
-                <ItemPhoto
-                  kind={type.item}
-                  className="aspect-[5/2] transition-transform duration-300 group-hover:scale-[1.03]"
-                />
+                <MarketPoster kind={type.item} className="aspect-[5/2]" />
                 {active && (
                   <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
                     <Check className="h-4 w-4" />

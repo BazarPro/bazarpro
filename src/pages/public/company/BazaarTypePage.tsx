@@ -3,7 +3,7 @@ import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
+import { MarketPoster } from '../../../components/illustrations/MarketScene';
 import { Button } from '../../../components/ui/button';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
@@ -88,7 +88,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
         </MarketingHero>
 
         <div className="container mx-auto max-w-4xl px-4 pb-14 sm:pb-20">
-          <ItemPhoto
+          <MarketPoster
             kind={kind.item}
             className="aspect-[16/9] overflow-hidden rounded-[2rem] border shadow-sm sm:aspect-[16/7]"
           />
@@ -156,7 +156,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
                       to={page(BAZAAR_TYPE_PAGES[other.id])}
                       className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
                     >
-                      <ItemPhoto kind={other.item} className="aspect-[16/9]" />
+                      <MarketPoster kind={other.item} className="aspect-[16/9]" />
                       <span className="flex flex-1 flex-col gap-1 p-4">
                         <span className="flex items-center justify-between gap-2 font-semibold">
                           {t(`organizer:eventTypes.${other.id}.title` as never)}

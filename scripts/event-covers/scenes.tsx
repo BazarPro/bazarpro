@@ -1,156 +1,111 @@
-/* eslint-disable react-refresh/only-export-components -- a page of its own, not hot-reloaded */
-import type { CSSProperties, ReactNode } from 'react';
+/* eslint-disable react-refresh/only-export-components -- standalone export page */
 import { createRoot } from 'react-dom/client';
-import {
-  ItemDrawing,
-  type ItemDrawingId,
-} from '../../src/components/illustrations/ItemIllustrations';
+import '../../src/styles/index.css';
+import { MarketItem, MarketScene } from '../../src/components/illustrations/MarketScene';
+import { MarketFlags } from '../../src/components/marketing/MarketFlags';
+import { EVENT_COVERS, type EventCoverId } from '../../src/lib/eventCovers';
 
-/*
- * Source of the drawn cover templates in public/images/covers (see render.mjs; the others are
- * photos, see src/lib/eventCovers.ts): scenes of 1600x900
- * made of the wizard's item drawings. The hero crops them to 21:9 and puts the title over
- * the lower edge, so what matters stays between y 110 and 620 and x 80 and 1520.
- */
+// The title overlays the bottom of the 21:9 banner. Keep the subject in the
+// middle so the same file also works in the wizard's narrower 4:3 crop.
+const colors = {
+  kids: '#fff1d7',
+  clothing: '#ffe7e8',
+  ski: '#dcf1ff',
+  bike: '#e5efff',
+  market: '#def4ea',
+};
 
-function Item({
-  id,
-  x,
-  y,
-  w,
-  rotate = 0,
-  filter,
-}: {
-  id: ItemDrawingId;
-  x: number;
-  y: number;
-  w: number;
-  rotate?: number;
-  filter?: string;
-}) {
-  const style: CSSProperties = {
-    position: 'absolute',
-    left: x,
-    top: y,
-    width: w,
-    height: w * 0.75,
-    transform: rotate ? `rotate(${rotate}deg)` : undefined,
-    filter,
-  };
+function MarketStall() {
   return (
-    <div style={style}>
-      <ItemDrawing id={id} />
-    </div>
-  );
-}
-
-function Backdrop({ children }: { children: ReactNode }) {
-  return (
-    <svg viewBox="0 0 1600 900" style={{ position: 'absolute', inset: 0 }} aria-hidden>
-      {children}
+    <svg viewBox="0 0 560 460" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="442" cy="106" r="66" fill="#ffce68" />
+      <MarketFlags />
+      <path d="M75 405H496M111 404V155H449V404" stroke="#975431" strokeWidth="14" />
+      <rect x="118" y="144" width="324" height="211" fill="#fff5df" />
+      <path d="M112 92H448L490 174H70Z" fill="#ffefd7" />
+      {Array.from({ length: 7 }, (_, i) => {
+        const x = 70 + i * 60;
+        const top = 112 + i * 48;
+        const color = i % 2 ? '#fff5df' : '#ee7454';
+        return (
+          <g key={i}>
+            <path d={`M${top} 92h48L${x + 60} 174h-60Z`} fill={color} />
+            <path d={`M${x} 174h60v6a30 30 0 0 1-60 0Z`} fill={i % 2 ? '#ffdeae' : '#cc5142'} />
+          </g>
+        );
+      })}
+      <svg x="125" y="211" width="119" height="114">
+        <MarketItem item="kids" />
+      </svg>
+      <svg x="248" y="225" width="108" height="99">
+        <MarketItem item="bag" />
+      </svg>
+      <path
+        d="M383 295Q336 290 342 239Q387 249 383 295M382 292Q379 228 422 225Q428 267 382 292"
+        fill="#18806f"
+      />
+      <path d="M353 279H413L404 325H362Z" fill="#f3a043" />
+      <rect x="90" y="322" width="380" height="83" rx="8" fill="#14877b" />
+      <path d="M85 324H475" stroke="#b2723f" strokeWidth="16" />
+      <path d="M100 388H460" stroke="#51ba9d" strokeWidth="7" />
     </svg>
   );
 }
 
-function SkiSlope() {
-  const fir = (x: number, y: number, scale: number) => (
-    <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${scale})`}>
-      <rect x="-9" y="0" width="18" height="34" fill="#78350f" />
-      <path d="M0 -150 L52 -60 H26 L66 0 H-66 L-26 -60 H-52 Z" fill="#15803d" />
-      <path d="M0 -150 L22 -112 Q0 -98 -22 -112 Z" fill="#fff" />
-    </g>
-  );
-  return (
-    <>
-      <Backdrop>
-        <defs>
-          <linearGradient id="SkiSlope" x2="0" y2="1">
-            <stop stopColor="#38bdf8" />
-            <stop offset="1" stopColor="#e0f2fe" />
-          </linearGradient>
-        </defs>
-        <rect width="1600" height="900" fill="url(#SkiSlope)" />
-        <circle cx="1310" cy="140" r="70" fill="#fde68a" />
-        <path
-          d="M0 520 L260 220 L440 400 L660 130 L900 420 L1120 200 L1360 430 L1600 280 V900 H0 Z"
-          fill="#94a3b8"
-        />
-        <path
-          d="M260 220 L330 300 L280 285 L235 320 L195 295 Z M660 130 L745 232 L690 210 L640 250 L585 220 Z M1120 200 L1195 285 L1140 268 L1095 300 L1050 275 Z"
-          fill="#fff"
-        />
-        <path d="M0 560 Q400 440 800 540 T1600 500 V900 H0 Z" fill="#f1f5f9" />
-        {fir(120, 540, 1.1)}
-        {fir(230, 530, 0.8)}
-        {fir(1480, 520, 1.15)}
-        {fir(1370, 525, 0.75)}
-        <path d="M0 640 Q500 570 900 640 T1600 610 V900 H0 Z" fill="#fff" />
-      </Backdrop>
-      <Item id="skiHelmet" x={150} y={340} w={340} />
-      <Item id="skis" x={450} y={110} w={700} />
-      <Item id="skiBoots" x={1090} y={330} w={370} />
-    </>
-  );
-}
-
 function Pattern() {
-  const ids: ItemDrawingId[] = [
-    'jacket',
-    'toyBricks',
-    'skiHelmet',
-    'handbag',
-    'kidsClothes',
-    'bikeLock',
-    'ankleBoots',
-    'skiBoots',
-    'rainBoots',
-    'kidsBike',
-    'cityBike',
-    'skis',
-  ];
-  const tiles = ['#fef3c7', '#dbeafe', '#fce7f3', '#dcfce7'];
+  const motifs = ['kids', 'clothing', 'bike', 'ski'] as const;
   return (
-    <>
-      {Array.from({ length: 24 }, (_, i) => {
-        const col = i % 6;
-        const row = Math.floor(i / 6);
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(5,1fr)',
+        gridTemplateRows: 'repeat(3, 300px)',
+        height: '100%',
+      }}
+    >
+      {Array.from({ length: 15 }, (_, i) => {
+        const kind = motifs[(i + Math.floor(i / 5)) % 4];
         return (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: col * 267,
-              top: row * 225,
-              width: 267,
-              height: 225,
-              background: tiles[(col + row * 3) % 4],
-            }}
-          >
-            <div style={{ position: 'absolute', inset: 26 }}>
-              <ItemDrawing id={ids[i % ids.length]} />
-            </div>
+          <div key={i} style={{ background: colors[kind], padding: 36 }}>
+            <MarketItem item={kind} />
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
 
-const SCENES: Record<string, () => ReactNode> = {
-  ski: SkiSlope,
-  pattern: Pattern,
-};
-
-function Scenes() {
+function Cover({ id }: { id: EventCoverId }) {
+  if (id === 'pattern') return <Pattern />;
   return (
-    <>
-      {Object.entries(SCENES).map(([id, Scene]) => (
-        <div key={id} className="cover" data-cover={id}>
-          <Scene />
-        </div>
-      ))}
-    </>
+    <div style={{ background: colors[id], height: '100%' }}>
+      <svg viewBox="0 0 1600 900" fill="none" style={{ position: 'absolute', inset: 0 }}>
+        <path d="M0 558Q262 398 679 599T1600 504V900H0Z" fill="white" opacity=".62" />
+        <path d="M0 654Q328 776 847 581T1600 669V900H0Z" fill="#264668" opacity=".07" />
+        {[125, 1373].map((x, i) => (
+          <g key={x} transform={`translate(${x} ${i ? 240 : 347})`}>
+            <path
+              d="M-70 0a42 42 0 0 1 43-34a68 68 0 0 1 130 10a35 35 0 0 1 40 24Z"
+              fill="white"
+              opacity=".87"
+            />
+            <path d="M75 88q5 38 38 43q-33 5 -38 43q-5 -38 -38 -43q33 -5 38 -43" fill="#f5b039" />
+          </g>
+        ))}
+      </svg>
+      <div style={{ position: 'absolute', inset: '92px 270px 118px' }}>
+        {id === 'market' ? <MarketStall /> : <MarketScene kind={id} />}
+      </div>
+    </div>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Scenes />);
+createRoot(document.getElementById('root')!).render(
+  <>
+    {EVENT_COVERS.map((id) => (
+      <div key={id} className="cover" data-cover={id}>
+        <Cover id={id} />
+      </div>
+    ))}
+  </>
+);

@@ -64,7 +64,7 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
 }
 
 const ISLANDS: Partial<Record<MarketingPage, string[]>> = {
-  '/': ['process', 'events', 'features'],
+  '/': ['process', 'features', 'events'],
   '/contact': ['contact'],
   '/features': ['features'],
   '/labels': ['game'],

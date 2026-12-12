@@ -5,7 +5,8 @@ import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { DEMO_URL } from '../../../../lib/links';
 import { START_PATHS } from '../../../../lib/startTargets';
-import { MarketBike } from './demo/MarketBike';
+import type { ReactNode } from 'react';
+import { MarketDemo } from './MarketDemo';
 
 const benefits = [
   { id: 'labels', icon: Printer, color: 'bg-primary/10 text-primary' },
@@ -17,7 +18,7 @@ const benefits = [
   },
 ] as const;
 
-export function LandingHero() {
+export function LandingHero({ demoScene = <MarketDemo /> }: { demoScene?: ReactNode }) {
   const { t } = useTranslation('landing');
   const { isAuthenticated, isDemoMode, app } = useMarketing();
   const demo = (
@@ -29,7 +30,7 @@ export function LandingHero() {
   const SecondaryIcon = isAuthenticated ? Tag : MapPin;
   return (
     <section className="marketing-intro">
-      <div className="mx-auto grid max-w-6xl items-center gap-4 px-5 pt-9 pb-9 sm:px-8 sm:pt-16 lg:grid-cols-[1fr_1.04fr] lg:gap-2 lg:py-18 xl:px-4">
+      <div className="mx-auto grid max-w-6xl items-center gap-6 px-5 pt-9 pb-5 sm:px-8 sm:pt-12 lg:grid-cols-[1fr_1.04fr] lg:gap-8 lg:pt-10 lg:pb-6 xl:px-4">
         <div className="min-w-0 text-center lg:text-left">
           <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold tracking-widest text-primary uppercase">
             <Tag className="size-4 -rotate-12" />
@@ -87,7 +88,7 @@ export function LandingHero() {
             )}
           </div>
         </div>
-        <MarketBike />
+        {demoScene}
       </div>
       <div className="border-y bg-card/80">
         <ul className="mx-auto grid max-w-6xl gap-5 px-6 py-7 md:grid-cols-3 md:gap-0 md:divide-x md:px-4 md:py-9">

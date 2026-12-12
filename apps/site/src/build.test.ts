@@ -18,7 +18,7 @@ const enabled = process.env.SITE_BUILD_CHECK === '1';
 const fileOf = (path: string) => `${dist}/${path === '/' ? 'index' : path.slice(1)}.html`;
 
 const ISLANDS: Partial<Record<MarketingPage, string[]>> = {
-  '/': ['LandingProcess', 'LandingEvents', 'LandingFeatures'],
+  '/': ['MarketDemo', 'LandingFeatures', 'LandingEvents'],
   '/contact': ['Contact'],
   '/features': ['LandingFeatures'],
   '/labels': ['SortingGame'],

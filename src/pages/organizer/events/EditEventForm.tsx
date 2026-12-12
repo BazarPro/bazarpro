@@ -1711,6 +1711,10 @@ export function EditEventForm({
 
         navigate('/events/view/' + eventId);
       } else {
+        const features = featuresFromForm(data.features);
+        // Older servers reject unknown fields. On creation the default is off, but an
+        // edit must still send false to turn card payments off again.
+        if (!features.cardPayments) delete features.cardPayments;
         const newEventId = await createEvent({
           title: data.title,
           description: data.description,
@@ -1731,7 +1735,7 @@ export function EditEventForm({
           coverImage,
           eventMapImage,
           regionMapImage: regionImage.regionMapImage,
-          features: featuresFromForm(data.features),
+          features,
           sellerLogistics: logisticsFromForm(data.sellerLogistics),
         });
         for (const label of pendingLocationCategories) {

@@ -1,15 +1,12 @@
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ItemPhoto } from '../../../../components/illustrations/ItemIllustrations';
+import { MarketPoster } from '../../../../components/illustrations/MarketScene';
 import { EVENT_TYPES } from '../../../../lib/eventTypes';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
 import { BAZAAR_TYPE_PAGES } from '../../../../shared/localizedRoutes';
 
-/**
- * The kinds of bazaars BazarPro has templates for, with their typical items. A card opens
- * the creation wizard with that template, also for visitors without an account.
- */
+/** Each card links to its guide and offers a direct start with that template. */
 export function LandingKinds() {
   const { t } = useTranslation(['landing', 'organizer']);
   const { page, app } = useMarketing();
@@ -27,58 +24,39 @@ export function LandingKinds() {
         </div>
         <div className="mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {EVENT_TYPES.map((type) => {
-            const highlights = t(`organizer:eventTypes.${type.id}.highlights`, {
-              returnObjects: true,
-            }) as string[];
             return (
-              <MarketingLink
+              <article
                 key={type.id}
-                to={app(`/events/new?type=${type.id}`)}
-                className="marketing-reveal group flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow motion-safe:hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="marketing-reveal group flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm transition-shadow hover:shadow-lg"
               >
-                <ItemPhoto
-                  kind={type.item}
-                  className="aspect-[16/10] transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <span className="flex flex-1 flex-col gap-2 p-5">
-                  <span className="text-lg font-semibold">
-                    {t(`organizer:eventTypes.${type.id}.title`)}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {t(`organizer:eventTypes.${type.id}.text`)}
-                  </span>
-                  <span className="flex flex-wrap gap-1.5 pt-1">
-                    {highlights.map((highlight) => (
-                      <span
-                        key={highlight}
-                        className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-                      >
-                        {highlight}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="mt-auto flex items-center gap-1 pt-3 text-sm font-semibold text-primary">
-                    {t('landing:kinds.start')}
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </span>
-              </MarketingLink>
+                <MarketingLink
+                  to={page(BAZAAR_TYPE_PAGES[type.id])}
+                  className="flex flex-1 flex-col"
+                >
+                  <MarketPoster kind={type.item} className="aspect-[16/11]" />
+                  <div className="flex flex-1 flex-col gap-2 p-5">
+                    <h3 className="text-xl font-bold">
+                      {t(`organizer:eventTypes.${type.id}.title`)}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {t(`organizer:eventTypes.${type.id}.text`)}
+                    </p>
+                    <span className="mt-auto flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+                      {t('landing:kinds.more')}
+                      <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+                    </span>
+                  </div>
+                </MarketingLink>
+                <MarketingLink
+                  to={app(`/events/new?type=${type.id}`)}
+                  className="mx-5 mb-5 rounded-xl bg-primary/10 px-2 py-3 text-center text-sm font-semibold text-primary hover:bg-primary/15"
+                >
+                  {t('landing:kinds.start')}
+                </MarketingLink>
+              </article>
             );
           })}
         </div>
-        {/* The cards start the wizard; these lead to the page about each kind */}
-        <p className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-          <span className="text-muted-foreground">{t('landing:kinds.more')}</span>
-          {EVENT_TYPES.map((type) => (
-            <MarketingLink
-              key={type.id}
-              to={page(BAZAAR_TYPE_PAGES[type.id])}
-              className="font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              {t(`organizer:eventTypes.${type.id}.title`)}
-            </MarketingLink>
-          ))}
-        </p>
       </div>
     </section>
   );

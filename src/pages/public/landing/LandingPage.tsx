@@ -10,7 +10,6 @@ import { LandingFeatures } from './components/LandingFeatures';
 import { LandingHero } from './components/LandingHero';
 import { LandingKinds } from './components/LandingKinds';
 import { LandingLabels } from './components/LandingLabels';
-import { LandingProcess } from './components/LandingProcess';
 import './landing.css';
 
 /** Wrapper of the start page, also on the marketing site (apps/site) */
@@ -62,28 +61,27 @@ interface LandingContentProps {
 /** The start page without head and footer, which the marketing site (apps/site) brings itself. */
 export function LandingContent({
   events,
-  process = <LandingProcess />,
+  process,
   features = <LandingFeatures compact />,
 }: LandingContentProps) {
   return (
     <>
-      <LandingHero />
+      <LandingHero demoScene={process} />
 
-      {process}
-
-      <LandingLabels />
-
-      <LandingCardPayment />
+      {features}
 
       <LandingKinds />
+
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 lg:grid-cols-2 sm:py-20">
+        <LandingLabels />
+        <LandingCardPayment />
+      </div>
 
       {events && (
         <div id="events-section" tabIndex={-1} className="scroll-mt-16 outline-none">
           {events}
         </div>
       )}
-
-      {features}
 
       <LandingCTA />
     </>

@@ -5,7 +5,7 @@ import type { Locale } from '@app/shared/constants';
 import { Landing } from '../../components/pages';
 import LandingEvents from '../../islands/LandingEvents';
 import LandingFeatures from '../../islands/LandingFeatures';
-import LandingProcess from '../../islands/LandingProcess';
+import MarketDemo from '../../islands/MarketDemo';
 import Base from '../../layouts/Base.astro';
 import { localeStaticPaths } from '../../lib/head';
 
@@ -16,8 +16,8 @@ const { locale } = Astro.props as { locale: Locale };
 
 <Base locale={locale} path="/" class={LANDING_CLASS}>
   <Landing locale={locale}>
-    <LandingProcess slot="process" client:visible locale={locale} />
-    <LandingEvents slot="events" client:visible locale={locale} />
+    <MarketDemo slot="process" client:load locale={locale} />
     <LandingFeatures slot="features" client:visible locale={locale} compact />
+    <LandingEvents slot="events" client:visible locale={locale} />
   </Landing>
 </Base>

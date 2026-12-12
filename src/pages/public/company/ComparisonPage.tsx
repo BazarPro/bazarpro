@@ -3,7 +3,7 @@ import { marketingFaq } from '../marketingHeads';
 import { ArrowDown, ArrowRight, Check, Minus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
+import { MarketPoster } from '../../../components/illustrations/MarketScene';
 import { Button } from '../../../components/ui/button';
 import { EVENT_TYPES } from '../../../lib/eventTypes';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
@@ -302,7 +302,7 @@ export function ComparisonContent() {
                     to={page(BAZAAR_TYPE_PAGES[kind.id])}
                     className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
                   >
-                    <ItemPhoto kind={kind.item} className="aspect-[16/10]" />
+                    <MarketPoster kind={kind.item} className="aspect-[16/10]" />
                     <span className="flex items-center justify-between gap-2 p-3 text-sm font-semibold sm:p-4">
                       {t(`organizer:eventTypes.${kind.id}.title` as never)}
                       <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />

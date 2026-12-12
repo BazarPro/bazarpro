@@ -13,7 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { Code2, Printer, ReceiptText, ScanLine } from 'lucide-react';
 import { BrandMark } from '../../src/components/layout/BrandMark';
 import i18n from '../../src/i18n';
-import { HeroSaleScene } from '../../src/pages/public/landing/components/demo/HeroSaleScene';
+import { MarketScene } from '../../src/components/illustrations/MarketScene';
 
 const FEATURES = [
   { icon: Printer, text: 'QR-Etiketten' },
@@ -83,9 +83,8 @@ function Scene({ width, height, github }: { width: number; height: number; githu
         </p>
       </div>
 
-      {/* The scene of the landing page, standing still: raincoat and bike sold together */}
       <div className="relative z-10 shrink-0 pr-12" style={{ width: github ? 600 : 540 }}>
-        <HeroSaleScene still className="max-w-none" />
+        <MarketScene kind="bike" />
       </div>
     </div>
   );

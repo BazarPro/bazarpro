@@ -182,7 +182,9 @@
           "checkout": "At the checkout"
         }
       }
-    }
+    },
+    "overview": "Who does what at the sale?",
+    "overviewText": "From the first listing to pickup, everyone works with the same item details."
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
@@ -199,7 +201,7 @@
     "eyebrow": "Consignment sales",
     "titleStart": "Your bazaar.",
     "titleHighlight": "Made simple.",
-    "text": "Run your consignment sale for free with BazarPro. Sellers list their items at home and your team scans them at checkout.",
+    "text": "Plan your sale for free with BazarPro. Sellers list their items online. Your team scans the labels and sees exactly how much each seller earns.",
     "labels": {
       "title": "Print labels",
       "text": "One QR code per item"
@@ -236,11 +238,9 @@
   "demo": {
     "checkout": "Checkout",
     "bike": "Dutch bike 28 inch",
-    "raincoat": "Raincoat age 4–5",
     "sell": "Sell",
     "sold": "Sold",
-    "total": "Total",
-    "raincoatShort": "Raincoat"
+    "total": "Total"
   },
   "process": {
     "eyebrow": "How selling works",
@@ -316,15 +316,15 @@
   },
   "kinds": {
     "eyebrow": "Templates",
-    "title": "A template for every bazaar",
-    "text": "Kids' consignment sale, ski swap or bike swap: the template sets tags, discounts and haggling to match. Try it without an account.",
+    "title": "What kind of sale are you planning?",
+    "text": "Pick a template and adjust the rules. Start exploring without an account.",
     "start": "Start with this template",
-    "more": "More on each kind of bazaar:"
+    "more": "Learn more"
   },
   "cardPayment": {
     "eyebrow": "New: card payments",
-    "title": "Tap the card – the sale books itself",
-    "text": "The cash desk sends the amount to the card reader, so nobody has to type it in. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro.",
+    "title": "Take cash or card payments",
+    "text": "With SumUp, checkout sends the amount directly to the reader. Cash and card payments appear separately in your report.",
     "points": {
       "sumup": "With SumUp: in the Android app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
       "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",
@@ -345,5 +345,86 @@
   "intent": {
     "find": "Find a bazaar",
     "try": "Try the demo"
+  },
+  "tour": {
+    "name": "Interactive bazaar demo",
+    "choose": "Choose a sale type",
+    "pause": "Pause walkthrough",
+    "play": "Play walkthrough",
+    "keep": "Keep {{price}}",
+    "fee": " and a {{amount}} intake fee",
+    "plan": {
+      "title": "Set up your sale",
+      "text": "Pick a template, choose a date, set your fees and share the registration link.",
+      "action": "List an item"
+    },
+    "label": {
+      "title": "Label the item",
+      "action": "Go to check-in"
+    },
+    "intake": {
+      "title": "Check in the item",
+      "stamp": "Checked in",
+      "text": "Your team scans the QR code at drop-off. The item is now available at the sale.",
+      "action": "Open the sale"
+    },
+    "sell": {
+      "title": "Scan at checkout",
+      "text": "Your team scans the label with a phone. Checkout credits {{price}} to the right seller.",
+      "action": "View payout"
+    },
+    "payout": {
+      "title": "Collect earnings and unsold items",
+      "text": "After {{percent}}% commission{{fee}}, the seller keeps {{total}} of {{price}}. Their digital ID shows which items to take home.",
+      "action": "Start over"
+    },
+    "kids": {
+      "short": "Kids",
+      "name": "Kids’ sale",
+      "item": "Teddy bear",
+      "label": "A seller lists the bear for €10. The small universal label can stay on for the next sale.",
+      "special": "Sort without a list",
+      "text": "The big 7 shows helpers where to sort the bear if it goes unsold. Today it finds a home.",
+      "stamp": "Returns · Pile 7",
+      "action": "Sell the bear",
+      "shortcut": "See sorting code"
+    },
+    "clothing": {
+      "short": "Clothes",
+      "name": "Clothing sale",
+      "item": "Cord jacket",
+      "label": "The seller enters size M and €30. Both fit on a small label alongside the QR code.",
+      "special": "Last-minute discount",
+      "text": "Sellers can lower the price without replacing the label. How much should the jacket cost?",
+      "stamp": "20% off?",
+      "action": "Reduce to €24",
+      "shortcut": "Try a discount"
+    },
+    "ski": {
+      "short": "Ski",
+      "name": "Ski sale",
+      "item": "Carving skis",
+      "label": "A seller lists the skis for €90. The large label has room for the length and the QR code.",
+      "special": "Ask the seller",
+      "text": "A buyer scans the code and asks about servicing. The seller replies right on the listing.",
+      "stamp": "Last service?",
+      "action": "Show reply",
+      "reply": "January, edges too!",
+      "replyText": "“In January, including the edges!” Other shoppers can see the reply too.",
+      "shortcut": "Ask a question"
+    },
+    "bike": {
+      "short": "Bikes",
+      "name": "Bike exchange",
+      "item": "City bike",
+      "label": "The seller adds a photo and frame number. The label shows €140 and the QR code.",
+      "special": "Negotiate the price",
+      "text": "A buyer offers €120. As the seller, you choose which price checkout will use.",
+      "stamp": "Offer · €120",
+      "action": "Accept €120",
+      "shortcut": "Negotiate price"
+    },
+    "settled": "Settled",
+    "intakeFee": "Intake fee"
   }
 }

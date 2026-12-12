@@ -2,9 +2,10 @@ import { Banknote, CheckCircle2, CreditCard, Nfc } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, formatPrice } from '../../../../../lib/utils';
-import { AppBar, BikePhoto, PhoneFrame, RaincoatThumb } from './Illustrations';
+import { AppBar, BikePhoto, PhoneFrame } from './Illustrations';
 
-/** The cart of the hero scene: raincoat and bike */
+import { MarketItem } from '../../../../../components/illustrations/MarketScene';
+
 const TOTAL = 53;
 
 /**
@@ -27,8 +28,13 @@ export function CardPaymentScene({ className }: { className?: string }) {
           <AppBar title={t('demo.checkout')} />
           <div className="flex flex-1 flex-col gap-1.5 p-2 pb-3">
             <CartLine
-              thumb={<RaincoatThumb className="h-7 w-7 shrink-0 rounded-md py-1" />}
-              title={t('demo.raincoat')}
+              thumb={
+                <MarketItem
+                  item="clothing"
+                  className="size-7 shrink-0 rounded-md bg-rose-50 p-0.5"
+                />
+              }
+              title={t('tour.clothing.item')}
               price={8}
             />
             <CartLine

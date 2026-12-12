@@ -36,6 +36,8 @@ import { docsUrl } from '../../../../lib/links';
 import { Trans, useTranslation } from 'react-i18next';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
+import { LandingProcess } from './LandingProcess';
+import '../landing.css';
 import { FeatureHighlights } from './demo/FeatureHighlights';
 
 interface Feature {
@@ -107,17 +109,19 @@ const groups: FeatureGroup[] = [
   },
 ];
 
-/** Shown by the tiles of FeatureHighlights */
-const HIGHLIGHTED = ['wifiOff', 'calendarPlus', 'badgePercent', 'handshake', 'handCoins'];
-/** Shown on the landing page already: in the opening overview and the process section */
-const SHOWN_IN_PROCESS = ['printer', 'packageCheck', 'idCard', 'wallet', 'scanLine', 'smartphone'];
-const HIDDEN_WHEN_COMPACT = new Set([...HIGHLIGHTED, ...SHOWN_IN_PROCESS]);
+/** The home page introduces each role. The features page carries all details and examples. */
+const overview = new Set([
+  'calendarPlus',
+  'users',
+  'wallet',
+  'camera',
+  'printer',
+  'radio',
+  'search',
+  'scanLine',
+  'handCoins',
+]);
 
-/**
- * `compact` (landing page): the standout features as animated tiles first, then the others in
- * short, without those the tiles and the process section above already show. The features page
- * lists them all.
- */
 export function LandingFeatures({ compact = false }: { compact?: boolean } = {}) {
   const { t, i18n } = useTranslation('landing');
   const { page } = useMarketing();
@@ -125,133 +129,138 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
   const [activeGroup, setActiveGroup] = useState(0);
 
   return (
-    <section className="bg-muted/30 py-20 sm:py-24">
-      <div className="container mx-auto px-4">
-        <div className="mx-auto mb-12 max-w-2xl space-y-4 text-center sm:mb-16">
-          <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-            {t('features.title')}
-          </h2>
-          <p className="text-pretty text-lg text-muted-foreground">{t('features.subtitle')}</p>
-        </div>
+    <>
+      {!compact && <LandingProcess />}
+      <section className={cn('py-14 sm:py-20', !compact && 'mt-16 bg-muted/30')}>
+        <div className="container mx-auto px-4">
+          <div className="mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
+            <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+              {t(compact ? 'features.overview' : 'features.title')}
+            </h2>
+            <p className="text-pretty text-lg text-muted-foreground">
+              {t(compact ? 'features.overviewText' : 'features.subtitle')}
+            </p>
+          </div>
 
-        {compact && (
-          <>
-            <FeatureHighlights />
-            <h3 className="mx-auto mb-6 mt-16 max-w-6xl text-center text-2xl font-bold tracking-tight sm:mt-20">
-              {t('features.moreTitle')}
-            </h3>
-          </>
-        )}
-
-        <div
-          role="tablist"
-          aria-label={t('features.tablist')}
-          className="mx-auto mb-6 flex max-w-md rounded-2xl border bg-background p-1.5 shadow-sm lg:hidden"
-        >
-          {groups.map((group, index) => (
-            <button
-              key={group.id}
-              type="button"
-              role="tab"
-              id={`features-tab-${index}`}
-              aria-selected={index === activeGroup}
-              aria-controls={`features-panel-${index}`}
-              onClick={() => setActiveGroup(index)}
-              className={cn(
-                'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[0.8125rem] font-semibold transition-colors sm:px-2 sm:text-sm',
-                index === activeGroup
-                  ? cn('shadow-sm', group.iconBox)
-                  : 'text-muted-foreground hover:bg-muted'
-              )}
-            >
-              <group.icon className="hidden h-4 w-4 shrink-0 min-[400px]:block" />
-              <span className="truncate">{t(`features.groups.${group.id}.short`)}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-3">
-          {groups.map((group, index) => (
-            <div
-              key={group.id}
-              role="tabpanel"
-              id={`features-panel-${index}`}
-              aria-labelledby={`features-tab-${index}`}
-              className={cn(
-                'rounded-[2rem] border bg-card p-6 shadow-sm sm:p-7 lg:block',
-                index === activeGroup ? 'block' : 'hidden'
-              )}
-            >
-              <h3 className={cn('mb-5 flex items-center gap-2 text-lg font-bold', group.accent)}>
-                <group.icon className="h-5 w-5" />
-                {t(`features.groups.${group.id}.title`)}
+          {!compact && (
+            <>
+              <FeatureHighlights />
+              <h3 className="mx-auto mb-6 mt-16 max-w-6xl text-center text-2xl font-bold tracking-tight sm:mt-20">
+                {t('features.moreTitle')}
               </h3>
-              <ul className={compact ? 'space-y-3' : 'space-y-4'}>
-                {group.features
-                  .filter((feature) => !compact || !HIDDEN_WHEN_COMPACT.has(feature.id))
-                  .map((feature) => (
-                    <li key={feature.id} className="flex gap-3">
-                      <span
-                        className={cn(
-                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                          group.iconBox
-                        )}
-                      >
-                        <feature.icon className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="font-semibold leading-snug">
-                          {t(`features.groups.${group.id}.items.${feature.id}.title` as never)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {t(`features.groups.${group.id}.items.${feature.id}.text` as never)}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+            </>
+          )}
 
-        <p className="mt-10 text-center text-muted-foreground">
-          <Trans
-            i18nKey="features.docs"
-            ns="landing"
-            components={{
-              docs: (
-                <a
-                  href={docsUrl(i18n.resolvedLanguage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary underline-offset-4 hover:underline"
-                />
-              ),
-            }}
-          />
-        </p>
-        <p className="mt-3 text-center text-muted-foreground">
-          <Trans
-            // On /features itself only the way to the prices
-            i18nKey={compact ? 'features.more' : 'features.morePricing'}
-            ns="landing"
-            components={{
-              features: (
-                <MarketingLink
-                  to={page('/features')}
-                  className="font-semibold text-primary underline-offset-4 hover:underline"
-                />
-              ),
-              pricing: (
-                <MarketingLink
-                  to={page('/pricing')}
-                  className="font-semibold text-primary underline-offset-4 hover:underline"
-                />
-              ),
-            }}
-          />
-        </p>
-      </div>
-    </section>
+          <div
+            role="tablist"
+            aria-label={t('features.tablist')}
+            className="mx-auto mb-6 flex max-w-md rounded-2xl border bg-background p-1.5 shadow-sm lg:hidden"
+          >
+            {groups.map((group, index) => (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                id={`features-tab-${index}`}
+                aria-selected={index === activeGroup}
+                aria-controls={`features-panel-${index}`}
+                onClick={() => setActiveGroup(index)}
+                className={cn(
+                  'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-[0.8125rem] font-semibold transition-colors sm:px-2 sm:text-sm',
+                  index === activeGroup
+                    ? cn('shadow-sm', group.iconBox)
+                    : 'text-muted-foreground hover:bg-muted'
+                )}
+              >
+                <group.icon className="hidden h-4 w-4 shrink-0 min-[400px]:block" />
+                <span className="truncate">{t(`features.groups.${group.id}.short`)}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-3">
+            {groups.map((group, index) => (
+              <div
+                key={group.id}
+                role="tabpanel"
+                id={`features-panel-${index}`}
+                aria-labelledby={`features-tab-${index}`}
+                className={cn(
+                  'rounded-[2rem] border bg-card p-6 shadow-sm sm:p-7 lg:block',
+                  index === activeGroup ? 'block' : 'hidden'
+                )}
+              >
+                <h3 className={cn('mb-5 flex items-center gap-2 text-lg font-bold', group.accent)}>
+                  <group.icon className="h-5 w-5" />
+                  {t(`features.groups.${group.id}.title`)}
+                </h3>
+                <ul className={compact ? 'space-y-3' : 'space-y-4'}>
+                  {group.features
+                    .filter((feature) => !compact || overview.has(feature.id))
+                    .map((feature) => (
+                      <li key={feature.id} className="flex gap-3">
+                        <span
+                          className={cn(
+                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                            group.iconBox
+                          )}
+                        >
+                          <feature.icon className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <p className="font-semibold leading-snug">
+                            {t(`features.groups.${group.id}.items.${feature.id}.title` as never)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {t(`features.groups.${group.id}.items.${feature.id}.text` as never)}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-10 text-center text-muted-foreground">
+            <Trans
+              i18nKey="features.docs"
+              ns="landing"
+              components={{
+                docs: (
+                  <a
+                    href={docsUrl(i18n.resolvedLanguage)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-primary underline-offset-4 hover:underline"
+                  />
+                ),
+              }}
+            />
+          </p>
+          <p className="mt-3 text-center text-muted-foreground">
+            <Trans
+              // On /features itself only the way to the prices
+              i18nKey={compact ? 'features.more' : 'features.morePricing'}
+              ns="landing"
+              components={{
+                features: (
+                  <MarketingLink
+                    to={page('/features')}
+                    className="font-semibold text-primary underline-offset-4 hover:underline"
+                  />
+                ),
+                pricing: (
+                  <MarketingLink
+                    to={page('/pricing')}
+                    className="font-semibold text-primary underline-offset-4 hover:underline"
+                  />
+                ),
+              }}
+            />
+          </p>
+        </div>
+      </section>
+    </>
   );
 }

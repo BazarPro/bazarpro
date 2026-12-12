@@ -182,7 +182,9 @@
           "checkout": "An der Kasse"
         }
       }
-    }
+    },
+    "overview": "Wer macht was beim Basar?",
+    "overviewText": "Vom ersten Eintrag bis zur Abholung arbeiten alle mit denselben Artikeldaten."
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",
@@ -199,7 +201,7 @@
     "eyebrow": "Second-Hand-Basare",
     "titleStart": "Dein Basar.",
     "titleHighlight": "Einfach digital.",
-    "text": "Organisiere deinen Basar kostenlos mit BazarPro. Verkäufer melden Artikel online an, dein Team scannt sie an der Kasse.",
+    "text": "Plane deinen Basar kostenlos mit BazarPro. Verkäufer melden ihre Artikel online an. Dein Team scannt die Etiketten und sieht sofort, wer wie viel bekommt.",
     "labels": {
       "title": "Etiketten drucken",
       "text": "Ein QR-Code für jeden Artikel"
@@ -236,11 +238,9 @@
   "demo": {
     "checkout": "Kasse",
     "bike": "Hollandrad 28 Zoll",
-    "raincoat": "Regenjacke Gr. 110",
     "sell": "Verkaufen",
     "sold": "Verkauft",
-    "total": "Summe",
-    "raincoatShort": "Regenjacke"
+    "total": "Summe"
   },
   "process": {
     "eyebrow": "So funktioniert der Verkauf",
@@ -316,15 +316,15 @@
   },
   "kinds": {
     "eyebrow": "Vorlagen",
-    "title": "Für jeden Basar die passende Vorlage",
-    "text": "Kinderbasar, Kleiderbasar, Skibasar oder Fahrradbörse: Die Vorlage stellt Etiketten, Rabatte und Verhandeln passend ein. Ausprobieren geht ohne Konto.",
+    "title": "Welcher Basar passt zu dir?",
+    "text": "Wähle eine Vorlage und passe die Regeln an. Du kannst direkt loslegen, auch ohne Konto.",
     "start": "Mit dieser Vorlage starten",
-    "more": "Mehr zu jeder Art von Basar:"
+    "more": "Mehr erfahren"
   },
   "cardPayment": {
     "eyebrow": "Neu: Kartenzahlung",
-    "title": "Karte dranhalten – der Verkauf bucht sich von selbst",
-    "text": "Die Kasse schickt den Betrag an den Kartenleser, niemand muss ihn eintippen. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro.",
+    "title": "Bar oder mit Karte kassieren",
+    "text": "Mit SumUp sendet die Kasse den Betrag direkt an den Kartenleser. In der Abrechnung siehst du Bar- und Kartenzahlungen getrennt.",
     "points": {
       "sumup": "Mit SumUp: in der Android-App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
       "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",
@@ -345,5 +345,86 @@
   "intent": {
     "find": "Basar finden",
     "try": "Demo ausprobieren"
+  },
+  "tour": {
+    "name": "Interaktive Basar-Demo",
+    "choose": "Basarart wählen",
+    "pause": "Ablauf pausieren",
+    "play": "Ablauf abspielen",
+    "keep": "Bei {{price}} bleiben",
+    "fee": " und {{amount}} Annahmegebühr",
+    "plan": {
+      "title": "Basar anlegen",
+      "text": "Du wählst eine Vorlage, legst Termin und Gebühren fest und teilst den Link zur Anmeldung.",
+      "action": "Artikel anmelden"
+    },
+    "label": {
+      "title": "Artikel etikettieren",
+      "action": "Zur Warenannahme"
+    },
+    "intake": {
+      "title": "Ware annehmen",
+      "stamp": "Abgabe bestätigt",
+      "text": "Dein Team scannt den QR-Code bei der Abgabe. Jetzt ist der Artikel im Basar erhältlich.",
+      "action": "Zum Verkauf"
+    },
+    "sell": {
+      "title": "An der Kasse scannen",
+      "text": "Dein Team scannt das Etikett mit dem Handy. Die Kasse bucht {{price}} für den richtigen Verkäufer.",
+      "action": "Abrechnung ansehen"
+    },
+    "payout": {
+      "title": "Geld und Restware abholen",
+      "text": "Von {{price}} bleiben nach {{percent}} % Provision{{fee}} genau {{total}}. Der digitale Ausweis zeigt, welche Artikel zurückgehen.",
+      "action": "Noch einmal"
+    },
+    "kids": {
+      "short": "Kinder",
+      "name": "Kinderbasar",
+      "item": "Teddybär",
+      "label": "Ein Verkäufer trägt den Teddy für 10 € ein. Das kleine Universal-Etikett kann beim nächsten Basar dranbleiben.",
+      "special": "Ohne Liste sortieren",
+      "text": "Die große 7 zeigt dem Team, auf welchen Stapel der Teddy bei der Rückgabe gehört. Heute wird er verkauft.",
+      "stamp": "Rückgabe · Stapel 7",
+      "action": "Teddy verkaufen",
+      "shortcut": "Sortiercode ansehen"
+    },
+    "clothing": {
+      "short": "Kleidung",
+      "name": "Kleiderbasar",
+      "item": "Cordjacke",
+      "label": "Die Verkäuferin trägt Größe M und 30 € ein. Beides passt mit dem QR-Code auf ein kleines Etikett.",
+      "special": "Rabatt zum Schluss",
+      "text": "Die Verkäuferin kann den Preis kurz vor Ende senken. Der QR-Code bleibt gleich. Was soll die Jacke kosten?",
+      "stamp": "20 % Rabatt?",
+      "action": "Auf 24 € senken",
+      "shortcut": "Rabatt testen"
+    },
+    "ski": {
+      "short": "Ski",
+      "name": "Skibasar",
+      "item": "Carvingski",
+      "label": "Der Verkäufer meldet die Ski für 90 € an. Auf dem großen Etikett ist Platz für die Länge und den QR-Code.",
+      "special": "Fragen am Artikel klären",
+      "text": "Eine Käuferin scannt den Code und fragt nach dem Service. Der Verkäufer antwortet direkt am Artikel.",
+      "stamp": "Wann war der Service?",
+      "action": "Antwort anzeigen",
+      "reply": "Im Januar, inkl. Kanten!",
+      "replyText": "„Im Januar, inklusive Kanten!“ Die Antwort ist auch für andere Interessenten sichtbar.",
+      "shortcut": "Frage stellen"
+    },
+    "bike": {
+      "short": "Räder",
+      "name": "Fahrradbörse",
+      "item": "Hollandrad",
+      "label": "Die Verkäuferin hinterlegt Foto und Rahmennummer. Auf dem Etikett stehen 140 € und der QR-Code.",
+      "special": "Preis verhandeln",
+      "text": "Ein Käufer bietet 120 €. Du entscheidest als Verkäuferin, welchen Preis die Kasse beim Scan übernimmt.",
+      "stamp": "Angebot · 120 €",
+      "action": "120 € annehmen",
+      "shortcut": "Preis verhandeln"
+    },
+    "settled": "Abgerechnet",
+    "intakeFee": "Annahmegebühr"
   }
 }
