@@ -79,7 +79,7 @@ export function BazaarFinderHero<E extends Doc<'events'>>({
           {!inApp && (
             <MapPin
               aria-hidden="true"
-              className="mr-3 inline-block size-[1em] -rotate-12 align-[-0.1em] text-primary"
+              className="mr-3 inline-block size-[1em] align-[-0.1em] text-primary"
             />
           )}
           {t('finder.title')}

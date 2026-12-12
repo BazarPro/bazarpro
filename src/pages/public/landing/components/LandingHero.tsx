@@ -41,13 +41,12 @@ export function LandingHero() {
               {t('hero.titleHighlight')}
               <svg
                 aria-hidden="true"
-                viewBox="0 0 310 16"
-                preserveAspectRatio="none"
-                className="absolute -bottom-[0.17em] left-0 h-[0.21em] w-full fill-tag"
+                viewBox="0 0 310 10"
+                className="absolute -bottom-[0.17em] left-0 h-auto w-full fill-tag"
               >
                 <path
                   className="marketing-stroke"
-                  d="M2 12Q112 -6 261 4Q305 7 308 11Q308 14 295 13Q154 5 7 16Q-2 16 2 12"
+                  d="M2 7.5Q112 -4 261 2.5Q305 4 308 7Q308 9 295 8Q154 3 7 10Q-2 10 2 7.5"
                 />
               </svg>
             </span>
