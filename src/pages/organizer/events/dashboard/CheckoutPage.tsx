@@ -8,9 +8,11 @@ import { isNetworkError } from '../../../../lib/offlineMode';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
+  Banknote,
   Camera,
   CameraOff,
   CheckCircle2,
+  CreditCard,
   Download,
   Keyboard,
   Mail,
@@ -23,7 +25,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
-import type { Id } from '../../../../lib/api/types';
+import type { Id, PaymentMethod } from '../../../../lib/api/types';
 import { EMAIL_PATTERN } from '../../../../shared/constants';
 import { Button } from '../../../../components/ui/button';
 import { StickyActionBar } from '../../../../components/ui/sticky-action-bar';
@@ -65,6 +67,10 @@ import {
 } from '../../../../lib/offlineCheckout';
 import { OfflineCheckoutBanner } from './components/OfflineCheckoutBanner';
 import { OfflineQueueRefused } from './components/OfflineQueueRefused';
+import { SumUpPanel, SumUpUnclearDialog } from './components/SumUpPanel';
+import { SumUpSoloPanel } from './components/SumUpSoloPanel';
+import { SUMUP_MIN_AMOUNT, useSumUp, type SumUpOutcome } from '../../../../native/sumup';
+import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
 import { downloadPrivateInvoicesForSale } from '../../../../lib/privateInvoice';
 import { provisionalSale } from '../../../../lib/saleBreakdown';
@@ -102,7 +108,15 @@ export type ResolvedLine =
     }
   | { ok: false; problem: string };
 
-/** The cash desk, for whom the organizer lets sell (helper permission "sale"). */
+/** Failures of a SumUp payment the desk explains itself; others show SumUp's text. */
+const SUMUP_FAILURES = [
+  'cancelled',
+  'notLoggedIn',
+  'permission',
+  'noConnectivity',
+  'tapToPayActivation',
+] as const;
+
 /** The biggest euro note: more change than that is rather a typo */
 const LARGEST_NOTE = 500;
 
@@ -191,6 +205,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     queued: boolean;
     /** What went back to the buyer, if "Gegeben" was filled in */
     change: number | null;
+    card: boolean;
     lines: Extract<ResolvedLine, { ok: true }>[];
   } | null>(null);
   // Product pages and seller IDs too, for a look at an item without internet
@@ -324,8 +339,39 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         commissionPercent
       );
   const emailValid = buyerEmail.trim() === '' || EMAIL_PATTERN.test(buyerEmail.trim());
-  const saleKey = `${cart.map((entry) => entry.productId).join()}:${total}`;
+  // Card payments run over the organizer's terminal; the desk records how it was paid
+  const cardPayments = !!event && resolveEventFeatures(event).cardPayments;
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('cash');
+  const paymentMethod: PaymentMethod = cardPayments ? chosenMethod : 'cash';
+  const byCard = paymentMethod === 'card';
+  const saleKey = `${cart.map((entry) => entry.productId).join()}:${total}:${paymentMethod}`;
   const moneyReceived = paidFor === saleKey;
+  // In the app with a SumUp login the desk charges the card itself and books afterwards;
+  // the confirmation of the terminal takes the place of the tick "received"
+  const sumUp = useSumUp(cardPayments, eventId as Id<'events'> | undefined);
+  // Without the SDK (in the browser, e.g. on a PC) a SumUp Solo takes the card, over
+  // SumUp's cloud and the organizer's account
+  const solo = useSumUpSolo(cardPayments && !sumUp.available, eventId as Id<'events'> | undefined);
+  const viaSolo = byCard && !sumUp.available && solo.ready && !offline.offline;
+  // Offline SumUp cannot charge; the desk records a card payment by hand as before
+  const viaSumUp =
+    (byCard && sumUp.available && sumUp.loggedIn === true && !offline.offline) || viaSolo;
+  // At a direct sale the card pays only the commission
+  const belowSumUpMinimum = viaSumUp && allReady && taken < SUMUP_MIN_AMOUNT;
+  /** A card payment SumUp could not confirm; the cashier says whether it went through */
+  const [unclear, setUnclear] = useState<{
+    deskSaleId: string;
+    ready: Extract<ResolvedLine, { ok: true }>[];
+    total: number;
+  } | null>(null);
+  const [bookingUnclear, setBookingUnclear] = useState(false);
+
+  // Wakes the reader with the first item, so the payment starts without waiting
+  const { prepare: prepareSumUp } = sumUp;
+  const hasItems = cart.length > 0;
+  useEffect(() => {
+    if (viaSumUp && hasItems) prepareSumUp();
+  }, [viaSumUp, hasItems, prepareSumUp]);
   // What the buyer pays at this desk, and the change for what they handed over
   const due = directSale ? taken : total;
   const givenAmount = parseAmount(given);
@@ -345,8 +391,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     const timer = setTimeout(() => setAnnouncedChange(changeText), 400);
     return () => clearTimeout(timer);
   }, [changeText]);
-  // The step the desk is at: scan, take the money, complete
-  const step = cart.length === 0 ? 1 : moneyReceived ? 3 : 2;
+  // The step the desk is at: scan, take the money, complete. With SumUp the terminal
+  // takes the money once the desk starts the payment, so that tap is the last step
+  const step = cart.length === 0 ? 1 : moneyReceived || (viaSumUp && allReady) ? 3 : 2;
 
   const nextBuyer = () => {
     setCart([]);
@@ -354,12 +401,21 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     setBuyerEmail('');
     setEmailOpen(false);
     setGiven('');
+    setChosenMethod('cash');
     if (eventId) clearCachedCart(eventId);
     codeInput.current?.focus();
   };
 
-  /** Keeps the sale on the device; the money is taken, so it is done for the buyer. */
-  const queueSale = async (deskSaleId: string, ready: Extract<ResolvedLine, { ok: true }>[]) => {
+  /**
+   * Keeps the sale on the device; the money is taken, so it is done for the buyer.
+   * `sumUp`: charged with SumUp, with its transaction code if it gave one.
+   */
+  const queueSale = async (
+    deskSaleId: string,
+    ready: Extract<ResolvedLine, { ok: true }>[],
+    sumUp?: { transactionCode?: string }
+  ) => {
+    const card = byCard || !!sumUp;
     // What this cart takes from each seller's fee cap, so the next offline cart starts
     // from the rest
     const feeCapSpent: Record<string, number> = {};
@@ -377,6 +433,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         deskSaleId,
         soldAt: Date.now(),
         buyerEmail: buyerEmail.trim() || undefined,
+        paymentMethod: card ? 'card' : undefined,
+        cardTransactionCode: sumUp?.transactionCode,
         // The desk took the money this way; it is booked so even if the event changes
         directSale,
         items: ready.map((line) => ({
@@ -395,7 +453,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       total: taken,
       queued: true,
       lines: ready,
-      change: change !== null && change >= 0 ? change : null,
+      change: !card && change !== null && change >= 0 ? change : null,
+      card,
     });
     nextBuyer();
   };
@@ -414,6 +473,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         items: ready.map((line) => line.request),
         buyerEmail: buyerEmail.trim() || undefined,
         deskSaleId,
+        // Left out for cash, which is what a backend from before card payments books
+        paymentMethod: byCard ? 'card' : undefined,
       });
       setLastSale({
         count: result.purchaseIds.length,
@@ -421,7 +482,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         total: result.taken ?? result.total,
         queued: false,
         lines: ready,
-        change: change !== null && change >= 0 ? change : null,
+        change: !byCard && change !== null && change >= 0 ? change : null,
+        card: byCard,
       });
       if (buyerEmail.trim()) toast.success(t('checkout.receiptSent'));
       nextBuyer();
@@ -436,6 +498,90 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           // Not even stored on the device: the cart stays
         }
       }
+      toast.error(getUserFacingErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /**
+   * Books a cart SumUp has charged. The money is on the organizer's account, so the sale
+   * must not get lost: whatever the backend refuses (an item sold at another desk in the
+   * meantime) goes to the queue, which books the rest and leaves the refused items as
+   * conflicts for the team, with SumUp's code for a refund.
+   */
+  const bookCardSale = async (
+    deskSaleId: string,
+    ready: Extract<ResolvedLine, { ok: true }>[],
+    cardTransactionCode?: string
+  ) => {
+    try {
+      const result = await sellProducts({
+        items: ready.map((line) => line.request),
+        buyerEmail: buyerEmail.trim() || undefined,
+        deskSaleId,
+        paymentMethod: 'card',
+        cardTransactionCode,
+      });
+      setLastSale({
+        count: result.purchaseIds.length,
+        total: result.taken ?? result.total,
+        queued: false,
+        lines: ready,
+        change: null,
+        card: true,
+      });
+      if (buyerEmail.trim()) toast.success(t('checkout.receiptSent'));
+      nextBuyer();
+    } catch (error) {
+      try {
+        await queueSale(deskSaleId, ready, { transactionCode: cardTransactionCode });
+      } catch {
+        // Not even on the device: the cashier has to note it, the card is charged
+        toast.error(t('checkout.sumup.notSaved', { code: cardTransactionCode ?? deskSaleId }), {
+          duration: Infinity,
+        });
+        return;
+      }
+      if (!isNetworkError(error)) {
+        toast.warning(t('checkout.sumup.conflict', { error: getUserFacingErrorMessage(error) }), {
+          duration: 15000,
+        });
+      }
+    }
+  };
+
+  const failedPayment = (outcome: SumUpOutcome) => {
+    const code = SUMUP_FAILURES.find((known) => known === outcome.code);
+    toast.error(
+      code
+        ? t(`checkout.sumup.failed.${code}`)
+        : outcome.message || t('checkout.sumup.failed.other')
+    );
+  };
+
+  /** Charges the cart with SumUp, then books it. */
+  const chargeWithSumUp = async () => {
+    const ready = lines.flatMap((line) => (line?.ok ? [line] : []));
+    // Also SumUp's foreign transaction ID: a payment can be found by its sale
+    const deskSaleId = crypto.randomUUID();
+    setIsSubmitting(true);
+    try {
+      const outcome = viaSolo
+        ? await solo.charge({ total: taken, foreignTransactionId: deskSaleId })
+        : await sumUp.charge({
+            total: taken,
+            foreignTransactionId: deskSaleId,
+            title: event?.title,
+          });
+      if (outcome.status === 'successful') {
+        await bookCardSale(deskSaleId, ready, outcome.transactionCode);
+      } else if (outcome.status === 'unknown') {
+        setUnclear({ deskSaleId, ready, total: taken });
+      } else {
+        failedPayment(outcome);
+      }
+    } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
     } finally {
       setIsSubmitting(false);
@@ -586,6 +732,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                   values={{ total: formatPrice(lastSale.total) }}
                   components={{ b: <b /> }}
                 />
+                {lastSale.card && <> {t('checkout.paidByCard')}</>}
                 {/* The change stays in sight after the tap: the helper may still count it out */}
                 {lastSale.change !== null && lastSale.change > 0 && (
                   <span className="ml-1 font-semibold">
@@ -646,11 +793,19 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             <>
               {/* Sum and the way to finish stay in reach, however long the cart is */}
               <StickyActionBar className="gap-2 max-lg:order-last lg:bottom-4 lg:mx-0 lg:gap-3 lg:rounded-xl lg:border lg:bg-card lg:p-4 lg:shadow-lg lg:backdrop-blur-none">
-                {/* Step 2 names itself on phones too: where the money part begins */}
-                <div className="w-full">
+                {/* Step 2 names itself on phones too: where the money part begins. The way
+                    to pay sits beside it, so card payments take no extra row on a phone */}
+                <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2">
                   <StepHeading step={2} active={step === 2}>
                     {t('checkout.steps.money')}
                   </StepHeading>
+                  {cardPayments && (
+                    <PaymentMethodToggle
+                      value={paymentMethod}
+                      onChange={setChosenMethod}
+                      disabled={isSubmitting}
+                    />
+                  )}
                 </div>
                 {directSale && (
                   <div className="flex w-full items-baseline justify-between text-sm text-muted-foreground">
@@ -679,96 +834,148 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                     {formatPrice(taken)} €
                   </span>
                 </div>
-                <div className="flex w-full items-center gap-2 sm:gap-3">
-                  <Label htmlFor="checkout-given" className="min-w-0 text-sm text-muted-foreground">
-                    {t('checkout.given')}
-                  </Label>
-                  <div className="relative shrink-0">
-                    <Input
-                      id="checkout-given"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="h-10 w-24 pr-7 text-right tabular-nums sm:w-28"
-                      value={given}
-                      onChange={(e) => setGiven(e.target.value)}
-                      aria-invalid={givenInvalid || undefined}
-                      aria-describedby={givenInvalid ? 'checkout-given-hint' : undefined}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+                {byCard ? (
+                  // Card: what the terminal is, instead of the change for cash
+                  <>
+                    {sumUp.available && (
+                      <SumUpPanel sumUp={sumUp} disabled={isSubmitting} eventId={eventId} />
+                    )}
+                    {solo.oauth && !offline.offline && (
+                      <SumUpSoloPanel solo={solo} disabled={isSubmitting} eventId={eventId} />
+                    )}
+                    {!viaSumUp && (
+                      <p className="flex w-full items-center gap-2 text-sm text-muted-foreground">
+                        <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {t('checkout.cardHint')}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex w-full items-center gap-2 sm:gap-3">
+                    <Label
+                      htmlFor="checkout-given"
+                      className="min-w-0 text-sm text-muted-foreground"
                     >
-                      €
-                    </span>
-                  </div>
-                  {givenInvalid && (
-                    <span id="checkout-given-hint" className="ml-auto text-sm text-destructive">
-                      {t('checkout.givenInvalid')}
-                    </span>
-                  )}
-                  {/* Read out as it changes: the change is what the helper hands back */}
-                  <span className="ml-auto shrink-0 empty:hidden">
-                    {change !== null && allReady && (
+                      {t('checkout.given')}
+                    </Label>
+                    <div className="relative shrink-0">
+                      <Input
+                        id="checkout-given"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        className="h-10 w-24 pr-7 text-right tabular-nums sm:w-28"
+                        value={given}
+                        onChange={(e) => setGiven(e.target.value)}
+                        aria-invalid={givenInvalid || undefined}
+                        aria-describedby={givenInvalid ? 'checkout-given-hint' : undefined}
+                      />
                       <span
                         aria-hidden="true"
-                        data-testid="checkout-change"
-                        className={cn(
-                          'block whitespace-nowrap rounded-lg px-2.5 py-1.5 font-display text-base font-extrabold tabular-nums sm:px-3 sm:text-lg',
-                          change < 0
-                            ? 'bg-danger-soft text-danger-soft-foreground'
-                            : 'bg-tag-soft text-tag-soft-foreground'
-                        )}
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
                       >
-                        {changeText}
+                        €
+                      </span>
+                    </div>
+                    {givenInvalid && (
+                      <span id="checkout-given-hint" className="ml-auto text-sm text-destructive">
+                        {t('checkout.givenInvalid')}
                       </span>
                     )}
-                  </span>
-                  <span aria-live="polite" className="sr-only">
-                    {announcedChange}
-                  </span>
-                </div>
-                {/* A sale is only one tap away otherwise; a changed cart asks again */}
-                <Label
-                  htmlFor="checkout-money-received"
-                  className={cn(
-                    'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-base font-semibold',
-                    moneyReceived && 'border-success bg-success-soft text-success-soft-foreground'
-                  )}
-                >
-                  <Checkbox
-                    id="checkout-money-received"
-                    checked={moneyReceived}
-                    disabled={!allReady || isSubmitting}
-                    onCheckedChange={(checked) => setPaidFor(checked ? saleKey : null)}
-                    className="size-5"
-                  />
-                  {directSale
-                    ? t('checkout.direct.received', { total: formatPrice(taken) })
-                    : t('checkout.received', { total: formatPrice(total) })}
-                </Label>
-                <div className="flex w-full gap-2">
-                  <Button
-                    loading={isSubmitting}
-                    size="lg"
-                    className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
-                    disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
-                    onClick={submit}
+                    {/* Read out as it changes: the change is what the helper hands back */}
+                    <span className="ml-auto shrink-0 empty:hidden">
+                      {change !== null && allReady && (
+                        <span
+                          aria-hidden="true"
+                          data-testid="checkout-change"
+                          className={cn(
+                            'block whitespace-nowrap rounded-lg px-2.5 py-1.5 font-display text-base font-extrabold tabular-nums sm:px-3 sm:text-lg',
+                            change < 0
+                              ? 'bg-danger-soft text-danger-soft-foreground'
+                              : 'bg-tag-soft text-tag-soft-foreground'
+                          )}
+                        >
+                          {changeText}
+                        </span>
+                      )}
+                    </span>
+                    <span aria-live="polite" className="sr-only">
+                      {announcedChange}
+                    </span>
+                  </div>
+                )}
+                {/* A sale is only one tap away otherwise; a changed cart or way to pay asks
+                    again. SumUp confirms the payment itself, before the sale is booked */}
+                {!viaSumUp && (
+                  <Label
+                    htmlFor="checkout-money-received"
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-base font-semibold',
+                      moneyReceived && 'border-success bg-success-soft text-success-soft-foreground'
+                    )}
                   >
-                    {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
-                    {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
-                  </Button>
+                    <Checkbox
+                      id="checkout-money-received"
+                      checked={moneyReceived}
+                      disabled={!allReady || isSubmitting}
+                      onCheckedChange={(checked) => setPaidFor(checked ? saleKey : null)}
+                      className="size-5"
+                    />
+                    {byCard
+                      ? t('checkout.receivedCard', { total: formatPrice(taken) })
+                      : directSale
+                        ? t('checkout.direct.received', { total: formatPrice(taken) })
+                        : t('checkout.received', { total: formatPrice(total) })}
+                  </Label>
+                )}
+                {belowSumUpMinimum && (
+                  <p className="flex items-center gap-2 text-sm text-destructive">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    {t('checkout.sumup.minimum', { min: formatPrice(SUMUP_MIN_AMOUNT) })}
+                  </p>
+                )}
+                <div className="flex w-full gap-2">
+                  {viaSumUp ? (
+                    <Button
+                      loading={isSubmitting}
+                      size="lg"
+                      className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
+                      disabled={
+                        !allReady ||
+                        !emailValid ||
+                        belowSumUpMinimum ||
+                        isSubmitting ||
+                        sumUp.busy ||
+                        solo.busy
+                      }
+                      onClick={() => void chargeWithSumUp()}
+                    >
+                      {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
+                      {isSubmitting ? t('checkout.sumup.charging') : t('checkout.sumup.charge')}
+                    </Button>
+                  ) : (
+                    <Button
+                      loading={isSubmitting}
+                      size="lg"
+                      className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
+                      disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
+                      onClick={submit}
+                    >
+                      {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
+                      {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
+                    </Button>
+                  )}
                   <Button size="lg" variant="outline" onClick={clearCart} disabled={isSubmitting}>
                     {t('checkout.clear')}
                   </Button>
                 </div>
                 {/* The tick stays by hand (#251); a contradiction only gets a word */}
-                {moneyReceived && change !== null && change < 0 && (
+                {!byCard && moneyReceived && change !== null && change < 0 && (
                   <p className="flex items-center gap-2 text-sm text-destructive">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {t('checkout.missingButReceived', { amount: formatPrice(-change) })}
                   </p>
                 )}
-                {changeUnlikely && (
+                {!byCard && changeUnlikely && (
                   <p className="flex items-center gap-2 text-sm text-destructive">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {t('checkout.changeUnlikely')}
@@ -810,6 +1017,20 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           )}
         </section>
       </div>
+      <SumUpUnclearDialog
+        open={unclear !== null}
+        total={unclear?.total ?? 0}
+        booking={bookingUnclear}
+        onNotPaid={() => setUnclear(null)}
+        onPaid={() => {
+          if (!unclear) return;
+          setBookingUnclear(true);
+          void bookCardSale(unclear.deskSaleId, unclear.ready).finally(() => {
+            setBookingUnclear(false);
+            setUnclear(null);
+          });
+        }}
+      />
     </>
   );
 
@@ -881,6 +1102,52 @@ function DeskBar({
         <span className="max-sm:sr-only">{t('checkout.leave')}</span>
       </Button>
     </header>
+  );
+}
+
+/**
+ * Cash or card, beside the heading of step 2: quiet like a switch, so the one strong
+ * colour stays the button that sells. Icons and short words fit next to the heading on
+ * a phone, too.
+ */
+function PaymentMethodToggle({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: PaymentMethod;
+  onChange: (method: PaymentMethod) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation('organizer');
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t('checkout.payment')}
+      className="inline-flex h-9 shrink-0 items-center rounded-full border bg-muted/60 p-0.5"
+    >
+      {(['cash', 'card'] as const).map((method) => {
+        const Icon = method === 'cash' ? Banknote : CreditCard;
+        return (
+          <button
+            key={method}
+            type="button"
+            role="radio"
+            aria-checked={value === method}
+            disabled={disabled}
+            onClick={() => onChange(method)}
+            className={cn(
+              'flex h-full items-center gap-1.5 rounded-full px-3 text-sm max-[359px]:px-2.5 font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+              value === method && 'bg-background text-foreground shadow-sm'
+            )}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {/* The narrowest phones: icons only, so it stays beside the heading */}
+            <span className="max-[359px]:sr-only">{t(`checkout.${method}`)}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

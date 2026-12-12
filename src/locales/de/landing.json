@@ -1,7 +1,7 @@
 {
   "features": {
     "title": "Alles, was ein Basar braucht",
-    "subtitle": "Weniger Zettel, kein Nachzählen – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
+    "subtitle": "Weniger Zettel, kein Nachzählen, bar oder mit Karte – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
     "tablist": "Funktionen nach Rolle",
     "docs": "Schritt-für-Schritt-Anleitungen für Veranstalter und Verkäufer findest du in der <docs>Dokumentation</docs>.",
     "groups": {
@@ -76,7 +76,11 @@
           },
           "smartphone": {
             "title": "Kasse mit Warenkorb",
-            "text": "Alle Artikel eines Käufers scannen – per Handykamera oder Hand-Scanner – und einmal kassieren."
+            "text": "Alle Artikel eines Käufers scannen – per Handykamera oder Hand-Scanner – und einmal kassieren, bar oder mit Karte."
+          },
+          "creditCard": {
+            "title": "Kartenzahlung",
+            "text": "Die Kasse schickt den Betrag an den SumUp-Kartenleser, oder ihr hakt die Zahlung am eigenen Terminal ab. Die Abrechnung trennt Bar und Karte."
           },
           "wifiOff": {
             "title": "Kasse auch ohne Internet",
@@ -129,6 +133,7 @@
       }
     },
     "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
+    "morePricing": "Sieh dir an, <pricing>was BazarPro kostet</pricing>.",
     "moreTitle": "Und außerdem",
     "highlights": {
       "offline": {
@@ -181,7 +186,7 @@
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",
-    "description": "Kinderkleiderbasar, Fahrradbörse oder Flohmarkt digital organisieren: QR-Etiketten, Kasse per Smartphone, automatische Abrechnung. Kostenlos und Open Source."
+    "description": "Kinderkleiderbasar, Fahrradbörse oder Flohmarkt digital organisieren: QR-Etiketten, Kasse per Smartphone mit Kartenzahlung, automatische Abrechnung. Kostenlos und Open Source."
   },
   "actions": {
     "myEvents": "Meine Veranstaltungen",
@@ -294,8 +299,8 @@
     "login": "Anmelden"
   },
   "meta": {
-    "defaultDescription": "Kostenlose Open-Source-Software für Kinderkleiderbasar, Fahrradbörse und Flohmarkt: QR-Etiketten, Kasse per Smartphone, automatische Abrechnung.",
-    "appDescription": "Open-Source-Software für Second-Hand-Basare wie Kinderkleiderbasar, Fahrradbörse, Skibasar und Flohmarkt: Artikel online anmelden, QR-Etiketten drucken, an der Kasse per Smartphone scannen, automatische Abrechnung."
+    "defaultDescription": "Kostenlose Open-Source-Software für Kinderkleiderbasar, Fahrradbörse und Flohmarkt: QR-Etiketten, Kasse per Smartphone, bar oder mit Karte, automatische Abrechnung.",
+    "appDescription": "Open-Source-Software für Second-Hand-Basare wie Kinderkleiderbasar, Fahrradbörse, Skibasar und Flohmarkt: Artikel online anmelden, QR-Etiketten drucken, an der Kasse per Smartphone scannen und bar oder mit Karte kassieren, automatische Abrechnung."
   },
   "kinds": {
     "eyebrow": "Vorlagen",
@@ -303,6 +308,27 @@
     "text": "Kinderbasar, Kleiderbasar, Skibasar oder Fahrradbörse: Die Vorlage stellt Etiketten, Rabatte und Verhandeln passend ein. Ausprobieren geht ohne Konto.",
     "start": "Mit dieser Vorlage starten",
     "more": "Mehr zu jeder Art von Basar:"
+  },
+  "cardPayment": {
+    "eyebrow": "Neu: Kartenzahlung",
+    "title": "Karte dranhalten – der Verkauf bucht sich von selbst",
+    "text": "Die Kasse schickt den Betrag an den Kartenleser, niemand muss ihn eintippen. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro.",
+    "points": {
+      "sumup": "Mit SumUp: in der Android-App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
+      "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",
+      "settlement": "Bar und Karte stehen getrennt in der Abrechnung. Das Geld geht direkt auf dein Konto, BazarPro nimmt nichts dafür."
+    },
+    "cta": "So funktioniert die Kartenzahlung",
+    "demo": {
+      "cash": "Bar",
+      "card": "Karte",
+      "charge": "Mit Karte kassieren",
+      "waiting": "Warte auf Karte …",
+      "sold": "Verkauft",
+      "ready": "Bereit",
+      "present": "Karte dranhalten",
+      "paid": "Bezahlt"
+    }
   },
   "intent": {
     "ask": "Was hast du vor?",

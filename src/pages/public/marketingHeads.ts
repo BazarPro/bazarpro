@@ -53,6 +53,7 @@ export const FEATURE_LIST = [
   'scan',
   'cart',
   'offline',
+  'cardPayment',
   'discounts',
   'offers',
   'questions',
@@ -76,14 +77,14 @@ const BAZAAR_FAQ: Record<EventTypeId, string[]> = {
   kidsBazaar: ['cost', 'numbers', 'hardware', 'offline'],
   clothingBazaar: ['cost', 'fleaMarket', 'photos', 'unsold'],
   skiBazaar: ['cost', 'negotiate', 'questions', 'hardware'],
-  bikeExchange: ['cost', 'police', 'clubs', 'hardware'],
+  bikeExchange: ['cost', 'police', 'clubs', 'hardware', 'cards'],
 };
 
 /** Where the questions of a page are, in the company texts. */
 const FAQ_KEYS: Partial<Record<MarketingPage, { prefix: string; ids: readonly string[] }>> = {
   '/pricing': {
     prefix: 'pricing.faq.items',
-    ids: ['free', 'useCases', 'commission', 'hardware', 'universalLabels', 'selfHost'],
+    ids: ['free', 'useCases', 'commission', 'hardware', 'cards', 'universalLabels', 'selfHost'],
   },
   [COMPARISON_PAGE]: {
     prefix: 'comparison.faq',

@@ -1,4 +1,4 @@
-Stand: 09.11.2026
+Stand: 09.12.2026
 
 ## 1. Verantwortlicher
 
@@ -26,7 +26,7 @@ Je nach Nutzung verarbeiten wir insbesondere folgende Datenkategorien:
 - Authentifizierungsdaten (z. B. Login-Daten, Provider-Informationen)
 - Event- und Produktdaten (z. B. Veranstaltungs- und Artikeldaten)
 - Von Ihnen veröffentlichte Inhalte (z. B. Artikelbeschreibungen, Fotos, öffentliche Fragen und Antworten, Preisvorschläge)
-- Verkaufsdaten (z. B. Verkaufspreis, Rabatt, Zeitpunkt des Verkaufs)
+- Verkaufsdaten (z. B. Verkaufspreis, Rabatt, Zeitpunkt des Verkaufs, Zahlungsart, bei Kartenzahlung mit SumUp der Transaktionscode; keine Kartendaten)
 - Meldungen und Moderationsdaten (z. B. gemeldete Inhalte, Entscheidungen)
 - Nutzungs- und Protokolldaten (z. B. Zugriffszeitpunkte, technische Ereignisse)
 - Kommunikationsdaten (z. B. Support-Anfragen)
@@ -88,7 +88,19 @@ Veranstalter können einen Verkäufer von ihrem Basar ausschließen und angemeld
 
 Veranstalter können für ihren Basar Plakate, Flyer und Bilder für soziale Netzwerke erstellen. Die Bilder und PDF-Dateien entstehen im Browser auf dem Gerät des Veranstalters. Gespeichert werden nur die gewählten Einstellungen und Texte beim Basar, damit das ganze Veranstalter-Team damit weiterarbeiten kann; sie sind nur für dieses Team sichtbar. Ein eigenes Bild, das der Veranstalter dafür auswählt, wird nicht hochgeladen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Die Texte werden mit der Seite des Basars gelöscht (siehe Speicherdauer).
 
-## 10. Meldungen und Moderation
+## 10. Kartenzahlung an der Kasse
+
+Veranstalter können für ihren Basar die Kartenzahlung an der Kasse einschalten. Kassiert wird dann mit einem Kartenterminal des Veranstalters. Wir sind dabei kein Zahlungsdienstleister: Das Geld fließt nicht über uns, und Kartendaten erhalten oder speichern wir nicht.
+
+**Eigenes Terminal:** Nutzt der Veranstalter ein Terminal eines beliebigen Anbieters, tippt das Kassenteam den Betrag dort ein. Wir speichern beim Verkauf nur, dass er mit Karte bezahlt wurde.
+
+**SumUp:** Veranstalter können ihr Konto bei SumUp mit der Plattform verbinden. Dafür speichern wir ihre SumUp-Händlernummer und, verschlüsselt, die Zugangsschlüssel, die SumUp bei der Verbindung ausstellt. Mit ihnen kassieren alle Kassen des Veranstalter-Teams über dieses Konto, ohne eigene Anmeldung bei SumUp. Bei einem Verkauf übermitteln wir an SumUp den Betrag und eine zufällige Kennung des Verkaufs. Im Browser schickt unser Server den Betrag über die Schnittstelle von SumUp an einen Kartenleser des Veranstalters (SumUp Solo) und fragt den Stand der Zahlung ab. Nach der Zahlung speichern wir beim Verkauf die Zahlungsart und den Transaktionscode von SumUp, damit das Team die Zahlung bei SumUp wiederfindet, z. B. für eine Erstattung. Art der Karte und letzte vier Ziffern zeigt die Kasse nur kurz an; wir speichern sie nicht.
+
+Die Kartenzahlung selbst wickelt SumUp in eigener Verantwortung ab, auf Grundlage des Vertrags zwischen Veranstalter und SumUp. Dabei verarbeitet SumUp die Kartendaten des Käufers und, in der App, Standort- und Gerätedaten (siehe Abschnitt 14). Es gelten die Datenschutzbestimmungen von SumUp (sumup.com/de-de/datenschutzbestimmungen). Anbieter ist die SumUp-Gesellschaft, mit der der Veranstalter seinen Vertrag geschlossen hat, für Händler im Europäischen Wirtschaftsraum in der Regel die SumUp Limited, Block 8, Harcourt Centre, Charlotte Way, Dublin 2, D02 K580, Irland.
+
+Rechtsgrundlage ist die Durchführung des Nutzungsvertrags mit dem Veranstalter und des Kaufs an der Kasse (Art. 6 Abs. 1 lit. b DSGVO). Die Zugangsschlüssel löschen wir, sobald der Veranstalter die Verbindung trennt (in den Einstellungen des Basars oder bei SumUp) oder sein Konto löscht. Zahlungsart und Transaktionscode bleiben so lange wie die übrigen Angaben zum Verkauf (siehe Speicherdauer).
+
+## 11. Meldungen und Moderation
 
 Jede Person kann Inhalte melden, die sie für rechtswidrig oder regelwidrig hält. Wir verarbeiten dabei den gemeldeten Inhalt, den Grund, Ihre Beschreibung sowie Ihr Nutzerkonto oder, ohne Konto, Ihre E-Mail-Adresse, um Sie über unsere Entscheidung zu informieren.
 
@@ -96,13 +108,13 @@ Schränken wir Inhalte ein (z. B. Ausblenden eines Artikels, Löschen einer Frag
 
 Die Verarbeitung dient der Erfüllung unserer Pflichten als Hostingdiensteanbieter nach dem Digital Services Act (Art. 16 und 17 DSA; Art. 6 Abs. 1 lit. c DSGVO) sowie unserem berechtigten Interesse an einer sicheren und rechtskonformen Plattform (Art. 6 Abs. 1 lit. f DSGVO). Meldungen und Protokolleinträge speichern wir, solange dies zur Nachvollziehbarkeit der Entscheidung und zur Abwehr von Ansprüchen erforderlich ist.
 
-## 11. Kalender-Weiterleitung und Teilen
+## 12. Kalender-Weiterleitung und Teilen
 
 Auf Eventseiten bieten wir eine Weiterleitung zu Google Kalender an. Wenn Sie diese Funktion nutzen, wird eine Verbindung zu Google hergestellt. Dabei können technische Daten wie IP-Adresse, Browserinformationen und Referrer uebermittelt werden. Die Nutzung erfolgt freiwillig und auf Grundlage Ihrer Einwilligung durch die Aktivierung der Funktion.
 
 Auf der Seite für Werbematerial gibt es Schaltflächen zum Teilen. „Datei teilen“ übergibt die erstellte Datei an den Teilen-Dialog Ihres Geräts; wohin Sie sie weitergeben (z. B. WhatsApp, Instagram, Facebook), entscheiden Sie, und es gelten die Datenschutzbestimmungen des gewählten Dienstes. Die Schaltflächen für WhatsApp, Facebook, Telegram und E-Mail sind einfache Links: Erst wenn Sie einen anklicken, öffnet Ihr Browser die Seite oder App des Anbieters und übermittelt ihr den Link zum Basar sowie technische Daten wie IP-Adresse und Browserinformationen. Vorher laden wir nichts von diesen Anbietern. Anbieter sind die WhatsApp Ireland Limited und die Meta Platforms Ireland Limited (beide 4 Grand Canal Square, Dublin 2, Irland) sowie die Telegram Messenger Inc.; bei diesen Anbietern ist eine Übermittlung in Drittländer wie die USA möglich. Die Nutzung ist freiwillig; Rechtsgrundlage ist Ihre Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO).
 
-## 12. Plausible Analytics
+## 13. Plausible Analytics
 
 Wir nutzen auf unserer Website und in der Dokumentation unter docs.bazarpro.de den Analysedienst Plausible Analytics. Anbieter ist die Plausible Insights OÜ, Västriku tn 2, 50403 Tartu, Estland.
 
@@ -110,7 +122,7 @@ Besonderheit: Wir betreiben Plausible Analytics als selbstgehostete Instanz auf 
 
 Plausible Analytics dient der statistischen Auswertung der Besucherzahlen und des Nutzungsverhaltens, um unser Angebot kontinuierlich zu verbessern. Dabei werden keine Cookies gesetzt und keine personenbezogenen Daten gespeichert. Die IP-Adresse wird lediglich in anonymisierter (gehashter) Form kurzzeitig verarbeitet, um Unique Visitors zu unterscheiden. Eine Identifizierung einzelner Besucher ist nicht möglich. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse). Unser berechtigtes Interesse liegt in der bedarfsgerechten Gestaltung und Optimierung unserer Webseite.
 
-## 13. App für Android
+## 14. App für Android
 
 BazarPro gibt es auch als App für Android, erhältlich bei Google Play. Die App zeigt dieselbe Plattform wie die Website und verarbeitet dieselben Daten wie in diesem Dokument beschrieben. Zusätzlich gilt:
 
@@ -119,15 +131,16 @@ BazarPro gibt es auch als App für Android, erhältlich bei Google Play. Die App
 - **Kamera:** Die App fragt nach der Kamera-Berechtigung, um QR-Codes zu scannen (Warenannahme, Kasse, digitaler Ausweis) und Fotos von Artikeln aufzunehmen. Die Kamerabilder werden auf dem Gerät ausgewertet; zu uns übertragen werden nur die Fotos, die Sie selbst zu einem Artikel hochladen. Die Berechtigung können Sie in den Einstellungen Ihres Geräts jederzeit entziehen.
 - **Anmeldung mit Google oder GitHub:** Die Anmeldung öffnet sich im Browser Ihres Geräts und führt danach zurück in die App (siehe Abschnitt 6).
 - **Dateien:** Etiketten, Belege, Werbematerial und Kalendereinträge übergibt die App an den Teilen-Dialog Ihres Geräts. Wohin Sie sie weitergeben, entscheiden Sie.
-- **Keine Analyse, keine Werbung:** In der App läuft kein Analysedienst (auch nicht Plausible Analytics) und keine Werbung. Wir binden keine Tracking- oder Werbe-SDKs von Dritten ein.
+- **Kartenzahlung mit SumUp:** Für Kartenzahlungen an der Kasse enthält die App das SDK von SumUp. Kassiert ein Kassenteam mit einem SumUp-Kartenleser, fragt die App nach Bluetooth, um sich mit dem Kartenleser zu verbinden, und nach dem Standort, den SumUp für Kartenzahlungen verlangt (z. B. zur Betrugsprävention). Das SDK übermittelt dann Zahlungs-, Geräte- und Standortdaten an SumUp, das sie in eigener Verantwortung verarbeitet (siehe Abschnitt 10). Wer nicht mit Karte kassiert, braucht keine dieser Berechtigungen.
+- **Keine Analyse, keine Werbung:** In der App läuft kein Analysedienst (auch nicht Plausible Analytics) und keine Werbung. Wir binden keine Tracking- oder Werbe-SDKs von Dritten ein. Das einzige SDK eines Dritten in der App ist das von SumUp für die Kartenzahlung.
 
 Bei der Installation und bei Updates verarbeitet Google (Google Play) Daten in eigener Verantwortung, z. B. Ihr Google-Konto. Darauf haben wir keinen Einfluss; es gelten die Datenschutzbestimmungen von Google.
 
-## 14. Protokolldaten und IT-Sicherheit
+## 15. Protokolldaten und IT-Sicherheit
 
 Beim Zugriff auf die Plattform werden aus technischen Gründen Protokolldaten verarbeitet (z. B. IP-Adresse, Datum/Uhrzeit, aufgerufene Ressource, Browserinformationen). Die Verarbeitung erfolgt zur Gewährleistung von Stabilität, Sicherheit und Missbrauchsprävention auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO.
 
-## 15. Speicherdauer und Löschung
+## 16. Speicherdauer und Löschung
 
 Personenbezogene Daten werden nur so lange gespeichert, wie dies für die jeweiligen Zwecke erforderlich ist oder gesetzliche Aufbewahrungspflichten bestehen.
 
@@ -137,21 +150,22 @@ Danach werden die Daten gelöscht oder datenschutzkonform anonymisiert, sofern k
 
 Ein automatischer Löschlauf prüft täglich diese Fristen:
 
-| Daten                                                                                                      | Löschung                                                                                                                                              |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Artikel, die bei einem Basar verkauft wurden, mit Bildern, Beschreibung, Fragen und Preisvorschlägen       | 3 Monate nach dem Basar (Abholung, Auszahlung, Rückfragen). Öffentlich abrufbar sind die Artikel eines Basars schon ab seinem Ende nicht mehr.        |
-| Nicht verkaufte und zurückgegebene Artikel                                                                 | bleiben in Ihrem Konto, bis Sie sie löschen                                                                                                           |
-| Seite eines Basars mit Titelbild, Lageplan, Beschreibung, Werbetexten und Nachrichten an die Verkäufer     | 12 Monate nach dem Basar; danach sieht nur noch das Team des Veranstalters Titel, Datum, Ort und Abrechnung                                           |
-| Verkäufe und die Angaben der Verkäufer für die Abrechnung (Name, Anschrift, Kontaktdaten, Verkäufernummer) | 8 Jahre nach Ende des Jahres, in dem der Basar stattfand (Aufbewahrungspflicht des Veranstalters, § 147 AO); dann wird der Basar vollständig gelöscht |
-| Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                    | Anschrift und Kontaktdaten 3 Jahre nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer               |
-| Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                   | 3 Monate nach ihrem letzten Basar                                                                                                                     |
-| Einladungen per E-Mail mit der angegebenen Adresse                                                         | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                     |
-| Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                        | 3 Monate nach dem Basar                                                                                                                               |
-| Ausschlüsse von Verkäufern mit Begründung                                                                  | 3 Monate nach dem Basar                                                                                                                               |
-| Nachrichten über das Kontaktformular                                                                       | 6 Monate nach der Bearbeitung, unbearbeitet doppelt so lange                                                                                          |
-| Meldungen: E-Mail-Adresse, Konto und Angaben der meldenden Person                                          | 6 Monate nach Erledigung                                                                                                                              |
-| Moderationsprotokoll                                                                                       | 2 Jahre                                                                                                                                               |
-| Abgelaufene Anmeldungen und Einmalcodes                                                                    | nach Ablauf                                                                                                                                           |
+| Daten                                                                                                                                        | Löschung                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Artikel, die bei einem Basar verkauft wurden, mit Bildern, Beschreibung, Fragen und Preisvorschlägen                                         | 3 Monate nach dem Basar (Abholung, Auszahlung, Rückfragen). Öffentlich abrufbar sind die Artikel eines Basars schon ab seinem Ende nicht mehr.        |
+| Nicht verkaufte und zurückgegebene Artikel                                                                                                   | bleiben in Ihrem Konto, bis Sie sie löschen                                                                                                           |
+| Seite eines Basars mit Titelbild, Lageplan, Beschreibung, Werbetexten und Nachrichten an die Verkäufer                                       | 12 Monate nach dem Basar; danach sieht nur noch das Team des Veranstalters Titel, Datum, Ort und Abrechnung                                           |
+| Verkäufe mit Zahlungsart und Transaktionscode, die Angaben der Verkäufer für die Abrechnung (Name, Anschrift, Kontaktdaten, Verkäufernummer) | 8 Jahre nach Ende des Jahres, in dem der Basar stattfand (Aufbewahrungspflicht des Veranstalters, § 147 AO); dann wird der Basar vollständig gelöscht |
+| Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                                                      | Anschrift und Kontaktdaten 3 Jahre nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer               |
+| Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                                                     | 3 Monate nach ihrem letzten Basar                                                                                                                     |
+| Verbindung eines Veranstalters mit SumUp (Händlernummer, Zugangsschlüssel)                                                                   | bis der Veranstalter die Verbindung trennt oder sein Konto löscht                                                                                     |
+| Einladungen per E-Mail mit der angegebenen Adresse                                                                                           | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                     |
+| Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                                                          | 3 Monate nach dem Basar                                                                                                                               |
+| Ausschlüsse von Verkäufern mit Begründung                                                                                                    | 3 Monate nach dem Basar                                                                                                                               |
+| Nachrichten über das Kontaktformular                                                                                                         | 6 Monate nach der Bearbeitung, unbearbeitet doppelt so lange                                                                                          |
+| Meldungen: E-Mail-Adresse, Konto und Angaben der meldenden Person                                                                            | 6 Monate nach Erledigung                                                                                                                              |
+| Moderationsprotokoll                                                                                                                         | 2 Jahre                                                                                                                                               |
+| Abgelaufene Anmeldungen und Einmalcodes                                                                                                      | nach Ablauf                                                                                                                                           |
 
 ### Konto löschen
 
@@ -165,7 +179,7 @@ Wurde Ihr Konto gesperrt, speichern wir nach der Löschung zwei Jahre lang einen
 
 Möchten Sie die Löschung per E-Mail beantragen oder können Sie sich nicht mehr anmelden, schreiben Sie uns an datenschutz@bazarpro.de von der E-Mail-Adresse Ihres Kontos. Wir löschen Ihr Konto dann endgültig und bestätigen Ihnen die Löschung.
 
-## 16. Empfänger von Daten
+## 17. Empfänger von Daten
 
 Zugriff auf personenbezogene Daten erhalten nur Stellen, die diese zur Erfüllung der vertraglichen und gesetzlichen Aufgaben benötigen. Eine Weitergabe erfolgt insbesondere an:
 
@@ -173,9 +187,10 @@ Zugriff auf personenbezogene Daten erhalten nur Stellen, die diese zur Erfüllun
 - IT- und Hosting-Dienstleister (Auftragsverarbeiter)
 - GitHub, Inc. (USA) als Hoster der Dokumentation unter docs.bazarpro.de (Zugriffsdaten, siehe Abschnitt 7)
 - Versanddienstleister für transaktionale E-Mails
+- SumUp als Anbieter der Kartenzahlung, wenn ein Veranstalter sein SumUp-Konto verbunden hat (Betrag und Kennung des Verkaufs, siehe Abschnitt 10)
 - Behörden und öffentliche Stellen bei gesetzlicher Verpflichtung
 
-## 17. Rechte betroffener Personen
+## 18. Rechte betroffener Personen
 
 Sie haben nach Maßgabe der gesetzlichen Voraussetzungen insbesondere folgende Rechte:
 
@@ -187,21 +202,21 @@ Sie haben nach Maßgabe der gesetzlichen Voraussetzungen insbesondere folgende R
 - Widerspruch gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (Art. 21 DSGVO)
 - Widerruf erteilter Einwilligungen mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO)
 
-## 18. Beschwerderecht bei einer Aufsichtsbehörde
+## 19. Beschwerderecht bei einer Aufsichtsbehörde
 
 Sie haben das Recht, sich bei einer Datenschutzaufsichtsbehörde zu beschweren, insbesondere in dem Mitgliedstaat Ihres gewöhnlichen Aufenthalts, Ihres Arbeitsplatzes oder des Orts des mutmaßlichen Verstoßes (Art. 77 DSGVO).
 
 Zuständige Datenschutzaufsichtsbehörde für den nicht-öffentlichen und öffentlichen Bereich in Baden-Württemberg ist:\
 Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg (LfDI).
 
-## 19. Pflicht zur Bereitstellung von Daten
+## 20. Pflicht zur Bereitstellung von Daten
 
 Die Bereitstellung bestimmter personenbezogener Daten ist für die Begründung und Durchführung des Nutzungsvertrags erforderlich. Ohne diese Daten ist eine Nutzung wesentlicher Funktionen der Plattform nicht möglich.
 
-## 20. Automatisierte Entscheidungsfindung
+## 21. Automatisierte Entscheidungsfindung
 
 Eine automatisierte Entscheidungsfindung einschließlich Profiling im Sinne von Art. 22 DSGVO findet derzeit nicht statt.
 
-## 21. Änderungen dieser Datenschutzerklärung
+## 22. Änderungen dieser Datenschutzerklärung
 
 Wir behalten uns vor, diese Datenschutzerklärung mit Wirkung für die Zukunft anzupassen, sofern dies aufgrund geänderter Rechtslage, technischer Änderungen oder Weiterentwicklung unserer Leistungen erforderlich ist. Es gilt die jeweils auf der Plattform veröffentlichte Fassung.

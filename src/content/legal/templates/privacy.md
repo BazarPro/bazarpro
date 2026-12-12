@@ -28,7 +28,7 @@ Je nach Nutzung verarbeiten wir insbesondere folgende Datenkategorien:
 - Authentifizierungsdaten (z. B. Login-Daten, Provider-Informationen)
 - Event- und Produktdaten (z. B. Veranstaltungs- und Artikeldaten)
 - Von Ihnen veröffentlichte Inhalte (z. B. Artikelbeschreibungen, Fotos, öffentliche Fragen und Antworten, Preisvorschläge)
-- Verkaufsdaten (z. B. Verkaufspreis, Rabatt, Zeitpunkt des Verkaufs)
+- Verkaufsdaten (z. B. Verkaufspreis, Rabatt, Zeitpunkt des Verkaufs, Zahlungsart, bei Kartenzahlung mit SumUp der Transaktionscode; keine Kartendaten)
 - Meldungen und Moderationsdaten (z. B. gemeldete Inhalte, Entscheidungen)
 - Nutzungs- und Protokolldaten (z. B. Zugriffszeitpunkte, technische Ereignisse)
 - Kommunikationsdaten (z. B. Support-Anfragen)
@@ -96,6 +96,20 @@ Schränken wir Inhalte ein (z. B. Ausblenden eines Artikels, Löschen einer Frag
 
 Die Verarbeitung dient der Erfüllung unserer Pflichten als Hostingdiensteanbieter nach dem Digital Services Act (Art. 16 und 17 DSA; Art. 6 Abs. 1 lit. c DSGVO) sowie unserem berechtigten Interesse an einer sicheren und rechtskonformen Plattform (Art. 6 Abs. 1 lit. f DSGVO). Meldungen und Protokolleinträge speichern wir, solange dies zur Nachvollziehbarkeit der Entscheidung und zur Abwehr von Ansprüchen erforderlich ist.
 
+## Kartenzahlung an der Kasse
+
+[[Vorlage: Die Absätze zu SumUp sind nur nötig, wenn auf eurem Server die Kartenzahlung mit SumUp eingerichtet ist (SUMUP_CLIENT_ID und SUMUP_CLIENT_SECRET, siehe docs/env.md). Sonst die Absätze zu SumUp löschen, ebenso SumUp bei den Fristen und den Empfängern.]]
+
+Veranstalter können für ihren Basar die Kartenzahlung an der Kasse einschalten. Kassiert wird dann mit einem Kartenterminal des Veranstalters. Wir sind dabei kein Zahlungsdienstleister: Das Geld fließt nicht über uns, und Kartendaten erhalten oder speichern wir nicht.
+
+**Eigenes Terminal:** Nutzt der Veranstalter ein Terminal eines beliebigen Anbieters, tippt das Kassenteam den Betrag dort ein. Wir speichern beim Verkauf nur, dass er mit Karte bezahlt wurde.
+
+**SumUp:** Veranstalter können ihr Konto bei SumUp mit der Plattform verbinden. Dafür speichern wir ihre SumUp-Händlernummer und, verschlüsselt, die Zugangsschlüssel, die SumUp bei der Verbindung ausstellt. Mit ihnen kassieren alle Kassen des Veranstalter-Teams über dieses Konto, ohne eigene Anmeldung bei SumUp. Bei einem Verkauf übermitteln wir an SumUp den Betrag und eine zufällige Kennung des Verkaufs. Im Browser schickt unser Server den Betrag über die Schnittstelle von SumUp an einen Kartenleser des Veranstalters (SumUp Solo) und fragt den Stand der Zahlung ab. Nach der Zahlung speichern wir beim Verkauf die Zahlungsart und den Transaktionscode von SumUp, damit das Team die Zahlung bei SumUp wiederfindet, z. B. für eine Erstattung. Art der Karte und letzte vier Ziffern zeigt die Kasse nur kurz an; wir speichern sie nicht.
+
+Die Kartenzahlung selbst wickelt SumUp in eigener Verantwortung ab, auf Grundlage des Vertrags zwischen Veranstalter und SumUp. Dabei verarbeitet SumUp die Kartendaten des Käufers und, in der App, Standort- und Gerätedaten. Es gelten die Datenschutzbestimmungen von SumUp (sumup.com/de-de/datenschutzbestimmungen). Anbieter ist die SumUp-Gesellschaft, mit der der Veranstalter seinen Vertrag geschlossen hat, für Händler im Europäischen Wirtschaftsraum in der Regel die SumUp Limited, Block 8, Harcourt Centre, Charlotte Way, Dublin 2, D02 K580, Irland.
+
+Rechtsgrundlage ist die Durchführung des Nutzungsvertrags mit dem Veranstalter und des Kaufs an der Kasse (Art. 6 Abs. 1 lit. b DSGVO). Die Zugangsschlüssel löschen wir, sobald der Veranstalter die Verbindung trennt (in den Einstellungen des Basars oder bei SumUp) oder sein Konto löscht. Zahlungsart und Transaktionscode bleiben so lange wie die übrigen Angaben zum Verkauf (siehe Speicherdauer).
+
 ## Kalender-Weiterleitung und Teilen
 
 Auf Eventseiten bieten wir eine Weiterleitung zu Google Kalender an. Wenn Sie diese Funktion nutzen, wird eine Verbindung zu Google hergestellt. Dabei können technische Daten wie IP-Adresse, Browserinformationen und Referrer uebermittelt werden. Die Nutzung erfolgt freiwillig und auf Grundlage Ihrer Einwilligung durch die Aktivierung der Funktion.
@@ -118,21 +132,22 @@ Danach werden die Daten gelöscht oder datenschutzkonform anonymisiert, sofern k
 
 Ein automatischer Löschlauf prüft täglich diese Fristen:
 
-| Daten                                                                                                      | Löschung                                                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Artikel, die bei einem Basar verkauft wurden, mit Bildern, Beschreibung, Fragen und Preisvorschlägen       | 3 Monate nach dem Basar (Abholung, Auszahlung, Rückfragen). Öffentlich abrufbar sind die Artikel eines Basars schon ab seinem Ende nicht mehr.                                           |
-| Nicht verkaufte und zurückgegebene Artikel                                                                 | bleiben in Ihrem Konto, bis Sie sie löschen                                                                                                                                              |
-| Seite eines Basars mit Titelbild, Lageplan, Beschreibung, Werbetexten und Nachrichten an die Verkäufer     | [[12 Monate, siehe RETENTION_EVENT_PUBLIC_DAYS]] nach dem Basar; danach sieht nur noch das Team des Veranstalters Titel, Datum, Ort und Abrechnung                                       |
-| Verkäufe und die Angaben der Verkäufer für die Abrechnung (Name, Anschrift, Kontaktdaten, Verkäufernummer) | [[8 Jahre, siehe RETENTION_RECORDS_YEARS]] nach Ende des Jahres, in dem der Basar stattfand (Aufbewahrungspflicht des Veranstalters, § 147 AO); dann wird der Basar vollständig gelöscht |
-| Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                    | Anschrift und Kontaktdaten [[3 Jahre, siehe RETENTION_SELLER_RECORD_YEARS]] nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer         |
-| Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                   | [[3 Monate, siehe RETENTION_WALK_IN_CONTACT_DAYS]] nach ihrem letzten Basar                                                                                                              |
-| Einladungen per E-Mail mit der angegebenen Adresse                                                         | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                                                        |
-| Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                        | 3 Monate nach dem Basar                                                                                                                                                                  |
-| Ausschlüsse von Verkäufern mit Begründung                                                                  | 3 Monate nach dem Basar                                                                                                                                                                  |
-| Nachrichten über das Kontaktformular                                                                       | [[6 Monate, siehe RETENTION_CONTACT_MESSAGE_DAYS]] nach der Bearbeitung, unbearbeitet doppelt so lange                                                                                   |
-| Meldungen: E-Mail-Adresse, Konto und Angaben der meldenden Person                                          | [[6 Monate, siehe RETENTION_REPORT_DAYS]] nach Erledigung                                                                                                                                |
-| Moderationsprotokoll                                                                                       | [[2 Jahre, siehe RETENTION_MODERATION_LOG_DAYS]]                                                                                                                                         |
-| Abgelaufene Anmeldungen und Einmalcodes                                                                    | nach Ablauf                                                                                                                                                                              |
+| Daten                                                                                                                                        | Löschung                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Artikel, die bei einem Basar verkauft wurden, mit Bildern, Beschreibung, Fragen und Preisvorschlägen                                         | 3 Monate nach dem Basar (Abholung, Auszahlung, Rückfragen). Öffentlich abrufbar sind die Artikel eines Basars schon ab seinem Ende nicht mehr.                                           |
+| Nicht verkaufte und zurückgegebene Artikel                                                                                                   | bleiben in Ihrem Konto, bis Sie sie löschen                                                                                                                                              |
+| Seite eines Basars mit Titelbild, Lageplan, Beschreibung, Werbetexten und Nachrichten an die Verkäufer                                       | [[12 Monate, siehe RETENTION_EVENT_PUBLIC_DAYS]] nach dem Basar; danach sieht nur noch das Team des Veranstalters Titel, Datum, Ort und Abrechnung                                       |
+| Verkäufe mit Zahlungsart und Transaktionscode, die Angaben der Verkäufer für die Abrechnung (Name, Anschrift, Kontaktdaten, Verkäufernummer) | [[8 Jahre, siehe RETENTION_RECORDS_YEARS]] nach Ende des Jahres, in dem der Basar stattfand (Aufbewahrungspflicht des Veranstalters, § 147 AO); dann wird der Basar vollständig gelöscht |
+| Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                                                      | Anschrift und Kontaktdaten [[3 Jahre, siehe RETENTION_SELLER_RECORD_YEARS]] nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer         |
+| Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                                                     | [[3 Monate, siehe RETENTION_WALK_IN_CONTACT_DAYS]] nach ihrem letzten Basar                                                                                                              |
+| Verbindung eines Veranstalters mit SumUp (Händlernummer, Zugangsschlüssel)                                                                   | bis der Veranstalter die Verbindung trennt oder sein Konto löscht                                                                                                                        |
+| Einladungen per E-Mail mit der angegebenen Adresse                                                                                           | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                                                        |
+| Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                                                          | 3 Monate nach dem Basar                                                                                                                                                                  |
+| Ausschlüsse von Verkäufern mit Begründung                                                                                                    | 3 Monate nach dem Basar                                                                                                                                                                  |
+| Nachrichten über das Kontaktformular                                                                                                         | [[6 Monate, siehe RETENTION_CONTACT_MESSAGE_DAYS]] nach der Bearbeitung, unbearbeitet doppelt so lange                                                                                   |
+| Meldungen: E-Mail-Adresse, Konto und Angaben der meldenden Person                                                                            | [[6 Monate, siehe RETENTION_REPORT_DAYS]] nach Erledigung                                                                                                                                |
+| Moderationsprotokoll                                                                                                                         | [[2 Jahre, siehe RETENTION_MODERATION_LOG_DAYS]]                                                                                                                                         |
+| Abgelaufene Anmeldungen und Einmalcodes                                                                                                      | nach Ablauf                                                                                                                                                                              |
 
 ### Konto löschen
 
@@ -153,6 +168,7 @@ Zugriff auf personenbezogene Daten erhalten nur Stellen, die diese zur Erfüllun
 - Veranstalter und deren Helferteam, soweit Sie an deren Veranstaltung teilnehmen (Teilnahme-, Artikel- und Verkaufsdaten)
 - IT- und Hosting-Dienstleister (Auftragsverarbeiter)
 - Versanddienstleister für transaktionale E-Mails
+- SumUp als Anbieter der Kartenzahlung, wenn ein Veranstalter sein SumUp-Konto verbunden hat (Betrag und Kennung des Verkaufs, siehe „Kartenzahlung an der Kasse“)
 - Behörden und öffentliche Stellen bei gesetzlicher Verpflichtung
 
 ## Rechte betroffener Personen

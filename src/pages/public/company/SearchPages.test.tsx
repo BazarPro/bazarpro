@@ -24,9 +24,9 @@ describe.each(['de', 'en'])('search pages in %s', (language) => {
       </MemoryRouter>
     );
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    // Four steps and four questions
+    // Four steps and at least four questions
     expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(4);
-    expect(container.querySelectorAll('details')).toHaveLength(4);
+    expect(container.querySelectorAll('details').length).toBeGreaterThanOrEqual(4);
     // The start opens the wizard with this template
     expect(container.querySelectorAll('a[href^="/"]').length).toBeGreaterThan(0);
     expectNoMissingTexts(container);

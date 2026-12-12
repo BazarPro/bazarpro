@@ -42,6 +42,7 @@ import { OfflineBanner } from './components/layout/OfflineBanner';
 import { LanguageHint } from './components/layout/LanguageVersions';
 import { OwnCheckInKeySync } from './components/OwnCheckInKeySync';
 import { Header } from './components/layout/Header';
+import { scrollToHash } from './components/marketing/scrollToSection';
 import { SidebarProvider } from './context/SidebarProvider';
 import { OnboardingProvider } from './context/OnboardingContext';
 import { OnboardingOverlay } from './components/onboarding/OnboardingOverlay';
@@ -218,8 +219,10 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
+    // A link to a section (`/features#card-payment`) lands on it, not at the top.
+    if (location.hash) return scrollToHash(location.hash);
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, location.hash]);
 
   return null;
 }

@@ -65,7 +65,7 @@ const ROWS: Row[] = [
   {
     id: 'cardPayment',
     cells: {
-      bazarpro: { value: 'no' },
+      bazarpro: { value: 'yes', note: 'sumup' },
       basarlino: { value: 'yes', note: 'sumup' },
       easybasar: unknown,
       unserbasar: unknown,

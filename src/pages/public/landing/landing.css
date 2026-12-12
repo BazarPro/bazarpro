@@ -270,7 +270,179 @@
   animation: landing-hero-sold 8s ease-out infinite both;
 }
 
+/* Card payment (CardPaymentScene), one 9s cycle: tap "charge by card" on the phone, the
+   amount travels to the terminal, a card is held to it, both say paid, back to the start.
+   Base styles show the paid end state (reduced motion). */
+@keyframes landing-card-tap {
+  0%,
+  8%,
+  14%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+  10% {
+    transform: scale(0.92);
+  }
+  13% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+@keyframes landing-card-wait {
+  0%,
+  11% {
+    opacity: 0;
+  }
+  13%,
+  58% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes landing-card-done {
+  0%,
+  58% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  61%,
+  92% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes landing-card-send {
+  0%,
+  13% {
+    opacity: 0;
+    left: 0%;
+  }
+  15% {
+    opacity: 1;
+    left: 12%;
+  }
+  25% {
+    opacity: 1;
+    left: 88%;
+  }
+  28%,
+  100% {
+    opacity: 0;
+    left: 100%;
+  }
+}
+@keyframes landing-card-amount {
+  0%,
+  25% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  28%,
+  58% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes landing-card-paid {
+  0%,
+  56% {
+    opacity: 0;
+  }
+  59%,
+  92% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes landing-card-card {
+  0%,
+  32% {
+    opacity: 0;
+    transform: translate(70%, 60%);
+  }
+  42%,
+  60% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translate(70%, 60%);
+  }
+}
+@keyframes landing-card-waves {
+  0%,
+  40%,
+  47%,
+  54%,
+  60%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  43.5%,
+  50.5%,
+  57% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+.landing-card-wait,
+.landing-card-amount,
+.landing-card-send {
+  opacity: 0;
+}
+.landing-card-tap {
+  animation: landing-card-tap 9s ease-out infinite both;
+}
+.landing-card-wait {
+  animation: landing-card-wait 9s ease-out infinite both;
+}
+.landing-card-done {
+  animation: landing-card-done 9s ease-out infinite both;
+}
+.landing-card-send {
+  animation: landing-card-send 9s ease-in-out infinite both;
+}
+.landing-card-amount {
+  animation: landing-card-amount 9s ease-out infinite both;
+}
+.landing-card-paid {
+  animation: landing-card-paid 9s ease-out infinite both;
+}
+.landing-card-card {
+  animation: landing-card-card 9s ease-in-out infinite both;
+}
+.landing-card-waves {
+  animation: landing-card-waves 9s ease-in-out infinite both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .landing-card-tap,
+  .landing-card-wait,
+  .landing-card-done,
+  .landing-card-send,
+  .landing-card-amount,
+  .landing-card-paid,
+  .landing-card-card,
+  .landing-card-waves,
   .landing-hero-scan-a,
   .landing-hero-scan-b,
   .landing-hero-line-a,
