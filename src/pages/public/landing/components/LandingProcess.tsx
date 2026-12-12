@@ -192,7 +192,7 @@ export function LandingProcess() {
   return (
     <section id="process-section" className="scroll-mt-20 pt-14 sm:pt-20">
       <div className="container mx-auto px-4">
-        <div className="landing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
+        <div className="marketing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('process.eyebrow')}
           </p>

@@ -1,3 +1,6 @@
+import { Tag } from 'lucide-react';
+import { MarketFlags } from '../../../../components/marketing/MarketFlags';
+import '../../../../components/marketing/marketing.css';
 import type { ReactNode } from 'react';
 
 interface MarketingHeroProps {
@@ -7,24 +10,39 @@ interface MarketingHeroProps {
   actions?: ReactNode;
 }
 
-/** Page header of the marketing pages, in the style of the landing hero. */
+export function MarketingTitle({ eyebrow, title }: Pick<MarketingHeroProps, 'eyebrow' | 'title'>) {
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 355 115"
+        className="pointer-events-none absolute -left-4 -top-5 hidden w-[18vw] max-w-72 -rotate-6 lg:block"
+      >
+        <MarketFlags />
+      </svg>
+      <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-primary">
+        <Tag className="size-4 -rotate-12" />
+        {eyebrow}
+      </p>
+      <h1 className="marketing-enter mx-auto mt-4 max-w-3xl text-balance text-[clamp(2rem,7vw,4rem)] font-extrabold leading-[1.09] tracking-[-0.045em]">
+        {title}
+      </h1>
+    </>
+  );
+}
+
 export function MarketingHero({ eyebrow, title, children, actions }: MarketingHeroProps) {
   return (
-    <section className="relative isolate overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -top-48 left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-      </div>
-      <div className="container mx-auto max-w-3xl space-y-6 px-4 py-16 text-center sm:py-24">
-        <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
-        <h1 className="text-balance text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl md:text-6xl">
-          {title}
-        </h1>
-        <div className="mx-auto max-w-2xl text-pretty text-lg text-muted-foreground sm:text-xl">
+    <section className="marketing-intro relative mb-10 overflow-hidden border-b sm:mb-14">
+      <div className="mx-auto max-w-4xl px-5 py-11 text-center sm:py-16">
+        <MarketingTitle eyebrow={eyebrow} title={title} />
+        <div className="marketing-enter mx-auto mt-6 max-w-2xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
           {children}
         </div>
         {actions && (
-          <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">{actions}</div>
+          <div className="marketing-enter mt-7 flex flex-col justify-center gap-3 sm:flex-row [&>a]:rounded-xl motion-safe:[&>a:hover]:-translate-y-0.5">
+            {actions}
+          </div>
         )}
       </div>
     </section>
@@ -39,7 +57,7 @@ interface SectionHeadingProps {
 
 export function SectionHeading({ eyebrow, title, children }: SectionHeadingProps) {
   return (
-    <div className="mx-auto mb-12 max-w-2xl space-y-4 text-center sm:mb-16">
+    <div className="marketing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
       {eyebrow && (
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
       )}

@@ -17,7 +17,7 @@ export function LandingCardPayment() {
   const { t } = useTranslation('landing');
   const { page } = useMarketing();
   return (
-    <section className="pb-20 sm:pb-24">
+    <section className="marketing-reveal pb-14 sm:pb-20">
       <div className="container mx-auto max-w-6xl px-4">
         <div className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[2rem] border bg-gradient-to-bl from-primary/10 via-card to-card p-6 sm:p-10 lg:grid-cols-2 lg:gap-14">
           <CardPaymentScene />

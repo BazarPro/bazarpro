@@ -41,14 +41,14 @@ export function PricingContent() {
             <Trans
               i18nKey="pricing.title"
               ns="company"
-              components={{ highlight: <span className="text-primary" /> }}
+              components={{ highlight: <span className="marketing-highlight" /> }}
             />
           }
         >
           {t('pricing.intro')}
         </MarketingHero>
 
-        <section className="pb-20 sm:pb-24">
+        <section className="pb-14 sm:pb-20">
           <div className="container mx-auto grid max-w-5xl gap-6 px-4 md:grid-cols-2">
             <PlanCard
               icon={Cloud}
@@ -98,7 +98,7 @@ export function PricingContent() {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('pricing.faq.eyebrow')} title={t('pricing.faq.title')} />
             <FaqList entries={faq} />

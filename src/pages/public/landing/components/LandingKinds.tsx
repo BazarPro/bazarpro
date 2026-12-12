@@ -16,7 +16,7 @@ export function LandingKinds() {
   return (
     <section id="kinds-section" className="scroll-mt-20 bg-muted/30 py-14 sm:py-20">
       <div className="container mx-auto px-4">
-        <div className="landing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
+        <div className="marketing-reveal mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('landing:kinds.eyebrow')}
           </p>
@@ -34,7 +34,7 @@ export function LandingKinds() {
               <MarketingLink
                 key={type.id}
                 to={app(`/events/new?type=${type.id}`)}
-                className="landing-reveal group flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow motion-safe:hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="marketing-reveal group flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow motion-safe:hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ItemPhoto
                   kind={type.item}

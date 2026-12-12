@@ -1,3 +1,4 @@
+import '../../../../components/marketing/marketing.css';
 import { ArrowRight, CirclePlay, MapPin, Tag, ScanLine, Printer, Calculator } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
@@ -27,14 +28,14 @@ export function LandingHero() {
   );
   const SecondaryIcon = isAuthenticated ? Tag : MapPin;
   return (
-    <section className="landing-intro">
+    <section className="marketing-intro">
       <div className="mx-auto grid max-w-6xl items-center gap-4 px-5 pt-9 pb-9 sm:px-8 sm:pt-16 lg:grid-cols-[1fr_1.04fr] lg:gap-2 lg:py-18 xl:px-4">
         <div className="min-w-0 text-center lg:text-left">
-          <p className="landing-enter inline-flex items-center gap-2 text-sm font-bold tracking-widest text-primary uppercase">
+          <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold tracking-widest text-primary uppercase">
             <Tag className="size-4 -rotate-12" />
             {t('hero.eyebrow')}
           </p>
-          <h1 className="landing-enter mt-4 font-extrabold text-[clamp(2.4rem,10.6vw,4.75rem)] leading-[1.04] tracking-[-0.055em] lg:text-[clamp(3.5rem,5.55vw,4.75rem)]">
+          <h1 className="marketing-enter mt-4 font-extrabold text-[clamp(2.4rem,10.6vw,4.75rem)] leading-[1.04] tracking-[-0.055em] lg:text-[clamp(3.5rem,5.55vw,4.75rem)]">
             {t('hero.titleStart')} <br />
             <span className="relative inline-block text-primary">
               {t('hero.titleHighlight')}
@@ -45,16 +46,16 @@ export function LandingHero() {
                 className="absolute -bottom-[0.17em] left-0 h-[0.21em] w-full fill-tag"
               >
                 <path
-                  className="landing-stroke"
+                  className="marketing-stroke"
                   d="M2 12Q112 -6 261 4Q305 7 308 11Q308 14 295 13Q154 5 7 16Q-2 16 2 12"
                 />
               </svg>
             </span>
           </h1>
-          <p className="landing-enter mx-auto mt-7 max-w-[29rem] text-balance text-base sm:text-lg lg:text-pretty leading-relaxed text-muted-foreground lg:mx-0">
+          <p className="marketing-enter mx-auto mt-7 max-w-[29rem] text-balance text-base sm:text-lg lg:text-pretty leading-relaxed text-muted-foreground lg:mx-0">
             {t('hero.text')}
           </p>
-          <div className="landing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
+          <div className="marketing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
             <MarketingLink
               to={app(START_PATHS.organizer)}
               className="landing-action group bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
@@ -70,7 +71,7 @@ export function LandingHero() {
               {isAuthenticated ? t('actions.myProducts') : t('intent.find')}
             </MarketingLink>
           </div>
-          <div className="landing-enter mt-2">
+          <div className="marketing-enter mt-2">
             {isAuthenticated ? (
               <MarketingLink className="landing-more" to={app('/browse-events')}>
                 <MapPin className="size-5" />

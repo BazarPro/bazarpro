@@ -138,7 +138,7 @@ export function FeaturesContent({ features = <LandingFeatures /> }: { features?:
           <Trans
             i18nKey="featuresPage.title"
             ns="company"
-            components={{ highlight: <span className="text-primary" /> }}
+            components={{ highlight: <span className="marketing-highlight" /> }}
           />
         }
         actions={
@@ -154,7 +154,7 @@ export function FeaturesContent({ features = <LandingFeatures /> }: { features?:
       </MarketingHero>
 
       {/* Highlights */}
-      <section className="pb-20 sm:pb-24">
+      <section className="pb-14 sm:pb-20">
         <div className="container mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-2 lg:grid-cols-3">
           {HIGHLIGHTS.map(({ icon: Icon, id }) => (
             <div
@@ -178,7 +178,7 @@ export function FeaturesContent({ features = <LandingFeatures /> }: { features?:
       <CardPaymentSection />
 
       {/* Use cases */}
-      <section className="pb-20 sm:pb-24">
+      <section className="pb-14 sm:pb-20">
         <div className="container mx-auto px-4">
           <SectionHeading
             eyebrow={t('featuresPage.useCases.eyebrow')}

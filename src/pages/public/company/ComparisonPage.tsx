@@ -9,7 +9,7 @@ import { EVENT_TYPES } from '../../../lib/eventTypes';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
-import { SectionHeading } from './components/MarketingHero';
+import { MarketingTitle, SectionHeading } from './components/MarketingHero';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { scrollToSection } from '../../../components/marketing/scrollToSection';
@@ -114,23 +114,19 @@ export function ComparisonContent() {
     <>
       <main className="flex-grow">
         {/* Hero: the message first, then all four prices at a glance */}
-        <section className="relative isolate overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 -z-10">
-            <div className="absolute -top-48 left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-            <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-          </div>
-          <div className="container mx-auto max-w-5xl px-4 pb-16 pt-16 text-center sm:pb-24 sm:pt-24">
-            <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-              {t('comparison.eyebrow')}
-            </p>
-            <h1 className="mx-auto mt-6 max-w-3xl text-balance text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl md:text-6xl">
-              <Trans
-                i18nKey="comparison.title"
-                ns="company"
-                components={{ highlight: <span className="text-primary" /> }}
-              />
-            </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-muted-foreground sm:text-xl">
+        <section className="marketing-intro relative overflow-hidden">
+          <div className="mx-auto max-w-5xl px-4 py-11 text-center sm:py-16">
+            <MarketingTitle
+              eyebrow={t('comparison.eyebrow')}
+              title={
+                <Trans
+                  i18nKey="comparison.title"
+                  ns="company"
+                  components={{ highlight: <span className="marketing-highlight" /> }}
+                />
+              }
+            />
+            <p className="marketing-enter mx-auto mt-6 max-w-2xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
               {t('comparison.intro')}
             </p>
             <ul className="mt-6 flex flex-wrap justify-center gap-2">
@@ -144,7 +140,7 @@ export function ComparisonContent() {
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row [&>a]:rounded-xl">
               <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
                 <MarketingLink to={app(START_PATHS.organizer)}>
                   {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
@@ -208,7 +204,7 @@ export function ComparisonContent() {
 
         <CostExample />
 
-        <section className="py-20 sm:py-24">
+        <section className="py-14 sm:py-20">
           <div className="container mx-auto max-w-6xl px-4">
             <SectionHeading
               eyebrow={t('comparison.tableEyebrow')}
@@ -248,7 +244,7 @@ export function ComparisonContent() {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('comparison.switch.eyebrow')}
@@ -273,7 +269,7 @@ export function ComparisonContent() {
           </div>
         </section>
 
-        <section className="py-20 sm:py-24">
+        <section className="py-14 sm:py-20">
           <div className="container mx-auto max-w-6xl px-4">
             <SectionHeading
               eyebrow={t('comparison.why.eyebrow')}
@@ -318,7 +314,7 @@ export function ComparisonContent() {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.faqEyebrow')}
@@ -340,7 +336,7 @@ function CostExample() {
   const max = Math.max(...Object.values(EXAMPLE_COSTS));
   const order: ProductId[] = ['basarlino', 'easybasar', 'unserbasar', 'bazarpro'];
   return (
-    <section id="rechenbeispiel" className="scroll-mt-20 bg-muted/40 py-20 sm:py-24">
+    <section id="rechenbeispiel" className="scroll-mt-20 bg-muted/40 py-14 sm:py-20">
       <div className="container mx-auto grid max-w-6xl items-center gap-10 px-4 md:grid-cols-[1fr_1.3fr] md:gap-14">
         <div className="space-y-4">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">

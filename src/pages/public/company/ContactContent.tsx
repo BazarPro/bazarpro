@@ -1,3 +1,4 @@
+import { MarketingTitle } from './components/MarketingHero';
 import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -73,15 +74,23 @@ export function ContactContent({ send, instance }: ContactContentProps) {
 
   return (
     <main className="flex-grow">
-      <section className="py-20">
+      <section className="marketing-intro relative overflow-hidden py-11 sm:py-16">
         <div className="container mx-auto px-4">
           <div className="max-w-5xl mx-auto">
-            <h1 className="text-4xl font-bold mb-12 text-center">{t('contact.title')}</h1>
+            <div className="mb-9 text-center">
+              <MarketingTitle
+                eyebrow={t('contact.subtitle')}
+                title={<span className="marketing-highlight">{t('contact.title')}</span>}
+              />
+            </div>
 
-            <div className="grid md:grid-cols-2 gap-12 bg-card border rounded-xl overflow-hidden shadow-xs">
-              <div className="p-8 md:p-12 bg-primary text-primary-foreground dark:bg-brand-panel dark:text-white">
-                <h2 className="text-2xl font-bold mb-6">{t('contact.subtitle')}</h2>
-                <p className="mb-8 opacity-90">
+            <div className="grid md:grid-cols-2 bg-card border rounded-[2rem] overflow-hidden shadow-lg shadow-primary/5">
+              <div className="p-6 sm:p-10 bg-primary text-primary-foreground dark:bg-brand-panel dark:text-white">
+                <Mail
+                  aria-hidden="true"
+                  className="mb-6 size-12 -rotate-6 rounded-2xl bg-white/15 p-3"
+                />
+                <p className="mb-8 text-xl font-semibold leading-relaxed">
                   {instance
                     ? t('contact.introSingle', { brand: instance.brand })
                     : t('contact.intro')}
@@ -121,7 +130,7 @@ export function ContactContent({ send, instance }: ContactContentProps) {
                 )}
               </div>
 
-              <div className="p-8 md:p-12 flex flex-col justify-center">
+              <div className="p-6 sm:p-10 flex flex-col justify-center">
                 {isSubmitted ? (
                   <div className="text-center space-y-4 animate-in fade-in zoom-in duration-300">
                     <div className="flex justify-center">

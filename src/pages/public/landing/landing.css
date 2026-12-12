@@ -467,14 +467,6 @@
   }
 }
 
-.landing-intro {
-  background: linear-gradient(
-    165deg,
-    var(--background) 32%,
-    color-mix(in srgb, var(--primary) 5%, var(--background))
-  );
-}
-
 .landing-action,
 .landing-more {
   display: inline-flex;
@@ -585,21 +577,6 @@
   .landing-action:hover {
     translate: 0 -2px;
   }
-  .landing-enter {
-    animation: landing-fade-up 0.55s ease-out backwards;
-  }
-  .landing-enter:nth-child(2) {
-    animation-delay: 0.07s;
-  }
-  .landing-enter:nth-child(3) {
-    animation-delay: 0.14s;
-  }
-  .landing-enter:nth-child(n + 4) {
-    animation-delay: 0.21s;
-  }
-  .landing-stroke {
-    animation: landing-type 0.6s 0.35s ease-out backwards;
-  }
   .market-bike {
     animation: market-arrive 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
@@ -626,23 +603,5 @@
   }
   .market-receipt {
     animation: market-sale 4s ease-out;
-  }
-}
-
-/* Section headings and cards settle into place as they enter the viewport. */
-@keyframes landing-reveal {
-  from {
-    opacity: 0.6;
-    translate: 0 1.25rem;
-  }
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .landing-reveal {
-      animation: landing-reveal linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry-crossing 8rem;
-    }
   }
 }

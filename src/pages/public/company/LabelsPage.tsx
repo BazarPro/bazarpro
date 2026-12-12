@@ -45,7 +45,7 @@ export function LabelsContent({ game = <SortingGame /> }: { game?: ReactNode }) 
             <Trans
               i18nKey="labelsPage.title"
               ns="company"
-              components={{ highlight: <span className="text-primary" /> }}
+              components={{ highlight: <span className="marketing-highlight" /> }}
             />
           }
           actions={
@@ -74,7 +74,7 @@ export function LabelsContent({ game = <SortingGame /> }: { game?: ReactNode }) 
         </MarketingHero>
 
         {/* The mark, part by part */}
-        <section className="pb-20 sm:pb-24">
+        <section className="pb-14 sm:pb-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('labelsPage.anatomy.eyebrow')}
@@ -116,7 +116,7 @@ export function LabelsContent({ game = <SortingGame /> }: { game?: ReactNode }) 
           </div>
         </section>
 
-        <section id="sortieren" className="scroll-mt-20 bg-muted/40 py-20 sm:py-24">
+        <section id="sortieren" className="scroll-mt-20 bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('labelsPage.game.eyebrow')}

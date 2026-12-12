@@ -1,3 +1,4 @@
+import { MarketFlags } from '../../../../../components/marketing/MarketFlags';
 import { CircleCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { HangTag } from './Illustrations';
@@ -82,14 +83,7 @@ export function MarketBike() {
           fill="#fff"
           opacity=".92"
         />
-        <g>
-          <path d="M23 16Q146 117 333 35" stroke="#68849e" strokeWidth="2.5" />
-          <path d="M51 36L87 52L54 81Z" fill="#ffbb34" />
-          <path d="M100 56L140 63L111 98Z" fill="#258d80" />
-          <path d="M153 64L193 64L173 104Z" fill="#ff8065" />
-          <path d="M206 63L247 60L230 101Z" fill="#3873e8" />
-          <path d="M260 56L299 48L289 91Z" fill="#ffc141" />
-        </g>
+        <MarketFlags />
         <ellipse cx="282" cy="409" rx="245" ry="14" className="fill-primary/10" />
         <path d="M43 412H510M21 412H30M520 412H536" stroke="#8599ac" strokeWidth="3" />
         <Wheel x={132} />
