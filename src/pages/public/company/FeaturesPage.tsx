@@ -22,9 +22,11 @@ export function FeaturesPage() {
 export function FeaturesContent({
   features = <LandingFeatures />,
   payment,
+  game,
 }: {
   features?: ReactNode;
   payment?: ReactNode;
+  game?: ReactNode;
 }) {
   const { t } = useTranslation(['company', 'landing']);
 
@@ -43,7 +45,7 @@ export function FeaturesContent({
         {t('featuresPage.intro')}
       </MarketingHero>
       {features}
-      <UniversalLabelSection />
+      <UniversalLabelSection game={game} />
       <CardPaymentSection payment={payment} />
       <LandingCTA />
     </main>

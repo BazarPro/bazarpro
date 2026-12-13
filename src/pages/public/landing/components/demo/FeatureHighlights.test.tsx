@@ -44,11 +44,11 @@ it('switches labels and walks through a card payment', () => {
   choose('Nächster Artikel');
   expect(screen.getByRole('img', { name: /Teddybär/ })).toBeInTheDocument();
   choose('Nächste Funktion');
-  choose('An Kartenleser senden');
+  choose('Mit Karte kassieren');
   choose('Karte auflegen');
   expect(screen.getByText('Mit Karte bezahlt')).toBeInTheDocument();
   choose('Neu starten');
-  expect(screen.getByText('An Kartenleser senden')).toBeInTheDocument();
+  expect(screen.getByText('Mit Karte kassieren')).toBeInTheDocument();
 });
 
 it('leaves the slider and vertical scrolling alone when swiping between demos', () => {

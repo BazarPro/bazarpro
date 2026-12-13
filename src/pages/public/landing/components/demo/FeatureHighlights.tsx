@@ -12,7 +12,8 @@ import {
   RotateCcw,
   ArrowRight,
 } from 'lucide-react';
-import { PrintedLabel } from '../../../../../components/products/PrintedLabel';
+import { ExampleLabel } from './ExampleLabel';
+import { labelItems } from './labelItems';
 import { GalleryControls } from '../GalleryControls';
 import { useDemoGallery } from '../../hooks/useDemoGallery';
 import { useState } from 'react';
@@ -296,25 +297,15 @@ function OfferDemo() {
   );
 }
 
-const labelItems = [
-  { item: 'clothing', size: '104', price: 12 },
-  { item: 'kids', size: '', price: 5 },
-  { item: 'helmet', size: 'S', price: 8 },
-] as const;
-
 function LabelDemo() {
   const { t } = useTranslation('landing');
   const [index, setIndex] = useState(0);
-  const { item, size, price } = labelItems[index];
+  const { item } = labelItems[index];
   return (
     <div className="w-full max-w-xs text-center">
       <div key={item} className="landing-fade-up" aria-live="polite">
         <MarketItem item={item} className="mx-auto mb-4 h-28 w-36" />
-        <PrintedLabel
-          format="small"
-          className="mx-auto w-full max-w-64 rounded-md shadow-lg ring-1 ring-black/10"
-          label={{ title: t(`features.highlights.labels.${item}`), size, price, sortCode: 66647 }}
-        />
+        <ExampleLabel example={labelItems[index]} />
       </div>
       <button
         type="button"

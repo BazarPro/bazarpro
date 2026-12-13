@@ -57,7 +57,7 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
                 </MarketingLink>
               </li>
               <li>
-                <MarketingLink to={page('/labels')} className={linkClass}>
+                <MarketingLink to={page('/features') + '#universal-labels'} className={linkClass}>
                   {t('footer.labels')}
                 </MarketingLink>
               </li>

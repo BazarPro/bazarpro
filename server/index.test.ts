@@ -111,6 +111,8 @@ describe('static files', () => {
       ['/EN/Features/', '/en/features'],
       ['/features/?ref=1', '/features?ref=1'],
       ['/Pricing', '/pricing'],
+      ['/labels', '/features#universal-labels'],
+      ['/en/labels/?ref=1', '/en/features?ref=1#universal-labels'],
     ]) {
       const { response } = await get(from, { redirect: 'manual' });
       expect(response.status, from).toBe(301);

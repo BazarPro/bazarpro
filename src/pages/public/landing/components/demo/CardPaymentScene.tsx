@@ -1,17 +1,14 @@
-import {
-  Banknote,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Nfc,
-  RotateCcw,
-  Wifi,
-} from 'lucide-react';
+import { Monitor, Check, ChevronLeft, ChevronRight, Nfc, RotateCcw, Wifi } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, formatPrice } from '../../../../../lib/utils';
-import { MarketItem } from '../../../../../components/illustrations/MarketScene';
+import {
+  PaymentMethodToggle,
+  StepHeading,
+  StepNumber,
+} from '../../../../../components/events/CheckoutControls';
+import { Button } from '../../../../../components/ui/button';
+import { Checkbox } from '../../../../../components/ui/checkbox';
 import './payment.css';
 
 const total = 23;
@@ -63,117 +60,115 @@ function Terminal({ phase, amount }: { phase: Phase; amount: string }) {
 /** Local walkthrough only. The real checkout and reader are never contacted. */
 export function CardPaymentScene() {
   const { t } = useTranslation('landing');
+  const { t: checkout } = useTranslation('organizer');
+  const [received, setReceived] = useState(false);
   const [method, setMethod] = useState<'cash' | 'card'>('card');
   const [phase, setPhase] = useState<Phase>('cart');
   const card = method === 'card';
   const steps: readonly Phase[] = card ? phases : ['cart', 'paid'];
   const index = steps.indexOf(phase);
   const amount = `${formatPrice(total)}\u00a0€`;
-  const next = () => setPhase(steps[(index + 1) % steps.length]);
-  const status =
-    phase === 'cart'
-      ? t('features.highlights.payment.cart')
+  const paid = phase === 'paid';
+  function go(step: Phase) {
+    setReceived(false);
+    setPhase(step);
+  }
+  const next = () => go(steps[(index + 1) % steps.length]);
+  const action = paid
+    ? t('features.reset')
+    : !card
+      ? checkout('checkout.complete')
       : phase === 'reader'
-        ? t('features.highlights.payment.reader')
-        : card
-          ? t('features.highlights.payment.paid')
-          : t('cardPayment.demo.cashPaid');
-  const action =
-    phase === 'paid'
-      ? t('features.reset')
-      : !card
-        ? t('cardPayment.demo.takeCash')
-        : phase === 'reader'
-          ? t('features.highlights.payment.tap')
-          : t('features.highlights.payment.send');
+        ? t('features.highlights.payment.tap')
+        : checkout('checkout.sumup.charge');
   return (
     <div
       role="group"
       aria-label={t('cardPayment.title')}
-      className="payment-demo mx-auto w-full max-w-[25rem] overflow-hidden rounded-[1.75rem] border bg-card text-card-foreground shadow-sm"
+      className="payment-demo mx-auto w-full max-w-[26rem] min-w-0"
     >
-      <div className="flex items-center justify-center gap-1 px-3 pt-4">
-        {(['cash', 'card'] as const).map((option) => {
-          const Icon = option === 'card' ? CreditCard : Banknote;
-          return (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === method}
-              onClick={() => {
-                if (option !== method) {
-                  setMethod(option);
-                  setPhase('cart');
-                }
-              }}
-              className="flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary"
-            >
-              <Icon className="size-4" />
-              {t(`cardPayment.demo.${option}`)}
-            </button>
-          );
-        })}
-      </div>
-      <button
-        type="button"
-        className="payment-stage"
-        aria-label={t('cardPayment.demo.device', { action })}
-        onClick={next}
-      >
-        {card ? (
-          <Terminal amount={amount} phase={phase} />
-        ) : (
-          <div key={phase} className="landing-fade-up flex items-center justify-center">
-            {phase === 'paid' ? (
-              <span className="payment-check">
-                <Check />
-              </span>
-            ) : (
-              <Banknote className="size-24 -rotate-12 text-emerald-600" strokeWidth={1.4} />
-            )}
-          </div>
-        )}
-      </button>
-      <div className="px-4 pb-4 sm:px-5">
-        <div
-          className="flex items-center justify-between gap-2 border-t py-3"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {phase === 'cart' && (
-              <div className="hidden shrink-0 -space-x-2 min-[450px]:flex" aria-hidden="true">
-                {(['kids', 'clothing', 'helmet'] as const).map((item) => (
-                  <MarketItem
-                    key={item}
-                    item={item}
-                    className="size-7 rounded-full border bg-muted p-0.5"
-                  />
-                ))}
-              </div>
-            )}
-            <span className="text-sm font-semibold">{status}</span>
-          </div>
-          <span className="whitespace-nowrap text-xl font-extrabold tabular-nums">{amount}</span>
-        </div>
+      {card && (
         <button
           type="button"
-          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-2 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 motion-safe:transition-transform motion-safe:active:scale-[.97]"
+          className="payment-stage"
+          aria-label={t('cardPayment.demo.device', { action })}
           onClick={next}
         >
-          {phase === 'paid' ? (
+          <Terminal amount={amount} phase={phase} />
+        </button>
+      )}
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-lg sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StepHeading step={2} active={!card && !received && !paid}>
+            {checkout('checkout.steps.money')}
+          </StepHeading>
+          <PaymentMethodToggle
+            value={method}
+            onChange={(value) => {
+              if (value !== method) {
+                setMethod(value);
+                go('cart');
+              }
+            }}
+            disabled={false}
+          />
+        </div>
+        <div className="flex items-baseline justify-between gap-1">
+          <span>{checkout('checkout.sum', { count: 3 })}</span>
+          <span className="font-display text-2xl font-extrabold tabular-nums">{amount}</span>
+        </div>
+        <div aria-live="polite">
+          {paid ? (
+            <div className="landing-fade-up flex items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-sm font-bold text-success-soft-foreground">
+              <Check className="size-4" />
+              {card ? t('features.highlights.payment.paid') : t('cardPayment.demo.cashPaid')}
+            </div>
+          ) : card ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <Monitor className="size-4 shrink-0 text-muted-foreground" />
+              <span className="font-medium">
+                {phase === 'reader'
+                  ? t('features.highlights.payment.reader')
+                  : t('cardPayment.demo.reader')}
+              </span>
+              {phase === 'cart' && (
+                <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="size-2 rounded-full bg-success" />
+                  {t('cardPayment.demo.online')}
+                </span>
+              )}
+            </div>
+          ) : (
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 font-semibold">
+              <Checkbox checked={received} onCheckedChange={(v) => setReceived(v === true)} />
+              {checkout('checkout.received', { total: formatPrice(total) })}
+            </label>
+          )}
+        </div>
+        <Button
+          type="button"
+          size="lg"
+          className="h-auto min-h-12 whitespace-normal text-base"
+          disabled={!card && !received && !paid}
+          onClick={next}
+        >
+          {paid ? (
             <RotateCcw className="size-4" />
           ) : phase === 'reader' ? (
             <Nfc className="size-4" />
-          ) : null}
+          ) : (
+            <StepNumber step={3} active={card || received} onPrimary />
+          )}
           {action}
-        </button>
+        </Button>
+      </div>
+      {card && (
         <div className="mt-2 flex items-center justify-between">
           <button
             type="button"
             className="tour-control"
             aria-label={t('process.previous')}
-            onClick={() => setPhase(steps[(index + steps.length - 1) % steps.length])}
+            onClick={() => go(steps[(index + steps.length - 1) % steps.length])}
           >
             <ChevronLeft />
           </button>
@@ -182,13 +177,10 @@ export function CardPaymentScene() {
               <button
                 type="button"
                 key={step}
-                onClick={() => setPhase(step)}
+                onClick={() => go(step)}
                 aria-label={t('process.stepLabel', {
                   number: i + 1,
-                  title:
-                    !card && step === 'paid'
-                      ? t('cardPayment.demo.cashPaid')
-                      : t(`features.highlights.payment.${step}`),
+                  title: t(`features.highlights.payment.${step}`),
                 })}
                 aria-current={phase === step ? 'step' : undefined}
                 className={cn(
@@ -211,7 +203,7 @@ export function CardPaymentScene() {
             <ChevronRight />
           </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

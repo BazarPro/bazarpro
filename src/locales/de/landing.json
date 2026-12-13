@@ -190,7 +190,6 @@
         "cart": "3 Artikel im Warenkorb",
         "reader": "SumUp · Bereit zur Zahlung",
         "paid": "Mit Karte bezahlt",
-        "send": "An Kartenleser senden",
         "tap": "Karte auflegen"
       }
     },
@@ -352,13 +351,12 @@
     },
     "cta": "So funktioniert die Kartenzahlung",
     "demo": {
-      "cash": "Bar",
-      "card": "Karte",
       "ready": "Bereit",
       "paid": "Bezahlt",
       "cashPaid": "Bar bezahlt",
-      "takeCash": "Bargeld annehmen",
-      "device": "Demo: {{action}}"
+      "device": "Demo: {{action}}",
+      "reader": "SumUp Solo · Kasse 1",
+      "online": "online"
     }
   },
   "intent": {

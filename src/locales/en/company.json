@@ -7,28 +7,25 @@
     "title": "What can <highlight>BazarPro do?</highlight>",
     "intro": "Choose a feature or swipe through the examples.",
     "universalLabel": {
-      "eyebrow": "Universal label",
-      "title": "Like a seller number – only faster to sort",
-      "text": "Instead of a number every seller gets a fixed sorting mark of a digit, letters and a number. Nobody has to scan to sort back: no looking up “number 247” in a list, just the large digit, then letters and number.",
+      "eyebrow": "Universal labels",
+      "title": "One mark for each seller",
+      "text": "The large digit identifies the pile. Letters and numbers point to the right basket. No scanner needed.",
       "example": "Example of three labels from one seller with the same sorting mark, with size and price",
-      "exampleItems": ["Bodysuit with bears", "Rain jacket", "Rubber boots"],
       "steps": {
         "sort": {
           "title": "Sort at a glance",
-          "text": "Helpers first sort by the large digit into ten piles, then by letters and number into the seller's basket. BazarPro prints the signs for the baskets."
+          "text": "Labels and basket signs share the same mark. BazarPro creates both as PDFs."
         },
         "reuse": {
           "title": "Reuse at the next bazaar",
-          "text": "The mark stays with the seller and exists only once. Unsold items keep their label if the next bazaar uses universal labels too."
+          "text": "Keep labels on unsold items if the next bazaar uses universal labels."
         },
         "print": {
           "title": "On any printer",
-          "text": "Colors only help to find a basket, the digit, letters and number make the mark unique. So it works in black and white and for color-blind helpers."
+          "text": "Small or large, in colour or black and white, the mark stays legible."
         }
       },
-      "default": "Universal labels are the default everywhere, in both formats. The sorting mark replaces the seller number; size and price are on them as usual.",
-      "guide": "Guide in the documentation",
-      "exampleSizes": ["Size 74", "Size 104", "Size 27"]
+      "guide": "Guide in the documentation"
     },
     "list": {
       "wizard": "Creation wizard with presets for kids' consignment sales, bike swaps and rummage sales",
@@ -237,17 +234,8 @@
     "send": "Send message"
   },
   "labelsPage": {
-    "seoTitle": "Universal labels: sorting back without scanning | BazarPro",
-    "seoDescription": "How BazarPro's universal labels work: one fixed sort mark per seller, two steps to the right basket – with a mini game to try it.",
-    "eyebrow": "Universal label",
-    "title": "Sorting back <highlight>without scanning</highlight>",
-    "intro": "After the bazaar a mountain of unsold items lies on the table. With the sort mark, helpers find the right basket at a glance.",
-    "play": "Try it yourself",
-    "demo": "See the demo",
     "anatomy": {
       "eyebrow": "How to read the mark",
-      "title": "One mark per seller",
-      "text": "It is on all of the seller's labels and on their basket.",
       "pile": {
         "title": "Large digit",
         "text": "One of ten piles. Colour helps, the digit is enough."
@@ -264,7 +252,7 @@
     },
     "game": {
       "eyebrow": "Mini game",
-      "title": "Try it yourself",
+      "title": "Try sorting the labels",
       "text": "First everything onto piles, then you take pile 3 and sort it into the baskets.",
       "step1": "Onto piles",
       "step2": "Pile {{pile}} into baskets",
@@ -353,10 +341,10 @@
       "basketsLater": "Then: pile {{pile}} into {{count}} baskets"
     },
     "teaser": {
-      "eyebrow": "Universal label",
+      "eyebrow": "Universal labels",
       "title": "After the bazaar: sorted in minutes",
       "text": "Every seller has a fixed sort mark. Helpers sort unsold items by the large digit first, then into the basket – no scanning, no list. And the label stays for the next bazaar.",
-      "cta": "How it works, with a mini game"
+      "cta": "Labels and sorting game"
     }
   },
   "bazaarPages": {
@@ -372,7 +360,12 @@
     "comparisonTitle": "Switching from other bazaar software?",
     "comparisonText": "basarlino, easyBasar, UnserBasar and BazarPro side by side: costs, features and differences.",
     "comparisonLink": "See the comparison",
-    "steps": ["prepare", "labels", "sale", "payout"],
+    "steps": [
+      "prepare",
+      "labels",
+      "sale",
+      "payout"
+    ],
     "kidsBazaar": {
       "seoTitle": "Free software for kids' consignment sales | BazarPro",
       "seoDescription": "Run a kids' consignment sale with free open-source software: online seller sign-up, labels printed at home, phone checkout and automatic payouts.",
@@ -556,7 +549,11 @@
     "eyebrow": "Comparison",
     "title": "The <highlight>free</highlight> alternative to basarlino & co.",
     "intro": "The same workflow – sign-up, labels, phone checkout, payouts. But without a fee per seller and without commission.",
-    "points": ["€0 for club and sellers", "No app needed", "Open source"],
+    "points": [
+      "€0 for club and sellers",
+      "No app needed",
+      "Open source"
+    ],
     "toExample": "See the worked example",
     "scoreboardLabel": "Prices of bazaar software at a glance",
     "short": {

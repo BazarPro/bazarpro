@@ -21,7 +21,6 @@ const MARKETING = [
   ['landing', '/'],
   ['landing-en', '/en'],
   ['features', '/features'],
-  ['labels', '/labels'],
   ['pricing', '/pricing'],
   ['about', '/about'],
   ['kinderbasar', '/kinderbasar'],

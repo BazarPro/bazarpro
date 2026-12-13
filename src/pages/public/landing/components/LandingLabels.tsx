@@ -1,17 +1,11 @@
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { SortMarkBadge } from '../../../../components/sellers/SortMarkBadge';
+import { ExampleLabel } from './demo/ExampleLabel';
 import { Button } from '../../../../components/ui/button';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
-import { SORT_COLORS } from '../../../../shared/sortCode';
-
-/** Piles after a bazaar: the digit of the pile and the marks of labels lying on it */
-const PILES = [
-  { pile: 3, codes: [66_643, 81_253, 70_033] },
-  { pile: 7, codes: [40_517, 51_337] },
-  { pile: 1, codes: [12_391, 22_221, 90_481] },
-];
+import { labelItems } from './demo/labelItems';
+import { MarketItem } from '../../../../components/illustrations/MarketScene';
 
 /** Universal labels in short, with the way to the page that explains them with a game. */
 export function LandingLabels() {
@@ -28,48 +22,20 @@ export function LandingLabels() {
         </h2>
         <p className="text-pretty text-lg text-muted-foreground">{t('labelsPage.teaser.text')}</p>
         <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
-          <MarketingLink to={page('/labels')}>
+          <MarketingLink to={page('/features') + '#universal-labels'}>
             {t('labelsPage.teaser.cta')}
             <ArrowRight className="transition-transform group-hover:translate-x-1" />
           </MarketingLink>
         </Button>
       </div>
-      {/* Three piles, each under its large digit */}
       <div
         aria-hidden="true"
-        className="order-first mx-auto grid w-full max-w-sm grid-cols-3 items-center gap-3 sm:h-72 sm:gap-5"
+        className="order-first mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-6 py-6"
       >
-        {PILES.map(({ pile, codes }) => {
-          const color = SORT_COLORS[pile];
-          return (
-            <div key={pile} className="flex flex-col items-center gap-3">
-              {/* A pile: the top label readable, the ones below only by their edges */}
-              <div className="relative w-full pb-3">
-                {codes.slice(1).map((code, index) => (
-                  <div
-                    key={code}
-                    className="absolute inset-0 mx-auto w-[92%] rounded-md bg-white shadow ring-1 ring-black/10"
-                    style={{
-                      transform: `translateY(${(index + 1) * 5}px) rotate(${[4, -3][index]}deg)`,
-                    }}
-                  />
-                ))}
-                <div className="relative mx-auto w-[92%] -rotate-2 rounded-md bg-white p-1 shadow-md ring-1 ring-black/10">
-                  <SortMarkBadge code={codes[0]} className="h-auto w-full" />
-                </div>
-              </div>
-              <span
-                className="flex size-14 items-center justify-center rounded-2xl font-display text-3xl font-extrabold shadow-md sm:size-16"
-                style={{
-                  background: `rgb(${color.fill.join(' ')})`,
-                  color: `rgb(${color.ink.join(' ')})`,
-                }}
-              >
-                {pile}
-              </span>
-            </div>
-          );
-        })}
+        <MarketItem item={labelItems[0].item} className="h-44 w-full" />
+        <div className="w-full -rotate-3 motion-safe:transition-transform motion-safe:hover:rotate-0">
+          <ExampleLabel example={labelItems[0]} />
+        </div>
       </div>
     </section>
   );

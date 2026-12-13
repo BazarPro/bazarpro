@@ -55,7 +55,10 @@ export function Footer() {
                     </Link>
                   </li>
                   <li>
-                    <Link to={localized('/labels')} className="hover:text-primary">
+                    <Link
+                      to={localized('/features') + '#universal-labels'}
+                      className="hover:text-primary"
+                    >
                       {t('footer.labels')}
                     </Link>
                   </li>

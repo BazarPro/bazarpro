@@ -17,7 +17,6 @@ import { AboutPage } from './AboutPage';
 import { BazaarTypePage } from './BazaarTypePage';
 import { ComparisonPage } from './ComparisonPage';
 import { FeaturesPage } from './FeaturesPage';
-import { LabelsPage } from './LabelsPage';
 import { PricingPage } from './PricingPage';
 
 // The frame of a page (head, footer) is the marketing site's own (apps/site, #68)
@@ -55,7 +54,6 @@ const PAGES: [string, () => ReactElement][] = [
   ['landing features', () => <LandingFeatures compact />],
   ['landing cta', () => <LandingCTA />],
   ['features', () => <FeaturesPage />],
-  ['labels', () => <LabelsPage />],
   ['pricing', () => <PricingPage />],
   ['about', () => <AboutPage />],
   ['comparison', () => <ComparisonPage />],
@@ -87,14 +85,15 @@ describe.each(['de', 'en'] as const)('marketing pages without router in %s', (lo
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
       if (/^(https?:|mailto:)/.test(href)) continue;
-      // A section of the same page (the game on /labels, the example on /vergleich)
+      // A section of the same page (the game on /features, the example on /vergleich)
       if (href.startsWith('#')) {
         expect(container.querySelector(href), href).not.toBeNull();
         continue;
       }
       // Anything else is a marketing page, in the language of the page
-      expect(isLocalizedRoute(localizedPath(href, 'de')), href).toBe(true);
-      expect(localizedPath(href, locale), href).toBe(href);
+      const [path] = href.split('#');
+      expect(isLocalizedRoute(localizedPath(path, 'de')), href).toBe(true);
+      expect(localizedPath(path, locale), href).toBe(path);
     }
   });
 });

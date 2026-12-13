@@ -16,7 +16,6 @@ import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../shared/localizedRoutes
 export const MARKETING_PAGES = [
   '/',
   '/features',
-  '/labels',
   '/pricing',
   '/about',
   '/contact',
@@ -134,8 +133,6 @@ export function marketingHead(page: MarketingPage, context: HeadContext): Market
         description: t('featuresPage.seoDescription'),
         jsonLd: app(FEATURE_LIST.map((id) => t(`featuresPage.list.${id}`))),
       };
-    case '/labels':
-      return { title: t('labelsPage.seoTitle'), description: t('labelsPage.seoDescription') };
     case '/pricing':
       return {
         title: t('pricing.seoTitle'),

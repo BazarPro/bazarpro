@@ -57,9 +57,11 @@ export function CardPaymentSection({ payment = <CardPaymentScene /> }: { payment
         </div>
 
         {/* Setting up SumUp in short, the rest in the documentation */}
-        <div className="mt-12 rounded-[1.5rem] border bg-card p-6 shadow-xs sm:p-8">
-          <h3 className="mb-5 text-xl font-bold">{t('featuresPage.cardPayment.setup.title')}</h3>
-          <ol className="grid gap-5 md:grid-cols-3">
+        <details className="mt-8 rounded-2xl border bg-card p-5 shadow-xs">
+          <summary className="cursor-pointer font-bold">
+            {t('featuresPage.cardPayment.setup.title')}
+          </summary>
+          <ol className="mt-5 grid gap-5 md:grid-cols-3">
             {SETUP.map((id, index) => (
               <li key={id} className="flex gap-3">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm font-extrabold text-primary-foreground">
@@ -80,7 +82,7 @@ export function CardPaymentSection({ payment = <CardPaymentScene /> }: { payment
             {t('featuresPage.cardPayment.setup.guide')}
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
-        </div>
+        </details>
       </div>
     </section>
   );

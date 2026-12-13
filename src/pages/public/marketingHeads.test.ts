@@ -41,9 +41,7 @@ describe('marketing heads', () => {
       }
 
       const blocks = [head.jsonLd ?? []].flat();
-      expect(blocks.length).toBe(
-        ['/labels', '/contact'].includes(page) ? 0 : page === '/features' ? 1 : 2
-      );
+      expect(blocks.length).toBe(page === '/contact' ? 0 : page === '/features' ? 1 : 2);
       for (const block of blocks) {
         if ('url' in block) expect(block.url).toBe('https://site.test');
         if (block['@type'] === 'SoftwareApplication') expect(block.inLanguage).toBe(locale);

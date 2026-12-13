@@ -7,28 +7,25 @@
     "title": "Was kann <highlight>BazarPro?</highlight>",
     "intro": "Wähle eine Funktion oder wische durch die Beispiele.",
     "universalLabel": {
-      "eyebrow": "Universal-Etikett",
-      "title": "Wie eine Verkäufernummer – nur schneller sortiert",
-      "text": "Statt einer Nummer bekommt jeder Verkäufer ein festes Sortierzeichen aus Ziffer, Buchstaben und Zahl. Zum Zurücksortieren muss niemand scannen: Nicht erst „Nummer 247“ in der Liste suchen, sondern auf die große Ziffer schauen, dann auf Buchstabe und Zahl.",
+      "eyebrow": "Universal-Etiketten",
+      "title": "Ein Zeichen für alle Artikel eines Verkäufers",
+      "text": "Die große Ziffer zeigt den Stapel. Buchstaben und Zahl führen zum richtigen Korb. Dafür brauchst du keinen Scanner.",
       "example": "Beispiel für drei Etiketten eines Verkäufers mit demselben Sortierzeichen, mit Größe und Preis",
-      "exampleItems": ["Body mit Bären", "Regenjacke", "Gummistiefel"],
       "steps": {
         "sort": {
           "title": "Auf einen Blick sortieren",
-          "text": "Helfer legen die Ware erst nach der großen Ziffer auf zehn Haufen und dann nach Buchstaben und Zahl in den Korb des Verkäufers. Die Schilder für die Körbe druckt BazarPro."
+          "text": "Die Etiketten und das Korbschild tragen dasselbe Sortierzeichen. BazarPro erstellt beides als PDF."
         },
         "reuse": {
           "title": "Beim nächsten Basar wiederverwenden",
-          "text": "Das Zeichen bleibt beim Verkäufer und kommt nur einmal vor. Unverkaufte Teile behalten ihr Etikett, wenn auch der nächste Basar Universal-Etiketten nutzt."
+          "text": "Nutzt der nächste Basar Universal-Etiketten, bleiben die Etiketten an unverkauften Artikeln."
         },
         "print": {
           "title": "Auf jedem Drucker",
-          "text": "Die Farben helfen nur beim Finden, eindeutig ist das Zeichen durch Ziffer, Buchstaben und Zahl. Deshalb klappt es auch im Schwarz-Weiß-Druck und für farbenblinde Helfer."
+          "text": "Klein oder groß, farbig oder schwarz-weiß – das Zeichen bleibt lesbar."
         }
       },
-      "default": "Universal-Etiketten sind überall voreingestellt, in beiden Formaten. Das Sortierzeichen ersetzt die Verkäufernummer, Größe und Preis stehen wie gewohnt darauf.",
-      "guide": "Anleitung in der Dokumentation",
-      "exampleSizes": ["Gr. 74", "Gr. 104", "Gr. 27"]
+      "guide": "Anleitung in der Dokumentation"
     },
     "list": {
       "wizard": "Assistent zum Anlegen mit Vorlagen für Fahrradbörse, Kinderbasar und Flohmarkt",
@@ -237,17 +234,8 @@
     "send": "Nachricht senden"
   },
   "labelsPage": {
-    "seoTitle": "Universal-Etiketten: Zurücksortieren ohne Scannen | BazarPro",
-    "seoDescription": "Wie die Universal-Etiketten von BazarPro funktionieren: ein festes Sortierzeichen pro Verkäufer, zwei Schritte zum richtigen Korb – mit Mini-Spiel zum Ausprobieren.",
-    "eyebrow": "Universal-Etikett",
-    "title": "Zurücksortieren <highlight>ohne Scannen</highlight>",
-    "intro": "Nach dem Basar liegt ein Berg unverkaufter Ware auf dem Tisch. Mit dem Sortierzeichen finden Helfer den richtigen Korb mit einem Blick.",
-    "play": "Selbst ausprobieren",
-    "demo": "Demo ansehen",
     "anatomy": {
       "eyebrow": "So liest man das Zeichen",
-      "title": "Ein Zeichen pro Verkäufer",
-      "text": "Es steht auf allen Etiketten des Verkäufers und auf seinem Korb.",
       "pile": {
         "title": "Große Ziffer",
         "text": "Einer von zehn Haufen. Die Farbe hilft, die Ziffer reicht."
@@ -264,7 +252,7 @@
     },
     "game": {
       "eyebrow": "Mini-Spiel",
-      "title": "Probier's selbst",
+      "title": "Probiere das Sortieren aus",
       "text": "Erst alles auf Haufen, dann übernimmst du Haufen 3 und sortierst ihn in die Körbe.",
       "step1": "Auf Haufen",
       "step2": "Haufen {{pile}} in Körbe",
@@ -353,10 +341,10 @@
       "basketsLater": "Danach: Haufen {{pile}} in {{count}} Körbe"
     },
     "teaser": {
-      "eyebrow": "Universal-Etikett",
+      "eyebrow": "Universal-Etiketten",
       "title": "Nach dem Basar: sortiert in Minuten",
       "text": "Jeder Verkäufer hat ein festes Sortierzeichen. Helfer sortieren unverkaufte Ware erst nach der großen Ziffer, dann in den Korb – ohne Scannen, ohne Liste. Und das Etikett bleibt für den nächsten Basar.",
-      "cta": "So funktioniert's: mit Mini-Spiel"
+      "cta": "Etiketten und Sortierspiel"
     }
   },
   "bazaarPages": {
@@ -372,7 +360,12 @@
     "comparisonTitle": "Wechsel von einer anderen Basar-Software?",
     "comparisonText": "basarlino, easyBasar, UnserBasar und BazarPro im direkten Vergleich: Kosten, Funktionen und Unterschiede.",
     "comparisonLink": "Zum Vergleich",
-    "steps": ["prepare", "labels", "sale", "payout"],
+    "steps": [
+      "prepare",
+      "labels",
+      "sale",
+      "payout"
+    ],
     "kidsBazaar": {
       "seoTitle": "Kinderbasar-Software kostenlos – Kinderkleiderbasar organisieren | BazarPro",
       "seoDescription": "Kinderbasar organisieren mit kostenloser Open-Source-Software: Online-Anmeldung, Etiketten zum Selbstdrucken, Kasse per Handy und automatische Abrechnung.",
@@ -556,7 +549,11 @@
     "eyebrow": "Vergleich",
     "title": "Die <highlight>kostenlose</highlight> Alternative zu basarlino & Co.",
     "intro": "Gleicher Ablauf – Anmeldung, Etiketten, Handy-Kasse, Abrechnung. Aber ohne Gebühr pro Verkäufer und ohne Provision.",
-    "points": ["0 € für Verein und Verkäufer", "Keine App nötig", "Open Source"],
+    "points": [
+      "0 € für Verein und Verkäufer",
+      "Keine App nötig",
+      "Open Source"
+    ],
     "toExample": "Zum Rechenbeispiel",
     "scoreboardLabel": "Preise der Basar-Software auf einen Blick",
     "short": {

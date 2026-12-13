@@ -1,14 +1,11 @@
+import type { ReactNode } from 'react';
+import { SortingGame } from './SortingGame';
+import { ExampleLabel } from '../../landing/components/demo/ExampleLabel';
 import { ArrowRight, Printer, Recycle, ScanEye, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { PrintedLabel } from '../../../../components/products/PrintedLabel';
+import { labelItems } from '../../landing/components/demo/labelItems';
 import { docsUrl } from '../../../../lib/links';
 import { SectionHeading } from './MarketingHero';
-
-/** Prices as on the labels of a kids' bazaar, without the euro sign */
-const EXAMPLE_PRICES = [4, 8, 6];
-
-/** Any code gives a realistic mark. */
-const EXAMPLE_SORT_CODE = 66_647;
 
 const STEPS: { icon: LucideIcon; id: 'sort' | 'reuse' | 'print' }[] = [
   { icon: ScanEye, id: 'sort' },
@@ -17,20 +14,13 @@ const STEPS: { icon: LucideIcon; id: 'sort' | 'reuse' | 'print' }[] = [
 ];
 
 /** Explains universal labels with labels as they are printed, in every theme on white. */
-export function UniversalLabelSection({ eyebrow }: { eyebrow?: string } = {}) {
+export function UniversalLabelSection({ game = <SortingGame /> }: { game?: ReactNode }) {
   const { t, i18n } = useTranslation('company');
-  const items = t('featuresPage.universalLabel.exampleItems', {
-    returnObjects: true,
-  }) as string[];
-  const sizes = t('featuresPage.universalLabel.exampleSizes', {
-    returnObjects: true,
-  }) as string[];
-
   return (
     <section id="universal-labels" className="scroll-mt-20 pb-20 sm:pb-24">
       <div className="container mx-auto max-w-5xl px-4">
         <SectionHeading
-          eyebrow={eyebrow ?? t('featuresPage.universalLabel.eyebrow')}
+          eyebrow={t('featuresPage.universalLabel.eyebrow')}
           title={t('featuresPage.universalLabel.title')}
         >
           {t('featuresPage.universalLabel.text')}
@@ -39,24 +29,14 @@ export function UniversalLabelSection({ eyebrow }: { eyebrow?: string } = {}) {
           <div
             role="img"
             aria-label={t('featuresPage.universalLabel.example')}
-            className="mx-auto grid w-full max-w-sm gap-3"
+            className="mx-auto grid w-full max-w-xs gap-3"
           >
             {/* As printed, the layout of the PDF: QR code, sorting mark, title, size and price */}
-            {items.map((title, index) => (
-              <PrintedLabel
-                key={title}
-                format="small"
-                label={{
-                  title,
-                  size: sizes[index],
-                  price: EXAMPLE_PRICES[index] ?? 5,
-                  sortCode: EXAMPLE_SORT_CODE,
-                }}
-                className="w-full rounded-sm shadow-md ring-1 ring-black/10"
-              />
+            {labelItems.map((example) => (
+              <ExampleLabel key={example.item} example={example} />
             ))}
           </div>
-          <div className="space-y-6">
+          <div className="space-y-4">
             {STEPS.map(({ icon: Icon, id }) => (
               <div key={id} className="flex gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -72,9 +52,22 @@ export function UniversalLabelSection({ eyebrow }: { eyebrow?: string } = {}) {
                 </div>
               </div>
             ))}
-            <p className="text-pretty text-sm text-muted-foreground">
-              {t('featuresPage.universalLabel.default')}
-            </p>
+            <details className="rounded-xl border bg-card p-4 text-sm">
+              <summary className="cursor-pointer font-semibold">
+                {t('labelsPage.anatomy.eyebrow')}
+              </summary>
+              <dl className="mt-3 space-y-2">
+                {(['pile', 'letter', 'basket'] as const).map((part) => (
+                  <div key={part}>
+                    <dt className="font-bold">{t(`labelsPage.anatomy.${part}.title`)}</dt>
+                    <dd className="text-muted-foreground">
+                      {t(`labelsPage.anatomy.${part}.text`)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-muted-foreground">{t('labelsPage.anatomy.twice')}</p>
+            </details>
             <a
               href={docsUrl(i18n.resolvedLanguage, '/veranstalter/universal-etiketten/')}
               target="_blank"
@@ -85,6 +78,11 @@ export function UniversalLabelSection({ eyebrow }: { eyebrow?: string } = {}) {
               <ArrowRight className="h-4 w-4" />
             </a>
           </div>
+        </div>
+        <div id="sortieren" className="mt-10 scroll-mt-24">
+          <h3 className="text-center text-2xl font-bold">{t('labelsPage.game.title')}</h3>
+          <p className="mb-5 mt-2 text-center text-muted-foreground">{t('labelsPage.game.text')}</p>
+          {game}
         </div>
       </div>
     </section>

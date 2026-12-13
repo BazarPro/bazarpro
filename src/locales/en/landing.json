@@ -190,7 +190,6 @@
         "cart": "3 items in the cart",
         "reader": "SumUp · Ready for payment",
         "paid": "Paid by card",
-        "send": "Send to card reader",
         "tap": "Tap card"
       }
     },
@@ -352,13 +351,12 @@
     },
     "cta": "How card payments work",
     "demo": {
-      "cash": "Cash",
-      "card": "Card",
       "ready": "Ready",
       "paid": "Paid",
       "cashPaid": "Paid in cash",
-      "takeCash": "Accept cash",
-      "device": "Demo: {{action}}"
+      "device": "Demo: {{action}}",
+      "reader": "SumUp Solo · Register 1",
+      "online": "online"
     }
   },
   "intent": {
