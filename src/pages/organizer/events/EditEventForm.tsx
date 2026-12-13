@@ -2054,7 +2054,7 @@ export function EditEventForm({
 
                 <div aria-hidden className="flex-1" />
                 {step > 0 && (
-                  <StickyActionBar className="md:mx-0 md:px-0 lg:mx-0 lg:px-0">
+                  <StickyActionBar variant="form">
                     {step > 0 && (
                       <Button
                         type="button"

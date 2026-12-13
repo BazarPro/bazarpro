@@ -184,7 +184,7 @@ export function EditEventBasicInfo({
       >
         {t('basic.description')}
       </LabelWithInfo>
-      <div className="overflow-hidden rounded-md border border-input bg-input-background shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring">
+      <div className="overflow-hidden rounded-md border border-input has-[[aria-invalid=true]]:border-destructive bg-input-background shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring">
         <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1.5 py-1">
           {toolbar.map(({ type, label, icon: Icon }) => (
             <Button
@@ -223,6 +223,8 @@ export function EditEventBasicInfo({
         {descriptionMode === 'edit' ? (
           <Textarea
             id="description"
+            aria-invalid={!!errors.description}
+            aria-describedby={errors.description ? 'description-error' : undefined}
             {...descriptionField}
             maxLength={TEXT_LIMITS.eventDescription}
             rows={8}
@@ -250,7 +252,9 @@ export function EditEventBasicInfo({
         )}
       </div>
       <TextLength value={descriptionValue} limit="eventDescription" />
-      {errors.description && <FieldError>{errors.description.message as string}</FieldError>}
+      {errors.description && (
+        <FieldError id="description-error">{errors.description.message as string}</FieldError>
+      )}
     </div>
   );
 
@@ -262,12 +266,14 @@ export function EditEventBasicInfo({
         <Label htmlFor="title">{t('basic.eventTitle')}</Label>
         <Input
           id="title"
+          aria-invalid={!!errors.title}
+          aria-describedby={errors.title ? 'title-error' : undefined}
           {...register('title')}
           maxLength={TEXT_LIMITS.eventTitle}
           placeholder={t('basic.titlePlaceholder')}
         />
         <TextLength value={watch('title')} limit="eventTitle" />
-        {errors.title && <FieldError>{errors.title.message as string}</FieldError>}
+        {errors.title && <FieldError id="title-error">{errors.title.message as string}</FieldError>}
       </div>
 
       {allowCoverImage && (
@@ -305,45 +311,63 @@ export function EditEventBasicInfo({
           <Label htmlFor="location">{t('basic.location')}</Label>
           <Input
             id="location"
+            aria-invalid={!!errors.location}
+            aria-describedby={errors.location ? 'location-error' : undefined}
             {...register('location')}
             maxLength={TEXT_LIMITS.eventLocation}
             placeholder={t('basic.locationPlaceholder')}
           />
           <TextLength value={watch('location')} limit="eventLocation" />
-          {errors.location && <FieldError>{errors.location.message as string}</FieldError>}
+          {errors.location && (
+            <FieldError id="location-error">{errors.location.message as string}</FieldError>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="street">{t('basic.street')}</Label>
-          <Input id="street" autoComplete="street-address" {...register('address.street')} />
+          <Input
+            id="street"
+            aria-invalid={!!addressErrors?.street}
+            aria-describedby={addressErrors?.street ? 'street-error' : undefined}
+            autoComplete="street-address"
+            {...register('address.street')}
+          />
+          <FieldError id="street-error">{addressErrors?.street?.message}</FieldError>
         </div>
         <div className="grid grid-cols-[minmax(0,6rem)_1fr] gap-3 sm:grid-cols-[minmax(0,6rem)_1fr_minmax(0,11rem)]">
           <div className="space-y-2">
             <Label htmlFor="postalCode">{t('basic.postalCode')}</Label>
             <Input
               id="postalCode"
+              aria-invalid={!!addressErrors?.postalCode}
+              aria-describedby={addressErrors?.postalCode ? 'postalCode-error' : undefined}
               inputMode="numeric"
               autoComplete="postal-code"
               {...register('address.postalCode')}
             />
+            <FieldError id="postalCode-error">{addressErrors?.postalCode?.message}</FieldError>
           </div>
           <div className="space-y-2">
             <Label htmlFor="city">{t('basic.city')}</Label>
-            <Input id="city" autoComplete="address-level2" {...register('address.city')} />
+            <Input
+              id="city"
+              aria-invalid={!!addressErrors?.city}
+              aria-describedby={addressErrors?.city ? 'city-error' : undefined}
+              autoComplete="address-level2"
+              {...register('address.city')}
+            />
+            <FieldError id="city-error">{addressErrors?.city?.message}</FieldError>
           </div>
           <div className="col-span-2 space-y-2 sm:col-span-1">
             <Label htmlFor="country">{t('basic.country')}</Label>
-            <CountrySelect id="country" {...register('address.country')} />
+            <CountrySelect
+              id="country"
+              aria-invalid={!!addressErrors?.country}
+              aria-describedby={addressErrors?.country ? 'country-error' : undefined}
+              {...register('address.country')}
+            />
+            <FieldError id="country-error">{addressErrors?.country?.message}</FieldError>
           </div>
         </div>
-        {addressErrors && (
-          <FieldError>
-            {
-              (addressErrors.street?.message ??
-                addressErrors.postalCode?.message ??
-                addressErrors.city?.message) as string
-            }
-          </FieldError>
-        )}
       </fieldset>
 
       {parts.includes('description') && descriptionEditor}
@@ -395,7 +419,7 @@ function EventDateFields({ lockDates }: { lockDates: boolean }) {
       setValue(name, values[name], {
         shouldDirty: true,
         // Checked at once once the field was left before, as typed fields are
-        shouldValidate: getFieldState(name).isTouched,
+        shouldValidate: getFieldState(name).isTouched || !!errors[name],
       });
     }
   };
@@ -429,6 +453,11 @@ function EventDateFields({ lockDates }: { lockDates: boolean }) {
   };
   const startError = errors.startDate?.message as string | undefined;
   const endError = errors.endDate?.message as string | undefined;
+  // Choosing a day also fills in both times. Until then only ask for the day.
+  const dayError = !draft.day ? (startError ?? endError) : undefined;
+  const startTimeError = draft.day ? startError : undefined;
+  const endTimeError = draft.day && (!multiDay || draft.endDay) ? endError : undefined;
+  const lastDayError = multiDay && !draft.endDay ? endError : undefined;
 
   return (
     <fieldset className="space-y-3">
@@ -443,41 +472,53 @@ function EventDateFields({ lockDates }: { lockDates: boolean }) {
           <Label htmlFor="startDay">{multiDay ? t('basic.firstDay') : t('basic.day')}</Label>
           <Input
             id="startDay"
+            aria-invalid={!!dayError}
+            aria-describedby={dayError ? 'startDay-error' : undefined}
             type="date"
             value={draft.day}
             onChange={(e) => changeDay(e.target.value)}
             {...lockProps}
           />
+          <FieldError id="startDay-error">{dayError}</FieldError>
         </div>
         <div className="space-y-2">
           <Label htmlFor="startTime">{t('basic.startTime')}</Label>
           <TimeInput
             id="startTime"
+            aria-invalid={!!startTimeError}
+            aria-describedby={startTimeError ? 'startTime-error' : undefined}
             value={draft.startTime}
             onChange={(v) => changeStartTime(v)}
             {...lockProps}
           />
+          <FieldError id="startTime-error">{startTimeError}</FieldError>
         </div>
         <div className="space-y-2">
           <Label htmlFor="endTime">{t('basic.endTime')}</Label>
           <TimeInput
             id="endTime"
+            aria-invalid={!!endTimeError}
+            aria-describedby={endTimeError ? 'endTime-error' : undefined}
             value={draft.endTime}
             onChange={(v) => commit({ ...draft, endTime: v })}
             {...lockProps}
           />
+          <FieldError id="endTime-error">{endTimeError}</FieldError>
         </div>
         {multiDay && (
           <div className="col-span-2 space-y-2 sm:col-span-1">
             <Label htmlFor="endDay">{t('basic.lastDay')}</Label>
             <Input
               id="endDay"
+              aria-invalid={!!lastDayError}
+              aria-describedby={lastDayError ? 'endDay-error' : undefined}
               type="date"
               min={draft.day || undefined}
               value={draft.endDay}
               onChange={(e) => commit({ ...draft, endDay: e.target.value })}
               {...lockProps}
             />
+            <FieldError id="endDay-error">{lastDayError}</FieldError>
           </div>
         )}
       </div>
@@ -493,7 +534,6 @@ function EventDateFields({ lockDates }: { lockDates: boolean }) {
           </Label>
         </div>
       )}
-      {(startError || endError) && <FieldError>{startError ?? endError}</FieldError>}
     </fieldset>
   );
 }

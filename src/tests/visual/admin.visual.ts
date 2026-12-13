@@ -81,6 +81,12 @@ test('tabs', async ({ page }) => {
       await snap(page, `admin${path.replace('/admin', '').replace(/\//g, '-')}-${name}`, {
         mask: masks(page, path),
       });
+      if (path === '/admin/events') {
+        const table = page.locator('[data-slot="table-container"]');
+        expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+          1
+        );
+      }
     }
   }
 });

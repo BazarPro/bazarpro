@@ -156,7 +156,7 @@ export function ProductManagementList({
       <TabsList
         className={cn(
           // Phones: one row that scrolls sideways instead of two uneven rows
-          'mb-4 flex h-auto w-full justify-start overflow-x-auto [scrollbar-width:none] md:grid',
+          'mb-4 flex h-auto w-full justify-start overflow-x-auto scroll-edges [scrollbar-width:none] md:grid',
           tabs.length > 5 ? 'md:grid-cols-6' : 'md:grid-cols-5'
         )}
         id="product-list-top"

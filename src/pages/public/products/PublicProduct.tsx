@@ -6,7 +6,8 @@ import { api } from '../../../lib/api/functions';
 import type { Id } from '../../../lib/api/types';
 import { areOffersOpen, discountedPrice } from '../../../shared/eventFeatures';
 
-import { PublicProductEmptyState } from './components/PublicProductEmptyState';
+import { ErrorState } from '../../../components/ui/error-state';
+import { PackageSearch } from 'lucide-react';
 import { PublicProductImageGallery } from './components/PublicProductImageGallery';
 import { PublicProductOwnerActions } from './components/PublicProductOwnerActions';
 import { PublicProductDetails, PublicProductSummary } from './components/PublicProductInfo';
@@ -131,10 +132,10 @@ export function PublicProduct() {
 
   if (!productId) {
     return (
-      <PublicProductEmptyState
+      <ErrorState
+        icon={PackageSearch}
         title={t('page.noneSelected')}
         description={t('page.noneSelectedText')}
-        onGoHome={() => navigate('/')}
       />
     );
   }
@@ -147,10 +148,10 @@ export function PublicProduct() {
     return (
       <>
         <Seo title={`${t('page.notFound')} | ${brand}`} noIndex={true} />
-        <PublicProductEmptyState
+        <ErrorState
+          icon={PackageSearch}
           title={t('page.notFound')}
           description={t('page.notFoundText')}
-          onGoHome={() => navigate('/')}
         />
       </>
     );

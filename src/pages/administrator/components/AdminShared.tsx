@@ -34,7 +34,7 @@ export function FilterTabs<T extends string>({
   return (
     // One row that scrolls on phones, like the seller filters: wrapped rows looked broken
     <div
-      className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-[3px] *:shrink-0 sm:inline-flex sm:w-fit"
+      className="flex max-w-full gap-1 overflow-x-auto scroll-edges rounded-lg bg-muted p-[3px] *:shrink-0 sm:inline-flex sm:w-fit"
       role="tablist"
     >
       {options.map((option) => (

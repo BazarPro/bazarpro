@@ -47,6 +47,21 @@ for (const [name, path] of MARKETING) {
   });
 }
 
+test('large text on a narrow phone', async ({ page, isPhone }) => {
+  test.skip(!isPhone);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/bazaars');
+  await expect(page.getByTestId('header-button-login')).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '21px';
+  });
+  const wordmark = page.locator('header .font-display').first();
+  await expect(wordmark).toHaveText('BazarPro');
+  await expect(wordmark).toHaveCSS('position', 'absolute');
+  const footer = page.locator('footer .grid').first();
+  await expect(footer).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px$/);
+});
+
 test('header menu', async ({ page }) => {
   await page.goto('/features');
   await openAndSnap(

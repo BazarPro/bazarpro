@@ -292,7 +292,7 @@ export function SellerManagementPage() {
           className="w-full sm:w-auto"
         >
           {/* Phones: one row to swipe, a fade at the edge says so */}
-          <TabsList className="flex h-auto w-full justify-start overflow-x-auto [mask-image:linear-gradient(90deg,#000_85%,transparent)] *:shrink-0 sm:grid sm:grid-cols-5 sm:[mask-image:none]">
+          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-5">
             <TabsTrigger value="all">{t('sellers.all')}</TabsTrigger>
             <TabsTrigger value="open">{t('sellers.open')}</TabsTrigger>
             <TabsTrigger value="paid">{t('sellers.paid')}</TabsTrigger>
