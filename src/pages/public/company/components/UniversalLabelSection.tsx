@@ -27,7 +27,7 @@ export function UniversalLabelSection({ eyebrow }: { eyebrow?: string } = {}) {
   }) as string[];
 
   return (
-    <section className="pb-20 sm:pb-24">
+    <section id="universal-labels" className="scroll-mt-20 pb-20 sm:pb-24">
       <div className="container mx-auto max-w-5xl px-4">
         <SectionHeading
           eyebrow={eyebrow ?? t('featuresPage.universalLabel.eyebrow')}

@@ -242,14 +242,7 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
             ))}
           </div>
 
-          {!compact && (
-            <details className="mx-auto mt-6 max-w-6xl rounded-3xl border bg-card p-5">
-              <summary className="cursor-pointer font-bold text-primary">
-                {t('features.walkthrough')}
-              </summary>
-              <LandingProcess />
-            </details>
-          )}
+          {!compact && <LandingProcess />}
           <p className="mt-10 text-center text-muted-foreground">
             <Trans
               i18nKey="features.docs"

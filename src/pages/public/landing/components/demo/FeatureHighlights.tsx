@@ -1,5 +1,8 @@
 import {
   BadgePercent,
+  CreditCard,
+  Tags,
+  Nfc,
   Check,
   CloudUpload,
   Handshake,
@@ -9,6 +12,9 @@ import {
   RotateCcw,
   ArrowRight,
 } from 'lucide-react';
+import { PrintedLabel } from '../../../../../components/products/PrintedLabel';
+import { GalleryControls } from '../GalleryControls';
+import { useDemoGallery } from '../../hooks/useDemoGallery';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MarketItem } from '../../../../../components/illustrations/MarketScene';
@@ -290,45 +296,149 @@ function OfferDemo() {
   );
 }
 
+const labelItems = [
+  { item: 'clothing', size: '104', price: 12 },
+  { item: 'kids', size: '', price: 5 },
+  { item: 'helmet', size: 'S', price: 8 },
+] as const;
+
+function LabelDemo() {
+  const { t } = useTranslation('landing');
+  const [index, setIndex] = useState(0);
+  const { item, size, price } = labelItems[index];
+  return (
+    <div className="w-full max-w-xs text-center">
+      <div key={item} className="landing-fade-up" aria-live="polite">
+        <MarketItem item={item} className="mx-auto mb-4 h-28 w-36" />
+        <PrintedLabel
+          format="small"
+          className="mx-auto w-full max-w-64 rounded-md shadow-lg ring-1 ring-black/10"
+          label={{ title: t(`features.highlights.labels.${item}`), size, price, sortCode: 66647 }}
+        />
+      </div>
+      <button
+        type="button"
+        className={cn(action, 'mt-6 inline-flex items-center gap-2')}
+        onClick={() => setIndex((index + 1) % labelItems.length)}
+      >
+        {t('features.highlights.labels.next')}
+        <ArrowRight className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function PaymentDemo() {
+  const { t } = useTranslation('landing');
+  const [phase, setPhase] = useState<'cart' | 'reader' | 'paid'>('cart');
+  const paid = phase === 'paid';
+  return (
+    <div className="w-full max-w-xs rounded-3xl border bg-card p-5 text-center shadow-lg sm:p-7">
+      <div aria-live="polite">
+        <div key={phase} className="landing-fade-up">
+          {phase === 'cart' ? (
+            <div className="flex h-24 items-center justify-center">
+              {(['kids', 'clothing', 'helmet'] as const).map((item) => (
+                <MarketItem key={item} item={item} className="h-full w-1/3" />
+              ))}
+            </div>
+          ) : paid ? (
+            <span className="landing-pop mx-auto grid size-24 place-items-center rounded-full bg-success-soft text-success-soft-foreground">
+              <Check className="size-12" />
+            </span>
+          ) : (
+            <div className="relative mx-auto h-24 w-40">
+              <div className="absolute left-3 top-0 grid h-24 w-20 place-items-center rounded-2xl border-4 border-slate-800 bg-white text-slate-900 shadow-md">
+                <Nfc className="size-8" />
+              </div>
+              <span className="landing-fade-up absolute bottom-0 right-0">
+                <CreditCard
+                  className="size-20 rotate-12 fill-primary text-primary-foreground drop-shadow-lg"
+                  strokeWidth={1.2}
+                />
+              </span>
+            </div>
+          )}
+          <p className="mt-4 text-sm font-semibold text-muted-foreground">
+            {t(`features.highlights.payment.${phase}`)}
+          </p>
+        </div>
+        <p className="my-3 text-4xl font-extrabold tabular-nums">{euro(23)}</p>
+      </div>
+      <button
+        type="button"
+        className={cn(action, 'w-full')}
+        onClick={() => setPhase(phase === 'cart' ? 'reader' : paid ? 'cart' : 'paid')}
+      >
+        {t(
+          phase === 'cart'
+            ? 'features.highlights.payment.send'
+            : paid
+              ? 'features.reset'
+              : 'features.highlights.payment.tap'
+        )}
+      </button>
+    </div>
+  );
+}
+
 const examples = [
   { id: 'discount', icon: BadgePercent, Demo: DiscountDemo },
   { id: 'offer', icon: Handshake, Demo: OfferDemo },
   { id: 'offline', icon: WifiOff, Demo: OfflineDemo },
+  { id: 'labels', icon: Tags, Demo: LabelDemo },
+  { id: 'payment', icon: CreditCard, Demo: PaymentDemo },
   { id: 'wizard', icon: Sparkles, Demo: WizardDemo },
 ] as const;
 
 export function FeatureHighlights() {
   const { t } = useTranslation('landing');
-  const [active, setActive] = useState(0);
+  const gallery = useDemoGallery(examples.length);
+  const { active, select } = gallery;
   const { id, Demo } = examples[active];
   return (
-    <section aria-label={t('features.try')} className="mx-auto max-w-6xl px-4">
+    <section {...gallery.swipe} aria-label={t('features.try')} className="mx-auto max-w-6xl px-4">
       <div className="grid overflow-hidden rounded-[2rem] border bg-card shadow-sm lg:grid-cols-[2fr_3fr]">
-        <div className="p-5 sm:p-8 lg:p-10">
+        <div className="p-4 sm:p-8 lg:p-10">
           <div className="grid grid-cols-2 gap-2">
             {examples.map(({ id, icon: Icon }, i) => (
               <button
                 type="button"
                 className={cn(
                   choice,
-                  'flex flex-col items-center justify-center gap-2 py-3 min-[375px]:flex-row sm:py-4'
+                  'flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs min-[370px]:flex-row sm:gap-2 sm:py-3 sm:text-sm lg:flex-col xl:flex-row'
                 )}
                 key={id}
                 aria-pressed={i === active}
-                onClick={() => setActive(i)}
+                onClick={() => select(i)}
               >
-                <Icon className="size-5 shrink-0" />
+                <Icon className="size-4 shrink-0 sm:size-5" />
                 {t(`features.highlights.${id}.short`)}
               </button>
             ))}
           </div>
-          <div key={id} className="landing-fade-up mt-6 space-y-2" aria-live="polite">
+          <div className="mt-4">
+            <GalleryControls
+              gallery={gallery}
+              titles={examples.map((example) => t(`features.highlights.${example.id}.short`))}
+            />
+          </div>
+          <div key={id} className="landing-fade-up mt-4 space-y-2" aria-live="polite">
             <h2 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
               {t(`features.highlights.${id}.title`)}
             </h2>
             <p className="text-pretty leading-relaxed text-muted-foreground">
               {t(`features.highlights.${id}.text`)}
             </p>
+            {(id === 'labels' || id === 'payment') && (
+              <a
+                href={id === 'labels' ? '#universal-labels' : '#card-payment'}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                {t('features.details')}
+                <ArrowRight className="size-4" />
+              </a>
+            )}
           </div>
         </div>
         <div

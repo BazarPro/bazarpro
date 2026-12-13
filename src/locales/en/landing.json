@@ -173,16 +173,37 @@
           "checkout": "At the checkout"
         },
         "short": "Offers"
+      },
+      "labels": {
+        "short": "Universal labels",
+        "title": "One mark for all your items",
+        "text": "Switch items. The sorting mark at the top right stays the same. Keep the label if the next bazaar uses universal labels.",
+        "next": "Next item",
+        "kids": "Teddy bear",
+        "clothing": "Jacket",
+        "helmet": "Ski helmet"
+      },
+      "payment": {
+        "short": "Card payments",
+        "title": "From cart to card reader",
+        "text": "With a paired SumUp reader, BazarPro sends the total automatically. Try a purchase and see when the payment is recorded.",
+        "cart": "3 items in the cart",
+        "reader": "SumUp · Ready for payment",
+        "paid": "Paid by card",
+        "send": "Send to card reader",
+        "tap": "Tap card"
       }
     },
     "overview": "Who does what at the sale?",
     "overviewText": "From the first listing to pickup, everyone works with the same item details.",
-    "walkthrough": "From the first photo to pickup – see the walkthrough",
     "try": "Try the features",
     "reset": "Start over",
     "connect": "Turn on Wi-Fi",
     "sell": "Sell for {{price}}",
-    "discount": "Set discount"
+    "discount": "Set discount",
+    "next": "Next feature",
+    "previous": "Previous feature",
+    "details": "Learn more"
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
@@ -298,7 +319,8 @@
     "scanHint": "One scan of the pass shows all your own items.",
     "nothingLeft": "Bike sold – nothing left",
     "soldPush": "Sold! Your item is gone",
-    "payoutLine": "{{price}} − {{commission}} commission"
+    "payoutLine": "{{price}} − {{commission}} commission",
+    "intake": "Check-in"
   },
   "instance": {
     "fallbackName": "Bazaar",

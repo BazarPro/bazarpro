@@ -37,3 +37,28 @@ it('links the chosen template to its guide', () => {
   choose(/Fahrradbörse/);
   expect(screen.getByRole('link')).toHaveAttribute('href', '/fahrradboerse');
 });
+
+it('switches labels and walks through a card payment', () => {
+  choose('Universal-Etiketten');
+  expect(screen.getByRole('img', { name: /Jacke/ })).toBeInTheDocument();
+  choose('Nächster Artikel');
+  expect(screen.getByRole('img', { name: /Teddybär/ })).toBeInTheDocument();
+  choose('Nächste Funktion');
+  choose('An Kartenleser senden');
+  choose('Karte auflegen');
+  expect(screen.getByText('Mit Karte bezahlt')).toBeInTheDocument();
+  choose('Neu starten');
+  expect(screen.getByText('An Kartenleser senden')).toBeInTheDocument();
+});
+
+it('leaves the slider and vertical scrolling alone when swiping between demos', () => {
+  const swipe = (target: HTMLElement, x: number, y: number) => {
+    fireEvent.touchStart(target, { touches: [{ clientX: 120, clientY: 100 }] });
+    fireEvent.touchEnd(target, { changedTouches: [{ clientX: x, clientY: y }] });
+  };
+  swipe(screen.getByRole('slider'), 20, 100);
+  swipe(screen.getByRole('heading'), 55, 220);
+  expect(screen.getByRole('slider')).toBeInTheDocument();
+  swipe(screen.getByRole('heading'), 20, 105);
+  expect(screen.getByText('Annehmen')).toBeInTheDocument();
+});

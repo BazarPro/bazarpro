@@ -173,16 +173,37 @@
           "checkout": "An der Kasse"
         },
         "short": "Verhandeln"
+      },
+      "labels": {
+        "short": "Universal-Etiketten",
+        "title": "Ein Zeichen für alle deine Artikel",
+        "text": "Wechsle den Artikel. Das Sortierzeichen rechts oben bleibt gleich. Nutzt der nächste Basar Universal-Etiketten, bleibt das Etikett dran.",
+        "next": "Nächster Artikel",
+        "kids": "Teddybär",
+        "clothing": "Jacke",
+        "helmet": "Skihelm"
+      },
+      "payment": {
+        "short": "Kartenzahlung",
+        "title": "Vom Warenkorb zum Kartenleser",
+        "text": "Mit einem verbundenen SumUp-Leser überträgt BazarPro die Summe automatisch. Spiele den Kauf durch und sieh, wann die Kasse die Zahlung verbucht.",
+        "cart": "3 Artikel im Warenkorb",
+        "reader": "SumUp · Bereit zur Zahlung",
+        "paid": "Mit Karte bezahlt",
+        "send": "An Kartenleser senden",
+        "tap": "Karte auflegen"
       }
     },
     "overview": "Wer macht was beim Basar?",
     "overviewText": "Vom ersten Eintrag bis zur Abholung arbeiten alle mit denselben Artikeldaten.",
-    "walkthrough": "Vom ersten Foto bis zur Abholung – den Ablauf ansehen",
     "try": "Funktionen ausprobieren",
     "reset": "Neu starten",
     "connect": "WLAN einschalten",
     "sell": "Für {{price}} verkaufen",
-    "discount": "Rabatt einstellen"
+    "discount": "Rabatt einstellen",
+    "next": "Nächste Funktion",
+    "previous": "Vorherige Funktion",
+    "details": "Mehr dazu"
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",
@@ -298,7 +319,8 @@
     "scanHint": "Ein Scan des Ausweises zeigt alle eigenen Artikel.",
     "nothingLeft": "Fahrrad verkauft – nichts übrig",
     "soldPush": "Verkauft! Dein Artikel ist weg",
-    "payoutLine": "{{price}} − {{commission}} Provision"
+    "payoutLine": "{{price}} − {{commission}} Provision",
+    "intake": "Annahme"
   },
   "instance": {
     "fallbackName": "Basar",
