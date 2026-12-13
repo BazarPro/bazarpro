@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -73,6 +73,22 @@ describe.each(['de', 'en'] as const)('marketing pages without router in %s', (lo
           removeEventListener() {},
         }) as unknown as MediaQueryList
     );
+  });
+
+  it('shows one bike example at a time when switching roles by click or keyboard', () => {
+    const { getByRole, getAllByRole } = render(
+      <MarketingProvider value={siteEnv(locale)}>
+        <LandingFeatures compact />
+      </MarketingProvider>
+    );
+    const [organizer, seller, visitor] = getAllByRole('tab');
+    expect(getByRole('tabpanel')).toHaveAccessibleName(organizer.textContent!);
+    fireEvent.click(seller);
+    expect(getByRole('tabpanel')).toHaveAccessibleName(seller.textContent!);
+    fireEvent.keyDown(seller, { key: 'ArrowRight' });
+    expect(visitor).toHaveFocus();
+    expect(getByRole('tabpanel')).toHaveAccessibleName(visitor.textContent!);
+    expect(getByRole('link')).toHaveAttribute('href', localizedPath('/features', locale));
   });
 
   it.each(PAGES)('%s links into the app or to marketing pages in its language', (_, page) => {

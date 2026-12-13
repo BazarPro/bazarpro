@@ -132,7 +132,7 @@
         "short": "Besucher"
       }
     },
-    "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
+    "more": "Alle Funktionen entdecken",
     "morePricing": "Sieh dir an, <pricing>was BazarPro kostet</pricing>.",
     "highlights": {
       "offline": {
@@ -194,7 +194,6 @@
       }
     },
     "overview": "Wer macht was beim Basar?",
-    "overviewText": "Vom ersten Eintrag bis zur Abholung arbeiten alle mit denselben Artikeldaten.",
     "try": "Funktionen ausprobieren",
     "reset": "Neu starten",
     "connect": "WLAN einschalten",
@@ -202,7 +201,24 @@
     "discount": "Rabatt einstellen",
     "next": "Nächste Funktion",
     "previous": "Vorherige Funktion",
-    "details": "Mehr dazu"
+    "details": "Mehr dazu",
+    "example": {
+      "organizer": {
+        "status": "Verkauft",
+        "title": "Ein Scan an der Kasse",
+        "text": "Dein Team scannt das Etikett am Fahrrad, auch ohne WLAN. BazarPro ordnet den Verkauf zu und berechnet die Auszahlung."
+      },
+      "seller": {
+        "status": "45 €",
+        "title": "Vom Foto zum Preisschild",
+        "text": "Du fotografierst dein Rad, legst den Preis fest und druckst das Etikett. Sobald das Rad verkauft ist, siehst du es auf dem Handy."
+      },
+      "visitor": {
+        "status": "Gehen auch 40 €?",
+        "title": "Direkt am Rad verhandeln",
+        "text": "Du scannst den QR-Code am Lenker und schlägst einen Preis vor. Die Antwort bekommst du auf dein Handy."
+      }
+    }
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",
@@ -219,19 +235,7 @@
     "eyebrow": "Second-Hand-Basare",
     "titleStart": "Dein Basar.",
     "titleHighlight": "Einfach digital.",
-    "text": "Plane deinen Basar kostenlos mit BazarPro. Verkäufer melden ihre Artikel online an. Dein Team scannt die Etiketten und sieht sofort, wer wie viel bekommt.",
-    "labels": {
-      "title": "Etiketten drucken",
-      "text": "Ein QR-Code für jeden Artikel"
-    },
-    "scan": {
-      "title": "Per Handy kassieren",
-      "text": "Auch ohne WLAN in der Halle"
-    },
-    "payout": {
-      "title": "Automatisch abrechnen",
-      "text": "Auszahlung pro Verkäufer im Blick"
-    }
+    "text": "Plane deinen Basar kostenlos mit BazarPro. Verkäufer melden ihre Artikel online an. Dein Team scannt die Etiketten und sieht sofort, wer wie viel bekommt."
   },
   "cta": {
     "title": "Bereit für deinen nächsten Basar?",

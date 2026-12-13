@@ -1,5 +1,5 @@
 import '../../../../components/marketing/marketing.css';
-import { ArrowRight, CirclePlay, MapPin, Tag, ScanLine, Printer, Calculator } from 'lucide-react';
+import { ArrowRight, CirclePlay, MapPin, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MarketingLink } from '../../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../../components/marketing/marketingEnv';
@@ -7,16 +7,6 @@ import { DEMO_URL } from '../../../../lib/links';
 import { START_PATHS } from '../../../../lib/startTargets';
 import type { ReactNode } from 'react';
 import { MarketDemo } from './MarketDemo';
-
-const benefits = [
-  { id: 'labels', icon: Printer, color: 'bg-primary/10 text-primary' },
-  { id: 'scan', icon: ScanLine, color: 'bg-tag-soft text-tag-soft-foreground' },
-  {
-    id: 'payout',
-    icon: Calculator,
-    color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  },
-] as const;
 
 export function LandingHero({ demoScene = <MarketDemo /> }: { demoScene?: ReactNode }) {
   const { t } = useTranslation('landing');
@@ -89,21 +79,6 @@ export function LandingHero({ demoScene = <MarketDemo /> }: { demoScene?: ReactN
           </div>
         </div>
         {demoScene}
-      </div>
-      <div className="border-y bg-card/80">
-        <ul className="mx-auto grid max-w-6xl gap-5 px-6 py-7 md:grid-cols-3 md:gap-0 md:divide-x md:px-4 md:py-9">
-          {benefits.map(({ id, icon: Icon, color }) => (
-            <li key={id} className="flex items-center gap-4 md:px-5 lg:px-8">
-              <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${color}`}>
-                <Icon className="size-6" />
-              </span>
-              <div>
-                <h2 className="text-lg font-bold">{t(`hero.${id}.title`)}</h2>
-                <p className="text-sm text-muted-foreground">{t(`hero.${id}.text`)}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

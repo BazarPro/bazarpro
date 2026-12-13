@@ -132,7 +132,7 @@
         "short": "Visitors"
       }
     },
-    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "more": "Explore all features",
     "morePricing": "See <pricing>what BazarPro costs</pricing>.",
     "highlights": {
       "offline": {
@@ -194,7 +194,6 @@
       }
     },
     "overview": "Who does what at the sale?",
-    "overviewText": "From the first listing to pickup, everyone works with the same item details.",
     "try": "Try the features",
     "reset": "Start over",
     "connect": "Turn on Wi-Fi",
@@ -202,7 +201,24 @@
     "discount": "Set discount",
     "next": "Next feature",
     "previous": "Previous feature",
-    "details": "Learn more"
+    "details": "Learn more",
+    "example": {
+      "organizer": {
+        "status": "Sold",
+        "title": "One scan at checkout",
+        "text": "Your team scans the label on the bike, even without Wi-Fi. BazarPro matches the sale to the seller and calculates the payout."
+      },
+      "seller": {
+        "status": "€45",
+        "title": "From photo to price tag",
+        "text": "Take a photo of your bike, set a price and print the label. Check your phone to see when it sells."
+      },
+      "visitor": {
+        "status": "How about €40?",
+        "title": "Make an offer on the spot",
+        "text": "Scan the QR code on the handlebars and suggest a price. The seller’s reply comes straight to your phone."
+      }
+    }
   },
   "seo": {
     "title": "Free Consignment Sale Software for Kids' Sales & Bike Swaps | BazarPro",
@@ -219,19 +235,7 @@
     "eyebrow": "Consignment sales",
     "titleStart": "Your bazaar.",
     "titleHighlight": "Made simple.",
-    "text": "Plan your sale for free with BazarPro. Sellers list their items online. Your team scans the labels and sees exactly how much each seller earns.",
-    "labels": {
-      "title": "Print labels",
-      "text": "One QR code per item"
-    },
-    "scan": {
-      "title": "Scan at checkout",
-      "text": "Use your phone, even offline"
-    },
-    "payout": {
-      "title": "Calculate payouts",
-      "text": "See what each seller earned"
-    }
+    "text": "Plan your sale for free with BazarPro. Sellers list their items online. Your team scans the labels and sees exactly how much each seller earns."
   },
   "cta": {
     "title": "Ready for your next bazaar?",
