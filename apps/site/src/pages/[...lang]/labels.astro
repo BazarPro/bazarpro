@@ -1,17 +1,21 @@
 ---
 import type { Locale } from '@app/shared/constants';
-import { Labels } from '../../components/pages';
-import SortingGame from '../../islands/SortingGame';
-import Base from '../../layouts/Base.astro';
+import { localizedPath } from '@app/shared/localizedRoutes';
 import { localeStaticPaths } from '../../lib/head';
 
 export const getStaticPaths = localeStaticPaths;
-
 const { locale } = Astro.props as { locale: Locale };
+const target = localizedPath('/features', locale);
 ---
-
-<Base locale={locale} path="/labels">
-  <Labels locale={locale}>
-    <SortingGame slot="game" client:visible locale={locale} />
-  </Labels>
-</Base>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={new URL(target, Astro.site)} />
+    <script is:inline define:vars={{ target }}>
+      location.replace(target + location.search + (location.hash === '#sortieren' ? location.hash : '#universal-labels'));
+    </script>
+    <meta http-equiv="refresh" content={`0;url=${target}#universal-labels`} />
+  </head>
+  <body><a href={`${target}#universal-labels`}>{locale === 'de' ? 'Universal-Etiketten' : 'Universal labels'}</a></body>
+</html>

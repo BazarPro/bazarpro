@@ -41,7 +41,7 @@ export function AboutContent() {
             <Trans
               i18nKey="about.title"
               ns="company"
-              components={{ highlight: <span className="text-primary" /> }}
+              components={{ highlight: <span className="marketing-highlight" /> }}
             />
           }
           actions={
@@ -74,7 +74,7 @@ export function AboutContent() {
         </MarketingHero>
 
         {/* Status */}
-        <section className="pb-20 sm:pb-24">
+        <section className="pb-14 sm:pb-20">
           <div className="container mx-auto grid max-w-5xl gap-4 px-4 sm:grid-cols-3">
             <StatusCard
               icon={CheckCircle2}
@@ -95,7 +95,7 @@ export function AboutContent() {
         </section>
 
         {/* Timeline */}
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('about.history.eyebrow')} title={t('about.history.title')} />
             <ol className="mx-auto max-w-3xl space-y-0">
@@ -128,7 +128,7 @@ export function AboutContent() {
         </section>
 
         {/* Team */}
-        <section className="py-20 sm:py-24">
+        <section className="py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('about.team.eyebrow')} title={t('about.team.title')}>
               {t('about.team.text')}
@@ -182,7 +182,7 @@ export function AboutContent() {
         </section>
 
         {/* Contribute */}
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('about.contribute.eyebrow')}

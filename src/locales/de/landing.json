@@ -1,7 +1,7 @@
 {
   "features": {
-    "title": "Alles, was ein Basar braucht",
-    "subtitle": "Weniger Zettel, kein Nachzählen, bar oder mit Karte – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
+    "title": "Deine Aufgaben beim Basar",
+    "subtitle": "Wähle deine Rolle und sieh, wie dich BazarPro unterstützt.",
     "tablist": "Funktionen nach Rolle",
     "docs": "Schritt-für-Schritt-Anleitungen für Veranstalter und Verkäufer findest du in der <docs>Dokumentation</docs>.",
     "groups": {
@@ -132,55 +132,91 @@
         "short": "Besucher"
       }
     },
-    "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
+    "more": "Alle Funktionen entdecken",
     "morePricing": "Sieh dir an, <pricing>was BazarPro kostet</pricing>.",
-    "moreTitle": "Und außerdem",
     "highlights": {
       "offline": {
         "title": "Kasse auch ohne Internet",
-        "text": "Fällt das WLAN in der Turnhalle aus, kassiert die App einfach weiter. Sobald das Netz zurück ist, wird jeder Verkauf nachgebucht.",
+        "text": "Kassiere drei Einkäufe ohne WLAN. Schalte dann das Netz wieder ein, damit die App die gespeicherten Verkäufe nachbucht.",
         "demo": {
           "online": "Online",
           "offline": "Offline",
           "sale": "Verkauf {{number}}",
-          "ready": "Kasse bereit",
           "stored_one": "{{count}} Verkauf sicher auf dem Handy",
           "stored_other": "{{count}} Verkäufe sicher auf dem Handy",
-          "syncing": "Netz ist zurück – wird nachgebucht …",
           "synced": "Alles nachgebucht",
           "keepsSelling": "WLAN weg – die Kasse läuft weiter"
-        }
+        },
+        "short": "Offline-Kasse"
       },
       "wizard": {
-        "title": "In Minuten eingerichtet",
-        "text": "Vorlage wählen und die passenden Einstellungen sind gesetzt – jeder Schritt erklärt sie.",
-        "demo": {
-          "pick": "Welcher Basar?"
-        }
+        "title": "Was passt zu deinem Basar?",
+        "text": "Vergleiche die Voreinstellungen für vier Basararten. Beim Anlegen kannst du jede davon ändern.",
+        "short": "Vorlagen"
       },
       "discount": {
         "title": "Rabatte ohne neues Etikett",
-        "text": "Preis während des Basars senken: Die Kasse kassiert den neuen Preis, das Etikett bleibt dran.",
-        "demo": {
-          "item": "Laufrad, 12 Zoll",
-          "sameLabel": "Gleiches Etikett",
-          "action": "−50 % ab 14 Uhr",
-          "active": "Rabatt aktiv"
-        }
+        "text": "Zieh am Regler und beobachte den Preis an der Kasse. Auf dem Etikett der Jacke stehen weiterhin 20 €.",
+        "short": "Rabatt"
       },
       "offer": {
-        "title": "Preisvorschläge & VB",
-        "text": "Besucher machen online ein Angebot, Verkäufer nehmen es mit einem Tipp an – an der Kasse gilt dann der neue Preis.",
+        "title": "Sind 15 € in Ordnung?",
+        "text": "Entscheide als Verkäufer, ob du das Angebot annimmst. Die Kasse übernimmt den vereinbarten Preis.",
         "demo": {
           "visitor": "Besucherin",
           "offer": "Würdest du {{price}} nehmen?",
-          "item": "Laufrad · {{price}}",
+          "item": "Fahrrad · {{price}}",
           "inbox": "Preisvorschlag",
           "accept": "Annehmen",
           "decline": "Ablehnen",
           "accepted": "Angenommen",
           "checkout": "An der Kasse"
-        }
+        },
+        "short": "Verhandeln"
+      },
+      "labels": {
+        "short": "Universal-Etiketten",
+        "title": "Ein Zeichen für alle deine Artikel",
+        "text": "Wechsle den Artikel. Das Sortierzeichen rechts oben bleibt gleich. Nutzt der nächste Basar Universal-Etiketten, bleibt das Etikett dran.",
+        "next": "Nächster Artikel",
+        "kids": "Teddybär",
+        "clothing": "Jacke",
+        "helmet": "Skihelm"
+      },
+      "payment": {
+        "short": "Kartenzahlung",
+        "title": "Vom Warenkorb zum Kartenleser",
+        "text": "Mit einem verbundenen SumUp-Leser überträgt BazarPro die Summe automatisch. Spiele den Kauf durch und sieh, wann die Kasse die Zahlung verbucht.",
+        "cart": "3 Artikel im Warenkorb",
+        "reader": "SumUp · Bereit zur Zahlung",
+        "paid": "Mit Karte bezahlt",
+        "tap": "Karte auflegen"
+      }
+    },
+    "overview": "Wer macht was beim Basar?",
+    "try": "Funktionen ausprobieren",
+    "reset": "Neu starten",
+    "connect": "WLAN einschalten",
+    "sell": "Für {{price}} verkaufen",
+    "discount": "Rabatt einstellen",
+    "next": "Nächste Funktion",
+    "previous": "Vorherige Funktion",
+    "details": "Mehr dazu",
+    "example": {
+      "organizer": {
+        "status": "Verkauft",
+        "title": "Ein Scan an der Kasse",
+        "text": "Dein Team scannt das Etikett am Fahrrad, auch ohne WLAN. BazarPro ordnet den Verkauf zu und berechnet die Auszahlung."
+      },
+      "seller": {
+        "status": "45 €",
+        "title": "Vom Foto zum Preisschild",
+        "text": "Du fotografierst dein Rad, legst den Preis fest und druckst das Etikett. Sobald das Rad verkauft ist, siehst du es auf dem Handy."
+      },
+      "visitor": {
+        "status": "Gehen auch 40 €?",
+        "title": "Direkt am Rad verhandeln",
+        "text": "Du scannst den QR-Code am Lenker und schlägst einen Preis vor. Die Antwort bekommst du auf dein Handy."
       }
     }
   },
@@ -196,10 +232,10 @@
     "login": "Anmelden"
   },
   "hero": {
-    "titleStart": "Second-Hand-Basare",
-    "titleHighlight": "ohne",
-    "titleEnd": "Zettelwirtschaft",
-    "text": "Artikel zu Hause erfassen und Etikett drucken. Am Basartag wird nur noch gescannt."
+    "eyebrow": "Second-Hand-Basare",
+    "titleStart": "Dein Basar.",
+    "titleHighlight": "Einfach digital.",
+    "text": "Plane deinen Basar kostenlos mit BazarPro. Verkäufer melden ihre Artikel online an. Dein Team scannt die Etiketten und sieht sofort, wer wie viel bekommt."
   },
   "cta": {
     "title": "Bereit für deinen nächsten Basar?",
@@ -224,16 +260,14 @@
   "demo": {
     "checkout": "Kasse",
     "bike": "Hollandrad 28 Zoll",
-    "raincoat": "Regenjacke Gr. 110",
     "sell": "Verkaufen",
     "sold": "Verkauft",
-    "total": "Summe",
-    "raincoatShort": "Regenjacke"
+    "total": "Summe"
   },
   "process": {
     "eyebrow": "So funktioniert der Verkauf",
     "title": "Vom Keller bis zur Auszahlung",
-    "text": "Am Beispiel eines alten Fahrrads: Ein QR-Code begleitet den Artikel vom Inserat bis zur Abrechnung.",
+    "text": "So begleitet ein QR-Code das Fahrrad vom ersten Foto bis zur Abrechnung.",
     "previous": "Vorheriger Schritt",
     "next": "Nächster Schritt",
     "stepLabel": "Schritt {{number}}: {{title}}",
@@ -288,7 +322,8 @@
     "scanHint": "Ein Scan des Ausweises zeigt alle eigenen Artikel.",
     "nothingLeft": "Fahrrad verkauft – nichts übrig",
     "soldPush": "Verkauft! Dein Artikel ist weg",
-    "payoutLine": "{{price}} − {{commission}} Provision"
+    "payoutLine": "{{price}} − {{commission}} Provision",
+    "intake": "Annahme"
   },
   "instance": {
     "fallbackName": "Basar",
@@ -304,15 +339,15 @@
   },
   "kinds": {
     "eyebrow": "Vorlagen",
-    "title": "Für jeden Basar die passende Vorlage",
-    "text": "Kinderbasar, Kleiderbasar, Skibasar oder Fahrradbörse: Die Vorlage stellt Etiketten, Rabatte und Verhandeln passend ein. Ausprobieren geht ohne Konto.",
+    "title": "Welcher Basar passt zu dir?",
+    "text": "Wähle eine Vorlage und passe die Regeln an. Du kannst direkt loslegen, auch ohne Konto.",
     "start": "Mit dieser Vorlage starten",
-    "more": "Mehr zu jeder Art von Basar:"
+    "more": "Mehr erfahren"
   },
   "cardPayment": {
     "eyebrow": "Neu: Kartenzahlung",
-    "title": "Karte dranhalten – der Verkauf bucht sich von selbst",
-    "text": "Die Kasse schickt den Betrag an den Kartenleser, niemand muss ihn eintippen. Der Käufer zahlt mit Karte oder Handy, und sobald die Zahlung durch ist, steht der Verkauf in BazarPro.",
+    "title": "Bar oder mit Karte kassieren",
+    "text": "Mit SumUp sendet die Kasse den Betrag direkt an den Kartenleser. In der Abrechnung siehst du Bar- und Kartenzahlungen getrennt.",
     "points": {
       "sumup": "Mit SumUp: in der Android-App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
       "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",
@@ -320,27 +355,97 @@
     },
     "cta": "So funktioniert die Kartenzahlung",
     "demo": {
-      "cash": "Bar",
-      "card": "Karte",
-      "charge": "Mit Karte kassieren",
-      "waiting": "Warte auf Karte …",
-      "sold": "Verkauft",
       "ready": "Bereit",
-      "present": "Karte dranhalten",
-      "paid": "Bezahlt"
+      "paid": "Bezahlt",
+      "cashPaid": "Bar bezahlt",
+      "device": "Demo: {{action}}",
+      "reader": "SumUp Solo · Kasse 1",
+      "online": "online"
     }
   },
   "intent": {
-    "ask": "Was hast du vor?",
-    "organize": "Ich organisiere einen Basar",
-    "organizeText": "Kostenlos, schnell startklar",
-    "organizeSignedIn": "Deine Basare verwalten",
-    "nearby": "Basar in der Nähe finden",
-    "nearbyText": "Zum Verkaufen oder Stöbern, Suche nach PLZ",
-    "sellSignedIn": "Artikel und Etiketten",
     "find": "Basar finden",
-    "findText": "In deiner Nähe, nach PLZ",
-    "try": "Erst mal ausprobieren",
-    "tryText": "Demo mit Beispielbasaren, ohne Anmeldung"
+    "try": "Demo ausprobieren"
+  },
+  "tour": {
+    "name": "Interaktive Basar-Demo",
+    "choose": "Basarart wählen",
+    "pause": "Ablauf pausieren",
+    "play": "Ablauf abspielen",
+    "keep": "Bei {{price}} bleiben",
+    "fee": " und {{amount}} Annahmegebühr",
+    "plan": {
+      "title": "Basar anlegen",
+      "text": "Du wählst eine Vorlage, legst Termin und Gebühren fest und teilst den Link zur Anmeldung.",
+      "action": "Artikel anmelden"
+    },
+    "label": {
+      "title": "Artikel etikettieren",
+      "action": "Zur Warenannahme"
+    },
+    "intake": {
+      "title": "Ware annehmen",
+      "stamp": "Abgabe bestätigt",
+      "text": "Dein Team scannt den QR-Code bei der Abgabe. Jetzt ist der Artikel im Basar erhältlich.",
+      "action": "Zum Verkauf"
+    },
+    "sell": {
+      "title": "An der Kasse scannen",
+      "text": "Dein Team scannt das Etikett mit dem Handy. Die Kasse bucht {{price}} für den richtigen Verkäufer.",
+      "action": "Abrechnung ansehen"
+    },
+    "payout": {
+      "title": "Geld und Restware abholen",
+      "text": "Von {{price}} bleiben nach {{percent}} % Provision{{fee}} genau {{total}}. Der digitale Ausweis zeigt, welche Artikel zurückgehen.",
+      "action": "Noch einmal"
+    },
+    "kids": {
+      "short": "Kinder",
+      "name": "Kinderbasar",
+      "item": "Teddybär",
+      "label": "Ein Verkäufer trägt den Teddy für 10 € ein. Das kleine Universal-Etikett kann beim nächsten Basar dranbleiben.",
+      "special": "Ohne Liste sortieren",
+      "text": "Die große 7 zeigt dem Team, auf welchen Stapel der Teddy bei der Rückgabe gehört. Heute wird er verkauft.",
+      "stamp": "Rückgabe · Stapel 7",
+      "action": "Teddy verkaufen",
+      "shortcut": "Sortiercode ansehen"
+    },
+    "clothing": {
+      "short": "Kleidung",
+      "name": "Kleiderbasar",
+      "item": "Cordjacke",
+      "label": "Die Verkäuferin trägt Größe M und 30 € ein. Beides passt mit dem QR-Code auf ein kleines Etikett.",
+      "special": "Rabatt zum Schluss",
+      "text": "Die Verkäuferin kann den Preis kurz vor Ende senken. Der QR-Code bleibt gleich. Was soll die Jacke kosten?",
+      "stamp": "20 % Rabatt?",
+      "action": "Auf 24 € senken",
+      "shortcut": "Rabatt testen"
+    },
+    "ski": {
+      "short": "Ski",
+      "name": "Skibasar",
+      "item": "Carvingski",
+      "label": "Der Verkäufer meldet die Ski für 90 € an. Auf dem großen Etikett ist Platz für die Länge und den QR-Code.",
+      "special": "Fragen am Artikel klären",
+      "text": "Eine Käuferin scannt den Code und fragt nach dem Service. Der Verkäufer antwortet direkt am Artikel.",
+      "stamp": "Wann war der Service?",
+      "action": "Antwort anzeigen",
+      "reply": "Im Januar, inkl. Kanten!",
+      "replyText": "„Im Januar, inklusive Kanten!“ Die Antwort ist auch für andere Interessenten sichtbar.",
+      "shortcut": "Frage stellen"
+    },
+    "bike": {
+      "short": "Räder",
+      "name": "Fahrradbörse",
+      "item": "Hollandrad",
+      "label": "Die Verkäuferin hinterlegt Foto und Rahmennummer. Auf dem Etikett stehen 140 € und der QR-Code.",
+      "special": "Preis verhandeln",
+      "text": "Ein Käufer bietet 120 €. Du entscheidest als Verkäuferin, welchen Preis die Kasse beim Scan übernimmt.",
+      "stamp": "Angebot · 120 €",
+      "action": "120 € annehmen",
+      "shortcut": "Preis verhandeln"
+    },
+    "settled": "Abgerechnet",
+    "intakeFee": "Annahmegebühr"
   }
 }

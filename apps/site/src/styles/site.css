@@ -5,7 +5,7 @@
 @import '../../../../src/styles/index.css';
 
 @source '../../../../src/pages/public/landing';
-@source '../../../../src/pages/public/company/{AboutPage,BazaarTypePage,ComparisonPage,ContactContent,FeaturesPage,LabelsPage,PricingPage}.tsx';
+@source '../../../../src/pages/public/company/{AboutPage,BazaarTypePage,ComparisonPage,ContactContent,FeaturesPage,PricingPage}.tsx';
 @source '../../../../src/pages/public/company/components';
 @source '../../../../src/components/marketing';
 @source '../../../../src/components/illustrations';
@@ -15,3 +15,5 @@
 @source '../../../../src/components/events/BazaarCard.tsx';
 @source '../../../../src/components/products/PrintedLabel.tsx';
 @source '../../../../src/components/sellers/SortMarkBadge.tsx';
+
+@source '../../../../src/components/events/CheckoutControls.tsx';

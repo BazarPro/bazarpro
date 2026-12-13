@@ -1,3 +1,4 @@
+import '../marketing/marketing.css';
 import {
   Check,
   ChevronDown,
@@ -51,11 +52,15 @@ export function BazaarFinderHero<E extends Doc<'events'>>({
   return (
     <section
       className={cn(
-        'relative isolate bg-gradient-to-b from-primary/10 to-transparent',
-        inApp ? 'overflow-hidden rounded-2xl border' : 'border-b'
+        'relative isolate',
+        inApp
+          ? 'overflow-hidden rounded-2xl border bg-gradient-to-b from-primary/10 to-transparent'
+          : 'marketing-intro border-b'
       )}
     >
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
+      {inApp && (
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
+      )}
       <div
         className={cn(
           inApp
@@ -63,7 +68,20 @@ export function BazaarFinderHero<E extends Doc<'events'>>({
             : 'mx-auto max-w-5xl px-4 pb-5 pt-6 sm:pb-6 sm:pt-14'
         )}
       >
-        <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-4xl">
+        <h1
+          className={cn(
+            'text-balance font-extrabold',
+            inApp
+              ? 'text-2xl tracking-tight sm:text-4xl'
+              : 'marketing-enter text-3xl tracking-[-0.045em] sm:text-5xl'
+          )}
+        >
+          {!inApp && (
+            <MapPin
+              aria-hidden="true"
+              className="mr-3 inline-block size-[1em] align-[-0.1em] text-primary"
+            />
+          )}
           {t('finder.title')}
         </h1>
         {/* Phones: the field says it already, the results come sooner */}

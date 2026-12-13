@@ -4,7 +4,7 @@ import { IslandRoot } from './IslandRoot';
 
 export const NAMESPACES = ['common', 'company'] as const;
 
-/** The heap of labels to sort back on /labels. */
+/** The heap of labels to sort back on /features. */
 export default function SortingGame({ locale }: { locale: Locale }) {
   return (
     <IslandRoot locale={locale} namespaces={NAMESPACES}>

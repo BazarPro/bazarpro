@@ -29,7 +29,6 @@ import { PublicEventProductsPage } from './pages/public/events/PublicEventProduc
 import { FeaturesPage } from './pages/public/company/FeaturesPage';
 import { BazaarTypePage } from './pages/public/company/BazaarTypePage';
 import { ComparisonPage } from './pages/public/company/ComparisonPage';
-import { LabelsPage } from './pages/public/company/LabelsPage';
 import { PricingPage } from './pages/public/company/PricingPage';
 import { AboutPage } from './pages/public/company/AboutPage';
 import { ContactPage } from './pages/public/company/ContactPage';
@@ -51,7 +50,12 @@ import { loginPath } from './lib/loginRedirect';
 import { runtimeConfig } from './lib/runtimeConfig';
 import { useLocaleFromRoute, useSyncAccountLocale } from './i18n/useLocale';
 import type { Locale } from './shared/constants';
-import { LOCALIZED_ROUTES, PREFIXED_LOCALES, localizedPath } from './shared/localizedRoutes';
+import {
+  LOCALIZED_ROUTES,
+  PREFIXED_LOCALES,
+  splitLocalePrefix,
+  localizedPath,
+} from './shared/localizedRoutes';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { WELCOME_PATH } from './native/settings';
@@ -238,6 +242,21 @@ function AppWelcome() {
   return null;
 }
 
+function LabelsRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const locale = splitLocalePrefix(pathname).locale ?? 'de';
+  return (
+    <Navigate
+      replace
+      to={{
+        pathname: localizedPath('/features', locale),
+        search,
+        hash: hash === '#sortieren' ? hash : '#universal-labels',
+      }}
+    />
+  );
+}
+
 function landingPage() {
   if (Capacitor.isNativePlatform()) return <AppWelcome />;
   return isSingleInstance ? <InstanceHomePage /> : <LandingPage />;
@@ -252,7 +271,7 @@ function localizedPage(route: string, locale: Locale) {
     case '/features':
       return isSingleInstance ? start : <FeaturesPage />;
     case '/labels':
-      return isSingleInstance ? start : <LabelsPage />;
+      return isSingleInstance ? start : <LabelsRedirect />;
     case '/pricing':
       return isSingleInstance ? start : <PricingPage />;
     case '/about':
@@ -351,7 +370,9 @@ function App() {
                         />
                         <Route
                           path="/labels"
-                          element={isSingleInstance ? <Navigate to="/" replace /> : <LabelsPage />}
+                          element={
+                            isSingleInstance ? <Navigate to="/" replace /> : <LabelsRedirect />
+                          }
                         />
                         <Route
                           path="/pricing"

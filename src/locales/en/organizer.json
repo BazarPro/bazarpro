@@ -1312,11 +1312,11 @@
       "coverText": "Pick a template or upload your own picture.",
       "coverPick": "Choose template “{{name}}”",
       "names": {
-        "kids": "Wooden train",
-        "clothing": "Clothes rail",
+        "kids": "Teddy bear",
+        "clothing": "Jacket and bag",
         "ski": "Ski slope",
         "bike": "Bicycle",
-        "market": "Flea market",
+        "market": "Market stall",
         "pattern": "Colourful tiles"
       },
       "own": "Your own picture",
@@ -1347,7 +1347,7 @@
       "text": "Children's clothes, toys, books and gear – many small items per family.",
       "highlights": ["Universal labels", "Photos optional", "Discounts at the end"],
       "exampleTitle": "Children's bazaar",
-      "exampleItems": ["T-shirt and dungarees, size 98", "Lego box, mixed", "Rubber boots, size 27"]
+      "exampleItems": ["Teddy bear, 30 cm", "Lego box, mixed", "Rubber boots, size 27"]
     },
     "clothingBazaar": {
       "title": "Clothing & second-hand bazaar",

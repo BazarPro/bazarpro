@@ -3,7 +3,6 @@ import { AboutContent } from '@app/pages/public/company/AboutPage';
 import { BazaarTypeContent } from '@app/pages/public/company/BazaarTypePage';
 import { ComparisonContent } from '@app/pages/public/company/ComparisonPage';
 import { FeaturesContent } from '@app/pages/public/company/FeaturesPage';
-import { LabelsContent } from '@app/pages/public/company/LabelsPage';
 import { PricingContent } from '@app/pages/public/company/PricingPage';
 import { LandingContent } from '@app/pages/public/landing/LandingPage';
 import type { EventTypeId } from '@app/lib/eventTypes';
@@ -31,26 +30,29 @@ export function Landing({
   process,
   events,
   features,
-}: PageProps & Islands<'process' | 'events' | 'features'>) {
+  payment,
+}: PageProps & Islands<'process' | 'events' | 'features' | 'payment'>) {
   return (
     <SiteRoot locale={locale}>
-      <LandingContent process={process ?? null} events={events} features={features ?? null} />
+      <LandingContent
+        process={process ?? null}
+        events={events}
+        features={features ?? null}
+        payment={payment ?? null}
+      />
     </SiteRoot>
   );
 }
 
-export function Features({ locale, features }: PageProps & Islands<'features'>) {
+export function Features({
+  locale,
+  features,
+  payment,
+  game,
+}: PageProps & Islands<'features' | 'payment' | 'game'>) {
   return (
     <SiteRoot locale={locale}>
-      <FeaturesContent features={features ?? null} />
-    </SiteRoot>
-  );
-}
-
-export function Labels({ locale, game }: PageProps & Islands<'game'>) {
-  return (
-    <SiteRoot locale={locale}>
-      <LabelsContent game={game ?? null} />
+      <FeaturesContent game={game ?? null} features={features ?? null} payment={payment ?? null} />
     </SiteRoot>
   );
 }

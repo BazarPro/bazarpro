@@ -147,3 +147,34 @@ test('register with a profile that is missing data', async ({ page }) => {
   await expect(page.getByTestId('join-event-form')).toBeVisible();
   await snap(page, 'seller-register-profile', { viewport: true });
 });
+
+test('registered for a bazaar with a very long name', async ({ page }) => {
+  // A name without a space must not widen the dialogs past the screen. Joining is
+  // answered here, so nothing is saved
+  const longName = 'Kinderkleidungsundspielzeugsecondhandbasarderelterninitiative';
+  await page.route('**/api/query/events.get', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { value: { title: string }[] };
+    for (const event of body.value) event.title = longName;
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/api/mutation/eventSeller.joinEvent', (route) =>
+    route.fulfill({ json: { value: null, topics: [] } })
+  );
+  await login(page, USERS.seller);
+  await page.goto('/browse-events');
+  await page.waitForLoadState('networkidle');
+  const dialog = page.getByRole('dialog');
+  // Under load the first click may land before the page listens
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Anmelden', exact: true }).first().click();
+    await expect(dialog.getByText(longName).first()).toBeVisible({ timeout: 3_000 });
+  }).toPass();
+  await snap(page, 'seller-register-dialog-long-name', { viewport: true });
+
+  const privateSeller = dialog.locator('#join-private-seller');
+  if (await privateSeller.isVisible()) await privateSeller.click();
+  await dialog.getByRole('button', { name: 'Anmelden bestätigen' }).click();
+  await expect(page.getByRole('heading', { name: 'Anmeldung erfolgreich!' })).toBeVisible();
+  await snap(page, 'seller-registered', { viewport: true });
+});

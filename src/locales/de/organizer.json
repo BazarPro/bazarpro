@@ -1312,11 +1312,11 @@
       "coverText": "Wähle eine Vorlage oder lade ein eigenes Bild hoch.",
       "coverPick": "Vorlage „{{name}}“ wählen",
       "names": {
-        "kids": "Holzeisenbahn",
-        "clothing": "Kleiderstange",
+        "kids": "Teddybär",
+        "clothing": "Jacke und Tasche",
         "ski": "Skipiste",
         "bike": "Fahrrad",
-        "market": "Flohmarkt",
+        "market": "Marktstand",
         "pattern": "Bunte Kacheln"
       },
       "own": "Eigenes Bild",
@@ -1347,11 +1347,7 @@
       "text": "Kinderkleidung, Spielzeug, Bücher und Ausstattung – viele kleine Teile pro Familie.",
       "highlights": ["Universal-Etiketten", "Fotos freiwillig", "Rabatte zum Schluss"],
       "exampleTitle": "Kinderbasar",
-      "exampleItems": [
-        "T-Shirt und Latzhose, Gr. 98",
-        "Lego-Kiste, gemischt",
-        "Gummistiefel, Gr. 27"
-      ]
+      "exampleItems": ["Teddybär, 30 cm", "Lego-Kiste, gemischt", "Gummistiefel, Gr. 27"]
     },
     "clothingBazaar": {
       "title": "Kleider- & Second-Hand-Basar",

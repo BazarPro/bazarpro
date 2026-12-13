@@ -2,7 +2,7 @@ import { LandingFeatures as Features } from '@app/pages/public/landing/component
 import type { Locale } from '@app/shared/constants';
 import { IslandRoot } from './IslandRoot';
 
-export const NAMESPACES = ['common', 'landing', 'organizer'] as const;
+export const NAMESPACES = ['common', 'landing', 'organizer', 'records', 'account'] as const;
 
 /** The features as tabs with animated demos (short on the start page). */
 export default function LandingFeatures({

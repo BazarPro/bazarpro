@@ -9,13 +9,7 @@ import {
 } from '../src/shared/localizedRoutes.ts';
 
 /** Advertising for BazarPro itself; not served by single-association instances. */
-export const MARKETING_ROUTES = [
-  '/features',
-  '/labels',
-  '/pricing',
-  '/about',
-  ...SEARCH_PAGE_ROUTES,
-];
+export const MARKETING_ROUTES = ['/features', '/pricing', '/about', ...SEARCH_PAGE_ROUTES];
 
 /** Impressum, Datenschutz, AGB: texts come from the backend, so they are not prerendered. */
 export const LEGAL_ROUTES = ['/privacy', '/terms', '/imprint'];
@@ -60,6 +54,8 @@ export function isMarketingPath(pathname: string): boolean {
 export function canonicalLocalizedPath(pathname: string): string | null {
   const { locale, path } = splitLocalePrefix(pathname);
   const route = path.toLowerCase();
+  if (route === '/labels')
+    return localizedPath('/features', locale ?? DEFAULT_LOCALE) + '#universal-labels';
   if (!isLocalizedRoute(route)) return null;
   const canonical = localizedPath(route, locale ?? DEFAULT_LOCALE);
   return canonical === pathname ? null : canonical;

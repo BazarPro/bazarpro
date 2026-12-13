@@ -7,7 +7,7 @@ import { MARKETING_PAGES, type MarketingPage } from '@app/pages/public/marketing
 import type { Locale } from '@app/shared/constants';
 import { BAZAAR_TYPE_PAGES, isLocalizedRoute, localizedPath } from '@app/shared/localizedRoutes';
 import { APP_URL } from '../lib/config';
-import { About, BazaarType, Comparison, Features, Labels, Landing, Pricing } from './pages';
+import { About, BazaarType, Comparison, Features, Landing, Pricing } from './pages';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { SiteRoot } from './SiteRoot';
@@ -40,9 +40,14 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
         />
       );
     case '/features':
-      return <Features locale={locale} features={island('features')} />;
-    case '/labels':
-      return <Labels locale={locale} game={island('game')} />;
+      return (
+        <Features
+          locale={locale}
+          features={island('features')}
+          game={island('game')}
+          payment={island('payment')}
+        />
+      );
     case '/pricing':
       return <Pricing locale={locale} />;
     case '/about':
@@ -64,10 +69,9 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
 }
 
 const ISLANDS: Partial<Record<MarketingPage, string[]>> = {
-  '/': ['process', 'events', 'features'],
+  '/': ['process', 'features', 'events'],
   '/contact': ['contact'],
-  '/features': ['features'],
-  '/labels': ['game'],
+  '/features': ['features', 'game', 'payment'],
 };
 
 const other = (locale: Locale): Locale => (locale === 'de' ? 'en' : 'de');
@@ -112,7 +116,7 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
 
   it('shows the texts and numbers of its language', () => {
     const { html } = render(pageElement('/features', locale));
-    expect(html).toContain(locale === 'de' ? 'Alles für deinen' : 'Everything for your');
+    expect(html).toContain(locale === 'de' ? 'Was kann' : 'What can');
     // Prices on the example labels as in that language ("4,00" or "4.00")
     expect(html).toContain(locale === 'de' ? '4,00' : '4.00');
   });

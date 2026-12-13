@@ -1,6 +1,11 @@
+import {
+  PaymentMethodToggle,
+  StepHeading,
+  StepNumber,
+} from '../../../../components/events/CheckoutControls';
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
 import { useApiClient, useMutation, useQuery } from '../../../../lib/api/react';
@@ -8,7 +13,6 @@ import { isNetworkError } from '../../../../lib/offlineMode';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
-  Banknote,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -1102,109 +1106,6 @@ function DeskBar({
         <span className="max-sm:sr-only">{t('checkout.leave')}</span>
       </Button>
     </header>
-  );
-}
-
-/**
- * Cash or card, beside the heading of step 2: quiet like a switch, so the one strong
- * colour stays the button that sells. Icons and short words fit next to the heading on
- * a phone, too.
- */
-function PaymentMethodToggle({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: PaymentMethod;
-  onChange: (method: PaymentMethod) => void;
-  disabled: boolean;
-}) {
-  const { t } = useTranslation('organizer');
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t('checkout.payment')}
-      className="inline-flex h-9 shrink-0 items-center rounded-full border bg-muted/60 p-0.5"
-    >
-      {(['cash', 'card'] as const).map((method) => {
-        const Icon = method === 'cash' ? Banknote : CreditCard;
-        return (
-          <button
-            key={method}
-            type="button"
-            role="radio"
-            aria-checked={value === method}
-            disabled={disabled}
-            onClick={() => onChange(method)}
-            className={cn(
-              'flex h-full items-center gap-1.5 rounded-full px-3 text-sm max-[359px]:px-2.5 font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-              value === method && 'bg-background text-foreground shadow-sm'
-            )}
-          >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            {/* The narrowest phones: icons only, so it stays beside the heading */}
-            <span className="max-[359px]:sr-only">{t(`checkout.${method}`)}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * The number of a desk step. The step due now is tag yellow with a dark ring, so it
- * stands out by more than its colour; on a filled button it sits on a light disc.
- */
-function StepNumber({
-  step,
-  active,
-  onPrimary = false,
-  className,
-}: {
-  step: number;
-  active: boolean;
-  onPrimary?: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'flex size-7 shrink-0 items-center justify-center rounded-full font-display text-sm font-extrabold',
-        active
-          ? 'bg-tag text-tag-foreground ring-2 ring-foreground ring-offset-1 ring-offset-transparent'
-          : onPrimary
-            ? // follows the button: light on petrol, muted while it is off
-              'border-2 border-current'
-            : 'border-2 border-input text-muted-foreground',
-        className
-      )}
-    >
-      {step}
-    </span>
-  );
-}
-
-/** A numbered step of the desk; the step due now is marked, also for screen readers. */
-function StepHeading({
-  step,
-  active,
-  children,
-}: {
-  step: number;
-  active: boolean;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation('organizer');
-  return (
-    <h2
-      className="flex items-center gap-2.5 text-base font-bold"
-      aria-current={active ? 'step' : undefined}
-    >
-      <StepNumber step={step} active={active} />
-      {children}
-      {active && <span className="sr-only">{t('checkout.steps.now')}</span>}
-    </h2>
   );
 }
 

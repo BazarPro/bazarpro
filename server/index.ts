@@ -262,8 +262,9 @@ export async function createServer({
       // `/Features/` or `/en/`: one address per page and language
       const canonicalPath = canonicalLocalizedPath(pathname);
       if (canonicalPath) {
+        const [target, fragment] = canonicalPath.split('#');
         res.writeHead(301, {
-          Location: `${canonicalPath}${search}`,
+          Location: target + search + (fragment ? '#' + fragment : ''),
           'Cache-Control': 'public, max-age=86400',
         });
         res.end();

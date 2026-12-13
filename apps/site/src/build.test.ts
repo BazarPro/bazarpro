@@ -18,16 +18,23 @@ const enabled = process.env.SITE_BUILD_CHECK === '1';
 const fileOf = (path: string) => `${dist}/${path === '/' ? 'index' : path.slice(1)}.html`;
 
 const ISLANDS: Partial<Record<MarketingPage, string[]>> = {
-  '/': ['LandingProcess', 'LandingEvents', 'LandingFeatures'],
+  '/': ['MarketDemo', 'LandingFeatures', 'PaymentDemo', 'LandingEvents'],
   '/contact': ['Contact'],
-  '/features': ['LandingFeatures'],
-  '/labels': ['SortingGame'],
+  '/features': ['LandingFeatures', 'SortingGame', 'PaymentDemo'],
 };
 
 describe.runIf(enabled)('built site', () => {
   const pages = MARKETING_PAGES.flatMap((page) =>
     LOCALES.map((locale) => [page, locale, localizedPath(page, locale)] as const)
   );
+
+  it.each(LOCALES)('redirects the old labels page to features in %s', (locale) => {
+    const html = readFileSync(fileOf(localizedPath('/labels', locale)), 'utf8');
+    const target = localizedPath('/features', locale);
+    expect(html).toContain(`<link rel="canonical" href="${SITE_URL}${target}"`);
+    expect(html).toContain(`content="0;url=${target}#universal-labels"`);
+    expect(html).not.toContain('<astro-island');
+  });
 
   it.each(pages)('%s in %s is %s', (page, locale, path) => {
     expect(existsSync(fileOf(path)), fileOf(path)).toBe(true);

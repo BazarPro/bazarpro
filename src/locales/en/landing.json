@@ -1,7 +1,7 @@
 {
   "features": {
-    "title": "Everything a bazaar needs",
-    "subtitle": "Less paperwork, no recounting, cash or card – and the checkout keeps running even when the Wi-Fi drops.",
+    "title": "Your role at the bazaar",
+    "subtitle": "Choose your role to see how BazarPro helps.",
     "tablist": "Features by role",
     "docs": "Step-by-step guides for organizers and sellers are in the <docs>documentation</docs>.",
     "groups": {
@@ -132,55 +132,91 @@
         "short": "Visitors"
       }
     },
-    "more": "See <features>all features in detail</features> or <pricing>what BazarPro costs</pricing>.",
+    "more": "Explore all features",
     "morePricing": "See <pricing>what BazarPro costs</pricing>.",
-    "moreTitle": "And also",
     "highlights": {
       "offline": {
         "title": "Checkout without internet",
-        "text": "If the Wi-Fi in the gym drops, the app simply keeps selling. As soon as the network is back, every sale is booked.",
+        "text": "Ring up three sales without Wi-Fi. Reconnect to sync the sales saved on your phone.",
         "demo": {
           "online": "Online",
           "offline": "Offline",
           "sale": "Sale {{number}}",
-          "ready": "Checkout ready",
           "stored_one": "{{count}} sale safe on the phone",
           "stored_other": "{{count}} sales safe on the phone",
-          "syncing": "Network is back – booking …",
           "synced": "Everything booked",
           "keepsSelling": "Wi-Fi gone – the checkout keeps going"
-        }
+        },
+        "short": "Offline sales"
       },
       "wizard": {
-        "title": "Set up in minutes",
-        "text": "Pick a template and the right settings are in place – every step explains them.",
-        "demo": {
-          "pick": "Which bazaar?"
-        }
+        "title": "Which setup fits your bazaar?",
+        "text": "Compare presets for four bazaar types. You can adjust them when you create your event.",
+        "short": "Templates"
       },
       "discount": {
         "title": "Discounts without new labels",
-        "text": "Lower prices during the bazaar: the checkout charges the new price, the label stays on.",
-        "demo": {
-          "item": "Balance bike, 12 inch",
-          "sameLabel": "Same label",
-          "action": "−50 % from 2 pm",
-          "active": "Discount active"
-        }
+        "text": "Move the slider to change the checkout price. The jacket’s label still shows €20.",
+        "short": "Discount"
       },
       "offer": {
-        "title": "Price offers & negotiable",
-        "text": "Visitors make an offer online, sellers accept it with one tap – and the checkout charges the new price.",
+        "title": "Would you take €15?",
+        "text": "As the seller, accept or decline the offer. The checkout uses the agreed price.",
         "demo": {
           "visitor": "Visitor",
           "offer": "Would you take {{price}}?",
-          "item": "Balance bike · {{price}}",
+          "item": "Bike · {{price}}",
           "inbox": "Price offer",
           "accept": "Accept",
           "decline": "Decline",
           "accepted": "Accepted",
           "checkout": "At the checkout"
-        }
+        },
+        "short": "Offers"
+      },
+      "labels": {
+        "short": "Universal labels",
+        "title": "One mark for all your items",
+        "text": "Switch items. The sorting mark at the top right stays the same. Keep the label if the next bazaar uses universal labels.",
+        "next": "Next item",
+        "kids": "Teddy bear",
+        "clothing": "Jacket",
+        "helmet": "Ski helmet"
+      },
+      "payment": {
+        "short": "Card payments",
+        "title": "From cart to card reader",
+        "text": "With a paired SumUp reader, BazarPro sends the total automatically. Try a purchase and see when the payment is recorded.",
+        "cart": "3 items in the cart",
+        "reader": "SumUp · Ready for payment",
+        "paid": "Paid by card",
+        "tap": "Tap card"
+      }
+    },
+    "overview": "Who does what at the sale?",
+    "try": "Try the features",
+    "reset": "Start over",
+    "connect": "Turn on Wi-Fi",
+    "sell": "Sell for {{price}}",
+    "discount": "Set discount",
+    "next": "Next feature",
+    "previous": "Previous feature",
+    "details": "Learn more",
+    "example": {
+      "organizer": {
+        "status": "Sold",
+        "title": "One scan at checkout",
+        "text": "Your team scans the label on the bike, even without Wi-Fi. BazarPro matches the sale to the seller and calculates the payout."
+      },
+      "seller": {
+        "status": "€45",
+        "title": "From photo to price tag",
+        "text": "Take a photo of your bike, set a price and print the label. Check your phone to see when it sells."
+      },
+      "visitor": {
+        "status": "How about €40?",
+        "title": "Make an offer on the spot",
+        "text": "Scan the QR code on the handlebars and suggest a price. The seller’s reply comes straight to your phone."
       }
     }
   },
@@ -196,10 +232,10 @@
     "login": "Log in"
   },
   "hero": {
-    "titleStart": "Consignment sales",
-    "titleHighlight": "without",
-    "titleEnd": "the paperwork",
-    "text": "List items at home and print the label. On the day itself everything is just scanned."
+    "eyebrow": "Consignment sales",
+    "titleStart": "Your bazaar.",
+    "titleHighlight": "Made simple.",
+    "text": "Plan your sale for free with BazarPro. Sellers list their items online. Your team scans the labels and sees exactly how much each seller earns."
   },
   "cta": {
     "title": "Ready for your next bazaar?",
@@ -224,16 +260,14 @@
   "demo": {
     "checkout": "Checkout",
     "bike": "Dutch bike 28 inch",
-    "raincoat": "Raincoat age 4–5",
     "sell": "Sell",
     "sold": "Sold",
-    "total": "Total",
-    "raincoatShort": "Raincoat"
+    "total": "Total"
   },
   "process": {
     "eyebrow": "How selling works",
     "title": "From the basement to the payout",
-    "text": "Using an old bike as an example: one QR code follows the item from the listing to the settlement.",
+    "text": "Follow the bike from its first photo to the final payout, all with one QR code.",
     "previous": "Previous step",
     "next": "Next step",
     "stepLabel": "Step {{number}}: {{title}}",
@@ -288,7 +322,8 @@
     "scanHint": "One scan of the pass shows all your own items.",
     "nothingLeft": "Bike sold – nothing left",
     "soldPush": "Sold! Your item is gone",
-    "payoutLine": "{{price}} − {{commission}} commission"
+    "payoutLine": "{{price}} − {{commission}} commission",
+    "intake": "Check-in"
   },
   "instance": {
     "fallbackName": "Bazaar",
@@ -304,15 +339,15 @@
   },
   "kinds": {
     "eyebrow": "Templates",
-    "title": "A template for every bazaar",
-    "text": "Kids' consignment sale, ski swap or bike swap: the template sets tags, discounts and haggling to match. Try it without an account.",
+    "title": "What kind of sale are you planning?",
+    "text": "Pick a template and adjust the rules. Start exploring without an account.",
     "start": "Start with this template",
-    "more": "More on each kind of bazaar:"
+    "more": "Learn more"
   },
   "cardPayment": {
     "eyebrow": "New: card payments",
-    "title": "Tap the card – the sale books itself",
-    "text": "The cash desk sends the amount to the card reader, so nobody has to type it in. The buyer pays by card or phone, and as soon as the payment goes through, the sale is in BazarPro.",
+    "title": "Take cash or card payments",
+    "text": "With SumUp, checkout sends the amount directly to the reader. Cash and card payments appear separately in your report.",
     "points": {
       "sumup": "With SumUp: in the Android app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
       "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",
@@ -320,27 +355,97 @@
     },
     "cta": "How card payments work",
     "demo": {
-      "cash": "Cash",
-      "card": "Card",
-      "charge": "Charge by card",
-      "waiting": "Waiting for card …",
-      "sold": "Sold",
       "ready": "Ready",
-      "present": "Tap card",
-      "paid": "Paid"
+      "paid": "Paid",
+      "cashPaid": "Paid in cash",
+      "device": "Demo: {{action}}",
+      "reader": "SumUp Solo · Register 1",
+      "online": "online"
     }
   },
   "intent": {
-    "ask": "What would you like to do?",
-    "organize": "I'm organizing a bazaar",
-    "organizeText": "Free, ready in minutes",
-    "organizeSignedIn": "Manage your bazaars",
-    "nearby": "Find a bazaar nearby",
-    "nearbyText": "To sell or to browse, search by postcode",
-    "sellSignedIn": "Items and labels",
     "find": "Find a bazaar",
-    "findText": "Near you, by postcode",
-    "try": "Try it first",
-    "tryText": "Demo with sample bazaars, no sign-up"
+    "try": "Try the demo"
+  },
+  "tour": {
+    "name": "Interactive bazaar demo",
+    "choose": "Choose a sale type",
+    "pause": "Pause walkthrough",
+    "play": "Play walkthrough",
+    "keep": "Keep {{price}}",
+    "fee": " and a {{amount}} intake fee",
+    "plan": {
+      "title": "Set up your sale",
+      "text": "Pick a template, choose a date, set your fees and share the registration link.",
+      "action": "List an item"
+    },
+    "label": {
+      "title": "Label the item",
+      "action": "Go to check-in"
+    },
+    "intake": {
+      "title": "Check in the item",
+      "stamp": "Checked in",
+      "text": "Your team scans the QR code at drop-off. The item is now available at the sale.",
+      "action": "Open the sale"
+    },
+    "sell": {
+      "title": "Scan at checkout",
+      "text": "Your team scans the label with a phone. Checkout credits {{price}} to the right seller.",
+      "action": "View payout"
+    },
+    "payout": {
+      "title": "Collect earnings and unsold items",
+      "text": "After {{percent}}% commission{{fee}}, the seller keeps {{total}} of {{price}}. Their digital ID shows which items to take home.",
+      "action": "Start over"
+    },
+    "kids": {
+      "short": "Kids",
+      "name": "Kids’ sale",
+      "item": "Teddy bear",
+      "label": "A seller lists the bear for €10. The small universal label can stay on for the next sale.",
+      "special": "Sort without a list",
+      "text": "The big 7 shows helpers where to sort the bear if it goes unsold. Today it finds a home.",
+      "stamp": "Returns · Pile 7",
+      "action": "Sell the bear",
+      "shortcut": "See sorting code"
+    },
+    "clothing": {
+      "short": "Clothes",
+      "name": "Clothing sale",
+      "item": "Cord jacket",
+      "label": "The seller enters size M and €30. Both fit on a small label alongside the QR code.",
+      "special": "Last-minute discount",
+      "text": "Sellers can lower the price without replacing the label. How much should the jacket cost?",
+      "stamp": "20% off?",
+      "action": "Reduce to €24",
+      "shortcut": "Try a discount"
+    },
+    "ski": {
+      "short": "Ski",
+      "name": "Ski sale",
+      "item": "Carving skis",
+      "label": "A seller lists the skis for €90. The large label has room for the length and the QR code.",
+      "special": "Ask the seller",
+      "text": "A buyer scans the code and asks about servicing. The seller replies right on the listing.",
+      "stamp": "Last service?",
+      "action": "Show reply",
+      "reply": "January, edges too!",
+      "replyText": "“In January, including the edges!” Other shoppers can see the reply too.",
+      "shortcut": "Ask a question"
+    },
+    "bike": {
+      "short": "Bikes",
+      "name": "Bike exchange",
+      "item": "City bike",
+      "label": "The seller adds a photo and frame number. The label shows €140 and the QR code.",
+      "special": "Negotiate the price",
+      "text": "A buyer offers €120. As the seller, you choose which price checkout will use.",
+      "stamp": "Offer · €120",
+      "action": "Accept €120",
+      "shortcut": "Negotiate price"
+    },
+    "settled": "Settled",
+    "intakeFee": "Intake fee"
   }
 }

@@ -3,7 +3,7 @@ import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ItemPhoto } from '../../../components/illustrations/ItemIllustrations';
+import { MarketPoster } from '../../../components/illustrations/MarketScene';
 import { Button } from '../../../components/ui/button';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
@@ -54,7 +54,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
             <Trans
               i18nKey={`${key}.title` as never}
               ns="company"
-              components={{ highlight: <span className="text-primary" /> }}
+              components={{ highlight: <span className="marketing-highlight" /> }}
             />
           }
           actions={
@@ -87,14 +87,14 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
           </span>
         </MarketingHero>
 
-        <div className="container mx-auto max-w-4xl px-4 pb-20 sm:pb-24">
-          <ItemPhoto
+        <div className="container mx-auto max-w-4xl px-4 pb-14 sm:pb-20">
+          <MarketPoster
             kind={kind.item}
             className="aspect-[16/9] overflow-hidden rounded-[2rem] border shadow-sm sm:aspect-[16/7]"
           />
         </div>
 
-        <section className="pb-20 sm:pb-24">
+        <section className="pb-14 sm:pb-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.stepsEyebrow')}
@@ -133,7 +133,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/40 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.faqEyebrow')}
@@ -143,7 +143,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
           </div>
         </section>
 
-        <section className="py-20 sm:py-24">
+        <section className="py-14 sm:py-20">
           <div className="container mx-auto max-w-5xl space-y-10 px-4">
             <div>
               <h2 className="mb-6 text-center text-2xl font-bold tracking-tight">
@@ -156,7 +156,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
                       to={page(BAZAAR_TYPE_PAGES[other.id])}
                       className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
                     >
-                      <ItemPhoto kind={other.item} className="aspect-[16/9]" />
+                      <MarketPoster kind={other.item} className="aspect-[16/9]" />
                       <span className="flex flex-1 flex-col gap-1 p-4">
                         <span className="flex items-center justify-between gap-2 font-semibold">
                           {t(`organizer:eventTypes.${other.id}.title` as never)}
