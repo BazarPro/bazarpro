@@ -31,18 +31,28 @@ export function Landing({
   process,
   events,
   features,
-}: PageProps & Islands<'process' | 'events' | 'features'>) {
+  payment,
+}: PageProps & Islands<'process' | 'events' | 'features' | 'payment'>) {
   return (
     <SiteRoot locale={locale}>
-      <LandingContent process={process ?? null} events={events} features={features ?? null} />
+      <LandingContent
+        process={process ?? null}
+        events={events}
+        features={features ?? null}
+        payment={payment ?? null}
+      />
     </SiteRoot>
   );
 }
 
-export function Features({ locale, features }: PageProps & Islands<'features'>) {
+export function Features({
+  locale,
+  features,
+  payment,
+}: PageProps & Islands<'features' | 'payment'>) {
   return (
     <SiteRoot locale={locale}>
-      <FeaturesContent features={features ?? null} />
+      <FeaturesContent features={features ?? null} payment={payment ?? null} />
     </SiteRoot>
   );
 }

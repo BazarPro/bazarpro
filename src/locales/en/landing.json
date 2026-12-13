@@ -354,12 +354,11 @@
     "demo": {
       "cash": "Cash",
       "card": "Card",
-      "charge": "Charge by card",
-      "waiting": "Waiting for card …",
-      "sold": "Sold",
       "ready": "Ready",
-      "present": "Tap card",
-      "paid": "Paid"
+      "paid": "Paid",
+      "cashPaid": "Paid in cash",
+      "takeCash": "Accept cash",
+      "device": "Demo: {{action}}"
     }
   },
   "intent": {

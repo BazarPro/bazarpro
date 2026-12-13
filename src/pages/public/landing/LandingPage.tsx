@@ -56,12 +56,14 @@ interface LandingContentProps {
   /** The animated sections; the marketing site passes them as islands */
   process?: ReactNode;
   features?: ReactNode;
+  payment?: ReactNode;
 }
 
 /** The start page without head and footer, which the marketing site (apps/site) brings itself. */
 export function LandingContent({
   events,
   process,
+  payment,
   features = <LandingFeatures compact />,
 }: LandingContentProps) {
   return (
@@ -74,7 +76,7 @@ export function LandingContent({
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 lg:grid-cols-2 sm:py-20">
         <LandingLabels />
-        <LandingCardPayment />
+        <LandingCardPayment payment={payment} />
       </div>
 
       {events && (

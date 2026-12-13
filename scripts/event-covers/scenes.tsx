@@ -2,7 +2,6 @@
 import { createRoot } from 'react-dom/client';
 import '../../src/styles/index.css';
 import { MarketItem, MarketScene } from '../../src/components/illustrations/MarketScene';
-import { MarketFlags } from '../../src/components/marketing/MarketFlags';
 import { EVENT_COVERS, type EventCoverId } from '../../src/lib/eventCovers';
 
 // The title overlays the bottom of the 21:9 banner. Keep the subject in the
@@ -19,7 +18,6 @@ function MarketStall() {
   return (
     <svg viewBox="0 0 560 460" fill="none" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="442" cy="106" r="66" fill="#ffce68" />
-      <MarketFlags />
       <path d="M75 405H496M111 404V155H449V404" stroke="#975431" strokeWidth="14" />
       <rect x="118" y="144" width="324" height="211" fill="#fff5df" />
       <path d="M112 92H448L490 174H70Z" fill="#ffefd7" />

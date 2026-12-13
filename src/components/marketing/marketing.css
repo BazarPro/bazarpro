@@ -13,6 +13,21 @@
   -webkit-box-decoration-break: clone;
 }
 
+@keyframes marketing-tag-swing {
+  0% {
+    rotate: -42deg;
+  }
+  45% {
+    rotate: 14deg;
+  }
+  75% {
+    rotate: -20deg;
+  }
+  100% {
+    rotate: -12deg;
+  }
+}
+
 @keyframes marketing-arrive {
   from {
     opacity: 0;
@@ -35,6 +50,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .marketing-enter {
     animation: marketing-arrive 0.55s ease-out backwards;
+  }
+  .marketing-enter > .lucide-tag {
+    transform-origin: 20% 20%;
+    animation: marketing-tag-swing 0.9s 0.15s ease-in-out backwards;
   }
   .marketing-enter:nth-child(2) {
     animation-delay: 0.07s;

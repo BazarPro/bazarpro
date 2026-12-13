@@ -60,10 +60,6 @@
       "eyebrow": "Kartenzahlung",
       "title": "Bar oder mit Karte – an derselben Kasse",
       "text": "Schalte in den Einstellungen deines Basars „Kartenzahlung an der Kasse“ ein. Dann wählt die Kasse bei jedem Käufer zwischen Bar und Karte. Das Geld der Kartenzahlung geht direkt auf dein Konto, BazarPro verdient daran nichts.",
-      "example": "Kasse mit der Auswahl Bar oder Karte: drei Artikel für 23 €, der SumUp Solo ist bereit, der Knopf heißt „Mit Karte kassieren“",
-      "exampleSum": "Summe (3 Artikel)",
-      "exampleReader": "SumUp Solo · Kasse 1",
-      "exampleOnline": "online",
       "steps": {
         "terminal": {
           "title": "Mit jedem Kartenterminal",

@@ -19,7 +19,13 @@ export function FeaturesPage() {
  * The page without head and footer, which the marketing site (apps/site) brings itself, and
  * there with the feature tabs as an island of its own.
  */
-export function FeaturesContent({ features = <LandingFeatures /> }: { features?: ReactNode }) {
+export function FeaturesContent({
+  features = <LandingFeatures />,
+  payment,
+}: {
+  features?: ReactNode;
+  payment?: ReactNode;
+}) {
   const { t } = useTranslation(['company', 'landing']);
 
   return (
@@ -38,7 +44,7 @@ export function FeaturesContent({ features = <LandingFeatures /> }: { features?:
       </MarketingHero>
       {features}
       <UniversalLabelSection />
-      <CardPaymentSection />
+      <CardPaymentSection payment={payment} />
       <LandingCTA />
     </main>
   );

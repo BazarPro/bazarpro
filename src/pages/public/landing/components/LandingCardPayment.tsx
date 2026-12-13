@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../../components/ui/button';
@@ -7,15 +8,13 @@ import { CARD_PAYMENT_ANCHOR } from '../../company/components/CardPaymentSection
 import { CardPaymentScene } from './demo/CardPaymentScene';
 
 /** Card payment at the cash desk in short, with the phone sending the amount to a terminal. */
-export function LandingCardPayment() {
+export function LandingCardPayment({ payment = <CardPaymentScene /> }: { payment?: ReactNode }) {
   const { t } = useTranslation('landing');
   const { page } = useMarketing();
   return (
-    <section className="marketing-reveal flex flex-col gap-7 rounded-[2rem] border bg-gradient-to-bl from-primary/10 via-card to-card p-6 sm:p-9">
-      <div className="flex items-center sm:h-72">
-        <CardPaymentScene />
-      </div>
-      <div className="space-y-4">
+    <section className="marketing-reveal flex flex-col gap-7 rounded-[2rem] border bg-gradient-to-bl from-primary/10 via-card to-card p-3 sm:p-9">
+      {payment}
+      <div className="space-y-4 px-2 pb-3 sm:p-0">
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           {t('cardPayment.eyebrow')}
         </p>

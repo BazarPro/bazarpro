@@ -354,12 +354,11 @@
     "demo": {
       "cash": "Bar",
       "card": "Karte",
-      "charge": "Mit Karte kassieren",
-      "waiting": "Warte auf Karte …",
-      "sold": "Verkauft",
       "ready": "Bereit",
-      "present": "Karte dranhalten",
-      "paid": "Bezahlt"
+      "paid": "Bezahlt",
+      "cashPaid": "Bar bezahlt",
+      "takeCash": "Bargeld annehmen",
+      "device": "Demo: {{action}}"
     }
   },
   "intent": {

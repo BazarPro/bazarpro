@@ -1,8 +1,8 @@
+import { CardPaymentScene } from './CardPaymentScene';
 import {
   BadgePercent,
   CreditCard,
   Tags,
-  Nfc,
   Check,
   CloudUpload,
   Handshake,
@@ -328,66 +328,12 @@ function LabelDemo() {
   );
 }
 
-function PaymentDemo() {
-  const { t } = useTranslation('landing');
-  const [phase, setPhase] = useState<'cart' | 'reader' | 'paid'>('cart');
-  const paid = phase === 'paid';
-  return (
-    <div className="w-full max-w-xs rounded-3xl border bg-card p-5 text-center shadow-lg sm:p-7">
-      <div aria-live="polite">
-        <div key={phase} className="landing-fade-up">
-          {phase === 'cart' ? (
-            <div className="flex h-24 items-center justify-center">
-              {(['kids', 'clothing', 'helmet'] as const).map((item) => (
-                <MarketItem key={item} item={item} className="h-full w-1/3" />
-              ))}
-            </div>
-          ) : paid ? (
-            <span className="landing-pop mx-auto grid size-24 place-items-center rounded-full bg-success-soft text-success-soft-foreground">
-              <Check className="size-12" />
-            </span>
-          ) : (
-            <div className="relative mx-auto h-24 w-40">
-              <div className="absolute left-3 top-0 grid h-24 w-20 place-items-center rounded-2xl border-4 border-slate-800 bg-white text-slate-900 shadow-md">
-                <Nfc className="size-8" />
-              </div>
-              <span className="landing-fade-up absolute bottom-0 right-0">
-                <CreditCard
-                  className="size-20 rotate-12 fill-primary text-primary-foreground drop-shadow-lg"
-                  strokeWidth={1.2}
-                />
-              </span>
-            </div>
-          )}
-          <p className="mt-4 text-sm font-semibold text-muted-foreground">
-            {t(`features.highlights.payment.${phase}`)}
-          </p>
-        </div>
-        <p className="my-3 text-4xl font-extrabold tabular-nums">{euro(23)}</p>
-      </div>
-      <button
-        type="button"
-        className={cn(action, 'w-full')}
-        onClick={() => setPhase(phase === 'cart' ? 'reader' : paid ? 'cart' : 'paid')}
-      >
-        {t(
-          phase === 'cart'
-            ? 'features.highlights.payment.send'
-            : paid
-              ? 'features.reset'
-              : 'features.highlights.payment.tap'
-        )}
-      </button>
-    </div>
-  );
-}
-
 const examples = [
   { id: 'discount', icon: BadgePercent, Demo: DiscountDemo },
   { id: 'offer', icon: Handshake, Demo: OfferDemo },
   { id: 'offline', icon: WifiOff, Demo: OfflineDemo },
   { id: 'labels', icon: Tags, Demo: LabelDemo },
-  { id: 'payment', icon: CreditCard, Demo: PaymentDemo },
+  { id: 'payment', icon: CreditCard, Demo: CardPaymentScene },
   { id: 'wizard', icon: Sparkles, Demo: WizardDemo },
 ] as const;
 

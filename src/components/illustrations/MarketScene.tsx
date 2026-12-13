@@ -1,4 +1,3 @@
-import { MarketFlags } from '../marketing/MarketFlags';
 import { cn } from '../../lib/utils';
 
 export type ItemKind = 'kids' | 'clothing' | 'ski' | 'bike';
@@ -380,7 +379,6 @@ export function MarketScene({ kind, className }: { kind: ItemKind; className?: s
         fill="#fff"
         opacity=".92"
       />
-      <MarketFlags />
       <ellipse cx="282" cy="409" rx="245" ry="14" fill={ground} opacity=".27" />
       <path d="M43 412H510M21 412H30M520 412H536" stroke={ground} strokeWidth="3" />
       <Drawing />

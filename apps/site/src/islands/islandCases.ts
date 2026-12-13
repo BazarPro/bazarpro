@@ -1,3 +1,5 @@
+import { CardPaymentScene } from '@app/pages/public/landing/components/demo/CardPaymentScene';
+import { NAMESPACES as PAYMENT } from './PaymentDemo';
 import { createElement, type ComponentType } from 'react';
 import type { Doc, Id } from '@app/lib/api/types';
 import { ContactContent } from '@app/pages/public/company/ContactContent';
@@ -55,6 +57,7 @@ const app = (path: string) => `https://app.test${path}`;
  */
 export const ISLANDS: [string, ComponentType, readonly Namespace[]][] = [
   ['MarketDemo', MarketDemo, PROCESS],
+  ['PaymentDemo', CardPaymentScene, PAYMENT],
   // Called, not created: its optional props object trips the types of createElement
   ['LandingFeatures', () => LandingFeatures({ compact: true }), FEATURES],
   ['LandingFeatures (full)', LandingFeatures, FEATURES],

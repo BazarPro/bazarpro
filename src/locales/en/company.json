@@ -60,10 +60,6 @@
       "eyebrow": "Card payments",
       "title": "Cash or card – at the same desk",
       "text": "Switch on “Card payments at the cash desk” in the settings of your bazaar. The desk then chooses between cash and card for every buyer. The money of card payments goes straight to your account; BazarPro earns nothing from it.",
-      "example": "Cash desk with the choice of cash or card: three items for 23 €, the SumUp Solo is ready, the button says “Charge card”",
-      "exampleSum": "Total (3 items)",
-      "exampleReader": "SumUp Solo · Desk 1",
-      "exampleOnline": "online",
       "steps": {
         "terminal": {
           "title": "With any card terminal",

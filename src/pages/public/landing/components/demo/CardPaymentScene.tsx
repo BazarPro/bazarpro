@@ -1,158 +1,215 @@
-import { Banknote, CheckCircle2, CreditCard, Nfc } from 'lucide-react';
-import type { ReactNode } from 'react';
+import {
+  Banknote,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Nfc,
+  RotateCcw,
+  Wifi,
+} from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, formatPrice } from '../../../../../lib/utils';
-import { AppBar, BikePhoto, PhoneFrame } from './Illustrations';
-
 import { MarketItem } from '../../../../../components/illustrations/MarketScene';
+import './payment.css';
 
-const TOTAL = 53;
+const total = 23;
+const phases = ['cart', 'reader', 'paid'] as const;
+type Phase = (typeof phases)[number];
 
-/**
- * A card payment at the cash desk, one 9s cycle (classes `landing-card-*` in landing.css):
- * the phone shows the cart with "card" chosen, the helper taps "charge by card", the amount
- * travels to the card terminal, a card is held to it, both say paid. Decorative
- * (aria-hidden); the base styles show the paid end state, e.g. with reduced motion.
- */
-export function CardPaymentScene({ className }: { className?: string }) {
+function Terminal({ phase, amount }: { phase: Phase; amount: string }) {
   const { t } = useTranslation('landing');
-  const amount = `${formatPrice(TOTAL)} €`;
-
   return (
-    <div aria-hidden="true" className={cn('relative mx-auto w-full max-w-md', className)}>
-      <div className="absolute inset-x-2 bottom-2 top-10 -z-10 rounded-[2.5rem] bg-primary/[0.07] dark:bg-primary/10" />
-
-      <div className="flex items-center">
-        {/* The cash desk on the helper's phone */}
-        <PhoneFrame className="aspect-[71.6/136] w-[44%] max-w-[9.75rem] shrink-0">
-          <AppBar title={t('demo.checkout')} />
-          <div className="flex flex-1 flex-col gap-1.5 p-2 pb-3">
-            <CartLine
-              thumb={
-                <MarketItem
-                  item="clothing"
-                  className="size-7 shrink-0 rounded-md bg-rose-50 p-0.5"
-                />
-              }
-              title={t('tour.clothing.item')}
-              price={8}
-            />
-            <CartLine
-              thumb={
-                <div className="h-7 w-7 shrink-0 overflow-hidden rounded-md">
-                  <BikePhoto className="h-full px-0.5 pb-1" />
-                </div>
-              }
-              title={t('demo.bike')}
-              price={45}
-            />
-            <div className="flex items-baseline justify-between px-1 pt-0.5">
-              <span className="text-[0.55rem] text-muted-foreground">{t('demo.total')}</span>
-              <span className="text-sm font-extrabold tabular-nums">{amount}</span>
-            </div>
-
-            {/* Cash or card, card chosen */}
-            <div className="flex rounded-full border bg-muted/60 p-0.5 text-[0.55rem] font-semibold">
-              <span className="flex flex-1 items-center justify-center gap-1 rounded-full py-0.5 text-muted-foreground">
-                <Banknote className="h-2.5 w-2.5 shrink-0" />
-                {t('cardPayment.demo.cash')}
-              </span>
-              <span className="flex flex-1 items-center justify-center gap-1 rounded-full bg-background py-0.5 shadow-sm">
-                <CreditCard className="h-2.5 w-2.5 shrink-0" />
-                {t('cardPayment.demo.card')}
-              </span>
-            </div>
-
-            {/* The button: charge, then waiting for the card, then sold */}
-            <div className="relative mt-auto">
-              <div className="landing-card-tap rounded-lg bg-primary px-1 py-1.5 text-center text-[0.6rem] font-bold text-primary-foreground">
-                {t('cardPayment.demo.charge')}
-              </div>
-              <div className="landing-card-wait absolute inset-0 flex items-center justify-center gap-1 rounded-lg border bg-card px-1 text-[0.6rem] font-semibold text-muted-foreground">
-                <Nfc className="h-3 w-3 shrink-0 text-primary" />
-                <span className="truncate">{t('cardPayment.demo.waiting')}</span>
-              </div>
-              <div className="landing-card-done absolute inset-0 flex items-center justify-center gap-1 rounded-lg bg-success px-1 text-[0.6rem] font-bold text-white">
-                <CheckCircle2 className="h-3 w-3 shrink-0" />
-                <span className="truncate">{t('cardPayment.demo.sold')}</span>
-              </div>
-            </div>
-          </div>
-        </PhoneFrame>
-
-        {/* The way of the amount from the phone to the terminal */}
-        <div className="relative h-8 min-w-0 flex-1">
-          <span className="absolute inset-x-2 top-1/2 border-t-2 border-dashed border-primary/30" />
-          <span className="landing-card-send absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-1.5 py-0.5 text-[0.55rem] font-bold tabular-nums text-primary-foreground shadow-md sm:text-[0.65rem]">
-            {amount}
-          </span>
+    <div className="payment-art" data-stage={phase} aria-hidden="true">
+      <div className="payment-reader">
+        <div className="flex items-center justify-between px-2 py-1 text-[10px] font-bold text-white">
+          <span>SumUp Solo</span>
+          <Wifi className="size-3" />
         </div>
-
-        <CardTerminal amount={amount} />
+        <div className="payment-display" key={phase}>
+          {phase === 'paid' ? (
+            <>
+              <span className="payment-check">
+                <Check strokeWidth={3} className="size-6" />
+              </span>
+              <strong>{t('cardPayment.demo.paid')}</strong>
+            </>
+          ) : (
+            <>
+              <span className="text-lg font-extrabold tracking-tight">
+                {phase === 'cart' ? t('cardPayment.demo.ready') : amount}
+              </span>
+              <Nfc className="size-6 text-blue-600" />
+            </>
+          )}
+        </div>
+        <div className="mx-auto mt-2 h-1 w-12 rounded-full bg-slate-950 ring-1 ring-white/15" />
+      </div>
+      <div className="payment-plastic">
+        <div className="flex items-center gap-2">
+          <span className="payment-chip" />
+          <Nfc className="size-4" />
+        </div>
+        <div className="mt-auto flex items-center justify-between">
+          <span className="text-xs tracking-widest">•••• 0428</span>
+          <span className="size-4 rounded-full bg-amber-300 shadow-[-9px_0_0_#ff795e]" />
+        </div>
       </div>
     </div>
   );
 }
 
-function CartLine({ thumb, title, price }: { thumb: ReactNode; title: string; price: number }) {
-  return (
-    <div className="flex items-center gap-1.5 rounded-lg border bg-card p-1">
-      {thumb}
-      <div className="min-w-0">
-        <p className="truncate text-[0.5rem] text-muted-foreground">{title}</p>
-        <p className="text-[0.65rem] font-bold tabular-nums">{formatPrice(price)} €</p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * A card terminal of no particular brand, with a bank card held to it. The screen is ready,
- * then shows the amount, then paid.
- */
-function CardTerminal({ amount }: { amount: string }) {
+/** Local walkthrough only. The real checkout and reader are never contacted. */
+export function CardPaymentScene() {
   const { t } = useTranslation('landing');
+  const [method, setMethod] = useState<'cash' | 'card'>('card');
+  const [phase, setPhase] = useState<Phase>('cart');
+  const card = method === 'card';
+  const steps: readonly Phase[] = card ? phases : ['cart', 'paid'];
+  const index = steps.indexOf(phase);
+  const amount = `${formatPrice(total)}\u00a0€`;
+  const next = () => setPhase(steps[(index + 1) % steps.length]);
+  const status =
+    phase === 'cart'
+      ? t('features.highlights.payment.cart')
+      : phase === 'reader'
+        ? t('features.highlights.payment.reader')
+        : card
+          ? t('features.highlights.payment.paid')
+          : t('cardPayment.demo.cashPaid');
+  const action =
+    phase === 'paid'
+      ? t('features.reset')
+      : !card
+        ? t('cardPayment.demo.takeCash')
+        : phase === 'reader'
+          ? t('features.highlights.payment.tap')
+          : t('features.highlights.payment.send');
   return (
-    <div className="relative w-[33%] max-w-[8rem] shrink-0 pb-6 pt-2">
-      <div className="relative flex aspect-[5/8] flex-col rounded-[1.4rem] bg-zinc-900 p-[6px] shadow-2xl ring-1 ring-black/20 dark:bg-zinc-700 dark:ring-white/10">
-        <div className="relative h-[62%] overflow-hidden rounded-[1rem] bg-background text-foreground">
-          {/* Ready */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-1.5 text-center">
-            <Nfc className="h-5 w-5 shrink-0 text-muted-foreground" />
-            <span className="text-[0.55rem] font-semibold text-muted-foreground">
-              {t('cardPayment.demo.ready')}
-            </span>
-          </div>
-          {/* The amount from the phone */}
-          <div className="landing-card-amount absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-background p-1.5 text-center">
-            <span className="text-sm font-extrabold tabular-nums sm:text-base">{amount}</span>
-            <span className="text-[0.5rem] leading-tight text-muted-foreground">
-              {t('cardPayment.demo.present')}
-            </span>
-            <span className="landing-card-waves mt-0.5 text-primary">
-              <Nfc className="h-4 w-4 shrink-0" />
-            </span>
-          </div>
-          {/* Paid */}
-          <div className="landing-card-paid absolute inset-0 flex flex-col items-center justify-center gap-1 bg-success p-1.5 text-center text-white">
-            <CheckCircle2 className="h-6 w-6 shrink-0" />
-            <span className="text-[0.6rem] font-bold">{t('cardPayment.demo.paid')}</span>
-          </div>
-        </div>
-        {/* Below the screen: where the card goes */}
-        <div className="flex flex-1 items-center justify-center text-zinc-500">
-          <Nfc className="h-5 w-5 shrink-0" />
-        </div>
+    <div
+      role="group"
+      aria-label={t('cardPayment.title')}
+      className="payment-demo mx-auto w-full max-w-[25rem] overflow-hidden rounded-[1.75rem] border bg-card text-card-foreground shadow-sm"
+    >
+      <div className="flex items-center justify-center gap-1 px-3 pt-4">
+        {(['cash', 'card'] as const).map((option) => {
+          const Icon = option === 'card' ? CreditCard : Banknote;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === method}
+              onClick={() => {
+                if (option !== method) {
+                  setMethod(option);
+                  setPhase('cart');
+                }
+              }}
+              className="flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary"
+            >
+              <Icon className="size-4" />
+              {t(`cardPayment.demo.${option}`)}
+            </button>
+          );
+        })}
       </div>
-
-      {/* The buyer's card, held over the terminal */}
-      <div className="landing-card-card absolute -right-4 bottom-0 w-[80%] rotate-[-10deg] sm:-right-6">
-        {/* Like a real card: the chip on the left at half height, the contactless mark
-            beside it, the number below */}
-        <div className="relative aspect-[85.6/54] rounded-md bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 shadow-lg ring-1 ring-black/10">
-          <span className="absolute left-[9%] top-[32%] h-[26%] w-[17%] rounded-[3px] bg-gradient-to-br from-amber-200 to-amber-400" />
-          <Nfc className="absolute left-[30%] top-[34%] h-[22%] w-auto text-white/80" />
-          <span className="absolute bottom-[16%] left-[9%] right-[30%] h-[7%] rounded-full bg-white/50" />
+      <button
+        type="button"
+        className="payment-stage"
+        aria-label={t('cardPayment.demo.device', { action })}
+        onClick={next}
+      >
+        {card ? (
+          <Terminal amount={amount} phase={phase} />
+        ) : (
+          <div key={phase} className="landing-fade-up flex items-center justify-center">
+            {phase === 'paid' ? (
+              <span className="payment-check">
+                <Check />
+              </span>
+            ) : (
+              <Banknote className="size-24 -rotate-12 text-emerald-600" strokeWidth={1.4} />
+            )}
+          </div>
+        )}
+      </button>
+      <div className="px-4 pb-4 sm:px-5">
+        <div
+          className="flex items-center justify-between gap-2 border-t py-3"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {phase === 'cart' && (
+              <div className="hidden shrink-0 -space-x-2 min-[450px]:flex" aria-hidden="true">
+                {(['kids', 'clothing', 'helmet'] as const).map((item) => (
+                  <MarketItem
+                    key={item}
+                    item={item}
+                    className="size-7 rounded-full border bg-muted p-0.5"
+                  />
+                ))}
+              </div>
+            )}
+            <span className="text-sm font-semibold">{status}</span>
+          </div>
+          <span className="whitespace-nowrap text-xl font-extrabold tabular-nums">{amount}</span>
+        </div>
+        <button
+          type="button"
+          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-2 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 motion-safe:transition-transform motion-safe:active:scale-[.97]"
+          onClick={next}
+        >
+          {phase === 'paid' ? (
+            <RotateCcw className="size-4" />
+          ) : phase === 'reader' ? (
+            <Nfc className="size-4" />
+          ) : null}
+          {action}
+        </button>
+        <div className="mt-2 flex items-center justify-between">
+          <button
+            type="button"
+            className="tour-control"
+            aria-label={t('process.previous')}
+            onClick={() => setPhase(steps[(index + steps.length - 1) % steps.length])}
+          >
+            <ChevronLeft />
+          </button>
+          <div className="flex gap-2">
+            {steps.map((step, i) => (
+              <button
+                type="button"
+                key={step}
+                onClick={() => setPhase(step)}
+                aria-label={t('process.stepLabel', {
+                  number: i + 1,
+                  title:
+                    !card && step === 'paid'
+                      ? t('cardPayment.demo.cashPaid')
+                      : t(`features.highlights.payment.${step}`),
+                })}
+                aria-current={phase === step ? 'step' : undefined}
+                className={cn(
+                  'grid size-9 cursor-pointer place-items-center rounded-full text-sm font-bold',
+                  phase === step
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted'
+                )}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="tour-control"
+            aria-label={t('process.next')}
+            onClick={next}
+          >
+            <ChevronRight />
+          </button>
         </div>
       </div>
     </div>

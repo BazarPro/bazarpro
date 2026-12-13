@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '@app/shared/constants';
 import { Features } from '../../components/pages';
+import PaymentDemo from '../../islands/PaymentDemo';
 import LandingFeatures from '../../islands/LandingFeatures';
 import Base from '../../layouts/Base.astro';
 import { localeStaticPaths } from '../../lib/head';
@@ -13,5 +14,6 @@ const { locale } = Astro.props as { locale: Locale };
 <Base locale={locale} path="/features">
   <Features locale={locale}>
     <LandingFeatures slot="features" client:visible locale={locale} />
+    <PaymentDemo slot="payment" client:visible locale={locale} />
   </Features>
 </Base>

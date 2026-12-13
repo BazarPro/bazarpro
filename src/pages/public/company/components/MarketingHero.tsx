@@ -1,5 +1,4 @@
 import { Tag } from 'lucide-react';
-import { MarketFlags } from '../../../../components/marketing/MarketFlags';
 import '../../../../components/marketing/marketing.css';
 import type { ReactNode } from 'react';
 
@@ -13,13 +12,6 @@ interface MarketingHeroProps {
 export function MarketingTitle({ eyebrow, title }: Pick<MarketingHeroProps, 'eyebrow' | 'title'>) {
   return (
     <>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 355 115"
-        className="pointer-events-none absolute -left-4 -top-5 hidden w-[18vw] max-w-72 -rotate-6 lg:block"
-      >
-        <MarketFlags />
-      </svg>
       <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-primary">
         <Tag className="size-4 -rotate-12" />
         {eyebrow}
