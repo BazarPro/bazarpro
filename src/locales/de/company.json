@@ -4,46 +4,8 @@
     "seoTitle": "Funktionen – Software für Kinderbasar, Fahrradbörse und Flohmarkt | BazarPro",
     "seoDescription": "Verkäuferanmeldung, QR-Etiketten, Smartphone-Kasse mit Warenkorb und Kartenzahlung, automatische Abrechnung und E-Mail-Erinnerungen für Kleiderbasar, Fahrradbörse und Flohmarkt.",
     "eyebrow": "Funktionen",
-    "title": "Alles für deinen Basar – <highlight>in einer App</highlight>",
-    "intro": "Von der Anmeldung der Verkäufer über die Kasse bis zur Auszahlung: BazarPro ersetzt Zettellisten, handgeschriebene Etiketten und das Nachzählen am Abend.",
-    "highlights": {
-      "wizard": {
-        "title": "In sechs Schritten zum Basar",
-        "text": "Wähle Fahrradbörse, Kinderbasar oder Flohmarkt: Der Assistent setzt passende Einstellungen und erklärt jeden Schritt. Am Ende siehst du die Bedingungen so, wie Verkäufer sie sehen."
-      },
-      "qrLabels": {
-        "title": "QR-Etiketten in zwei Größen",
-        "text": "Verkäufer drucken ihre Etiketten selbst: groß für Fahrräder, klein mit 40 pro Seite für Kleidung, als Universal-Etikett zum Wiederverwenden. Auf Wunsch steht der Preis drauf – bei Rabatten der Ausgangspreis, die Kasse rechnet den Rabatt."
-      },
-      "phoneCheckout": {
-        "title": "Kasse mit Warenkorb",
-        "text": "Alle Artikel eines Käufers scannen und einmal kassieren – bar oder mit Karte, mit der Handykamera im Browser oder einem Hand-Scanner, ganz ohne Kassentechnik. Fällt das Internet aus, verkauft die BazarPro-App weiter und bucht später nach."
-      },
-      "settlement": {
-        "title": "Abrechnung auf Knopfdruck",
-        "text": "Umsatz, Provision, Annahmegebühr und Auszahlung stehen für jeden Verkäufer fest – ohne Listen und Nachzählen."
-      },
-      "live": {
-        "title": "Verkäufer immer informiert",
-        "text": "Verkäufer sehen live, was verkauft ist. Am Vorabend kommen die Infos zur Abgabe, nach dem Basar die Erinnerung zur Abholung – und du erreichst alle mit einer Nachricht."
-      },
-      "registration": {
-        "title": "Anmeldung im Griff",
-        "text": "Zugangscode, Teilnehmerlimit, Artikel pro Verkäufer und Pflichtangaben wie die Rahmennummer. Die Gebühren sehen Verkäufer vorher mit Rechenbeispiel."
-      },
-      "negotiate": {
-        "title": "Verhandeln, wo es passt",
-        "text": "Für Fahrrad-, Ski- und Kleiderbörsen: Käufer schicken online Preisvorschläge, oder die Kasse verkauft bis zum Mindestpreis. Beim Kinderbasar ist das von Anfang an aus – jede Funktion lässt sich pro Basar ein- und ausschalten."
-      },
-      "proof": {
-        "title": "Nachweis für die Polizei",
-        "text": "Für Fahrradmärkte mit Nachweis: nur Privatverkäufer, Rahmennummer Pflicht, Daten fest ab der Anmeldung – und am Ende eine Liste aller angebotenen Räder als PDF oder CSV."
-      },
-      "languages": {
-        "title": "Deutsch und Englisch",
-        "text": "App und E-Mails gibt es auf Deutsch und Englisch. Jeder bekommt Mails in seiner Sprache."
-      }
-    },
+    "title": "Was kann <highlight>BazarPro?</highlight>",
+    "intro": "Teste vier Beispiele direkt hier. Alle Preise und Verkäufe sind fiktiv.",
     "universalLabel": {
       "eyebrow": "Universal-Etikett",
       "title": "Wie eine Verkäufernummer – nur schneller sortiert",
@@ -67,39 +29,6 @@
       "default": "Universal-Etiketten sind überall voreingestellt, in beiden Formaten. Das Sortierzeichen ersetzt die Verkäufernummer, Größe und Preis stehen wie gewohnt darauf.",
       "guide": "Anleitung in der Dokumentation",
       "exampleSizes": ["Gr. 74", "Gr. 104", "Gr. 27"]
-    },
-    "useCases": {
-      "eyebrow": "Einsatzbereiche",
-      "title": "Für jeden Second-Hand-Basar",
-      "text": "Überall, wo Verkäufer ihre Sachen abgeben und ein Team sie verkauft. Beim Anlegen wählst du die Art, BazarPro setzt passende Einstellungen.",
-      "guide": "Zum Ratgeber",
-      "more": "Mehr erfahren"
-    },
-    "bazaarTypes": {
-      "kids": {
-        "title": "Kinderkleiderbasar",
-        "text": "Kleiderbasar, Kinderbasar oder Nummernbasar: Preis und Größe auf dem Etikett, schnelle Annahme, Kasse per Handy und Zurücksortieren ohne Scannen. Preisvorschläge sind hier aus."
-      },
-      "bikes": {
-        "title": "Fahrradbörse",
-        "text": "Radbörse oder Fahrradmarkt: Rahmennummer am Rad, Verhandlungsbasis und auf Wunsch ein Nachweis für die Polizei."
-      },
-      "toys": {
-        "title": "Spielzeugbasar",
-        "text": "Spielzeug, Bücher und Babyausstattung, mit Fragen an den Verkäufer bei größeren Teilen."
-      },
-      "ski": {
-        "title": "Ski- und Wintersportbasar",
-        "text": "Ski, Schuhe und Helme mit Größe und Marke, Rabatte gegen Ende des Tages."
-      },
-      "fleaMarket": {
-        "title": "Second-Hand-Flohmarkt",
-        "text": "Wenige Vorgaben, Preisvorschläge und Rabatte – für Flohmärkte von Verein, Schule oder Gemeinde."
-      },
-      "books": {
-        "title": "Bücherflohmarkt",
-        "text": "Viele Einzelteile ohne Foto, schnell erfasst und an der Kasse im Warenkorb."
-      }
     },
     "list": {
       "wizard": "Assistent zum Anlegen mit Vorlagen für Fahrradbörse, Kinderbasar und Flohmarkt",

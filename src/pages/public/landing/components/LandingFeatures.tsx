@@ -122,16 +122,26 @@ const overview = new Set([
   'handCoins',
 ]);
 
+// The interactive examples and the two detailed guides already explain these.
+const demonstrated = new Set([
+  'calendarPlus',
+  'creditCard',
+  'wifiOff',
+  'badgePercent',
+  'handshake',
+  'handCoins',
+]);
+
 export function LandingFeatures({ compact = false }: { compact?: boolean } = {}) {
   const { t, i18n } = useTranslation('landing');
   const { page } = useMarketing();
-  // Below lg only one role is shown at a time; from lg on all three columns
+  // The compact home page shows all three roles side by side on large screens.
   const [activeGroup, setActiveGroup] = useState(0);
 
   return (
     <>
-      {!compact && <LandingProcess />}
-      <section className={cn('py-14 sm:py-20', !compact && 'mt-16 bg-muted/30')}>
+      {!compact && <FeatureHighlights />}
+      <section className={cn('py-14 sm:py-20', !compact && 'my-14 bg-muted/30 sm:my-20')}>
         <div className="container mx-auto px-4">
           <div className="mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-12">
             <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
@@ -142,19 +152,13 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
             </p>
           </div>
 
-          {!compact && (
-            <>
-              <FeatureHighlights />
-              <h3 className="mx-auto mb-6 mt-16 max-w-6xl text-center text-2xl font-bold tracking-tight sm:mt-20">
-                {t('features.moreTitle')}
-              </h3>
-            </>
-          )}
-
           <div
             role="tablist"
             aria-label={t('features.tablist')}
-            className="mx-auto mb-6 flex max-w-md rounded-2xl border bg-background p-1.5 shadow-sm lg:hidden"
+            className={cn(
+              'mx-auto mb-6 flex max-w-md rounded-2xl border bg-background p-1.5 shadow-sm',
+              compact && 'lg:hidden'
+            )}
           >
             {groups.map((group, index) => (
               <button
@@ -163,6 +167,19 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
                 role="tab"
                 id={`features-tab-${index}`}
                 aria-selected={index === activeGroup}
+                tabIndex={index === activeGroup ? 0 : -1}
+                onKeyDown={(event) => {
+                  const next = {
+                    ArrowRight: (index + 1) % groups.length,
+                    ArrowLeft: (index + groups.length - 1) % groups.length,
+                    Home: 0,
+                    End: groups.length - 1,
+                  }[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  setActiveGroup(next);
+                  document.getElementById(`features-tab-${next}`)?.focus();
+                }}
                 aria-controls={`features-panel-${index}`}
                 onClick={() => setActiveGroup(index)}
                 className={cn(
@@ -186,7 +203,8 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
                 id={`features-panel-${index}`}
                 aria-labelledby={`features-tab-${index}`}
                 className={cn(
-                  'rounded-[2rem] border bg-card p-6 shadow-sm sm:p-7 lg:block',
+                  'rounded-[2rem] border bg-card p-6 shadow-sm sm:p-7',
+                  compact ? 'lg:block' : 'landing-fade-up lg:col-span-3',
                   index === activeGroup ? 'block' : 'hidden'
                 )}
               >
@@ -194,9 +212,11 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
                   <group.icon className="h-5 w-5" />
                   {t(`features.groups.${group.id}.title`)}
                 </h3>
-                <ul className={compact ? 'space-y-3' : 'space-y-4'}>
+                <ul className={compact ? 'space-y-3' : 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3'}>
                   {group.features
-                    .filter((feature) => !compact || overview.has(feature.id))
+                    .filter((feature) =>
+                      compact ? overview.has(feature.id) : !demonstrated.has(feature.id)
+                    )
                     .map((feature) => (
                       <li key={feature.id} className="flex gap-3">
                         <span
@@ -222,6 +242,14 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
             ))}
           </div>
 
+          {!compact && (
+            <details className="mx-auto mt-6 max-w-6xl rounded-3xl border bg-card p-5">
+              <summary className="cursor-pointer font-bold text-primary">
+                {t('features.walkthrough')}
+              </summary>
+              <LandingProcess />
+            </details>
+          )}
           <p className="mt-10 text-center text-muted-foreground">
             <Trans
               i18nKey="features.docs"

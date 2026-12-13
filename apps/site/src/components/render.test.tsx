@@ -112,7 +112,7 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
 
   it('shows the texts and numbers of its language', () => {
     const { html } = render(pageElement('/features', locale));
-    expect(html).toContain(locale === 'de' ? 'Alles für deinen' : 'Everything for your');
+    expect(html).toContain(locale === 'de' ? 'Was kann' : 'What can');
     // Prices on the example labels as in that language ("4,00" or "4.00")
     expect(html).toContain(locale === 'de' ? '4,00' : '4.00');
   });

@@ -1,7 +1,7 @@
 {
   "features": {
-    "title": "Alles, was ein Basar braucht",
-    "subtitle": "Weniger Zettel, kein Nachzählen, bar oder mit Karte – und die Kasse läuft weiter, auch wenn das WLAN ausfällt.",
+    "title": "Deine Aufgaben beim Basar",
+    "subtitle": "Wähle deine Rolle und sieh, wie dich BazarPro unterstützt.",
     "tablist": "Funktionen nach Rolle",
     "docs": "Schritt-für-Schritt-Anleitungen für Veranstalter und Verkäufer findest du in der <docs>Dokumentation</docs>.",
     "groups": {
@@ -134,57 +134,55 @@
     },
     "more": "Sieh dir <features>alle Funktionen im Detail</features> an oder <pricing>was BazarPro kostet</pricing>.",
     "morePricing": "Sieh dir an, <pricing>was BazarPro kostet</pricing>.",
-    "moreTitle": "Und außerdem",
     "highlights": {
       "offline": {
         "title": "Kasse auch ohne Internet",
-        "text": "Fällt das WLAN in der Turnhalle aus, kassiert die App einfach weiter. Sobald das Netz zurück ist, wird jeder Verkauf nachgebucht.",
+        "text": "Kassiere drei Einkäufe ohne WLAN. Schalte dann das Netz wieder ein, damit die App die gespeicherten Verkäufe nachbucht.",
         "demo": {
           "online": "Online",
           "offline": "Offline",
           "sale": "Verkauf {{number}}",
-          "ready": "Kasse bereit",
           "stored_one": "{{count}} Verkauf sicher auf dem Handy",
           "stored_other": "{{count}} Verkäufe sicher auf dem Handy",
-          "syncing": "Netz ist zurück – wird nachgebucht …",
           "synced": "Alles nachgebucht",
           "keepsSelling": "WLAN weg – die Kasse läuft weiter"
-        }
+        },
+        "short": "Offline-Kasse"
       },
       "wizard": {
-        "title": "In Minuten eingerichtet",
-        "text": "Vorlage wählen und die passenden Einstellungen sind gesetzt – jeder Schritt erklärt sie.",
-        "demo": {
-          "pick": "Welcher Basar?"
-        }
+        "title": "Was passt zu deinem Basar?",
+        "text": "Vergleiche die Voreinstellungen für vier Basararten. Beim Anlegen kannst du jede davon ändern.",
+        "short": "Vorlagen"
       },
       "discount": {
         "title": "Rabatte ohne neues Etikett",
-        "text": "Preis während des Basars senken: Die Kasse kassiert den neuen Preis, das Etikett bleibt dran.",
-        "demo": {
-          "item": "Laufrad, 12 Zoll",
-          "sameLabel": "Gleiches Etikett",
-          "action": "−50 % ab 14 Uhr",
-          "active": "Rabatt aktiv"
-        }
+        "text": "Zieh am Regler und beobachte den Preis an der Kasse. Auf dem Etikett der Jacke stehen weiterhin 20 €.",
+        "short": "Rabatt"
       },
       "offer": {
-        "title": "Preisvorschläge & VB",
-        "text": "Besucher machen online ein Angebot, Verkäufer nehmen es mit einem Tipp an – an der Kasse gilt dann der neue Preis.",
+        "title": "Sind 15 € in Ordnung?",
+        "text": "Entscheide als Verkäufer, ob du das Angebot annimmst. Die Kasse übernimmt den vereinbarten Preis.",
         "demo": {
           "visitor": "Besucherin",
           "offer": "Würdest du {{price}} nehmen?",
-          "item": "Laufrad · {{price}}",
+          "item": "Fahrrad · {{price}}",
           "inbox": "Preisvorschlag",
           "accept": "Annehmen",
           "decline": "Ablehnen",
           "accepted": "Angenommen",
           "checkout": "An der Kasse"
-        }
+        },
+        "short": "Verhandeln"
       }
     },
     "overview": "Wer macht was beim Basar?",
-    "overviewText": "Vom ersten Eintrag bis zur Abholung arbeiten alle mit denselben Artikeldaten."
+    "overviewText": "Vom ersten Eintrag bis zur Abholung arbeiten alle mit denselben Artikeldaten.",
+    "walkthrough": "Vom ersten Foto bis zur Abholung – den Ablauf ansehen",
+    "try": "Funktionen ausprobieren",
+    "reset": "Neu starten",
+    "connect": "WLAN einschalten",
+    "sell": "Für {{price}} verkaufen",
+    "discount": "Rabatt einstellen"
   },
   "seo": {
     "title": "BazarPro – kostenlose Software für Kleiderbasar, Fahrradbörse und Flohmarkt",

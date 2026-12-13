@@ -40,6 +40,8 @@ const MARKETING = [
 
 for (const [name, path] of MARKETING) {
   test(`page ${name}`, async ({ page }) => {
+    // Screenshot animation controls do not stop the demo's JavaScript timer.
+    if (path === '/' || path === '/en') await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path);
     await expect(page.locator('main, h1').first()).toBeVisible();
     await snap(page, `public-${name}`);
