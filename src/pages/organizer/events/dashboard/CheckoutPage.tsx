@@ -6,7 +6,7 @@ import {
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Switch } from '../../../../components/ui/switch';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
 import { useApiClient, useMutation, useQuery } from '../../../../lib/api/react';
@@ -19,7 +19,9 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
-  Keyboard,
+  ArrowLeft,
+  ArrowRight,
+  SlidersHorizontal,
   Mail,
   Maximize2,
   Minimize2,
@@ -52,6 +54,8 @@ import {
   deskTakes,
   getCheckoutCameraEnabled,
   getCheckoutSoundEnabled,
+  getHandScannerEnabled,
+  setHandScannerEnabled,
   loadCachedCart,
   parseAmount,
   playScanBeep,
@@ -197,6 +201,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const client = useApiClient();
   const [cart, setCart] = useState<CartEntry[]>(() => (eventId ? loadCachedCart(eventId) : []));
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getCheckoutSoundEnabled());
+  const [handScanner, setHandScanner] = useState(getHandScannerEnabled);
+  const [scannerSettings, setScannerSettings] = useState(false);
   const [cameraOn, setCameraOn] = useState<boolean>(() => getCheckoutCameraEnabled());
   const [resolved, setResolved] = useState<Record<string, ResolvedLine | undefined>>({});
   const [manualCode, setManualCode] = useState('');
@@ -412,7 +418,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     setGiven('');
     setChosenMethod('cash');
     if (eventId) clearCachedCart(eventId);
-    codeInput.current?.focus();
+    if (handScanner) codeInput.current?.focus({ preventScroll: true });
   };
 
   /**
@@ -628,7 +634,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   const desk = (
     <>
-      <OfflineCheckoutBanner {...offline} />
+      <OfflineCheckoutBanner {...offline} eventId={eventId} />
       {offline.refusedWith && offline.pending > 0 && (
         <OfflineQueueRefused
           message={offline.refusedWith}
@@ -646,32 +652,68 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             : 'lg:grid-cols-[minmax(0,320px)_1fr]'
         )}
       >
-        <section className="space-y-4 self-start rounded-xl border bg-card p-4">
+        <section className="min-w-0 space-y-3 self-start rounded-2xl border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <StepHeading step={1} active={step === 1}>
               {t('checkout.steps.scan')}
             </StepHeading>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={toggleSound}
-              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-              aria-label={soundEnabled ? t('checkout.soundOff') : t('checkout.soundOn')}
-            >
-              {soundEnabled ? (
-                <>
-                  <Volume2 className="h-4 w-4 text-primary" />
-                  <span>{t('checkout.soundIsOn')}</span>
-                </>
-              ) : (
-                <>
-                  <VolumeX className="h-4 w-4" />
-                  <span>{t('checkout.soundIsOff')}</span>
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={toggleSound}
+                title={soundEnabled ? t('checkout.soundOff') : t('checkout.soundOn')}
+                aria-label={soundEnabled ? t('checkout.soundOff') : t('checkout.soundOn')}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="size-4 text-primary" />
+                ) : (
+                  <VolumeX className="size-4 text-muted-foreground" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant={scannerSettings || handScanner ? 'soft' : 'ghost'}
+                aria-expanded={scannerSettings}
+                aria-controls="scanner-settings"
+                aria-label={t('checkout.scannerSettings')}
+                title={t('checkout.scannerSettings')}
+                onClick={() => {
+                  setScannerSettings(!scannerSettings);
+                  if (scannerSettings && handScanner)
+                    codeInput.current?.focus({ preventScroll: true });
+                }}
+              >
+                <SlidersHorizontal className="size-4" />
+              </Button>
+            </div>
           </div>
+          {scannerSettings && (
+            <div
+              id="scanner-settings"
+              className="flex items-start gap-3 rounded-xl bg-muted/60 p-3"
+            >
+              <div className="flex-1">
+                <Label htmlFor="hand-scanner">{t('checkout.handScanner')}</Label>
+                <p id="hand-scanner-hint" className="mt-1 text-xs text-muted-foreground">
+                  {t('checkout.handScannerHint')}
+                </p>
+              </div>
+              <Switch
+                id="hand-scanner"
+                aria-describedby="hand-scanner-hint"
+                checked={handScanner}
+                onCheckedChange={(value) => {
+                  const enabled = value === true;
+                  setHandScanner(enabled);
+                  setHandScannerEnabled(enabled);
+                  if (enabled) codeInput.current?.focus({ preventScroll: true });
+                }}
+              />
+            </div>
+          )}
           {fullscreen && !cameraOn ? (
             // Full screen: the scanner is the big thing on the left, one tap turns it on
             <button
@@ -686,7 +728,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           ) : (
             <Button
               type="button"
-              variant="outline"
+              variant={cameraOn ? 'outline' : 'soft'}
               className="w-full gap-2"
               aria-pressed={cameraOn}
               onClick={toggleCamera}
@@ -704,18 +746,32 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               lastScan.current = null;
               addCode(manualCode);
               setManualCode('');
+              if (handScanner) codeInput.current?.focus({ preventScroll: true });
+              else codeInput.current?.blur();
             }}
           >
             <Input
               ref={codeInput}
-              autoFocus
+              autoFocus={handScanner}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="go"
+              className="h-10 rounded-xl"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder={t('checkout.codePlaceholder')}
               aria-label={t('checkout.code')}
             />
-            <Button type="submit" variant="outline" size="icon" aria-label={t('checkout.add')}>
-              <Keyboard className="h-4 w-4" />
+            <Button
+              type="submit"
+              variant={manualCode.trim() ? 'default' : 'secondary'}
+              size="icon"
+              className="size-10 rounded-xl"
+              disabled={!manualCode.trim()}
+              aria-label={t('checkout.add')}
+            >
+              <ArrowRight className="size-5" />
             </Button>
           </form>
         </section>

@@ -3,6 +3,10 @@ import { useActionState } from './offlineActions';
 import { useSaleState, type OfflineSale } from './offlineCheckout';
 import { isOfflineAvailable } from './offlineMode';
 
+export const PENDING_HASH = '#pending-changes';
+export const pendingChangesPath = (eventId: string) =>
+  `/events/view/${eventId}/products${PENDING_HASH}`;
+
 /** Derive the inventory from the durable queues, including after an offline restart. */
 export function usePendingChanges(eventId?: string) {
   const id = isOfflineAvailable() ? eventId : undefined;

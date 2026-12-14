@@ -203,6 +203,29 @@ describe('CheckoutPage', () => {
     expect(screen.queryByRole('button', { name: 'Kamera ausschalten' })).not.toBeInTheDocument();
   });
 
+  it('only focuses the code field automatically when this device uses a hand scanner', async () => {
+    const first = renderPage();
+    const code = () => screen.getByLabelText('Artikel-Code');
+    expect(code()).not.toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Scanner-Einstellungen' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Handscanner' }));
+    expect(code()).toHaveFocus();
+    first.unmount();
+    const second = renderPage();
+    expect(code()).toHaveFocus();
+    scan('jack');
+    await waitFor(() => expect(received()).toBeEnabled());
+    fireEvent.click(received());
+    finish().focus();
+    fireEvent.click(finish());
+    await waitFor(() => expect(code()).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Scanner-Einstellungen' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Handscanner' }));
+    second.unmount();
+    renderPage();
+    expect(code()).not.toHaveFocus();
+  });
+
   it('runs the camera only when switched on, and remembers it', () => {
     localStorage.removeItem('bazarpro:checkout:camera-enabled');
     renderPage();
@@ -724,9 +747,7 @@ describe('CheckoutPage without internet (app)', () => {
     vi.mocked(useConnected).mockReturnValue(false);
     renderPage();
 
-    expect(
-      await screen.findByText('Offline – die Kasse verkauft weiter', {}, { timeout: 3000 })
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Offline', {}, { timeout: 3000 })).toBeInTheDocument();
     scan('jack');
     scan('buch');
     const lines = screen.getAllByTestId('checkout-line');
@@ -761,7 +782,11 @@ describe('CheckoutPage without internet (app)', () => {
         ],
       }),
     ]);
-    expect(screen.getByText('1 Verkauf wartet aufs Nachbuchen.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1 Verkauf ausstehend' })).toHaveAttribute(
+      'href',
+      '/events/view/evt1/products#pending-changes'
+    );
+    expect(screen.getByLabelText('Artikel-Code')).not.toHaveFocus();
 
     // Scanned again at this desk: sold
     scan('jack');
@@ -860,9 +885,7 @@ describe('CheckoutPage without internet (app)', () => {
     takeCards();
     Object.assign(sumUp, { available: true, loggedIn: true });
     renderPage();
-    expect(
-      await screen.findByText('Offline – die Kasse verkauft weiter', {}, { timeout: 3000 })
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Offline', {}, { timeout: 3000 })).toBeInTheDocument();
     scan('jack');
     fireEvent.click(screen.getByRole('radio', { name: 'Karte' }));
     expect(screen.getByRole('checkbox', { name: '9,00 € mit Karte bezahlt' })).toBeInTheDocument();

@@ -1,4 +1,5 @@
-import { WifiOff, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, WifiOff, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../lib/utils';
@@ -24,7 +25,7 @@ const TONES = {
 export function OfflineNotice({
   title,
   details,
-  content,
+  pendingPath,
   badge,
   tone = 'amber',
   icon: Icon = WifiOff,
@@ -32,7 +33,7 @@ export function OfflineNotice({
 }: {
   title: string;
   details?: ReactNode;
-  content?: ReactNode;
+  pendingPath?: string;
   /** A count at the icon, e.g. sales waiting to be booked, and what it counts in words */
   badge?: { count: number; label: string };
   tone?: keyof typeof TONES;
@@ -67,6 +68,7 @@ export function OfflineNotice({
     return () => window.clearTimeout(timer);
   }, [open, held]);
 
+  const linkOnly = !!pendingPath && badge?.label === title;
   const note = (
     <div
       ref={container}
@@ -106,25 +108,34 @@ export function OfflineNotice({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          'absolute right-0 top-[calc(100%+0.75rem)] w-max max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border px-3 py-2 text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
+          'fixed right-3 top-[calc(4.75rem+env(safe-area-inset-top))] w-max max-w-[calc(100vw-1.5rem)] whitespace-normal text-left sm:absolute sm:right-0 sm:top-[calc(100%+0.75rem)] sm:max-w-sm origin-top-right rounded-2xl border px-3 py-2 text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
           TONES[tone],
           open ? 'opacity-100' : 'pointer-events-none -translate-y-2 scale-50 opacity-0'
         )}
       >
-        <div className="flex items-center gap-1.5">
-          <span className="min-w-0 flex-1 font-medium">{title}</span>
-          {details && (
-            <InfoTip className="text-current/70 hover:bg-current/10 hover:text-current">
-              {details}
-            </InfoTip>
-          )}
-          {reconnect && <ReconnectButton tabIndex={open ? undefined : -1} />}
-        </div>
-        {open && content && (
-          <div className="mt-2 w-72 max-w-full border-t pt-2">
-            {badge && badge.label !== title && <div className="font-semibold">{badge.label}</div>}
-            {content}
+        {!linkOnly && (
+          <div className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 font-medium">{title}</span>
+            {details && (
+              <InfoTip className="text-current/70 hover:bg-current/10 hover:text-current">
+                {details}
+              </InfoTip>
+            )}
+            {reconnect && <ReconnectButton tabIndex={open ? undefined : -1} />}
           </div>
+        )}
+        {open && pendingPath && badge && (
+          <Link
+            to={pendingPath}
+            onClick={() => setOpen(false)}
+            className={cn(
+              'flex min-h-9 items-center justify-between gap-2 font-semibold underline underline-offset-4',
+              !linkOnly && 'mt-1 border-t border-current/20 pt-1'
+            )}
+          >
+            {badge.label}
+            <ArrowRight className="size-4 shrink-0" />
+          </Link>
         )}
       </div>
     </div>

@@ -63,7 +63,7 @@ import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PendingChanges } from '../../../../components/layout/PendingChanges';
-import { usePendingChanges } from '../../../../lib/pendingChanges';
+import { PENDING_HASH, usePendingChanges } from '../../../../lib/pendingChanges';
 import { useOfflineIntake } from '../../../../lib/offlineActions';
 import { OfflineQueueRefused } from './components/OfflineQueueRefused';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
@@ -156,6 +156,15 @@ export function ProductManagementPage() {
   const { isLoading: rolesLoading, canManage, canLead, can } = useEventAccess(eventId);
 
   const changes = usePendingChanges(eventId);
+  const pendingPanel = useRef<HTMLDetailsElement>(null);
+  const hasPending = changes.count > 0;
+  useEffect(() => {
+    const panel = pendingPanel.current;
+    if (location.hash !== PENDING_HASH || !panel) return;
+    panel.open = true;
+    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }, [location.hash, location.key, hasPending, rolesLoading]);
   const inventory = useQuery(
     api.eventProducts.getProductsForEventManagement,
     canManage ? { eventId } : 'skip'
@@ -583,7 +592,11 @@ export function ProductManagementPage() {
             {t('products.title')}
           </h1>
           {changes.count > 0 && (
-            <details className="mt-2 rounded-xl border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+            <details
+              ref={pendingPanel}
+              id={PENDING_HASH.slice(1)}
+              className="mt-2 scroll-mt-24 rounded-xl border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
+            >
               <summary className="cursor-pointer font-medium">
                 {changes.sales.length || intake.refusedWith
                   ? t('offlineChanges.pending', { count: changes.count })

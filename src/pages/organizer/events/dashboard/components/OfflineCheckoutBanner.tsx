@@ -1,4 +1,6 @@
-import { RefreshCw, Wifi } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { pendingChangesPath } from '../../../../../lib/pendingChanges';
+import { ArrowRight, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { OfflineNotice } from '../../../../../components/layout/OfflineNotice';
 import { Button } from '../../../../../components/ui/button';
@@ -6,6 +8,7 @@ import { dateLocale } from '../../../../../i18n/format';
 import type { CheckoutSnapshot } from '../../../../../lib/offlineCheckout';
 
 type Props = {
+  eventId: string;
   available: boolean;
   disconnected: boolean;
   offline: boolean;
@@ -22,6 +25,7 @@ function time(ms: number) {
 
 /** Whether the cash desk can sell without internet, and what is waiting to be booked. */
 export function OfflineCheckoutBanner({
+  eventId,
   available,
   disconnected,
   offline,
@@ -44,21 +48,35 @@ export function OfflineCheckoutBanner({
     );
   }
 
+  const pendingLink = pending > 0 && (
+    <Link
+      to={pendingChangesPath(eventId)}
+      className="inline-flex min-h-8 max-w-full items-center gap-1 font-medium underline underline-offset-4"
+    >
+      {t(offline ? 'checkout.offline.waiting' : 'checkout.offline.syncing', { count: pending })}
+      <ArrowRight className="size-4 shrink-0" />
+    </Link>
+  );
+
   if (offline) {
     return (
       <div
         role="status"
-        className="rounded-xl border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground"
+        className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-warning-soft px-3 py-1 text-sm text-warning-soft-foreground"
       >
-        <strong>
-          {snapshot ? t('checkout.offline.title') : t('checkout.offline.noCopyTitle')}
-        </strong>
-        <span className="block">
-          {snapshot
-            ? t('checkout.offline.text', { time: time(snapshot.takenAt) })
-            : t('checkout.offline.noCopy')}
-        </span>
-        {pending > 0 && <span>{t('checkout.offline.pending', { count: pending })}</span>}
+        <div className="flex min-h-8 items-center gap-2">
+          <WifiOff className="size-4 shrink-0" />
+          {snapshot ? (
+            <span>
+              <strong>{t('checkout.offlineShort')}</strong> ·{' '}
+              {t('checkout.offline.text', { time: time(snapshot.takenAt) })}
+            </span>
+          ) : (
+            <strong>{t('checkout.offline.noCopyTitle')}</strong>
+          )}
+        </div>
+        {!snapshot && <span className="pb-1">{t('checkout.offline.noCopy')}</span>}
+        {pendingLink}
       </div>
     );
   }
@@ -66,27 +84,28 @@ export function OfflineCheckoutBanner({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-2 text-sm text-muted-foreground"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-muted/60 px-3 py-1 text-sm text-muted-foreground"
     >
       <Wifi className="h-4 w-4 shrink-0 text-success-soft-foreground" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-40">
         {refreshFailed && (
           <span className="block text-destructive">{t('offlineChanges.refreshFailed')}</span>
         )}
         {snapshot
           ? t('checkout.offline.ready', { time: time(snapshot.takenAt) })
           : !refreshFailed && t('checkout.offline.loading')}
-        {pending > 0 && <> · {t('checkout.offline.syncing', { count: pending })}</>}
       </span>
+      {pendingLink}
       <Button
         variant="ghost"
         size="sm"
-        className="h-8 gap-1.5 px-2"
+        className="ml-auto h-9 gap-1.5 px-2"
+        aria-label={t('checkout.offline.refresh')}
         onClick={() => void refresh()}
         disabled={refreshing}
       >
         <RefreshCw className={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-        {t('checkout.offline.refresh')}
+        <span className="max-sm:hidden">{t('checkout.offline.refresh')}</span>
       </Button>
     </div>
   );

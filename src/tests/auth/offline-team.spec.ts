@@ -78,6 +78,7 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   // Load the lazy route before disconnecting on the development server.
   await openInApp(page, root + '/checkout');
   await expect(page.getByLabel('Artikel-Code')).toBeVisible();
+  await expect(page.getByLabel('Artikel-Code')).not.toBeFocused();
   await openInApp(page, root + '/products?tab=all');
   const title = 'Faltrad Brompton M6L';
   const row = page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: title });
@@ -89,12 +90,25 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByText(/offline gespeichert/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(page.getByLabel('Artikel-Code')).not.toBeFocused();
+  await page.getByRole('link', { name: '1 Verkauf ausstehend' }).click();
+  await expect(page.locator('#pending-changes[open]')).toBeInViewport();
+  await openInApp(page, root + '/checkout');
   await page.getByRole('link', { name: 'Zurück zur Artikelliste' }).click();
   await expect(row.getByText('Verkauft', { exact: true })).toBeVisible();
   await expect(row.getByText('Nur auf diesem Gerät')).toBeVisible();
   await expect(indicator).toHaveAttribute('aria-expanded', 'false');
   await expect(indicator).toHaveAccessibleName(/Noch nicht synchronisiert \(1\)/);
-  await page.locator('summary').filter({ hasText: 'Noch nicht synchronisiert' }).click();
+  await indicator.click();
+  const link = page
+    .locator('#header-status')
+    .getByRole('link', { name: 'Noch nicht synchronisiert (1)' });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.click();
+  await expect(page.locator('#pending-changes[open]')).toBeInViewport();
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
     page.locator('details[open]').getByText(/Faltrad Brompton M6L · 600,00 €/)
   ).toBeVisible();

@@ -11,6 +11,23 @@ export interface CartEntry {
 
 const CHECKOUT_SOUND_STORAGE_KEY = 'bazarpro:checkout:sound-enabled';
 const CHECKOUT_CAMERA_STORAGE_KEY = 'bazarpro:checkout:camera-enabled';
+const HAND_SCANNER_KEY = 'bazarpro:checkout:hand-scanner';
+
+export function getHandScannerEnabled(): boolean {
+  try {
+    return localStorage.getItem(HAND_SCANNER_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setHandScannerEnabled(enabled: boolean) {
+  try {
+    localStorage.setItem(HAND_SCANNER_KEY, String(enabled));
+  } catch {
+    // The setting still applies to the open checkout.
+  }
+}
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** UUID of the Rust backend, or the Convex id on labels printed before (backend/src/shape.rs) */

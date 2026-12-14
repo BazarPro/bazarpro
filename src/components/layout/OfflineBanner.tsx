@@ -9,9 +9,8 @@ import { useSendWhileWaiting } from '../../lib/deviceQueue';
 import { useOfflineIntake } from '../../lib/offlineActions';
 import { flushQueue } from '../../lib/offlineCheckout';
 import { isOfflineAvailable, useDisconnected } from '../../lib/offlineMode';
-import { usePendingChanges } from '../../lib/pendingChanges';
+import { pendingChangesPath, usePendingChanges } from '../../lib/pendingChanges';
 import { OfflineNotice } from './OfflineNotice';
-import { PendingChanges } from './PendingChanges';
 
 export function OfflineBanner() {
   const { t } = useTranslation();
@@ -54,7 +53,7 @@ export function OfflineBanner() {
       icon={disconnected ? undefined : CloudUpload}
       reconnect={disconnected}
       badge={changes.count ? { count: changes.count, label } : undefined}
-      content={changes.count ? <PendingChanges changes={changes} /> : undefined}
+      pendingPath={changes.count && eventId ? pendingChangesPath(eventId) : undefined}
     />
   );
 }
