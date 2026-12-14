@@ -885,7 +885,7 @@
     "soundOn": "Turn on the beep",
     "scannerSettings": "Scanner settings",
     "handScanner": "Handheld scanner",
-    "handScannerHint": "Focus the code field on this device when opening checkout and after each sale.",
+    "handScannerHint": "Focus the code field on opening checkout and after each sale.",
     "codePlaceholder": "Enter code",
     "code": "Item code",
     "add": "Add",
@@ -1386,9 +1386,9 @@
     }
   },
   "conflicts": {
-    "title_one": "{{count}} offline item needs your attention",
-    "title_other": "{{count}} offline items need your attention",
-    "text": "This was done without internet or paid by card, but could not be booked afterwards. The money is in the till, or on your account for card payments. Please settle it (e.g. give the money back, refund via SumUp, check the item) and mark it as done – ideally before the payouts.",
+    "title_one": "{{count}} unresolved conflict",
+    "title_other": "{{count}} unresolved conflicts",
+    "text": "Check before payout. If needed, return cash or refund card payments via SumUp. Then mark the entry as resolved.",
     "resolve": "Resolved",
     "reason": {
       "sold": "Already sold at another desk",
@@ -1400,7 +1400,8 @@
     "action": "Offline action",
     "actionRefused": "Intake refused: {{reason}}",
     "card": "Card",
-    "cardCode": "Card, SumUp {{code}}"
+    "cardCode": "Card, SumUp {{code}}",
+    "help": "Resolving conflicts"
   },
   "offlineReady": {
     "preparing": "Loading the bazaar for offline use…",

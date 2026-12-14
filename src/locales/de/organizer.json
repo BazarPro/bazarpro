@@ -885,7 +885,7 @@
     "soundOn": "Signalton einschalten",
     "scannerSettings": "Scanner-Einstellungen",
     "handScanner": "Handscanner",
-    "handScannerHint": "Auf diesem Gerät ist das Codefeld beim Öffnen der Kasse und nach jedem Verkauf direkt bereit zum Scannen.",
+    "handScannerHint": "Codefeld beim Öffnen und nach jedem Verkauf aktivieren.",
     "codePlaceholder": "Code eingeben",
     "code": "Artikel-Code",
     "add": "Hinzufügen",
@@ -1382,9 +1382,9 @@
     }
   },
   "conflicts": {
-    "title_one": "{{count}} Offline-Vorgang braucht eure Klärung",
-    "title_other": "{{count}} Offline-Vorgänge brauchen eure Klärung",
-    "text": "Das wurde ohne Internet erledigt oder mit Karte bezahlt, ließ sich danach aber nicht buchen. Das Geld liegt in der Kasse, bei Kartenzahlung auf deinem Konto. Bitte klären (z. B. Geld zurückgeben, per SumUp erstatten, Artikel prüfen) und als erledigt markieren – am besten vor den Auszahlungen.",
+    "title_one": "{{count}} offener Konflikt",
+    "title_other": "{{count}} offene Konflikte",
+    "text": "Vor der Auszahlung prüfen. Falls nötig, Geld zurückgeben oder die Kartenzahlung über SumUp erstatten. Danach als erledigt markieren.",
     "resolve": "Erledigt",
     "reason": {
       "sold": "An einer anderen Kasse schon verkauft",
@@ -1396,7 +1396,8 @@
     "action": "Offline-Aktion",
     "actionRefused": "Annahme abgelehnt: {{reason}}",
     "card": "Karte",
-    "cardCode": "Karte, SumUp {{code}}"
+    "cardCode": "Karte, SumUp {{code}}",
+    "help": "Konflikte klären"
   },
   "offlineReady": {
     "preparing": "Basar wird für offline geladen…",

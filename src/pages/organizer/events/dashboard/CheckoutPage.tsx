@@ -6,6 +6,7 @@ import {
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LabelWithInfo } from '../../../../components/ui/info-tip';
 import { Switch } from '../../../../components/ui/switch';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
@@ -695,15 +696,15 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               id="scanner-settings"
               className="flex items-start gap-3 rounded-xl bg-muted/60 p-3"
             >
-              <div className="flex-1">
-                <Label htmlFor="hand-scanner">{t('checkout.handScanner')}</Label>
-                <p id="hand-scanner-hint" className="mt-1 text-xs text-muted-foreground">
-                  {t('checkout.handScannerHint')}
-                </p>
-              </div>
+              <LabelWithInfo
+                className="flex-1"
+                htmlFor="hand-scanner"
+                info={t('checkout.handScannerHint')}
+              >
+                {t('checkout.handScanner')}
+              </LabelWithInfo>
               <Switch
                 id="hand-scanner"
-                aria-describedby="hand-scanner-hint"
                 checked={handScanner}
                 onCheckedChange={(value) => {
                   const enabled = value === true;
@@ -1116,13 +1117,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       <PageHeader
         title={
           <span className="flex items-center gap-2">
-            {(showBack || offline.available) && (
+            {showBack && (
               <Button asChild size="icon" variant="ghost">
-                <Link
-                  to={showBack ? fromProducts : `/events/view/${eventId}/products`}
-                  replace
-                  aria-label={t('offlineChanges.back')}
-                >
+                <Link to={fromProducts} replace aria-label={t('offlineChanges.back')}>
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
               </Button>

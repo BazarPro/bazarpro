@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useCurrentEventId } from '../../hooks/useCurrentEvent';
-import { useApiClient, useConnected } from '../../lib/api/react';
+import { useApiClient, useAuthState, useConnected } from '../../lib/api/react';
 import { useSendWhileWaiting } from '../../lib/deviceQueue';
 import { useOfflineIntake } from '../../lib/offlineActions';
 import { flushQueue } from '../../lib/offlineCheckout';
@@ -20,9 +20,11 @@ export function OfflineBanner() {
   const client = useApiClient();
   const { pathname, state } = useLocation();
   const current = useCurrentEventId();
-  const eventId = isOfflineAvailable()
-    ? (current.pageEventId ?? state?.eventId ?? current.eventId)
-    : undefined;
+  const { isAuthenticated } = useAuthState();
+  const eventId =
+    isAuthenticated && isOfflineAvailable()
+      ? (current.pageEventId ?? state?.eventId ?? current.eventId)
+      : undefined;
   const changes = usePendingChanges(eventId);
   useOfflineIntake(eventId);
   const sync = useCallback(async () => {
@@ -44,7 +46,7 @@ export function OfflineBanner() {
     pending: changes.sales.length,
     send: sync,
   });
-  if (!isOfflineAvailable() || (!disconnected && !changes.count)) return null;
+  if (!isAuthenticated || !isOfflineAvailable() || (!disconnected && !changes.count)) return null;
   const label = translate('offlineChanges.pending', { count: changes.count });
   return (
     <OfflineNotice

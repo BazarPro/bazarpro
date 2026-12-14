@@ -11,6 +11,8 @@ import {
   useNavigate,
   useLocation,
 } from 'react-router-dom';
+import { isOfflineAvailable, useDisconnected } from './lib/offlineMode';
+import { ReconnectButton } from './components/layout/ReconnectButton';
 import { LoginPage } from './pages/public/auth/LoginPage';
 import { ThemeProvider } from './components/ui/theme-provider';
 import { Toaster } from 'sonner';
@@ -321,6 +323,21 @@ function RouteLocaleSync() {
   return null;
 }
 
+/** Offline sign-out clears the account and flags, so login cannot wait for those queries. */
+function LoginRoute() {
+  const { t } = useTranslation();
+  const { isLoading, isAuthenticated } = useAuthState();
+  const disconnected = useDisconnected();
+  if (isLoading || isAuthenticated || !disconnected || !isOfflineAvailable()) return <LoginPage />;
+  return (
+    <section className="mx-auto mt-10 max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+      <h1 className="text-xl font-semibold">{t('offlineSignedOut')}</h1>
+      <p className="my-3 text-sm text-muted-foreground">{t('offlineSignInHint')}</p>
+      <ReconnectButton className="h-10 bg-primary px-4 text-primary-foreground hover:bg-primary/90 [&>span]:not-sr-only" />
+    </section>
+  );
+}
+
 function App() {
   // Re-renders the whole app when the language changes, also parts without own t()
   useTranslation();
@@ -345,7 +362,7 @@ function App() {
                   <RouteErrorBoundary>
                     <AppMarketingProvider>
                       <Routes>
-                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/login" element={<LoginRoute />} />
                         <Route path="/" element={<HomePage landing={landingPage()} />} />
                         {Capacitor.isNativePlatform() && (
                           <Route path={WELCOME_PATH} element={<AppWelcome />} />

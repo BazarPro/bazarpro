@@ -79,6 +79,7 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   await openInApp(page, root + '/checkout');
   await expect(page.getByLabel('Artikel-Code')).toBeVisible();
   await expect(page.getByLabel('Artikel-Code')).not.toBeFocused();
+  await expect(page.getByRole('link', { name: 'Zurück zur Artikelliste' })).toHaveCount(0);
   await openInApp(page, root + '/products?tab=all');
   const title = 'Faltrad Brompton M6L';
   const row = page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: title });
@@ -87,6 +88,7 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   const indicator = page.locator('#header-status button[aria-expanded]').first();
   await expect(indicator).toBeVisible({ timeout: 15000 });
   await row.getByRole('button', { name: 'Zur Kasse' }).click();
+  await expect(page.getByRole('link', { name: 'Zurück zur Artikelliste' })).toBeVisible();
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByText(/offline gespeichert/)).toBeVisible();
@@ -94,8 +96,7 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   await expect(page.getByLabel('Artikel-Code')).not.toBeFocused();
   await page.getByRole('link', { name: '1 Verkauf ausstehend' }).click();
   await expect(page.locator('#pending-changes[open]')).toBeInViewport();
-  await openInApp(page, root + '/checkout');
-  await page.getByRole('link', { name: 'Zurück zur Artikelliste' }).click();
+  await openInApp(page, root + '/products');
   await expect(row.getByText('Verkauft', { exact: true })).toBeVisible();
   await expect(row.getByText('Nur auf diesem Gerät')).toBeVisible();
   await expect(indicator).toHaveAttribute('aria-expanded', 'false');
@@ -128,4 +129,36 @@ test('offline sales follow the team from checkout to inventory and sync there', 
   await expect(page.getByText('1 Offline-Verkauf nachgebucht')).toBeVisible({ timeout: 30000 });
   await expect(row.getByText('Nur auf diesem Gerät')).toHaveCount(0);
   await expect(row.getByText('Verkauft', { exact: true })).toBeVisible();
+});
+
+test('offline logout hides account data and preserves sales for the returning cashier', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'OfflineLogout');
+  await page.addInitScript(() => localStorage.setItem('bazarpro:offline-checkout', '1'));
+  await login(page, ORGANIZER);
+  const desk = `/events/view/${showcase.eventId}/checkout`;
+  await page.goto(desk);
+  await expect(page.getByText(/Offline bereit/)).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+  const code = page.getByLabel('Artikel-Code');
+  await code.fill(showcase.products.folding);
+  await code.press('Enter');
+  await page.getByLabel('600,00 € erhalten').check();
+  await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
+  await expect(page.getByRole('link', { name: '1 Verkauf ausstehend' })).toBeVisible();
+  await page.getByTestId('header-user-menu').click();
+  await page.getByRole('menuitem', { name: 'Abmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Du bist abgemeldet' })).toBeVisible();
+  await expect(page.getByTestId('header-user-menu')).toHaveCount(0);
+  await expect(page.locator('#header-status')).toHaveCount(0);
+  await expect(page.getByText('Meine Artikel', { exact: true })).toHaveCount(0);
+  await page.context().setOffline(false);
+  await expect(page.getByTestId('button-login-submit')).toBeVisible({ timeout: 30000 });
+  await page.reload();
+  await expect(page.getByTestId('button-login-submit')).toBeVisible();
+  await login(page, ORGANIZER);
+  await openInApp(page, desk);
+  await expect(page.getByText('1 Offline-Verkauf nachgebucht')).toBeVisible({ timeout: 30000 });
 });

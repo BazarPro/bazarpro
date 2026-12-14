@@ -442,6 +442,38 @@ describe('ApiClient', () => {
     expect(sent).toEqual(['/api/auth/signout', '/api/auth/session', '/api/auth/session']);
   });
 
+  test('offline logout clears live data and ignores outstanding responses from that account', async () => {
+    localStorage.clear();
+    const store = memoryQueries();
+    const client = new ApiClient();
+    client.setPersistence(store);
+    handlers['/api/auth/session'] = () => ({ body: { userId: 'cashier' } });
+    await client.refreshSession();
+    handlers['/api/query/users.viewer'] = () => ({
+      body: { value: { name: 'Sabine' }, topics: [] },
+    });
+    client.watch(api.users.viewer, {}, () => {});
+    await settle();
+    expect(client.snapshot(api.users.viewer, {}).value).toEqual({ name: 'Sabine' });
+    let answer!: (result: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        })
+    );
+    client.watch(api.events.get, {}, () => {});
+    vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'));
+    await client.signOut();
+    expect(client.snapshot(api.users.viewer, {}).value).toBeUndefined();
+    answer(await respond(200, { value: ['private event'], topics: [] }));
+    await settle();
+    expect(client.snapshot(api.events.get, {}).value).toBeUndefined();
+    expect(store.has('events.get:{}')).toBe(false);
+    expect(store.has('users.viewer:{}')).toBe(false);
+    localStorage.clear();
+  });
+
   test('a refusal from before the sign-in does not reach the pages', async () => {
     let userId: string | null = null;
     handlers['/api/auth/session'] = () => ({ body: { userId } });
