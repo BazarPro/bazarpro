@@ -1,5 +1,14 @@
+import type { Page } from '@playwright/test';
 import { test, expect, snap, settle, login, eventId, USERS, KIDS_BAZAAR } from './fixtures';
 import { VISUAL_BROWSER_NOW } from './clock';
+
+async function disconnect(page: Page) {
+  // The bold banner may be the first use of Inter 700 on mobile. Load it while Vite is reachable.
+  await page.evaluate(async () => {
+    await document.fonts.load('700 14px Inter', 'Offline – ohne Artikelstand');
+  });
+  await page.context().setOffline(true);
+}
 
 test('offline conflicts in inventory and settlement', async ({ page }) => {
   await login(page, USERS.organizer, 'organizer');
@@ -81,7 +90,7 @@ test('offline preparation, checkout, pending sales, inventory and logout', async
   }, root + '/products');
   const sell = page.getByRole('button', { name: 'Zur Kasse', exact: true }).first();
   await expect(sell).toBeVisible();
-  await page.context().setOffline(true);
+  await disconnect(page);
   const indicator = page.locator('#header-status button[aria-expanded]').first();
   await expect(indicator).toBeVisible();
   await sell.click();
@@ -126,7 +135,7 @@ test('offline checkout without a downloaded copy', async ({ page }) => {
     page.getByText('Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.')
   ).toBeVisible();
   await snap(page, 'offline-storage-warning', { viewport: true });
-  await page.context().setOffline(true);
+  await disconnect(page);
   await expect(page.getByText('Offline – ohne Artikelstand')).toBeVisible();
   await page.locator('#header-status button[aria-expanded=true]').first().click();
   await snap(page, 'offline-no-copy', { viewport: true });
