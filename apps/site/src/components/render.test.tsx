@@ -83,7 +83,7 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
   function expectSiteLinks(hrefs: string[]) {
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
-      if (/^(https?:|mailto:)/.test(href)) continue;
+      if (/^(https?:|mailto:|tel:)/.test(href)) continue;
       if (href.startsWith('#')) continue;
       // A section of a page, e.g. /features#card-payment: the page counts
       const path = href.replace(/#.*$/, '');

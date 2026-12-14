@@ -1,3 +1,4 @@
+import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
 import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
@@ -57,26 +58,24 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
               components={{ highlight: <span className="marketing-highlight" /> }}
             />
           }
+          aside={
+            <MarketPoster
+              kind={kind.item}
+              className="aspect-[16/11] overflow-hidden rounded-[2rem] border shadow-sm"
+            />
+          }
           actions={
             <>
               {/* Opens the creation wizard with this template, also without an account */}
-              <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
-                <MarketingLink to={app(`/events/new?type=${type}`)}>
-                  {t('bazaarPages.start')}
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </MarketingLink>
-              </Button>
+              <MarketingLink className={primaryAction} to={app(`/events/new?type=${type}`)}>
+                {t('bazaarPages.start')}
+                <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+              </MarketingLink>
+
               {!isDemoMode && (
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="h-12 px-6 text-base font-semibold"
-                >
-                  <a href={DEMO_URL} target="_blank" rel="noopener">
-                    {t('bazaarPages.demo')} <ArrowUpRight />
-                  </a>
-                </Button>
+                <a className={secondaryAction} href={DEMO_URL} target="_blank" rel="noopener">
+                  {t('bazaarPages.demo')} <ArrowUpRight />
+                </a>
               )}
             </>
           }
@@ -87,29 +86,22 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
           </span>
         </MarketingHero>
 
-        <div className="container mx-auto max-w-4xl px-4 pb-14 sm:pb-20">
-          <MarketPoster
-            kind={kind.item}
-            className="aspect-[16/9] overflow-hidden rounded-[2rem] border shadow-sm sm:aspect-[16/7]"
-          />
-        </div>
-
-        <section className="pb-14 sm:pb-20">
+        <section className="py-14 sm:pb-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.stepsEyebrow')}
               title={t('bazaarPages.stepsTitle')}
             />
-            <ol className="grid gap-4 sm:grid-cols-2">
+            <ol className="grid gap-6 sm:grid-cols-2 sm:gap-9">
               {STEPS.map((step, index) => (
-                <li key={step} className="flex gap-4 rounded-[1.5rem] border bg-card p-6 shadow-xs">
+                <li key={step} className="flex gap-4">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-display font-extrabold text-primary-foreground">
                     {index + 1}
                   </span>
                   <div>
-                    <h2 className="mb-1 text-lg font-bold">
+                    <h3 className="mb-1 text-lg font-bold">
                       {t(`${key}.steps.${step}.title` as never)}
-                    </h2>
+                    </h3>
                     <p className="text-pretty leading-relaxed text-muted-foreground">
                       {t(`${key}.steps.${step}.text` as never)}
                     </p>
@@ -133,7 +125,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-14 sm:py-20">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.faqEyebrow')}

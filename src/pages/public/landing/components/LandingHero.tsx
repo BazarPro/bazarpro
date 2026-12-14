@@ -1,3 +1,4 @@
+import { primaryAction, secondaryAction } from '../../../../components/marketing/actions';
 import '../../../../components/marketing/marketing.css';
 import { ArrowRight, CirclePlay, MapPin, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -46,16 +47,13 @@ export function LandingHero({ demoScene = <MarketDemo /> }: { demoScene?: ReactN
             {t('hero.text')}
           </p>
           <div className="marketing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
-            <MarketingLink
-              to={app(START_PATHS.organizer)}
-              className="landing-action group bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
-            >
+            <MarketingLink to={app(START_PATHS.organizer)} className={primaryAction}>
               {isAuthenticated ? t('actions.myEvents') : t('actions.organize')}
               <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
             </MarketingLink>
             <MarketingLink
               to={app(isAuthenticated ? START_PATHS.seller : '/bazaars')}
-              className="landing-action border border-border bg-card shadow-sm hover:border-primary/50"
+              className={secondaryAction}
             >
               <SecondaryIcon className="size-5 text-primary" />
               {isAuthenticated ? t('actions.myProducts') : t('intent.find')}

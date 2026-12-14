@@ -90,3 +90,42 @@
     }
   }
 }
+
+.landing-action,
+.landing-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  font-weight: 600;
+  min-height: 3.25rem;
+  border-radius: 0.875rem;
+  padding-inline: 1.375rem;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    translate 0.2s;
+}
+
+.landing-more {
+  min-height: 2.75rem;
+  padding-inline: 0;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+}
+
+.landing-more:hover {
+  color: var(--primary);
+}
+@media (width < 30rem) {
+  .landing-action {
+    width: 100%;
+    max-width: 22rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-action:hover {
+    translate: 0 -2px;
+  }
+}

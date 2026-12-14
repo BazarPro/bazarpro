@@ -1,4 +1,4 @@
-import { MarketingTitle } from './components/MarketingHero';
+import { MarketingHero } from './components/MarketingHero';
 import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -74,164 +74,151 @@ export function ContactContent({ send, instance }: ContactContentProps) {
 
   return (
     <main className="flex-grow">
-      <section className="marketing-intro relative overflow-hidden py-11 sm:py-16">
-        <div className="container mx-auto px-4">
-          <div className="max-w-5xl mx-auto">
-            <div className="mb-9 text-center">
-              <MarketingTitle
-                eyebrow={t('contact.subtitle')}
-                title={<span className="marketing-highlight">{t('contact.title')}</span>}
-              />
-            </div>
-
-            <div className="grid md:grid-cols-2 bg-card border rounded-[2rem] overflow-hidden shadow-lg shadow-primary/5">
-              <div className="p-6 sm:p-10 bg-primary text-primary-foreground dark:bg-brand-panel dark:text-white">
-                <Mail
-                  aria-hidden="true"
-                  className="mb-6 size-12 -rotate-6 rounded-2xl bg-white/15 p-3"
-                />
-                <p className="mb-8 text-xl font-semibold leading-relaxed">
-                  {instance
-                    ? t('contact.introSingle', { brand: instance.brand })
-                    : t('contact.intro')}
-                </p>
-
-                {/* A self-hosted instance shows its own address from the admin settings */}
-                {instance ? (
-                  instance.contactEmail && (
-                    <div className="flex items-center gap-4">
-                      <Mail className="h-6 w-6" />
-                      <a href={`mailto:${instance.contactEmail}`} className="underline">
-                        {instance.contactEmail}
-                      </a>
-                    </div>
-                  )
-                ) : (
-                  <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                      <Mail className="h-6 w-6" />
-                      <span>kontakt@bazarpro.de</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <Phone className="h-6 w-6" />
-                      <span>+49 (0) 7141 9132745</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <MapPin className="h-6 w-6" />
-                      <span>
-                        Ivo Zeitz
-                        <br />
-                        Syrlinstraße 8
-                        <br />
-                        89073 Ulm
-                      </span>
-                    </div>
-                  </div>
-                )}
+      <MarketingHero
+        eyebrow={t('contact.subtitle')}
+        title={<span className="marketing-highlight">{t('contact.title')}</span>}
+        aside={
+          <div className="rounded-[2rem] border bg-card p-6 shadow-sm sm:p-8">
+            {' '}
+            {isSubmitted ? (
+              <div className="text-center space-y-4 animate-in fade-in zoom-in duration-300">
+                <div className="flex justify-center">
+                  <CheckCircle2 className="h-16 w-16 text-success-soft-foreground" />
+                </div>
+                <h2 className="text-2xl font-bold">{t('contact.thanks')}</h2>
+                <p className="text-muted-foreground">{t('contact.sent')}</p>
+                <Button variant="outline" onClick={() => setIsSubmitted(false)}>
+                  {t('contact.another')}
+                </Button>
               </div>
-
-              <div className="p-6 sm:p-10 flex flex-col justify-center">
-                {isSubmitted ? (
-                  <div className="text-center space-y-4 animate-in fade-in zoom-in duration-300">
-                    <div className="flex justify-center">
-                      <CheckCircle2 className="h-16 w-16 text-success-soft-foreground" />
-                    </div>
-                    <h2 className="text-2xl font-bold">{t('contact.thanks')}</h2>
-                    <p className="text-muted-foreground">{t('contact.sent')}</p>
-                    <Button variant="outline" onClick={() => setIsSubmitted(false)}>
-                      {t('contact.another')}
-                    </Button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                    <div>
-                      <label htmlFor="name" className="block text-sm font-medium mb-2">
-                        {t('contact.name')}
-                      </label>
-                      <Input
-                        id="name"
-                        placeholder={t('contact.namePlaceholder')}
-                        required
-                        maxLength={200}
-                        value={formData.name}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="email" className="block text-sm font-medium mb-2">
-                        {t('contact.email')}
-                      </label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder={t('contact.emailPlaceholder')}
-                        required
-                        maxLength={254}
-                        value={formData.email}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="message" className="block text-sm font-medium mb-2">
-                        {t('contact.message')}
-                      </label>
-                      <Textarea
-                        id="message"
-                        placeholder={t('contact.messagePlaceholder')}
-                        className="min-h-[150px]"
-                        required
-                        maxLength={5000}
-                        value={formData.message}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div className="flex items-start space-x-2">
-                      <Checkbox
-                        id="privacy"
-                        checked={acceptedPrivacyPolicy}
-                        onCheckedChange={(checked) => setAcceptedPrivacyPolicy(!!checked)}
-                        required
-                      />
-                      <label
-                        htmlFor="privacy"
-                        className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                      >
-                        <Trans
-                          i18nKey="contact.privacy"
-                          ns="company"
-                          components={{
-                            privacy: (
-                              <MarketingLink
-                                to={app('/privacy')}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary hover:underline"
-                              />
-                            ),
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {error && (
-                      <p role="alert" className="text-sm font-medium text-destructive">
-                        {error}
-                      </p>
-                    )}
-                    <Button
-                      loading={isLoading}
-                      type="submit"
-                      className="w-full"
-                      disabled={!acceptedPrivacyPolicy || isLoading}
-                    >
-                      {isLoading ? t('contact.sending') : t('contact.send')}
-                    </Button>
-                  </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="name" className="block text-sm font-medium mb-2">
+                    {t('contact.name')}
+                  </label>
+                  <Input
+                    id="name"
+                    placeholder={t('contact.namePlaceholder')}
+                    required
+                    maxLength={200}
+                    value={formData.name}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="email" className="block text-sm font-medium mb-2">
+                    {t('contact.email')}
+                  </label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder={t('contact.emailPlaceholder')}
+                    required
+                    maxLength={254}
+                    value={formData.email}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="message" className="block text-sm font-medium mb-2">
+                    {t('contact.message')}
+                  </label>
+                  <Textarea
+                    id="message"
+                    placeholder={t('contact.messagePlaceholder')}
+                    className="min-h-[150px]"
+                    required
+                    maxLength={5000}
+                    value={formData.message}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="privacy"
+                    checked={acceptedPrivacyPolicy}
+                    onCheckedChange={(checked) => setAcceptedPrivacyPolicy(!!checked)}
+                    required
+                  />
+                  <label
+                    htmlFor="privacy"
+                    className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    <Trans
+                      i18nKey="contact.privacy"
+                      ns="company"
+                      components={{
+                        privacy: (
+                          <MarketingLink
+                            to={app('/privacy')}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline"
+                          />
+                        ),
+                      }}
+                    />
+                  </label>
+                </div>
+                {error && (
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {error}
+                  </p>
                 )}
-              </div>
-            </div>
+                <Button
+                  loading={isLoading}
+                  type="submit"
+                  className="h-12 w-full rounded-xl text-base"
+                  disabled={!acceptedPrivacyPolicy || isLoading}
+                >
+                  {isLoading ? t('contact.sending') : t('contact.send')}
+                </Button>
+              </form>
+            )}
           </div>
+        }
+      >
+        <p>{instance ? t('contact.introSingle', { brand: instance.brand }) : t('contact.intro')}</p>
+        <div className="mx-auto mt-6 w-fit max-w-full text-left text-base text-foreground [overflow-wrap:anywhere] lg:mx-0">
+          {/* A self-hosted instance shows its own address from the admin settings */}
+          {instance ? (
+            instance.contactEmail && (
+              <div className="flex items-center gap-4">
+                <Mail className="size-5 shrink-0 text-primary" />
+                <a href={`mailto:${instance.contactEmail}`} className="underline">
+                  {instance.contactEmail}
+                </a>
+              </div>
+            )
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <Mail className="size-5 shrink-0 text-primary" />
+                <a className="hover:underline" href="mailto:kontakt@bazarpro.de">
+                  kontakt@bazarpro.de
+                </a>
+              </div>
+              <div className="flex items-center gap-4">
+                <Phone className="size-5 shrink-0 text-primary" />
+                <a className="hover:underline" href="tel:+4971419132745">
+                  +49 (0) 7141 9132745
+                </a>
+              </div>
+              <div className="flex items-center gap-4">
+                <MapPin className="size-5 shrink-0 text-primary" />
+                <span>
+                  Ivo Zeitz
+                  <br />
+                  Syrlinstraße 8
+                  <br />
+                  89073 Ulm
+                </span>
+              </div>
+            </div>
+          )}
         </div>
-      </section>
+      </MarketingHero>
     </main>
   );
 }
