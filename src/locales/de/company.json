@@ -34,7 +34,7 @@
       "labels": "QR-Code-Etiketten als PDF, groß oder klein, als wiederverwendbares Universal-Etikett",
       "scan": "Warenannahme und Kasse per Smartphone-Scan",
       "cart": "Kasse mit Warenkorb, per Handykamera oder Hand-Scanner",
-      "offline": "Offline-Kasse in der App: verkauft ohne Internet und bucht später nach",
+      "offline": "Offline-Kasse in der installierten Web-App: verkauft ohne Internet und bucht später nach",
       "cardPayment": "Kartenzahlung an der Kasse, mit eigenem Terminal oder SumUp",
       "discounts": "Rabatte während des Basars, ab einer festgelegten Uhrzeit",
       "offers": "Preisvorschläge und Verhandlungsbasis mit Mindestpreis",
@@ -64,7 +64,7 @@
         },
         "sumup": {
           "title": "Mit SumUp: Betrag kommt von selbst",
-          "text": "Verbinde dein SumUp-Konto einmal in den Einstellungen. Dann schickt die Kasse den Betrag an den Kartenleser – in der Android-App per Bluetooth, im Browser an einen SumUp Solo. Der Käufer hält nur noch Karte oder Handy dran, der Verkauf bucht sich nach der Zahlung."
+          "text": "Verbinde dein SumUp-Konto einmal in den Einstellungen. Dann schickt die Kasse den Betrag an den gekoppelten SumUp Solo. Der Käufer hält nur noch Karte oder Handy dran, der Verkauf bucht sich nach der Zahlung."
         },
         "settlement": {
           "title": "Kasse und Konto getrennt",
@@ -75,9 +75,9 @@
       "setup": {
         "title": "SumUp in drei Schritten einrichten",
         "steps": {
-          "account": "Lege bei SumUp ein Händlerkonto an und bestelle einen Kartenleser. Im Browser kassiert nur der SumUp Solo, in der BazarPro-App für Android auch Air und andere Bluetooth-Leser.",
+          "account": "Lege bei SumUp ein Händlerkonto an und bestelle einen Kartenleser. Für die direkte Anbindung brauchst du den SumUp Solo.",
           "connect": "Schalte in den Einstellungen deines Basars „Kartenzahlung an der Kasse“ ein und wähle „Mit SumUp verbinden“. Melde dich bei SumUp an und erlaube BazarPro den Zugriff.",
-          "reader": "Kopple den Kartenleser: den Solo einmal in den Einstellungen mit dem Code von seinem Display, Bluetooth-Leser in der Android-App direkt an der Kasse. Danach kassiert jede Kasse deines Teams."
+          "reader": "Kopple den Solo in den Einstellungen mit dem Code auf seinem Display. Danach kassiert jede Kasse deines Teams."
         },
         "guide": "Ausführliche Anleitung in der Dokumentation"
       }
@@ -405,7 +405,7 @@
         },
         "offline": {
           "question": "Was passiert, wenn das Internet in der Halle ausfällt?",
-          "answer": "In der BazarPro-App für Android verkauft die Kasse ohne Internet weiter und bucht die Verkäufe nach, sobald die Verbindung zurück ist."
+          "answer": "In der installierten Web-App mit vorbereitetem Basar verkauft die Kasse ohne Internet weiter und bucht die Verkäufe nach, sobald die Verbindung zurück ist."
         }
       }
     },
@@ -612,7 +612,7 @@
       "bazarproPrice": "Kostenlos",
       "basarlinoPrice": "1 € + 1 % Umsatz je Verkäufer (zzgl. MwSt.)",
       "easybasarPrice": "1 % vom Umsatz, ab mittleren Basaren 50 € + 0,5 %",
-      "app": "in der App",
+      "app": "in der installierten Web-App",
       "sumup": "SumUp",
       "unserbasarPrice": "10–50 € pro Basar, je nach Zahl der Verkäufernummern",
       "pcOrAndroid": "PC oder Android",
@@ -672,7 +672,7 @@
       },
       "app": {
         "question": "Brauchen Verkäufer eine App?",
-        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; die BazarPro-App braucht ihr nur, wenn ihr auch ohne Internet kassieren wollt."
+        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; für Offline-Verkäufe installiert ihr die Web-App und ladet den Basar vorab."
       },
       "devices": {
         "question": "Welche Geräte brauchen wir am Basartag?",
@@ -684,7 +684,7 @@
       },
       "cards": {
         "question": "Kann man bei BazarPro mit Karte zahlen?",
-        "answer": "Ja. Schaltet in den Einstellungen des Basars „Kartenzahlung an der Kasse“ ein. Mit SumUp schickt die Kasse den Betrag selbst an den Kartenleser – in der Android-App per Bluetooth, im Browser an einen SumUp Solo. Mit jedem anderen Kartenterminal tippt ihr den Betrag dort ein und hakt die Zahlung in BazarPro ab. Die Abrechnung trennt Bargeld und Karte."
+        "answer": "Ja. Schaltet in den Einstellungen des Basars „Kartenzahlung an der Kasse“ ein. Mit SumUp schickt die Kasse den Betrag selbst an den gekoppelten SumUp Solo. Mit jedem anderen Kartenterminal tippt ihr den Betrag dort ein und hakt die Zahlung in BazarPro ab. Die Abrechnung trennt Bargeld und Karte."
       }
     }
   }

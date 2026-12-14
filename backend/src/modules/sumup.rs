@@ -503,6 +503,11 @@ async fn connect(state: &AppState, user: Uuid, code: &str) -> anyhow::Result<()>
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("SumUp sent no refresh token"))?;
     let merchant = merchant_code(state, &tokens.access_token).await;
+    if let Some(allowed) = &state.config.sumup_allowed_merchant
+        && merchant.as_ref() != Some(allowed)
+    {
+        anyhow::bail!("SumUp merchant not allowed on this instance");
+    }
     let granted: Vec<&str> = tokens
         .scope
         .as_deref()
@@ -637,6 +642,12 @@ pub(super) async fn access(state: &AppState, owner: Uuid) -> AppResult<Access> {
     let Some((merchant_code, sealed_refresh, sealed_access, expires_at)) = row else {
         return Err(not_connected());
     };
+
+    if let Some(allowed) = &state.config.sumup_allowed_merchant
+        && merchant_code.as_ref() != Some(allowed)
+    {
+        return Err(not_connected());
+    }
 
     // The last token while it lasts long enough
     if let (Some(sealed), Some(expires_at)) = (sealed_access, expires_at)

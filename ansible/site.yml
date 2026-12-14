@@ -81,6 +81,10 @@
     plausible_api_host: "{{ lookup('env', 'PLAUSIBLE_API_HOST') }}"
     # Password of admin@bazarpro.de instead of the public 123456 of the demo data
     demo_admin_password: "{{ lookup('env', 'DEMO_ADMIN_PASSWORD') }}"
+    sumup_client_id: "{{ lookup('env', 'SUMUP_DEMO_CLIENT_ID') }}"
+    sumup_client_secret: "{{ lookup('env', 'SUMUP_DEMO_CLIENT_SECRET') }}"
+    sumup_scopes: "{{ lookup('env', 'SUMUP_DEMO_SCOPES') }}"
+    sumup_demo_merchant: "{{ lookup('env', 'SUMUP_DEMO_MERCHANT_CODE') | trim }}"
     demo_dir: /opt/bazarpro-demo
 
   roles:

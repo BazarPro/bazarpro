@@ -8,6 +8,8 @@ bazarpro.de itself: production, review apps and the demo instance, all deployed 
 
 ## Production
 
+For the domain switch, see the [release checklist](./release-app-domain.md).
+
 `docker-compose.yml` runs Traefik (wildcard certificate by DNS challenge at Cloudflare), the web
 app, the backend, PostgreSQL and the nightly backup. The pipeline deploys it on every release tag
 (role `ansible/roles/docker_deploy`); the variables are listed in [env.md](./env.md).

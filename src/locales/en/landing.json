@@ -84,7 +84,7 @@
           },
           "wifiOff": {
             "title": "Checkout without internet",
-            "text": "The app keeps selling when the hall loses its connection and books everything later."
+            "text": "The installed web app keeps selling when the hall loses its connection and books everything later."
           },
           "userPlus": {
             "title": "Walk-in sellers",
@@ -349,7 +349,7 @@
     "title": "Take cash or card payments",
     "text": "With SumUp, checkout sends the amount directly to the reader. Cash and card payments appear separately in your report.",
     "points": {
-      "sumup": "With SumUp: in the Android app over Bluetooth to the card reader, in the browser to a SumUp Solo. Connect once, then every cash desk of your team can charge.",
+      "sumup": "With SumUp: directly to a paired SumUp Solo. Connect once, then every cash desk of your team can charge.",
       "terminal": "Already have a terminal from another provider? Type the amount there and tick it off in BazarPro.",
       "settlement": "Cash and card are kept apart in the settlement. The money goes straight to your account, BazarPro takes nothing for it."
     },

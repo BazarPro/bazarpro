@@ -67,7 +67,7 @@ docker compose -f docker-compose.selfhost.yml up -d
 
 The stack contains Traefik (HTTPS via Let's Encrypt), PostgreSQL, the backend and the web app, all under one domain. The account in `ADMIN_EMAIL` becomes administrator once it has signed up. Step-by-step guide: [English](https://docs.bazarpro.de/en/selbst-hosten/) · [Deutsch](https://docs.bazarpro.de/selbst-hosten/).
 
-The iOS and Android apps can switch to a self-hosted server, see [docs/mobile-app.md](./docs/mobile-app.md).
+For offline checkout, install the web app from your browser, launch it from its icon and load the bazaar while online. Wait for “Ready for offline” on each device. Direct SumUp Solo payments require internet access.
 
 ## Development
 

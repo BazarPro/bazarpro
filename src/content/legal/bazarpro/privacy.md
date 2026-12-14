@@ -122,19 +122,13 @@ Besonderheit: Wir betreiben Plausible Analytics als selbstgehostete Instanz auf 
 
 Plausible Analytics dient der statistischen Auswertung der Besucherzahlen und des Nutzungsverhaltens, um unser Angebot kontinuierlich zu verbessern. Dabei werden keine Cookies gesetzt und keine personenbezogenen Daten gespeichert. Die IP-Adresse wird lediglich in anonymisierter (gehashter) Form kurzzeitig verarbeitet, um Unique Visitors zu unterscheiden. Eine Identifizierung einzelner Besucher ist nicht möglich. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse). Unser berechtigtes Interesse liegt in der bedarfsgerechten Gestaltung und Optimierung unserer Webseite.
 
-## 14. App für Android
+## 14. Web-App und Offline-Betrieb
 
-BazarPro gibt es auch als App für Android, erhältlich bei Google Play. Die App zeigt dieselbe Plattform wie die Website und verarbeitet dieselben Daten wie in diesem Dokument beschrieben. Zusätzlich gilt:
+Der Browser speichert Programmdateien wie Skripte und Schriftarten auf dem Gerät, damit die Web-App auch bei einem Netzausfall starten kann. Die installierte Web-App speichert zusätzlich abgerufene Daten des angemeldeten Kontos im lokalen Browserspeicher. Dazu können Basar-, Verkäufer- und Artikeldaten gehören.
 
-- **Server:** Die App verbindet sich mit bazarpro.de. Wählen Sie unter „Server wechseln“ eine andere, selbst gehostete BazarPro-Installation, ist deren Betreiber für die Verarbeitung Ihrer Daten verantwortlich; es gilt dessen Datenschutzerklärung.
-- **Auf dem Gerät gespeichert:** die gewählte Server-Adresse und ein Anmelde-Token, mit dem Sie angemeldet bleiben. Beim Abmelden oder beim Wechsel des Servers wird der Token gelöscht.
-- **Kamera:** Die App fragt nach der Kamera-Berechtigung, um QR-Codes zu scannen (Warenannahme, Kasse, digitaler Ausweis) und Fotos von Artikeln aufzunehmen. Die Kamerabilder werden auf dem Gerät ausgewertet; zu uns übertragen werden nur die Fotos, die Sie selbst zu einem Artikel hochladen. Die Berechtigung können Sie in den Einstellungen Ihres Geräts jederzeit entziehen.
-- **Anmeldung mit Google oder GitHub:** Die Anmeldung öffnet sich im Browser Ihres Geräts und führt danach zurück in die App (siehe Abschnitt 6).
-- **Dateien:** Etiketten, Belege, Werbematerial und Kalendereinträge übergibt die App an den Teilen-Dialog Ihres Geräts. Wohin Sie sie weitergeben, entscheiden Sie.
-- **Kartenzahlung mit SumUp:** Für Kartenzahlungen an der Kasse enthält die App das SDK von SumUp. Kassiert ein Kassenteam mit einem SumUp-Kartenleser, fragt die App nach Bluetooth, um sich mit dem Kartenleser zu verbinden, und nach dem Standort, den SumUp für Kartenzahlungen verlangt (z. B. zur Betrugsprävention). Das SDK übermittelt dann Zahlungs-, Geräte- und Standortdaten an SumUp, das sie in eigener Verantwortung verarbeitet (siehe Abschnitt 10). Wer nicht mit Karte kassiert, braucht keine dieser Berechtigungen.
-- **Keine Analyse, keine Werbung:** In der App läuft kein Analysedienst (auch nicht Plausible Analytics) und keine Werbung. Wir binden keine Tracking- oder Werbe-SDKs von Dritten ein. Das einzige SDK eines Dritten in der App ist das von SumUp für die Kartenzahlung.
+Bei der Warenannahme und an der Kasse speichert die Web-App noch nicht übertragene Vorgänge auf dem Gerät. Sobald wieder eine Verbindung besteht, übermittelt sie diese beim Arbeiten im jeweiligen Bereich an den Server. Noch ausstehende Vorgänge können auch nach der Abmeldung auf dem Gerät verbleiben, bis das betreffende Konto sie synchronisiert. Verwenden Sie für den Offline-Betrieb nur Geräte, die vor fremdem Zugriff geschützt sind. Beim Löschen der Websitedaten gehen noch nicht übertragene Vorgänge verloren.
 
-Bei der Installation und bei Updates verarbeitet Google (Google Play) Daten in eigener Verantwortung, z. B. Ihr Google-Konto. Darauf haben wir keinen Einfluss; es gelten die Datenschutzbestimmungen von Google.
+Für das Scannen von QR-Codes benötigt die Web-App Zugriff auf die Kamera. Die Auswertung der Codes erfolgt auf dem Gerät. Sie können die Kameraberechtigung in den Browsereinstellungen widerrufen.
 
 ## 15. Protokolldaten und IT-Sicherheit
 

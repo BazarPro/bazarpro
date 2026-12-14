@@ -259,6 +259,7 @@ function LabelsRedirect() {
 
 function landingPage() {
   if (Capacitor.isNativePlatform()) return <AppWelcome />;
+  if (runtimeConfig.marketingUrl) return <Navigate to="/login" replace />;
   return isSingleInstance ? <InstanceHomePage /> : <LandingPage />;
 }
 

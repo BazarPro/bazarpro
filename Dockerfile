@@ -33,6 +33,9 @@ ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 # Build the application
 RUN npm run build:prerender
+ARG PUBLIC_PLAUSIBLE_API_HOST
+RUN SITE_URL=https://${DOMAIN_NAME:-bazarpro.de} PUBLIC_APP_URL=https://app.${DOMAIN_NAME:-bazarpro.de} \
+    PUBLIC_PLAUSIBLE_DOMAIN=${DOMAIN_NAME:-bazarpro.de} npm run build -w apps/site
 
 # Production stage: Node server with server-side SEO (server/index.ts).
 # Node 24 runs the TypeScript sources directly (type stripping), no build step.
@@ -59,6 +62,7 @@ COPY src/shared/eventJsonLd.ts ./src/shared/eventJsonLd.ts
 COPY src/shared/constants.ts ./src/shared/constants.ts
 COPY src/shared/localizedRoutes.ts ./src/shared/localizedRoutes.ts
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/apps/site/dist ./marketing
 
 USER node
 EXPOSE 8080

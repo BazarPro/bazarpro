@@ -84,7 +84,7 @@
           },
           "wifiOff": {
             "title": "Kasse auch ohne Internet",
-            "text": "Die App verkauft weiter, wenn das Netz in der Halle ausfällt, und bucht später nach."
+            "text": "Die vorbereitete Web-App verkauft weiter, wenn das Netz in der Halle ausfällt, und bucht später nach."
           },
           "userPlus": {
             "title": "Walk-in-Verkäufer",
@@ -349,7 +349,7 @@
     "title": "Bar oder mit Karte kassieren",
     "text": "Mit SumUp sendet die Kasse den Betrag direkt an den Kartenleser. In der Abrechnung siehst du Bar- und Kartenzahlungen getrennt.",
     "points": {
-      "sumup": "Mit SumUp: in der Android-App per Bluetooth an den Kartenleser, im Browser an einen SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
+      "sumup": "Mit SumUp: direkt an einen gekoppelten SumUp Solo. Einmal verbinden, dann kassieren alle Kassen deines Teams.",
       "terminal": "Schon ein Terminal von einem anderen Anbieter? Betrag dort eintippen und in BazarPro abhaken.",
       "settlement": "Bar und Karte stehen getrennt in der Abrechnung. Das Geld geht direkt auf dein Konto, BazarPro nimmt nichts dafür."
     },

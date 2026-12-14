@@ -54,7 +54,8 @@
   ansible.builtin.template:
     src: docker-compose.demo.yml.j2
     dest: '{{ demo_dir }}/docker-compose.yml'
-    mode: '0644'
+    mode: '0600'
+  no_log: true
 
 - name: Write the Traefik configuration
   ansible.builtin.template:

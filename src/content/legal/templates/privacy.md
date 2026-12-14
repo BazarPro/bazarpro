@@ -122,6 +122,14 @@ Auf der Seite für Werbematerial gibt es Schaltflächen zum Teilen. „Datei tei
 
 Beim Zugriff auf die Plattform werden aus technischen Gründen Protokolldaten verarbeitet (z. B. IP-Adresse, Datum/Uhrzeit, aufgerufene Ressource, Browserinformationen). Die Verarbeitung erfolgt zur Gewährleistung von Stabilität, Sicherheit und Missbrauchsprävention auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO.
 
+## Web-App und Offline-Betrieb
+
+Der Browser speichert Programmdateien wie Skripte und Schriftarten auf dem Gerät, damit die Web-App auch bei einem Netzausfall starten kann. Die installierte Web-App speichert zusätzlich abgerufene Daten des angemeldeten Kontos im lokalen Browserspeicher. Dazu können Basar-, Verkäufer- und Artikeldaten gehören.
+
+Bei der Warenannahme und an der Kasse speichert die Web-App noch nicht übertragene Vorgänge auf dem Gerät. Sobald wieder eine Verbindung besteht, übermittelt sie diese beim Arbeiten im jeweiligen Bereich an den Server. Noch ausstehende Vorgänge können auch nach der Abmeldung auf dem Gerät verbleiben, bis das betreffende Konto sie synchronisiert. Verwenden Sie für den Offline-Betrieb nur Geräte, die vor fremdem Zugriff geschützt sind. Beim Löschen der Websitedaten gehen noch nicht übertragene Vorgänge verloren.
+
+Für das Scannen von QR-Codes benötigt die Web-App Zugriff auf die Kamera. Die Auswertung der Codes erfolgt auf dem Gerät. Sie können die Kameraberechtigung in den Browsereinstellungen widerrufen.
+
 ## Speicherdauer und Löschung
 
 Personenbezogene Daten werden nur so lange gespeichert, wie dies für die jeweiligen Zwecke erforderlich ist oder gesetzliche Aufbewahrungspflichten bestehen.
