@@ -87,6 +87,28 @@ describe('offline cash desk', () => {
     expect(isOfflineCheckoutAvailable()).toBe(true);
   });
 
+  it('never publishes a failed copy or a sale the device could not store', async () => {
+    const client = fakeClient({ query: () => snapshot('a', 'b') });
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    const fail = () => {
+      throw new Error('full');
+    };
+    try {
+      write.mockImplementationOnce(fail);
+      await expect(downloadSnapshot(client, 'evt')).rejects.toThrow('full');
+      expect((await loadOfflineState('evt')).snapshot).toBeNull();
+      await downloadSnapshot(client, 'evt');
+      write.mockImplementationOnce(fail);
+      await expect(enqueueSale('evt', sale('failed', 'a'))).rejects.toThrow('full');
+      await enqueueSale('evt', sale('ok', 'b'));
+      const saved = await loadOfflineState('evt');
+      expect(saved.queue.map((s) => s.deskSaleId)).toEqual(['ok']);
+      expect(lookupOffline(saved.snapshot, 'a')?.status).toBe('available');
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it('finds a scanned product in the copy of the items', async () => {
     const client = fakeClient({ query: () => snapshot('a', 'b') });
     await downloadSnapshot(client, 'evt');
@@ -224,6 +246,19 @@ describe('offline cash desk', () => {
 
     setDeviceOwner('cashier-a');
     expect((await loadOfflineState('evt')).queue).toHaveLength(1);
+    setDeviceOwner(null);
+  });
+
+  it('does not send a new cashier’s sales through an earlier sync', async () => {
+    setDeviceOwner('cashier-a');
+    await enqueueSale('evt', sale('a', 'a'));
+    const client = fakeClient({ mutation: bookAll() });
+    const sending = flushQueue(client, 'evt');
+    setDeviceOwner('cashier-b');
+    await enqueueSale('evt', sale('b', 'b'));
+    await sending;
+    expect(client.mutation).not.toHaveBeenCalled();
+    expect((await loadOfflineState('evt')).queue.map((s) => s.deskSaleId)).toEqual(['b']);
     setDeviceOwner(null);
   });
 

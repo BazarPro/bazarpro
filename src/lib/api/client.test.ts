@@ -72,6 +72,23 @@ afterEach(() => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('ApiClient', () => {
+  test('an uncached offline query waits for the first connection without breaking the page', async () => {
+    const client = new ApiClient();
+    client.setPersistence(memoryQueries());
+    client.start();
+    const key = '/api/query/categories.getAllCategories';
+    handlers[key] = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    client.watch(api.categories.getAllCategories, {}, () => {});
+    await settle();
+    expect(client.snapshot(api.categories.getAllCategories, {}).error).toBeUndefined();
+    handlers[key] = () => ({ body: { value: [], topics: [] } });
+    FakeSocket.last!.open();
+    await settle();
+    expect(client.snapshot(api.categories.getAllCategories, {}).value).toEqual([]);
+  });
+
   test('a watched query loads, follows its topics and refetches when one changes', async () => {
     vi.useFakeTimers();
     let title = 'Frühjahrsbasar';
@@ -423,6 +440,38 @@ describe('ApiClient', () => {
     // Only once
     await client.refreshSession();
     expect(sent).toEqual(['/api/auth/signout', '/api/auth/session', '/api/auth/session']);
+  });
+
+  test('offline logout clears live data and ignores outstanding responses from that account', async () => {
+    localStorage.clear();
+    const store = memoryQueries();
+    const client = new ApiClient();
+    client.setPersistence(store);
+    handlers['/api/auth/session'] = () => ({ body: { userId: 'cashier' } });
+    await client.refreshSession();
+    handlers['/api/query/users.viewer'] = () => ({
+      body: { value: { name: 'Sabine' }, topics: [] },
+    });
+    client.watch(api.users.viewer, {}, () => {});
+    await settle();
+    expect(client.snapshot(api.users.viewer, {}).value).toEqual({ name: 'Sabine' });
+    let answer!: (result: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        })
+    );
+    client.watch(api.events.get, {}, () => {});
+    vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'));
+    await client.signOut();
+    expect(client.snapshot(api.users.viewer, {}).value).toBeUndefined();
+    answer(await respond(200, { value: ['private event'], topics: [] }));
+    await settle();
+    expect(client.snapshot(api.events.get, {}).value).toBeUndefined();
+    expect(store.has('events.get:{}')).toBe(false);
+    expect(store.has('users.viewer:{}')).toBe(false);
+    localStorage.clear();
   });
 
   test('a refusal from before the sign-in does not reach the pages', async () => {

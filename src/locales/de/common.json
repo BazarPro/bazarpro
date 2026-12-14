@@ -246,6 +246,8 @@
     }
   },
   "offlineError": "Keine Verbindung – das geht nur mit Internet.",
+  "offlineSignedOut": "Du bist abgemeldet",
+  "offlineSignInHint": "Zum Anmelden brauchst du Internet. Ausstehende Änderungen bleiben auf diesem Gerät und werden nach deiner nächsten Anmeldung synchronisiert.",
   "offlineBanner": "Offline – zuletzt geladener Stand",
   "offlineBannerDetails": "Kasse und Warenannahme speichern weiter und buchen später nach; alles andere geht wieder mit Internet.",
   "reconnect": "Neu verbinden",

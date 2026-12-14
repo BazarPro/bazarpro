@@ -27,6 +27,8 @@ import { HandCoins, Info, ShieldCheck, Store } from 'lucide-react';
 import { useUserRole } from '../../../context/UserRoleContext';
 import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
+import { useDisconnected } from '../../../lib/offlineMode';
+import { usePendingChanges } from '../../../lib/pendingChanges';
 import { BackButton } from '../../../components/navigation/BackButton';
 import { ProductDiscountDialog } from '../../seller/products/components/ProductDiscountDialog';
 import { toast } from 'sonner';
@@ -49,10 +51,20 @@ export function PublicProduct() {
   const navigate = useNavigate();
   const { brand } = useInstanceConfig();
 
-  const product = usePublicQuery(
+  const disconnected = useDisconnected();
+  const { t: translate } = useTranslation('organizer');
+  const { pathname: currentPage, state } = useLocation();
+  const eventId = state?.eventId;
+  const stored = usePublicQuery(
     api.products.getProduct,
     productId ? { productId: productId as Id<'products'> } : 'skip'
   );
+  const changes = usePendingChanges(eventId ?? stored?.organizerEventId);
+  const pendingSale = changes.sales.some((sale) =>
+    sale.items.some((item) => item.productId === productId)
+  );
+  const product = stored && pendingSale ? { ...stored, sold: true } : stored;
+  const fallbackPath = eventId ? `/events/view/${eventId}/products` : undefined;
   const categoryList = usePublicQuery(api.categories.getAllCategories, {});
   const currentUser = useQuery(api.users.viewer);
   const isAdmin = useQuery(api.moderation.isViewerAdmin, {});
@@ -76,7 +88,6 @@ export function PublicProduct() {
     eventIds && eventIds.length > 0 ? { ids: eventIds } : 'skip'
   );
   const { role } = useUserRole();
-  const currentPage = useLocation().pathname;
 
   const locationLabelByEventId = useMemo(() => {
     const map: Partial<Record<string, string>> = {};
@@ -141,7 +152,18 @@ export function PublicProduct() {
   }
 
   if (product === undefined) {
-    return <PageSkeleton variant="detail" className="max-w-5xl" />;
+    return (
+      <div className="mx-auto max-w-5xl space-y-4">
+        <BackButton variant="ghost" fallbackPath={fallbackPath} />
+        {disconnected ? (
+          <p role="status" className="rounded-xl border bg-card p-5 text-muted-foreground">
+            {translate('offlineChanges.missing')}
+          </p>
+        ) : (
+          <PageSkeleton variant="detail" className="max-w-5xl" />
+        )}
+      </div>
+    );
   }
 
   if (product === null) {
@@ -245,7 +267,12 @@ export function PublicProduct() {
       <div className="pb-12">
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="flex items-center justify-between">
-            <BackButton variant="ghost" />
+            <BackButton variant="ghost" fallbackPath={fallbackPath} />
+            {pendingSale && (
+              <span className="text-sm text-warning-soft-foreground">
+                {translate('offlineChanges.local')}
+              </span>
+            )}
             <ShareButtons url={currentPage} title={product.title} variant="ghost" />
           </div>
 

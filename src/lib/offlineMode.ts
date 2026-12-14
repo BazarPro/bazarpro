@@ -6,14 +6,16 @@ import { useConnected } from './api/react';
 /** Turns the offline features on in the browser, for tests and trying them out */
 export const OFFLINE_FLAG_KEY = 'bazarpro:offline-checkout';
 
-/**
- * Whether this device works offline: the app keeps the answers of the backend and the
- * cash desk and intake queue what they do. The browser cannot even load the page without
- * internet, so it only does with the test flag.
- */
+// Keep bazaar data on installed devices only. Ordinary tabs may be shared computers.
 export function isOfflineAvailable(): boolean {
   if (Capacitor.isNativePlatform()) return true;
   try {
+    if (
+      'serviceWorker' in navigator &&
+      (window.matchMedia?.('(display-mode: standalone)').matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone)
+    )
+      return true;
     return localStorage.getItem(OFFLINE_FLAG_KEY) === '1';
   } catch {
     return false;
@@ -35,7 +37,7 @@ export function useDisconnected(): boolean {
     const timer = setTimeout(() => setDisconnected(true), OFFLINE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [connected]);
-  return disconnected;
+  return !connected && (disconnected || navigator.onLine === false);
 }
 
 export { isNetworkError } from './networkError';

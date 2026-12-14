@@ -6,6 +6,7 @@ interface RuntimeConfig {
   /** `platform` (bazarpro.de) or `single` (self-hosted association) */
   mode?: string;
   siteUrl?: string;
+  marketingUrl?: string;
   plausibleDomain?: string;
   plausibleApiHost?: string;
 }
@@ -25,6 +26,9 @@ export const runtimeConfig = {
     return (injected().mode ?? import.meta.env.VITE_BAZARPRO_MODE) === 'single'
       ? ('single' as const)
       : ('platform' as const);
+  },
+  get marketingUrl() {
+    return injected().marketingUrl;
   },
   get siteUrl() {
     return injected().siteUrl || (import.meta.env.VITE_SITE_URL as string | undefined);

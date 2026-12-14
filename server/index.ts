@@ -34,6 +34,7 @@ import { injectHead, notFoundMeta } from './seo.ts';
 
 export interface ServerOptions {
   distDir: string;
+  marketingDir?: string;
   siteUrl: string;
   /** The backend for server-side SEO and the live sitemap; null serves the build only */
   backend: BackendQueryClient | null;
@@ -219,6 +220,7 @@ async function findFile(filePath: string | null): Promise<{ path: string; size: 
 
 export async function createServer({
   distDir,
+  marketingDir = fileURLToPath(new URL('../marketing', import.meta.url)),
   siteUrl,
   backend,
   clientConfig = {},
@@ -226,6 +228,7 @@ export async function createServer({
   mode = 'platform',
 }: ServerOptions): Promise<Server> {
   const root = path.resolve(distDir);
+  const marketing = clientConfig.marketingUrl ? new URL(clientConfig.marketingUrl) : null;
   const runtime: RuntimeOptions = {
     clientConfig: { ...clientConfig, mode },
     buildSiteUrl,
@@ -271,6 +274,43 @@ export async function createServer({
         return;
       }
 
+      if (marketing && req.headers.host?.split(':')[0] === marketing.hostname) {
+        const route = pathname === '/' ? '/index' : pathname;
+        const file = await findFile(
+          resolveInDist(marketingDir, path.extname(route) ? route : route + '.html')
+        );
+        if (file) {
+          const hashed = pathname.startsWith('/_astro/');
+          await sendFile(
+            req,
+            res,
+            file.path,
+            file.size,
+            hashed ? IMMUTABLE : REVALIDATE,
+            hashed ? assets : null
+          );
+          return;
+        }
+        // Printed labels, invitations and existing bookmarks keep their path and query.
+        if (isAppRoute(pathname) || pathname.startsWith('/api/')) {
+          res.writeHead(302, { Location: siteUrl + (req.url ?? '/') }).end();
+          return;
+        }
+        res.writeHead(404).end();
+        return;
+      }
+      if (
+        marketing &&
+        (isMarketingPath(pathname) || pathname === '/contact' || pathname === '/en/contact')
+      ) {
+        if (['/', '/en', '/index.html'].includes(pathname)) {
+          send(req, res, 200, CONTENT_TYPES['.html'], REVALIDATE, shellHtml);
+        } else {
+          res.writeHead(302, { Location: marketing.origin + req.url }).end();
+        }
+        return;
+      }
+
       // The address decides the language of these pages; Bing reads it from the header
       const pageLanguage = localeOfPath(pathname);
       if (pageLanguage) res.setHeader('Content-Language', pageLanguage);
@@ -289,7 +329,7 @@ export async function createServer({
       }
 
       if (pathname === '/sitemap.xml' && backend) {
-        const sitemap = await resolveSitemap(backend, siteUrl, mode);
+        const sitemap = await resolveSitemap(backend, siteUrl, marketing ? 'app' : mode);
         if (sitemap) {
           send(req, res, 200, CONTENT_TYPES['.xml'], 'public, max-age=300', sitemap);
           return;
@@ -374,6 +414,7 @@ async function main() {
     backend: backendUrl ? createBackendClient(backendUrl) : null,
     clientConfig: {
       siteUrl,
+      marketingUrl: process.env.MARKETING_URL,
       plausibleDomain: process.env.PLAUSIBLE_DOMAIN,
       plausibleApiHost: process.env.PLAUSIBLE_API_HOST,
     },

@@ -23,7 +23,7 @@ async function openOfflineDesk(page: Page, eventId: string) {
 
 async function sellOffline(page: Page, productId: string) {
   await page.context().setOffline(true);
-  await expect(page.getByText('Offline – die Kasse verkauft weiter')).toBeVisible({
+  await expect(page.getByText('Offline', { exact: true })).toBeVisible({
     timeout: 15_000,
   });
   await page.getByLabel('Artikel-Code').fill(productId);
@@ -32,7 +32,7 @@ async function sellOffline(page: Page, productId: string) {
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByText(/offline gespeichert/)).toBeVisible();
-  await expect(page.getByText('1 Verkauf wartet aufs Nachbuchen.')).toBeVisible();
+  await expect(page.getByRole('link', { name: '1 Verkauf ausstehend' })).toBeVisible();
 }
 
 test('two offline desks sell the same item: one is booked, the other is a conflict', async ({
@@ -55,10 +55,10 @@ test('two offline desks sell the same item: one is booked, the other is a confli
   ).toBeVisible({ timeout: 30_000 });
 
   await page.goto(`/events/view/${showcase.eventId}/cash`);
-  await expect(page.getByText('1 Offline-Vorgang braucht eure Klärung')).toBeVisible();
+  await expect(page.getByText('1 offener Konflikt')).toBeVisible();
   await expect(page.getByText('An einer anderen Kasse schon verkauft')).toBeVisible();
   await page.getByRole('button', { name: 'Erledigt' }).click();
-  await expect(page.getByText('1 Offline-Vorgang braucht eure Klärung')).toHaveCount(0);
+  await expect(page.getByText('1 offener Konflikt')).toHaveCount(0);
 
   await second.context().close();
 });

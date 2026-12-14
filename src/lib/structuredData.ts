@@ -24,7 +24,7 @@ export function softwareApplication(
     name: 'BazarPro',
     url: siteUrl,
     applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web, Android, iOS',
+    operatingSystem: 'Web',
     inLanguage: texts.resolvedLanguage ?? 'de',
     description: texts.t('meta.appDescription', { ns: 'landing' }),
     isAccessibleForFree: true,

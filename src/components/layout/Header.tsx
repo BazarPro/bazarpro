@@ -32,6 +32,7 @@ import {
 } from '../ui/dropdown-menu';
 import { loginPath } from '../../lib/loginRedirect';
 import { useTranslation } from 'react-i18next';
+import { isOfflineAvailable } from '../../lib/offlineMode';
 import { HEADER_STATUS_ID } from './OfflineNotice';
 import { UserAvatar } from '../ui/user-avatar';
 import { useLocale, useLocalizedPath } from '../../i18n/useLocale';
@@ -272,9 +273,9 @@ export function Header() {
                           <AppearanceAndLanguage />
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => {
-                              signOut();
-                              navigate('/');
+                            onClick={async () => {
+                              await signOut();
+                              navigate(isOfflineAvailable() ? '/login' : '/', { replace: true });
                             }}
                           >
                             <LogOut />

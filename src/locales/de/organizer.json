@@ -1,4 +1,14 @@
 {
+  "offlineChanges": {
+    "back": "Zurück zur Artikelliste",
+    "pending": "Noch nicht synchronisiert ({{count}})",
+    "local": "Nur auf diesem Gerät",
+    "sale": "Verkauf",
+    "note": "Teamnotiz geändert",
+    "intake": "Sammelannahme",
+    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
+    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter."
+  },
   "form": {
     "titleShort": "Titel muss mindestens 3 Zeichen haben",
     "descriptionShort": "Beschreibung muss mindestens 10 Zeichen haben",
@@ -176,7 +186,7 @@
     "priceOnLabelDiscounts": "Rabatte sind eingeschaltet: Auf dem Etikett steht der Ausgangspreis, die Kasse zieht den Rabatt ab. Kündigt ihn am besten mit einem Schild an.",
     "payOnSite": "Bezahlt wird weiterhin vor Ort an der Kasse.",
     "cardPayments": "Kartenzahlung an der Kasse",
-    "cardPaymentsText": "Die Kasse kann einen Verkauf als „mit Karte bezahlt“ buchen. In der BazarPro-App für Android kassiert sie mit deinem SumUp-Konto direkt am Kartenleser; sonst wird am eigenen Kartengerät kassiert und nur gebucht. Gebühren des Kartenanbieters trägst du, Käufer zahlen den Preis auf dem Etikett. Die Abrechnung trennt Karte und Bargeld, damit der Kassenbestand stimmt.",
+    "cardPaymentsText": "Mit einem gekoppelten SumUp Solo überträgt die Kasse den Betrag online direkt ans Terminal. Bei anderen Geräten gibst du den Betrag selbst ein und bestätigst die Zahlung in BazarPro. Die Abrechnung trennt Bargeld und Karte. Die Gebühren des Anbieters trägst du.",
     "maxItemsLocked": "Verkäufer haben sich mit diesem Limit angemeldet: Du kannst es nur noch erhöhen.",
     "maxItemsLater": "Sobald sich der erste Verkäufer angemeldet hat, kannst du es nur noch erhöhen.",
     "questionsDuringEvent": "Erst während des Basars",
@@ -217,15 +227,13 @@
       "disconnectText": "Die Kassen deines Teams kassieren dann nicht mehr mit deinem SumUp-Konto, bis du es wieder verbindest. Den Zugriff von BazarPro kannst du auch in SumUp selbst widerrufen.",
       "keep": "Verbunden lassen",
       "soloTitle": "Kartenterminals im Browser",
-      "soloText": "Für Kassen am PC oder im Browser ohne App: Der SumUp Solo ist selbst per WLAN oder Mobilfunk online und bekommt den Betrag direkt von BazarPro. Kopple ihn hier einmal, dann kann jede Kasse deines Teams ihn wählen. Andere Kartenleser (Air, 3G) gehen nur in der App.",
+      "soloText": "Der SumUp Solo braucht WLAN oder Mobilfunk. Kopple ihn hier einmal, dann kann jede Kasse deines Teams ihn wählen.",
       "linked": "Verbunden",
       "notLinked": "Nicht verbunden",
-      "appText": "Auf Android-Handys und -Tablets kassiert die App mit einem SumUp-Kartenleser per Bluetooth (z. B. Air oder Solo). Den Kartenleser verbindest du an der Kasse unter „Karte“.",
       "merchant": "Händlerkonto {{merchant}}",
       "connectedText": "Dein SumUp-Konto ist verbunden.",
       "connectShort": "Einmal verbinden, dann kassieren alle Kassen deines Teams damit.",
-      "soloNone": "Noch kein SumUp Solo gekoppelt.",
-      "appShort": "In der BazarPro-App für Android verbindest du Kartenleser per Bluetooth direkt an der Kasse."
+      "soloNone": "Noch kein SumUp Solo gekoppelt."
     }
   },
   "logistics": {
@@ -875,9 +883,10 @@
     "scanner": "Scanner",
     "soundOff": "Signalton ausschalten",
     "soundOn": "Signalton einschalten",
-    "soundIsOn": "Ton an",
-    "soundIsOff": "Ton aus",
-    "codePlaceholder": "Scannen oder Code tippen",
+    "scannerSettings": "Scanner-Einstellungen",
+    "handScanner": "Handscanner",
+    "handScannerHint": "Codefeld beim Öffnen und nach jedem Verkauf aktivieren.",
+    "codePlaceholder": "Code eingeben",
     "code": "Artikel-Code",
     "add": "Hinzufügen",
     "empty": "Der Warenkorb ist leer. Scanne das erste Etikett.",
@@ -913,15 +922,16 @@
     "soldDirect_one": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert. Der nächste Verkauf kann kommen.",
     "soldDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert. Der nächste Verkauf kann kommen.",
     "offline": {
-      "title": "Offline – die Kasse verkauft weiter",
-      "text": "Preise aus dem Artikelstand von {{time}} Uhr. Verkäufe werden auf dem Gerät gespeichert und nachgebucht, sobald wieder Internet da ist.",
+      "text": "Stand {{time}} Uhr",
+      "waiting_one": "{{count}} Verkauf ausstehend",
+      "waiting_other": "{{count}} Verkäufe ausstehend",
       "pending_one": "{{count}} Verkauf wartet aufs Nachbuchen.",
       "pending_other": "{{count}} Verkäufe warten aufs Nachbuchen.",
       "noCopyTitle": "Offline – ohne Artikelstand",
       "noCopy": "Offline und kein Artikelstand auf diesem Gerät. Verkaufen geht erst wieder mit Internet. Tipp: Kasse vor dem Basar einmal online öffnen.",
       "browserTitle": "Keine Verbindung zum Server",
-      "browser": "Keine Verbindung zum Server. Ohne Internet verkaufen geht nur in der BazarPro-App.",
-      "ready": "Offline bereit · Artikelstand {{time}} Uhr",
+      "browser": "Keine Verbindung zum Server. Für Offline-Verkäufe installiere die Web-App und lade den Basar vorher mit Internet.",
+      "ready": "Offline bereit · Stand {{time}} Uhr",
       "loading": "Artikelstand für offline wird geladen…",
       "syncing_one": "{{count}} Verkauf wird nachgebucht",
       "syncing_other": "{{count}} Verkäufe werden nachgebucht",
@@ -1372,9 +1382,9 @@
     }
   },
   "conflicts": {
-    "title_one": "{{count}} Offline-Vorgang braucht eure Klärung",
-    "title_other": "{{count}} Offline-Vorgänge brauchen eure Klärung",
-    "text": "Das wurde ohne Internet erledigt oder mit Karte bezahlt, ließ sich danach aber nicht buchen. Das Geld liegt in der Kasse, bei Kartenzahlung auf deinem Konto. Bitte klären (z. B. Geld zurückgeben, per SumUp erstatten, Artikel prüfen) und als erledigt markieren – am besten vor den Auszahlungen.",
+    "title_one": "{{count}} offener Konflikt",
+    "title_other": "{{count}} offene Konflikte",
+    "text": "Vor der Auszahlung prüfen. Falls nötig, Geld zurückgeben oder die Kartenzahlung über SumUp erstatten. Danach als erledigt markieren.",
     "resolve": "Erledigt",
     "reason": {
       "sold": "An einer anderen Kasse schon verkauft",
@@ -1386,7 +1396,8 @@
     "action": "Offline-Aktion",
     "actionRefused": "Annahme abgelehnt: {{reason}}",
     "card": "Karte",
-    "cardCode": "Karte, SumUp {{code}}"
+    "cardCode": "Karte, SumUp {{code}}",
+    "help": "Konflikte klären"
   },
   "offlineReady": {
     "preparing": "Basar wird für offline geladen…",
@@ -1400,7 +1411,7 @@
     "renewText": "Danach gelten nur noch neue Ausweis-Codes, z. B. wenn ein Gerät des Teams verloren ging. Die Handys der Verkäufer und eure Geräte holen die neuen Schlüssel, sobald sie online sind. Wer offline arbeitet, erkennt die Ausweise erst danach wieder.",
     "renewed": "Ausweis-Codes erneuert",
     "incomplete": "Nicht alles konnte geladen werden. Der Basar ist noch nicht vollständig auf dem Gerät, bitte noch einmal laden.",
-    "notStored": "Der Speicher des Geräts ist voll oder nicht verfügbar. Der Basar ist nicht offline gespeichert."
+    "notStored": "Der Basar konnte nicht dauerhaft gespeichert werden. Prüfe den freien Speicher und die Website-Einstellungen."
   },
   "offlineQueue": {
     "refused": "Der Server nimmt sie nicht an: {{message}} Erneut versuchen, sobald das geklärt ist (z. B. wieder im Team).",

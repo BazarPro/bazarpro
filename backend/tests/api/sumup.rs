@@ -239,6 +239,10 @@ struct Setup {
 
 impl Setup {
     async fn new(db: PgPool) -> Self {
+        Self::with_merchant(db, None).await
+    }
+
+    async fn with_merchant(db: PgPool, allowed: Option<&str>) -> Self {
         let sumup: Shared = Arc::new(Mutex::new(SumUp {
             expires_in: 3600,
             ..SumUp::default()
@@ -277,6 +281,7 @@ impl Setup {
         tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
 
         let mut config = Config::for_tests("");
+        config.sumup_allowed_merchant = allowed.map(str::to_owned);
         config.sumup = Some(OAuthCredentials {
             client_id: "client".to_owned(),
             client_secret: "secret".to_owned(),
@@ -440,6 +445,20 @@ async fn the_organizer_connects_sumup_and_the_helper_s_desk_gets_its_token(db: P
         "at_2"
     );
     assert_eq!(setup.sumup.lock().unwrap().refreshed_with, ["rt_0", "rt_1"]);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn demo_rejects_other_merchants_before_storing_tokens(db: PgPool) {
+    let setup = Setup::with_merchant(db, Some("SANDBOX")).await;
+    let done = setup.connect(json!({ "app": true }), "good").await;
+    assert_eq!(
+        done.location.as_deref(),
+        Some("bazarpro://sumup?error=sumup.failed")
+    );
+    assert_eq!(
+        setup.connection(json!({}), &setup.as_organizer).await["connected"],
+        false
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

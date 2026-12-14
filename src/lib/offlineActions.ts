@@ -79,6 +79,7 @@ const store = createDeviceQueue<QueuedAction[], QueuedAction, ReplayResult>({
   },
 });
 
+export const useActionState = store.useQueueState;
 export const loadQueue = store.load;
 const update = store.update;
 
@@ -241,10 +242,6 @@ export function useOfflineIntake(
   const { state: queue, refusedWith } = store.useQueueState(eventId);
   const onReplayedRef = useRef(onReplayed);
   onReplayedRef.current = onReplayed;
-
-  useEffect(() => {
-    if (available && eventId) void loadQueue(eventId);
-  }, [available, eventId]);
 
   useEffect(() => {
     if (!eventId) return;

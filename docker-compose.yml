@@ -23,14 +23,15 @@ services:
     image: ${CI_REGISTRY_IMAGE:-frontend}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
-      - SITE_URL=https://${DOMAIN_NAME:-bazarpro.de}
+      - SITE_URL=https://app.${DOMAIN_NAME:-bazarpro.de}
+      - MARKETING_URL=https://${DOMAIN_NAME:-bazarpro.de}
       - BACKEND_URL=http://bazarpro-backend:3000
       - PLAUSIBLE_DOMAIN=${DOMAIN_NAME:-bazarpro.de}
       - PLAUSIBLE_API_HOST=${PLAUSIBLE_API_HOST:-}
     labels:
       - 'traefik.enable=true'
       - 'traefik.docker.network=proxy'
-      - 'traefik.http.routers.frontend-prod.rule=Host(`${DOMAIN_NAME:-bazarpro.de}`)'
+      - 'traefik.http.routers.frontend-prod.rule=Host(`${DOMAIN_NAME:-bazarpro.de}`) || Host(`app.${DOMAIN_NAME:-bazarpro.de}`)'
       - 'traefik.http.routers.frontend-prod.entrypoints=websecure'
       - 'traefik.http.routers.frontend-prod.tls.certresolver=le'
       # One wildcard certificate (DNS challenge) also covers the review-<PR>
@@ -67,7 +68,8 @@ services:
         required: false
     environment:
       - DATABASE_URL=postgres://bazarpro:${POSTGRES_PASSWORD:-}@postgres:5432/bazarpro
-      - SITE_URL=https://${DOMAIN_NAME:-bazarpro.de}
+      - SITE_URL=https://app.${DOMAIN_NAME:-bazarpro.de}
+      - APP_ORIGINS=capacitor://localhost,https://localhost,https://${DOMAIN_NAME:-bazarpro.de}
       - BAZARPRO_MODE=platform
       - RUST_LOG=${BACKEND_RUST_LOG:-info,sqlx=warn}
     volumes:
@@ -75,7 +77,7 @@ services:
     labels:
       - 'traefik.enable=true'
       - 'traefik.docker.network=proxy'
-      - 'traefik.http.routers.backend-prod.rule=Host(`${DOMAIN_NAME:-bazarpro.de}`) && PathPrefix(`/api`)'
+      - 'traefik.http.routers.backend-prod.rule=Host(`app.${DOMAIN_NAME:-bazarpro.de}`) && PathPrefix(`/api`)'
       - 'traefik.http.routers.backend-prod.entrypoints=websecure'
       - 'traefik.http.routers.backend-prod.tls.certresolver=le'
       - 'traefik.http.services.backend-prod.loadbalancer.server.port=3000'

@@ -103,12 +103,12 @@ describe('SumUpConnectionSettings', () => {
     expect(screen.queryByRole('button', { name: 'Mit SumUp verbinden' })).toBeNull();
   });
 
-  it('shows the connected account with the app and the Solos', () => {
+  it('shows the connected account with the Solos', () => {
     solo.readers = [{ id: 'r1', name: 'Kasse 1', status: 'paired', online: true }];
     show({ oauth: true, connected: true, mine: true, merchantCode: 'MC123' });
     expect(screen.getByText('Verbunden')).toBeInTheDocument();
     expect(screen.getByText('Händlerkonto MC123')).toBeInTheDocument();
-    expect(screen.getByText(/Kartenleser per Bluetooth/)).toBeInTheDocument();
+    expect(screen.queryByText(/Kartenleser per Bluetooth/)).toBeNull();
     expect(screen.getByText('Kasse 1')).toBeInTheDocument();
     expect(screen.getByText('online')).toBeInTheDocument();
   });

@@ -246,6 +246,8 @@
     }
   },
   "offlineError": "No connection – this needs the internet.",
+  "offlineSignedOut": "You’re signed out",
+  "offlineSignInHint": "You need an internet connection to sign in. Pending changes stay on this device and will sync when you sign back in.",
   "offlineBanner": "Offline – last loaded state",
   "offlineBannerDetails": "The cash desk and intake keep saving and book later; everything else works again with internet.",
   "reconnect": "Reconnect",

@@ -50,6 +50,14 @@ services:
       - SITE_URL=https://{{ demo_domain }}
       - BAZARPRO_MODE=platform
       - RUST_LOG=warn
+{% if sumup_client_id and sumup_client_secret and sumup_demo_merchant %}
+      - {{ ('SUMUP_ALLOWED_MERCHANT=' ~ sumup_demo_merchant) | to_json }}
+      - {{ ('SUMUP_CLIENT_ID=' ~ sumup_client_id) | replace('$', '$$') | to_json }}
+      - {{ ('SUMUP_CLIENT_SECRET=' ~ sumup_client_secret) | replace('$', '$$') | to_json }}
+{% if sumup_scopes %}
+      - {{ ('SUMUP_SCOPES=' ~ sumup_scopes) | to_json }}
+{% endif %}
+{% endif %}
     volumes:
       - files:/data/files
     labels:

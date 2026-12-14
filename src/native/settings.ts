@@ -1,7 +1,7 @@
 import { Preferences } from '@capacitor/preferences';
 
 /**
- * What the mobile app remembers: the server it talks to (bazarpro.de or a self-hosted
+ * What the mobile app remembers: the server it talks to (app.bazarpro.de or a self-hosted
  * instance), that server's mode and the session token. Loaded once at start, so the
  * API client can read the token without waiting.
  */
@@ -13,7 +13,7 @@ export type AppSettings = {
 
 const KEYS = { server: 'bazarpro.server', mode: 'bazarpro.mode', token: 'bazarpro.token' };
 
-export const DEFAULT_SERVER = 'https://bazarpro.de';
+export const DEFAULT_SERVER = 'https://app.bazarpro.de';
 
 /** Opens the server choice instead of the app, see startNative */
 export const SERVER_CHOICE_PATH = '/choose-server';
@@ -21,9 +21,10 @@ export const SERVER_CHOICE_PATH = '/choose-server';
 /** Start when signed out: what BazarPro does, sign-in or registration, see startNative */
 export const WELCOME_PATH = '/welcome';
 
-/** The saved server, or bazarpro.de as long as no other one was chosen. */
+/** The saved server, or app.bazarpro.de as long as no other one was chosen. */
 export function appServer(settings: AppSettings): { server: string; mode: string | null } {
-  if (settings.server) return { server: settings.server, mode: settings.mode };
+  if (settings.server && settings.server !== 'https://bazarpro.de')
+    return { server: settings.server, mode: settings.mode };
   return { server: DEFAULT_SERVER, mode: 'platform' };
 }
 
