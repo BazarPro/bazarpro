@@ -2,7 +2,6 @@ import {
   Baby,
   Bike,
   CalendarCheck,
-  ChevronLeft,
   ChevronRight,
   CircleCheck,
   HandCoins,
@@ -134,7 +133,7 @@ export function MarketDemo() {
       <div
         role="group"
         aria-label={t('tour.choose')}
-        className="flex rounded-2xl border bg-card p-1 shadow-sm"
+        className="flex rounded-2xl border bg-card p-1"
       >
         {EVENT_TYPES.map(({ item: id }) => {
           const KindIcon = examples[id].icon;
@@ -153,8 +152,8 @@ export function MarketDemo() {
               className={cn(
                 'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm',
                 kind === id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted'
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               <KindIcon className="size-4 shrink-0" />
@@ -271,34 +270,13 @@ export function MarketDemo() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          aria-label={t('process.previous')}
-          className="tour-control"
-          onClick={() => jump(index - 1)}
-        >
-          <ChevronLeft />
-        </button>
-        <button
-          type="button"
-          aria-label={t('process.next')}
-          className="tour-control"
-          onClick={() => jump(index + 1)}
-        >
-          <ChevronRight />
-        </button>
       </div>
       <div
-        className="mt-1 min-h-48 sm:min-h-40 text-center"
+        className="mt-1 min-h-40 sm:min-h-32 text-center"
         aria-live={autoplay ? 'off' : 'polite'}
         aria-atomic="true"
       >
-        <h2 className="text-xl font-bold">
-          <span className="mr-2 text-base tabular-nums text-primary">
-            {index + 1} / {steps.length}
-          </span>
-          {label(step)}
-        </h2>
+        <h2 className="text-base font-semibold">{label(step)}</h2>
         <p className="mx-auto mt-1 max-w-md text-pretty text-sm leading-relaxed text-muted-foreground">
           {describeStep()}
         </p>
@@ -306,7 +284,7 @@ export function MarketDemo() {
           {step === 'special' && deal !== price && (
             <button
               type="button"
-              className="tour-action border bg-card"
+              className="tour-action border bg-card hover:bg-muted"
               onClick={() => {
                 setAccepted(false);
                 jump(index + 1);
@@ -317,7 +295,7 @@ export function MarketDemo() {
           )}
           <button
             type="button"
-            className="tour-action bg-primary/10 text-primary hover:bg-primary/15"
+            className="tour-action border bg-card hover:bg-muted"
             onClick={() => {
               if (step === 'special' && kind === 'ski' && !answered) {
                 setPlaying(false);
@@ -335,15 +313,6 @@ export function MarketDemo() {
               : t(`tour.${step}.action`)}
             <ChevronRight className="size-4" />
           </button>
-          {index < steps.indexOf('special') && (
-            <button
-              type="button"
-              className="tour-action border bg-card hover:bg-muted"
-              onClick={() => jump(steps.indexOf('special'))}
-            >
-              {t(`tour.${kind}.shortcut`)}
-            </button>
-          )}
         </div>
       </div>
     </div>

@@ -407,8 +407,7 @@
       "special": "Sort without a list",
       "text": "The big 7 shows helpers where to sort the bear if it goes unsold. Today it finds a home.",
       "stamp": "Returns · Pile 7",
-      "action": "Sell the bear",
-      "shortcut": "See sorting code"
+      "action": "Sell the bear"
     },
     "clothing": {
       "short": "Clothes",
@@ -418,8 +417,7 @@
       "special": "Last-minute discount",
       "text": "Sellers can lower the price without replacing the label. How much should the jacket cost?",
       "stamp": "20% off?",
-      "action": "Reduce to €24",
-      "shortcut": "Try a discount"
+      "action": "Reduce to €24"
     },
     "ski": {
       "short": "Ski",
@@ -431,8 +429,7 @@
       "stamp": "Last service?",
       "action": "Show reply",
       "reply": "January, edges too!",
-      "replyText": "“In January, including the edges!” Other shoppers can see the reply too.",
-      "shortcut": "Ask a question"
+      "replyText": "“In January, including the edges!” Other shoppers can see the reply too."
     },
     "bike": {
       "short": "Bikes",
@@ -442,8 +439,7 @@
       "special": "Negotiate the price",
       "text": "A buyer offers €120. As the seller, you choose which price checkout will use.",
       "stamp": "Offer · €120",
-      "action": "Accept €120",
-      "shortcut": "Negotiate price"
+      "action": "Accept €120"
     },
     "settled": "Settled",
     "intakeFee": "Intake fee"

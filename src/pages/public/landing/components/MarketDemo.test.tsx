@@ -46,7 +46,7 @@ it('waits for playback with reduced motion and pauses for manual navigation', ()
   click('Ablauf abspielen');
   advance(1);
   expect(screen.getByRole('heading')).toHaveTextContent('Artikel etikettieren');
-  click('Nächster Schritt');
+  click(/Schritt 3/);
   advance(2);
   expect(screen.getByRole('heading')).toHaveTextContent('Ware annehmen');
 });
@@ -68,7 +68,7 @@ it.each([
 it('jumps to the selected example and lets a visitor reveal the answer', () => {
   render(<MarketDemo />);
   click('Ski');
-  click('Frage stellen');
+  click(/Schritt 4/);
   click('Antwort anzeigen');
   expect(screen.getByText(/andere Interessenten/)).toBeInTheDocument();
   click('Verkaufen');
