@@ -1,4 +1,14 @@
 {
+  "offlineChanges": {
+    "back": "Zurück zur Artikelliste",
+    "pending": "Noch nicht synchronisiert ({{count}})",
+    "local": "Nur auf diesem Gerät",
+    "sale": "Verkauf",
+    "note": "Teamnotiz geändert",
+    "intake": "Sammelannahme",
+    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
+    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter."
+  },
   "form": {
     "titleShort": "Titel muss mindestens 3 Zeichen haben",
     "descriptionShort": "Beschreibung muss mindestens 10 Zeichen haben",
@@ -919,7 +929,7 @@
       "noCopy": "Offline und kein Artikelstand auf diesem Gerät. Verkaufen geht erst wieder mit Internet. Tipp: Kasse vor dem Basar einmal online öffnen.",
       "browserTitle": "Keine Verbindung zum Server",
       "browser": "Keine Verbindung zum Server. Für Offline-Verkäufe installiere die Web-App und lade den Basar vorher mit Internet.",
-      "ready": "Offline bereit · Artikelstand {{time}} Uhr",
+      "ready": "Offline bereit · Artikeldaten der Kasse von {{time}} Uhr",
       "loading": "Artikelstand für offline wird geladen…",
       "syncing_one": "{{count}} Verkauf wird nachgebucht",
       "syncing_other": "{{count}} Verkäufe werden nachgebucht",
@@ -1398,7 +1408,7 @@
     "renewText": "Danach gelten nur noch neue Ausweis-Codes, z. B. wenn ein Gerät des Teams verloren ging. Die Handys der Verkäufer und eure Geräte holen die neuen Schlüssel, sobald sie online sind. Wer offline arbeitet, erkennt die Ausweise erst danach wieder.",
     "renewed": "Ausweis-Codes erneuert",
     "incomplete": "Nicht alles konnte geladen werden. Der Basar ist noch nicht vollständig auf dem Gerät, bitte noch einmal laden.",
-    "notStored": "Der Speicher des Geräts ist voll oder nicht verfügbar. Der Basar ist nicht offline gespeichert."
+    "notStored": "Der Basar konnte nicht dauerhaft gespeichert werden. Prüfe den freien Speicher und die Website-Einstellungen."
   },
   "offlineQueue": {
     "refused": "Der Server nimmt sie nicht an: {{message}} Erneut versuchen, sobald das geklärt ist (z. B. wieder im Team).",

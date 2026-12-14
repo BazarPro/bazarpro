@@ -72,6 +72,23 @@ afterEach(() => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('ApiClient', () => {
+  test('an uncached offline query waits for the first connection without breaking the page', async () => {
+    const client = new ApiClient();
+    client.setPersistence(memoryQueries());
+    client.start();
+    const key = '/api/query/categories.getAllCategories';
+    handlers[key] = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    client.watch(api.categories.getAllCategories, {}, () => {});
+    await settle();
+    expect(client.snapshot(api.categories.getAllCategories, {}).error).toBeUndefined();
+    handlers[key] = () => ({ body: { value: [], topics: [] } });
+    FakeSocket.last!.open();
+    await settle();
+    expect(client.snapshot(api.categories.getAllCategories, {}).value).toEqual([]);
+  });
+
   test('a watched query loads, follows its topics and refetches when one changes', async () => {
     vi.useFakeTimers();
     let title = 'Frühjahrsbasar';

@@ -332,6 +332,11 @@ function ProductRow({
             <Badge variant={STATUS_BADGE[product.status]} className="shrink-0">
               {getEventProductStatusTitle(product.status)}
             </Badge>
+            {product.pendingChange && (
+              <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground">
+                {t('offlineChanges.local')}
+              </Badge>
+            )}
             {product.status === 'returned' && product.autoReturnedAt !== undefined && (
               <Badge
                 variant="outline"
@@ -388,7 +393,9 @@ function ProductRow({
 
       <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end">
         <div className="shrink-0 text-right tabular-nums">
-          {product.sale ? (
+          {product.pendingPaid !== undefined ? (
+            <div className="font-semibold">{formatPrice(product.pendingPaid)} €</div>
+          ) : product.sale ? (
             <>
               <div className="font-semibold">{formatPrice(product.sale.totalAmount)} €</div>
               {product.sale.totalAmount < product.sale.listPrice - 0.005 && (
@@ -473,7 +480,7 @@ function ProductRow({
             </>
           )}
 
-          {product.status === 'sold' && (
+          {product.status === 'sold' && product.pendingPaid === undefined && (
             <>
               <Button
                 variant="outline"

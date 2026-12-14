@@ -37,7 +37,7 @@ export function useDisconnected(): boolean {
     const timer = setTimeout(() => setDisconnected(true), OFFLINE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [connected]);
-  return disconnected;
+  return !connected && (disconnected || navigator.onLine === false);
 }
 
 export { isNetworkError } from './networkError';

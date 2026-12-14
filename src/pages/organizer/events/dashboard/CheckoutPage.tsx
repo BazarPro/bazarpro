@@ -6,7 +6,8 @@ import {
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
 import { useApiClient, useMutation, useQuery } from '../../../../lib/api/react';
 import { isNetworkError } from '../../../../lib/offlineMode';
@@ -188,6 +189,10 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const { t } = useTranslation('organizer');
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const fromProducts = useLocation().state?.fromProducts;
+  const showBack =
+    typeof fromProducts === 'string' &&
+    fromProducts.split('?')[0] === `/events/view/${eventId}/products`;
   const sellProducts = useMutation(api.purchases.sellProducts);
   const client = useApiClient();
   const [cart, setCart] = useState<CartEntry[]>(() => (eventId ? loadCachedCart(eventId) : []));
@@ -1053,7 +1058,22 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   return (
     <div className="page-wide space-y-6">
       <PageHeader
-        title={t('checkout.title')}
+        title={
+          <span className="flex items-center gap-2">
+            {(showBack || offline.available) && (
+              <Button asChild size="icon" variant="ghost">
+                <Link
+                  to={showBack ? fromProducts : `/events/view/${eventId}/products`}
+                  replace
+                  aria-label={t('offlineChanges.back')}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Link>
+              </Button>
+            )}
+            {t('checkout.title')}
+          </span>
+        }
         actions={
           <Button asChild variant="outline" className="max-sm:hidden">
             <Link to={`/events/view/${eventId}/checkout/fullscreen`}>

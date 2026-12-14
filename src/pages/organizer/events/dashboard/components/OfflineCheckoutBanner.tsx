@@ -1,4 +1,4 @@
-import { CloudOff, RefreshCw, Wifi } from 'lucide-react';
+import { RefreshCw, Wifi } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { OfflineNotice } from '../../../../../components/layout/OfflineNotice';
 import { Button } from '../../../../../components/ui/button';
@@ -11,6 +11,7 @@ type Props = {
   offline: boolean;
   snapshot: CheckoutSnapshot | null;
   pending: number;
+  refreshFailed?: boolean;
   refreshing: boolean;
   refresh: () => Promise<void>;
 };
@@ -26,6 +27,7 @@ export function OfflineCheckoutBanner({
   offline,
   snapshot,
   pending,
+  refreshFailed,
   refreshing,
   refresh,
 }: Props) {
@@ -43,26 +45,21 @@ export function OfflineCheckoutBanner({
   }
 
   if (offline) {
-    if (!snapshot) {
-      return (
-        <OfflineNotice
-          tone="destructive"
-          icon={CloudOff}
-          title={t('checkout.offline.noCopyTitle')}
-          details={t('checkout.offline.noCopy')}
-        />
-      );
-    }
     return (
-      <OfflineNotice
-        title={t('checkout.offline.title')}
-        badge={
-          pending > 0
-            ? { count: pending, label: t('checkout.offline.pending', { count: pending }) }
-            : undefined
-        }
-        details={t('checkout.offline.text', { time: time(snapshot.takenAt) })}
-      />
+      <div
+        role="status"
+        className="rounded-xl border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground"
+      >
+        <strong>
+          {snapshot ? t('checkout.offline.title') : t('checkout.offline.noCopyTitle')}
+        </strong>
+        <span className="block">
+          {snapshot
+            ? t('checkout.offline.text', { time: time(snapshot.takenAt) })
+            : t('checkout.offline.noCopy')}
+        </span>
+        {pending > 0 && <span>{t('checkout.offline.pending', { count: pending })}</span>}
+      </div>
     );
   }
 
@@ -73,9 +70,12 @@ export function OfflineCheckoutBanner({
     >
       <Wifi className="h-4 w-4 shrink-0 text-success-soft-foreground" />
       <span className="min-w-0 flex-1">
+        {refreshFailed && (
+          <span className="block text-destructive">{t('offlineChanges.refreshFailed')}</span>
+        )}
         {snapshot
           ? t('checkout.offline.ready', { time: time(snapshot.takenAt) })
-          : t('checkout.offline.loading')}
+          : !refreshFailed && t('checkout.offline.loading')}
         {pending > 0 && <> · {t('checkout.offline.syncing', { count: pending })}</>}
       </span>
       <Button

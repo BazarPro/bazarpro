@@ -1,5 +1,5 @@
 import { WifiOff, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../lib/utils';
 import { InfoTip } from '../ui/info-tip';
@@ -24,6 +24,7 @@ const TONES = {
 export function OfflineNotice({
   title,
   details,
+  content,
   badge,
   tone = 'amber',
   icon: Icon = WifiOff,
@@ -31,6 +32,7 @@ export function OfflineNotice({
 }: {
   title: string;
   details?: ReactNode;
+  content?: ReactNode;
   /** A count at the icon, e.g. sales waiting to be booked, and what it counts in words */
   badge?: { count: number; label: string };
   tone?: keyof typeof TONES;
@@ -38,10 +40,26 @@ export function OfflineNotice({
   reconnect?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  const container = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
 
-  useEffect(() => setSlot(document.getElementById(HEADER_STATUS_ID)), []);
+  useEffect(() => {
+    const findSlot = () => setSlot(document.getElementById(HEADER_STATUS_ID));
+    findSlot();
+    const observer = new MutationObserver(findSlot);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
 
   useEffect(() => {
     if (!open || held) return;
@@ -51,13 +69,17 @@ export function OfflineNotice({
 
   const note = (
     <div
+      ref={container}
       role="status"
       className={cn(
-        'relative animate-in fade-in zoom-in-75 duration-300',
+        'relative',
         !slot && 'fixed right-3 top-[calc(1rem+env(safe-area-inset-top))] z-50'
       )}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
       onPointerLeave={(event) => event.pointerType === 'mouse' && setHeld(false)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false);
+      }}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
@@ -65,7 +87,7 @@ export function OfflineNotice({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={title}
+        aria-label={badge && title !== badge.label ? [title, badge.label].join(' · ') : title}
         className={cn(
           'relative flex h-9 w-9 items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           TONES[tone]
@@ -82,19 +104,28 @@ export function OfflineNotice({
       {/* Opens out of the icon and folds back into it */}
       <div
         aria-hidden={!open}
+        inert={!open}
         className={cn(
-          'absolute right-0 top-[calc(100%+0.75rem)] flex w-max max-w-[calc(100vw-1.5rem)] origin-top-right items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
+          'absolute right-0 top-[calc(100%+0.75rem)] w-max max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border px-3 py-2 text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
           TONES[tone],
           open ? 'opacity-100' : 'pointer-events-none -translate-y-2 scale-50 opacity-0'
         )}
       >
-        <span className="truncate font-medium">{title}</span>
-        {details && (
-          <InfoTip className="text-current/70 hover:bg-current/10 hover:text-current">
-            {details}
-          </InfoTip>
+        <div className="flex items-center gap-1.5">
+          <span className="min-w-0 flex-1 font-medium">{title}</span>
+          {details && (
+            <InfoTip className="text-current/70 hover:bg-current/10 hover:text-current">
+              {details}
+            </InfoTip>
+          )}
+          {reconnect && <ReconnectButton tabIndex={open ? undefined : -1} />}
+        </div>
+        {open && content && (
+          <div className="mt-2 w-72 max-w-full border-t pt-2">
+            {badge && badge.label !== title && <div className="font-semibold">{badge.label}</div>}
+            {content}
+          </div>
         )}
-        {reconnect && <ReconnectButton tabIndex={open ? undefined : -1} />}
       </div>
     </div>
   );

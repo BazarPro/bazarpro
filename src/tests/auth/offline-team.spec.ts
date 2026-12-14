@@ -64,3 +64,54 @@ test('the team accepts items and reads product pages offline, the intake is repl
   await expect(youthBike.getByText('Erhältlich', { exact: true })).toBeVisible();
   await expect(page.getByText(/Offline-Aktion wartet/)).toHaveCount(0);
 });
+
+test('offline sales follow the team from checkout to inventory and sync there', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'OfflineInventory');
+  await login(page, ORGANIZER);
+  const root = `/events/view/${showcase.eventId}`;
+  // Switch into installed mode without restarting the client.
+  await page.evaluate(() => localStorage.setItem('bazarpro:offline-checkout', '1'));
+  await openInApp(page, root);
+  await expect(page.getByText(/Offline bereit · \d+ Artikel/)).toBeVisible({ timeout: 30000 });
+  // Load the lazy route before disconnecting on the development server.
+  await openInApp(page, root + '/checkout');
+  await expect(page.getByLabel('Artikel-Code')).toBeVisible();
+  await openInApp(page, root + '/products?tab=all');
+  const title = 'Faltrad Brompton M6L';
+  const row = page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await page.context().setOffline(true);
+  const indicator = page.locator('#header-status button[aria-expanded]').first();
+  await expect(indicator).toBeVisible({ timeout: 15000 });
+  await row.getByRole('button', { name: 'Zur Kasse' }).click();
+  await page.getByLabel('600,00 € erhalten').check();
+  await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
+  await expect(page.getByText(/offline gespeichert/)).toBeVisible();
+  await page.getByRole('link', { name: 'Zurück zur Artikelliste' }).click();
+  await expect(row.getByText('Verkauft', { exact: true })).toBeVisible();
+  await expect(row.getByText('Nur auf diesem Gerät')).toBeVisible();
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false');
+  await expect(indicator).toHaveAccessibleName(/Noch nicht synchronisiert \(1\)/);
+  await page.locator('summary').filter({ hasText: 'Noch nicht synchronisiert' }).click();
+  await expect(
+    page.locator('details[open]').getByText(/Faltrad Brompton M6L · 600,00 €/)
+  ).toBeVisible();
+  await row.getByText(title, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByText('Verkauft', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(row.getByText('Nur auf diesem Gerät')).toBeVisible();
+
+  await openInApp(page, '/products/view/00000000-0000-0000-0000-000000000000');
+  await expect(
+    page.getByText(/Die Artikeldetails sind auf diesem Gerät nicht gespeichert/)
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(row.getByText('Nur auf diesem Gerät')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText('1 Offline-Verkauf nachgebucht')).toBeVisible({ timeout: 30000 });
+  await expect(row.getByText('Nur auf diesem Gerät')).toHaveCount(0);
+  await expect(row.getByText('Verkauft', { exact: true })).toBeVisible();
+});

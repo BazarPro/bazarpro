@@ -37,8 +37,11 @@ self.addEventListener('fetch', (event) => {
       })
     );
   } else if (assets.has(url.pathname) && !url.search) {
+    // Static build files are identical for module requests with and without Origin.
     event.respondWith(
-      caches.open(cacheName).then(async (cache) => (await cache.match(request)) ?? fetch(request))
+      caches
+        .open(cacheName)
+        .then(async (cache) => (await cache.match(request, { ignoreVary: true })) ?? fetch(request))
     );
   }
 });

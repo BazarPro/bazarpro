@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { usePendingChanges } from '../../../../lib/pendingChanges';
 import { useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { api } from '../../../../lib/api/functions';
@@ -36,11 +37,13 @@ export function PublicProductOrganizerActions({
 
   const { canManage } = useEventAccess(eventId);
 
-  const ep = useQuery(
+  const { sold } = usePendingChanges(eventId);
+  const stored = useQuery(
     api.eventProducts.getEventProduct,
     canManage ? { eventId, productId } : 'skip'
   ) as EventProductWithDetails | null | undefined;
 
+  const ep = stored && sold.has(stored._id) ? { ...stored, status: 'sold' } : stored;
   if (!canManage || !ep) return null;
 
   return (

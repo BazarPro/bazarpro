@@ -22,6 +22,7 @@ const renew = vi.fn();
 function preparation(state: Partial<ReturnType<typeof useOfflinePreparation>>) {
   vi.mocked(useOfflinePreparation).mockReturnValue({
     available: true,
+    connected: true,
     prepared: null,
     preparing: false,
     outdated: false,

@@ -1,4 +1,14 @@
 {
+  "offlineChanges": {
+    "back": "Back to inventory",
+    "pending": "Not yet synced ({{count}})",
+    "local": "Only on this device",
+    "sale": "Sale",
+    "note": "Team note changed",
+    "intake": "Bulk intake",
+    "refreshFailed": "The offline checkout copy could not be updated.",
+    "missing": "These item details are not stored on this device. Download the bazaar again when online."
+  },
   "form": {
     "titleShort": "The title needs at least 3 characters",
     "descriptionShort": "The description needs at least 10 characters",
@@ -919,7 +929,7 @@
       "noCopy": "Offline and no item copy on this device. Selling works again with internet. Tip: open the cash desk online once before the bazaar.",
       "browserTitle": "No connection to the server",
       "browser": "No connection to the server. For offline sales, install the web app and download the bazaar while online.",
-      "ready": "Ready for offline · item copy of {{time}}",
+      "ready": "Checkout ready for offline use · item copy of {{time}}",
       "loading": "Loading the item copy for offline use…",
       "syncing_one": "{{count}} sale is being booked",
       "syncing_other": "{{count}} sales are being booked",
@@ -1402,7 +1412,7 @@
     "renewText": "Afterwards only new ID codes are valid, e.g. when a team device got lost. The sellers’ phones and your devices fetch the new keys once they are online. Devices working offline recognise the IDs again only after that.",
     "renewed": "ID codes renewed",
     "incomplete": "Not everything could be loaded. The bazaar is not fully on the device yet, please load it again.",
-    "notStored": "The device's storage is full or unavailable. The bazaar is not stored for offline use."
+    "notStored": "Could not save this bazaar on your device. Check available storage and site settings."
   },
   "offlineQueue": {
     "refused": "The server does not accept them: {{message}} Try again once this is sorted out (e.g. back in the team).",

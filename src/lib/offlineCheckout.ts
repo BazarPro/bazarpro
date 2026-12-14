@@ -88,6 +88,7 @@ const store = createDeviceQueue<OfflineState, OfflineSale, SyncResult>({
   },
 });
 
+export const useSaleState = store.useQueueState;
 export const loadOfflineState = store.load;
 const update = store.update;
 
@@ -195,13 +196,10 @@ export function useOfflineCheckout(
   const available = isOfflineCheckoutAvailable();
   const disconnected = useDisconnected();
   const { state, refusedWith } = store.useQueueState(eventId);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const onSyncedRef = useRef(onSynced);
   onSyncedRef.current = onSynced;
-
-  useEffect(() => {
-    if (available && eventId) void loadOfflineState(eventId);
-  }, [available, eventId]);
 
   const sync = useCallback(async () => {
     if (!eventId) return;
@@ -219,8 +217,9 @@ export function useOfflineCheckout(
     try {
       await sync();
       await downloadSnapshot(client, eventId);
+      setRefreshFailed(false);
     } catch {
-      // Keeps the copy it has
+      setRefreshFailed(true);
     } finally {
       setRefreshing(false);
     }
@@ -255,6 +254,7 @@ export function useOfflineCheckout(
     pending,
     refusedWith,
     retry,
+    refreshFailed,
     refreshing,
     refresh,
     sync,

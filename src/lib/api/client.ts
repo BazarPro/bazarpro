@@ -6,7 +6,8 @@ import type {
   SumUpSoloCalls,
 } from './types';
 import { getFunctionName } from './functions';
-import type { PersistedQueries } from './persistedQueries';
+import { isNetworkError } from '../networkError';
+import { openPersistedQueries, type PersistedQueries } from './persistedQueries';
 import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
 import { ApiError, readError } from './apiError';
 
@@ -125,6 +126,8 @@ export class ApiClient {
   private serverAnswersPings = false;
   /** Answers kept on the device, see setPersistence */
   private persisted?: PersistedQueries;
+  private openingStore?: Promise<PersistedQueries>;
+  private missedOfflineQuery = false;
   /** The session could not be checked (no connection); checked again once online */
   private sessionUnchecked = false;
   private started = false;
@@ -270,6 +273,17 @@ export class ApiClient {
    * refused one, and RETRY where one failed for now (busy backend).
    */
   async batchQuery(calls: { fn: unknown; args: Record<string, unknown> }[]): Promise<unknown[]> {
+    // An installed PWA can inherit a running tab that started without persistence.
+    if (!this.persisted) {
+      const store = await (this.openingStore ??= openPersistedQueries());
+      if (!this.persisted) {
+        store.claim(this.auth.userId);
+        for (const [key, entry] of this.entries) {
+          if (entry.state.loaded && !entry.state.error) store.put(key, entry.state.value);
+        }
+        this.setPersistence(store);
+      }
+    }
     const response = await this.post('/api/batch-query', {
       calls: calls.map(({ fn, args }) => ({ name: getFunctionName(fn), args })),
     });
@@ -555,7 +569,10 @@ export class ApiClient {
           // keep loading) and try again; errors of the function itself are shown. With
           // `again` the answer is out of date, e.g. from before a sign-in: the next load decides
           const transient = !(error instanceof ApiError) || error.status >= 500;
-          if (transient && entry.retries < MAX_RETRIES) {
+          if (this.persisted && !this.connected && isNetworkError(error)) {
+            // An uncached optional query must not take down a cached page.
+            this.missedOfflineQuery = true;
+          } else if (transient && entry.retries < MAX_RETRIES) {
             this.retryLater(entry);
           } else if (!entry.again && (!transient || !entry.state.loaded)) {
             entry.json = undefined;
@@ -641,7 +658,8 @@ export class ApiClient {
       this.following = new Set();
       this.syncTopics();
       // Changes while there was no connection are unknown
-      if (this.everConnected) {
+      if (this.everConnected || this.missedOfflineQuery || this.sessionUnchecked) {
+        this.missedOfflineQuery = false;
         if (signOutPending()) void session.then(() => this.refetchAll());
         else void this.refetchAll();
       }

@@ -34,7 +34,7 @@ type Props = {
 export function OfflineReadyCard({ eventId, event, canRenewKeys }: Props) {
   const { t } = useTranslation('organizer');
   const client = useApiClient();
-  const { available, prepared, preparing, outdated, prepare } = useOfflinePreparation(
+  const { available, connected, prepared, preparing, outdated, prepare } = useOfflinePreparation(
     eventId,
     event,
     true
@@ -96,7 +96,7 @@ export function OfflineReadyCard({ eventId, event, canRenewKeys }: Props) {
         size="sm"
         className="h-8 gap-1.5 px-2"
         onClick={() => void handleRefresh()}
-        disabled={preparing}
+        disabled={!connected || preparing}
       >
         <RefreshCw className={preparing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
         {t('offlineReady.refresh')}
@@ -104,7 +104,12 @@ export function OfflineReadyCard({ eventId, event, canRenewKeys }: Props) {
       {canRenewKeys && (
         <ConfirmDialog
           trigger={
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2" disabled={renewing}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 px-2"
+              disabled={!connected || renewing}
+            >
               <KeyRound className="h-4 w-4" />
               {t('offlineReady.renew')}
             </Button>
