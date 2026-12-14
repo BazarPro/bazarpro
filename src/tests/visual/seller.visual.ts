@@ -79,6 +79,8 @@ test('item form', async ({ page }) => {
   await snap(page, 'seller-item-new');
 
   await page.getByRole('button', { name: 'Artikel erstellen' }).click();
+  await expect(page.locator('#price')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#price')).toHaveAccessibleDescription(/Preis/);
   await snap(page, 'seller-item-new-errors');
 
   await openAndSnap(page, page.locator('#categoryId'), 'seller-item-new-categories');

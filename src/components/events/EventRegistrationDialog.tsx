@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '../ui/dialog';
 import { Label } from '../ui/label';
 import { CalendarClock, TriangleAlert, Users } from 'lucide-react';
 import { Input } from '../ui/input';
@@ -315,24 +322,22 @@ export function EventRegistrationDialog({
                 </div>
               )}
               {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
-                <div className="flex gap-2">
-                  <Button
-                    loading={isJoining}
-                    onClick={handleJoin}
-                    className="flex-1"
-                    disabled={isJoining || (askPrivateSeller && !privateSeller)}
-                  >
-                    {isJoining ? t('join.joining') : t('join.confirm')}
-                  </Button>
+                <DialogFooter>
                   <Button
                     variant="outline"
                     onClick={() => handleOpenChange(false)}
-                    className="flex-1"
                     disabled={isJoining}
                   >
                     {t('actions.cancel', { ns: 'common' })}
                   </Button>
-                </div>
+                  <Button
+                    loading={isJoining}
+                    onClick={handleJoin}
+                    disabled={isJoining || (askPrivateSeller && !privateSeller)}
+                  >
+                    {isJoining ? t('join.joining') : t('join.confirm')}
+                  </Button>
+                </DialogFooter>
               )}
             </div>
           )}

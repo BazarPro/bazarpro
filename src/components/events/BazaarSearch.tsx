@@ -263,7 +263,7 @@ export function BazaarFilters<E extends Doc<'events'>>({
           aria-label={t('finder.when.label')}
           // Fits a 320 px phone: the three parts share the width there; with large text
           // the row scrolls instead of pushing the page sideways
-          className="flex w-full overflow-x-auto rounded-full border bg-muted p-0.5 [scrollbar-width:none] min-[400px]:inline-flex min-[400px]:w-auto"
+          className="flex w-full overflow-x-auto scroll-edges rounded-full border bg-muted p-0.5 [scrollbar-width:none] min-[400px]:inline-flex min-[400px]:w-auto"
         >
           {WHEN.map((value) => (
             <button
@@ -295,7 +295,7 @@ export function BazaarFilters<E extends Doc<'events'>>({
         )}
       </div>
       {/* Phones: one row to swipe instead of three that push the results down */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+      <div className="-mx-4 flex gap-2 overflow-x-auto scroll-edges px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {mainCategories.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

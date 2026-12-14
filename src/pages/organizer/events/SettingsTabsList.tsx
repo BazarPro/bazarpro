@@ -17,7 +17,7 @@ export function SettingsTabsList({
   return (
     <TabsList
       aria-label={t('settingsPage.title')}
-      className="flex h-auto w-full justify-start overflow-x-auto [mask-image:linear-gradient(90deg,#000_85%,transparent)] *:shrink-0 sm:grid sm:grid-cols-6 sm:[mask-image:none]"
+      className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-6"
     >
       {SETTINGS_TABS.map((id) => (
         <TabsTrigger key={id} value={id} className="px-3 py-1.5">

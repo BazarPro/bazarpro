@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ui/error-state';
 import { CalendarDays, MailX, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,11 +31,11 @@ export function InvitePage() {
 
   if (!invitation) {
     return (
-      <div className="mx-auto max-w-lg space-y-3 rounded-xl border bg-card p-8 text-center">
-        <MailX className="mx-auto h-8 w-8 text-muted-foreground" />
-        <h1 className="text-xl font-semibold">{t('invitation.goneTitle')}</h1>
-        <p className="text-sm text-muted-foreground">{t('invitation.goneText')}</p>
-      </div>
+      <ErrorState
+        icon={MailX}
+        title={t('invitation.goneTitle')}
+        description={t('invitation.goneText')}
+      />
     );
   }
 

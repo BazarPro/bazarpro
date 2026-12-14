@@ -185,7 +185,7 @@ export function Header() {
     <>
       <header className="border-b bg-background sticky top-0 z-50">
         <div
-          className={`px-4 py-4 flex items-center justify-between gap-3 ${fullWidth ? '' : 'container mx-auto'}`}
+          className={`@container/header px-4 py-4 flex items-center justify-between gap-3 ${fullWidth ? '' : 'container mx-auto'}`}
         >
           {/* Logo */}
           <div

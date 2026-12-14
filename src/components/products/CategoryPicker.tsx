@@ -32,6 +32,7 @@ export function CategoryPicker({
   isAllowed = () => true,
   disabled = false,
   invalid = false,
+  errorId,
   placeholder,
 }: {
   id?: string;
@@ -41,6 +42,7 @@ export function CategoryPicker({
   isAllowed?: (categoryId: string) => boolean;
   disabled?: boolean;
   invalid?: boolean;
+  errorId?: string;
   placeholder: string;
 }) {
   const { t } = useTranslation('seller');
@@ -70,6 +72,7 @@ export function CategoryPicker({
         id={id}
         disabled={disabled}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
         className={cn(
           'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-input-background px-3 py-2 text-left text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30',
           !selected && 'text-muted-foreground'

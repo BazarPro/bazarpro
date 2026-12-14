@@ -361,3 +361,31 @@ html [data-sonner-toaster] [data-sonner-toast] [data-title] {
     transform: translateX(4px);
   }
 }
+
+/* Only fade an edge while there are more options beyond it. Without scroll
+   timelines the row remains fully visible and scrollable. */
+@supports (animation-timeline: scroll(self inline)) {
+  .scroll-edges {
+    animation: scroll-edges linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  @keyframes scroll-edges {
+    0% {
+      mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+    }
+    1%,
+    99% {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        black 1.5rem,
+        black calc(100% - 1.5rem),
+        transparent
+      );
+    }
+    100% {
+      mask-image: linear-gradient(to right, transparent, black 1.5rem);
+    }
+  }
+}

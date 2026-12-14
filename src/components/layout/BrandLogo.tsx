@@ -17,8 +17,8 @@ export function BrandLogo() {
   return (
     <>
       <BrandMark />
-      {/* A little smaller on the narrowest phones, so it keeps clear of "Anmelden" */}
-      <span className="font-display text-lg font-extrabold tracking-tight truncate min-[360px]:text-[1.375rem]">
+      {/* Keep the accessible name when only the mark fits beside the sign-in button. */}
+      <span className="font-display text-lg font-extrabold tracking-tight truncate min-[360px]:text-[1.375rem] @max-[20rem]/header:sr-only">
         {pro > 0 ? (
           <>
             {brand.slice(0, pro)}

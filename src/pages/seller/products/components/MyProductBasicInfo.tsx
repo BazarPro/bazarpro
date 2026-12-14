@@ -79,13 +79,15 @@ export function MyProductBasicInfo({
         <Label htmlFor="title">{t('form.name')}</Label>
         <Input
           id="title"
+          aria-invalid={!!errors.title}
+          aria-describedby={errors.title ? 'title-error' : undefined}
           readOnly={fixed}
           {...register('title')}
           maxLength={TEXT_LIMITS.itemTitle}
           placeholder={t('form.namePlaceholder')}
         />
         <TextLength value={watch('title')} limit="itemTitle" />
-        {errors.title && <FieldError>{errors.title.message as string}</FieldError>}
+        {errors.title && <FieldError id="title-error">{errors.title.message as string}</FieldError>}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -94,6 +96,8 @@ export function MyProductBasicInfo({
           <div className="relative">
             <Input
               id="price"
+              aria-invalid={!!errors.price}
+              aria-describedby={errors.price ? 'price-error' : undefined}
               type="number"
               inputMode="decimal"
               min="0"
@@ -108,7 +112,7 @@ export function MyProductBasicInfo({
             </span>
           </div>
           {errors.price ? (
-            <FieldError>{errors.price.message as string}</FieldError>
+            <FieldError id="price-error">{errors.price.message as string}</FieldError>
           ) : (
             <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
           )}
@@ -118,6 +122,7 @@ export function MyProductBasicInfo({
           <Label htmlFor="categoryId">{t('form.category')}</Label>
           <CategoryPicker
             id="categoryId"
+            errorId="category-error"
             categories={categoryList}
             value={categoryId || undefined}
             disabled={fixed}
@@ -129,9 +134,9 @@ export function MyProductBasicInfo({
             }
           />
           {errors.categoryId ? (
-            <FieldError>{errors.categoryId.message as string}</FieldError>
+            <FieldError id="category-error">{errors.categoryId.message as string}</FieldError>
           ) : refusedBy ? (
-            <FieldError>
+            <FieldError id="category-error">
               {t('form.categoryNotAllowed', {
                 category: categoryName(chosenCategory!),
                 event: refusedBy.title,
@@ -152,13 +157,16 @@ export function MyProductBasicInfo({
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium leading-none">{t('form.condition')}</legend>
         <ConditionPicker
+          errorId={errors.condition ? 'condition-error' : undefined}
           value={condition}
           label={t('form.condition')}
           onChange={(value) =>
             setValue('condition', value, { shouldValidate: true, shouldDirty: true })
           }
         />
-        {errors.condition && <FieldError>{errors.condition.message as string}</FieldError>}
+        {errors.condition && (
+          <FieldError id="condition-error">{errors.condition.message as string}</FieldError>
+        )}
       </fieldset>
 
       <MyProductCategoryFields requiredFields={requiredFields} fixedFields={fixedFields} />
@@ -167,13 +175,17 @@ export function MyProductBasicInfo({
         <Label htmlFor="description">{t('form.description')}</Label>
         <Textarea
           id="description"
+          aria-invalid={!!errors.description}
+          aria-describedby={errors.description ? 'description-error' : undefined}
           {...register('description')}
           maxLength={TEXT_LIMITS.itemDescription}
           placeholder={t('form.descriptionPlaceholder')}
           rows={3}
         />
         <TextLength value={watch('description')} limit="itemDescription" />
-        {errors.description && <FieldError>{errors.description.message as string}</FieldError>}
+        {errors.description && (
+          <FieldError id="description-error">{errors.description.message as string}</FieldError>
+        )}
       </div>
 
       {negotiation === undefined ? <MyProductNegotiation allowOffers={allowOffers} /> : negotiation}
