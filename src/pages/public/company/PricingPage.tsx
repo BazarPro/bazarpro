@@ -41,7 +41,7 @@ export function PricingContent() {
             <Trans
               i18nKey="pricing.title"
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
         >

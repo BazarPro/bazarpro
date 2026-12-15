@@ -76,7 +76,7 @@ export function ContactContent({ send, instance }: ContactContentProps) {
     <main className="flex-grow">
       <MarketingHero
         eyebrow={t('contact.subtitle')}
-        title={<span className="marketing-highlight">{t('contact.title')}</span>}
+        title={<span className="text-primary">{t('contact.title')}</span>}
         aside={
           <div className="rounded-[2rem] border bg-card p-6 shadow-sm sm:p-8">
             {' '}

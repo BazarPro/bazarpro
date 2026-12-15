@@ -119,7 +119,7 @@ export function ComparisonContent() {
             <Trans
               i18nKey="comparison.title"
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
           aside={

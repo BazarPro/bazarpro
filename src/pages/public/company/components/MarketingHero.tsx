@@ -1,4 +1,3 @@
-import { Tag } from 'lucide-react';
 import '../../../../components/marketing/marketing.css';
 import type { ReactNode } from 'react';
 
@@ -21,11 +20,8 @@ export function MarketingHero({ eyebrow, title, children, actions, aside }: Mark
         }
       >
         <div className={aside ? 'min-w-0 text-center lg:text-left' : 'text-center'}>
-          <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-primary">
-            <Tag className="size-4 -rotate-12" />
-            {eyebrow}
-          </p>
-          <h1 className="marketing-enter mt-4 text-balance text-[clamp(2rem,8vw,3.75rem)] font-extrabold leading-[1.09] tracking-[-0.05em] [overflow-wrap:anywhere]">
+          <p className="marketing-enter text-sm font-semibold text-muted-foreground">{eyebrow}</p>
+          <h1 className="marketing-enter mt-3 text-balance text-[clamp(2rem,8vw,3.75rem)] font-extrabold leading-[1.09] tracking-[-0.05em] [overflow-wrap:anywhere]">
             {title}
           </h1>
           <div className="marketing-enter mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">

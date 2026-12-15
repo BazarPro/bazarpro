@@ -55,7 +55,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
             <Trans
               i18nKey={`${key}.title` as never}
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
           aside={

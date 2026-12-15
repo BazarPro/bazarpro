@@ -42,7 +42,7 @@ export function AboutContent() {
             <Trans
               i18nKey="about.title"
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
           aside={
