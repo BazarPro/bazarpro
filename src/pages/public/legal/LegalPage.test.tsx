@@ -38,7 +38,7 @@ describe('LegalPage', () => {
   it('falls back to the bazarpro.de text on the platform, also while loading', () => {
     vi.mocked(usePublicQuery).mockReturnValue(undefined);
     renderPage();
-    expect(screen.getByText('Angaben gemäß § 5 TMG')).toBeTruthy();
+    expect(screen.getByText('Angaben gemäß § 5 DDG')).toBeTruthy();
   });
 
   it('shows a notice instead of foreign texts on a self-hosted instance', () => {
@@ -46,6 +46,6 @@ describe('LegalPage', () => {
     vi.mocked(usePublicQuery).mockReturnValue(null);
     renderPage();
     expect(screen.getByText('Diese Seite wurde noch nicht eingerichtet.')).toBeTruthy();
-    expect(screen.queryByText('Angaben gemäß § 5 TMG')).toBeNull();
+    expect(screen.queryByText('Angaben gemäß § 5 DDG')).toBeNull();
   });
 });

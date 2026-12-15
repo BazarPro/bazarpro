@@ -1,18 +1,20 @@
-Stand: 09.12.2026
+Stand: 15.12.2026
 
 ## 1. Verantwortlicher
 
 Verantwortlicher im Sinne von Art. 4 Nr. 7 DSGVO ist:\
 Ivo Zeitz\
-Syrlinstraße 8\
-89073 Ulm\
+Nevadastraße 25\
+70806 Kornwestheim\
 E-Mail: kontakt@bazarpro.de\
-Telefon: +49 (0) 7141 9132745
+Telefon: +49 (0) 15678 675811
 
 Für Datenschutz- und Rechtsfragen erreichen Sie uns zusätzlich unter:\
 E-Mail: datenschutz@bazarpro.de
 
 ## 2. Allgemeine Informationen zur Datenverarbeitung
+
+Diese Datenschutzerklärung gilt für die Website bazarpro.de, die Anwendung unter app.bazarpro.de, die Demo unter demo.bazarpro.de und die Dokumentation unter docs.bazarpro.de.
 
 Wir verarbeiten personenbezogene Daten ausschließlich im Einklang mit der Datenschutz-Grundverordnung (DSGVO), dem Bundesdatenschutzgesetz (BDSG) sowie sonstigen anwendbaren datenschutzrechtlichen Vorschriften.
 
@@ -51,13 +53,17 @@ Die E-Mail-Adresse wird zur Verifikation des Kontos sowie für sicherheitsreleva
 
 Für die Anmeldung können je nach Konfiguration E-Mail/Passwort sowie externe Authentifizierungsanbieter (z. B. Google, GitHub) genutzt werden. Bei der Nutzung externer Anbieter erhalten wir die dort freigegebenen Profildaten (z. B. E-Mail-Adresse, Name, Profilbild).
 
+Erst wenn Sie eine solche Anmeldung wählen, öffnet Ihr Browser die Seite des Anbieters. Dieser verarbeitet dabei Daten in eigener Verantwortung, z. B. Ihre IP-Adresse und dass Sie sich bei BazarPro anmelden, auch in den USA. Anbieter sind die Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, und die GitHub, Inc. (Anschrift in Abschnitt 7). Google und GitHub sind nach dem EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO). Die Anmeldung mit E-Mail-Adresse ist immer auch ohne diese Anbieter möglich.
+
 ## 7. Hosting, Infrastruktur und Auftragsverarbeitung
 
 Die Plattform läuft vollständig auf einem Server, den wir bei der netcup GmbH in Deutschland betreiben: die Anwendung, die Datenbank und die hochgeladenen Dateien (z. B. Fotos von Artikeln). Die netcup GmbH verarbeitet diese Daten in unserem Auftrag. Mit Dienstleistern, die in unserem Auftrag personenbezogene Daten verarbeiten, schließen wir Verträge zur Auftragsverarbeitung gemäß Art. 28 DSGVO.
 
 Die Dokumentation unter docs.bazarpro.de läuft getrennt davon bei GitHub Pages, einem Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. Beim Aufruf der Dokumentation verarbeitet GitHub technisch notwendige Zugriffsdaten (z. B. IP-Adresse, Datum/Uhrzeit, aufgerufene Seite, Browserinformationen), um die Seiten auszuliefern und den Dienst abzusichern. Ein Nutzerkonto oder Eingaben gibt es in der Dokumentation nicht. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse liegt in einer zuverlässigen Bereitstellung der Dokumentation.
 
-Die Daten der Plattform werden ausschließlich in Deutschland verarbeitet. Beim Aufruf der Dokumentation werden Zugriffsdaten an GitHub in die USA übermittelt. GitHub ist nach dem EU-US Data Privacy Framework zertifiziert; die Übermittlung erfolgt auf Grundlage des Angemessenheitsbeschlusses der Europäischen Kommission (Art. 45 DSGVO).
+Die öffentliche Demo unter demo.bazarpro.de läuft auf einem eigenen Server in Schweden bei der Amazon Web Services EMEA SARL, 38 Avenue John F. Kennedy, L-1855 Luxemburg, die dafür als Auftragsverarbeiter tätig ist. Sie enthält Beispieldaten und wird jede Nacht zurückgesetzt; dabei werden alle Eingaben gelöscht. Geben Sie dort bitte keine echten personenbezogenen Daten ein.
+
+Die Daten der Plattform unter bazarpro.de und app.bazarpro.de speichern wir ausschließlich in Deutschland. Beim Aufruf der Dokumentation werden Zugriffsdaten an GitHub in die USA übermittelt. GitHub ist nach dem EU-US Data Privacy Framework zertifiziert; die Übermittlung erfolgt auf Grundlage des Angemessenheitsbeschlusses der Europäischen Kommission (Art. 45 DSGVO).
 
 ## 8. E-Mail-Versand (Transaktions-E-Mails)
 
@@ -68,6 +74,8 @@ Alle E-Mails versenden wir über einen Mailserver der netcup GmbH in Deutschland
 Außerdem senden wir Benachrichtigungen, die zur Nutzung der Plattform gehören, z. B. wenn ein Artikel verkauft wurde, ein Preisvorschlag eingeht oder beantwortet wird, eine Frage zu Ihrem Artikel gestellt oder beantwortet wird oder eine Moderationsentscheidung Sie betrifft (Art. 6 Abs. 1 lit. b DSGVO).
 
 Käufer können an der Kasse eine E-Mail-Adresse angeben, um einen Kaufbeleg zu erhalten. Diese Adresse verwenden wir ausschließlich für den Versand dieses Belegs (Art. 6 Abs. 1 lit. b DSGVO).
+
+**Kontaktformular:** Schreiben Sie uns über das Kontaktformular, verarbeiten wir Name, E-Mail-Adresse und Nachricht, um Ihre Anfrage zu beantworten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um Ihre Nutzung der Plattform geht, sonst unser berechtigtes Interesse an der Beantwortung (Art. 6 Abs. 1 lit. f DSGVO). Wie lange wir Nachrichten speichern, steht in Abschnitt 16.
 
 ## 9. Veröffentlichte Inhalte und Funktionen bei Veranstaltungen
 
@@ -81,6 +89,8 @@ Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügun
 - Verkäufer bekommen mit dem ersten Artikel oder der ersten Teilnahme an einem Basar einen dauerhaften Sortiercode. Er bleibt bei allen Basaren derselbe, damit Etiketten wiederverwendet werden können. Bei Basaren mit Universal-Etiketten sehen ihn das Team dieses Basars und alle, die ein gedrucktes Etikett sehen. Der Code enthält keinen Namen, verbindet aber Ihre Teilnahmen: Wer ihn bei mehreren Basaren sieht, kann erkennen, dass es dieselbe Person ist. Er wird nicht an andere vergeben, auch nicht nach Löschung eines Kontos.
 
 Rechtsgrundlage ist die Durchführung des Nutzungsvertrags und der Teilnahme an der Veranstaltung (Art. 6 Abs. 1 lit. b DSGVO).
+
+Beim Anlegen eines Artikels kann die Plattform aus dem Foto einen Namen und eine Kategorie vorschlagen. Das Foto wird dafür auf Ihrem Gerät ausgewertet; das nötige Erkennungsmodell lädt der Browser von unserem Server. Ein externer Dienst ist nicht beteiligt.
 
 Veranstalter können Personen per E-Mail als Verkäufer oder Helfer zu ihrem Basar einladen. Dafür verarbeiten wir die angegebene E-Mail-Adresse, die vorgesehene Rolle, den Zeitpunkt und wer eingeladen hat. Die Adresse nutzen wir nur, um die Einladung zu senden und ihre Annahme zu prüfen. Die E-Mail nennt, wer eingeladen hat und dass der Veranstalter die Adresse angegeben hat; wer nicht teilnehmen möchte, muss nichts tun. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt darin, Verkäufer und Helfer für einen Basar zu gewinnen.
 
@@ -96,7 +106,7 @@ Veranstalter können für ihren Basar die Kartenzahlung an der Kasse einschalten
 
 **SumUp:** Veranstalter können ihr Konto bei SumUp mit der Plattform verbinden. Dafür speichern wir ihre SumUp-Händlernummer und, verschlüsselt, die Zugangsschlüssel, die SumUp bei der Verbindung ausstellt. Mit ihnen kassieren alle Kassen des Veranstalter-Teams über dieses Konto, ohne eigene Anmeldung bei SumUp. Bei einem Verkauf übermitteln wir an SumUp den Betrag und eine zufällige Kennung des Verkaufs. Im Browser schickt unser Server den Betrag über die Schnittstelle von SumUp an einen Kartenleser des Veranstalters (SumUp Solo) und fragt den Stand der Zahlung ab. Nach der Zahlung speichern wir beim Verkauf die Zahlungsart und den Transaktionscode von SumUp, damit das Team die Zahlung bei SumUp wiederfindet, z. B. für eine Erstattung. Art der Karte und letzte vier Ziffern zeigt die Kasse nur kurz an; wir speichern sie nicht.
 
-Die Kartenzahlung selbst wickelt SumUp in eigener Verantwortung ab, auf Grundlage des Vertrags zwischen Veranstalter und SumUp. Dabei verarbeitet SumUp die Kartendaten des Käufers und, in der App, Standort- und Gerätedaten (siehe Abschnitt 14). Es gelten die Datenschutzbestimmungen von SumUp (sumup.com/de-de/datenschutzbestimmungen). Anbieter ist die SumUp-Gesellschaft, mit der der Veranstalter seinen Vertrag geschlossen hat, für Händler im Europäischen Wirtschaftsraum in der Regel die SumUp Limited, Block 8, Harcourt Centre, Charlotte Way, Dublin 2, D02 K580, Irland.
+Die Kartenzahlung selbst wickelt SumUp in eigener Verantwortung ab, auf Grundlage des Vertrags zwischen Veranstalter und SumUp. Dabei verarbeitet SumUp die Kartendaten des Käufers. Es gelten die Datenschutzbestimmungen von SumUp (sumup.com/de-de/datenschutzbestimmungen). Anbieter ist die SumUp-Gesellschaft, mit der der Veranstalter seinen Vertrag geschlossen hat, für Händler im Europäischen Wirtschaftsraum in der Regel die SumUp Limited, Block 8, Harcourt Centre, Charlotte Way, Dublin 2, D02 K580, Irland.
 
 Rechtsgrundlage ist die Durchführung des Nutzungsvertrags mit dem Veranstalter und des Kaufs an der Kasse (Art. 6 Abs. 1 lit. b DSGVO). Die Zugangsschlüssel löschen wir, sobald der Veranstalter die Verbindung trennt (in den Einstellungen des Basars oder bei SumUp) oder sein Konto löscht. Zahlungsart und Transaktionscode bleiben so lange wie die übrigen Angaben zum Verkauf (siehe Speicherdauer).
 
@@ -110,7 +120,7 @@ Die Verarbeitung dient der Erfüllung unserer Pflichten als Hostingdiensteanbiet
 
 ## 12. Kalender-Weiterleitung und Teilen
 
-Auf Eventseiten bieten wir eine Weiterleitung zu Google Kalender an. Wenn Sie diese Funktion nutzen, wird eine Verbindung zu Google hergestellt. Dabei können technische Daten wie IP-Adresse, Browserinformationen und Referrer uebermittelt werden. Die Nutzung erfolgt freiwillig und auf Grundlage Ihrer Einwilligung durch die Aktivierung der Funktion.
+Auf Eventseiten bieten wir eine Weiterleitung zu Google Kalender an. Wenn Sie diese Funktion nutzen, wird eine Verbindung zu Google hergestellt. Dabei können technische Daten wie IP-Adresse, Browserinformationen und Referrer übermittelt werden. Die Nutzung erfolgt freiwillig und auf Grundlage Ihrer Einwilligung durch die Aktivierung der Funktion.
 
 Auf der Seite für Werbematerial gibt es Schaltflächen zum Teilen. „Datei teilen“ übergibt die erstellte Datei an den Teilen-Dialog Ihres Geräts; wohin Sie sie weitergeben (z. B. WhatsApp, Instagram, Facebook), entscheiden Sie, und es gelten die Datenschutzbestimmungen des gewählten Dienstes. Die Schaltflächen für WhatsApp, Facebook, Telegram und E-Mail sind einfache Links: Erst wenn Sie einen anklicken, öffnet Ihr Browser die Seite oder App des Anbieters und übermittelt ihr den Link zum Basar sowie technische Daten wie IP-Adresse und Browserinformationen. Vorher laden wir nichts von diesen Anbietern. Anbieter sind die WhatsApp Ireland Limited und die Meta Platforms Ireland Limited (beide 4 Grand Canal Square, Dublin 2, Irland) sowie die Telegram Messenger Inc.; bei diesen Anbietern ist eine Übermittlung in Drittländer wie die USA möglich. Die Nutzung ist freiwillig; Rechtsgrundlage ist Ihre Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO).
 
@@ -122,7 +132,11 @@ Besonderheit: Wir betreiben Plausible Analytics als selbstgehostete Instanz auf 
 
 Plausible Analytics dient der statistischen Auswertung der Besucherzahlen und des Nutzungsverhaltens, um unser Angebot kontinuierlich zu verbessern. Dabei werden keine Cookies gesetzt und keine personenbezogenen Daten gespeichert. Die IP-Adresse wird lediglich in anonymisierter (gehashter) Form kurzzeitig verarbeitet, um Unique Visitors zu unterscheiden. Eine Identifizierung einzelner Besucher ist nicht möglich. Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse). Unser berechtigtes Interesse liegt in der bedarfsgerechten Gestaltung und Optimierung unserer Webseite.
 
-## 14. Web-App und Offline-Betrieb
+## 14. Cookies, lokaler Speicher und Offline-Betrieb
+
+Wir setzen nur technisch notwendige Cookies: eines, das Sie angemeldet hält (bis zu 30 Tage ab der letzten Nutzung, beim Abmelden gelöscht), und kurzlebige Cookies, die die Anmeldung mit Google oder GitHub und die Verbindung mit SumUp absichern (höchstens 10 Minuten). Im lokalen Speicher des Browsers merken wir uns Einstellungen wie Sprache, Farbschema und zuletzt gewählten Basar sowie noch nicht gespeicherte Entwürfe und den Warenkorb der Kasse. Werbe- oder Tracking-Cookies verwenden wir nicht.
+
+Diese Speicherung ist für die von Ihnen gewünschten Funktionen erforderlich und braucht deshalb keine Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Soweit dabei personenbezogene Daten verarbeitet werden, ist Rechtsgrundlage Art. 6 Abs. 1 lit. b DSGVO.
 
 Der Browser speichert Programmdateien wie Skripte und Schriftarten auf dem Gerät, damit die Web-App auch bei einem Netzausfall starten kann. Die installierte Web-App speichert zusätzlich abgerufene Daten des angemeldeten Kontos im lokalen Browserspeicher. Dazu können Basar-, Verkäufer- und Artikeldaten gehören.
 

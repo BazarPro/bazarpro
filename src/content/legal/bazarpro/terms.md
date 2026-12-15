@@ -1,8 +1,8 @@
-Stand: 09.12.2026
+Stand: 15.12.2026
 
 ## § 1 Anbieter, Geltungsbereich, Begriffsbestimmungen
 
-(1) Diese Allgemeinen Geschäftsbedingungen (AGB) gelten für alle Verträge zwischen Ivo Zeitz, Syrlinstraße 8, 89073 Ulm, E-Mail: kontakt@bazarpro.de (nachfolgend „BazarPro“ oder „Anbieter“) und den Nutzern der Plattform BazarPro.
+(1) Diese Allgemeinen Geschäftsbedingungen (AGB) gelten für alle Verträge zwischen Ivo Zeitz, Nevadastraße 25, 70806 Kornwestheim, E-Mail: kontakt@bazarpro.de (nachfolgend „BazarPro“ oder „Anbieter“) und den Nutzern der Plattform BazarPro.
 
 (2) Die AGB gelten für die Registrierung, die Nutzung des Nutzerkontos sowie für alle über die Plattform bereitgestellten digitalen Funktionen zur Organisation, Durchführung und Verwaltung von Verkaufsveranstaltungen.
 
@@ -20,7 +20,7 @@ Stand: 09.12.2026
 
 (5) Der Anbieter schuldet die Bereitstellung der Plattform im Rahmen der technischen, betrieblichen und wirtschaftlichen Möglichkeiten. Ein Anspruch auf ununterbrochene Verfügbarkeit besteht nicht.
 
-(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
+(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse, öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
 
 (7) Nimmt ein Verkäufer einen Preisvorschlag an, kann der Käufer den Artikel während der Veranstaltung zu diesem Preis an der Kasse kaufen. Der Kaufvertrag kommt erst vor Ort zustande. Bis dahin kann der Artikel nicht garantiert werden, etwa wenn er vorher verkauft oder zurückgegeben wird.
 
@@ -91,6 +91,8 @@ Stand: 09.12.2026
 (1) Der Anbieter räumt dem Nutzer für die Dauer des Vertrags ein einfaches, nicht-ausschließliches, nicht übertragbares und nicht unterlizenzierbares Recht zur Nutzung der Plattform im vertraglich vorgesehenen Umfang ein.
 
 (2) Eine Bearbeitung, Dekompilierung, Reverse Engineering oder anderweitige unbefugte Verwertung der Plattform ist unzulässig, soweit nicht zwingende gesetzliche Vorschriften etwas anderes erlauben.
+
+(3) Der Quellcode von BazarPro ist unter der MIT-Lizenz veröffentlicht. Die Rechte aus dieser Lizenz bleiben von den Absätzen 1 und 2 unberührt.
 
 ## § 9 Inhalte der Nutzer, Freistellung
 
