@@ -121,13 +121,14 @@ services:
       - PGDATABASE=bazarpro
     volumes:
       - ./backups:/backups
-      - ./scripts/backup.sh:/usr/local/bin/backup.sh:ro
+      # The directory, not the file: the container would keep the old script after a deploy
+      - ./scripts:/scripts:ro
       - files:/data/files:ro
     entrypoint:
       [
         'sh',
         '-c',
-        "echo '30 3 * * * /usr/local/bin/backup.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root && crond -f -d 8",
+        "echo '30 3 * * * /scripts/backup.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root && crond -f -d 8",
       ]
     depends_on:
       postgres:
