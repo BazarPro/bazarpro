@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import * as QRCode from 'qrcode';
+import { runtimeConfig } from './runtimeConfig';
 import { getSiteUrl } from './seo';
 
 /**
@@ -26,7 +27,7 @@ export const QUIET_ZONE = 2;
  * than lower case; /p/ forwards to the product page (server/public-routes.ts, App.tsx).
  */
 export function labelUrl(productId: string): string {
-  const site = getSiteUrl();
+  const site = runtimeConfig.shortLinkUrl ?? getSiteUrl();
   return UUID.test(productId) ? `${site}/P/${productId}`.toUpperCase() : `${site}/p/${productId}`;
 }
 

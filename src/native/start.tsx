@@ -8,6 +8,7 @@ import { openPersistedQueries } from '../lib/api/persistedQueries';
 import {
   appServer,
   DEFAULT_SERVER,
+  DEFAULT_SHORT_LINK_URL,
   loadSettings,
   saveToken,
   SERVER_CHOICE_PATH,
@@ -74,7 +75,11 @@ async function startApp(root: Root, settings: AppSettings) {
   }
 
   // Site URL and mode of the server for runtimeConfig (src/lib/runtimeConfig.ts)
-  window.__BAZARPRO_CONFIG__ = { siteUrl: server, mode: mode ?? undefined };
+  window.__BAZARPRO_CONFIG__ = {
+    siteUrl: server,
+    shortLinkUrl: server === DEFAULT_SERVER ? DEFAULT_SHORT_LINK_URL : undefined,
+    mode: mode ?? undefined,
+  };
 
   let token = settings.token;
   const client = new ApiClient(server, {

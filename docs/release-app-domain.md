@@ -2,7 +2,7 @@
 
 ## Vor dem Tag
 
-- [ ] `DOMAIN_NAME=bazarpro.de` als GitHub-Variable und Secret konsistent halten. Traefik leitet `app.bazarpro.de/api` an Rust und die übrigen App-Pfade an die SPA weiter. Der gleiche Frontend-Container liefert auf `bazarpro.de` den separaten Astro-Build aus. Beide werden mit demselben Tag aktualisiert.
+- [ ] `DOMAIN_NAME=bazarpro.de` als GitHub-Variable und Secret konsistent halten. Traefik leitet `/api` auf beiden Domains an Rust und die übrigen Pfade von `app.bazarpro.de` an die SPA weiter. Der gleiche Frontend-Container liefert auf `bazarpro.de` den separaten Astro-Build aus. Beide werden mit demselben Tag aktualisiert.
 - [ ] DNS, vorgeschalteten Proxy, Wildcard-Zertifikat und WebSocket-Weiterleitung für `app.bazarpro.de` prüfen. Host-Header erhalten. HTML, `sw.js` und API am Proxy nicht dauerhaft zwischenspeichern.
 - [ ] Bei aktivierter Anmeldung die Rücksprungadressen `https://app.bazarpro.de/api/auth/oauth/google/callback` und `https://app.bazarpro.de/api/auth/oauth/github/callback` einstellen. Alte Adressen für einen möglichen Rückwechsel erhalten, soweit der Anbieter das erlaubt.
 - [ ] Datenschutzhinweise zum lokalen Speicher prüfen. Im Adminbereich gespeicherte Rechtstexte haben Vorrang vor den mitgelieferten Vorlagen. Hinweise auf die noch ausstehende Store-Veröffentlichung dort ebenfalls prüfen.
@@ -28,4 +28,4 @@
 - [ ] Auf der Hauptdomain deutsche und englische Seiten, Veranstaltungsübersicht, Kontaktformular und beide Startbuttons testen. Auf der App-Domain Anmeldung, Übersicht, Einladungen, Passwort-Reset, Mail-Links, alte gedruckte QR-Codes und Uploads testen.
 - [ ] Beide Sitemaps und Canonicals prüfen. Öffentliche Basare und Artikel gehören zur App-Domain. Plausible und die Domain-Property in der Search Console prüfen.
 - [ ] Auf Android und iPhone aus dem Browser installieren. Über das Symbol starten, anmelden, Basar laden und auf „Offline bereit“ warten. Im Flugmodus neu öffnen, scannen, Annahme und Barverkauf testen. Online auf jedem Gerät die Kasse öffnen und prüfen, dass genau einmal gebucht wurde. Konflikte vor der Abrechnung klären.
-- [ ] Vor einem Rollback alle Offline-Buchungen abgleichen. Vorherigen Image-Tag und Compose-Stand samt OAuth-Adressen wiederherstellen. Datenbankschema auf Kompatibilität prüfen und neue Buchungen vor einem Restore sichern.
+- [ ] Vor einem Rollback alle Offline-Buchungen abgleichen. Vorherigen Image-Tag und Compose-Stand samt OAuth-Adressen wiederherstellen. Das ältere Backend startet nicht mit den neuen Migrationen, der Rückweg auf v2.6.0 braucht deshalb den Dump von vor dem Deploy. Neue Buchungen vor dem Restore sichern.

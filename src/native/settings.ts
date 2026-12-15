@@ -14,6 +14,8 @@ export type AppSettings = {
 const KEYS = { server: 'bazarpro.server', mode: 'bazarpro.mode', token: 'bazarpro.token' };
 
 export const DEFAULT_SERVER = 'https://app.bazarpro.de';
+/** Its short address for the links on printed labels */
+export const DEFAULT_SHORT_LINK_URL = 'https://bazarpro.de';
 
 /** Opens the server choice instead of the app, see startNative */
 export const SERVER_CHOICE_PATH = '/choose-server';
