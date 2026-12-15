@@ -58,9 +58,12 @@ describe('fee groups', () => {
     expect(appliedGroup(lowered, 'members', false)).toBeUndefined();
   });
 
-  it('compare by commission, then intake fee, then cap', () => {
+  it('compare by commission, least commission, intake fee, then cap', () => {
     expect(compareFees({ commission: 5 }, { commission: 6, intakeFee: 0 })).toBeLessThan(0);
     expect(compareFees({ commission: 5, intakeFee: 1 }, { commission: 5 })).toBeGreaterThan(0);
+    expect(
+      compareFees({ commission: 5, minCommission: 0.5 }, { commission: 5, intakeFee: 1 })
+    ).toBeGreaterThan(0);
     expect(compareFees({ commission: 5, maxFeesPerSeller: 10 }, { commission: 5 })).toBeLessThan(0);
   });
 

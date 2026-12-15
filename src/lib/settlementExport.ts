@@ -167,10 +167,11 @@ export function buildSettlementPdf(settlement: SettlementExport): jsPDF {
   doc.text(text('title', { event: event.title }), MARGIN, 14);
   doc.setFontSize(9);
   doc.text(
-    text('subtitle', {
+    text(event.minCommission ? 'subtitleLeast' : 'subtitle', {
       location: event.location,
       date: formatDate(event.startDate),
       commission: formatPrice(event.commission, 0),
+      least: formatPrice(event.minCommission ?? 0),
       created: formatDate(Date.now(), true),
     }),
     MARGIN,

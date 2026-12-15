@@ -54,6 +54,7 @@ export interface PromoEvent {
   categoryLabels: string[];
   features?: {
     labelMark?: string;
+    minCommission?: number;
     intakeFee?: number;
     maxItemsPerSeller?: number;
     directSale?: boolean;
@@ -143,9 +144,15 @@ function blockTexts(event: PromoEvent): Record<PromoBlockId, BlockText> {
       : t(direct ? 'sell.teardown' : 'sell.pickup'),
   ];
   const fee = event.features?.intakeFee;
-  const terms = fee
-    ? t('sell.termsWithFee', { commission: event.commission, fee: formatPrice(fee) })
-    : t('sell.terms', { commission: event.commission });
+  const least = event.features?.minCommission;
+  const terms = [
+    fee
+      ? t('sell.termsWithFee', { commission: event.commission, fee: formatPrice(fee) })
+      : t('sell.terms', { commission: event.commission }),
+    least && t('sell.termsLeast', { least: formatPrice(least) }),
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   // The address is already under the title: here only how to get there
   const parking = event.services.includes('Parkplatz');

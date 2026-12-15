@@ -127,6 +127,13 @@ describe('settlement export', () => {
     expect(buildSettlementPdf(settlement([seller()], many)).getNumberOfPages()).toBeGreaterThan(1);
   });
 
+  it('names the least commission in the PDF (#362)', () => {
+    const plain = settlement([seller()], [sale()]);
+    expect(buildSettlementPdf(plain).output()).not.toContain('mindestens');
+    plain.event.minCommission = 0.5;
+    expect(buildSettlementPdf(plain).output()).toContain('mindestens 0,50');
+  });
+
   it('names the files after the bazaar', async () => {
     await downloadSettlementPdf(settlement([], []));
     expect(save.mock.calls[0][0]).toBe('Abrechnung-Fahrradmarkt.pdf');

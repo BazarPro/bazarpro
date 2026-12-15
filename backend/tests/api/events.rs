@@ -831,6 +831,27 @@ async fn after_the_first_seller_fees_only_go_down_and_the_limit_only_up(db: PgPo
         "event.feesOnlyLower"
     );
     assert_eq!(edit(5.0, terms(json!(15))).await["value"], Value::Null);
+    // A least commission cannot be added later, only lowered (#362)
+    let mut least = terms(json!(15));
+    least["minCommission"] = json!(0.5);
+    assert_eq!(
+        edit(5.0, least.clone()).await["code"],
+        "event.feesOnlyLower"
+    );
+    exec!(
+        &db,
+        "UPDATE events SET features = features || '{\"minCommission\": 0.5}' WHERE id = $1",
+        id
+    );
+    least["minCommission"] = json!(0.6);
+    assert_eq!(
+        edit(5.0, least.clone()).await["code"],
+        "event.feesOnlyLower"
+    );
+    least["minCommission"] = json!(0.4);
+    assert_eq!(edit(5.0, least.clone()).await["value"], Value::Null);
+    least["minCommission"] = Value::Null;
+    assert_eq!(edit(5.0, least).await["value"], Value::Null);
     // The limit of the whole market is free: items already in stay
     let mut market = terms(json!(15));
     market["maxItemsTotal"] = json!(200);

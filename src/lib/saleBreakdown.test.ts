@@ -57,6 +57,13 @@ describe('buildPriceLines', () => {
     ]);
   });
 
+  it('names the least commission, which is no percentage of the price (#362)', () => {
+    const cheap = sale({ listPrice: 2, totalAmount: 2, commission: 0.5, payout: 1.5 });
+    const fee = (info: SaleInfo) => buildPriceLines(info, 'seller')[2].label;
+    expect(fee({ ...cheap, minCommissionApplied: true })).toBe('Bazar-Gebühr (Mindestprovision)');
+    expect(fee(cheap)).toBe('Bazar-Gebühr (25 %)');
+  });
+
   it('has no reduction line for a sale at the label price', () => {
     expect(buildPriceLines(sale({}), 'buyer').map((l) => l.label)).toEqual([
       'Etikettpreis',

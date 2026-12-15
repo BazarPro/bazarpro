@@ -1,0 +1,17 @@
+-- Two demo bazaars with a least commission per sold item (features.minCommission, #362),
+-- loaded after the dump (scripts/visual/serve.sh): the dump keeps its ids this way, a new
+-- seed would change every screenshot.
+
+-- Direct sale: 20 %, at least 5 € per bike
+UPDATE events SET features = features || '{"minCommission": 5}'
+WHERE title = 'Fahrradflohmarkt Ulm';
+
+-- Sale at the desk: 10 %, at least 0.50 €, and a small part sold for 2 €
+UPDATE events SET features = features || '{"minCommission": 0.5}'
+WHERE title = 'Fahrradbörse Bürgerhalle (alle Funktionen)';
+UPDATE products p SET title = 'Fahrradklingel Messing', price = 2
+FROM purchases pu
+WHERE pu.product_id = p.id AND pu.product_title = 'Hollandrad Gazelle';
+UPDATE purchases SET product_title = 'Fahrradklingel Messing', list_price = 2, total_amount = 2,
+  commission_amount = 0.5, payout_amount = 1.5
+WHERE product_title = 'Hollandrad Gazelle';

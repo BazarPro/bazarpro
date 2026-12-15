@@ -20,6 +20,7 @@ export interface FeeGroupForm {
   id: string;
   label: string;
   commission: number;
+  minCommission?: number;
   intakeFee?: number;
   maxFeesPerSeller?: number;
   maxItemsPerSeller?: number;
@@ -109,6 +110,7 @@ export function EditEventFeeGroups({
   const eventItems = useWatch({ control, name: 'features.maxItemsPerSeller' }) as
     | number
     | undefined;
+  const eventLeast = useWatch({ control, name: 'features.minCommission' }) as number | undefined;
   const eventIntakeFee = useWatch({ control, name: 'features.intakeFee' }) as number | undefined;
   const [open, setOpen] = useState<string | null>(null);
   const running = feeLock === 'running';
@@ -122,6 +124,7 @@ export function EditEventFeeGroups({
       id,
       label: '',
       commission: given(commission) ? commission : 0,
+      minCommission: NaN,
       intakeFee: NaN,
       maxFeesPerSeller: NaN,
       maxItemsPerSeller: NaN,
@@ -135,6 +138,7 @@ export function EditEventFeeGroups({
   const bazaar = {
     commission: given(commission) ? commission : 0,
     features: {
+      minCommission: given(eventLeast) ? eventLeast : undefined,
       intakeFee: given(eventIntakeFee) ? eventIntakeFee : undefined,
       maxFeesPerSeller: given(eventCap) ? eventCap : undefined,
       maxItemsPerSeller: given(eventItems) ? eventItems : undefined,
@@ -146,6 +150,7 @@ export function EditEventFeeGroups({
         id: group.id,
         label: group.label,
         commission: given(group.commission) ? group.commission : 0,
+        minCommission: given(group.minCommission) ? group.minCommission : undefined,
         intakeFee: given(group.intakeFee) ? group.intakeFee : undefined,
         maxFeesPerSeller: given(group.maxFeesPerSeller) ? group.maxFeesPerSeller : undefined,
         maxItemsPerSeller: given(group.maxItemsPerSeller) ? group.maxItemsPerSeller : undefined,
@@ -256,7 +261,7 @@ export function EditEventFeeGroups({
                         </NativeSelect>
                       </Field>
                     </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
                       <Field
                         htmlFor={`${domId}-commission`}
                         label={t('feeGroups.commission')}
@@ -269,6 +274,22 @@ export function EditEventFeeGroups({
                           max={100}
                           readOnly={running}
                           {...register(`${prefix}.commission`, { valueAsNumber: true })}
+                        />
+                      </Field>
+                      <Field
+                        htmlFor={`${domId}-minCommission`}
+                        label={t('feeGroups.minCommission')}
+                        info={t('feeGroups.minCommissionHint')}
+                        error={error?.minCommission?.message}
+                      >
+                        <UnitInput
+                          id={`${domId}-minCommission`}
+                          unit="€"
+                          step={0.1}
+                          max={100}
+                          placeholder={t('features.none')}
+                          readOnly={running}
+                          {...register(`${prefix}.minCommission`, { valueAsNumber: true })}
                         />
                       </Field>
                       <Field

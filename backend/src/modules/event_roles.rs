@@ -443,6 +443,8 @@ pub struct VendorWithCalculations {
     /// The seller's commission in percent: their group's or the bazaar's; once paid out the
     /// one settled with
     pub commission_percent: Decimal,
+    /// The least commission in € per sold item that goes with it (#362)
+    pub min_commission: Option<Decimal>,
     /// Has not announced any item yet (#304, `event_seller::WITHOUT_ITEMS`)
     pub without_items: Option<bool>,
 }
@@ -556,6 +558,11 @@ pub async fn load_vendors_with_calculations(
             .filter(|_| paid)
             .and_then(|seller| seller.commission_percent)
             .unwrap_or(fees.commission);
+        let min_commission = if paid {
+            seller.as_ref().and_then(|seller| seller.min_commission)
+        } else {
+            fees.min_commission
+        };
         let fee_group = match (
             &shown.group,
             seller.as_ref().and_then(|s| s.fee_group_label.clone()),
@@ -613,6 +620,7 @@ pub async fn load_vendors_with_calculations(
             excluded: exclusions.remove(&vendor),
             fee_group,
             commission_percent,
+            min_commission,
             // Only the seller list needs it: `get_vendors_for_event`
             without_items: None,
         });

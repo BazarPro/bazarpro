@@ -1,0 +1,104 @@
+import {
+  test,
+  expect,
+  snap,
+  login,
+  bazaarPath,
+  eventId,
+  selectTab,
+  USERS,
+  BIKE_MARKET,
+  SHOWCASE,
+} from './fixtures';
+
+/**
+ * The least commission per sold item (#362), wherever the commission shows: conditions,
+ * registration, wizard, cash desk of a direct sale, settlement and the seller's sales. The
+ * bazaars come from min-commission.sql. Nothing is saved.
+ */
+
+test('conditions with a least commission', async ({ page }) => {
+  await page.goto(`/public-events/${eventId(SHOWCASE)}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await snap(page, 'fees-bazaar');
+
+  // The dialog has the worked example
+  await login(page, USERS.seller);
+  await page.goto(`/public-events/${eventId(SHOWCASE)}`);
+  await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await snap(page, 'fees-register-dialog', { viewport: true });
+});
+
+test('settlement with a least commission', async ({ page }) => {
+  await login(page, USERS.showcaseOrganizer, 'organizer');
+  const bazaar = await bazaarPath(page, SHOWCASE);
+  await page.goto(`${bazaar}/settings`);
+  await selectTab(page, 'Gebühren', { exact: true });
+  await snap(page, 'fees-settings-locked');
+
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByText('Hanna Händler').filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/vendor=/);
+  await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
+  await expect(page.getByText(/^Provision \(/)).toBeVisible();
+  await snap(page, 'fees-settlement');
+});
+
+test('sales with a least commission', async ({ page }) => {
+  await login(page, USERS.dealer);
+  await page.goto('/my-sales');
+  await expect(page.getByText('Fahrradklingel Messing')).toBeVisible();
+  await snap(page, 'fees-sales');
+});
+
+test('cash desk of a direct sale with a least commission', async ({ page }) => {
+  await login(page, USERS.bikeOrganizer, 'organizer');
+  const bazaar = await bazaarPath(page, BIKE_MARKET);
+  for (let i = 0; i < 2; i++) {
+    await page.goto(`${bazaar}/products`);
+    await selectTab(page, /^Im Verkauf/);
+    await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
+    await page.waitForURL(/\/checkout$/);
+  }
+  await expect(page.getByTestId('checkout-commission')).toHaveCount(2);
+  // Agreed on 20 €: 20 % would be 4 €
+  await page.getByRole('main').getByRole('combobox').first().selectOption('negotiated');
+  await page.getByRole('textbox', { name: /reis/ }).first().fill('20');
+  await snap(page, 'fees-checkout-direct');
+});
+
+test('wizard: fees', async ({ page }) => {
+  await login(page, USERS.organizer, 'organizer');
+  await page.goto('/events/new');
+  await page.getByRole('button', { name: 'Ohne Vorlage weiter' }).click();
+  await page.getByLabel('Titel des Basars *').fill('Spieleflohmarkt');
+  await page.locator('#startDay').fill('2027-06-12');
+  await page.locator('#startTime').fill('10:00');
+  await page.locator('#endTime').fill('15:00');
+  await page.getByLabel('Veranstaltungsort *').fill('Gemeindehaus');
+  const next = page.getByRole('button', { name: 'Weiter', exact: true });
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Artikel und Verkauf' })).toBeVisible();
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Gebühren und Anmeldung' })).toBeVisible();
+  await page.locator('#commission').fill('10');
+  const least = page.locator('#minCommission');
+  if (await least.count()) await least.fill('0.5');
+  await snap(page, 'fees-wizard');
+
+  // The first "Erweitert" is that of the fees
+  await page
+    .getByRole('button', { name: /^Erweitert/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Gebührengruppe hinzufügen' }).click();
+  await page.getByLabel('Name der Gruppe').fill('Vereinsmitglieder');
+  await page
+    .getByLabel(/^Provision/)
+    .last()
+    .fill('5');
+  const groupLeast = page.getByLabel(/^Mindestprovision/);
+  if ((await groupLeast.count()) > 1) await groupLeast.last().fill('0.2');
+  await snap(page, 'fees-wizard-group');
+});

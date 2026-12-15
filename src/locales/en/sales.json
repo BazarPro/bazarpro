@@ -11,6 +11,7 @@
     "salePrice": "Sale price",
     "fee": "Bazaar fee",
     "feePercent": "Bazaar fee ({{percent}} %)",
+    "feeLeast": "Bazaar fee (minimum commission)",
     "payout": "Payout to the seller",
     "receivedDirectly": "Kept by the seller (received directly from the buyer)"
   },
@@ -32,6 +33,7 @@
     "invoiceSeller": "Private invoice for me (with bazaar fee)",
     "totalSold": "Total sold",
     "bazaarFee": "Bazaar fee ({{percent}} %)",
+    "bazaarFeeLeast": "Bazaar fee ({{percent}} %, min. {{least}} € per item)",
     "keptDirectly": "Received directly",
     "intakeFee": "Intake fee ({{items}} × {{perItem}} €)",
     "youGet": "You get",
@@ -41,6 +43,7 @@
     "youPay": "You pay",
     "feeCap": "Fee cap",
     "bazaarFeeGroup": "Bazaar fee ({{percent}} %, {{group}})",
+    "bazaarFeeGroupLeast": "Bazaar fee ({{percent}} %, min. {{least}} € per item, {{group}})",
     "even": "Nothing left to settle",
     "nothingSoldInfo": "The intake fee is due for every accepted item, even if it was not sold.",
     "keptDirectlyInfo": "The buyer paid you directly; the commission went to the organizer."

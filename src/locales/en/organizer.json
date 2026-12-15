@@ -172,6 +172,9 @@
     "intakeFee": "Intake fee per item in € (optional)",
     "none": "none",
     "intakeFeeHint": "Fixed fee for every accepted item, even if it does not sell – for example 3 € per bike. It is deducted from the payout at settlement, in addition to the commission. Once the first seller has registered, you can only lower it.",
+    "minCommission": "Minimum commission in € (optional)",
+    "minCommissionHint": "Worth it with many small items: with 10 % and at least 0.50 € you keep a flat 0.50 € per sold item up to 5 €, above that 10 %. Never more than the sale price; unsold items cost nothing.",
+    "minCommissionLater": "Once the first seller has registered, you can only lower it.",
     "labels": "Labels",
     "labelsLarge": "Large – 12 per A4 page (e.g. bikes)",
     "labelsSmall": "Small – 40 per A4 page (e.g. clothes)",
@@ -379,6 +382,7 @@
     "publicCatalog": "Items visible online",
     "maxItems": "At most {{count}} items per seller",
     "intakeFee": "Intake fee {{amount}} € per item",
+    "minCommission": "At least {{amount}} € commission per item sold",
     "labelsSmall": "Small labels (40 per page)",
     "labelsLarge": "Large labels (12 per page)",
     "priceOnLabel": "Price on the label",
@@ -518,6 +522,7 @@
     "payOut": "Pay out money",
     "sold": "Sold ({{count}} items)",
     "commission": "Commission ({{percent}} %)",
+    "commissionLeast": "Commission ({{percent}} %, min. {{least}} € per item)",
     "intakeFee": "Intake fee ({{items}} × {{perItem}} €)",
     "receivedDirectly": "Received directly from the buyer",
     "pays": "{{name}} pays",
@@ -530,7 +535,8 @@
     "saving": "Saving…",
     "done": "Done, finish",
     "feeCap": "Fee cap",
-    "commissionGroup": "Commission ({{percent}} %, {{group}})"
+    "commissionGroup": "Commission ({{percent}} %, {{group}})",
+    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})"
   },
   "cash": {
     "title": "Settlement",
@@ -961,6 +967,7 @@
       "paidToSeller": "Sale price, paid to the seller directly",
       "received": "{{total}} € commission received from the seller",
       "commission": "Commission {{amount}} €",
+      "commissionLeast": "Minimum commission {{amount}} €",
       "agreed": "Agreed price",
       "agreedPrice": "Agreed price",
       "commissionCapped": "Commission {{amount}} € · cap",
@@ -1099,6 +1106,7 @@
     "failed": "The settlement could not be created",
     "title": "Settlement: {{event}}",
     "subtitle": "{{location}}, {{date}} · commission {{commission}} % · created on {{created}}",
+    "subtitleLeast": "{{location}}, {{date}} · commission {{commission}} %, at least {{least}} € per item · created on {{created}}",
     "sellers_one": "{{count}} seller",
     "sellers_other": "{{count}} sellers",
     "sales_one": "{{count}} sale",
@@ -1191,7 +1199,6 @@
       "setup": "Setup",
       "teardown": "Teardown",
       "open": "open",
-      "commission": "{{percent}} % commission",
       "intakeFee": "+ {{fee}} € per item",
       "registrationOpen": "Registration open",
       "registrationClosed": "By invitation only",
@@ -1269,6 +1276,7 @@
       "bazaarKeeps": "Bazaar keeps",
       "free": "No fees: sellers get the full price.",
       "intakePerItem": "+ {{fee}} intake fee per item handed in, even if it does not sell",
+      "leastCommission": "At least {{fee}} commission per item sold",
       "public": "Public on bazarpro.de",
       "logged-in": "Offers after login",
       "approved": "Only with link and code",
@@ -1565,6 +1573,7 @@
         "teardown": "Take down your stand and settle up",
         "teardownAt": "Teardown and settlement: {{time}}",
         "terms": "{{commission}} % of the proceeds go to the organizer.",
+        "termsLeast": "It is at least {{least}} € per item sold.",
         "termsWithFee": "{{commission}} % of the proceeds and a drop-off fee of {{fee}} € per item go to the organizer."
       },
       "labels": {
@@ -1639,7 +1648,7 @@
   },
   "feeGroups": {
     "title": "Fee groups (optional)",
-    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 % or helpers without commission. Sellers see all groups in the conditions. Up to 4 groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower intake fee. So a high intake fee does not make a group count as dearer than one with more commission.",
+    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 % or helpers without commission. Sellers see all groups in the conditions. Up to 4 groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower minimum commission, then the one with the lower intake fee. So a high intake fee does not make a group count as dearer than one with more commission.",
     "empty": "All sellers pay the same fees. With a group, e.g. club members or helpers pay less.",
     "unnamed": "New group",
     "hasError": "Please check",
@@ -1658,6 +1667,8 @@
       "manualHint": "Sellers cannot choose the group themselves. You assign it in the seller list or at the seller, e.g. cake donors or the board."
     },
     "commission": "Commission",
+    "minCommission": "Min. commission",
+    "minCommissionHint": "Per sold item. Empty: none for the group, even if the bazaar has one.",
     "intakeFee": "Intake fee",
     "cap": "Fee cap",
     "capHint": "Empty: the bazaar's cap applies.",

@@ -631,7 +631,7 @@ async fn write_payout(
                 ctx.conn(),
                 "UPDATE event_sellers SET commission_fee = $2, payout_amount = $3, intake_fee = $4,
                    intake_fee_items = $5, fee_cap_credit = $6, fee_group_label = $7,
-                   commission_percent = $8, payout_received = true
+                   commission_percent = $8, min_commission = $9, payout_received = true
                  WHERE id = $1",
                 row.id,
                 commission,
@@ -640,15 +640,16 @@ async fn write_payout(
                 fee.items as i32,
                 credit,
                 &group,
-                fees.commission
+                fees.commission,
+                fees.min_commission
             );
         }
         None => {
             let number = next_seller_number(ctx, event.id).await?;
             sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
                    intake_fee, intake_fee_items, fee_cap_credit, fee_group_label, commission_percent,
-                   payout_received, number)
-                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, true, $10)", event.id, vendor, commission, payout, fee.total, fee.items as i32, credit, &group, fees.commission, number);
+                   min_commission, payout_received, number)
+                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)", event.id, vendor, commission, payout, fee.total, fee.items as i32, credit, &group, fees.commission, fees.min_commission, number);
         }
     }
     // Who was paid out, as they are now
@@ -665,7 +666,7 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppRe
         ctx.conn(),
         "UPDATE event_sellers SET payout_received = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
-           fee_group_label = NULL, commission_percent = NULL
+           fee_group_label = NULL, commission_percent = NULL, min_commission = NULL
          WHERE event_id = $1 AND user_id = $2 AND payout_received",
         event,
         vendor

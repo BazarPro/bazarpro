@@ -331,7 +331,7 @@ function EuroField({
   feeLock,
   error,
 }: {
-  name: 'intakeFee' | 'maxFeesPerSeller';
+  name: 'minCommission' | 'intakeFee' | 'maxFeesPerSeller';
   label: string;
   info: string;
   placeholder: string;
@@ -420,6 +420,7 @@ export function EditEventFeatures({
     | Partial<
         Record<
           | 'maxDiscountPercent'
+          | 'minCommission'
           | 'intakeFee'
           | 'maxItemsPerSeller'
           | 'maxItemsTotal'
@@ -638,6 +639,18 @@ export function EditEventFeatures({
 
       {show('fees') && (
         <>
+          {basic && (
+            <EuroField
+              name="minCommission"
+              label={t('features.minCommission')}
+              info={`${t('features.minCommissionHint')} ${feeLock ? feeLockHint(feeLock) : t('features.minCommissionLater')}`}
+              placeholder={t('features.none')}
+              max={100}
+              step={0.1}
+              feeLock={feeLock}
+              error={featureErrors?.minCommission?.message}
+            />
+          )}
           {basic && (
             <EuroField
               name="intakeFee"

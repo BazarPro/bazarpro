@@ -50,7 +50,6 @@ import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import {
   clearCachedCart,
-  commissionOf,
   deskCommissions,
   deskTakes,
   getCheckoutCameraEnabled,
@@ -84,6 +83,7 @@ import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
 import { downloadPrivateInvoicesForSale } from '../../../../lib/privateInvoice';
 import { provisionalSale } from '../../../../lib/saleBreakdown';
+import { commissionOf, leastCommissionApplies } from '../../../../shared/commission';
 import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 
 /** The same code stays in front of the camera for a moment: ignore repeats meanwhile. */
@@ -99,6 +99,8 @@ export type ResolvedLine =
       feeCapLeft?: number;
       /** The seller's commission when their fee group has its own (#302) */
       commissionPercent?: number;
+      /** Their least commission in € per sold item (#362) */
+      minCommission?: number;
       /** For the offline queue: what the desk sold and why at this price */
       productId: Id<'products'>;
       title: string;
@@ -884,10 +886,15 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                     {directSale
                       ? ready.some(
                           (line) =>
-                            line.commissionPercent !== undefined &&
-                            line.commissionPercent !== commissionPercent
+                            (line.commissionPercent !== undefined &&
+                              line.commissionPercent !== commissionPercent) ||
+                            leastCommissionApplies(
+                              line.price,
+                              commissionPercent,
+                              line.minCommission
+                            )
                         )
-                        ? // Sellers of fee groups pay their own percentage
+                        ? // Sellers of fee groups pay their own percentage, cheap items the least
                           t('checkout.direct.sumMixed', { count: ready.length })
                         : t('checkout.direct.sum', {
                             count: ready.length,
@@ -1183,22 +1190,37 @@ function DeskBar({
 }
 
 /** The commission of a direct-sale line; below its full amount the seller's fee cap is reached. */
-function DirectCommission({ full, taken = full }: { full: number; taken?: number }) {
+function DirectCommission({
+  full,
+  taken = full,
+  least,
+}: {
+  full: number;
+  taken?: number;
+  /** The least commission per item, not the percentage (#362) */
+  least: boolean;
+}) {
   const { t } = useTranslation('organizer');
   const capped = taken < full;
   return (
     <span
       className={cn(
-        'whitespace-nowrap text-xs tabular-nums',
+        // On a phone it wraps, so it leaves the title its room
+        'max-w-28 text-right text-xs tabular-nums sm:max-w-none sm:whitespace-nowrap',
         capped ? 'text-success-soft-foreground' : 'text-muted-foreground'
       )}
       data-testid="checkout-commission"
     >
       {capped && taken === 0
         ? t('checkout.direct.capReached')
-        : t(capped ? 'checkout.direct.commissionCapped' : 'checkout.direct.commission', {
-            amount: formatPrice(taken),
-          })}
+        : t(
+            capped
+              ? 'checkout.direct.commissionCapped'
+              : least
+                ? 'checkout.direct.commissionLeast'
+                : 'checkout.direct.commission',
+            { amount: formatPrice(taken) }
+          )}
     </span>
   );
 }
@@ -1259,6 +1281,7 @@ function CartLine({
       sellerId: item.sellerId,
       feeCapLeft: item.feeCapLeft,
       commissionPercent: item.commissionPercent,
+      minCommission: item.minCommission,
       invoice: {
         description: item.attributes
           .map((a) => `${categoryFieldText(a, 'label') ?? a.label}: ${a.value}`)
@@ -1357,7 +1380,16 @@ function CartLine({
                 </span>
                 {directSale && (
                   <DirectCommission
-                    full={commissionOf(line.price, line.commissionPercent ?? commissionPercent)}
+                    full={commissionOf(
+                      line.price,
+                      line.commissionPercent ?? commissionPercent,
+                      line.minCommission
+                    )}
+                    least={leastCommissionApplies(
+                      line.price,
+                      line.commissionPercent ?? commissionPercent,
+                      line.minCommission
+                    )}
                     taken={commission}
                   />
                 )}
