@@ -14,9 +14,6 @@ const PlainLink = ({ to, ...props }: MarketingLinkProps) =>
  */
 export function siteEnv(locale: Locale, appUrl: string = APP_URL): MarketingEnv {
   return {
-    isAuthenticated: false,
-    registrationOpen: true,
-    isDemoMode: false,
     page: (path) => localizedPath(path, locale),
     app: (path) => `${appUrl}${path}`,
     Link: PlainLink,

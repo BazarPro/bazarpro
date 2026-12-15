@@ -1,11 +1,11 @@
 // Shared by the app and the web server (server/index.ts).
-import { isLocalizedRoute, splitLocalePrefix } from './localizedRoutes.ts';
+import { APP_LOCALIZED_ROUTES, splitLocalePrefix } from './localizedRoutes.ts';
 
 /**
  * Paths of the <Route>s in src/App.tsx. The web server answers other paths with
  * 404, so search engines drop them instead of indexing the start page under them.
  * appRoutes.test.ts keeps the list in sync with App.tsx. Without the pages in other
- * languages (`/en/features`, src/shared/localizedRoutes.ts), which isAppRoute adds.
+ * languages (`/en/contact`, src/shared/localizedRoutes.ts), which isAppRoute adds.
  */
 export const APP_ROUTES = [
   '/',
@@ -14,19 +14,10 @@ export const APP_ROUTES = [
   '/start/organizer',
   '/start/seller',
   '/password-reset-request',
-  '/features',
-  '/labels',
-  '/pricing',
-  '/about',
   '/contact',
   '/privacy',
   '/terms',
   '/imprint',
-  '/kinderbasar',
-  '/kleiderbasar',
-  '/skibasar',
-  '/fahrradboerse',
-  '/vergleich',
   '/invite/:token',
   '/benachrichtigungen/abbestellen',
   '/products/view/:productId',
@@ -81,7 +72,7 @@ const PATTERNS = APP_ROUTES.map(toPattern);
 /** Whether the app renders a page for this path (instead of sending it to the start page). */
 export function isAppRoute(pathname: string): boolean {
   if (PATTERNS.some((pattern) => pattern.test(pathname))) return true;
-  // The same pages in another language: /en, /en/features, ...
+  // The same pages in another language: /en, /en/contact
   const { locale, path } = splitLocalePrefix(pathname);
-  return locale !== null && isLocalizedRoute(path);
+  return locale !== null && APP_LOCALIZED_ROUTES.includes(path.toLowerCase());
 }

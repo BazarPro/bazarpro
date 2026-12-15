@@ -2,10 +2,12 @@ import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
-import { getCurrentPath, popToPrevious } from '../../lib/navigation-history';
+import { getCurrentPath, popToPrevious, previousVisitorPage } from '../../lib/navigation-history';
+import { isRolelessPath, opensForVisitors } from '../../lib/publicPaths';
+import { useAuthState } from '../../lib/api/react';
 import { useUserRole } from '../../context/UserRoleContext';
 import { useTranslation } from 'react-i18next';
-import { splitLocalePrefix, SEARCH_PAGE_ROUTES } from '../../shared/localizedRoutes';
+import { splitLocalePrefix } from '../../shared/localizedRoutes';
 
 interface BackButtonProps extends Omit<React.ComponentProps<typeof Button>, 'onClick'> {
   fallbackPath?: string;
@@ -24,31 +26,7 @@ export function BackButton({
   const navigate = useNavigate();
   const location = useLocation();
   const { role } = useUserRole();
-
-  const isPublicPath = (fullPath: string) => {
-    const pathname = splitLocalePrefix(fullPath).path;
-    if (
-      pathname === '/' ||
-      pathname.startsWith('/login') ||
-      pathname.startsWith('/register') ||
-      pathname.startsWith('/password-reset-request') ||
-      pathname.startsWith('/features') ||
-      pathname.startsWith('/labels') ||
-      pathname.startsWith('/bazaars') ||
-      pathname.startsWith('/pricing') ||
-      pathname.startsWith('/about') ||
-      SEARCH_PAGE_ROUTES.includes(pathname) ||
-      pathname.startsWith('/contact') ||
-      pathname.startsWith('/privacy') ||
-      pathname.startsWith('/terms') ||
-      pathname.startsWith('/imprint') ||
-      pathname.startsWith('/public-events') ||
-      pathname.startsWith('/products/view')
-    ) {
-      return true;
-    }
-    return false;
-  };
+  const { isAuthenticated } = useAuthState();
 
   const handleBack = () => {
     if (onBack) {
@@ -56,8 +34,10 @@ export function BackButton({
       return;
     }
     const currentPath = getCurrentPath(location);
-    const useRole = isPublicPath(location.pathname) ? null : role;
-    const prev = popToPrevious(currentPath, useRole);
+    const start = splitLocalePrefix(location.pathname).path === '/';
+    const prev = isAuthenticated
+      ? popToPrevious(currentPath, start || isRolelessPath(location.pathname) ? null : role)
+      : previousVisitorPage(currentPath, opensForVisitors);
     if (prev) {
       navigate(prev);
       return;

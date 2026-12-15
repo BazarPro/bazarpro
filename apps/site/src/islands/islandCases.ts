@@ -1,12 +1,12 @@
-import { CardPaymentScene } from '@app/pages/public/landing/components/demo/CardPaymentScene';
+import { CardPaymentScene } from '../marketing/landing/components/demo/CardPaymentScene';
 import { NAMESPACES as PAYMENT } from './PaymentDemo';
 import { createElement, type ComponentType } from 'react';
 import type { Doc, Id } from '@app/lib/api/types';
-import { ContactContent } from '@app/pages/public/company/ContactContent';
-import { SortingGame } from '@app/pages/public/company/components/SortingGame';
-import { LandingEventsSection } from '@app/pages/public/landing/components/LandingEventsSection';
-import { LandingFeatures } from '@app/pages/public/landing/components/LandingFeatures';
-import { MarketDemo } from '@app/pages/public/landing/components/MarketDemo';
+import { ContactContent } from '@app/pages/public/contact/ContactContent';
+import { SortingGame } from '../marketing/company/components/SortingGame';
+import { LandingEventsSection } from '@app/components/events/LandingEventsSection';
+import { LandingFeatures } from '../marketing/landing/components/LandingFeatures';
+import { MarketDemo } from '../marketing/landing/components/MarketDemo';
 import type { Namespace } from '../lib/islandI18n';
 import { NAMESPACES as CONTACT } from './Contact';
 import { siteCardParts } from '../lib/siteCardParts';

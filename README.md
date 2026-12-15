@@ -25,7 +25,7 @@ Sellers list their items at home and print QR labels. At the bazaar every phone 
 | For organizers                                                                             | For sellers                                           | For visitors                                             |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- | -------------------------------------------------------- |
 | Set up a bazaar with commission, fees, categories and seller limits                        | Register items with photos, sizes and prices          | Browse the catalog of a bazaar before and during the day |
-| Invite sellers or let them register, by region (postal codes) or with an access code       | Print QR labels for all items at once                 | Upcoming bazaars on the website, prerendered for search  |
+| Invite sellers or let them register, by region (postal codes) or with an access code       | Print QR labels for all items at once                 | Upcoming bazaars on the website, found through search    |
 | Intake, cash desk and returns on any phone: scan the label, done, also offline             | Follow sales live and see the payout after commission | Make offers or ask questions about an item               |
 | Settlement per seller, receipts, posters and flyers                                        | Take part in several bazaars with the same items      |                                                          |
 | Cash or card at the cash desk: the amount goes to a SumUp reader, or use your own terminal |                                                       |                                                          |

@@ -7,7 +7,7 @@ import {
   type PublicEvent,
   type PublicProduct,
 } from './seo.ts';
-import { LEGAL_ROUTES, staticRoutesFor, type InstanceMode } from './public-routes.ts';
+import { LEGAL_ROUTES, STATIC_PUBLIC_ROUTES, type InstanceMode } from './public-routes.ts';
 import { buildSitemap, type SitemapEvent, type SitemapProduct } from './sitemap.ts';
 
 export interface PageResult {
@@ -87,7 +87,8 @@ export async function resolveSitemap(
       for (const product of eventProducts) products.set(product._id, product);
     }
     return buildSitemap(siteUrl, publicEvents, [...products.values()], {
-      staticRoutes: mode === 'app' ? LEGAL_ROUTES : staticRoutesFor(mode),
+      // Next to a marketing site `/` and /contact lead there
+      staticRoutes: mode === 'app' ? LEGAL_ROUTES : STATIC_PUBLIC_ROUTES,
       localized: mode === 'platform',
     });
   } catch (err) {

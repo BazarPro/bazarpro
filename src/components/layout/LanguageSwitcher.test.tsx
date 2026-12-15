@@ -81,7 +81,10 @@ describe('language switch', () => {
         <Footer />
       </MemoryRouter>
     );
-    expect(screen.getByText('Features').closest('a')).toHaveAttribute('href', '/en/features');
+    expect(screen.getByText('Features').closest('a')).toHaveAttribute(
+      'href',
+      'https://bazarpro.de/en/features'
+    );
     expect(screen.getByText('Imprint').closest('a')).toHaveAttribute('href', '/imprint');
   });
 });

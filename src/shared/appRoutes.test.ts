@@ -19,15 +19,18 @@ describe('APP_ROUTES', () => {
 describe('isAppRoute', () => {
   it('matches static and parameterized routes like React Router', () => {
     expect(isAppRoute('/')).toBe(true);
-    expect(isAppRoute('/features')).toBe(true);
-    expect(isAppRoute('/Features/')).toBe(true);
+    expect(isAppRoute('/contact')).toBe(true);
+    expect(isAppRoute('/Contact/')).toBe(true);
     expect(isAppRoute('/public-events/abc/products')).toBe(true);
     expect(isAppRoute('/events/view/abc/checkout')).toBe(true);
   });
 
   it('rejects unknown paths and missing parameters', () => {
     expect(isAppRoute('/does-not-exist')).toBe(false);
-    expect(isAppRoute('/features/extra')).toBe(false);
+    expect(isAppRoute('/contact/extra')).toBe(false);
+    // A page of the marketing site (apps/site)
+    expect(isAppRoute('/features')).toBe(false);
+    expect(isAppRoute('/en/features')).toBe(false);
     expect(isAppRoute('/public-events/')).toBe(false);
     expect(isAppRoute('/p/')).toBe(false);
     expect(isAppRoute('//')).toBe(false);

@@ -12,7 +12,7 @@ These variables must start with `VITE_` to be accessible in the browser.
 | :------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_SITE_URL`            | No       | The public URL of the application (e.g., `https://bazarpro.de`). Used for SEO and absolute links.                                                                                                                                        |
 | `VITE_BAZARPRO_MODE`       | No       | `single` to try the self-hosting mode with `vite dev`. In production the server injects `BAZARPRO_MODE`.                                                                                                                                 |
-| `BACKEND_URL`              | No       | Where Vite (`dev`, `preview`, prerendering) forwards `/api` to. Defaults to `http://127.0.0.1:3000`.                                                                                                                                     |
+| `BACKEND_URL`              | No       | Where Vite (`dev`, `preview`) forwards `/api` to. Defaults to `http://127.0.0.1:3000`.                                                                                                                                                   |
 | `VITE_SUMUP_AFFILIATE_KEY` | No       | Only `npm run build:app`: SumUp affiliate key for card payments at the cash desk (`plugins/sumup`). SumUp ties it to the app ID `de.bazarpro.app`. Without it the app has no SumUp. CI takes it from the variable `SUMUP_AFFILIATE_KEY`. |
 | `VITE_SUMUP_TAP_TO_PAY`    | No       | Only `npm run build:app`: `true` offers Tap to Pay on iPhone. Set it only once the app holds Apple's Tap to Pay entitlement.                                                                                                             |
 
@@ -20,13 +20,14 @@ These variables must start with `VITE_` to be accessible in the browser.
 
 The Node server (`server/index.ts`) passes these values to the browser at runtime (`window.__BAZARPRO_CONFIG__`), so one image works under any domain.
 
-| Variable             | Description                                                                                                               |
-| :------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| `BACKEND_URL`        | Address of the backend inside the network (e.g. `http://backend:3000`), for server-side SEO and the live sitemap.         |
-| `SITE_URL`           | Public URL of the app. Replaces the site URL the image was built with in canonical links etc.                             |
-| `PLAUSIBLE_DOMAIN`   | Domain registered in Plausible Analytics. Tracking only runs if the page is served from it.                               |
-| `PLAUSIBLE_API_HOST` | API host of your Plausible instance. Admins can override both values or switch analytics off under Admin > Einstellungen. |
-| `BAZARPRO_MODE`      | `platform` (default) or `single`. In `single` mode the marketing pages are not served.                                    |
+| Variable             | Description                                                                                                                               |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKEND_URL`        | Address of the backend inside the network (e.g. `http://backend:3000`), for server-side SEO and the live sitemap.                         |
+| `SITE_URL`           | Public URL of the app. Replaces the site URL the image was built with in canonical links etc.                                             |
+| `MARKETING_URL`      | Address of the marketing site (`https://bazarpro.de`). `/` of the app leads visitors there. Without it, the app shows its own start page. |
+| `PLAUSIBLE_DOMAIN`   | Domain registered in Plausible Analytics. Tracking only runs on it, its `www.` and the host of `SITE_URL`.                                |
+| `PLAUSIBLE_API_HOST` | API host of your Plausible instance. Admins can override both values or switch analytics off under Admin > Einstellungen.                 |
+| `BAZARPRO_MODE`      | `platform` (default) or `single`. In `single` mode `/` is the association's start page.                                                   |
 
 For self-hosting, see `docker-compose.selfhost.yml` and `.env.selfhost.example`.
 

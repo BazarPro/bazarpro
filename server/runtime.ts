@@ -1,7 +1,7 @@
 /**
  * Runtime configuration for the browser. The same image can run under any
  * domain: the server tells the client its mode and analytics settings and
- * replaces the site URL the pages were prerendered with.
+ * replaces the site URL robots.txt and sitemap.xml were built with.
  */
 
 export interface ClientConfig {
@@ -15,7 +15,7 @@ export interface ClientConfig {
 
 export interface RuntimeOptions {
   clientConfig: ClientConfig;
-  /** Site URL baked into the build (prerendered pages, robots.txt, sitemap.xml) */
+  /** Site URL baked into the build (robots.txt, sitemap.xml) */
   buildSiteUrl?: string;
   siteUrl: string;
 }

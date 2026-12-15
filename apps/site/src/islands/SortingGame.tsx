@@ -1,4 +1,4 @@
-import { SortingGame as Game } from '@app/pages/public/company/components/SortingGame';
+import { SortingGame as Game } from '../marketing/company/components/SortingGame';
 import type { Locale } from '@app/shared/constants';
 import { IslandRoot } from './IslandRoot';
 

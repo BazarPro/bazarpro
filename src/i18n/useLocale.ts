@@ -5,7 +5,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api/functions';
 import type { Locale } from '../shared/constants';
 import { runtimeConfig } from '../lib/runtimeConfig';
-import { localizedPath } from '../shared/localizedRoutes';
+import { localizedPath, MARKETING_ROUTES } from '../shared/localizedRoutes';
+import { BAZARPRO_URL } from '../lib/links';
 import { currentLocale, detectLocale, pageLocale, rememberedSignIn, storeLocale } from '.';
 
 /**
@@ -80,7 +81,11 @@ export function useLocalizedPath(): (path: string) => string {
   const locale = currentLocale();
   return (path: string) => {
     const target = localizedPath(path, locale);
-    return runtimeConfig.marketingUrl && path !== '/'
+    // The marketing pages are on their own site; the demo and the review apps have none and
+    // link to bazarpro.de
+    if (MARKETING_ROUTES.includes(path))
+      return (runtimeConfig.marketingUrl ?? BAZARPRO_URL) + target;
+    return runtimeConfig.marketingUrl && path === '/contact'
       ? runtimeConfig.marketingUrl + target
       : target;
   };

@@ -1,0 +1,183 @@
+import { sectionTitle } from '@app/components/marketing/headings';
+import { primaryAction, secondaryAction } from '../actions';
+import { marketingFaq } from '../marketingHeads';
+import { ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
+import { useMemo } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import { MarketPoster } from '@app/components/illustrations/MarketScene';
+import { Button } from '@app/components/ui/button';
+import { MarketingLink } from '@app/components/marketing/MarketingLink';
+import { useMarketing } from '@app/components/marketing/marketingEnv';
+import { EVENT_TYPES, type EventTypeId } from '@app/lib/eventTypes';
+import { DEMO_URL, docsUrl } from '@app/lib/links';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '@app/shared/localizedRoutes';
+import { LandingCTA } from '../landing/components/LandingCTA';
+import { FaqList } from './components/FaqList';
+import { MarketingHero, SectionHeading } from '@app/components/marketing/MarketingHero';
+
+const STEPS = ['prepare', 'labels', 'sale', 'payout'] as const;
+
+/** Guides in the documentation, where there is one for the kind */
+const GUIDES: Partial<Record<EventTypeId, string>> = {
+  kidsBazaar: '/ratgeber/kinderbasar-organisieren/',
+  bikeExchange: '/ratgeber/fahrradboerse-organisieren/',
+};
+
+/**
+ * A page for one kind of bazaar, under the words people search for (`/kinderbasar`,
+ * `/fahrradboerse`): how it runs with BazarPro, questions, and a start with its template.
+ */
+export function BazaarTypeContent({ type }: { type: EventTypeId }) {
+  const { t, i18n } = useTranslation(['company', 'organizer', 'landing']);
+  const { page, app } = useMarketing();
+  const kind = EVENT_TYPES.find((entry) => entry.id === type)!;
+  const key = `bazaarPages.${type}`;
+  const guide = GUIDES[type];
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq(BAZAAR_TYPE_PAGES[type], i18n), [type, i18n, t]);
+
+  return (
+    <>
+      <main className="flex-grow">
+        <MarketingHero
+          eyebrow={t(`${key}.eyebrow` as never)}
+          title={
+            <Trans
+              i18nKey={`${key}.title` as never}
+              ns="company"
+              components={{ highlight: <span className="text-primary" /> }}
+            />
+          }
+          aside={
+            <MarketPoster
+              kind={kind.item}
+              className="aspect-[16/11] overflow-hidden rounded-[2rem] border shadow-sm"
+            />
+          }
+          actions={
+            <>
+              {/* Opens the creation wizard with this template, also without an account */}
+              <MarketingLink className={primaryAction} to={app(`/events/new?type=${type}`)}>
+                {t('bazaarPages.start')}
+                <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+              </MarketingLink>
+
+              <a className={secondaryAction} href={DEMO_URL} target="_blank" rel="noopener">
+                {t('bazaarPages.demo')} <ArrowUpRight />
+              </a>
+            </>
+          }
+        >
+          {t(`${key}.intro` as never)}
+          <span className="mt-4 block text-sm font-semibold text-primary">
+            {t('bazaarPages.free')}
+          </span>
+        </MarketingHero>
+
+        <section className="py-14 sm:pb-20">
+          <div className="container mx-auto max-w-5xl px-4">
+            <SectionHeading
+              eyebrow={t('bazaarPages.stepsEyebrow')}
+              title={t('bazaarPages.stepsTitle')}
+            />
+            <ol className="grid gap-6 sm:grid-cols-2 sm:gap-9">
+              {STEPS.map((step, index) => (
+                <li key={step} className="flex gap-4">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-display font-extrabold text-primary-foreground">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="mb-1 text-lg font-bold">
+                      {t(`${key}.steps.${step}.title` as never)}
+                    </h3>
+                    <p className="text-pretty leading-relaxed text-muted-foreground">
+                      {t(`${key}.steps.${step}.text` as never)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {guide && (
+              <p className="mt-8 text-center">
+                <a
+                  href={docsUrl(i18n.resolvedLanguage, guide)}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {t('bazaarPages.guide')}
+                  <ArrowUpRight className="ml-1 inline h-4 w-4 align-[-2px]" />
+                </a>
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="bg-muted/30 py-14 sm:py-20">
+          <div className="container mx-auto px-4">
+            <SectionHeading
+              eyebrow={t('bazaarPages.faqEyebrow')}
+              title={t('bazaarPages.faqTitle')}
+            />
+            <FaqList entries={faq} />
+          </div>
+        </section>
+
+        <section className="py-14 sm:py-20">
+          <div className="container mx-auto max-w-5xl space-y-10 px-4">
+            <div>
+              <h2 className={`mb-6 text-center ${sectionTitle}`}>{t('bazaarPages.moreTitle')}</h2>
+              <ul className="grid gap-4 sm:grid-cols-3">
+                {EVENT_TYPES.filter((other) => other.id !== type).map((other) => (
+                  <li key={other.id}>
+                    <MarketingLink
+                      to={page(BAZAAR_TYPE_PAGES[other.id])}
+                      className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow hover:shadow-md"
+                    >
+                      <MarketPoster kind={other.item} className="aspect-[16/9]" />
+                      <span className="flex flex-1 flex-col gap-1 p-4">
+                        <span className="flex items-center justify-between gap-2 font-semibold">
+                          {t(`organizer:eventTypes.${other.id}.title` as never)}
+                          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {t(`organizer:eventTypes.${other.id}.text` as never)}
+                        </span>
+                      </span>
+                    </MarketingLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <ComparisonTeaser />
+          </div>
+        </section>
+      </main>
+
+      <LandingCTA />
+    </>
+  );
+}
+
+/** Points those who use other bazaar software to the comparison. */
+function ComparisonTeaser() {
+  const { t } = useTranslation('company');
+  const { page } = useMarketing();
+  return (
+    <div className="flex flex-col items-start gap-4 rounded-[1.5rem] border bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:p-8">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Scale className="h-6 w-6" />
+      </span>
+      <div className="flex-1">
+        <h2 className="text-lg font-bold">{t('bazaarPages.comparisonTitle')}</h2>
+        <p className="text-pretty text-muted-foreground">{t('bazaarPages.comparisonText')}</p>
+      </div>
+      <Button asChild variant="outline" className="shrink-0">
+        <MarketingLink to={page(COMPARISON_PAGE)}>
+          {t('bazaarPages.comparisonLink')} <ArrowRight />
+        </MarketingLink>
+      </Button>
+    </div>
+  );
+}

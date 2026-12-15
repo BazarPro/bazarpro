@@ -1,14 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQuery } from '../../../lib/api/react';
 import { type FunctionReference } from '../../../lib/api/types';
 import { getFunctionName } from '../../../lib/api/functions';
 import { CurrentBazaarRedirect, InstanceHomePage } from './InstanceHomePage';
 
+const flags = vi.hoisted(() => ({ value: {} as Record<string, boolean> }));
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
-  useQueryResult: () => ({ value: {}, loading: false }),
+  useQueryResult: () => ({ value: flags.value, loading: false }),
   useAuthState: () => ({}),
 }));
 vi.mock('../../../hooks/usePublicQuery', () => ({ usePublicQuery: () => [] }));
@@ -40,11 +41,47 @@ function mockQueries(startPage: 'overview' | 'currentEvent', current: typeof CUR
       : current) as typeof useQuery);
 }
 
+afterEach(() => {
+  delete window.__BAZARPRO_CONFIG__;
+  flags.value = {};
+});
+
+describe('start page of the demo and the review apps', () => {
+  it('leads to the demo accounts and to bazarpro.de', () => {
+    flags.value = { is_demo_mode: true };
+    mockQueries('currentEvent', CURRENT);
+    renderAt('/');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('BazarPro ausprobieren');
+    expect(screen.getByRole('link', { name: 'Demo starten' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Mehr über BazarPro' })).toHaveAttribute(
+      'href',
+      'https://bazarpro.de'
+    );
+  });
+
+  it('offers the sign-in without demo mode', () => {
+    mockQueries('overview', null);
+    renderAt('/');
+    expect(screen.getByRole('button', { name: 'Anmelden' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Demo starten' })).toBeNull();
+  });
+});
+
 describe('start page of a self-hosted instance', () => {
+  beforeEach(() => {
+    window.__BAZARPRO_CONFIG__ = { mode: 'single' };
+  });
+
   it('shows the overview by default, even with a running bazaar', () => {
     mockQueries('overview', CURRENT);
     renderAt('/');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Kinderbasar Ulm');
+  });
+
+  it('has the list the address `/#events-section` names', () => {
+    mockQueries('overview', CURRENT);
+    renderAt('/');
+    expect(document.getElementById('events-section')).not.toBeNull();
   });
 
   it('leads to the current bazaar when the admins chose so', () => {

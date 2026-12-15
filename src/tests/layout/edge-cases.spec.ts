@@ -195,7 +195,7 @@ async function check(page: Page, testInfo: TestInfo, name: string) {
   for (const pass of PASSES) {
     await page.evaluate((value) => localStorage.setItem('bazarpro-theme', value), pass.theme);
     // Without motion: icons in the animated demos are measured at rest, not mid-scale or
-    // mid-swing (the landing renders its complete static scene then)
+    // mid-swing
     await page.emulateMedia({ colorScheme: pass.theme, reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForLoadState('networkidle');
@@ -258,10 +258,12 @@ test.use({
   hasTouch: true,
 });
 
-test('visitor: landing, search, bazaar pages, catalog and an item', async ({ page }, testInfo) => {
+test('visitor: start page, search, bazaar pages, catalog and an item', async ({
+  page,
+}, testInfo) => {
   test.setTimeout(300_000);
   await page.goto('/');
-  await check(page, testInfo, 'landing');
+  await check(page, testInfo, 'start');
 
   await page.goto('/bazaars?q=24582');
   await expect(page.getByRole('link', { name: LONG_TITLE }).first()).toBeVisible();
@@ -337,10 +339,10 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
 test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('visitor: landing, search and a bazaar page', async ({ page }, testInfo) => {
+  test('visitor: start page, search and a bazaar page', async ({ page }, testInfo) => {
     test.setTimeout(300_000);
     await page.goto('/');
-    await check(page, testInfo, 'laptop-landing');
+    await check(page, testInfo, 'laptop-start');
 
     await page.goto('/bazaars?q=24582');
     await expect(page.getByRole('link', { name: LONG_TITLE }).first()).toBeVisible();

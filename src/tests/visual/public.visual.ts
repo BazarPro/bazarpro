@@ -11,23 +11,15 @@ import {
   YARD_SALE,
   BIKE_MARKET,
 } from './fixtures';
+import type { Page } from '@playwright/test';
 
 /**
- * What visitors see without an account: the marketing pages, the bazaar search, the pages
- * of bazaars in every state, their catalog and an item.
+ * What visitors see in the app without an account: the start pages of instances without a
+ * marketing site, the bazaar search, the pages of bazaars in every state, their catalog
+ * and an item. The marketing pages are a site of their own (site.visual.ts).
  */
 
-const MARKETING = [
-  ['landing', '/'],
-  ['landing-en', '/en'],
-  ['features', '/features'],
-  ['pricing', '/pricing'],
-  ['about', '/about'],
-  ['kinderbasar', '/kinderbasar'],
-  ['kleiderbasar', '/kleiderbasar'],
-  ['skibasar', '/skibasar'],
-  ['fahrradboerse', '/fahrradboerse'],
-  ['comparison', '/vergleich'],
+const PAGES = [
   ['contact', '/contact'],
   ['privacy', '/privacy'],
   ['terms', '/terms'],
@@ -37,15 +29,53 @@ const MARKETING = [
   ['unsubscribe-without-link', '/benachrichtigungen/abbestellen'],
 ] as const;
 
-for (const [name, path] of MARKETING) {
+for (const [name, path] of PAGES) {
   test(`page ${name}`, async ({ page }) => {
-    // Screenshot animation controls do not stop the demo's JavaScript timer.
-    if (path === '/' || path === '/en') await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path);
     await expect(page.locator('main, h1').first()).toBeVisible();
     await snap(page, `public-${name}`);
   });
 }
+
+/**
+ * Changes the backend's answer to `query` in this browser only: the other tests share the
+ * database.
+ */
+async function answerWith(page: Page, query: string, changes: Record<string, unknown>) {
+  await page.route(`**/api/query/${query}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, value: { ...body.value, ...changes } } });
+  });
+}
+
+test('start page of the demo', async ({ page }) => {
+  await answerWith(page, 'featureFlags.get', { is_demo_mode: true });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Demo starten' })).toBeVisible();
+  await snap(page, 'public-start-demo');
+
+  await page.getByRole('link', { name: 'Demo starten' }).click();
+  await expect(page.getByTestId('button-login-submit')).toBeVisible();
+  await snap(page, 'public-start-demo-login');
+});
+
+test('start page of a review app', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Mehr über BazarPro' })).toBeVisible();
+  await snap(page, 'public-start-platform');
+});
+
+test('start page of a self-hosted instance', async ({ page }) => {
+  // What the web server writes into the page with BAZARPRO_MODE=single
+  await page.addInitScript(() => (window.__BAZARPRO_CONFIG__ = { mode: 'single' }));
+  const name = 'Kinderbasar Musterstadt e. V.';
+  await answerWith(page, 'instance.getConfig', { mode: 'single', brand: name, name });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.locator('[data-landing-event-card]').first()).toBeVisible();
+  await snap(page, 'public-start-self-hosted');
+});
 
 test('large text on a narrow phone', async ({ page, isPhone }) => {
   test.skip(!isPhone);
@@ -63,7 +93,7 @@ test('large text on a narrow phone', async ({ page, isPhone }) => {
 });
 
 test('header menu', async ({ page }) => {
-  await page.goto('/features');
+  await page.goto('/contact');
   await openAndSnap(
     page,
     page.getByRole('button', { name: 'Darstellung und Sprache' }),
