@@ -1,15 +1,15 @@
+import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
 import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { marketingFaq } from '../marketingHeads';
 import { ArrowDown, ArrowRight, Check, Minus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { MarketPoster } from '../../../components/illustrations/MarketScene';
-import { Button } from '../../../components/ui/button';
 import { EVENT_TYPES } from '../../../lib/eventTypes';
 import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../../shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
-import { MarketingTitle, SectionHeading } from './components/MarketingHero';
+import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
 import { useMarketing } from '../../../components/marketing/marketingEnv';
 import { scrollToSection } from '../../../components/marketing/scrollToSection';
@@ -113,55 +113,19 @@ export function ComparisonContent() {
   return (
     <>
       <main className="flex-grow">
-        {/* Hero: the message first, then all four prices at a glance */}
-        <section className="marketing-intro relative overflow-hidden">
-          <div className="mx-auto max-w-5xl px-4 py-11 text-center sm:py-16">
-            <MarketingTitle
-              eyebrow={t('comparison.eyebrow')}
-              title={
-                <Trans
-                  i18nKey="comparison.title"
-                  ns="company"
-                  components={{ highlight: <span className="marketing-highlight" /> }}
-                />
-              }
+        <MarketingHero
+          eyebrow={t('comparison.eyebrow')}
+          title={
+            <Trans
+              i18nKey="comparison.title"
+              ns="company"
+              components={{ highlight: <span className="marketing-highlight" /> }}
             />
-            <p className="marketing-enter mx-auto mt-6 max-w-2xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
-              {t('comparison.intro')}
-            </p>
-            <ul className="mt-6 flex flex-wrap justify-center gap-2">
-              {points.map((point) => (
-                <li
-                  key={point}
-                  className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary"
-                >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  {point}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row [&>a]:rounded-xl">
-              <Button asChild size="lg" className="group h-12 px-6 text-base font-semibold">
-                <MarketingLink to={app(START_PATHS.organizer)}>
-                  {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </MarketingLink>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="h-12 px-6 text-base font-semibold"
-              >
-                <a href="#rechenbeispiel" onClick={scrollToSection}>
-                  <ArrowDown /> {t('comparison.toExample')}
-                </a>
-              </Button>
-            </div>
-
+          }
+          aside={
             <ul
               aria-label={t('comparison.scoreboardLabel')}
-              className="mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
+              className="divide-y overflow-hidden rounded-[2rem] border bg-card shadow-sm"
             >
               {PRODUCTS.map(({ id, name }) => {
                 const own = id === 'bazarpro';
@@ -170,38 +134,54 @@ export function ComparisonContent() {
                     key={id}
                     className={
                       own
-                        ? 'relative flex flex-col items-center rounded-2xl bg-primary p-5 text-primary-foreground shadow-xl shadow-primary/25 ring-4 ring-primary/20 sm:-translate-y-2'
-                        : 'flex flex-col items-center rounded-2xl border bg-card p-5 shadow-xs'
+                        ? 'flex items-center justify-between gap-3 bg-primary/10 px-6 py-5 text-primary'
+                        : 'flex items-center justify-between gap-3 px-6 py-4'
                     }
                   >
-                    <span
-                      className={
-                        own
-                          ? 'text-sm font-semibold'
-                          : 'text-sm font-semibold text-muted-foreground'
-                      }
-                    >
-                      {name}
-                    </span>
-                    <span
-                      className={
-                        own
-                          ? 'mt-1 font-display text-4xl font-extrabold tracking-tight sm:text-5xl'
-                          : 'mt-2 font-display text-2xl font-extrabold tracking-tight sm:text-3xl'
-                      }
-                    >
-                      {t(`comparison.short.${id}.price` as never)}
-                    </span>
-                    <span className={own ? 'text-sm opacity-90' : 'text-sm text-muted-foreground'}>
-                      {t(`comparison.short.${id}.unit` as never)}
-                    </span>
+                    <span className="font-bold">{name}</span>
+                    <div className="text-right">
+                      <p
+                        className={
+                          own ? 'text-4xl font-extrabold tracking-tight' : 'text-xl font-bold'
+                        }
+                      >
+                        {t(`comparison.short.${id}.price` as never)}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {t(`comparison.short.${id}.unit` as never)}
+                      </p>
+                    </div>
                   </li>
                 );
               })}
             </ul>
-          </div>
-        </section>
+          }
+          actions={
+            <>
+              <MarketingLink className={primaryAction} to={app(START_PATHS.organizer)}>
+                {isAuthenticated ? t('landing:actions.myEvents') : t('start')}
+                <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+              </MarketingLink>
 
+              <a className={secondaryAction} href="#rechenbeispiel" onClick={scrollToSection}>
+                <ArrowDown /> {t('comparison.toExample')}
+              </a>
+            </>
+          }
+        >
+          <p>{t('comparison.intro')}</p>
+          <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 lg:justify-start">
+            {points.map((point) => (
+              <li
+                key={point}
+                className="flex items-center gap-1.5 text-sm font-semibold text-primary"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </MarketingHero>
         <CostExample />
 
         <section className="py-14 sm:py-20">
@@ -226,7 +206,7 @@ export function ComparisonContent() {
             </p>
 
             {/* Fair: what the others do well */}
-            <div className="mt-14 rounded-[1.5rem] border bg-muted/40 p-6 sm:p-8">
+            <div className="mt-14 rounded-[1.5rem] border bg-muted/30 p-6 sm:p-8">
               <h3 className="mb-5 font-bold">{t('comparison.strengths.title')}</h3>
               <ul className="grid gap-5 md:grid-cols-3">
                 {STRENGTHS.map((id) => (
@@ -244,7 +224,7 @@ export function ComparisonContent() {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-14 sm:py-20">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto max-w-5xl px-4">
             <SectionHeading
               eyebrow={t('comparison.switch.eyebrow')}
@@ -314,7 +294,7 @@ export function ComparisonContent() {
           </div>
         </section>
 
-        <section className="bg-muted/40 py-14 sm:py-20">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('bazaarPages.faqEyebrow')}
@@ -336,7 +316,7 @@ function CostExample() {
   const max = Math.max(...Object.values(EXAMPLE_COSTS));
   const order: ProductId[] = ['basarlino', 'easybasar', 'unserbasar', 'bazarpro'];
   return (
-    <section id="rechenbeispiel" className="scroll-mt-20 bg-muted/40 py-14 sm:py-20">
+    <section id="rechenbeispiel" className="scroll-mt-20 bg-muted/30 py-14 sm:py-20">
       <div className="container mx-auto grid max-w-6xl items-center gap-10 px-4 md:grid-cols-[1fr_1.3fr] md:gap-14">
         <div className="space-y-4">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
@@ -420,12 +400,12 @@ function Legend() {
   );
 }
 
-/** From md on: the providers side by side, BazarPro framed as the first column. */
+/** From lg on: the providers side by side, BazarPro framed as the first column. */
 function ComparisonTable() {
   const { t } = useTranslation('company');
   const ownCell = 'bg-primary/10 p-4 align-top dark:bg-primary/15';
   return (
-    <div className="hidden overflow-hidden rounded-[1.5rem] border bg-card shadow-xs md:block">
+    <div className="hidden overflow-hidden rounded-[1.5rem] border bg-card shadow-xs lg:block">
       <table className="w-full table-fixed border-collapse text-left text-sm">
         <caption className="sr-only">{t('comparison.tableCaption')}</caption>
         <colgroup>
@@ -495,11 +475,11 @@ function ComparisonTable() {
   );
 }
 
-/** Below md: one card per provider, so every provider is seen without scrolling sideways. */
+/** Below lg: one card per provider, so every provider is seen without scrolling sideways. */
 function ProductCards() {
   const { t } = useTranslation('company');
   return (
-    <ul className="space-y-4 md:hidden">
+    <ul className="space-y-4 lg:hidden">
       {PRODUCTS.map((product) => {
         const own = product.id === 'bazarpro';
         return (

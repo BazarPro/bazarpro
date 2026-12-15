@@ -7,35 +7,37 @@ interface MarketingHeroProps {
   title: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
+  aside?: ReactNode;
 }
 
-export function MarketingTitle({ eyebrow, title }: Pick<MarketingHeroProps, 'eyebrow' | 'title'>) {
+export function MarketingHero({ eyebrow, title, children, actions, aside }: MarketingHeroProps) {
   return (
-    <>
-      <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-primary">
-        <Tag className="size-4 -rotate-12" />
-        {eyebrow}
-      </p>
-      <h1 className="marketing-enter mx-auto mt-4 max-w-3xl text-balance text-[clamp(2rem,7vw,4rem)] font-extrabold leading-[1.09] tracking-[-0.045em]">
-        {title}
-      </h1>
-    </>
-  );
-}
-
-export function MarketingHero({ eyebrow, title, children, actions }: MarketingHeroProps) {
-  return (
-    <section className="marketing-intro relative mb-10 overflow-hidden border-b sm:mb-14">
-      <div className="mx-auto max-w-4xl px-5 py-11 text-center sm:py-16">
-        <MarketingTitle eyebrow={eyebrow} title={title} />
-        <div className="marketing-enter mx-auto mt-6 max-w-2xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {children}
-        </div>
-        {actions && (
-          <div className="marketing-enter mt-7 flex flex-col justify-center gap-3 sm:flex-row [&>a]:rounded-xl motion-safe:[&>a:hover]:-translate-y-0.5">
-            {actions}
+    <section className="marketing-intro">
+      <div
+        className={
+          aside
+            ? 'mx-auto grid max-w-6xl items-center gap-8 px-5 py-9 sm:px-8 sm:py-12 lg:grid-cols-[1fr_1.04fr] xl:px-4'
+            : 'mx-auto max-w-4xl px-5 pt-9 pb-6 sm:pt-12 sm:pb-8'
+        }
+      >
+        <div className={aside ? 'min-w-0 text-center lg:text-left' : 'text-center'}>
+          <p className="marketing-enter inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-primary">
+            <Tag className="size-4 -rotate-12" />
+            {eyebrow}
+          </p>
+          <h1 className="marketing-enter mt-4 text-balance text-[clamp(2rem,8vw,3.75rem)] font-extrabold leading-[1.09] tracking-[-0.05em] [overflow-wrap:anywhere]">
+            {title}
+          </h1>
+          <div className="marketing-enter mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+            {children}
           </div>
-        )}
+          {actions && (
+            <div className="marketing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
+              {actions}
+            </div>
+          )}
+        </div>
+        {aside && <div className="marketing-enter mx-auto w-full min-w-0 max-w-xl">{aside}</div>}
       </div>
     </section>
   );
