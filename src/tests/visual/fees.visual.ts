@@ -52,7 +52,7 @@ test('sales with a least commission', async ({ page }) => {
   await snap(page, 'fees-sales');
 });
 
-test('cash desk of a direct sale with a least commission', async ({ page }) => {
+test('cash desk of a direct sale with a least commission', async ({ page, isPhone }) => {
   await login(page, USERS.bikeOrganizer, 'organizer');
   const bazaar = await bazaarPath(page, BIKE_MARKET);
   for (let i = 0; i < 2; i++) {
@@ -65,7 +65,48 @@ test('cash desk of a direct sale with a least commission', async ({ page }) => {
   // Agreed on 20 €: 20 % would be 4 €
   await page.getByRole('main').getByRole('combobox').first().selectOption('negotiated');
   await page.getByRole('textbox', { name: /reis/ }).first().fill('20');
-  await snap(page, 'fees-checkout-direct');
+  await snap(page, 'fees-checkout-direct', { viewport: isPhone });
+  const collect = page.getByRole('button', { name: 'Kassieren', exact: true });
+  const received = page.locator('#checkout-money-received');
+  if (isPhone) {
+    const details = page
+      .getByTestId('checkout-line')
+      .first()
+      .getByRole('button', { name: /Details/ });
+    await details.click();
+    await expect(page.getByText('Marke: Rose')).toBeVisible();
+    await page.getByRole('button', { name: 'Weniger' }).click();
+    await expect(page.getByText('Marke: Rose')).toBeHidden();
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
+      await expect(collect).toBeInViewport({ ratio: 1 });
+      if (width !== 390) await snap(page, 'fees-cart-' + width, { viewport: true });
+      await collect.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(received).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeInViewport({
+        ratio: 1,
+      });
+      await page.getByRole('button', { name: 'Passend' }).click();
+      await expect(page.locator('#checkout-given')).toHaveValue('23,00');
+      await expect(received).not.toBeChecked();
+      await snap(page, 'fees-payment-' + width, { viewport: true });
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+    }
+  } else {
+    // Same total, different commission. A previous confirmation must stay invalid.
+    await page.getByRole('main').getByRole('combobox').nth(1).selectOption('negotiated');
+    const prices = page.getByRole('textbox', { name: 'Vereinbarter Preis' });
+    await prices.nth(1).fill('40');
+    await expect(received).toHaveAccessibleName(/13,00 €/);
+    await received.click();
+    await prices.first().fill('30');
+    await prices.nth(1).fill('30');
+    await expect(received).toHaveAccessibleName(/12,00 €/);
+    await expect(received).not.toBeChecked();
+    await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
+  }
 });
 
 test('wizard: fees', async ({ page }) => {

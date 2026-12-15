@@ -74,7 +74,10 @@ test('offline conflicts in inventory and settlement', async ({ page }) => {
   await snap(page, 'offline-conflicts-help', { viewport: true });
 });
 
-test('offline preparation, checkout, pending sales, inventory and logout', async ({ page }) => {
+test('offline preparation, checkout, pending sales, inventory and logout', async ({
+  page,
+  isPhone,
+}) => {
   await page.addInitScript(() => localStorage.setItem('bazarpro:offline-checkout', '1'));
   await login(page, USERS.organizer, 'organizer');
   const root = `/events/view/${eventId(KIDS_BAZAAR)}`;
@@ -96,6 +99,7 @@ test('offline preparation, checkout, pending sales, inventory and logout', async
   await sell.click();
   await expect(page.getByText('Offline', { exact: true })).toBeVisible();
   await snap(page, 'offline-checkout', { viewport: true });
+  if (isPhone) await page.getByRole('button', { name: 'Kassieren', exact: true }).click();
   await page.locator('#checkout-money-received').click();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByRole('link', { name: '1 Verkauf ausstehend' })).toBeVisible();
