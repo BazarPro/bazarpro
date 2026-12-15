@@ -397,7 +397,10 @@ describe('production domains', () => {
         fetch(`http://${host}:${port}${route}`, { redirect: 'manual' });
       expect(await (await request('localhost', '/')).text()).toBe('Astro home');
       expect(await (await request('localhost', '/features')).text()).toBe('Astro features');
-      for (const route of ['/P/AB-123', '/login?redirect=%2Faccount', '/invite/abc']) {
+      expect((await request('localhost', '/P/AB-123')).headers.get('location')).toBe(
+        'https://app.example.org/products/view/ab-123'
+      );
+      for (const route of ['/login?redirect=%2Faccount', '/invite/abc']) {
         expect((await request('localhost', route)).headers.get('location')).toBe(
           'https://app.example.org' + route
         );

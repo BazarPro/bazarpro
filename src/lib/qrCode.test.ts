@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { jsPDF } from 'jspdf';
 import { MIN_MODULE_MM, drawLabelQr, labelQr, labelUrl, moduleSize } from './qrCode';
 import { getSiteUrl } from './seo';
@@ -11,6 +11,29 @@ describe('label QR codes', () => {
     expect(labelUrl(id)).toBe(`${site.toUpperCase()}/P/${id.toUpperCase()}`);
     // Ids from Convex times keep their case
     expect(labelUrl('abc123def456ghi789')).toBe(`${site}/p/abc123def456ghi789`);
+  });
+
+  describe('with the app on a domain of its own', () => {
+    afterEach(() => delete window.__BAZARPRO_CONFIG__);
+
+    it('use the shorter main domain, which keeps the code small', () => {
+      window.__BAZARPRO_CONFIG__ = {
+        siteUrl: 'https://app.bazarpro.de',
+        marketingUrl: 'https://bazarpro.de',
+      };
+      expect(labelUrl(id)).toBe(`HTTPS://BAZARPRO.DE/P/${id.toUpperCase()}`);
+      // The mobile app knows no marketing site
+      window.__BAZARPRO_CONFIG__ = {
+        siteUrl: 'https://app.bazarpro.de',
+        shortLinkUrl: 'https://bazarpro.de',
+      };
+      expect(labelUrl(id)).toBe(`HTTPS://BAZARPRO.DE/P/${id.toUpperCase()}`);
+    });
+
+    it('keep the own address on a self-hosted instance', () => {
+      window.__BAZARPRO_CONFIG__ = { siteUrl: 'https://verein.example' };
+      expect(labelUrl(id)).toBe(`HTTPS://VEREIN.EXAMPLE/P/${id.toUpperCase()}`);
+    });
   });
 
   it('take as much error correction as the printed size allows', () => {
