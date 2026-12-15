@@ -4,15 +4,13 @@
    app the site imports is listed here. */
 @import '../../../../src/styles/index.css';
 
-@source '../../../../src/pages/public/landing';
-@source '../../../../src/pages/public/company/{AboutPage,BazaarTypePage,ComparisonPage,ContactContent,FeaturesPage,PricingPage}.tsx';
-@source '../../../../src/pages/public/company/components';
+@source '../../../../src/pages/public/contact/ContactContent.tsx';
 @source '../../../../src/components/marketing';
 @source '../../../../src/components/illustrations';
 @source '../../../../src/components/ui/{QrCode,StorageImage,button,checkbox,fallback-image,image-with-fallback,input,label,loading,scroll-row,skeleton,table,text-area}.tsx';
 @source '../../../../src/components/ui/button-variants.ts';
-@source '../../../../src/components/layout/{BrandLogo,BrandMark,Footer,LanguageSwitcher,LanguageVersions}.tsx';
-@source '../../../../src/components/events/BazaarCard.tsx';
+@source '../../../../src/components/layout/{BrandLogo,BrandMark}.tsx';
+@source '../../../../src/components/events/{BazaarCard,LandingEventsSection}.tsx';
 @source '../../../../src/components/products/PrintedLabel.tsx';
 @source '../../../../src/components/sellers/SortMarkBadge.tsx';
 

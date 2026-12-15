@@ -36,6 +36,7 @@ See the [README.md](./README.md) for instructions on setting up your local devel
 
 BazarPro is available in German (source language) and English. All texts live in
 `src/locales/<language>/<area>.json`, one file per area (`common`, `auth`, `account`, …).
+The texts of the marketing site are in `apps/site/src/locales/<language>/` (`landing`, `company`).
 
 - **Changing or adding a text:** edit the German file first; the key structure of
   `src/locales/de` is the reference. TypeScript checks every `t('…')` call against it.

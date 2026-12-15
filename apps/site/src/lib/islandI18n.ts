@@ -2,11 +2,14 @@ import i18next, { type i18n as I18n } from 'i18next';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@app/shared/constants';
 
 /**
- * Translation files of the app, each loaded only when an island needs it: a page with an
+ * Translation files of the app and the site, each loaded only when an island needs it: a page with an
  * island loads the namespaces of that island in its language, not all texts of the app.
  */
 const files = import.meta.glob<Record<string, unknown>>(
-  '../../../../src/locales/*/{account,common,company,errors,events,landing,organizer,records}.json',
+  [
+    '../../../../src/locales/*/{account,common,errors,events,organizer,public,records}.json',
+    '../locales/*/*.json',
+  ],
   { import: 'default' }
 );
 
@@ -19,6 +22,7 @@ export type Namespace =
   | 'events'
   | 'landing'
   | 'organizer'
+  | 'public'
   | 'records';
 
 const instances = new Map<string, Promise<I18n>>();
@@ -41,7 +45,9 @@ export function islandI18n(locale: Locale, namespaces: readonly Namespace[]): Pr
 async function load(locale: Locale, namespaces: readonly Namespace[]): Promise<I18n> {
   const bundles = await Promise.all(
     namespaces.map(async (namespace) => {
-      const file = files[`../../../../src/locales/${locale}/${namespace}.json`];
+      const file =
+        files[`../locales/${locale}/${namespace}.json`] ??
+        files[`../../../../src/locales/${locale}/${namespace}.json`];
       if (!file) throw new Error(`No translations for ${locale}/${namespace}`);
       return [namespace, await file()] as const;
     })

@@ -1,4 +1,4 @@
-import { LandingFeatures as Features } from '@app/pages/public/landing/components/LandingFeatures';
+import { LandingFeatures as Features } from '../marketing/landing/components/LandingFeatures';
 import type { Locale } from '@app/shared/constants';
 import { IslandRoot } from './IslandRoot';
 

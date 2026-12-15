@@ -9,7 +9,6 @@ COPY apps/site/package.json ./apps/site/
 # Local packages of package.json (file:plugins/…)
 COPY plugins ./plugins
 RUN npm ci
-RUN npx playwright install --with-deps chromium
 
 # The image model of the photo suggestions, in a layer of its own: it stays in the layer
 # cache until the model changes, instead of coming from Hugging Face on every build
@@ -20,8 +19,8 @@ RUN node scripts/fetch-photo-model.ts
 # Copy source code
 COPY . .
 
-# Backend the prerendered pages and the build-time sitemap read from, e.g.
-# https://bazarpro.de (its /api); without it they are rendered without data
+# Backend the build-time sitemap reads from, e.g. https://bazarpro.de (its /api);
+# without it the sitemap lists the static pages only
 ARG BACKEND_URL
 ARG DOMAIN_NAME
 ARG VITE_SITE_URL
@@ -32,7 +31,7 @@ ENV VITE_SITE_URL=$VITE_SITE_URL
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 # Build the application
-RUN npm run build:prerender
+RUN npm run build:web
 ARG PUBLIC_PLAUSIBLE_API_HOST
 RUN SITE_URL=https://${DOMAIN_NAME:-bazarpro.de} PUBLIC_APP_URL=https://app.${DOMAIN_NAME:-bazarpro.de} \
     PUBLIC_PLAUSIBLE_DOMAIN=${DOMAIN_NAME:-bazarpro.de} npm run build -w apps/site

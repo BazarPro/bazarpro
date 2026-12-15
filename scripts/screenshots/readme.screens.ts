@@ -80,7 +80,8 @@ async function openBazaar(page: Page) {
 }
 
 test('landing page', async ({ page }) => {
-  await page.goto('/en');
+  await page.goto(`${process.env.SCREENSHOTS_SITE_URL}/en`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, 'landing');
 });
 

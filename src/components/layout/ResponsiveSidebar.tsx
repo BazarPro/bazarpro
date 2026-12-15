@@ -12,7 +12,7 @@ import { useLocation } from 'react-router-dom';
 import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { selectEvent } from '../../lib/selectedEvent';
 import { cn } from '../../lib/utils';
-import { SEARCH_PAGE_ROUTES, splitLocalePrefix } from '../../shared/localizedRoutes';
+import { splitLocalePrefix } from '../../shared/localizedRoutes';
 
 interface ResponsiveSidebarProps {
   children: React.ReactNode;
@@ -22,27 +22,9 @@ interface ResponsiveSidebarProps {
 const PAGE_FADE =
   'animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none';
 
-const FULL_BLEED_PAGES = new Set([
-  '/features',
-  '/labels',
-  '/bazaars',
-  '/pricing',
-  '/about',
-  ...SEARCH_PAGE_ROUTES,
-]);
+const FULL_BLEED_PAGES = new Set(['/bazaars']);
 const FOCUS_PAGES = new Set(['/events/new']);
-const MARKETING_PAGES = [
-  '/features',
-  '/labels',
-  '/bazaars',
-  '/pricing',
-  '/about',
-  ...SEARCH_PAGE_ROUTES,
-  '/contact',
-  '/privacy',
-  '/terms',
-  '/imprint',
-];
+const FULL_WIDTH_PAGES = ['/bazaars', '/contact', '/privacy', '/terms', '/imprint'];
 
 export function ResponsiveSidebar({ children }: ResponsiveSidebarProps) {
   const user = useQuery(api.users.viewer);
@@ -58,7 +40,7 @@ export function ResponsiveSidebar({ children }: ResponsiveSidebarProps) {
   const isOnboardingSidebarStep = isActive && currentStep?.targetId?.startsWith('sidebar-');
   const shouldShowMobileSidebar = !isActive || currentStep?.showMobileSidebar !== false;
 
-  // `/en/features` is the same page as `/features`
+  // `/en/contact` is the same page as `/contact`
   const currentPage = splitLocalePrefix(useLocation().pathname).path;
   const { eventId, pageEventId } = useCurrentEventId();
   // Opening an event's page chooses it; organizers otherwise see their chosen or most
@@ -68,18 +50,18 @@ export function ResponsiveSidebar({ children }: ResponsiveSidebarProps) {
   }, [pageEventId]);
   const eventTitle = useQuery(api.events.getEvent, eventId ? { id: eventId } : 'skip')?.title;
 
-  // `/` is the landing page for visitors and the overview for signed-in users
-  const isLandingPage = currentPage === '/' && !user;
-  // Marketing and legal pages are full width, but the menu can still be opened from the header
-  const isMarketingPage =
-    isLandingPage || MARKETING_PAGES.some((path) => currentPage.startsWith(path));
+  // `/` is the start page for visitors and the overview for signed-in users
+  const isVisitorStart = currentPage === '/' && !user;
+  // Contact and legal pages are full width, but the menu can still be opened from the header
+  const isFullWidthPage =
+    isVisitorStart || FULL_WIDTH_PAGES.some((path) => currentPage.startsWith(path));
   // Creating a bazaar is one task from start to end: nothing else on the screen
   const isFocusPage = FOCUS_PAGES.has(currentPage.replace(/\/+$/, ''));
   // The full-screen cash desk: nothing but the desk
   const isDesk = isFullscreenDesk(currentPage);
   // Item form: on phones its save bar is the only way on, no tab bar below it
   const isItemForm = /^\/products\/(new|edit\/[^/]+)\/?$/.test(currentPage);
-  const showFixedSidebar = !isMarketingPage && !isFocusPage && !isDesk;
+  const showFixedSidebar = !isFullWidthPage && !isFocusPage && !isDesk;
   const canOpenMobileSidebar = isDesktop ? true : shouldShowMobileSidebar;
 
   useEffect(() => {
@@ -119,8 +101,9 @@ export function ResponsiveSidebar({ children }: ResponsiveSidebarProps) {
     shouldShowMobileSidebar,
   ]);
 
-  // Marketing pages bring their own full-width sections and backgrounds
-  const isFullBleed = isLandingPage || FULL_BLEED_PAGES.has(currentPage.replace(/\/+$/, '') || '/');
+  // These pages bring their own full-width sections and backgrounds
+  const isFullBleed =
+    isVisitorStart || FULL_BLEED_PAGES.has(currentPage.replace(/\/+$/, '') || '/');
   const mainClassName = cn(
     isFullBleed
       ? 'flex-1 min-w-0'
@@ -135,7 +118,7 @@ export function ResponsiveSidebar({ children }: ResponsiveSidebarProps) {
   );
 
   return user ? (
-    <div className={isLandingPage ? '' : 'flex'}>
+    <div className={isVisitorStart ? '' : 'flex'}>
       {fixedSidebarOpen && (
         <aside className="hidden lg:block w-64 border-r h-[calc(100vh-69px)] sticky top-[69px] bg-background">
           <AppSidebar

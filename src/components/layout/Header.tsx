@@ -168,15 +168,15 @@ export function Header() {
     stop: stopOnboarding,
   } = useOnboarding();
 
-  // `/en/features` is the same page as `/features`
+  // `/en/contact` is the same page as `/contact`
   const currentPage = splitLocalePrefix(location.pathname).path;
   const localized = useLocalizedPath();
   const { role } = useUserRole();
   const { eventId } = useCurrentEventId();
 
-  // `/` is the landing page only for visitors; signed-in users get the overview with sidebar
-  const isLandingPage = currentPage === '/' && !user;
-  const fullWidth = !isLandingPage && !['/login', '/register'].includes(currentPage);
+  // `/` is the start page only for visitors; signed-in users get the overview with sidebar
+  const isVisitorStart = currentPage === '/' && !user;
+  const fullWidth = !isVisitorStart && !['/login', '/register'].includes(currentPage);
   const hideAuthButtons = currentPage === '/login' || currentPage === '/register';
 
   // The full-screen cash desk brings its own bar
@@ -345,8 +345,8 @@ export function Header() {
           )}
         </div>
       </header>
-      {/* Only above the landing page: next to the sidebar it would push the page down */}
-      {isLandingPage && isDemoMode && (
+      {/* Only above the start page: next to the sidebar it would push the page down */}
+      {isVisitorStart && isDemoMode && (
         <div className="flex items-center justify-center gap-2 border-b border-tag-foreground/30 bg-tag px-4 py-2 text-center font-medium text-tag-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="text-sm">{t('header.demoMode')}</span>

@@ -14,7 +14,7 @@ import {
   parseInstanceMode,
   type InstanceMode,
 } from './public-routes.ts';
-import { localeOfPath } from '../src/shared/localizedRoutes.ts';
+import { localeOfPath, splitLocalePrefix } from '../src/shared/localizedRoutes.ts';
 import { isAppRoute } from '../src/shared/appRoutes.ts';
 import { shortProductLinkTarget } from '../src/shared/productLinks.ts';
 import {
@@ -27,7 +27,7 @@ import { injectHead, notFoundMeta } from './seo.ts';
 
 /**
  * Production web server for the frontend. Serves the Vite build like the
- * previous nginx config (prerendered pages, SPA shell fallback, immutable
+ * previous nginx config (SPA shell fallback, immutable
  * assets) and adds server-side SEO for data-driven public pages and a live
  * sitemap.
  */
@@ -40,9 +40,9 @@ export interface ServerOptions {
   backend: BackendQueryClient | null;
   /** Values the browser reads at startup instead of the ones baked into the build */
   clientConfig?: ClientConfig;
-  /** Site URL the build was prerendered with; replaced by siteUrl in served pages */
+  /** Site URL baked into robots.txt and sitemap.xml at build time; replaced by siteUrl */
   buildSiteUrl?: string;
-  /** `single`: no landing and marketing pages, the app decides what `/` shows */
+  /** `single`: one association; its name is the site name of the pages */
   mode?: InstanceMode;
 }
 
@@ -234,13 +234,7 @@ export async function createServer({
     buildSiteUrl,
     siteUrl,
   };
-  // spa.html is the unrendered shell; index.html is the prerendered landing page
-  const shellHtml = injectRuntime(
-    await readFile(path.join(root, 'spa.html'), 'utf8').catch(() =>
-      readFile(path.join(root, 'index.html'), 'utf8')
-    ),
-    runtime
-  );
+  const shellHtml = injectRuntime(await readFile(path.join(root, 'index.html'), 'utf8'), runtime);
 
   const assets: AssetCache = new Map();
 
@@ -309,15 +303,13 @@ export async function createServer({
         res.writeHead(404).end();
         return;
       }
-      if (
-        marketing &&
-        (isMarketingPath(pathname) || pathname === '/contact' || pathname === '/en/contact')
-      ) {
-        if (['/', '/en', '/index.html'].includes(pathname)) {
-          send(req, res, 200, CONTENT_TYPES['.html'], REVALIDATE, shellHtml);
-        } else {
-          res.writeHead(302, { Location: marketing.origin + req.url }).end();
-        }
+      // Pages of the marketing site; without one (self-hosted, demo) the start page instead
+      if (isMarketingPath(pathname)) {
+        res.writeHead(302, { Location: marketing ? marketing.origin + req.url : '/' }).end();
+        return;
+      }
+      if (marketing && splitLocalePrefix(pathname).path === '/contact') {
+        res.writeHead(302, { Location: marketing.origin + req.url }).end();
         return;
       }
 
@@ -345,12 +337,6 @@ export async function createServer({
           return;
         }
         // Backend unavailable: fall through to the sitemap generated at build time
-      }
-
-      // The prerendered landing and marketing pages advertise BazarPro itself
-      if (mode === 'single' && isMarketingPath(pathname)) {
-        send(req, res, 200, CONTENT_TYPES['.html'], REVALIDATE, shellHtml);
-        return;
       }
 
       if (isDynamicRoute(pathname)) {

@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "defaultDescription": "Kostenlose Open-Source-Software für Kinderkleiderbasar, Fahrradbörse und Flohmarkt: QR-Etiketten, Kasse per Smartphone, bar oder mit Karte, automatische Abrechnung."
+  },
+  "instance": {
+    "fallbackName": "Basar",
+    "seoDescription": "Artikel anmelden und verkaufen beim {{name}}.",
+    "text": "Melde deine Artikel online an, drucke die Etiketten aus und behalte deine Verkäufe im Blick.",
+    "myProducts": "Zu meinen Artikeln",
+    "register": "Registrieren",
+    "login": "Anmelden"
+  },
+  "platform": {
+    "demoTitle": "BazarPro ausprobieren",
+    "demoText": "Sieh dir BazarPro mit Beispieldaten an, als Veranstalter oder als Verkäufer. Du kannst alles ausprobieren, jede Nacht wird die Demo zurückgesetzt.",
+    "demoStart": "Demo starten",
+    "title": "Willkommen bei BazarPro",
+    "website": "Mehr über BazarPro"
+  },
+  "events": {
+    "badge": "Marktplatz",
+    "title": "Aktuelle Veranstaltungen",
+    "text": "Finde Basare in deiner Nähe – zum Verkaufen oder zum Stöbern.",
+    "showPast": "Vergangene anzeigen",
+    "emptyPast": "Keine Veranstaltungen gefunden",
+    "empty": "Gerade sind keine öffentlichen Basare geplant",
+    "emptyText": "Du organisierst einen? Leg ihn in wenigen Minuten an – Verkäufer finden ihn dann hier.",
+    "create": "Basar anlegen",
+    "where": "PLZ oder Ort",
+    "wherePlaceholder": "PLZ oder Ort, z. B. 89073",
+    "nearby": "In der Nähe",
+    "unavailable": "Die Basare lassen sich gerade nicht laden.",
+    "toSearch": "Zur Basarsuche"
+  },
+  "contact": {
+    "seoTitle": "Kontakt und Hilfe | {{brand}}",
+    "seoDescription": "Fragen zu {{brand}}, zur Organisation eines Basars oder zur Anmeldung als Verkäufer? Schreib uns über das Kontaktformular, wir melden uns bei dir.",
+    "title": "Kontaktiere uns",
+    "subtitle": "Wir sind für dich da",
+    "introSingle": "Hast du Fragen zu {{brand}}? Schreib uns – wir melden uns bei dir.",
+    "intro": "Fragen zu BazarPro oder zur Einrichtung deines Basars? Schreib uns, wir helfen dir gerne.",
+    "thanks": "Vielen Dank!",
+    "sent": "Deine Nachricht wurde erfolgreich versendet. Wir werden uns in Kürze bei dir melden.",
+    "another": "Weitere Nachricht senden",
+    "name": "Name",
+    "namePlaceholder": "Dein Name",
+    "email": "E-Mail",
+    "emailPlaceholder": "deine@email.de",
+    "message": "Nachricht",
+    "messagePlaceholder": "Wie können wir dir helfen?",
+    "privacy": "Ich akzeptiere die <privacy>Datenschutzbedingungen</privacy>.",
+    "sending": "Wird gesendet...",
+    "send": "Nachricht senden"
+  }
+}

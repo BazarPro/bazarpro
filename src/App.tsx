@@ -23,17 +23,11 @@ import { PublicProduct } from './pages/public/products/PublicProduct';
 import { ShortProductLink } from './pages/public/products/ShortProductLink';
 import { UserRoleProvider } from './context/UserRoleProvider';
 import { NavigationHistoryProvider } from './context/NavigationHistoryProvider';
-import { LandingPage } from './pages/public/landing/LandingPage';
 import { HomePage } from './pages/dashboard/HomePage';
 import { CurrentBazaarRedirect, InstanceHomePage } from './pages/public/instance/InstanceHomePage';
 import { PublicEventLanding } from './pages/public/events/PublicEventPage';
 import { PublicEventProductsPage } from './pages/public/events/PublicEventProductsPage';
-import { FeaturesPage } from './pages/public/company/FeaturesPage';
-import { BazaarTypePage } from './pages/public/company/BazaarTypePage';
-import { ComparisonPage } from './pages/public/company/ComparisonPage';
-import { PricingPage } from './pages/public/company/PricingPage';
-import { AboutPage } from './pages/public/company/AboutPage';
-import { ContactPage } from './pages/public/company/ContactPage';
+import { ContactPage } from './pages/public/contact/ContactPage';
 import { LegalPage } from './pages/public/legal/LegalPage';
 import { UnsubscribePage } from './pages/public/notifications/UnsubscribePage';
 import { useTheme } from './components/ui/theme-context';
@@ -43,7 +37,7 @@ import { OfflineBanner } from './components/layout/OfflineBanner';
 import { LanguageHint } from './components/layout/LanguageVersions';
 import { OwnCheckInKeySync } from './components/OwnCheckInKeySync';
 import { Header } from './components/layout/Header';
-import { scrollToHash } from './components/marketing/scrollToSection';
+import { scrollToHash } from './lib/scrollToHash';
 import { SidebarProvider } from './context/SidebarProvider';
 import { OnboardingProvider } from './context/OnboardingContext';
 import { OnboardingOverlay } from './components/onboarding/OnboardingOverlay';
@@ -51,18 +45,13 @@ import { api } from './lib/api/functions';
 import { loginPath } from './lib/loginRedirect';
 import { runtimeConfig } from './lib/runtimeConfig';
 import { useLocaleFromRoute, useSyncAccountLocale } from './i18n/useLocale';
-import type { Locale } from './shared/constants';
-import {
-  LOCALIZED_ROUTES,
-  PREFIXED_LOCALES,
-  splitLocalePrefix,
-  localizedPath,
-} from './shared/localizedRoutes';
+import { PREFIXED_LOCALES, localizedPath } from './shared/localizedRoutes';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { WELCOME_PATH } from './native/settings';
 import { PageSkeleton } from './components/ui/loading';
 import { AppMarketingProvider } from './components/marketing/AppMarketingProvider';
+import { ToMarketingSite } from './pages/public/start/ToMarketingSite';
 import { StartRedirect } from './pages/public/start/StartRedirect';
 import { lazyPage, preloadPages } from './lib/lazyPage';
 import { AdminGuard } from './pages/administrator/components/AdminShared';
@@ -225,7 +214,7 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
-    // A link to a section (`/features#card-payment`) lands on it, not at the top.
+    // A link to a section lands on it, not at the top.
     if (location.hash) return scrollToHash(location.hash);
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [location.pathname, location.search, location.hash]);
@@ -244,56 +233,13 @@ function AppWelcome() {
   return null;
 }
 
-function LabelsRedirect() {
-  const { pathname, search, hash } = useLocation();
-  const locale = splitLocalePrefix(pathname).locale ?? 'de';
-  return (
-    <Navigate
-      replace
-      to={{
-        pathname: localizedPath('/features', locale),
-        search,
-        hash: hash === '#sortieren' ? hash : '#universal-labels',
-      }}
-    />
-  );
-}
-
-function landingPage() {
+/**
+ * `/` for visitors. The landing page is the marketing site's (apps/site); an instance without
+ * one (self-hosted, demo, review app) shows its own start page.
+ */
+function visitorStart() {
   if (Capacitor.isNativePlatform()) return <AppWelcome />;
-  if (runtimeConfig.marketingUrl) return <Navigate to="/login" replace />;
-  return isSingleInstance ? <InstanceHomePage /> : <LandingPage />;
-}
-
-/** A page of LOCALIZED_ROUTES in another language than German: like its German route. */
-function localizedPage(route: string, locale: Locale) {
-  const start = <Navigate to={localizedPath('/', locale)} replace />;
-  switch (route) {
-    case '/':
-      return <HomePage landing={landingPage()} />;
-    case '/features':
-      return isSingleInstance ? start : <FeaturesPage />;
-    case '/labels':
-      return isSingleInstance ? start : <LabelsRedirect />;
-    case '/pricing':
-      return isSingleInstance ? start : <PricingPage />;
-    case '/about':
-      return isSingleInstance ? start : <AboutPage />;
-    case '/contact':
-      return <ContactPage />;
-    case '/kinderbasar':
-      return isSingleInstance ? start : <BazaarTypePage type="kidsBazaar" />;
-    case '/kleiderbasar':
-      return isSingleInstance ? start : <BazaarTypePage type="clothingBazaar" />;
-    case '/skibasar':
-      return isSingleInstance ? start : <BazaarTypePage type="skiBazaar" />;
-    case '/fahrradboerse':
-      return isSingleInstance ? start : <BazaarTypePage type="bikeExchange" />;
-    case '/vergleich':
-      return isSingleInstance ? start : <ComparisonPage />;
-    default:
-      return start;
-  }
+  return runtimeConfig.marketingUrl ? <ToMarketingSite /> : <InstanceHomePage />;
 }
 
 /** Signed in: loads the remaining pages while idle, they then also open without connection. */
@@ -317,7 +263,7 @@ function AccountLocaleSync() {
   return null;
 }
 
-/** Shows the language of the address, e.g. English on /en/features. */
+/** Shows the language of the address, e.g. English on /en/contact. */
 function RouteLocaleSync() {
   useLocaleFromRoute();
   return null;
@@ -363,7 +309,7 @@ function App() {
                     <AppMarketingProvider>
                       <Routes>
                         <Route path="/login" element={<LoginRoute />} />
-                        <Route path="/" element={<HomePage landing={landingPage()} />} />
+                        <Route path="/" element={<HomePage landing={visitorStart()} />} />
                         {Capacitor.isNativePlatform() && (
                           <Route path={WELCOME_PATH} element={<AppWelcome />} />
                         )}
@@ -379,74 +325,6 @@ function App() {
                           path="/password-reset-request"
                           element={<Navigate to="/login?mode=reset" replace />}
                         />
-                        {/* Advertising for BazarPro; a self-hosted instance has its own start page */}
-                        <Route
-                          path="/features"
-                          element={
-                            isSingleInstance ? <Navigate to="/" replace /> : <FeaturesPage />
-                          }
-                        />
-                        <Route
-                          path="/labels"
-                          element={
-                            isSingleInstance ? <Navigate to="/" replace /> : <LabelsRedirect />
-                          }
-                        />
-                        <Route
-                          path="/pricing"
-                          element={isSingleInstance ? <Navigate to="/" replace /> : <PricingPage />}
-                        />
-                        <Route
-                          path="/about"
-                          element={isSingleInstance ? <Navigate to="/" replace /> : <AboutPage />}
-                        />
-                        {/* Pages for searches: kind of bazaar, comparison with other software */}
-                        <Route
-                          path="/kinderbasar"
-                          element={
-                            isSingleInstance ? (
-                              <Navigate to="/" replace />
-                            ) : (
-                              <BazaarTypePage type="kidsBazaar" />
-                            )
-                          }
-                        />
-                        <Route
-                          path="/kleiderbasar"
-                          element={
-                            isSingleInstance ? (
-                              <Navigate to="/" replace />
-                            ) : (
-                              <BazaarTypePage type="clothingBazaar" />
-                            )
-                          }
-                        />
-                        <Route
-                          path="/skibasar"
-                          element={
-                            isSingleInstance ? (
-                              <Navigate to="/" replace />
-                            ) : (
-                              <BazaarTypePage type="skiBazaar" />
-                            )
-                          }
-                        />
-                        <Route
-                          path="/fahrradboerse"
-                          element={
-                            isSingleInstance ? (
-                              <Navigate to="/" replace />
-                            ) : (
-                              <BazaarTypePage type="bikeExchange" />
-                            )
-                          }
-                        />
-                        <Route
-                          path="/vergleich"
-                          element={
-                            isSingleInstance ? <Navigate to="/" replace /> : <ComparisonPage />
-                          }
-                        />
                         <Route path="/invite/:token" element={<InvitePage />} />
                         <Route path="/contact" element={<ContactPage />} />
                         <Route path="/privacy" element={<LegalPage slug="privacy" />} />
@@ -456,16 +334,19 @@ function App() {
                           path="/benachrichtigungen/abbestellen"
                           element={<UnsubscribePage />}
                         />
-                        {/* The pages above with an address per language: /en, /en/features, ... */}
-                        {PREFIXED_LOCALES.flatMap((locale) =>
-                          LOCALIZED_ROUTES.map((route) => (
-                            <Route
-                              key={`${locale}${route}`}
-                              path={localizedPath(route, locale)}
-                              element={localizedPage(route, locale)}
-                            />
-                          ))
-                        )}
+                        {/* The start and the contact page in the other languages: /en, /en/contact */}
+                        {PREFIXED_LOCALES.flatMap((locale) => [
+                          <Route
+                            key={locale}
+                            path={localizedPath('/', locale)}
+                            element={<HomePage landing={visitorStart()} />}
+                          />,
+                          <Route
+                            key={`${locale}/contact`}
+                            path={localizedPath('/contact', locale)}
+                            element={<ContactPage />}
+                          />,
+                        ])}
 
                         {/* Öffentliche Route für Produktansicht */}
                         <Route path="/products/view/:productId" element={<PublicProduct />} />
@@ -580,7 +461,7 @@ function App() {
   );
 }
 
-/** Signed-in users see the page; visitors the list of bazaars on the landing page. */
+/** Signed-in users see the page; visitors the public search or the list on the start page. */
 function VisitorsToLandingEvents({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthState();
   const { search } = useLocation();
@@ -627,7 +508,8 @@ function RequireSignIn({ children }: { children: React.ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to={loginPath(location.pathname + location.search)} />;
+    // Replaced: the browser's "back" would otherwise lead into this redirect again and again
+    return <Navigate to={loginPath(location.pathname + location.search)} replace />;
   }
 
   if (isBlocked) {

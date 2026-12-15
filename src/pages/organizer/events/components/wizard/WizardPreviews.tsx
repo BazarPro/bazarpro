@@ -38,7 +38,7 @@ import { ItemPhoto } from '../../../../../components/illustrations/ItemIllustrat
 import { SafeMarkdown } from '../../../../../components/markdown/SafeMarkdown';
 import { EventContactCard } from '../../../../../components/events/EventContactCard';
 import { SellerConditions } from '../../../../../components/events/SellerConditions';
-import { AppBar, PhoneFrame } from '../../../../public/landing/components/demo/Illustrations';
+import { AppBar, PhoneFrame } from '../../../../../components/illustrations/PhoneFrame';
 import { useQuery } from '../../../../../lib/api/react';
 import { api } from '../../../../../lib/api/functions';
 import { coverUrl } from '../../../../../lib/eventCovers';

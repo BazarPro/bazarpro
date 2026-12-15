@@ -1,8 +1,7 @@
 import type deAccount from '../locales/de/account.json';
 import type deAuth from '../locales/de/auth.json';
 import type deCommon from '../locales/de/common.json';
-import type deCompany from '../locales/de/company.json';
-import type deLanding from '../locales/de/landing.json';
+import type dePublic from '../locales/de/public.json';
 import type deAdmin from '../locales/de/admin.json';
 import type deOrganizer from '../locales/de/organizer.json';
 import type deOnboarding from '../locales/de/onboarding.json';
@@ -34,8 +33,7 @@ for (const [path, module] of Object.entries(files)) {
 /** German texts define the keys; TypeScript checks every t() call against them. */
 export interface SourceResources {
   common: typeof deCommon;
-  company: typeof deCompany;
-  landing: typeof deLanding;
+  public: typeof dePublic;
   admin: typeof deAdmin;
   organizer: typeof deOrganizer;
   onboarding: typeof deOnboarding;

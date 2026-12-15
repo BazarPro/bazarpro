@@ -57,13 +57,7 @@ async function get(pathname: string, init?: RequestInit) {
 beforeAll(async () => {
   distDir = await mkdtemp(path.join(tmpdir(), 'bazarpro-dist-'));
   await mkdir(path.join(distDir, 'assets'));
-  await mkdir(path.join(distDir, 'features'));
-  await mkdir(path.join(distDir, 'en', 'features'), { recursive: true });
-  await writeFile(path.join(distDir, 'en', 'index.html'), '<html><title>Landing EN</title></html>');
-  await writeFile(path.join(distDir, 'en', 'features', 'index.html'), '<title>Features EN</title>');
-  await writeFile(path.join(distDir, 'spa.html'), SHELL);
-  await writeFile(path.join(distDir, 'index.html'), '<html><title>Landing</title></html>');
-  await writeFile(path.join(distDir, 'features', 'index.html'), '<title>Features</title>');
+  await writeFile(path.join(distDir, 'index.html'), SHELL);
   await writeFile(path.join(distDir, 'assets', 'app-123.js'), 'console.log("app");');
   await writeFile(
     path.join(distDir, 'assets', 'zxing_reader-1.wasm'),
@@ -84,25 +78,30 @@ afterAll(async () => {
 });
 
 describe('static files', () => {
-  it('serves the prerendered landing page and static pages', async () => {
-    expect((await get('/')).body).toContain('Landing');
-    const features = await get('/features');
-    expect(features.response.status).toBe(200);
-    expect(features.body).toContain('Features');
-    expect(features.response.headers.get('cache-control')).toBe('no-cache');
-  });
-
-  it('serves the English pages under /en', async () => {
-    const english = await get('/en');
-    expect(english.body).toContain('Landing EN');
-    expect(english.response.headers.get('content-language')).toBe('en');
-    expect((await get('/features')).response.headers.get('content-language')).toBe('de');
-    expect((await get('/en/features')).body).toContain('Features EN');
-    // Not prerendered (yet): the app renders it, search engines get no 404
-    expect((await get('/en/pricing')).response.status).toBe(200);
+  it('serves the app on its start page in every language', async () => {
+    for (const [pathname, language] of [
+      ['/', 'de'],
+      ['/en', 'en'],
+      ['/contact', 'de'],
+      ['/en/contact', 'en'],
+    ]) {
+      const { response, body } = await get(pathname);
+      expect(response.status, pathname).toBe(200);
+      expect(body, pathname).toBe(SERVED_SHELL);
+      expect(response.headers.get('content-language'), pathname).toBe(language);
+      expect(response.headers.get('cache-control'), pathname).toBe('no-cache');
+    }
     // Only the pages with an address per language exist in English
     expect((await get('/en/my-products')).response.status).toBe(404);
     expect((await get('/en/public-events/evt1')).response.status).toBe(404);
+  });
+
+  it('leads from the pages of the marketing site to the start page without one', async () => {
+    for (const pathname of ['/features', '/en/pricing', '/kinderbasar']) {
+      const { response } = await get(pathname, { redirect: 'manual' });
+      expect(response.status, pathname).toBe(302);
+      expect(response.headers.get('location'), pathname).toBe('/');
+    }
   });
 
   it('redirects other spellings of the pages per language to their one address', async () => {
@@ -207,7 +206,7 @@ describe('static files', () => {
   });
 
   it('answers HEAD without body and rejects other methods', async () => {
-    const head = await fetch(`${baseUrl}/features`, { method: 'HEAD' });
+    const head = await fetch(`${baseUrl}/login`, { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
     expect((await fetch(`${baseUrl}/`, { method: 'POST' })).status).toBe(405);
@@ -232,10 +231,9 @@ describe('requests', () => {
     expect(body).toBe('');
   });
 
-  it('compresses generated pages and serves directories with an index', async () => {
+  it('compresses generated pages', async () => {
     const page = await get('/public-events/evt1', { headers: { 'accept-encoding': 'gzip' } });
     expect(page.response.headers.get('content-encoding')).toBe('gzip');
-    expect((await get('/features/')).body).toContain('<title>Features</title>');
   });
 });
 
@@ -285,9 +283,9 @@ describe('server-side SEO', () => {
     expect(body).toContain('https://bazarpro.de/public-events/evt1</loc>');
     expect(body).toContain('https://bazarpro.de/products/view/p1</loc>');
     expect(body).toContain('https://bazarpro.de/imprint</loc>');
-    expect(body).toContain('https://bazarpro.de/en/features</loc>');
+    expect(body).toContain('https://bazarpro.de/en/contact</loc>');
     expect(body).toContain(
-      '<xhtml:link rel="alternate" hreflang="en" href="https://bazarpro.de/en/features" />'
+      '<xhtml:link rel="alternate" hreflang="en" href="https://bazarpro.de/en/contact" />'
     );
     expect(body).not.toContain('private1');
   });
@@ -334,7 +332,7 @@ describe('runtime config', () => {
 });
 
 describe('single mode', () => {
-  it('serves the app shell instead of the landing and marketing pages', async () => {
+  it('serves the app shell on every public page', async () => {
     const single = await createServer({
       distDir,
       siteUrl: 'https://basar.example.org',
@@ -354,9 +352,6 @@ describe('single mode', () => {
       ]) {
         const body = await (await fetch(`${url}${pathname}`)).text();
         expect(body).toContain('window.__BAZARPRO_CONFIG__={"mode":"single"}');
-        expect(body).not.toContain('Landing');
-        expect(body).not.toContain('<title>Features</title>');
-        expect(body).not.toContain('EN</title>');
       }
       // Page titles carry the association's name instead of BazarPro
       const event = await (await fetch(`${url}/public-events/evt1`)).text();
@@ -410,6 +405,13 @@ describe('production domains', () => {
       expect(sitemap).toContain('https://app.example.org/privacy');
       expect(sitemap).not.toContain('/features');
       expect(sitemap).not.toContain('/contact');
+      // `/` leads visitors on to the marketing site
+      expect(sitemap).not.toContain('https://app.example.org/</loc>');
+      for (const route of ['/contact', '/en/contact', '/en/features']) {
+        expect((await request('127.0.0.1', route)).headers.get('location')).toBe(
+          'http://localhost' + route
+        );
+      }
       expect((await request('127.0.0.1', '/features')).headers.get('location')).toBe(
         'http://localhost/features'
       );

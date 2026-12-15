@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { VISUAL_NOW } from './src/tests/visual/clock';
 
 /**
- * Visual regression tests: every page of the app in its states, compared pixel by pixel
+ * Visual regression tests: every page of the app and the marketing site in its states, compared pixel by pixel
  * with the screenshots in src/tests/visual/__screenshots__, on a laptop and a phone, in the
  * light and the dark theme. The diffs are in the HTML report (playwright-report).
  *
@@ -24,6 +24,7 @@ import { VISUAL_NOW } from './src/tests/visual/clock';
 
 const backendPort = process.env.VISUAL_BACKEND_PORT ?? '3300';
 const frontendPort = process.env.VISUAL_FRONTEND_PORT ?? '5175';
+const sitePort = process.env.VISUAL_SITE_PORT ?? '4322';
 const postgresPort = process.env.VISUAL_PG_PORT ?? '55499';
 const database = 'bazarpro_visual_test';
 
@@ -45,6 +46,9 @@ process.env.STORAGE_DIR = 'playwright/.visual/files';
 process.env.VISUAL_PG_DIR = 'playwright/.visual/postgres';
 process.env.LISTEN_ADDR = `127.0.0.1:${backendPort}`;
 process.env.BACKEND_URL = `http://127.0.0.1:${backendPort}`;
+// The marketing site (site.visual.ts) asks this backend from the browser
+process.env.VISUAL_SITE_URL = `http://127.0.0.1:${sitePort}`;
+process.env.APP_ORIGINS = process.env.VISUAL_SITE_URL;
 // Another build of the backend, e.g. in CI (scripts/visual/backend.sh)
 if (process.env.BACKEND_CLI) process.env.VISUAL_BACKEND_BIN ??= process.env.BACKEND_CLI;
 
@@ -114,6 +118,18 @@ export default defineConfig({
       // Its own port, so it may run next to the dev server of the project
       command: `npm run dev -- --host 127.0.0.1 --port ${frontendPort} --strictPort --bypass-lock`,
       url: `http://127.0.0.1:${frontendPort}`,
+      reuseExistingServer: false,
+    },
+    {
+      name: 'Marketing site',
+      command: `npm run build -w apps/site && npm run preview -w apps/site -- --ignore-lock --port ${sitePort}`,
+      url: process.env.VISUAL_SITE_URL,
+      env: {
+        SITE_URL: 'https://bazarpro.de',
+        PUBLIC_APP_URL: process.env.SITE_URL,
+        PUBLIC_API_URL: process.env.BACKEND_URL,
+      },
+      timeout: 180_000,
       reuseExistingServer: false,
     },
   ],

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { AboutContent } from '@app/pages/public/company/AboutPage';
-import { BazaarTypeContent } from '@app/pages/public/company/BazaarTypePage';
-import { ComparisonContent } from '@app/pages/public/company/ComparisonPage';
-import { FeaturesContent } from '@app/pages/public/company/FeaturesPage';
-import { PricingContent } from '@app/pages/public/company/PricingPage';
-import { LandingContent } from '@app/pages/public/landing/LandingPage';
+import { AboutContent } from '../marketing/company/AboutPage';
+import { BazaarTypeContent } from '../marketing/company/BazaarTypePage';
+import { ComparisonContent } from '../marketing/company/ComparisonPage';
+import { FeaturesContent } from '../marketing/company/FeaturesPage';
+import { PricingContent } from '../marketing/company/PricingPage';
+import { LandingContent } from '../marketing/landing/LandingPage';
 import type { EventTypeId } from '@app/lib/eventTypes';
 import type { Locale } from '@app/shared/constants';
 import { SiteRoot } from './SiteRoot';

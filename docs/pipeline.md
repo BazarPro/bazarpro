@@ -49,8 +49,8 @@ Simulates real user interactions against the backend of the commit.
   - Locally: create the database once (`createdb bazarpro_e2e` on the dev Postgres of `backend/docker-compose.dev.yml`), then `npm run test:e2e`. The database name must end in `_e2e` or `_test`, so a real database is never wiped; another one is set with `E2E_DATABASE_URL`.
   - Chromium runs for every PR. Firefox runs only for PRs into `main` (`PLAYWRIGHT_FIREFOX`); locally both run by default.
 
-- **`visual-scope`**: (PR only) Decides whether the visual tests run: not when the pull request only changes files no screenshot shows (`android/`, `ios/`, `ansible/`, `docs/`, `apps/site/`, the other tests, top-level `.md`, Docker and lint configs; the list is `INVISIBLE` in the job). Every other file runs them, also one added later.
-- **`visual-test`**: (PR only) Visual regression tests (`playwright.visual.config.ts`, see [development.md](./development.md#visual-regression-tests)): every page in its states compared with the screenshots in `src/tests/visual/__screenshots__`. One job per project (`laptop-light`, `laptop-dark`, `phone-light`, `phone-dark`) side by side; the diffs are in the artifacts `visual-report-<project>`. Brings its own Postgres and libfaketime. The label `visual:update` takes new screenshots instead (always, whatever changed).
+- **`visual-scope`**: (PR only) Decides whether the visual tests run: not when the pull request only changes files no screenshot shows (`android/`, `ios/`, `ansible/`, `docs/`, the other tests, top-level `.md`, Docker and lint configs; the list is `INVISIBLE` in the job). Every other file runs them, also one added later.
+- **`visual-test`**: (PR only) Visual regression tests (`playwright.visual.config.ts`, see [development.md](./development.md#visual-regression-tests)): every page of the app and of the marketing site in its states compared with the screenshots in `src/tests/visual/__screenshots__`. One job per project (`laptop-light`, `laptop-dark`, `phone-light`, `phone-dark`) side by side; the diffs are in the artifacts `visual-report-<project>`. Brings its own Postgres and libfaketime. The label `visual:update` takes new screenshots instead (always, whatever changed).
 - **`visual-update`**: (PR, label `visual:update`) Commits the new screenshots of all four projects to the branch of the PR; that commit starts no new checks (`GITHUB_TOKEN`), so push again afterwards.
 
 ### 4. `build-image` (Containerization)
@@ -58,17 +58,17 @@ Simulates real user interactions against the backend of the commit.
 Packages the application for deployment.
 
 - **`build-image`** (pull requests and release tags only):
-  - Prerenders against the live site's backend (`BACKEND_URL=https://<DOMAIN>` build arg).
+  - Reads the build-time sitemap from the live backend (`BACKEND_URL=https://app.<DOMAIN>` build arg).
   - Also builds the backend image (`<image>/backend`, `backend/Dockerfile`), used by production, review apps and self-hosters.
   - Builds the Docker image and pushes it to the registry.
   - Tags the image with the commit SHA (PRs) or the Git tag plus `latest` (releases).
-  - Prerenders the landing, marketing and legal pages (`scripts/prerender-public.js`).
+  - Builds the app and the marketing site (`apps/site`).
 
 #### Frontend server (`server/`)
 
 The image runs a small dependency-free Node server (`node server/index.ts`, port 8080) instead of nginx:
 
-- Serves the build: prerendered pages, `spa.html` as SPA fallback, `/assets/*` with immutable caching, gzip.
+- Serves the build: `index.html` as SPA fallback, `/assets/*` with immutable caching, gzip.
 - **Server-side SEO** for `/public-events/:id`, `/public-events/:id/products` and `/products/view/:id`: loads the data from the backend (`BACKEND_URL`) and injects title, description, Open Graph, canonical and JSON-LD into the shell. Unknown or unapproved ids return `404` with `noindex`. If the backend is unreachable, the plain shell is served.
 - **Live sitemap** at `/sitemap.xml` from current public events; falls back to the build-time file.
 - `SITE_URL` is baked in from the `VITE_SITE_URL` build arg and can be overridden at runtime; `BACKEND_URL` defaults to `http://backend:3000`; `/healthz` backs the Docker healthcheck.

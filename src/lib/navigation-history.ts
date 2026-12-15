@@ -95,3 +95,17 @@ function popFromHistory(history: string[], currentPath: string): string | null {
 
   return history[history.length - 1] ?? null;
 }
+
+/**
+ * The page before `currentPath` a visitor may open. The pages behind the sign-in, which are
+ * still in the history after signing out, would lead straight back to the login.
+ */
+export function previousVisitorPage(
+  currentPath: string,
+  isOpen: (path: string) => boolean
+): string | null {
+  const history = readHistory(STORAGE_KEY_GLOBAL);
+  const at = history.lastIndexOf(currentPath);
+  const before = at >= 0 ? history.slice(0, at) : history;
+  return before.filter((path) => path !== currentPath && isOpen(path)).at(-1) ?? null;
+}

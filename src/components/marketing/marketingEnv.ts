@@ -7,18 +7,11 @@ import {
 } from 'react';
 
 /**
- * What the marketing pages (landing, features, pricing, …) need from their surroundings.
- * The app fills it from the router, the session and the feature flags
- * (AppMarketingProvider); the static marketing site (apps/site, #68) fills it with plain
- * links into the app, as it knows neither the session nor the flags.
+ * What components shared by the app and the static marketing site (apps/site, #68) need to
+ * link: the bazaar list of the start page and the contact form. The app fills it from its
+ * router (AppMarketingProvider), the site with plain links into the app.
  */
 export interface MarketingEnv {
-  /** Signed in: the start buttons read "Meine Basare" instead of "Basar organisieren" */
-  isAuthenticated: boolean;
-  /** Admin → Funktionen; off, the seller button reads "Anmelden" (#334) */
-  registrationOpen: boolean;
-  /** On the demo instance the demo button leads to its login, not to the demo */
-  isDemoMode: boolean;
   /** Address of a marketing page in the language shown, e.g. `/features` → `/en/features` */
   page: (path: string) => string;
   /** Address of a page of the app, e.g. `/bazaars` */
@@ -40,11 +33,8 @@ const identity = (path: string) => path;
 
 const assign = (to: string) => window.location.assign(to);
 
-/** Without provider: plain links, nobody signed in, everything switched on. */
+/** Without provider: plain links. */
 const DEFAULT_ENV: MarketingEnv = {
-  isAuthenticated: false,
-  registrationOpen: true,
-  isDemoMode: false,
   page: identity,
   app: identity,
   Link: PlainLink,

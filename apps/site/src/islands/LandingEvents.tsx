@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { api } from '@app/lib/api/functions';
-import { LandingEventsSection } from '@app/pages/public/landing/components/LandingEventsSection';
+import { LandingEventsSection } from '@app/components/events/LandingEventsSection';
 import type { Locale } from '@app/shared/constants';
 import { coverUrls } from '../lib/coverUrls';
 import { siteCardParts } from '../lib/siteCardParts';
 import { usePublicData } from '../lib/usePublicData';
 import { IslandRoot } from './IslandRoot';
 
-export const NAMESPACES = ['common', 'landing', 'events'] as const;
+export const NAMESPACES = ['common', 'public', 'events'] as const;
 
 /**
  * The upcoming bazaars on the start page, live from the app's backend: the build renders

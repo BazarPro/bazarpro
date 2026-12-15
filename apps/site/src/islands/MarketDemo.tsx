@@ -1,4 +1,4 @@
-import { MarketDemo as Demo } from '@app/pages/public/landing/components/MarketDemo';
+import { MarketDemo as Demo } from '../marketing/landing/components/MarketDemo';
 import type { Locale } from '@app/shared/constants';
 import { IslandRoot } from './IslandRoot';
 

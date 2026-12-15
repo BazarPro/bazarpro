@@ -48,6 +48,5 @@ describe('siteEnv', () => {
     expect(env.page('/')).toBe('/en');
     // Pages of the app keep their address (no /en prefix)
     expect(env.page('/privacy')).toBe('/privacy');
-    expect(env.isAuthenticated).toBe(false);
   });
 });
