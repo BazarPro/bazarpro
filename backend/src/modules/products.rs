@@ -711,6 +711,9 @@ fn features_json(event: &Event) -> Value {
     if let Some(limit) = f.max_items_total {
         map.insert("maxItemsTotal".into(), serde_json::json!(limit));
     }
+    if let Some(least) = f.min_commission {
+        map.insert("minCommission".into(), serde_json::json!(least));
+    }
     if let Some(fee) = f.intake_fee {
         map.insert("intakeFee".into(), serde_json::json!(fee));
     }

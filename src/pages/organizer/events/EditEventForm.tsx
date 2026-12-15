@@ -59,6 +59,7 @@ import {
 /** Fees and item limit sellers registered with; they may only get better for sellers. */
 interface RegisteredTerms {
   commission: number;
+  minCommission: number;
   intakeFee: number;
   maxItemsPerSeller?: number;
   /** Unset: no cap, the highest there is */
@@ -210,6 +211,12 @@ const buildEventSchema = (
         regionOnly: z.boolean(),
         /** Prefixes per country, e.g. { DE: ['89'], AT: ['6'] } */
         allowedPostalCodes: z.record(z.string(), z.array(z.string())),
+        minCommission: z
+          .number()
+          .min(0, zodMessage('form.feeNegative', 'organizer'))
+          .max(100, zodMessage('form.feeMax', 'organizer'))
+          .optional()
+          .or(z.nan()),
         intakeFee: z
           .number()
           .min(0, zodMessage('form.feeNegative', 'organizer'))
@@ -235,6 +242,12 @@ const buildEventSchema = (
                 .number(zodMessage('form.minPercent', 'organizer'))
                 .min(0, zodMessage('form.feeNegative', 'organizer'))
                 .max(100, zodMessage('form.maxPercent', 'organizer', { max: 100 })),
+              minCommission: z
+                .number()
+                .min(0, zodMessage('form.feeNegative', 'organizer'))
+                .max(100, zodMessage('form.feeMax', 'organizer'))
+                .optional()
+                .or(z.nan()),
               intakeFee: z
                 .number()
                 .min(0, zodMessage('form.feeNegative', 'organizer'))
@@ -349,6 +362,16 @@ const buildEventSchema = (
           path: ['commission'],
         });
       }
+      if ((given(data.features.minCommission) ?? 0) > terms.minCommission) {
+        ctx.addIssue({
+          code: 'custom',
+          message: i18n.t('form.registeredMaxIntakeFee', {
+            ns: 'organizer',
+            fee: formatPrice(terms.minCommission),
+          }),
+          path: ['features', 'minCommission'],
+        });
+      }
       if ((given(data.features.intakeFee) ?? 0) > terms.intakeFee) {
         ctx.addIssue({
           code: 'custom',
@@ -398,6 +421,12 @@ const buildEventSchema = (
           }
         };
         tooHigh('commission', now.commission, before.commission, `${before.commission} %`);
+        tooHigh(
+          'minCommission',
+          given(now.minCommission) ?? 0,
+          before.minCommission ?? 0,
+          `${formatPrice(before.minCommission ?? 0)} €`
+        );
         tooHigh(
           'intakeFee',
           given(now.intakeFee) ?? 0,
@@ -466,10 +495,12 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     labelFormat: features.labelFormat,
     priceOnLabel: features.priceOnLabel,
     labelMark: features.labelMark,
+    minCommission: features.minCommission,
     intakeFee: features.intakeFee,
     maxFeesPerSeller: features.maxFeesPerSeller,
     feeGroups: (stored?.feeGroups ?? []).map((group) => ({
       ...group,
+      minCommission: group.minCommission ?? NaN,
       intakeFee: group.intakeFee ?? NaN,
       maxFeesPerSeller: group.maxFeesPerSeller ?? NaN,
       maxItemsPerSeller: group.maxItemsPerSeller ?? NaN,
@@ -498,16 +529,17 @@ function givenNumber(value: number | undefined): number | undefined {
 }
 
 /**
- * The features as the create and edit mutations take them. The market-wide item limit and
- * the fee cap are sent as null when empty: the backend keeps a value that is left out, so
+ * The features as the create and edit mutations take them. The market-wide item limit, the
+ * fee cap and the least commission are sent as null when empty: the backend keeps a value that is left out, so
  * an older app that does not know them cannot delete them.
  */
 type FeaturesArgs = Omit<
   StoredEventFeatures,
-  'maxItemsTotal' | 'maxFeesPerSeller' | 'eventType'
+  'maxItemsTotal' | 'maxFeesPerSeller' | 'minCommission' | 'eventType'
 > & {
   maxItemsTotal: number | null;
   maxFeesPerSeller: number | null;
+  minCommission: number | null;
   eventType: string | null;
 };
 
@@ -537,6 +569,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
       typeof features.intakeFee === 'number' && !isNaN(features.intakeFee) && features.intakeFee > 0
         ? features.intakeFee
         : undefined,
+    minCommission: givenNumber(features.minCommission) || null,
     // 0 is a cap as well: no fees at all
     maxFeesPerSeller: givenNumber(features.maxFeesPerSeller) ?? null,
     // Always sent: an empty list removes the groups
@@ -544,6 +577,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
       id: group.id,
       label: group.label.trim(),
       commission: group.commission,
+      minCommission: givenNumber(group.minCommission) || undefined,
       intakeFee: (givenNumber(group.intakeFee) ?? 0) > 0 ? group.intakeFee : undefined,
       maxFeesPerSeller: givenNumber(group.maxFeesPerSeller),
       maxItemsPerSeller: givenNumber(group.maxItemsPerSeller),
@@ -565,11 +599,18 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
 }
 
 /** The features as stored, for previews: a cleared value is just not there. */
-function storedFeatures({ maxItemsTotal, maxFeesPerSeller, eventType, ...rest }: FeaturesArgs) {
+function storedFeatures({
+  maxItemsTotal,
+  maxFeesPerSeller,
+  minCommission,
+  eventType,
+  ...rest
+}: FeaturesArgs) {
   return {
     ...rest,
     maxItemsTotal: maxItemsTotal ?? undefined,
     maxFeesPerSeller: maxFeesPerSeller ?? undefined,
+    minCommission: minCommission ?? undefined,
     eventType: eventType ?? undefined,
   } satisfies StoredEventFeatures;
 }
@@ -639,7 +680,13 @@ const SECTION_FIELDS = {
   basics: ['title', 'location', 'address', 'startDate', 'endDate'],
   sale: ['features.maxDiscountPercent', 'features.discountStartsAt'],
   items: ['categories', 'features.maxItemsPerSeller', 'features.maxItemsTotal'],
-  fees: ['commission', 'features.intakeFee', 'features.maxFeesPerSeller', 'features.feeGroups'],
+  fees: [
+    'commission',
+    'features.minCommission',
+    'features.intakeFee',
+    'features.maxFeesPerSeller',
+    'features.feeGroups',
+  ],
   registration: [
     'visibility',
     'accessCode',
@@ -1184,6 +1231,7 @@ export function EditEventForm({
     event && feeLock
       ? {
           commission: event.commission,
+          minCommission: event.features?.minCommission ?? 0,
           intakeFee: event.features?.intakeFee ?? 0,
           maxItemsPerSeller: event.features?.maxItemsPerSeller,
           maxFeesPerSeller: event.features?.maxFeesPerSeller,

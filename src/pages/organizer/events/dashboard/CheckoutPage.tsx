@@ -6,7 +6,7 @@ import {
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LabelWithInfo } from '../../../../components/ui/info-tip';
+import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { Switch } from '../../../../components/ui/switch';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
@@ -36,6 +36,7 @@ import { api } from '../../../../lib/api/functions';
 import type { Id, PaymentMethod } from '../../../../lib/api/types';
 import { EMAIL_PATTERN } from '../../../../shared/constants';
 import { Button } from '../../../../components/ui/button';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../../../../components/ui/sheet';
 import { StickyActionBar } from '../../../../components/ui/sticky-action-bar';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Input } from '../../../../components/ui/input';
@@ -45,12 +46,12 @@ import { QRCodeScanner } from '../../../../components/ui/QRCodeScanner';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { cn, formatPrice } from '../../../../lib/utils';
 import { Trans, useTranslation } from 'react-i18next';
+import { dateLocale } from '../../../../i18n/format';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import {
   clearCachedCart,
-  commissionOf,
   deskCommissions,
   deskTakes,
   getCheckoutCameraEnabled,
@@ -84,6 +85,7 @@ import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
 import { downloadPrivateInvoicesForSale } from '../../../../lib/privateInvoice';
 import { provisionalSale } from '../../../../lib/saleBreakdown';
+import { commissionOf, leastCommissionApplies } from '../../../../shared/commission';
 import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 
 /** The same code stays in front of the camera for a moment: ignore repeats meanwhile. */
@@ -99,6 +101,8 @@ export type ResolvedLine =
       feeCapLeft?: number;
       /** The seller's commission when their fee group has its own (#302) */
       commissionPercent?: number;
+      /** Their least commission in € per sold item (#362) */
+      minCommission?: number;
       /** For the offline queue: what the desk sold and why at this price */
       productId: Id<'products'>;
       title: string;
@@ -203,6 +207,16 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const [cart, setCart] = useState<CartEntry[]>(() => (eventId ? loadCachedCart(eventId) : []));
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getCheckoutSoundEnabled());
   const [handScanner, setHandScanner] = useState(getHandScannerEnabled);
+  const [mobile, setMobile] = useState(() => window.innerWidth < 1024);
+  const [paying, setPaying] = useState(false);
+  useEffect(() => {
+    const resize = () => {
+      setMobile(window.innerWidth < 1024);
+      if (window.innerWidth >= 1024) setPaying(false);
+    };
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   const [scannerSettings, setScannerSettings] = useState(false);
   const [cameraOn, setCameraOn] = useState<boolean>(() => getCheckoutCameraEnabled());
   const [resolved, setResolved] = useState<Record<string, ResolvedLine | undefined>>({});
@@ -248,6 +262,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   useEffect(() => {
     if (activeEventIdRef.current !== eventId) {
       activeEventIdRef.current = eventId;
+      setPaying(false);
       setCart(eventId ? loadCachedCart(eventId) : []);
       setResolved({});
       return;
@@ -321,6 +336,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   };
 
   const clearCart = () => {
+    setPaying(false);
     setCart([]);
     setResolved({});
     setGiven('');
@@ -360,7 +376,14 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('cash');
   const paymentMethod: PaymentMethod = cardPayments ? chosenMethod : 'cash';
   const byCard = paymentMethod === 'card';
-  const saleKey = `${cart.map((entry) => entry.productId).join()}:${total}:${paymentMethod}`;
+  // The same total can cost a different commission after a price change (#362).
+  const saleKey = JSON.stringify([
+    eventId,
+    paymentMethod,
+    taken,
+    ready.map((line) => [line.productId, line.price]),
+  ]);
+  if (paidFor !== null && paidFor !== saleKey) setPaidFor(null);
   const moneyReceived = paidFor === saleKey;
   // In the app with a SumUp login the desk charges the card itself and books afterwards;
   // the confirmation of the terminal takes the place of the tick "received"
@@ -409,9 +432,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   }, [changeText]);
   // The step the desk is at: scan, take the money, complete. With SumUp the terminal
   // takes the money once the desk starts the payment, so that tap is the last step
-  const step = cart.length === 0 ? 1 : moneyReceived || (viaSumUp && allReady) ? 3 : 2;
+  const canCollect = allReady && emailValid;
+  const step = !canCollect ? 1 : moneyReceived || (viaSumUp && !belowSumUpMinimum) ? 3 : 2;
 
   const nextBuyer = () => {
+    setPaying(false);
     setCart([]);
     setResolved({});
     setBuyerEmail('');
@@ -633,6 +658,234 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   if (!eventId) return null;
 
+  const methods = cardPayments && (
+    <PaymentMethodToggle value={paymentMethod} onChange={setChosenMethod} disabled={isSubmitting} />
+  );
+  const payment = (
+    <>
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:pr-7">
+        <StepHeading step={2} active={step === 2}>
+          {t(mobile ? 'checkout.steps.pay' : 'checkout.steps.money')}
+        </StepHeading>
+        {!mobile && methods}
+      </div>
+      {directSale && (
+        <div className="flex w-full items-baseline justify-between text-sm text-muted-foreground">
+          <span>{t('checkout.direct.paidToSeller')}</span>
+          <span className="ml-2 shrink-0 whitespace-nowrap tabular-nums">
+            {formatPrice(total)} €
+          </span>
+        </div>
+      )}
+      <div className="flex w-full items-baseline justify-between">
+        <span>
+          {directSale
+            ? ready.some(
+                (line) =>
+                  (line.commissionPercent !== undefined &&
+                    line.commissionPercent !== commissionPercent) ||
+                  leastCommissionApplies(line.price, commissionPercent, line.minCommission)
+              )
+              ? // Sellers of fee groups pay their own percentage, cheap items the least
+                t('checkout.direct.sumMixed', { count: ready.length })
+              : t('checkout.direct.sum', {
+                  count: ready.length,
+                  percent: commissionPercent,
+                })
+            : // Only what the sum holds: marked items are not part of it
+              t('checkout.sum', { count: ready.length })}
+        </span>
+        <span className="shrink-0 whitespace-nowrap font-display text-2xl font-extrabold tabular-nums lg:text-4xl">
+          {formatPrice(taken)} €
+        </span>
+      </div>
+      {mobile && methods}
+      {byCard ? (
+        // Card: what the terminal is, instead of the change for cash
+        <>
+          {sumUp.available && (
+            <SumUpPanel sumUp={sumUp} disabled={isSubmitting} eventId={eventId} />
+          )}
+          {solo.oauth && !offline.offline && (
+            <SumUpSoloPanel solo={solo} disabled={isSubmitting} eventId={eventId} />
+          )}
+          {!viaSumUp && (
+            <p className="flex w-full items-center gap-2 text-sm text-muted-foreground">
+              <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('checkout.cardHint', { amount: formatPrice(taken) })}
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
+          <Label htmlFor="checkout-given" className="min-w-0 text-sm text-muted-foreground">
+            {t('checkout.given')}
+          </Label>
+          <div className="relative shrink-0">
+            <Input
+              id="checkout-given"
+              inputMode="decimal"
+              autoComplete="off"
+              className="h-10 w-24 pr-7 text-right tabular-nums sm:w-28"
+              value={given}
+              onChange={(e) => setGiven(e.target.value)}
+              aria-invalid={givenInvalid || undefined}
+              aria-describedby={givenInvalid ? 'checkout-given-hint' : undefined}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+            >
+              €
+            </span>
+          </div>
+          {givenInvalid && (
+            <span id="checkout-given-hint" className="ml-auto text-sm text-destructive">
+              {t('checkout.givenInvalid')}
+            </span>
+          )}
+          {/* Read out as it changes: the change is what the helper hands back */}
+          <span className="ml-auto shrink-0 empty:hidden">
+            {change !== null && allReady && (
+              <span
+                aria-hidden="true"
+                data-testid="checkout-change"
+                className={cn(
+                  'block whitespace-nowrap rounded-lg px-2.5 py-1.5 font-display text-base font-extrabold tabular-nums sm:px-3 sm:text-lg',
+                  change < 0
+                    ? 'bg-danger-soft text-danger-soft-foreground'
+                    : 'bg-tag-soft text-tag-soft-foreground'
+                )}
+              >
+                {changeText}
+              </span>
+            )}
+          </span>
+          <span aria-live="polite" className="sr-only">
+            {announcedChange}
+          </span>
+        </div>
+      )}
+      {mobile && !byCard && (
+        <div className="flex w-full flex-wrap gap-1">
+          {[5, 10, 20, 50].map((amount) => (
+            <Button
+              key={amount}
+              variant="outline"
+              className="flex-1 px-2"
+              onClick={() => setGiven(String(amount))}
+            >
+              {amount} €
+            </Button>
+          ))}
+          <Button
+            variant="soft"
+            className="flex-1 px-2"
+            onClick={() =>
+              setGiven(
+                due.toLocaleString(dateLocale(), {
+                  useGrouping: false,
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })
+              )
+            }
+          >
+            {t('checkout.exact')}
+          </Button>
+        </div>
+      )}
+      {/* A sale is only one tap away otherwise; a changed cart or way to pay asks
+          again. SumUp confirms the payment itself, before the sale is booked */}
+      {!viaSumUp && (
+        <Label
+          htmlFor="checkout-money-received"
+          className={cn(
+            'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-base font-semibold',
+            moneyReceived && 'border-success bg-success-soft text-success-soft-foreground'
+          )}
+        >
+          <Checkbox
+            id="checkout-money-received"
+            checked={moneyReceived}
+            disabled={!allReady || isSubmitting}
+            onCheckedChange={(checked) => setPaidFor(checked ? saleKey : null)}
+            className="size-5"
+          />
+          {byCard
+            ? t('checkout.receivedCard', { total: formatPrice(taken) })
+            : directSale
+              ? t('checkout.direct.received', { total: formatPrice(taken) })
+              : t('checkout.received', { total: formatPrice(total) })}
+        </Label>
+      )}
+      {belowSumUpMinimum && (
+        <p className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          {t('checkout.sumup.minimum', { min: formatPrice(SUMUP_MIN_AMOUNT) })}
+        </p>
+      )}
+      <div className="flex w-full gap-2">
+        {viaSumUp ? (
+          <Button
+            loading={isSubmitting}
+            aria-current={step === 3 ? 'step' : undefined}
+            size="lg"
+            className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
+            disabled={
+              !allReady ||
+              !emailValid ||
+              belowSumUpMinimum ||
+              isSubmitting ||
+              sumUp.busy ||
+              solo.busy
+            }
+            onClick={() => void chargeWithSumUp()}
+          >
+            {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
+            {isSubmitting ? t('checkout.sumup.charging') : t('checkout.sumup.charge')}
+          </Button>
+        ) : (
+          <Button
+            loading={isSubmitting}
+            aria-current={step === 3 ? 'step' : undefined}
+            size="lg"
+            className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
+            disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
+            onClick={submit}
+          >
+            {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
+            {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
+          </Button>
+        )}
+        {!mobile && (
+          <Button size="lg" variant="outline" onClick={clearCart} disabled={isSubmitting}>
+            {t('checkout.clear')}
+          </Button>
+        )}
+      </div>
+      {/* The tick stays by hand (#251); a contradiction only gets a word */}
+      {!byCard && moneyReceived && change !== null && change < 0 && (
+        <p className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          {t('checkout.missingButReceived', { amount: formatPrice(-change) })}
+        </p>
+      )}
+      {!byCard && changeUnlikely && (
+        <p className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          {t('checkout.changeUnlikely')}
+        </p>
+      )}
+      {!allReady && lines.some((line) => line && !line.ok) && (
+        <p className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4" />
+          {t('checkout.removeMarked')}
+        </p>
+      )}
+    </>
+  );
+
   const desk = (
     <>
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
@@ -647,13 +900,13 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       {/* grid-cols-1: an implicit column would grow with the widest line on a phone */}
       <div
         className={cn(
-          'grid grid-cols-1 gap-6',
+          'grid grid-cols-1 gap-3 lg:gap-6',
           fullscreen
             ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'
             : 'lg:grid-cols-[minmax(0,320px)_1fr]'
         )}
       >
-        <section className="min-w-0 space-y-3 self-start rounded-2xl border bg-card p-4 shadow-sm">
+        <section className="min-w-0 space-y-1 self-start rounded-2xl border bg-card p-2 shadow-sm lg:space-y-3 lg:p-4">
           <div className="flex items-center justify-between gap-2">
             <StepHeading step={1} active={step === 1}>
               {t('checkout.steps.scan')}
@@ -715,70 +968,75 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               />
             </div>
           )}
-          {fullscreen && !cameraOn ? (
-            // Full screen: the scanner is the big thing on the left, one tap turns it on
-            <button
-              type="button"
-              aria-pressed={false}
-              onClick={toggleCamera}
-              className="flex aspect-[2/1] w-full flex-col sm:aspect-[4/3] items-center justify-center gap-3 rounded-xl border-2 border-dashed border-input bg-muted/40 text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          <div className="flex gap-2 lg:block lg:space-y-3">
+            {fullscreen && !mobile && !cameraOn ? (
+              // Full screen: the scanner is the big thing on the left, one tap turns it on
+              <button
+                type="button"
+                aria-pressed={false}
+                onClick={toggleCamera}
+                className="flex aspect-[2/1] w-full flex-col sm:aspect-[4/3] items-center justify-center gap-3 rounded-xl border-2 border-dashed border-input bg-muted/40 text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                <Camera className="size-10" />
+                <span className="font-semibold">{t('checkout.cameraOn')}</span>
+              </button>
+            ) : (
+              <Button
+                type="button"
+                variant={cameraOn ? 'outline' : 'soft'}
+                className="w-full gap-2 max-lg:size-10 max-lg:px-0"
+                aria-label={cameraOn ? t('checkout.cameraOff') : t('checkout.cameraOn')}
+                aria-pressed={cameraOn}
+                onClick={toggleCamera}
+              >
+                {cameraOn ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+                {!mobile && (cameraOn ? t('checkout.cameraOff') : t('checkout.cameraOn'))}
+              </Button>
+            )}
+
+            <form
+              className="flex min-w-0 flex-1 gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                lastScan.current = null;
+                addCode(manualCode);
+                setManualCode('');
+                if (handScanner) codeInput.current?.focus({ preventScroll: true });
+                else codeInput.current?.blur();
+              }}
             >
-              <Camera className="size-10" />
-              <span className="font-semibold">{t('checkout.cameraOn')}</span>
-            </button>
-          ) : (
-            <Button
-              type="button"
-              variant={cameraOn ? 'outline' : 'soft'}
-              className="w-full gap-2"
-              aria-pressed={cameraOn}
-              onClick={toggleCamera}
-            >
-              {cameraOn ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-              {cameraOn ? t('checkout.cameraOff') : t('checkout.cameraOn')}
-            </Button>
+              <Input
+                ref={codeInput}
+                autoFocus={handScanner}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="go"
+                className="h-10 rounded-xl"
+                value={manualCode}
+                onChange={(e) => setManualCode(e.target.value)}
+                placeholder={t('checkout.codePlaceholder')}
+                aria-label={t('checkout.code')}
+              />
+              <Button
+                type="submit"
+                variant={manualCode.trim() ? 'default' : 'secondary'}
+                size="icon"
+                className="size-10 rounded-xl"
+                disabled={!manualCode.trim()}
+                aria-label={t('checkout.add')}
+              >
+                <ArrowRight className="size-5" />
+              </Button>
+            </form>
+          </div>
+          {cameraOn && !paying && (
+            <QRCodeScanner onScanSuccess={addCode} compact={cart.length > 0} />
           )}
-          {/* With items in the cart it takes less room on phones: the cart comes next */}
-          {cameraOn && <QRCodeScanner onScanSuccess={addCode} compact={cart.length > 0} />}
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              lastScan.current = null;
-              addCode(manualCode);
-              setManualCode('');
-              if (handScanner) codeInput.current?.focus({ preventScroll: true });
-              else codeInput.current?.blur();
-            }}
-          >
-            <Input
-              ref={codeInput}
-              autoFocus={handScanner}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="go"
-              className="h-10 rounded-xl"
-              value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
-              placeholder={t('checkout.codePlaceholder')}
-              aria-label={t('checkout.code')}
-            />
-            <Button
-              type="submit"
-              variant={manualCode.trim() ? 'default' : 'secondary'}
-              size="icon"
-              className="size-10 rounded-xl"
-              disabled={!manualCode.trim()}
-              aria-label={t('checkout.add')}
-            >
-              <ArrowRight className="size-5" />
-            </Button>
-          </form>
         </section>
 
         {/* A column of flex items: on phones the receipt button moves above the sum bar */}
-        <section className="flex flex-col gap-4">
+        <section className="flex min-w-0 flex-col gap-2 lg:gap-4">
           {lastSale && cart.length === 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-success/30 bg-success-soft p-4 text-success-soft-foreground">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -828,13 +1086,20 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             </div>
           ) : (
             <>
-              <h2 className="flex items-center gap-2 text-base font-bold">
-                <ShoppingCart className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                {t('checkout.steps.cart')}
-                <span className="ml-auto font-sans text-sm font-normal text-muted-foreground">
-                  {t('checkout.items', { count: cart.length })}
-                </span>
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="flex flex-1 items-center gap-2 text-base font-bold">
+                  <ShoppingCart className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                  {t('checkout.steps.cart')}
+                  <span className="ml-auto font-sans text-sm font-normal text-muted-foreground">
+                    {t('checkout.items', { count: cart.length })}
+                  </span>
+                </h2>
+                {mobile && (
+                  <Button variant="ghost" size="sm" onClick={clearCart} disabled={isSubmitting}>
+                    {t('checkout.clear')}
+                  </Button>
+                )}
+              </div>
               <ul className="divide-y rounded-xl border bg-card">
                 {cart.map((entry) => (
                   <CartLine
@@ -857,203 +1122,57 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
           {cart.length > 0 && (
             <>
-              {/* Sum and the way to finish stay in reach, however long the cart is */}
-              <StickyActionBar className="gap-2 max-lg:order-last lg:bottom-4 lg:mx-0 lg:gap-3 lg:rounded-xl lg:border lg:bg-card lg:p-4 lg:shadow-lg lg:backdrop-blur-none">
-                {/* Step 2 names itself on phones too: where the money part begins. The way
-                    to pay sits beside it, so card payments take no extra row on a phone */}
-                <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                  <StepHeading step={2} active={step === 2}>
-                    {t('checkout.steps.money')}
-                  </StepHeading>
-                  {cardPayments && (
-                    <PaymentMethodToggle
-                      value={paymentMethod}
-                      onChange={setChosenMethod}
-                      disabled={isSubmitting}
-                    />
-                  )}
-                </div>
-                {directSale && (
-                  <div className="flex w-full items-baseline justify-between text-sm text-muted-foreground">
-                    <span>{t('checkout.direct.paidToSeller')}</span>
-                    <span className="tabular-nums">{formatPrice(total)} €</span>
-                  </div>
-                )}
-                <div className="flex w-full items-baseline justify-between">
-                  <span>
-                    {directSale
-                      ? ready.some(
-                          (line) =>
-                            line.commissionPercent !== undefined &&
-                            line.commissionPercent !== commissionPercent
-                        )
-                        ? // Sellers of fee groups pay their own percentage
-                          t('checkout.direct.sumMixed', { count: ready.length })
-                        : t('checkout.direct.sum', {
-                            count: ready.length,
-                            percent: commissionPercent,
-                          })
-                      : // Only what the sum holds: marked items are not part of it
-                        t('checkout.sum', { count: ready.length })}
-                  </span>
-                  <span className="font-display text-2xl font-extrabold tabular-nums lg:text-4xl">
-                    {formatPrice(taken)} €
-                  </span>
-                </div>
-                {byCard ? (
-                  // Card: what the terminal is, instead of the change for cash
-                  <>
-                    {sumUp.available && (
-                      <SumUpPanel sumUp={sumUp} disabled={isSubmitting} eventId={eventId} />
-                    )}
-                    {solo.oauth && !offline.offline && (
-                      <SumUpSoloPanel solo={solo} disabled={isSubmitting} eventId={eventId} />
-                    )}
-                    {!viaSumUp && (
-                      <p className="flex w-full items-center gap-2 text-sm text-muted-foreground">
-                        <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {t('checkout.cardHint')}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div className="flex w-full items-center gap-2 sm:gap-3">
-                    <Label
-                      htmlFor="checkout-given"
-                      className="min-w-0 text-sm text-muted-foreground"
-                    >
-                      {t('checkout.given')}
-                    </Label>
-                    <div className="relative shrink-0">
-                      <Input
-                        id="checkout-given"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        className="h-10 w-24 pr-7 text-right tabular-nums sm:w-28"
-                        value={given}
-                        onChange={(e) => setGiven(e.target.value)}
-                        aria-invalid={givenInvalid || undefined}
-                        aria-describedby={givenInvalid ? 'checkout-given-hint' : undefined}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                      >
-                        €
-                      </span>
+              {mobile ? (
+                <StickyActionBar className="order-last gap-2">
+                  <div className="min-w-fit flex-1">
+                    <div className="text-sm text-muted-foreground">
+                      {directSale
+                        ? t('checkout.collectCommission')
+                        : t('checkout.items', { count: ready.length })}
                     </div>
-                    {givenInvalid && (
-                      <span id="checkout-given-hint" className="ml-auto text-sm text-destructive">
-                        {t('checkout.givenInvalid')}
-                      </span>
-                    )}
-                    {/* Read out as it changes: the change is what the helper hands back */}
-                    <span className="ml-auto shrink-0 empty:hidden">
-                      {change !== null && allReady && (
-                        <span
-                          aria-hidden="true"
-                          data-testid="checkout-change"
-                          className={cn(
-                            'block whitespace-nowrap rounded-lg px-2.5 py-1.5 font-display text-base font-extrabold tabular-nums sm:px-3 sm:text-lg',
-                            change < 0
-                              ? 'bg-danger-soft text-danger-soft-foreground'
-                              : 'bg-tag-soft text-tag-soft-foreground'
-                          )}
-                        >
-                          {changeText}
-                        </span>
-                      )}
-                    </span>
-                    <span aria-live="polite" className="sr-only">
-                      {announcedChange}
-                    </span>
+                    <strong className="whitespace-nowrap font-display text-xl tabular-nums">
+                      {formatPrice(taken)} €
+                    </strong>
                   </div>
-                )}
-                {/* A sale is only one tap away otherwise; a changed cart or way to pay asks
-                    again. SumUp confirms the payment itself, before the sale is booked */}
-                {!viaSumUp && (
-                  <Label
-                    htmlFor="checkout-money-received"
-                    className={cn(
-                      'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-base font-semibold',
-                      moneyReceived && 'border-success bg-success-soft text-success-soft-foreground'
-                    )}
+                  <Sheet
+                    open={paying}
+                    onOpenChange={(open) => {
+                      if (!isSubmitting) setPaying(open);
+                    }}
                   >
-                    <Checkbox
-                      id="checkout-money-received"
-                      checked={moneyReceived}
-                      disabled={!allReady || isSubmitting}
-                      onCheckedChange={(checked) => setPaidFor(checked ? saleKey : null)}
-                      className="size-5"
-                    />
-                    {byCard
-                      ? t('checkout.receivedCard', { total: formatPrice(taken) })
-                      : directSale
-                        ? t('checkout.direct.received', { total: formatPrice(taken) })
-                        : t('checkout.received', { total: formatPrice(total) })}
-                  </Label>
-                )}
-                {belowSumUpMinimum && (
-                  <p className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    {t('checkout.sumup.minimum', { min: formatPrice(SUMUP_MIN_AMOUNT) })}
-                  </p>
-                )}
-                <div className="flex w-full gap-2">
-                  {viaSumUp ? (
-                    <Button
-                      loading={isSubmitting}
-                      size="lg"
-                      className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
-                      disabled={
-                        !allReady ||
-                        !emailValid ||
-                        belowSumUpMinimum ||
-                        isSubmitting ||
-                        sumUp.busy ||
-                        solo.busy
-                      }
-                      onClick={() => void chargeWithSumUp()}
+                    <SheetTrigger asChild>
+                      <Button
+                        size="lg"
+                        className="h-12 gap-2.5 px-4"
+                        disabled={!canCollect || isSubmitting}
+                        aria-current={canCollect && !paying ? 'step' : undefined}
+                      >
+                        <StepNumber step={2} active={canCollect} onPrimary />
+                        {t('checkout.collect')}
+                      </Button>
+                    </SheetTrigger>
+                    <SheetContent
+                      side="bottom"
+                      aria-describedby={undefined}
+                      onOpenAutoFocus={(e) => {
+                        e.preventDefault();
+                        if (e.target instanceof HTMLElement) e.target.focus();
+                      }}
+                      className="max-h-[90dvh] overflow-y-auto rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
                     >
-                      {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
-                      {isSubmitting ? t('checkout.sumup.charging') : t('checkout.sumup.charge')}
-                    </Button>
-                  ) : (
-                    <Button
-                      loading={isSubmitting}
-                      size="lg"
-                      className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
-                      disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
-                      onClick={submit}
-                    >
-                      {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
-                      {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
-                    </Button>
+                      <SheetTitle className="sr-only">{t('checkout.steps.pay')}</SheetTitle>
+                      <div className="flex flex-wrap items-center gap-3">{payment}</div>
+                    </SheetContent>
+                  </Sheet>
+                  {!allReady && lines.some((line) => line && !line.ok) && (
+                    <p className="w-full text-sm text-destructive">{t('checkout.removeMarked')}</p>
                   )}
-                  <Button size="lg" variant="outline" onClick={clearCart} disabled={isSubmitting}>
-                    {t('checkout.clear')}
-                  </Button>
-                </div>
-                {/* The tick stays by hand (#251); a contradiction only gets a word */}
-                {!byCard && moneyReceived && change !== null && change < 0 && (
-                  <p className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    {t('checkout.missingButReceived', { amount: formatPrice(-change) })}
-                  </p>
-                )}
-                {!byCard && changeUnlikely && (
-                  <p className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    {t('checkout.changeUnlikely')}
-                  </p>
-                )}
-                {!allReady && lines.some((line) => line && !line.ok) && (
-                  <p className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    {t('checkout.removeMarked')}
-                  </p>
-                )}
-              </StickyActionBar>
+                </StickyActionBar>
+              ) : (
+                <StickyActionBar className="lg:bottom-4 lg:mx-0 lg:gap-3 lg:rounded-xl lg:border lg:bg-card lg:p-4 lg:shadow-lg lg:backdrop-blur-none">
+                  {payment}
+                </StickyActionBar>
+              )}
               {emailOpen || buyerEmail ? (
                 <div className="space-y-1 rounded-xl border bg-card p-4">
                   <Label htmlFor="checkout-email">{t('checkout.email')}</Label>
@@ -1113,8 +1232,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     );
   }
   return (
-    <div className="page-wide space-y-6">
+    <div className="page-wide space-y-2 lg:space-y-6">
       <PageHeader
+        className="flex-row items-center justify-between"
         title={
           <span className="flex items-center gap-2">
             {showBack && (
@@ -1125,13 +1245,24 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               </Button>
             )}
             {t('checkout.title')}
+            {mobile && !offline.offline && (
+              <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
+                <span className="size-2 rounded-full bg-success" />
+                {t('checkout.online')}
+              </span>
+            )}
           </span>
         }
         actions={
-          <Button asChild variant="outline" className="max-sm:hidden">
+          <Button
+            asChild
+            variant="outline"
+            className="max-sm:size-10 max-sm:px-0"
+            aria-label={t('checkout.fullscreen')}
+          >
             <Link to={`/events/view/${eventId}/checkout/fullscreen`}>
               <Maximize2 className="h-4 w-4" />
-              {t('checkout.fullscreen')}
+              <span className="max-sm:hidden">{t('checkout.fullscreen')}</span>
             </Link>
           </Button>
         }
@@ -1183,22 +1314,46 @@ function DeskBar({
 }
 
 /** The commission of a direct-sale line; below its full amount the seller's fee cap is reached. */
-function DirectCommission({ full, taken = full }: { full: number; taken?: number }) {
+function DirectCommission({
+  full,
+  taken = full,
+  least,
+}: {
+  full: number;
+  taken?: number;
+  /** The least commission per item, not the percentage (#362) */
+  least: boolean;
+}) {
   const { t } = useTranslation('organizer');
   const capped = taken < full;
   return (
     <span
       className={cn(
-        'whitespace-nowrap text-xs tabular-nums',
+        // On a phone it wraps, so it leaves the title its room
+        'max-w-28 text-right text-xs tabular-nums sm:max-w-none sm:whitespace-nowrap',
         capped ? 'text-success-soft-foreground' : 'text-muted-foreground'
       )}
       data-testid="checkout-commission"
     >
-      {capped && taken === 0
-        ? t('checkout.direct.capReached')
-        : t(capped ? 'checkout.direct.commissionCapped' : 'checkout.direct.commission', {
-            amount: formatPrice(taken),
-          })}
+      {least && !capped ? (
+        <span className="inline-flex items-center gap-1">
+          <span className="lg:hidden">
+            {t('checkout.direct.leastShort', { amount: formatPrice(taken) })}
+          </span>
+          <span className="max-lg:hidden">
+            {t('checkout.direct.commissionLeast', { amount: formatPrice(taken) })}
+          </span>
+          <InfoTip label={t('checkout.direct.commissionLeast', { amount: formatPrice(taken) })}>
+            {t('checkout.direct.leastHint')}
+          </InfoTip>
+        </span>
+      ) : capped && taken === 0 ? (
+        t('checkout.direct.capReached')
+      ) : (
+        t(capped ? 'checkout.direct.commissionCapped' : 'checkout.direct.commission', {
+          amount: formatPrice(taken),
+        })
+      )}
     </span>
   );
 }
@@ -1259,6 +1414,7 @@ function CartLine({
       sellerId: item.sellerId,
       feeCapLeft: item.feeCapLeft,
       commissionPercent: item.commissionPercent,
+      minCommission: item.minCommission,
       invoice: {
         description: item.attributes
           .map((a) => `${categoryFieldText(a, 'label') ?? a.label}: ${a.value}`)
@@ -1306,14 +1462,15 @@ function CartLine({
 
   useEffect(() => onResolved(entry.productId, line), [entry.productId, line, onResolved]);
 
+  const [expanded, setExpanded] = useState(false);
   const hasOptions =
     !!item && (directSale || (offers?.length ?? 0) > 0 || item.minimumPrice !== undefined);
 
   return (
-    <li className="flex gap-3 p-3" data-testid="checkout-line">
+    <li className="flex gap-2 p-2 lg:gap-3 lg:p-3" data-testid="checkout-line">
       <Link
         to={`/products/view/${entry.productId}`}
-        className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted transition-opacity hover:opacity-80"
+        className="size-10 lg:size-14 shrink-0 overflow-hidden rounded-md bg-muted transition-opacity hover:opacity-80"
         aria-label={item ? item.title : t('checkout.details')}
       >
         {item && (
@@ -1325,7 +1482,7 @@ function CartLine({
         )}
       </Link>
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2 max-[360px]:flex-wrap">
           <div className="min-w-0">
             {item === undefined ? (
               <Skeleton className="my-0.5 h-5 w-40 max-w-full" />
@@ -1340,16 +1497,36 @@ function CartLine({
               </p>
             )}
             {item && item.attributes.length > 0 && (
-              <ul className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                {item.attributes.map((attribute) => (
-                  <li key={attribute.label} className="[overflow-wrap:anywhere]">
-                    {categoryFieldText(attribute, 'label') ?? attribute.label}: {attribute.value}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  {item.attributes.map((attribute, index) => (
+                    <li
+                      key={attribute.label}
+                      className={cn(
+                        '[overflow-wrap:anywhere]',
+                        index > 0 && !expanded && 'max-lg:hidden'
+                      )}
+                    >
+                      {categoryFieldText(attribute, 'label') ?? attribute.label}: {attribute.value}
+                    </li>
+                  ))}
+                </ul>
+                {item.attributes.length > 1 && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    className="min-h-7 text-xs font-medium text-primary lg:hidden"
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    {expanded
+                      ? t('checkout.less')
+                      : t('checkout.more', { count: item.attributes.length - 1 })}
+                  </button>
+                )}
+              </>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {line?.ok && (
               <span className="flex flex-col items-end">
                 <span className="whitespace-nowrap font-semibold tabular-nums">
@@ -1357,7 +1534,16 @@ function CartLine({
                 </span>
                 {directSale && (
                   <DirectCommission
-                    full={commissionOf(line.price, line.commissionPercent ?? commissionPercent)}
+                    full={commissionOf(
+                      line.price,
+                      line.commissionPercent ?? commissionPercent,
+                      line.minCommission
+                    )}
+                    least={leastCommissionApplies(
+                      line.price,
+                      line.commissionPercent ?? commissionPercent,
+                      line.minCommission
+                    )}
                     taken={commission}
                   />
                 )}
@@ -1392,9 +1578,16 @@ function CartLine({
         ) : null}
 
         {hasOptions && item && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-2 text-sm',
+              directSale &&
+                entry.choice === 'negotiated' &&
+                'max-[380px]:-ml-12 max-[380px]:flex-nowrap'
+            )}
+          >
             <select
-              className="min-w-0 max-w-full rounded-md border bg-background px-2 py-1"
+              className="min-w-0 max-w-full rounded-md border bg-background px-2 py-1 max-lg:min-h-10"
               value={entry.choice}
               aria-label={t('checkout.price')}
               onChange={(e) => onChange({ choice: e.target.value as PriceChoice })}
@@ -1422,7 +1615,7 @@ function CartLine({
             </select>
             {entry.choice === 'negotiated' && (
               <Input
-                className="h-8 w-28"
+                className="h-10 w-24 shrink-0 max-[380px]:w-20 lg:h-8 lg:w-28"
                 inputMode="decimal"
                 value={entry.negotiatedInput}
                 onChange={(e) => onChange({ negotiatedInput: e.target.value })}

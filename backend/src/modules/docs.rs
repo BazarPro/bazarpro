@@ -578,6 +578,8 @@ pub struct EventSeller {
     pub fee_group_label: Option<String>,
     /// The commission percent applied at the payout
     pub commission_percent: Option<Decimal>,
+    /// The least commission per sold item applied at the payout (#362)
+    pub min_commission: Option<Decimal>,
     #[serde(with = "ms_opt")]
     pub private_seller_confirmed_at: Option<DateTime<Utc>>,
     pub seller_snapshot: Option<Value>,
@@ -587,7 +589,7 @@ pub const EVENT_SELLER_COLUMNS: &str =
     "id, created_at, event_id, user_id, total_fee, commission_fee,
     sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, number, intake_fee,
     intake_fee_items, fee_cap_credit, fee_group_id, fee_group_decided_at, fee_group_label,
-    commission_percent, private_seller_confirmed_at, seller_snapshot";
+    commission_percent, min_commission, private_seller_confirmed_at, seller_snapshot";
 
 pub async fn event_seller(
     conn: &mut PgConnection,
@@ -637,6 +639,8 @@ pub struct Purchase {
     pub seller_number: Option<i32>,
     /// Paid to the seller at the item; the cash desk took only the commission
     pub direct_sale: bool,
+    /// Booked with the least commission per item instead of the percentage (#362)
+    pub min_commission_applied: bool,
 }
 
 impl Purchase {
@@ -667,7 +671,7 @@ pub fn desk_takes(direct: bool, total: Decimal, commission: Decimal) -> Decimal 
 pub const PURCHASE_COLUMNS: &str = "id, created_at, product_id, event_id, seller_id, total_amount,
     commission_amount, payout_amount, payout_status, payout_date, discount_percent, list_price,
     price_source::text AS price_source, offer_id, product_title, category_id, category_label,
-    product_attributes, seller_number, direct_sale";
+    product_attributes, seller_number, direct_sale, min_commission_applied";
 
 pub async fn purchases_where<P>(
     conn: &mut PgConnection,

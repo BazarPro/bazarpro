@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from './api/types';
 import {
+  commissionFact,
   describeFeeGroups,
   formGroupAdvantages,
   describeSellerFees,
   describeSellerRules,
   describeSellerSchedule,
+  feeGroupAdvantages,
   feesFromForm,
 } from './sellerFees';
 
@@ -96,6 +98,33 @@ describe('describeSellerFees', () => {
       },
     });
     expect(example?.groups).toEqual(['Für Vereinsmitglieder: 142,50 €.']);
+  });
+
+  it('names the least commission with a cheap item as example (#362)', () => {
+    const { lines, example } = describeSellerFees({
+      commission: 10,
+      features: { minCommission: 0.5 },
+    });
+    expect(lines).toEqual(['10 % Provision auf jeden verkauften Artikel, mindestens 0,50 €']);
+    expect(example?.least).toBe('Für einen Artikel für 1,00 € zahlst du 0,50 € Provision.');
+    // Without a percentage it is a flat amount per sale
+    const flat = describeSellerFees({ commission: 0, features: { minCommission: 0.5 } });
+    expect(flat.lines).toEqual(['0,50 € Provision pro verkauftem Artikel']);
+    expect(flat.example?.total).toBe(58.5);
+    expect(flat.example?.least).toBeUndefined();
+    // The bazaar keeps half anyway: the least commission does not decide there
+    const half = describeSellerFees({ commission: 50, features: { minCommission: 0.5 } });
+    expect(half.example?.least).toBeUndefined();
+  });
+
+  it('has the commission in a few words for cards', () => {
+    expect(commissionFact({ commission: 10 })).toBe('10 % Provision');
+    expect(commissionFact({ commission: 10, features: { minCommission: 0.5 } })).toBe(
+      '10 % Provision, mind. 0,50 €'
+    );
+    expect(commissionFact({ commission: 0, features: { minCommission: 0.5 } })).toBe(
+      '0,50 € pro Verkauf'
+    );
   });
 
   it('has nothing to explain without fees', () => {
@@ -306,6 +335,25 @@ describe('describeFeeGroups', () => {
         how: 'Vergibt der Veranstalter',
       },
     ]);
+  });
+
+  it('compares the least commission of a group with that of the bazaar (#362)', () => {
+    const advantages = (group: object, minCommission?: number) =>
+      feeGroupAdvantages(
+        { commission: 10, features: { minCommission } },
+        { id: 'm', label: 'Mitglieder', commission: 5, assignment: 'selfDeclared', ...group }
+      );
+    const percent = '5 % Provision statt 10 %';
+    expect(advantages({ minCommission: 0.2 }, 0.5)).toEqual([
+      percent,
+      'mindestens 0,20 € statt 0,50 € pro verkauftem Artikel',
+    ]);
+    expect(advantages({}, 0.5)).toEqual([percent, 'keine Mindestprovision']);
+    expect(advantages({ minCommission: 0.2 })).toEqual([
+      percent,
+      'mindestens 0,20 € pro verkauftem Artikel',
+    ]);
+    expect(advantages({ minCommission: 0.5 }, 0.5)).toEqual([percent]);
   });
 
   it('reads the values of the event form, where empty numbers are NaN', () => {

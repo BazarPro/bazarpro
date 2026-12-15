@@ -67,6 +67,9 @@ export function MySalesPage() {
         groups.map((group) => {
           // With an intake fee and few sales the seller pays the bazaar instead
           const owes = group.totals.payout < -0.005;
+          const least = group.event.minCommission
+            ? formatPrice(group.event.minCommission)
+            : undefined;
           // Direct sales can leave nothing to hand over in either direction
           const even = Math.abs(group.totals.payout) < 0.005;
           // Direct sales: the buyer paid the seller, who paid the commission at the desk
@@ -210,11 +213,15 @@ export function MySalesPage() {
                   <div className="flex justify-between">
                     <dt className="text-muted-foreground">
                       {group.event.feeGroup
-                        ? t('mySales.bazaarFeeGroup', {
+                        ? t(least ? 'mySales.bazaarFeeGroupLeast' : 'mySales.bazaarFeeGroup', {
                             percent: group.event.commissionPercent,
+                            least,
                             group: group.event.feeGroup,
                           })
-                        : t('mySales.bazaarFee', { percent: group.event.commissionPercent })}
+                        : t(least ? 'mySales.bazaarFeeLeast' : 'mySales.bazaarFee', {
+                            percent: group.event.commissionPercent,
+                            least,
+                          })}
                     </dt>
                     <dd>
                       {group.totals.commission > 0 ? '−' : ''}

@@ -756,6 +756,9 @@ struct FeaturesArgs {
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
+    /// Some(None) (null) clears it; left out, the stored value stays (older apps)
+    #[serde(default, with = "serde_with::rust::double_option")]
+    min_commission: Option<Option<f64>>,
     intake_fee: Option<f64>,
     /// Some(None) (null) clears it; left out, the stored value stays (older apps)
     #[serde(default, with = "serde_with::rust::double_option")]
@@ -851,6 +854,7 @@ struct FeeGroupArgs {
     id: String,
     label: String,
     commission: f64,
+    min_commission: Option<f64>,
     intake_fee: Option<f64>,
     max_fees_per_seller: Option<f64>,
     max_items_per_seller: Option<f64>,
@@ -917,6 +921,9 @@ fn sanitize_fee_groups(groups: Vec<FeeGroupArgs>) -> AppResult<Value> {
             "commission".into(),
             json!((group.commission * 100.0).round() / 100.0),
         );
+        if let Some(least) = sanitize_min_commission(group.min_commission)? {
+            entry.insert("minCommission".into(), json!(least));
+        }
         if let Some(fee) = sanitize_intake_fee(group.intake_fee)? {
             entry.insert("intakeFee".into(), json!(fee));
         }
@@ -961,6 +968,18 @@ fn sanitize_fee_cap(cap: Option<f64>) -> AppResult<Option<f64>> {
             Err(AppError::bad_request("event.feeCapRange"))
         }
         Some(cap) => Ok(Some((cap * 100.0).round() / 100.0)),
+    }
+}
+
+/// The least commission per sold item in €; 0 is none.
+fn sanitize_min_commission(least: Option<f64>) -> AppResult<Option<f64>> {
+    match least {
+        None => Ok(None),
+        Some(least) if least.is_nan() => Ok(None),
+        Some(least) if !(0.0..=100.0).contains(&least) => {
+            Err(AppError::bad_request("event.minCommissionRange"))
+        }
+        Some(least) => Ok(Some((least * 100.0).round() / 100.0).filter(|least| *least > 0.0)),
     }
 }
 
@@ -1126,6 +1145,14 @@ fn sanitize_features(
                     .map(str::to_owned))
                 .unwrap_or_else(|| "number".to_owned())
         ),
+    );
+    put(
+        "minCommission",
+        json!(sanitize_min_commission(
+            features
+                .min_commission
+                .unwrap_or_else(|| previous_number("minCommission"))
+        )?),
     );
     put(
         "intakeFee",
@@ -1376,6 +1403,7 @@ fn check_fee_groups_lock(
     });
     for group in added_helper_groups {
         if group.commission > commission
+            || group.min_commission.unwrap_or_default() > new.min_commission.unwrap_or_default()
             || group.intake_fee.unwrap_or_default() > new.intake_fee.unwrap_or_default()
             || infinite(group.max_fees_per_seller.or(new.max_fees_per_seller))
                 > infinite(new.max_fees_per_seller)
@@ -1404,6 +1432,7 @@ fn check_fee_groups_lock(
                 g.commission,
                 g.intake_fee.unwrap_or_default(),
                 infinite(g.max_fees_per_seller.or(f.max_fees_per_seller)),
+                g.min_commission.unwrap_or_default(),
             )
         };
         let (before, after) = (fees(group, old), fees(next, new));
@@ -1419,6 +1448,7 @@ fn check_fee_groups_lock(
         } else if after.0 > before.0
             || after.1 > before.1
             || after.2 > before.2
+            || after.3 > before.3
             || group.assignment != next.assignment
         {
             return Err(AppError::bad_request("event.feeGroupsOnlyLower"));
@@ -1708,13 +1738,16 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         }
     }
     if !admin && fees_locked(ctx, &event).await? {
-        let fee = |features: Option<&Value>| {
+        let fee = |features: Option<&Value>, key: &str| {
             features
-                .and_then(|f| f.get("intakeFee"))
+                .and_then(|f| f.get(key))
                 .and_then(Value::as_f64)
                 .unwrap_or(0.0)
         };
-        let (old_fee, new_fee) = (fee(event.features.as_ref()), fee(Some(&features)));
+        let before_after =
+            |key: &str| (fee(event.features.as_ref(), key), fee(Some(&features), key));
+        let (old_fee, new_fee) = before_after("intakeFee");
+        let (old_least, new_least) = before_after("minCommission");
         // No cap is the highest one
         let cap = |features: Option<&Value>| {
             features
@@ -1724,10 +1757,18 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         };
         let (old_cap, new_cap) = (cap(event.features.as_ref()), cap(Some(&features)));
         if running {
-            if commission != event.commission || new_fee != old_fee || new_cap != old_cap {
+            if commission != event.commission
+                || new_least != old_least
+                || new_fee != old_fee
+                || new_cap != old_cap
+            {
                 return Err(AppError::bad_request("event.runningNoFees"));
             }
-        } else if commission > event.commission || new_fee > old_fee || new_cap > old_cap {
+        } else if commission > event.commission
+            || new_least > old_least
+            || new_fee > old_fee
+            || new_cap > old_cap
+        {
             return Err(AppError::bad_request("event.feesOnlyLower"));
         }
         let limit = |features: Option<&Value>| {
@@ -2363,16 +2404,19 @@ mod tests {
 
     #[test]
     fn item_limit_and_fee_cap_stay_unless_cleared() {
-        let stored = json!({ "maxItemsTotal": 200.0, "maxFeesPerSeller": 20.0 });
+        let stored = json!({ "maxItemsTotal": 200.0, "maxFeesPerSeller": 20.0,
+            "minCommission": 0.5 });
         // An older app does not send them: kept
         let kept = sanitize_features(FeaturesArgs::default(), Some(&stored), &known()).unwrap();
         assert_eq!(kept["maxItemsTotal"], 200.0);
         assert_eq!(kept["maxFeesPerSeller"], 20.0);
+        assert_eq!(kept["minCommission"], 0.5);
         // Sent as null: cleared
         let cleared = sanitize_features(
             FeaturesArgs {
                 max_items_total: Some(None),
                 max_fees_per_seller: Some(None),
+                min_commission: Some(None),
                 ..FeaturesArgs::default()
             },
             Some(&stored),
@@ -2381,6 +2425,18 @@ mod tests {
         .unwrap();
         assert!(cleared.get("maxItemsTotal").is_none());
         assert!(cleared.get("maxFeesPerSeller").is_none());
+        assert!(cleared.get("minCommission").is_none());
+        // 0 is none
+        let zero = sanitize_features(
+            FeaturesArgs {
+                min_commission: Some(Some(0.0)),
+                ..FeaturesArgs::default()
+            },
+            Some(&stored),
+            &known(),
+        )
+        .unwrap();
+        assert!(zero.get("minCommission").is_none());
     }
 
     #[test]
@@ -2452,6 +2508,13 @@ mod tests {
                 ..Default::default()
             }),
             Some("event.feeCapRange")
+        );
+        assert_eq!(
+            err(FeaturesArgs {
+                min_commission: Some(Some(101.0)),
+                ..Default::default()
+            }),
+            Some("event.minCommissionRange")
         );
     }
 

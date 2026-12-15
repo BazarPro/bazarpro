@@ -422,6 +422,47 @@ async fn helpers_are_in_their_group_while_they_have_the_role(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_least_commission_follows_the_group(db: PgPool) {
+    let mut features = groups();
+    features["minCommission"] = json!(0.5);
+    let desk = Desk::new(db.clone(), features).await;
+    fixtures::event_seller(&db, desk.event, desk.seller, 1, false).await;
+    let (product, relation) = desk.item("Fahrradklingel", 2.0).await;
+    desk.sell(json!({ "eventProductId": relation })).await;
+    assert_eq!(desk.purchase(product).await.unwrap().1, 0.5);
+    let applied = || async {
+        let applied: bool = scalar!(
+            &db,
+            "SELECT min_commission_applied FROM purchases WHERE product_id = $1",
+            product
+        );
+        applied
+    };
+    assert!(applied().await);
+
+    // Helpers pay 0 % and have no least commission of their own
+    for (mutation, args, commission) in [
+        (
+            "eventRoles.addCoOrganizerForEvent",
+            json!({ "eventId": desk.event, "userId": desk.seller, "permissions": [] }),
+            0.0,
+        ),
+        (
+            "eventRoles.removeCoOrganizerForEvent",
+            json!({ "eventId": desk.event, "userId": desk.seller }),
+            0.5,
+        ),
+    ] {
+        desk.app
+            .mutation(mutation, args, Some(&desk.team))
+            .await
+            .ok();
+        assert_eq!(desk.purchase(product).await.unwrap().1, commission);
+        assert_eq!(applied().await, commission > 0.0);
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn the_organizer_puts_sellers_in_a_group_by_hand(db: PgPool) {
     let m = Market::new(db.clone()).await;
     let (seller, session) = m.join("Kuchenbäckerin", None).await;

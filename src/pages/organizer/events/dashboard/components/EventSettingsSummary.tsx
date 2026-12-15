@@ -178,6 +178,11 @@ export function EventSettingsSummary({
         {event.commission} %
       </Row>,
       <Features key="features" label={t('summary.features')}>
+        {features.minCommission !== undefined &&
+          feature(
+            true,
+            t('summary.minCommission', { amount: formatPrice(features.minCommission) })
+          )}
         {features.intakeFee !== undefined &&
           feature(true, t('summary.intakeFee', { amount: formatPrice(features.intakeFee) }))}
         {features.maxFeesPerSeller !== undefined &&

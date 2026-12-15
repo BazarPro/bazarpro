@@ -47,6 +47,8 @@ export interface SellerPrintout {
     | 'sellerNumber'
     | 'totalRevenue'
     | 'commission'
+    | 'commissionPercent'
+    | 'minCommission'
     | 'receivedDirectly'
     | 'intakeFee'
     | 'feeCapCredit'
@@ -118,14 +120,20 @@ export function itemRows(
 }
 
 /** The same lines as on the settlement screen, without the final amount. */
-export function settlementRows({ event, seller, items }: SellerPrintout): string[][] {
+export function settlementRows({ seller, items }: SellerPrintout): string[][] {
   const rows = [
     [
       settleText('sold', { count: items.filter((item) => item.status === 'sold').length }),
       `${formatPrice(seller.totalRevenue)} €`,
     ],
     [
-      settleText('commission', { percent: event.commission }),
+      // As on the settlement screen: the seller's own rate, e.g. of their fee group
+      seller.minCommission
+        ? settleText('commissionLeast', {
+            percent: seller.commissionPercent,
+            least: formatPrice(seller.minCommission),
+          })
+        : settleText('commission', { percent: seller.commissionPercent }),
       `${seller.commission > 0 ? '-' : ''}${formatPrice(seller.commission)} €`,
     ],
   ];

@@ -13,6 +13,12 @@ export const USERS = {
   pastOrganizer: 'miriam.okafor@example.org',
   /** Organizer of the bazaars waiting for approval and rejected */
   newOrganizer: 'jonas.weber@example.org',
+  /** Organizer of the showcase with a least commission (min-commission.sql) */
+  showcaseOrganizer: 'user1@bazarpro.de',
+  /** Dealer who sold a bell for 2 € there */
+  dealer: 'haendler@bazarpro.de',
+  /** Organizer of the bike market, a direct sale */
+  bikeOrganizer: 'jonas.weber@example.org',
   /** Helper at the cash desk of the kids' bazaar */
   helper: 'lena.hoffmann@example.org',
   /** Seller at the running kids' bazaar, with items in every state */
@@ -27,6 +33,8 @@ export const USERS = {
 export const KIDS_BAZAAR = 'Kinderbasar Kita Sonnenschein';
 export const SKI_BAZAAR = 'Skibasar Skiclub Blautal';
 export const BIKE_MARKET = 'Fahrradflohmarkt Ulm';
+/** 10 % commission, at least 0.50 € per sold item (min-commission.sql) */
+export const SHOWCASE = 'Fahrradbörse Bürgerhalle (alle Funktionen)';
 export const YARD_SALE = 'Hofflohmarkt Südstadt';
 export const BOOK_SALE = 'Bücherflohmarkt Stadtbibliothek';
 export const FULL_BAZAAR = 'Kleiderbasar Gemeindehaus';

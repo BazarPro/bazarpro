@@ -10,7 +10,7 @@ import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventPhase } from '../../shared/eventPhase';
 import { whenLabel } from '../../lib/eventWhen';
 import { describeRegistration } from '../participation/registrationText';
-import { formatPercent } from '../../lib/sellerFees';
+import { commissionFact } from '../../lib/sellerFees';
 import { dateLocale } from '../../i18n/format';
 import { cn, formatDateRangeDE, formatPrice } from '../../lib/utils';
 
@@ -97,9 +97,9 @@ export function BazaarCard({
   const comma = date.lastIndexOf(', ');
   const registration = describeRegistration(event, now);
   const features = resolveEventFeatures(event);
-  const { commission, intakeFee } = eventFees(event);
+  const { intakeFee } = eventFees(event);
   const facts = [
-    t('facts.commission', { percent: formatPercent(commission) }),
+    commissionFact(event),
     ...(intakeFee ? [t('facts.intakeFee', { fee: formatPrice(intakeFee) })] : []),
     ...(features.directSale ? [t('finder.conditions.directSale')] : []),
     // Only sellers from the region: "Nur aus PLZ 89…"

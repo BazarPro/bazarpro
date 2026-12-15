@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
+  commissionFact,
   describeFeeGroups,
   describeSellerFees,
   describeSellerRules,
   describeSellerSchedule,
-  formatPercent,
   type SellerConditionsEvent,
 } from '../../lib/sellerFees';
 import { eventFees } from '../../shared/feeGroups';
@@ -81,6 +81,7 @@ export function SellerConditions({
             <div className="mt-3 rounded-md border bg-background p-3 text-sm">
               <p className="font-medium">{t('conditions.example')}</p>
               <p className="text-muted-foreground">{example.text}</p>
+              {example.least && <p className="mt-1 text-muted-foreground">{example.least}</p>}
               {example.groups.map((group) => (
                 <p key={group} className="mt-1 text-muted-foreground">
                   {group}
@@ -218,9 +219,9 @@ export function ConditionFacts({
   detailsId?: string;
 }) {
   const { t } = useTranslation('events');
-  const { commission, intakeFee = 0, maxItemsPerSeller } = eventFees(event);
+  const { intakeFee = 0, maxItemsPerSeller } = eventFees(event);
   const facts: { icon: LucideIcon; text: string }[] = [
-    { icon: Percent, text: t('facts.commission', { percent: formatPercent(commission) }) },
+    { icon: Percent, text: commissionFact(event) },
     ...(intakeFee > 0
       ? [{ icon: Coins, text: t('facts.intakeFee', { fee: formatPrice(intakeFee) }) }]
       : []),

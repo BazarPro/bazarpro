@@ -36,6 +36,7 @@ struct Stored {
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
+    min_commission: Option<f64>,
     intake_fee: Option<f64>,
     max_fees_per_seller: Option<f64>,
     private_sellers_only: Option<bool>,
@@ -57,6 +58,7 @@ struct StoredFeeGroup {
     id: String,
     label: String,
     commission: f64,
+    min_commission: Option<f64>,
     intake_fee: Option<f64>,
     max_fees_per_seller: Option<f64>,
     max_items_per_seller: Option<f64>,
@@ -86,6 +88,9 @@ pub struct FeeGroup {
     pub label: String,
     /// Percent of each sale
     pub commission: Decimal,
+    /// Least commission in € per sold item; none: only the percentage, also when the
+    /// bazaar has one (helpers with 0 % pay nothing)
+    pub min_commission: Option<Decimal>,
     /// € per accepted item; none: no intake fee
     pub intake_fee: Option<Decimal>,
     /// Own fee cap; none: the bazaar's
@@ -118,6 +123,8 @@ pub struct EventFeatures {
     pub price_on_label: bool,
     /// What tells the sellers' items apart on labels: see `label_mark`
     pub label_mark: String,
+    /// Least commission in € per sold item (#362), e.g. 10 % but at least 0.50 €
+    pub min_commission: Option<Decimal>,
     /// Fixed fee in € per accepted item, kept from the payout
     pub intake_fee: Option<Decimal>,
     /// Upper bound in € of all fees one seller pays (commission and intake fee)
@@ -211,6 +218,14 @@ impl PostalCodes {
 /// How many postal codes a message names; the app's list stops there too
 const DESCRIBED_PREFIXES: usize = 12;
 
+/// A stored least commission in cents; 0 is none.
+fn least_commission(stored: Option<f64>) -> Option<Decimal> {
+    stored
+        .and_then(Decimal::from_f64_retain)
+        .map(|least| least.cents())
+        .filter(|least| *least > Decimal::ZERO)
+}
+
 /// Events created before features existed keep their old behaviour: discounts on (up to
 /// 50 %), everything else off.
 pub fn resolve(features: Option<&Value>) -> EventFeatures {
@@ -241,6 +256,7 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
             Some("none") => "none".to_owned(),
             _ => "universal".to_owned(),
         },
+        min_commission: least_commission(stored.min_commission),
         intake_fee: stored
             .intake_fee
             .and_then(Decimal::from_f64_retain)
@@ -267,6 +283,7 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
                     .unwrap_or_default()
                     .max(Decimal::ZERO)
                     .round_dp(2),
+                min_commission: least_commission(group.min_commission),
                 intake_fee: group
                     .intake_fee
                     .and_then(Decimal::from_f64_retain)

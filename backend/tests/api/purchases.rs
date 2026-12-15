@@ -1431,3 +1431,94 @@ async fn a_direct_sale_takes_commission_only_up_to_the_cap(db: PgPool) {
     // Only what the desk really took is in the till
     assert_eq!(summary["cashInHandSoll"], json!(6.0), "{summary}");
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_sale_costs_at_least_the_least_commission(db: PgPool) {
+    // 10 %, at least 0.50 € per sold item (#362)
+    let desk = Desk::new(db.clone(), json!({ "minCommission": 0.5 })).await;
+    for (title, price, commission) in [
+        ("Würfel", 0.3, 0.3),
+        ("Kartenspiel", 1.0, 0.5),
+        ("Brettspiel", 5.0, 0.5),
+        ("Spielesammlung", 20.0, 2.0),
+    ] {
+        let (product, relation) = desk.item(title, price).await;
+        desk.sell(json!({ "eventProductId": relation })).await;
+        assert_eq!(
+            desk.purchase(product).await.unwrap().1,
+            commission,
+            "{title}"
+        );
+    }
+    let vendor = vendor_of(&desk).await;
+    assert_eq!(vendor["commission"], json!(3.3), "{vendor}");
+    assert_eq!(vendor["minCommission"], json!(0.5));
+    assert_eq!(vendor["payout"], json!(23.0));
+
+    // Receipts name the least commission instead of a percentage worked out from it
+    let seller = fixtures::session(&db, desk.seller).await;
+    let sales = || async {
+        desk.app
+            .query("purchases.getMySales", json!({}), Some(&seller))
+            .await
+            .body["value"][0]
+            .clone()
+    };
+    let group = sales().await;
+    let applied = |title: &str| {
+        let items = group["items"].as_array().unwrap();
+        let item = items.iter().find(|item| item["title"] == title).unwrap();
+        item["sale"]["minCommissionApplied"].clone()
+    };
+    assert_eq!(applied("Kartenspiel"), json!(true), "{group}");
+    assert_eq!(applied("Brettspiel"), json!(false));
+    assert_eq!(group["event"]["minCommission"], json!(0.5));
+
+    // Paid out: what it was settled with stays
+    desk.app
+        .mutation(
+            "eventSeller.settleVendor",
+            json!({ "eventId": desk.event, "vendorUserId": desk.seller }),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    exec!(
+        &db,
+        "UPDATE events SET features = '{}' WHERE id = $1",
+        desk.event
+    );
+    assert_eq!(vendor_of(&desk).await["minCommission"], json!(0.5));
+    assert_eq!(sales().await["event"]["minCommission"], json!(0.5));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_direct_sale_takes_the_least_commission_up_to_the_cap(db: PgPool) {
+    let desk = Desk::new(
+        db.clone(),
+        json!({ "directSale": true, "minCommission": 5, "maxFeesPerSeller": 8 }),
+    )
+    .await;
+    let (first, first_relation) = desk.item("Laufrad", 20.0).await;
+    let (second, second_relation) = desk.item("Roller", 30.0).await;
+    let item = desk
+        .app
+        .query(
+            "purchases.getCheckoutItem",
+            json!({ "eventId": desk.event, "productId": first }),
+            Some(&desk.team),
+        )
+        .await;
+    assert_eq!(item.body["value"]["minCommission"], json!(5.0));
+    let reply = desk
+        .cart(
+            json!([{ "eventProductId": first_relation }, { "eventProductId": second_relation }]),
+            None,
+        )
+        .await
+        .ok();
+    // 5 € instead of 2 €, then the rest of the cap
+    assert_eq!(reply.body["value"]["taken"], json!(8.0));
+    assert_eq!(desk.purchase(first).await.unwrap().1, 5.0);
+    assert_eq!(desk.purchase(second).await.unwrap().1, 3.0);
+}

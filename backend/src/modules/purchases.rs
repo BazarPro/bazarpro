@@ -235,6 +235,7 @@ async fn book(
     let mut commission = fees
         .commission_of(total)
         .ok_or_else(|| AppError::bad_request("checkout.invalidPrice"))?;
+    let min_commission_applied = fees.min_commission_applies(total);
     // The seller pays the commission of a direct sale right away: only up to the fee cap
     let cap = fees.max_fees_per_seller;
     if direct && cap.is_some() {
@@ -285,13 +286,14 @@ async fn book(
     let purchase: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount, payout_amount,
            payout_status, payout_date, discount_percent, list_price, price_source, offer_id,
            product_title, category_id, category_label, product_attributes, seller_number,
-           offer_record_id, desk_sale_id, created_at, payment_method, direct_sale)
+           offer_record_id, desk_sale_id, created_at, payment_method, direct_sale,
+           min_commission_applied)
          VALUES ($1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8, $9::purchase_price_source, $10,
            $11, $12, (SELECT label FROM categories WHERE id = $12), $13,
            (SELECT number FROM event_sellers WHERE event_id = $2 AND user_id = $3),
            (SELECT id FROM offer_records WHERE event_id = $2 AND product_id = $1),
-           $14, COALESCE($15, now()), $16::payment_method, $17)
-         RETURNING id", product.id, event.id, product.vendor_id, total, commission, payout, price.discount, product.price, price.source, price.offer, &product.title, product.product_category, &product.attributes, desk_sale.map(|sale| sale.id), desk_sale.map(|sale| sale.sold_at), desk_sale.map(|sale| sale.method).unwrap_or_default().as_str(), direct);
+           $14, COALESCE($15, now()), $16::payment_method, $17, $18)
+         RETURNING id", product.id, event.id, product.vendor_id, total, commission, payout, price.discount, product.price, price.source, price.offer, &product.title, product.product_category, &product.attributes, desk_sale.map(|sale| sale.id), desk_sale.map(|sale| sale.sold_at), desk_sale.map(|sale| sale.method).unwrap_or_default().as_str(), direct, min_commission_applied);
     snapshot_seller(ctx.conn(), &event, product.vendor_id, false).await?;
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::Product(product.id));
@@ -802,6 +804,8 @@ struct CheckoutItem {
     fee_cap_left: Option<Decimal>,
     /// The seller's commission in percent, when their fee group has its own (#302)
     commission_percent: Option<Decimal>,
+    /// The seller's least commission in € per sold item (#362): their group's or the bazaar's
+    min_commission: Option<Decimal>,
 }
 
 /// What the desk needs of each seller's fees: the commission when it is not the bazaar's
@@ -911,6 +915,7 @@ async fn get_checkout_item(
         seller_id: product.vendor_id,
         fee_cap_left,
         commission_percent,
+        min_commission: fees.min_commission,
         title: product.title,
     }))
 }
@@ -1004,6 +1009,7 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
                 seller_id: product.vendor_id,
                 fee_cap_left: desk_fees.cap_left(product.vendor_id),
                 commission_percent: desk_fees.commission_percent(product.vendor_id),
+                min_commission: desk_fees.book.get(product.vendor_id).min_commission,
             },
         });
     }
@@ -1426,6 +1432,8 @@ struct SalesEvent {
     end_date: DateTime<Utc>,
     /// The seller's commission: their fee group's or the bazaar's
     commission_percent: Decimal,
+    /// The least commission in € per sold item that goes with it (#362)
+    min_commission: Option<Decimal>,
     /// The seller's fee group (#302)
     fee_group: Option<String>,
 }
@@ -1528,18 +1536,20 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
             sales::fee_cap_credit_of(&fees, seller.as_ref(), commission, &intake_fee);
         let paid = seller.as_ref().is_some_and(|s| s.payout_received);
         // Paid out: group and rate as settled, not as the settings are now
-        let (fee_group, commission_percent) = if paid {
+        let (fee_group, commission_percent, min_commission) = if paid {
             (
                 seller.as_ref().and_then(|s| s.fee_group_label.clone()),
                 seller
                     .as_ref()
                     .and_then(|s| s.commission_percent)
                     .unwrap_or(fees.commission),
+                seller.as_ref().and_then(|s| s.min_commission),
             )
         } else {
             (
                 fees.group.as_ref().map(|group| group.label.clone()),
                 fees.commission,
+                fees.min_commission,
             )
         };
         let payout: Decimal = items.iter().map(|i| i.sale.payout).sum::<Decimal>()
@@ -1552,6 +1562,7 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 start_date: event.start_date,
                 end_date: event.end_date,
                 commission_percent,
+                min_commission,
                 fee_group,
             },
             paid: seller.as_ref().is_some_and(|s| s.payout_received),

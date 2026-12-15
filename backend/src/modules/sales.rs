@@ -44,6 +44,8 @@ pub struct SaleInfo {
     pub payout: Decimal,
     /// The buyer paid the seller at the item; the seller paid the commission at the desk
     pub direct_sale: bool,
+    /// The commission is the bazaar's least one per item, not the percentage (#362)
+    pub min_commission_applied: bool,
     #[serde(with = "ms")]
     pub sold_at: DateTime<Utc>,
 }
@@ -73,6 +75,7 @@ pub fn sale_info(purchase: &Purchase) -> SaleInfo {
         commission: purchase.commission_amount,
         payout: purchase.payout_amount,
         direct_sale: purchase.direct_sale,
+        min_commission_applied: purchase.min_commission_applied,
         sold_at: purchase.created_at,
     }
 }

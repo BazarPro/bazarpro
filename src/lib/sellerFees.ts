@@ -1,4 +1,5 @@
 import { formatPrice } from './utils';
+import { commissionOf, leastCommissionApplies } from '../shared/commission';
 import { feeCapCredit } from '../shared/feeCap';
 import { compareFees, eventFees, groupFees, type FeeGroup } from '../shared/feeGroups';
 import { resolveEventFeatures, type StoredEventFeatures } from '../shared/eventFeatures';
@@ -19,6 +20,8 @@ function text(key: string, values?: Record<string, unknown>): string {
 export interface SellerFees {
   /** Percent of the sale price kept by the organizer */
   commission: number;
+  /** Least commission in € per sold item (#362) */
+  minCommission?: number;
   /** Fixed € per accepted item, sold or not */
   intakeFee?: number;
   /** All fees of a seller together at most, in € */
@@ -62,17 +65,20 @@ export interface FeeExample {
   text: string;
   /** Payout when positive, otherwise what the seller pays */
   total: number;
+  /** With a least commission: what a cheap item costs, e.g. "Für einen Artikel für 1,00 € …" */
+  least?: string;
   /** The same for the fee groups whose payout differs, e.g. "Für Mitglieder: 142,50 €." */
   groups: string[];
 }
 
 /** What one seller pays for the example: the fees together and what the cap gives back. */
 function exampleFees(
-  { commission, intakeFee = 0, maxFeesPerSeller }: SellerFees,
+  { commission, minCommission, intakeFee = 0, maxFeesPerSeller }: SellerFees,
   { handedIn, sold, price }: FeeExampleCase
 ) {
   const revenue = sold * price;
-  const commissionFee = commission > 0 ? Math.round(revenue * commission) / 100 : 0;
+  const commissionFee =
+    Math.round(sold * commissionOf(price, commission, minCommission) * 100) / 100;
   const intake = intakeFee > 0 ? Math.round(handedIn * intakeFee * 100) / 100 : 0;
   const full = commissionFee + intake;
   const fees = full - feeCapCredit(full, maxFeesPerSeller);
@@ -88,6 +94,29 @@ function exampleFees(
 const euro = (amount: number) => `${formatPrice(amount)} €`;
 
 /**
+ * The commission in a few words, for cards and chips: "10 % Provision", with a least
+ * commission "10 % Provision, mind. 0,50 €", without a percentage "0,50 € pro Verkauf".
+ */
+export function commissionFact(event: SellerConditionsEvent): string {
+  const { commission, minCommission } = eventFees(event);
+  const key = !minCommission ? 'commission' : commission > 0 ? 'commissionLeast' : 'commissionFlat';
+  return i18n.t(`facts.${key}` as never, {
+    ns: 'events',
+    percent: formatPercent(commission),
+    least: formatPrice(minCommission ?? 0),
+  }) as string;
+}
+
+/** "Für einen Artikel für 1,00 € zahlst du 0,50 € Provision", where the least one decides. */
+function leastExample({ commission, minCommission }: SellerFees): string | undefined {
+  if (!minCommission || commission <= 0) return undefined;
+  // Twice the least commission: an item cheap enough for it, unless the bazaar keeps half
+  const price = minCommission * 2;
+  if (!leastCommissionApplies(price, commission, minCommission)) return undefined;
+  return text('exampleLeast', { price: euro(price), amount: euro(minCommission) });
+}
+
+/**
  * What sellers pay, in plain words, with a worked example in one sentence that fits the
  * kind of bazaar (`features.eventType`, #303); empty without fees. Intake fee, cap and
  * fee groups only show up when the bazaar has them.
@@ -97,10 +126,17 @@ export function describeSellerFees(event: SellerConditionsEvent): {
   example: FeeExample | null;
 } {
   const fees = eventFees(event);
-  const { commission, intakeFee = 0, maxFeesPerSeller } = fees;
+  const { commission, minCommission, intakeFee = 0, maxFeesPerSeller } = fees;
   const lines: string[] = [];
-  if (commission > 0) {
+  if (commission > 0 && !minCommission) {
     lines.push(text('commissionLine', { percent: formatPercent(commission) }));
+  } else if (minCommission) {
+    lines.push(
+      text(commission > 0 ? 'commissionLineLeast' : 'commissionLineFlat', {
+        percent: formatPercent(commission),
+        least: formatPrice(minCommission),
+      })
+    );
   }
   if (intakeFee > 0) {
     lines.push(text('intakeFeeLine', { fee: formatPrice(intakeFee) }));
@@ -141,7 +177,7 @@ export function describeSellerFees(event: SellerConditionsEvent): {
       ? []
       : [text('exampleGroup', { label: group.label.trim(), amount: euro(own) })];
   });
-  return { lines, example: { text: exampleText, total, groups } };
+  return { lines, example: { text: exampleText, total, least: leastExample(fees), groups } };
 }
 
 export interface FeeGroupTerms {
@@ -165,6 +201,19 @@ export function feeGroupAdvantages(event: SellerConditionsEvent, group: FeeGroup
           percent: formatPercent(fees.commission),
           base: formatPercent(base.commission),
         })
+      : undefined,
+    fees.minCommission !== base.minCommission
+      ? fees.minCommission
+        ? base.minCommission
+          ? text('groupLeastInstead', {
+              least: formatPrice(fees.minCommission),
+              base: formatPrice(base.minCommission),
+            })
+          : text('groupLeast', { least: formatPrice(fees.minCommission) })
+        : // "0 % commission" says it already
+          fees.commission > 0
+          ? text('groupNoLeast')
+          : undefined
       : undefined,
     fees.intakeFee !== base.intakeFee
       ? fees.intakeFee
@@ -193,6 +242,7 @@ const givenNumber = (value: number | undefined) =>
 interface FormFeeValues {
   commission?: number;
   features?: {
+    minCommission?: number;
     intakeFee?: number;
     maxFeesPerSeller?: number;
     maxItemsPerSeller?: number;
@@ -204,6 +254,7 @@ interface FormFeeValues {
 const formGroup = (group: FeeGroup): FeeGroup => ({
   ...group,
   commission: givenNumber(group.commission) ?? 0,
+  minCommission: givenNumber(group.minCommission),
   intakeFee: givenNumber(group.intakeFee),
   maxFeesPerSeller: givenNumber(group.maxFeesPerSeller),
   maxItemsPerSeller: givenNumber(group.maxItemsPerSeller),
@@ -218,6 +269,7 @@ export function feesFromForm(values: FormFeeValues): SellerConditionsEvent {
   return {
     commission: Math.min(Math.max(givenNumber(values.commission) ?? 0, 0), 100),
     features: {
+      minCommission: Math.max(givenNumber(features.minCommission) ?? 0, 0) || undefined,
       intakeFee: Math.max(givenNumber(features.intakeFee) ?? 0, 0) || undefined,
       maxFeesPerSeller: givenNumber(features.maxFeesPerSeller),
       maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
