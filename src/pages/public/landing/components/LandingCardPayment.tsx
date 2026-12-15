@@ -1,3 +1,4 @@
+import { leadText, sectionTitle } from '../../../../components/marketing/headings';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -18,8 +19,8 @@ export function LandingCardPayment({ payment = <CardPaymentScene /> }: { payment
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           {t('cardPayment.eyebrow')}
         </p>
-        <h2 className="text-balance text-3xl font-bold tracking-tight">{t('cardPayment.title')}</h2>
-        <p className="text-pretty text-lg text-muted-foreground">{t('cardPayment.text')}</p>
+        <h2 className={sectionTitle}>{t('cardPayment.title')}</h2>
+        <p className={leadText}>{t('cardPayment.text')}</p>
         <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
           <MarketingLink to={`${page('/features')}#${CARD_PAYMENT_ANCHOR}`}>
             {t('cardPayment.cta')}

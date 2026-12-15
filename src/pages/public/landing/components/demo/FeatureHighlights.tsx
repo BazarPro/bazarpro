@@ -1,3 +1,4 @@
+import { panelTitle } from '../../../../../components/marketing/headings';
 import { CardPaymentScene } from './CardPaymentScene';
 import {
   BadgePercent,
@@ -361,9 +362,7 @@ export function FeatureHighlights() {
             />
           </div>
           <div key={id} className="landing-fade-up mt-4 space-y-2" aria-live="polite">
-            <h2 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {t(`features.highlights.${id}.title`)}
-            </h2>
+            <h2 className={panelTitle}>{t(`features.highlights.${id}.title`)}</h2>
             <p className="text-pretty leading-relaxed text-muted-foreground">
               {t(`features.highlights.${id}.text`)}
             </p>

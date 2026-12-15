@@ -1,3 +1,4 @@
+import { leadText, sectionTitle } from '../../../../components/marketing/headings';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MarketPoster } from '../../../../components/illustrations/MarketScene';
@@ -17,10 +18,8 @@ export function LandingKinds() {
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('landing:kinds.eyebrow')}
           </p>
-          <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-            {t('landing:kinds.title')}
-          </h2>
-          <p className="text-pretty text-lg text-muted-foreground">{t('landing:kinds.text')}</p>
+          <h2 className={sectionTitle}>{t('landing:kinds.title')}</h2>
+          <p className={leadText}>{t('landing:kinds.text')}</p>
         </div>
         <div className="mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {EVENT_TYPES.map((type) => {
@@ -35,7 +34,7 @@ export function LandingKinds() {
                 >
                   <MarketPoster kind={type.item} className="aspect-[16/11]" />
                   <div className="flex flex-1 flex-col gap-2 p-5">
-                    <h3 className="text-xl font-bold">
+                    <h3 className="text-lg font-bold">
                       {t(`organizer:eventTypes.${type.id}.title`)}
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">

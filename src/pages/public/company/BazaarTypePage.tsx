@@ -1,3 +1,4 @@
+import { sectionTitle } from '../../../components/marketing/headings';
 import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
 import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { marketingFaq } from '../marketingHeads';
@@ -138,9 +139,7 @@ export function BazaarTypeContent({ type }: { type: EventTypeId }) {
         <section className="py-14 sm:py-20">
           <div className="container mx-auto max-w-5xl space-y-10 px-4">
             <div>
-              <h2 className="mb-6 text-center text-2xl font-bold tracking-tight">
-                {t('bazaarPages.moreTitle')}
-              </h2>
+              <h2 className={`mb-6 text-center ${sectionTitle}`}>{t('bazaarPages.moreTitle')}</h2>
               <ul className="grid gap-4 sm:grid-cols-3">
                 {EVENT_TYPES.filter((other) => other.id !== type).map((other) => (
                   <li key={other.id}>

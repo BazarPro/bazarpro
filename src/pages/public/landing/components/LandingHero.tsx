@@ -1,3 +1,4 @@
+import { pageTitle } from '../../../../components/marketing/headings';
 import { primaryAction, secondaryAction } from '../../../../components/marketing/actions';
 import '../../../../components/marketing/marketing.css';
 import { ArrowRight, CirclePlay, MapPin, Tag } from 'lucide-react';
@@ -26,7 +27,7 @@ export function LandingHero({ demoScene = <MarketDemo /> }: { demoScene?: ReactN
           <p className="marketing-enter text-sm font-semibold text-muted-foreground">
             {t('hero.eyebrow')}
           </p>
-          <h1 className="marketing-enter mt-3 font-extrabold text-[clamp(2.1rem,8.5vw,3.25rem)] leading-[1.08] tracking-[-0.04em] lg:text-[clamp(2.75rem,4.2vw,3.5rem)]">
+          <h1 className={`marketing-enter mt-3 ${pageTitle}`}>
             {t('hero.titleStart')} <br />
             <span className="text-primary">{t('hero.titleHighlight')}</span>
           </h1>

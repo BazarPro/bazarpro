@@ -111,7 +111,7 @@ export function AboutContent() {
                     <p className="text-sm font-semibold uppercase tracking-wider text-primary">
                       {t(`about.milestones.${milestone}.label`)}
                     </p>
-                    <h3 className="text-xl font-bold">
+                    <h3 className="text-lg font-bold">
                       {t(`about.milestones.${milestone}.title`)}
                     </h3>
                     <p className="text-pretty leading-relaxed text-muted-foreground">

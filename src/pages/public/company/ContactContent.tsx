@@ -1,3 +1,4 @@
+import { panelTitle } from '../../../components/marketing/headings';
 import { MarketingHero } from './components/MarketingHero';
 import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { useState } from 'react';
@@ -85,7 +86,7 @@ export function ContactContent({ send, instance }: ContactContentProps) {
                 <div className="flex justify-center">
                   <CheckCircle2 className="h-16 w-16 text-success-soft-foreground" />
                 </div>
-                <h2 className="text-2xl font-bold">{t('contact.thanks')}</h2>
+                <h2 className={panelTitle}>{t('contact.thanks')}</h2>
                 <p className="text-muted-foreground">{t('contact.sent')}</p>
                 <Button variant="outline" onClick={() => setIsSubmitted(false)}>
                   {t('contact.another')}

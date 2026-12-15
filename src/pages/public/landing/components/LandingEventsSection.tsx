@@ -1,3 +1,4 @@
+import { sectionTitle } from '../../../../components/marketing/headings';
 import { Calendar, MapPin, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Input } from '../../../../components/ui/input';
@@ -48,7 +49,7 @@ export function LandingEventsSection({
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('events.badge')}
           </p>
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tight">{t('events.title')}</h2>
+          <h2 className={sectionTitle}>{t('events.title')}</h2>
           <p className="text-muted-foreground">{t('events.text')}</p>
 
           {/* Straight to the search around a place; a plain form where no script runs */}

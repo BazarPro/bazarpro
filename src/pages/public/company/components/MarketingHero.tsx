@@ -1,3 +1,4 @@
+import { leadText, pageTitle, sectionTitle } from '../../../../components/marketing/headings';
 import '../../../../components/marketing/marketing.css';
 import type { ReactNode } from 'react';
 
@@ -21,12 +22,8 @@ export function MarketingHero({ eyebrow, title, children, actions, aside }: Mark
       >
         <div className={aside ? 'min-w-0 text-center lg:text-left' : 'text-center'}>
           <p className="marketing-enter text-sm font-semibold text-muted-foreground">{eyebrow}</p>
-          <h1 className="marketing-enter mt-3 text-balance text-[clamp(2rem,8vw,3.75rem)] font-extrabold leading-[1.09] tracking-[-0.05em] [overflow-wrap:anywhere]">
-            {title}
-          </h1>
-          <div className="marketing-enter mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {children}
-          </div>
+          <h1 className={`marketing-enter mt-3 [overflow-wrap:anywhere] ${pageTitle}`}>{title}</h1>
+          <div className={`marketing-enter mx-auto mt-5 max-w-2xl ${leadText}`}>{children}</div>
           {actions && (
             <div className="marketing-enter mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
               {actions}
@@ -51,8 +48,8 @@ export function SectionHeading({ eyebrow, title, children }: SectionHeadingProps
       {eyebrow && (
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
       )}
-      <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
-      {children && <p className="text-pretty text-lg text-muted-foreground">{children}</p>}
+      <h2 className={sectionTitle}>{title}</h2>
+      {children && <p className={leadText}>{children}</p>}
     </div>
   );
 }
