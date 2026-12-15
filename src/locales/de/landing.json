@@ -407,8 +407,7 @@
       "special": "Ohne Liste sortieren",
       "text": "Die große 7 zeigt dem Team, auf welchen Stapel der Teddy bei der Rückgabe gehört. Heute wird er verkauft.",
       "stamp": "Rückgabe · Stapel 7",
-      "action": "Teddy verkaufen",
-      "shortcut": "Sortiercode ansehen"
+      "action": "Teddy verkaufen"
     },
     "clothing": {
       "short": "Kleidung",
@@ -418,8 +417,7 @@
       "special": "Rabatt zum Schluss",
       "text": "Die Verkäuferin kann den Preis kurz vor Ende senken. Der QR-Code bleibt gleich. Was soll die Jacke kosten?",
       "stamp": "20 % Rabatt?",
-      "action": "Auf 24 € senken",
-      "shortcut": "Rabatt testen"
+      "action": "Auf 24 € senken"
     },
     "ski": {
       "short": "Ski",
@@ -431,8 +429,7 @@
       "stamp": "Wann war der Service?",
       "action": "Antwort anzeigen",
       "reply": "Im Januar, inkl. Kanten!",
-      "replyText": "„Im Januar, inklusive Kanten!“ Die Antwort ist auch für andere Interessenten sichtbar.",
-      "shortcut": "Frage stellen"
+      "replyText": "„Im Januar, inklusive Kanten!“ Die Antwort ist auch für andere Interessenten sichtbar."
     },
     "bike": {
       "short": "Räder",
@@ -442,8 +439,7 @@
       "special": "Preis verhandeln",
       "text": "Ein Käufer bietet 120 €. Du entscheidest als Verkäuferin, welchen Preis die Kasse beim Scan übernimmt.",
       "stamp": "Angebot · 120 €",
-      "action": "120 € annehmen",
-      "shortcut": "Preis verhandeln"
+      "action": "120 € annehmen"
     },
     "settled": "Abgerechnet",
     "intakeFee": "Annahmegebühr"
