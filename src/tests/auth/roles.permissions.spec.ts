@@ -9,7 +9,7 @@ test.describe('role permissions', () => {
     page,
     browser,
   }, testInfo) => {
-    test.setTimeout(60000);
+    test.slow();
 
     const uniqueTag = testInfo.project.name.replace(/\s+/g, '-').toLowerCase();
     const eventTitle = `E2E Event Roles ${uniqueTag} ${Date.now()}`;
