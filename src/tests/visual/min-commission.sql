@@ -3,7 +3,7 @@
 -- seed would change every screenshot.
 
 -- Direct sale: 20 %, at least 5 € per bike
-UPDATE events SET features = features || '{"minCommission": 5}'
+UPDATE events SET features = features || '{"minCommission": 5, "cardPayments": true}'
 WHERE title = 'Fahrradflohmarkt Ulm';
 
 -- Sale at the desk: 10 %, at least 0.50 €, and a small part sold for 2 €

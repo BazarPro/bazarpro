@@ -4,11 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { PaymentMethod } from '../../lib/api/types';
 import { cn } from '../../lib/utils';
 
-/**
- * Cash or card, beside the heading of step 2: quiet like a switch, so the one strong
- * colour stays the button that sells. Icons and short words fit next to the heading on
- * a phone, too.
- */
+/** On phones both methods get a full row, including their labels. */
 export function PaymentMethodToggle({
   value,
   onChange,
@@ -23,7 +19,7 @@ export function PaymentMethodToggle({
     <div
       role="radiogroup"
       aria-label={t('checkout.payment')}
-      className="inline-flex h-9 shrink-0 items-center rounded-full border bg-muted/60 p-0.5"
+      className="inline-flex h-9 max-lg:h-12 max-lg:w-full shrink-0 items-center rounded-full border bg-muted/60 p-0.5"
     >
       {(['cash', 'card'] as const).map((method) => {
         const Icon = method === 'cash' ? Banknote : CreditCard;
@@ -36,13 +32,12 @@ export function PaymentMethodToggle({
             disabled={disabled}
             onClick={() => onChange(method)}
             className={cn(
-              'flex h-full items-center gap-1.5 rounded-full px-3 text-sm max-[359px]:px-2.5 font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+              'flex h-full items-center gap-1.5 rounded-full px-3 text-sm max-lg:flex-1 max-lg:justify-center font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
               value === method && 'bg-background text-foreground shadow-sm'
             )}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
-            {/* The narrowest phones: icons only, so it stays beside the heading */}
-            <span className="max-[359px]:sr-only">{t(`checkout.${method}`)}</span>
+            <span>{t(`checkout.${method}`)}</span>
           </button>
         );
       })}

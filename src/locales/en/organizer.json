@@ -956,7 +956,7 @@
     "payment": "Payment method",
     "cash": "Cash",
     "card": "Card",
-    "cardHint": "Enter the amount on the card terminal.",
+    "cardHint": "Enter {{amount}} € on the card terminal. Confirm only after the payment succeeds.",
     "paidByCard": "Paid by card.",
     "collect": "Take payment",
     "collectCommission": "Commission",
@@ -985,6 +985,7 @@
     "steps": {
       "scan": "Scan",
       "cart": "Cart",
+      "pay": "Payment",
       "money": "Take the money",
       "now": "(now)"
     },

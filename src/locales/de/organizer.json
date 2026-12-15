@@ -956,7 +956,7 @@
     "payment": "Zahlungsart",
     "cash": "Bar",
     "card": "Karte",
-    "cardHint": "Betrag am Kartengerät eingeben.",
+    "cardHint": "{{amount}} € am Kartengerät eingeben. Erst nach erfolgreicher Zahlung bestätigen.",
     "paidByCard": "Mit Karte bezahlt.",
     "collect": "Kassieren",
     "collectCommission": "Provision",
@@ -985,6 +985,7 @@
     "steps": {
       "scan": "Scannen",
       "cart": "Warenkorb",
+      "pay": "Zahlung",
       "money": "Geld annehmen",
       "now": "(jetzt dran)"
     },

@@ -91,6 +91,18 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
       await expect(page.locator('#checkout-given')).toHaveValue('23,00');
       await expect(received).not.toBeChecked();
       await snap(page, 'fees-payment-' + width, { viewport: true });
+      await page.getByRole('radio', { name: 'Karte' }).click();
+      await expect(page.locator('#checkout-given')).toBeHidden();
+      await expect(received).toHaveAccessibleName('23,00 € mit Karte bezahlt');
+      const finish = page.getByRole('button', { name: 'Verkauf abschließen' });
+      await expect(finish).toBeDisabled();
+      await snap(page, 'fees-card-' + width, { viewport: true });
+      await received.click();
+      await expect(finish).toBeEnabled();
+      await expect(finish).toHaveAttribute('aria-current', 'step');
+      if (width === 390) await snap(page, 'fees-card-confirmed', { viewport: true });
+      await page.getByRole('radio', { name: 'Bar' }).click();
+      await expect(received).not.toBeChecked();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
     }
@@ -142,4 +154,31 @@ test('wizard: fees', async ({ page }) => {
   const groupLeast = page.getByLabel(/^Mindestprovision/);
   if ((await groupLeast.count()) > 1) await groupLeast.last().fill('0.2');
   await snap(page, 'fees-wizard-group');
+});
+
+test('card payment with a paired Solo', async ({ page, isPhone }) => {
+  // A simulated reader, no terminal or payment needed.
+  await page.route('**/api/query/sumup.getConnection', (route) =>
+    route.fulfill({ json: { value: { oauth: true, connected: true, mine: true }, topics: [] } })
+  );
+  await page.route('**/api/sumup/readers', (route) =>
+    route.fulfill({
+      json: {
+        readers: [{ id: 'solo', name: 'Kasse 1', status: 'paired', online: true }],
+        mayPair: true,
+      },
+    })
+  );
+  await login(page, USERS.bikeOrganizer, 'organizer');
+  const bazaar = await bazaarPath(page, BIKE_MARKET);
+  await page.goto(bazaar + '/products');
+  await selectTab(page, /^Im Verkauf/);
+  await page.getByRole('button', { name: 'Zur Kasse' }).first().click();
+  await page.waitForURL(/\/checkout$/);
+  if (isPhone) await page.getByRole('button', { name: 'Kassieren', exact: true }).click();
+  await page.getByRole('radio', { name: 'Karte' }).click();
+  const charge = page.getByRole('button', { name: 'Mit Karte kassieren' });
+  await expect(charge).toBeEnabled();
+  await expect(page.locator('#checkout-money-received')).toBeHidden();
+  await snap(page, 'fees-card-solo', { viewport: true });
 });

@@ -432,7 +432,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   }, [changeText]);
   // The step the desk is at: scan, take the money, complete. With SumUp the terminal
   // takes the money once the desk starts the payment, so that tap is the last step
-  const step = cart.length === 0 ? 1 : moneyReceived || (viaSumUp && allReady) ? 3 : 2;
+  const canCollect = allReady && emailValid;
+  const step = !canCollect ? 1 : moneyReceived || (viaSumUp && !belowSumUpMinimum) ? 3 : 2;
 
   const nextBuyer = () => {
     setPaying(false);
@@ -657,19 +658,16 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   if (!eventId) return null;
 
+  const methods = cardPayments && (
+    <PaymentMethodToggle value={paymentMethod} onChange={setChosenMethod} disabled={isSubmitting} />
+  );
   const payment = (
     <>
       <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:pr-7">
         <StepHeading step={2} active={step === 2}>
-          {t('checkout.steps.money')}
+          {t(mobile ? 'checkout.steps.pay' : 'checkout.steps.money')}
         </StepHeading>
-        {cardPayments && (
-          <PaymentMethodToggle
-            value={paymentMethod}
-            onChange={setChosenMethod}
-            disabled={isSubmitting}
-          />
-        )}
+        {!mobile && methods}
       </div>
       {directSale && (
         <div className="flex w-full items-baseline justify-between text-sm text-muted-foreground">
@@ -701,6 +699,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           {formatPrice(taken)} €
         </span>
       </div>
+      {mobile && methods}
       {byCard ? (
         // Card: what the terminal is, instead of the change for cash
         <>
@@ -713,7 +712,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           {!viaSumUp && (
             <p className="flex w-full items-center gap-2 text-sm text-muted-foreground">
               <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {t('checkout.cardHint')}
+              {t('checkout.cardHint', { amount: formatPrice(taken) })}
             </p>
           )}
         </>
@@ -830,6 +829,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         {viaSumUp ? (
           <Button
             loading={isSubmitting}
+            aria-current={step === 3 ? 'step' : undefined}
             size="lg"
             className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
             disabled={
@@ -848,6 +848,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         ) : (
           <Button
             loading={isSubmitting}
+            aria-current={step === 3 ? 'step' : undefined}
             size="lg"
             className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
             disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
@@ -1140,8 +1141,14 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                     }}
                   >
                     <SheetTrigger asChild>
-                      <Button size="lg" disabled={!allReady || !emailValid || isSubmitting}>
-                        {t('checkout.collect')} <ArrowRight />
+                      <Button
+                        size="lg"
+                        className="h-12 gap-2.5 px-4"
+                        disabled={!canCollect || isSubmitting}
+                        aria-current={canCollect && !paying ? 'step' : undefined}
+                      >
+                        <StepNumber step={2} active={canCollect} onPrimary />
+                        {t('checkout.collect')}
                       </Button>
                     </SheetTrigger>
                     <SheetContent
@@ -1153,7 +1160,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                       }}
                       className="max-h-[90dvh] overflow-y-auto rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
                     >
-                      <SheetTitle className="sr-only">{t('checkout.steps.money')}</SheetTitle>
+                      <SheetTitle className="sr-only">{t('checkout.steps.pay')}</SheetTitle>
                       <div className="flex flex-wrap items-center gap-3">{payment}</div>
                     </SheetContent>
                   </Sheet>
