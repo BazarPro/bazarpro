@@ -291,7 +291,17 @@ export async function createServer({
           );
           return;
         }
-        // Printed labels, invitations and existing bookmarks keep their path and query.
+        // Printed labels lead to the product page in one step; the labels stay in circulation
+        const productPage = shortProductLinkTarget(pathname);
+        if (productPage) {
+          res.writeHead(301, {
+            Location: siteUrl + productPage,
+            'Cache-Control': 'public, max-age=86400',
+          });
+          res.end();
+          return;
+        }
+        // Invitations and existing bookmarks keep their path and query.
         if (isAppRoute(pathname) || pathname.startsWith('/api/')) {
           res.writeHead(302, { Location: siteUrl + (req.url ?? '/') }).end();
           return;
