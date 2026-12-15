@@ -1,11 +1,11 @@
 import i18next, { type i18n as I18n } from 'i18next';
-import { resources } from '@app/i18n/resources';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@app/shared/constants';
+import { resources } from './texts';
 
 const instances = new Map<Locale, I18n>();
 
 /**
- * The texts of the app (src/locales) in one language. The build renders every language,
+ * The texts of the app and the site in one language. The build renders every language,
  * so each gets its own instance instead of switching the app's global one.
  */
 export function siteI18n(locale: Locale): I18n {

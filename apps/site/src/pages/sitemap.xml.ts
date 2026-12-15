@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { MARKETING_PAGES } from '@app/pages/public/marketingHeads';
+import { MARKETING_PAGES } from '../marketing/marketingHeads';
 import { buildSitemap } from '../../../../server/sitemap';
 import { SITE_URL } from '../lib/config';
 
@@ -10,7 +10,7 @@ import { SITE_URL } from '../lib/config';
 export const GET: APIRoute = () =>
   new Response(
     buildSitemap(SITE_URL, [], [], {
-      staticRoutes: MARKETING_PAGES.filter((page) => page !== '/'),
+      staticRoutes: [...MARKETING_PAGES],
     }),
     { headers: { 'Content-Type': 'application/xml; charset=utf-8' } }
   );

@@ -20,11 +20,14 @@ function renderLink(isSingle: boolean, eventType?: string) {
 
 describe('MadeWithBazarPro', () => {
   it('leads to the page for the kind of bazaar', () => {
-    expect(renderLink(false, 'bikeExchange')).toHaveAttribute('href', '/fahrradboerse');
+    expect(renderLink(false, 'bikeExchange')).toHaveAttribute(
+      'href',
+      'https://bazarpro.de/fahrradboerse'
+    );
   });
 
   it('leads to the features without a known kind', () => {
-    expect(renderLink(false, undefined)).toHaveAttribute('href', '/features');
+    expect(renderLink(false, undefined)).toHaveAttribute('href', 'https://bazarpro.de/features');
   });
 
   it('links to bazarpro.de from a self-hosted instance', () => {

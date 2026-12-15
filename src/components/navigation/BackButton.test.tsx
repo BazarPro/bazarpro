@@ -3,7 +3,10 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackButton } from './BackButton';
 
-const user = vi.hoisted(() => ({ role: 'organizer' as string | null }));
+const user = vi.hoisted(() => ({ role: 'organizer' as string | null, signedIn: true }));
+vi.mock('../../lib/api/react', () => ({
+  useAuthState: () => ({ isLoading: false, isAuthenticated: user.signedIn }),
+}));
 vi.mock('../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: user.role }) }));
 
 function CurrentPath() {
@@ -29,6 +32,7 @@ describe('BackButton', () => {
   beforeEach(() => {
     sessionStorage.clear();
     user.role = 'organizer';
+    user.signedIn = true;
   });
 
   it('leaves going back to the page that asked for it', () => {
@@ -65,9 +69,6 @@ describe('BackButton', () => {
     '/login',
     '/register',
     '/password-reset-request',
-    '/features',
-    '/pricing',
-    '/about',
     '/contact',
     '/privacy',
     '/terms',
@@ -80,6 +81,22 @@ describe('BackButton', () => {
     renderAt(path);
     clickBack();
     expect(currentPath()).toBe('/from-global');
+  });
+
+  it('skips the pages behind the sign-in after signing out, which lead to the login again', () => {
+    user.signedIn = false;
+    remember('navHistory.global', '/public-events/1', '/my-products', '/events/view/1', '/login');
+    renderAt('/login');
+    clickBack();
+    expect(currentPath()).toBe('/public-events/1');
+  });
+
+  it('leads a visitor to the start page when only pages behind the sign-in came before', () => {
+    user.signedIn = false;
+    remember('navHistory.global', '/my-products', '/login?redirect=%2Fmy-products');
+    renderAt('/login?redirect=%2Fmy-products');
+    clickBack();
+    expect(currentPath()).toBe('/');
   });
 
   it('names itself "Zurück", or what the page calls it', () => {

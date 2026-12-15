@@ -54,7 +54,7 @@ describe('localized routes', () => {
 
   it('the English pages are app routes, other /en paths are not', () => {
     expect(isAppRoute('/en')).toBe(true);
-    expect(isAppRoute('/en/features/')).toBe(true);
+    expect(isAppRoute('/en/contact/')).toBe(true);
     expect(isAppRoute('/en/login')).toBe(false);
     expect(isAppRoute('/en/public-events/1')).toBe(false);
   });

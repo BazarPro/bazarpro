@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MARKETING_PAGES, type MarketingPage } from '@app/pages/public/marketingHeads';
+import { MARKETING_PAGES, type MarketingPage } from './marketing/marketingHeads';
 import { LOCALES } from '@app/shared/constants';
 import { localizedAlternates, localizedPath } from '@app/shared/localizedRoutes';
 import { SITE_URL } from './lib/config';

@@ -13,12 +13,16 @@ if (!/_(e2e|test)$/.test(new URL(databaseUrl).pathname)) {
 }
 const backendPort = process.env.SCREENSHOTS_BACKEND_PORT ?? '3200';
 const frontendPort = process.env.SCREENSHOTS_FRONTEND_PORT ?? '5174';
+const sitePort = process.env.SCREENSHOTS_SITE_PORT ?? '4323';
 process.env.DATABASE_URL = databaseUrl;
 process.env.ALLOW_REMOVE_ALL_DATA = 'true';
 process.env.SITE_URL = `http://127.0.0.1:${frontendPort}`;
 process.env.STORAGE_DIR ??= 'test-results/screenshot-files';
 process.env.LISTEN_ADDR = `127.0.0.1:${backendPort}`;
 process.env.BACKEND_URL = `http://127.0.0.1:${backendPort}`;
+// The marketing site asks this backend from the browser
+process.env.SCREENSHOTS_SITE_URL = `http://127.0.0.1:${sitePort}`;
+process.env.APP_ORIGINS = process.env.SCREENSHOTS_SITE_URL;
 
 export default defineConfig({
   testDir: './scripts/screenshots',
@@ -56,6 +60,14 @@ export default defineConfig({
       name: 'Frontend',
       command: `npm run dev -- --host 127.0.0.1 --port ${frontendPort} --strictPort`,
       url: `http://127.0.0.1:${frontendPort}`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      name: 'Marketing site',
+      command: `npm run build -w apps/site && npm run preview -w apps/site -- --ignore-lock --port ${sitePort}`,
+      url: process.env.SCREENSHOTS_SITE_URL,
+      env: { PUBLIC_APP_URL: process.env.SITE_URL, PUBLIC_API_URL: process.env.BACKEND_URL },
+      timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },
   ],

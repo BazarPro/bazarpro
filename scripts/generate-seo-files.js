@@ -56,7 +56,7 @@ async function main() {
   try {
     ({ events, products } = await fetchPublicContent());
   } catch (err) {
-    if (process.env.PRERENDER_STRICT === '1') throw err;
+    if (process.env.SEO_FILES_STRICT === '1') throw err;
     console.warn(
       `WARNING: Could not load public content, writing sitemap with static pages only. ${err}`
     );

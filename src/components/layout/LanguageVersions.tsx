@@ -53,11 +53,7 @@ function hintDismissed(): boolean {
   }
 }
 
-/**
- * The hint is for people only: crawlers render with an English browser, and the
- * prerendering (scripts/prerender-public.js, an automated browser) would bake it into
- * the static HTML.
- */
+/** The hint is for people only: crawlers render with an English browser. */
 function isAutomated(): boolean {
   return (
     typeof navigator !== 'undefined' &&
@@ -66,7 +62,7 @@ function isAutomated(): boolean {
 }
 
 /**
- * The address decides the language of the landing and marketing pages. A visitor whose
+ * The address decides the language of the start and the contact page. A visitor whose
  * browser prefers another language, and who has not chosen one, gets a hint to that
  * version instead of a redirect, which would hide the page from search engines.
  */

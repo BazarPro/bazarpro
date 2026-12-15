@@ -293,7 +293,7 @@ jobs:
   # wanted change of the design; look at them in the diff before merging.
   #
   # visual-scope decides whether they run at all: not for pull requests that only change
-  # what no screenshot shows (the Android/iOS shell, Ansible, docs, the marketing site,
+  # what no screenshot shows (the Android/iOS shell, Ansible, docs,
   # other tests). The label visual:update always runs them.
   visual-scope:
     if: >-
@@ -315,7 +315,7 @@ jobs:
           # Paths no screenshot depends on; everything else (also files added later) runs
           # them. Not every .md: the legal pages in src/content/legal are shown in the app
           INVISIBLE: >-
-            ^(android|ios|ansible|docs|apps/site|assets|\.devcontainer|\.vscode)/|
+            ^(android|ios|ansible|docs|assets|\.devcontainer|\.vscode)/|
             ^scripts/(screenshots|social-preview|app-assets|event-covers|postal-areas)/|
             ^src/tests/(admin|auth|helpers|layout|public)/|^src/tests/[^/]+\.ts$|
             \.test\.tsx?$|^backend/(tests|bench)/|^backend/(Dockerfile|deny\.toml)$|
@@ -516,7 +516,7 @@ jobs:
             ${{ steps.meta.outputs.latest == 'true' && format('{0}:latest', env.REGISTRY_IMAGE) || '' }}
           cache-from: type=registry,ref=${{ env.REGISTRY_IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.REGISTRY_IMAGE }}:buildcache,mode=max
-          # The prerendered marketing pages read from the live site (BACKEND_URL)
+          # The build-time sitemap reads from the live backend (BACKEND_URL)
           build-args: |
             BACKEND_URL=https://app.${{ secrets.DOMAIN_NAME }}
             DOMAIN_NAME=${{ secrets.DOMAIN_NAME }}

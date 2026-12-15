@@ -15,9 +15,12 @@ Open `http://localhost:5173`. Without `AUTH_SMTP_HOST` the backend only logs ema
 
 ### Marketing site
 
-`apps/site` is the website of bazarpro.de (#68, being moved out of the app): static pages built
-with [Astro](https://astro.build) from the app's own components, translations and styles. It is a
-second package of the npm workspace, so `npm install` at the root installs it too.
+`apps/site` is the website of bazarpro.de (#68): static pages built with
+[Astro](https://astro.build), with the app's UI components and styles. It is a second package of
+the npm workspace, so `npm install` at the root installs it too. The app has no marketing pages:
+its `/` leads visitors to this site (`MARKETING_URL`), or shows a start page of its own where
+there is none (`src/pages/public/instance/`): the association with its bazaars when self-hosted,
+the way into the demo on the demo instance.
 
 ```bash
 npm run dev -w apps/site      # http://127.0.0.1:4321
@@ -33,16 +36,14 @@ npm run check -w apps/site    # type check of the .astro files and the app files
 | `PUBLIC_PLAUSIBLE_DOMAIN`   | Plausible site, as `PLAUSIBLE_DOMAIN` of the app; off without                |
 | `PUBLIC_PLAUSIBLE_API_HOST` | Plausible server, as `PLAUSIBLE_API_HOST` of the app                         |
 
-- **Same pages as the app:** each marketing page of the app exports its content (`PricingContent`
-  next to `PricingPage`); the app puts head and footer around it (`MarketingPageFrame`), the site
-  its own (`layouts/Base.astro`). Title, description and schema.org data come from
-  `src/pages/public/marketingHeads.ts` for both.
-- **Links:** the pages get links, session and feature flags from `MarketingEnv`
-  (`src/components/marketing/`): the app fills it from the router, the site with plain links.
-  Start buttons lead to `/start/organizer` and `/start/seller` of the app, which decides on
-  arrival.
+- **Pages:** the contents are in `apps/site/src/marketing/`, their texts in
+  `apps/site/src/locales/`, head and footer in `layouts/Base.astro`, title, description and
+  schema.org data in `marketing/marketingHeads.ts`. Shared with the app (`@app/…`): the UI
+  library, the bazaar list and the contact form.
+- **Links:** the pages get their links from `MarketingEnv` (`src/components/marketing/`). Start
+  buttons lead to `/start/organizer` and `/start/seller` of the app, which decides on arrival.
 - **Islands:** pages are plain HTML. Interactive parts (process carousel, feature tabs, sorting
-  game) are React islands in `apps/site/src/islands/`; the app pages take them as props (`features`,
+  game) are React islands in `apps/site/src/islands/`; the pages take them as props (`features`,
   `game`), the `.astro` page passes them as named slots. An island loads only the translation files
   it names (`NAMESPACES`); `islands.test.tsx` checks that they suffice, `islands.browser.test.tsx`
   that they also suffice for the app's helpers (dates, prices, error texts) in the browser.
@@ -76,10 +77,10 @@ ports: `5173` (Vite) and `3000` (backend).
 
 ```text
 ├── ansible/          # Deployment playbooks and server configuration
-├── apps/site/        # Marketing site of bazarpro.de (Astro, static), from the app's components
+├── apps/site/        # Marketing site of bazarpro.de (Astro, static)
 ├── backend/          # Rust backend: migrations, modules (one per area), auth, demo data, tests
 ├── docs/             # This documentation, the README screenshots and the GitHub social preview
-├── scripts/          # Prerendering, SEO files, backups, screenshots, link preview, event covers
+├── scripts/          # SEO files, backups, screenshots, link preview, event covers
 ├── server/           # Node server of the web image: static files, server-side SEO, sitemap
 ├── src/
 │   ├── components/   # UI library (shadcn/ui) and shared components

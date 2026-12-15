@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "defaultDescription": "Free open-source software for kids' consignment sales, bike swaps and rummage sales: QR price tags, smartphone checkout with cash or card, automatic consignor payouts."
+  },
+  "instance": {
+    "fallbackName": "Bazaar",
+    "seoDescription": "Register and sell your items at {{name}}.",
+    "text": "Register your items online, print the labels and keep track of your sales.",
+    "myProducts": "Go to my items",
+    "register": "Sign up",
+    "login": "Log in"
+  },
+  "platform": {
+    "demoTitle": "Try BazarPro",
+    "demoText": "Explore BazarPro with sample data, as an organizer or as a seller. Try anything you like, the demo is reset every night.",
+    "demoStart": "Start the demo",
+    "title": "Welcome to BazarPro",
+    "website": "More about BazarPro"
+  },
+  "events": {
+    "badge": "Marketplace",
+    "title": "Upcoming events",
+    "text": "Find bazaars near you – to sell or to browse.",
+    "showPast": "Show past events",
+    "emptyPast": "No events found",
+    "empty": "No public bazaars are planned right now",
+    "emptyText": "Organizing one? Create it in a few minutes – sellers will find it here.",
+    "create": "Create bazaar",
+    "where": "Postcode or town",
+    "wherePlaceholder": "Postcode or town, e.g. 89073",
+    "nearby": "Nearby",
+    "unavailable": "The bazaars can't be loaded right now.",
+    "toSearch": "Go to the bazaar search"
+  },
+  "contact": {
+    "seoTitle": "Contact & Support | {{brand}}",
+    "seoDescription": "Questions about {{brand}}, organizing a sale or signing up as a seller? Send us a message through the contact form and we will get back to you.",
+    "title": "Contact us",
+    "subtitle": "We are here for you",
+    "introSingle": "Do you have questions about {{brand}}? Write to us – we will get back to you.",
+    "intro": "Questions about BazarPro or setting up your sale? Send us a message. We’re happy to help.",
+    "thanks": "Thank you!",
+    "sent": "Your message has been sent. We will get back to you shortly.",
+    "another": "Send another message",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "message": "Message",
+    "messagePlaceholder": "How can we help you?",
+    "privacy": "I accept the <privacy>privacy policy</privacy>.",
+    "sending": "Sending...",
+    "send": "Send message"
+  }
+}

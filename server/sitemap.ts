@@ -70,7 +70,7 @@ function staticEntries(
 }
 
 export interface SitemapOptions {
-  /** Static pages besides `/` */
+  /** Pages without event or product data */
   staticRoutes?: string[];
   /**
    * Whether the pages are listed in every language. A single-association instance shows
@@ -90,8 +90,11 @@ export function buildSitemap(
   { staticRoutes = STATIC_PUBLIC_ROUTES, localized = true }: SitemapOptions = {}
 ): string {
   const urls = [
-    ...staticEntries(siteUrl, '/', 'weekly', '1.0', localized),
-    ...staticRoutes.flatMap((route) => staticEntries(siteUrl, route, 'monthly', '0.5', localized)),
+    ...staticRoutes.flatMap((route) =>
+      route === '/'
+        ? staticEntries(siteUrl, route, 'weekly', '1.0', localized)
+        : staticEntries(siteUrl, route, 'monthly', '0.5', localized)
+    ),
   ];
   for (const event of events) {
     const lastmod = isoDate(event.startDate);

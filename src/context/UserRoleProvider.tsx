@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserRoleContext, type UserRole } from './UserRoleContext';
-import { localizedPath, splitLocalePrefix, SEARCH_PAGE_ROUTES } from '../shared/localizedRoutes';
+import { localizedPath, splitLocalePrefix } from '../shared/localizedRoutes';
+import { isRolelessPath } from '../lib/publicPaths';
 import { DEFAULT_LOCALE } from '../shared/constants';
 
 const LAST_PATH_KEY: Record<UserRole, string> = {
@@ -41,24 +42,7 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
 
   const getRoleFromPath = (fullPath: string): UserRole | null => {
     const pathname = splitLocalePrefix(fullPath).path;
-    if (
-      pathname === '/' ||
-      pathname.startsWith('/login') ||
-      pathname.startsWith('/register') ||
-      pathname.startsWith('/password-reset-request') ||
-      pathname.startsWith('/features') ||
-      pathname.startsWith('/labels') ||
-      pathname.startsWith('/bazaars') ||
-      pathname.startsWith('/pricing') ||
-      pathname.startsWith('/about') ||
-      SEARCH_PAGE_ROUTES.includes(pathname) ||
-      pathname.startsWith('/contact') ||
-      pathname.startsWith('/privacy') ||
-      pathname.startsWith('/terms') ||
-      pathname.startsWith('/imprint') ||
-      pathname.startsWith('/public-events') ||
-      pathname.startsWith('/products/view')
-    ) {
+    if (pathname === '/' || isRolelessPath(pathname)) {
       return null;
     }
 

@@ -130,7 +130,7 @@ Auf der Seite für Werbematerial gibt es Schaltflächen zum Teilen. „Datei tei
 
 ## 13. Plausible Analytics
 
-Wir nutzen auf unserer Website und in der Dokumentation unter docs.bazarpro.de den Analysedienst Plausible Analytics. Anbieter ist die Plausible Insights OÜ, Västriku tn 2, 50403 Tartu, Estland.
+Wir nutzen auf unserer Website bazarpro.de, in der Web-App unter app.bazarpro.de und in der Dokumentation unter docs.bazarpro.de den Analysedienst Plausible Analytics. Anbieter ist die Plausible Insights OÜ, Västriku tn 2, 50403 Tartu, Estland.
 
 Besonderheit: Wir betreiben Plausible Analytics als selbstgehostete Instanz auf unserer eigenen Infrastruktur in Deutschland. Dadurch werden die Analysedaten nicht an Dritte weitergegeben und verlassen nicht unseren kontrollierten Serverbereich.
 

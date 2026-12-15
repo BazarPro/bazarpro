@@ -12,11 +12,11 @@ function entry(sitemap: string, loc: string): string {
 describe('buildSitemap', () => {
   it('lists every language of a page, each naming all versions', () => {
     const sitemap = buildSitemap(SITE, [], []);
-    for (const loc of [`${SITE}/features`, `${SITE}/en/features`]) {
+    for (const loc of [`${SITE}/contact`, `${SITE}/en/contact`]) {
       const block = entry(sitemap, loc);
-      expect(block).toContain(`hreflang="de" href="${SITE}/features"`);
-      expect(block).toContain(`hreflang="x-default" href="${SITE}/features"`);
-      expect(block).toContain(`hreflang="en" href="${SITE}/en/features"`);
+      expect(block).toContain(`hreflang="de" href="${SITE}/contact"`);
+      expect(block).toContain(`hreflang="x-default" href="${SITE}/contact"`);
+      expect(block).toContain(`hreflang="en" href="${SITE}/en/contact"`);
     }
     expect(entry(sitemap, `${SITE}/imprint`)).not.toContain('hreflang');
   });

@@ -13,7 +13,7 @@ export function getDefaultSiteName(): string {
 }
 
 export function getDefaultDescription(): string {
-  return i18n.t('meta.defaultDescription', { ns: 'landing' });
+  return i18n.t('meta.defaultDescription', { ns: 'public' });
 }
 
 export function getSiteUrl(): string {

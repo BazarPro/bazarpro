@@ -70,8 +70,8 @@ describe('styles of the site', () => {
 
   it('finds the components of the app the site renders', () => {
     for (const component of [
-      'pages/public/landing/LandingPage.tsx',
-      'pages/public/company/ContactContent.tsx',
+      'components/events/LandingEventsSection.tsx',
+      'pages/public/contact/ContactContent.tsx',
       'components/events/BazaarCard.tsx',
       'components/ui/button-variants.ts',
     ]) {
