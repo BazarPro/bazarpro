@@ -77,7 +77,10 @@ services:
     labels:
       - 'traefik.enable=true'
       - 'traefik.docker.network=proxy'
-      - 'traefik.http.routers.backend-prod.rule=Host(`app.${DOMAIN_NAME:-bazarpro.de}`) && PathPrefix(`/api`)'
+      # Also on the main domain: one-click unsubscribe of older mails and open tabs POST there
+      - 'traefik.http.routers.backend-prod.rule=(Host(`${DOMAIN_NAME:-bazarpro.de}`) || Host(`app.${DOMAIN_NAME:-bazarpro.de}`)) && PathPrefix(`/api`)'
+      # Without a priority Traefik prefers the longer rule, which can be the frontend's
+      - 'traefik.http.routers.backend-prod.priority=1000'
       - 'traefik.http.routers.backend-prod.entrypoints=websecure'
       - 'traefik.http.routers.backend-prod.tls.certresolver=le'
       - 'traefik.http.services.backend-prod.loadbalancer.server.port=3000'
