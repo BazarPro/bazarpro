@@ -115,3 +115,27 @@ describe('VendorSettlement: intake fee', () => {
     expect(confirmButton()).toHaveProperty('disabled', false);
   });
 });
+
+describe('VendorSettlement: the commission', () => {
+  it('names the least commission, with the group of the seller (#362)', () => {
+    const settlement = (vendor: object) => (
+      <VendorSettlement
+        vendor={{ ...makeVendor(45, false), ...vendor }}
+        commissionPercent={10}
+        itemsToReturn={[]}
+        soldCount={1}
+        returnedCount={0}
+        notHandedInCount={0}
+        isSubmitting={false}
+        onSettle={vi.fn()}
+        onUndo={vi.fn()}
+      />
+    );
+    const { rerender } = render(settlement({ minCommission: 0.5 }));
+    expect(screen.getByText('Provision (10 %, mind. 0,50 € pro Artikel)')).toBeTruthy();
+    rerender(settlement({ minCommission: 0.5, feeGroup: { id: 'm', label: 'Mitglieder' } }));
+    expect(screen.getByText('Provision (10 %, mind. 0,50 € pro Artikel, Mitglieder)')).toBeTruthy();
+    rerender(settlement({}));
+    expect(screen.getByText('Provision (10 %)')).toBeTruthy();
+  });
+});

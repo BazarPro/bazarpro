@@ -122,7 +122,7 @@ test.describe('profile page', () => {
   });
 
   test.describe('Account Deletion', () => {
-    test.describe.configure({ mode: 'serial' });
+    test.describe.configure({ mode: 'serial', timeout: 60000 });
 
     // eslint-disable-next-line no-empty-pattern
     test.beforeEach(async ({}, testInfo) => {
@@ -132,9 +132,13 @@ test.describe('profile page', () => {
       );
     });
 
-    test('account deletion does not work when being organizer of event', async ({ page }) => {
+    test('account deletion does not work when being organizer of event', async ({
+      page,
+    }, testInfo) => {
       await login(page, 'user4@bazarpro.de', '123456');
-      await createDefaultEvent(page);
+      await openTestEvent(page, testInfo.retry);
+      await page.waitForURL(/\/events\/view\/[^/]+/, { timeout: 15000 });
+      const settings = new URL(page.url()).pathname + '/settings';
       await page.goto('/account');
       await page.getByRole('button', { name: 'Konto löschen' }).click();
       await page.getByRole('button', { name: 'Ja, Konto löschen' }).click();
@@ -142,11 +146,7 @@ test.describe('profile page', () => {
         page.getByText('Account kann nicht gelöscht werden, da du Organisator eines Basars bist.')
       ).toBeVisible({ timeout: 10000 });
 
-      await page.goto('/my-events');
-
-      await page.getByRole('button', { name: 'Verwalten' }).click();
-      await page.waitForURL('**/events/view/*', { timeout: 10000 });
-      await page.goto(page.url() + '/settings');
+      await page.goto(settings);
       await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Basar löschen' }).click();
@@ -237,10 +237,23 @@ async function login(page: Page, email: string, password: string) {
   await page.waitForURL(isOverview, { timeout: 20000 });
 }
 
-async function createDefaultEvent(page: Page) {
+async function openTestEvent(page: Page, retry: number) {
+  const title = 'Test Veranstaltung';
+  // A retry can start with the event left by a timeout before cleanup.
+  if (retry) {
+    await page.goto('/my-events');
+    const current = page.getByTestId('current-event');
+    await expect(current.or(page.getByText('Dein erster Basar'))).toBeVisible();
+    if (await current.isVisible()) {
+      await expect(current.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await current.getByRole('button', { name: 'Verwalten' }).click();
+      return;
+    }
+  }
+
   await page.goto('/events/new');
   await fillEventWizard(page, {
-    title: 'Test Veranstaltung',
+    title,
     description: 'Das ist eine Default Test Veranstaltung',
     location: 'Ulm',
     start: '2099-01-01T22:10',
@@ -248,7 +261,6 @@ async function createDefaultEvent(page: Page) {
     category: 'Kleidung',
     contact: 'Kontaktdaten Veranstalter 1',
   });
-  await page.waitForURL(/\/events\/view\/[^/]+/, { timeout: 15000 });
 }
 
 async function getVerificationCodeForEmail(email: string) {

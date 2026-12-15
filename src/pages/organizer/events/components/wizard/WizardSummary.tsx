@@ -23,7 +23,7 @@ import {
   postalRegion,
   type PostalCodesByCountry,
 } from '../../../../../shared/postalCodes';
-import { formGroupAdvantages } from '../../../../../lib/sellerFees';
+import { commissionFact, feesFromForm, formGroupAdvantages } from '../../../../../lib/sellerFees';
 
 /** The steps a fact of the summary leads back to. */
 export type SummaryStep =
@@ -57,6 +57,7 @@ interface SummaryValues {
     maxItemsTotal?: number;
     maxFeesPerSeller?: number;
     intakeFee?: number;
+    minCommission?: number;
     feeGroups?: FeeGroup[];
     registrationOpen?: boolean;
     regionOnly?: boolean;
@@ -165,13 +166,12 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
     maxItemsTotal ? t('wizard.summary.maxItemsTotal', { count: maxItemsTotal }) : undefined,
   ].filter(Boolean);
 
-  const commission = given(values.commission) ?? 0;
   const intakeFee = given(features.intakeFee);
   const maxFees = given(features.maxFeesPerSeller);
   // "10 % Provision + 3,00 € pro Artikel · höchstens 20,00 € pro Verkäufer"
   const fees = [
     [
-      t('wizard.summary.commission', { percent: commission }),
+      commissionFact(feesFromForm(values)),
       intakeFee ? t('wizard.summary.intakeFee', { fee: formatPrice(intakeFee) }) : undefined,
     ]
       .filter(Boolean)

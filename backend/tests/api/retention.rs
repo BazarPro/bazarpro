@@ -11,29 +11,16 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 async fn count(db: &PgPool, sql: &str, id: Uuid) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(id)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, sqlx::AssertSqlSafe(sql), id)
 }
 
 async fn exec(db: &PgPool, sql: &str, id: Uuid) {
-    sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(id)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(db, sqlx::AssertSqlSafe(sql), id);
 }
 
 async fn file(db: &PgPool) -> Uuid {
-    sqlx::query_scalar(
-        "INSERT INTO files (storage_key, content_type) VALUES (gen_random_uuid()::text, 'image/png')
-         RETURNING id",
-    )
-    .fetch_one(db)
-    .await
-    .unwrap()
+    scalar!(db, "INSERT INTO files (storage_key, content_type) VALUES (gen_random_uuid()::text, 'image/png')
+         RETURNING id",)
 }
 
 /// Runs the cron job and what it schedules (file deletions, its next batch).
@@ -51,14 +38,14 @@ async fn run(desk: &Desk, batch_size: Option<i64>) {
 }
 
 async fn end_event(db: &PgPool, event: Uuid, ended: &str) {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE events SET start_date = now() - interval '{ended}' - interval '5 hours',
+    exec!(
+        db,
+        sqlx::AssertSqlSafe(format!(
+            "UPDATE events SET start_date = now() - interval '{ended}' - interval '5 hours',
            end_date = now() - interval '{ended}' WHERE id = $1"
-    )))
-    .bind(event)
-    .execute(db)
-    .await
-    .unwrap();
+        )),
+        event
+    );
 }
 
 /// A bazaar with cover and map, a message, a storage location, and two items of the
@@ -77,25 +64,22 @@ async fn bazaar(db: &PgPool) -> Bazaar {
     let (sold, relation) = desk.item("Ski", 50.0).await;
     let (returned, _) = desk.item("Helm", 10.0).await;
     let image = file(db).await;
-    sqlx::query("INSERT INTO product_images (product_id, position, file_id) VALUES ($1, 0, $2)")
-        .bind(sold)
-        .bind(image)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(
+        db,
+        "INSERT INTO product_images (product_id, position, file_id) VALUES ($1, 0, $2)",
+        sold,
+        image
+    );
     let buyer = fixtures::user(db, "Buyer").await;
-    sqlx::query(
+    exec!(
+        db,
         "INSERT INTO product_questions (event_id, product_id, asker_id, question)
          VALUES ($1, $2, $3, 'Größe?')",
-    )
-    .bind(desk.event)
-    .bind(sold)
-    .bind(buyer)
-    .execute(db)
-    .await
-    .unwrap();
-    let reply = desk.sell(json!({ "eventProductId": relation })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        desk.event,
+        sold,
+        buyer
+    );
+    desk.sell(json!({ "eventProductId": relation })).await.ok();
     exec(
         db,
         "UPDATE event_products SET status = 'returned', internal_note = 'Haken 3'
@@ -104,26 +88,24 @@ async fn bazaar(db: &PgPool) -> Bazaar {
     )
     .await;
     let cover = file(db).await;
-    sqlx::query("UPDATE events SET cover_image_id = $2, logistics_note = 'Hof' WHERE id = $1")
-        .bind(desk.event)
-        .bind(cover)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(
+        db,
+        "UPDATE events SET cover_image_id = $2, logistics_note = 'Hof' WHERE id = $1",
+        desk.event,
+        cover
+    );
     exec(
         db,
         "INSERT INTO event_location_categories (event_id, label) VALUES ($1, 'Halle')",
         desk.event,
     )
     .await;
-    sqlx::query(
+    exec!(
+        db,
         "INSERT INTO event_broadcasts (event_id, sender_id, subject, body, audience, important)
          SELECT id, organizer_id, 'Info', 'Text', 'all', false FROM events WHERE id = $1",
-    )
-    .bind(desk.event)
-    .execute(db)
-    .await
-    .unwrap();
+        desk.event
+    );
     Bazaar {
         desk,
         sold,
@@ -134,8 +116,7 @@ async fn bazaar(db: &PgPool) -> Bazaar {
 }
 
 async fn query(desk: &Desk, name: &str, args: Value, session: Option<&str>) -> Value {
-    let reply = desk.app.query(name, args, session).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = desk.app.query(name, args, session).await.ok();
     reply.body["value"].clone()
 }
 
@@ -249,13 +230,11 @@ async fn after_the_settlement_sold_items_go_and_the_settlement_stays(db: PgPool)
         count(&db, "SELECT count(*) FROM files WHERE id = $1", image).await,
         0
     );
-    let sale: (Option<Uuid>, Option<String>, Option<i32>) = sqlx::query_as(
+    let sale: (Option<Uuid>, Option<String>, Option<i32>) = row!(
+        &db,
         "SELECT product_id, product_title, seller_number FROM purchases WHERE event_id = $1",
-    )
-    .bind(desk.event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        desk.event
+    );
     assert_eq!(sale, (None, Some("Ski".into()), Some(7)));
     // The returned item stays the seller's
     assert_eq!(
@@ -389,25 +368,17 @@ async fn the_settlement_export_stays_complete_until_the_bazaar_is_deleted(db: Pg
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn eight_years_after_its_year_the_bazaar_is_deleted(db: PgPool) {
     let Bazaar { desk, returned, .. } = bazaar(&db).await;
-    let walk_in: Uuid = sqlx::query_scalar(
+    let walk_in: Uuid = scalar!(
+        &db,
         "INSERT INTO users (name, first_name, contact_email, status, managed_by_event_id)
          VALUES ('Walk', 'Walk', 'walk@example.org', 'active', $1) RETURNING id",
-    )
-    .bind(desk.event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        desk.event
+    );
     // Ended on 31 December, nine years ago: the period ended on 1 January this year
-    sqlx::query(
-        "UPDATE events SET
+    exec!(&db, "UPDATE events SET
            end_date = make_timestamptz(extract(year FROM now())::int - 9, 12, 31, 12, 0, 0, 'Europe/Berlin'),
            start_date = make_timestamptz(extract(year FROM now())::int - 9, 12, 31, 8, 0, 0, 'Europe/Berlin')
-         WHERE id = $1",
-    )
-    .bind(desk.event)
-    .execute(&db)
-    .await
-    .unwrap();
+         WHERE id = $1", desk.event);
     let young = fixtures::event(
         &db,
         fixtures::EventSpec::new("Jünger", fixtures::user(&db, "Orga2").await),
@@ -463,12 +434,12 @@ async fn seller_records_shrink_to_the_name_after_three_years(db: PgPool) {
     });
     for desk in [&desk, &plain] {
         let row = fixtures::event_seller(&db, desk.event, desk.seller, 1, true).await;
-        sqlx::query("UPDATE event_sellers SET seller_snapshot = $2 WHERE id = $1")
-            .bind(row)
-            .bind(&snapshot)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE event_sellers SET seller_snapshot = $2 WHERE id = $1",
+            row,
+            &snapshot
+        );
         exec(
             &db,
             "UPDATE events SET
@@ -502,14 +473,12 @@ async fn seller_records_shrink_to_the_name_after_three_years(db: PgPool) {
 }
 
 async fn offer_record(db: &PgPool, desk: &Desk) {
-    sqlx::query(
+    exec!(
+        db,
         "INSERT INTO offer_records (event_id, seller_id, title, price) VALUES ($1, $2, 'Rad', 90)",
-    )
-    .bind(desk.event)
-    .bind(desk.seller)
-    .execute(db)
-    .await
-    .unwrap();
+        desk.event,
+        desk.seller
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -570,32 +539,20 @@ async fn offline_actions_of_the_team_go_after_the_settlement(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
-    let walk_in: Uuid = sqlx::query_scalar(
+    let walk_in: Uuid = scalar!(
+        &db,
         "INSERT INTO users (name, contact_email, phone, status, managed_by_event_id)
          VALUES ('Walk', 'walk@example.org', '0731', 'active', $1) RETURNING id",
-    )
-    .bind(desk.event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        desk.event
+    );
     end_event(&db, desk.event, "4 months").await;
-    sqlx::query(
-        "INSERT INTO contact_messages (name, email, message, accepted_privacy_policy, created_at, handled_at)
+    exec!(&db, "INSERT INTO contact_messages (name, email, message, accepted_privacy_policy, created_at, handled_at)
          VALUES ('Alt', 'a@example.org', 'x', true, now() - interval '8 months', now() - interval '7 months'),
                 ('Offen', 'b@example.org', 'x', true, now() - interval '8 months', NULL),
-                ('Uralt', 'c@example.org', 'x', true, now() - interval '13 months', NULL)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO reports (target_type, target_id, reason, details, reporter_email, status, resolved_at)
+                ('Uralt', 'c@example.org', 'x', true, now() - interval '13 months', NULL)",);
+    exec!(&db, "INSERT INTO reports (target_type, target_id, reason, details, reporter_email, status, resolved_at)
          VALUES ('event', gen_random_uuid(), 'spam', 'Details', 'r@example.org', 'resolved', now() - interval '7 months'),
-                ('event', gen_random_uuid(), 'spam', 'Neu', 'n@example.org', 'resolved', now() - interval '1 month')",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+                ('event', gen_random_uuid(), 'spam', 'Neu', 'n@example.org', 'resolved', now() - interval '1 month')",);
     exec(
         &db,
         "INSERT INTO sessions (user_id, token_hash, expires_at)
@@ -645,7 +602,8 @@ async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
 
 /// Everything the cron may change, to compare two runs.
 async fn state(db: &PgPool) -> Value {
-    sqlx::query_scalar(
+    scalar!(
+        db,
         "SELECT jsonb_build_object(
            'events', (SELECT jsonb_agg(to_jsonb(e) - 'products_purged_at' - 'content_purged_at'
                                        ORDER BY id) FROM events e),
@@ -654,9 +612,6 @@ async fn state(db: &PgPool) -> Value {
            'sellers', (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM event_sellers s),
            'files', (SELECT jsonb_agg(id ORDER BY id) FROM files))",
     )
-    .fetch_one(db)
-    .await
-    .unwrap()
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -665,13 +620,11 @@ async fn a_second_run_changes_nothing(db: PgPool) {
     end_event(&db, desk.event, "13 months").await;
     run(&desk, None).await;
     let first = state(&db).await;
-    let marks: (bool, bool) = sqlx::query_as(
+    let marks: (bool, bool) = row!(
+        &db,
         "SELECT products_purged_at IS NOT NULL, content_purged_at IS NOT NULL FROM events WHERE id = $1",
-    )
-    .bind(desk.event)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+        desk.event
+    );
     assert_eq!(marks, (true, true));
     run(&desk, None).await;
     assert_eq!(state(&db).await, first);
@@ -690,16 +643,11 @@ async fn more_than_one_batch_is_finished_by_scheduling_again(db: PgPool) {
     }
     run(&desk, Some(2)).await;
 
-    let open: i64 = sqlx::query_scalar(
+    let open: i64 = scalar!(
+        &db,
         "SELECT count(*) FROM events WHERE products_purged_at IS NULL OR content_purged_at IS NULL",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(open, 0);
-    let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let waiting: i64 = scalar!(&db, "SELECT count(*) FROM jobs");
     assert_eq!(waiting, 0);
 }

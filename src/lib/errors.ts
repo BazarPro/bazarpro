@@ -1,6 +1,6 @@
 import i18n from '../i18n';
-import { ApiError, type ApiErrorData } from './api/client';
-import { isNetworkError } from './offlineMode';
+import { ApiError, type ApiErrorData } from './api/apiError';
+import { isNetworkError } from './networkError';
 
 interface UserFacingErrorOptions {
   fallback?: string;

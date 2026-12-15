@@ -11,6 +11,7 @@
     "salePrice": "Verkaufspreis",
     "fee": "Bazar-Gebühr",
     "feePercent": "Bazar-Gebühr ({{percent}} %)",
+    "feeLeast": "Bazar-Gebühr (Mindestprovision)",
     "payout": "Auszahlung an den Verkäufer",
     "receivedDirectly": "Bleibt beim Verkäufer (direkt vom Käufer erhalten)"
   },
@@ -32,6 +33,7 @@
     "invoiceSeller": "Privatrechnung für mich (mit Bazar-Gebühr)",
     "totalSold": "Verkauft insgesamt",
     "bazaarFee": "Bazar-Gebühr ({{percent}} %)",
+    "bazaarFeeLeast": "Bazar-Gebühr ({{percent}} %, mind. {{least}} € pro Artikel)",
     "keptDirectly": "Direkt erhalten",
     "intakeFee": "Annahmegebühr ({{items}} × {{perItem}} €)",
     "youGet": "Du bekommst",
@@ -41,6 +43,7 @@
     "youPay": "Du zahlst",
     "feeCap": "Gebühren-Deckel",
     "bazaarFeeGroup": "Bazar-Gebühr ({{percent}} %, {{group}})",
+    "bazaarFeeGroupLeast": "Bazar-Gebühr ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})",
     "even": "Nichts mehr offen",
     "nothingSoldInfo": "Die Annahmegebühr fällt für jeden angenommenen Artikel an, auch wenn er nicht verkauft wurde.",
     "keptDirectlyInfo": "Der Käufer hat dich direkt bezahlt; die Provision ging an den Veranstalter."

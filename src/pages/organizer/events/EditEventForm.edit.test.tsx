@@ -7,6 +7,10 @@ import { EditEventForm } from './EditEventForm';
 
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useQueryResult: (ref: Parameters<typeof useQuery>[0]) => ({
+    value: useQuery(ref, {}),
+    loading: false,
+  }),
   useMutation: vi.fn(),
   useApiClient: () => ({}),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
@@ -166,6 +170,46 @@ describe('editing an event', () => {
     const fees = screen.getByRole('tab', { name: /Gebühren/ });
     await waitFor(() => expect(fees).toHaveAttribute('aria-selected', 'true'));
     expect(fees).toHaveAccessibleName(/Bitte prüfe/);
+  });
+
+  it('saves the least commission (#362)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: { ...event, features: { ...event.features, minCommission: 1 } as never },
+    });
+    renderAt('/events/edit/event1?tab=fees');
+    const least = await screen.findByLabelText(/^Mindestprovision in/);
+    await waitFor(() => expect(least).toHaveValue(1));
+    fireEvent.change(least, { target: { value: '0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0].features.minCommission).toBe(0.5);
+  });
+
+  it('sends null for no least commission, so the backend clears a stored one (#362)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: { ...event, features: { ...event.features, minCommission: 1 } as never },
+    });
+    renderAt('/events/edit/event1?tab=fees');
+    const least = await screen.findByLabelText(/^Mindestprovision in/);
+    await waitFor(() => expect(least).toHaveValue(1));
+    fireEvent.change(least, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0].features.minCommission).toBeNull();
+  });
+
+  it('adds no least commission once sellers are registered (#362)', async () => {
+    mockBackend({ event: storedEvent(Date.now() + 24 * HOUR), feeLocked: true });
+    renderAt('/events/edit/event1?tab=fees');
+    const least = await screen.findByLabelText(/^Mindestprovision in/);
+    fireEvent.change(least, { target: { value: '0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(
+      await screen.findByText('Verkäufer sind angemeldet: höchstens 0,00 €')
+    ).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
   });
 
   it('shows one tab at a time; the address opens one', async () => {

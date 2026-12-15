@@ -44,6 +44,14 @@ describe('defaultPromoContent', () => {
     expect(blocks.offer.back).toBe(false);
   });
 
+  it('names the least commission to sellers (#362)', () => {
+    const least = { ...event, features: { ...event.features, minCommission: 0.5 } };
+    expect(defaultPromoContent(least, 'sellers').blocks.sell.text).toContain(
+      'Pro verkauftem Artikel sind es mindestens 0,50 €.'
+    );
+    expect(defaultPromoContent(event, 'sellers').blocks.sell.text).not.toContain('mindestens');
+  });
+
   it('leaves out universal labels and parking the bazaar does not have', () => {
     const plain = { ...event, services: [], features: {} };
     const { blocks } = defaultPromoContent(plain, 'sellers');

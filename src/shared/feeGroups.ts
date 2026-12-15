@@ -13,6 +13,8 @@ export interface FeeGroup {
   label: string;
   /** Percent of each sale for this group */
   commission: number;
+  /** Least commission in € per sold item; unset: none, also when the bazaar has one */
+  minCommission?: number;
   /** € per accepted item; unset: no intake fee */
   intakeFee?: number;
   /** Own fee cap; unset: the bazaar's */
@@ -35,6 +37,7 @@ export const MAX_FEE_GROUPS = 4;
 /** The fees one seller pays: the bazaar's or those of their group. */
 export interface GroupFees {
   commission: number;
+  minCommission?: number;
   intakeFee?: number;
   maxFeesPerSeller?: number;
   maxItemsPerSeller?: number;
@@ -43,6 +46,7 @@ export interface GroupFees {
 interface FeesEvent {
   commission: number;
   features?: {
+    minCommission?: number;
     intakeFee?: number;
     maxFeesPerSeller?: number;
     maxItemsPerSeller?: number;
@@ -54,6 +58,7 @@ export function eventFees(event: FeesEvent): GroupFees {
   const features = event.features ?? {};
   return {
     commission: event.commission,
+    minCommission: features.minCommission || undefined,
     intakeFee: features.intakeFee && features.intakeFee > 0 ? features.intakeFee : undefined,
     maxFeesPerSeller: features.maxFeesPerSeller,
     maxItemsPerSeller: features.maxItemsPerSeller,
@@ -65,16 +70,18 @@ export function groupFees(event: FeesEvent, group: FeeGroup): GroupFees {
   const base = eventFees(event);
   return {
     commission: group.commission,
+    minCommission: group.minCommission || undefined,
     intakeFee: group.intakeFee && group.intakeFee > 0 ? group.intakeFee : undefined,
     maxFeesPerSeller: group.maxFeesPerSeller ?? base.maxFeesPerSeller,
     maxItemsPerSeller: group.maxItemsPerSeller ?? base.maxItemsPerSeller,
   };
 }
 
-/** Lower commission first, then lower intake fee, then lower cap (as the backend sorts). */
+/** Lower commission first, then lower least commission, then lower intake fee, then lower cap (as the backend sorts). */
 export function compareFees(a: GroupFees, b: GroupFees): number {
   return (
     a.commission - b.commission ||
+    (a.minCommission ?? 0) - (b.minCommission ?? 0) ||
     (a.intakeFee ?? 0) - (b.intakeFee ?? 0) ||
     (a.maxFeesPerSeller ?? Infinity) - (b.maxFeesPerSeller ?? Infinity) ||
     0

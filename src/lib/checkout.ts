@@ -1,4 +1,5 @@
 import type { Id } from './api/types';
+import { commissionOf } from '../shared/commission';
 import { cappedCommission } from '../shared/feeCap';
 
 export type PriceChoice = 'list' | 'negotiated' | Id<'productOffers'>;
@@ -11,6 +12,23 @@ export interface CartEntry {
 
 const CHECKOUT_SOUND_STORAGE_KEY = 'bazarpro:checkout:sound-enabled';
 const CHECKOUT_CAMERA_STORAGE_KEY = 'bazarpro:checkout:camera-enabled';
+const HAND_SCANNER_KEY = 'bazarpro:checkout:hand-scanner';
+
+export function getHandScannerEnabled(): boolean {
+  try {
+    return localStorage.getItem(HAND_SCANNER_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setHandScannerEnabled(enabled: boolean) {
+  try {
+    localStorage.setItem(HAND_SCANNER_KEY, String(enabled));
+  } catch {
+    // The setting still applies to the open checkout.
+  }
+}
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** UUID of the Rust backend, or the Convex id on labels printed before (backend/src/shape.rs) */
@@ -151,20 +169,6 @@ export function playScanBeep(): void {
 }
 
 /**
- * The commission of a sale as the backend books it (purchases.rs, book): the percentage
- * of the price in cents, halves rounded up. In whole numbers, because floats put e.g.
- * 15 % of 4,10 € just below the half cent.
- */
-export function commissionOf(price: number, percent: number): number {
-  // Prices have two decimals; six for the percentage are more than any event has
-  const SCALE = 1_000_000;
-  const cents = Math.round(price * 100);
-  const scaled = cents * Math.round(percent * SCALE);
-  const divisor = 100 * SCALE;
-  return Math.floor((scaled + divisor / 2) / divisor) / 100;
-}
-
-/**
  * What the cash desk takes for items sold at `prices`: the prices, at a direct sale the
  * commission of each. The backend's rule is desk_takes (backend/src/modules/docs.rs).
  */
@@ -184,6 +188,8 @@ export interface CommissionLine {
   feeCapLeft?: number;
   /** The seller's commission when their fee group has its own (#302) */
   commissionPercent?: number;
+  /** The seller's least commission in € per sold item (#362) */
+  minCommission?: number;
 }
 
 /**
@@ -192,8 +198,8 @@ export interface CommissionLine {
  */
 export function deskCommissions(lines: CommissionLine[], percent: number): number[] {
   const paid = new Map<string, number>();
-  return lines.map(({ price, sellerId, feeCapLeft, commissionPercent }) => {
-    const commission = commissionOf(price, commissionPercent ?? percent);
+  return lines.map(({ price, sellerId, feeCapLeft, commissionPercent, minCommission }) => {
+    const commission = commissionOf(price, commissionPercent ?? percent, minCommission);
     if (feeCapLeft === undefined || sellerId === undefined) return commission;
     const before = paid.get(sellerId) ?? 0;
     const capped = cappedCommission(commission, before, feeCapLeft);

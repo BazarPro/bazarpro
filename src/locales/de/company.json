@@ -2,104 +2,30 @@
   "start": "Kostenlos starten",
   "featuresPage": {
     "seoTitle": "Funktionen – Software für Kinderbasar, Fahrradbörse und Flohmarkt | BazarPro",
-    "seoDescription": "Verkäuferanmeldung, QR-Etiketten, Smartphone-Kasse mit Warenkorb, automatische Abrechnung und E-Mail-Erinnerungen für Kleiderbasar, Fahrradbörse und Flohmarkt.",
+    "seoDescription": "Verkäuferanmeldung, QR-Etiketten, Smartphone-Kasse mit Warenkorb und Kartenzahlung, automatische Abrechnung und E-Mail-Erinnerungen für Kleiderbasar, Fahrradbörse und Flohmarkt.",
     "eyebrow": "Funktionen",
-    "title": "Alles für deinen Basar – <highlight>in einer App</highlight>",
-    "intro": "Von der Anmeldung der Verkäufer über die Kasse bis zur Auszahlung: BazarPro ersetzt Zettellisten, handgeschriebene Etiketten und das Nachzählen am Abend.",
-    "highlights": {
-      "wizard": {
-        "title": "In acht Schritten zum Basar",
-        "text": "Wähle Fahrradbörse, Kinderbasar oder Flohmarkt: Der Assistent setzt passende Einstellungen und erklärt jeden Schritt. Am Ende siehst du die Bedingungen so, wie Verkäufer sie sehen."
-      },
-      "qrLabels": {
-        "title": "QR-Etiketten in zwei Größen",
-        "text": "Verkäufer drucken ihre Etiketten selbst: groß für Fahrräder, klein mit 40 pro Seite für Kleidung, als Universal-Etikett zum Wiederverwenden. Auf Wunsch steht der Preis drauf – bei Rabatten der Ausgangspreis, die Kasse rechnet den Rabatt."
-      },
-      "phoneCheckout": {
-        "title": "Kasse mit Warenkorb",
-        "text": "Alle Artikel eines Käufers scannen und einmal kassieren – bar oder mit Karte, mit der Handykamera im Browser oder einem Hand-Scanner, ganz ohne Kassentechnik. Fällt das Internet aus, verkauft die BazarPro-App weiter und bucht später nach."
-      },
-      "settlement": {
-        "title": "Abrechnung auf Knopfdruck",
-        "text": "Umsatz, Provision, Annahmegebühr und Auszahlung stehen für jeden Verkäufer fest – ohne Listen und Nachzählen."
-      },
-      "live": {
-        "title": "Verkäufer immer informiert",
-        "text": "Verkäufer sehen live, was verkauft ist. Am Vorabend kommen die Infos zur Abgabe, nach dem Basar die Erinnerung zur Abholung – und du erreichst alle mit einer Nachricht."
-      },
-      "registration": {
-        "title": "Anmeldung im Griff",
-        "text": "Zugangscode, Teilnehmerlimit, Artikel pro Verkäufer und Pflichtangaben wie die Rahmennummer. Die Gebühren sehen Verkäufer vorher mit Rechenbeispiel."
-      },
-      "negotiate": {
-        "title": "Verhandeln, wo es passt",
-        "text": "Für Fahrrad-, Ski- und Kleiderbörsen: Käufer schicken online Preisvorschläge, oder die Kasse verkauft bis zum Mindestpreis. Beim Kinderbasar ist das von Anfang an aus – jede Funktion lässt sich pro Basar ein- und ausschalten."
-      },
-      "proof": {
-        "title": "Nachweis für die Polizei",
-        "text": "Für Fahrradmärkte mit Nachweis: nur Privatverkäufer, Rahmennummer Pflicht, Daten fest ab der Anmeldung – und am Ende eine Liste aller angebotenen Räder als PDF oder CSV."
-      },
-      "languages": {
-        "title": "Deutsch und Englisch",
-        "text": "App und E-Mails gibt es auf Deutsch und Englisch. Jeder bekommt Mails in seiner Sprache."
-      }
-    },
+    "title": "Was kann <highlight>BazarPro?</highlight>",
+    "intro": "Wähle eine Funktion oder wische durch die Beispiele.",
     "universalLabel": {
-      "eyebrow": "Universal-Etikett",
-      "title": "Wie eine Verkäufernummer – nur schneller sortiert",
-      "text": "Statt einer Nummer bekommt jeder Verkäufer ein festes Sortierzeichen aus Ziffer, Buchstaben und Zahl. Zum Zurücksortieren muss niemand scannen: Nicht erst „Nummer 247“ in der Liste suchen, sondern auf die große Ziffer schauen, dann auf Buchstabe und Zahl.",
+      "eyebrow": "Universal-Etiketten",
+      "title": "Ein Zeichen für alle Artikel eines Verkäufers",
+      "text": "Die große Ziffer zeigt den Stapel. Buchstaben und Zahl führen zum richtigen Korb. Dafür brauchst du keinen Scanner.",
       "example": "Beispiel für drei Etiketten eines Verkäufers mit demselben Sortierzeichen, mit Größe und Preis",
-      "exampleItems": ["Body mit Bären", "Regenjacke", "Gummistiefel"],
       "steps": {
         "sort": {
           "title": "Auf einen Blick sortieren",
-          "text": "Helfer legen die Ware erst nach der großen Ziffer auf zehn Haufen und dann nach Buchstaben und Zahl in den Korb des Verkäufers. Die Schilder für die Körbe druckt BazarPro."
+          "text": "Die Etiketten und das Korbschild tragen dasselbe Sortierzeichen. BazarPro erstellt beides als PDF."
         },
         "reuse": {
           "title": "Beim nächsten Basar wiederverwenden",
-          "text": "Das Zeichen bleibt beim Verkäufer und kommt nur einmal vor. Unverkaufte Teile behalten ihr Etikett, wenn auch der nächste Basar Universal-Etiketten nutzt."
+          "text": "Nutzt der nächste Basar Universal-Etiketten, bleiben die Etiketten an unverkauften Artikeln."
         },
         "print": {
           "title": "Auf jedem Drucker",
-          "text": "Die Farben helfen nur beim Finden, eindeutig ist das Zeichen durch Ziffer, Buchstaben und Zahl. Deshalb klappt es auch im Schwarz-Weiß-Druck und für farbenblinde Helfer."
+          "text": "Klein oder groß, farbig oder schwarz-weiß – das Zeichen bleibt lesbar."
         }
       },
-      "default": "Universal-Etiketten sind überall voreingestellt, in beiden Formaten. Das Sortierzeichen ersetzt die Verkäufernummer, Größe und Preis stehen wie gewohnt darauf.",
-      "guide": "Anleitung in der Dokumentation",
-      "exampleSizes": ["Gr. 74", "Gr. 104", "Gr. 27"]
-    },
-    "useCases": {
-      "eyebrow": "Einsatzbereiche",
-      "title": "Für jeden Second-Hand-Basar",
-      "text": "Überall, wo Verkäufer ihre Sachen abgeben und ein Team sie verkauft. Beim Anlegen wählst du die Art, BazarPro setzt passende Einstellungen.",
-      "guide": "Zum Ratgeber",
-      "more": "Mehr erfahren"
-    },
-    "bazaarTypes": {
-      "kids": {
-        "title": "Kinderkleiderbasar",
-        "text": "Kleiderbasar, Kinderbasar oder Nummernbasar: Preis und Größe auf dem Etikett, schnelle Annahme, Kasse per Handy und Zurücksortieren ohne Scannen. Preisvorschläge sind hier aus."
-      },
-      "bikes": {
-        "title": "Fahrradbörse",
-        "text": "Radbörse oder Fahrradmarkt: Rahmennummer am Rad, Verhandlungsbasis und auf Wunsch ein Nachweis für die Polizei."
-      },
-      "toys": {
-        "title": "Spielzeugbasar",
-        "text": "Spielzeug, Bücher und Babyausstattung, mit Fragen an den Verkäufer bei größeren Teilen."
-      },
-      "ski": {
-        "title": "Ski- und Wintersportbasar",
-        "text": "Ski, Schuhe und Helme mit Größe und Marke, Rabatte gegen Ende des Tages."
-      },
-      "fleaMarket": {
-        "title": "Second-Hand-Flohmarkt",
-        "text": "Wenige Vorgaben, Preisvorschläge und Rabatte – für Flohmärkte von Verein, Schule oder Gemeinde."
-      },
-      "books": {
-        "title": "Bücherflohmarkt",
-        "text": "Viele Einzelteile ohne Foto, schnell erfasst und an der Kasse im Warenkorb."
-      }
+      "guide": "Anleitung in der Dokumentation"
     },
     "list": {
       "wizard": "Assistent zum Anlegen mit Vorlagen für Fahrradbörse, Kinderbasar und Flohmarkt",
@@ -108,7 +34,7 @@
       "labels": "QR-Code-Etiketten als PDF, groß oder klein, als wiederverwendbares Universal-Etikett",
       "scan": "Warenannahme und Kasse per Smartphone-Scan",
       "cart": "Kasse mit Warenkorb, per Handykamera oder Hand-Scanner",
-      "offline": "Offline-Kasse in der App: verkauft ohne Internet und bucht später nach",
+      "offline": "Offline-Kasse in der installierten Web-App: verkauft ohne Internet und bucht später nach",
       "cardPayment": "Kartenzahlung an der Kasse, mit eigenem Terminal oder SumUp",
       "discounts": "Rabatte während des Basars, ab einer festgelegten Uhrzeit",
       "offers": "Preisvorschläge und Verhandlungsbasis mit Mindestpreis",
@@ -131,10 +57,6 @@
       "eyebrow": "Kartenzahlung",
       "title": "Bar oder mit Karte – an derselben Kasse",
       "text": "Schalte in den Einstellungen deines Basars „Kartenzahlung an der Kasse“ ein. Dann wählt die Kasse bei jedem Käufer zwischen Bar und Karte. Das Geld der Kartenzahlung geht direkt auf dein Konto, BazarPro verdient daran nichts.",
-      "example": "Kasse mit der Auswahl Bar oder Karte: drei Artikel für 23 €, der SumUp Solo ist bereit, der Knopf heißt „Mit Karte kassieren“",
-      "exampleSum": "Summe (3 Artikel)",
-      "exampleReader": "SumUp Solo · Kasse 1",
-      "exampleOnline": "online",
       "steps": {
         "terminal": {
           "title": "Mit jedem Kartenterminal",
@@ -142,14 +64,23 @@
         },
         "sumup": {
           "title": "Mit SumUp: Betrag kommt von selbst",
-          "text": "Verbinde dein SumUp-Konto einmal in den Einstellungen. Dann schickt die Kasse den Betrag an den Kartenleser – in der App per Bluetooth, im Browser an einen SumUp Solo. Der Käufer hält nur noch Karte oder Handy dran, der Verkauf bucht sich nach der Zahlung."
+          "text": "Verbinde dein SumUp-Konto einmal in den Einstellungen. Dann schickt die Kasse den Betrag an den gekoppelten SumUp Solo. Der Käufer hält nur noch Karte oder Handy dran, der Verkauf bucht sich nach der Zahlung."
         },
         "settlement": {
           "title": "Kasse und Konto getrennt",
           "text": "Die Abrechnung zeigt Bar und Karte getrennt: In der Kasse sollte nur das Bargeld sein. Reicht es nicht für die Auszahlungen an die Verkäufer, sagt BazarPro, wie viel fehlt."
         }
       },
-      "fees": "Die Gebühren des Kartenanbieters zahlt der Veranstalter, bei SumUp ab 1 € pro Zahlung. Ohne Internet bucht die Kasse eine Kartenzahlung von Hand, wie mit einem eigenen Terminal."
+      "fees": "Die Gebühren des Kartenanbieters zahlt der Veranstalter, bei SumUp ab 1 € pro Zahlung. Ist die Kasse offline, kann sie den Betrag nicht an SumUp schicken. Dann kassiert ihr wie mit einem eigenen Terminal: Betrag am Kartengerät eingeben und die Zahlung in BazarPro abhaken.",
+      "setup": {
+        "title": "SumUp in drei Schritten einrichten",
+        "steps": {
+          "account": "Lege bei SumUp ein Händlerkonto an und bestelle einen Kartenleser. Für die direkte Anbindung brauchst du den SumUp Solo.",
+          "connect": "Schalte in den Einstellungen deines Basars „Kartenzahlung an der Kasse“ ein und wähle „Mit SumUp verbinden“. Melde dich bei SumUp an und erlaube BazarPro den Zugriff.",
+          "reader": "Kopple den Solo in den Einstellungen mit dem Code auf seinem Display. Danach kassiert jede Kasse deines Teams."
+        },
+        "guide": "Ausführliche Anleitung in der Dokumentation"
+      }
     }
   },
   "githubCode": "Code auf GitHub",
@@ -229,7 +160,7 @@
       "register": "Kostenlos registrieren",
       "features": {
         "unlimited": "Unbegrenzt viele Basare und Verkäufer",
-        "labels": "QR-Etiketten, Warenannahme und Kasse",
+        "labels": "QR-Etiketten, Warenannahme und Kasse, bar oder mit Karte",
         "settlement": "Automatische Abrechnung",
         "instant": "Sofort startklar – nur registrieren"
       },
@@ -288,7 +219,7 @@
     "title": "Kontaktiere uns",
     "subtitle": "Wir sind für dich da",
     "introSingle": "Hast du Fragen zu {{brand}}? Schreib uns – wir melden uns bei dir.",
-    "intro": "Hast du Fragen zu BazarPro oder benötigst du Unterstützung bei der Einrichtung? Unser Team steht dir gerne zur Verfügung.",
+    "intro": "Fragen zu BazarPro oder zur Einrichtung deines Basars? Schreib uns, wir helfen dir gerne.",
     "thanks": "Vielen Dank!",
     "sent": "Deine Nachricht wurde erfolgreich versendet. Wir werden uns in Kürze bei dir melden.",
     "another": "Weitere Nachricht senden",
@@ -303,17 +234,8 @@
     "send": "Nachricht senden"
   },
   "labelsPage": {
-    "seoTitle": "Universal-Etiketten: Zurücksortieren ohne Scannen | BazarPro",
-    "seoDescription": "Wie die Universal-Etiketten von BazarPro funktionieren: ein festes Sortierzeichen pro Verkäufer, zwei Schritte zum richtigen Korb – mit Mini-Spiel zum Ausprobieren.",
-    "eyebrow": "Universal-Etikett",
-    "title": "Zurücksortieren <highlight>ohne Scannen</highlight>",
-    "intro": "Nach dem Basar liegt ein Berg unverkaufter Ware auf dem Tisch. Mit dem Sortierzeichen finden Helfer den richtigen Korb mit einem Blick.",
-    "play": "Selbst ausprobieren",
-    "demo": "Demo ansehen",
     "anatomy": {
       "eyebrow": "So liest man das Zeichen",
-      "title": "Ein Zeichen pro Verkäufer",
-      "text": "Es steht auf allen Etiketten des Verkäufers und auf seinem Korb.",
       "pile": {
         "title": "Große Ziffer",
         "text": "Einer von zehn Haufen. Die Farbe hilft, die Ziffer reicht."
@@ -330,7 +252,7 @@
     },
     "game": {
       "eyebrow": "Mini-Spiel",
-      "title": "Probier's selbst",
+      "title": "Probiere das Sortieren aus",
       "text": "Erst alles auf Haufen, dann übernimmst du Haufen 3 und sortierst ihn in die Körbe.",
       "step1": "Auf Haufen",
       "step2": "Haufen {{pile}} in Körbe",
@@ -419,10 +341,10 @@
       "basketsLater": "Danach: Haufen {{pile}} in {{count}} Körbe"
     },
     "teaser": {
-      "eyebrow": "Universal-Etikett",
+      "eyebrow": "Universal-Etiketten",
       "title": "Nach dem Basar: sortiert in Minuten",
       "text": "Jeder Verkäufer hat ein festes Sortierzeichen. Helfer sortieren unverkaufte Ware erst nach der großen Ziffer, dann in den Korb – ohne Scannen, ohne Liste. Und das Etikett bleibt für den nächsten Basar.",
-      "cta": "So funktioniert's: mit Mini-Spiel"
+      "cta": "Etiketten und Sortierspiel"
     }
   },
   "bazaarPages": {
@@ -438,7 +360,12 @@
     "comparisonTitle": "Wechsel von einer anderen Basar-Software?",
     "comparisonText": "basarlino, easyBasar, UnserBasar und BazarPro im direkten Vergleich: Kosten, Funktionen und Unterschiede.",
     "comparisonLink": "Zum Vergleich",
-    "steps": ["prepare", "labels", "sale", "payout"],
+    "steps": [
+      "prepare",
+      "labels",
+      "sale",
+      "payout"
+    ],
     "kidsBazaar": {
       "seoTitle": "Kinderbasar-Software kostenlos – Kinderkleiderbasar organisieren | BazarPro",
       "seoDescription": "Kinderbasar organisieren mit kostenloser Open-Source-Software: Online-Anmeldung, Etiketten zum Selbstdrucken, Kasse per Handy und automatische Abrechnung.",
@@ -456,7 +383,7 @@
         },
         "sale": {
           "title": "Kassieren mit dem Handy",
-          "text": "An der Kasse scannen Helfer alle Teile eines Käufers mit der Handykamera in einen Warenkorb. Rabatte gegen Ende rechnet die Kasse selbst."
+          "text": "An der Kasse scannen Helfer alle Teile eines Käufers mit der Handykamera in einen Warenkorb. Bezahlt wird bar oder mit Karte, Rabatte gegen Ende rechnet die Kasse selbst."
         },
         "payout": {
           "title": "Zurücksortieren und auszahlen",
@@ -474,11 +401,11 @@
         },
         "hardware": {
           "question": "Brauchen wir Scanner oder Kassen?",
-          "answer": "Nein. Pro Kasse reicht ein Smartphone oder Tablet mit Kamera, die Etiketten druckt jede Familie zu Hause. Einen Hand-Scanner kannst du zusätzlich anschließen."
+          "answer": "Nein. Pro Kasse reicht ein Smartphone oder Tablet mit Kamera, die Etiketten druckt jede Familie zu Hause. Einen Hand-Scanner kannst du zusätzlich anschließen. Für Kartenzahlung kommt ein Kartenleser dazu, zum Beispiel von SumUp, oder euer eigenes Terminal."
         },
         "offline": {
           "question": "Was passiert, wenn das Internet in der Halle ausfällt?",
-          "answer": "In der BazarPro-App für Android und iOS verkauft die Kasse ohne Internet weiter und bucht die Verkäufe nach, sobald die Verbindung zurück ist."
+          "answer": "In der installierten Web-App mit vorbereitetem Basar verkauft die Kasse ohne Internet weiter und bucht die Verkäufe nach, sobald die Verbindung zurück ist."
         }
       }
     },
@@ -499,7 +426,7 @@
         },
         "sale": {
           "title": "Fragen, Preisvorschläge, Warenkorb",
-          "text": "Besucher stöbern im Online-Katalog, fragen beim Verkäufer nach oder schicken einen Preisvorschlag. An der Kasse landet alles in einem Warenkorb."
+          "text": "Besucher stöbern im Online-Katalog, fragen beim Verkäufer nach oder schicken einen Preisvorschlag. An der Kasse landet alles in einem Warenkorb, bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Abrechnung auf Knopfdruck",
@@ -542,7 +469,7 @@
         },
         "sale": {
           "title": "Verhandeln bis zum Mindestpreis",
-          "text": "Käufer schicken vorab Preisvorschläge oder fragen nach. An der Kasse darf bis zum Mindestpreis verhandelt werden, den der Verkäufer festgelegt hat."
+          "text": "Käufer schicken vorab Preisvorschläge oder fragen nach. An der Kasse darf bis zum Mindestpreis verhandelt werden, den der Verkäufer festgelegt hat. Bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Sauber abgerechnet",
@@ -564,7 +491,7 @@
         },
         "hardware": {
           "question": "Was brauchen wir am Basartag?",
-          "answer": "Smartphones oder Tablets für Annahme und Kasse – mehr nicht. Die Etiketten drucken die Verkäufer zu Hause."
+          "answer": "Smartphones oder Tablets für Annahme und Kasse – mehr nicht. Die Etiketten drucken die Verkäufer zu Hause. Wer Kartenzahlung anbietet, nimmt dazu einen Kartenleser, zum Beispiel von SumUp, oder ein eigenes Terminal."
         }
       }
     },
@@ -585,7 +512,7 @@
         },
         "sale": {
           "title": "Verhandeln an der Kasse",
-          "text": "Käufer schicken vorab Preisvorschläge oder verhandeln vor Ort bis zum Mindestpreis. Die Kasse bucht den vereinbarten Preis."
+          "text": "Käufer schicken vorab Preisvorschläge oder verhandeln vor Ort bis zum Mindestpreis. Die Kasse bucht den vereinbarten Preis, bezahlt wird bar oder mit Karte."
         },
         "payout": {
           "title": "Auszahlung und Nachweis",
@@ -607,7 +534,7 @@
         },
         "hardware": {
           "question": "Brauchen wir Kassentechnik?",
-          "answer": "Nein. Annahme und Kasse laufen über die Kamera von Smartphones oder Tablets. Ein Hand-Scanner geht zusätzlich."
+          "answer": "Nein. Annahme und Kasse laufen über die Kamera von Smartphones oder Tablets. Ein Hand-Scanner geht zusätzlich, für Kartenzahlung ein Kartenleser von SumUp oder ein eigenes Terminal."
         },
         "cards": {
           "question": "Können Käufer ein Rad mit Karte bezahlen?",
@@ -622,7 +549,11 @@
     "eyebrow": "Vergleich",
     "title": "Die <highlight>kostenlose</highlight> Alternative zu basarlino & Co.",
     "intro": "Gleicher Ablauf – Anmeldung, Etiketten, Handy-Kasse, Abrechnung. Aber ohne Gebühr pro Verkäufer und ohne Provision.",
-    "points": ["0 € für Verein und Verkäufer", "Keine App nötig", "Open Source"],
+    "points": [
+      "0 € für Verein und Verkäufer",
+      "Keine App nötig",
+      "Open Source"
+    ],
     "toExample": "Zum Rechenbeispiel",
     "scoreboardLabel": "Preise der Basar-Software auf einen Blick",
     "short": {
@@ -647,7 +578,7 @@
       "eyebrow": "Rechenbeispiel",
       "title": "So viel kostet ein typischer Kinderbasar",
       "text": "300 Familien verkaufen je für 80 € – zusammen 24.000 € Umsatz. Das geht an den Anbieter der Software. Die Provision eures Vereins kommt bei allen gleich dazu.",
-      "payer": "Bei basarlino zahlen die Verkäufer diese Gebühr; easyBasar und UnserBasar berechnen sie dem Veranstalter.",
+      "payer": "Bei basarlino zahlen die Verkäufer die Gebühr (540 €), die MwSt. stellt basarlino dem Veranstalter in Rechnung. UnserBasar berechnet die Pauschale dem Veranstalter; bei easyBasar steht nicht, wer zahlt.",
       "basarlinoAmount": "642,60 €",
       "basarlinoNote": "300 × (1 € + 1 % von 80 €) = 540 € zzgl. MwSt.",
       "easybasarAmount": "170 €",
@@ -655,7 +586,7 @@
       "bazarproAmount": "0 €",
       "bazarproNote": "keine Gebühr, keine Provision",
       "chartLabel": "Kosten für die Software bei 300 Verkäufern mit je 80 € Umsatz",
-      "footnote": "Nach den Preisseiten der Anbieter, Stand November 2026. basarlino inklusive MwSt. (540 € netto); bei easyBasar und UnserBasar ist die MwSt. nicht eindeutig angegeben.",
+      "footnote": "Nach den Preisseiten der Anbieter, Stand Dezember 2026. basarlino inklusive MwSt. (540 € netto); bei easyBasar und UnserBasar ist die MwSt. nicht eindeutig angegeben.",
       "unserbasarAmount": "40 €",
       "unserbasarNote": "Pauschale für bis zu 300 Verkäufernummern"
     },
@@ -681,12 +612,13 @@
       "bazarproPrice": "Kostenlos",
       "basarlinoPrice": "1 € + 1 % Umsatz je Verkäufer (zzgl. MwSt.)",
       "easybasarPrice": "1 % vom Umsatz, ab mittleren Basaren 50 € + 0,5 %",
-      "app": "in der App",
+      "app": "in der installierten Web-App",
       "sumup": "SumUp",
       "unserbasarPrice": "10–50 € pro Basar, je nach Zahl der Verkäufernummern",
-      "pcOrAndroid": "PC oder Android"
+      "pcOrAndroid": "PC oder Android",
+      "euOnly": "EU, kein Land genannt"
     },
-    "source": "Stand: November 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
+    "source": "Stand: Dezember 2026, laut den Websites der Anbieter, ohne Gewähr. Etwas falsch oder veraltet? <contact>Schreib uns</contact>, wir korrigieren es.",
     "switch": {
       "eyebrow": "Wechseln",
       "title": "So einfach wechselt ihr",
@@ -729,7 +661,7 @@
     },
     "strengths": {
       "title": "Fair verglichen: Wo die anderen stark sind",
-      "basarlino": "Seit 2017 am Markt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
+      "basarlino": "Seit 2017 weiterentwickelt, nach eigenen Angaben über 9.000 Basare. Kartenzahlung mit SumUp, Online-Shop mit Reservierung, Helferplanung.",
       "easybasar": "Apps für Verkäufer und Veranstalter, keine Gebühr pro Verkäufer, verschiedene Etikettendrucker – und am Ende wählt das System automatisch das günstigere Preismodell.",
       "unserbasar": "Sehr günstig: einmalig 10–50 € pro Basar, ohne Provision. Kostenlose Kasse für PC und Android, die auch offline läuft, dazu Helferverwaltung und Rundmails."
     },
@@ -740,7 +672,7 @@
       },
       "app": {
         "question": "Brauchen Verkäufer eine App?",
-        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; die BazarPro-App braucht ihr nur, wenn ihr auch ohne Internet kassieren wollt."
+        "answer": "Nein. Verkäufer melden sich im Browser an, erfassen ihre Artikel und drucken die Etiketten zu Hause. Auch die Kasse läuft im Browser; für Offline-Verkäufe installiert ihr die Web-App und ladet den Basar vorab."
       },
       "devices": {
         "question": "Welche Geräte brauchen wir am Basartag?",
@@ -752,7 +684,7 @@
       },
       "cards": {
         "question": "Kann man bei BazarPro mit Karte zahlen?",
-        "answer": "Ja. Schaltet in den Einstellungen des Basars „Kartenzahlung an der Kasse“ ein. Mit SumUp schickt die Kasse den Betrag selbst an den Kartenleser – in der App per Bluetooth, im Browser an einen SumUp Solo. Mit jedem anderen Kartenterminal tippt ihr den Betrag dort ein und hakt die Zahlung in BazarPro ab. Die Abrechnung trennt Bargeld und Karte."
+        "answer": "Ja. Schaltet in den Einstellungen des Basars „Kartenzahlung an der Kasse“ ein. Mit SumUp schickt die Kasse den Betrag selbst an den gekoppelten SumUp Solo. Mit jedem anderen Kartenterminal tippt ihr den Betrag dort ein und hakt die Zahlung in BazarPro ab. Die Abrechnung trennt Bargeld und Karte."
       }
     }
   }

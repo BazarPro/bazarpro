@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { pwa } from './scripts/pwa.ts';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -25,6 +26,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     nativeApp(),
+    pwa(),
     // basicSsl() generates a self-signed certificate which allows HTTPS locally.
     // This is required for camera access on mobile devices (Secure Context).
     //basicSsl(),

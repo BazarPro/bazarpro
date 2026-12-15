@@ -218,15 +218,8 @@ export function PublicEventProductsPage() {
   const canonical = `/public-events/${event._id}/products`;
   const canonicalUrl = toAbsoluteUrl(canonical) ?? canonical;
   const jsonLd = eventJsonLd({
-    title: event.title,
+    ...event,
     description,
-    location: event.location,
-    street: event.street,
-    postalCode: event.postalCode,
-    city: event.city,
-    country: event.country,
-    startDate: event.startDate,
-    endDate: event.endDate,
     url: toAbsoluteUrl(`/public-events/${event._id}`) ?? canonicalUrl,
     image: coverImageUrl ?? toAbsoluteUrl(DEFAULT_SEO_IMAGE) ?? DEFAULT_SEO_IMAGE,
   });

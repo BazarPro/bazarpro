@@ -45,6 +45,8 @@ pub struct Config {
     pub sumup_api_url: String,
     /// What BazarPro asks the merchant for; SumUp has to enable `payments` for the app
     pub sumup_scopes: String,
+    /// Optional restriction for public demos using a single sandbox merchant.
+    pub sumup_allowed_merchant: Option<String>,
     /// Sent with payments on the Solo (modules::sumup_solo), so SumUp counts them for
     /// BazarPro; optional
     pub sumup_affiliate: Option<SumUpAffiliate>,
@@ -227,6 +229,7 @@ impl Config {
             sumup_api_url: env_or("SUMUP_API_URL", SUMUP_API_URL)
                 .trim_end_matches('/')
                 .to_owned(),
+            sumup_allowed_merchant: env("SUMUP_ALLOWED_MERCHANT"),
             sumup_scopes: env_or("SUMUP_SCOPES", SUMUP_SCOPES),
             sumup_affiliate: env("SUMUP_AFFILIATE_KEY").map(|key| SumUpAffiliate {
                 app_id: env_or("SUMUP_APP_ID", SUMUP_APP_ID),
@@ -273,6 +276,7 @@ impl Config {
             github: None,
             sumup: None,
             sumup_api_url: SUMUP_API_URL.to_owned(),
+            sumup_allowed_merchant: None,
             sumup_scopes: SUMUP_SCOPES.to_owned(),
             sumup_affiliate: None,
             storage: StorageConfig::Local {

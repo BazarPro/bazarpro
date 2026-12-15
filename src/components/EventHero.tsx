@@ -76,7 +76,7 @@ export function EventHero({
                 {status}
               </span>
             )}
-            <h1 className="text-2xl md:text-4xl font-semibold tracking-tight mb-3 leading-tight text-balance">
+            <h1 className="text-2xl md:text-4xl font-semibold tracking-tight mb-3 leading-tight text-balance hyphens-auto">
               {title}
             </h1>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm md:text-base opacity-90">

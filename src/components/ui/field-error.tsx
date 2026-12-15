@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 
 /** The message below a form field; renders nothing without one. */
-export function FieldError({ children }: { children?: ReactNode }) {
+export function FieldError({ children, id }: { children?: ReactNode; id?: string }) {
   if (!children) return null;
-  return <p className="text-sm text-destructive">{children}</p>;
+  return (
+    <p id={id} className="text-sm text-destructive">
+      {children}
+    </p>
+  );
 }

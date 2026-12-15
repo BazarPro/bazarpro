@@ -10,7 +10,7 @@ import { cn } from '../../lib/utils';
  * `data-inline` share a line without a name.
  */
 const STACKED =
-  '@max-4xl:[&_thead]:hidden @max-4xl:[&_tbody]:block @max-4xl:[&_tr]:flex @max-4xl:[&_tr]:flex-wrap @max-4xl:[&_tr]:items-center @max-4xl:[&_tr]:gap-x-4 @max-4xl:[&_tr]:gap-y-1.5 @max-4xl:[&_tr]:p-4 @max-4xl:[&_td]:block @max-4xl:[&_td]:basis-full @max-4xl:[&_td[data-label]]:basis-auto @max-4xl:[&_td[data-inline]]:basis-auto @max-4xl:[&_td]:h-auto @max-4xl:[&_td]:whitespace-normal @max-4xl:[&_td]:p-0! @max-4xl:[&_td]:text-left @max-4xl:[&_td[data-label]]:before:mr-2 @max-4xl:[&_td[data-label]]:before:text-muted-foreground @max-4xl:[&_td[data-label]]:before:content-[attr(data-label)]';
+  '@max-4xl:block @max-4xl:[&_td]:min-w-0 @max-4xl:[&_td]:max-w-full @max-4xl:[&_td]:wrap-anywhere @max-4xl:[&_thead]:hidden @max-4xl:[&_tbody]:block @max-4xl:[&_tr]:flex @max-4xl:[&_tr]:flex-wrap @max-4xl:[&_tr]:items-center @max-4xl:[&_tr]:gap-x-4 @max-4xl:[&_tr]:gap-y-1.5 @max-4xl:[&_tr]:p-4 @max-4xl:[&_td]:block @max-4xl:[&_td]:basis-full @max-4xl:[&_td[data-label]]:basis-auto @max-4xl:[&_td[data-inline]]:basis-auto @max-4xl:[&_td]:h-auto @max-4xl:[&_td]:whitespace-normal @max-4xl:[&_td]:p-0! @max-4xl:[&_td]:text-left @max-4xl:[&_td[data-label]]:before:mr-2 @max-4xl:[&_td[data-label]]:before:text-muted-foreground @max-4xl:[&_td[data-label]]:before:content-[attr(data-label)]';
 
 function Table({
   className,

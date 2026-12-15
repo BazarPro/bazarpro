@@ -38,6 +38,7 @@ coverage/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+/playwright/.visual/
 /playwright/.auth/
 
 # Ansible Backups
@@ -55,3 +56,9 @@ backend/target/
 # Lasttests (backend/bench)
 backend/bench/.data.json
 backend/bench/results/
+
+# Astro (apps/site)
+.astro
+
+# Photo suggestion model, fetched by scripts/fetch-photo-model.ts
+/models/

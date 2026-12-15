@@ -83,10 +83,11 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
                 return Err(AppError::forbidden("auth.forbidden"));
             }
         }
-        sqlx::query("UPDATE products SET label_printed_at = now() WHERE id = $1")
-            .bind(product.id)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE products SET label_printed_at = now() WHERE id = $1",
+            product.id
+        );
         ctx.touch(Topic::Product(product.id));
         ctx.touch(Topic::User(product.vendor_id));
     }
@@ -185,10 +186,12 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
 
 /// The seller's lasting code; given with the first item or bazaar (migration 0020).
 pub async fn seller_sort_code(ctx: &mut Ctx, seller: Uuid) -> AppResult<Option<i32>> {
-    let code: Option<Option<i32>> = sqlx::query_scalar("SELECT sort_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_optional(ctx.conn())
-        .await?;
+    let code: Option<Option<i32>> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT sort_code FROM users WHERE id = $1",
+        seller
+    );
     Ok(code.flatten())
 }
 
@@ -211,8 +214,7 @@ async fn get_sort_mark_clashes(ctx: &mut Ctx, args: ClashArgs) -> AppResult<Vec<
         if label_mark(&event) != "universal" {
             continue;
         }
-        let clash: bool = sqlx::query_scalar(
-            "SELECT EXISTS (
+        let clash: bool = sql_scalar!(fetch_one, ctx.conn(), "SELECT EXISTS (
                SELECT 1
                FROM event_sellers mine
                JOIN users me ON me.id = mine.user_id
@@ -220,13 +222,7 @@ async fn get_sort_mark_clashes(ctx: &mut Ctx, args: ClashArgs) -> AppResult<Vec<
                JOIN users other ON other.id = theirs.user_id
                WHERE mine.event_id = $1 AND mine.user_id = $2
                  AND other.sort_code % $3 = me.sort_code % $3
-             )",
-        )
-        .bind(event.id)
-        .bind(user)
-        .bind(SORT_PATTERNS)
-        .fetch_one(ctx.conn())
-        .await?;
+             )", event.id, user, SORT_PATTERNS);
         if clash {
             clashes.push(event.id);
         }
@@ -250,11 +246,12 @@ struct BasketLabel {
 async fn get_my_basket_label(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<BasketLabel>> {
     let user = ctx.require_user()?;
     ctx.read(Topic::User(user));
-    let row: Option<(Option<i32>, Option<String>)> =
-        sqlx::query_as("SELECT sort_code, name FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let row: Option<(Option<i32>, Option<String>)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT sort_code, name FROM users WHERE id = $1",
+        user
+    );
     Ok(row.and_then(|(code, name)| code.map(|sort_code| BasketLabel { sort_code, name })))
 }
 
@@ -272,15 +269,15 @@ async fn get_event_label_ids(ctx: &mut Ctx, args: EventLabelsArgs) -> AppResult<
         return Err(AppError::forbidden("auth.forbidden"));
     }
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT p.id
          FROM event_products ep
          JOIN products p ON p.id = ep.product_id
          JOIN users u ON u.id = p.vendor_id
          WHERE ep.event_id = $1 AND ep.status IN ('announced', 'available')
          ORDER BY u.sort_code, u.id, p.created_at, p.id",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0
+    ))
 }

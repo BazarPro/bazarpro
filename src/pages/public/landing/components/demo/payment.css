@@ -1,0 +1,131 @@
+.payment-stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  height: 13rem;
+  cursor: pointer;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--primary) 12%, transparent),
+    transparent 70%
+  );
+}
+.payment-art {
+  position: relative;
+  width: min(16rem, 94%);
+  height: 11rem;
+  pointer-events: none;
+}
+.payment-reader {
+  position: absolute;
+  left: 8%;
+  top: 3%;
+  width: 48%;
+  height: 89%;
+  padding: 5px 7px;
+  transform: rotate(-6deg);
+  border: 2px solid #465269;
+  border-radius: 1.55rem;
+  background: linear-gradient(145deg, #35435d, #10182a 75%);
+  box-shadow:
+    inset 0 2px 2px #ffffff42,
+    0 5px #0e162a,
+    0 16px 18px -8px #13203a66;
+}
+.payment-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 70%;
+  border-radius: 1rem;
+  background: linear-gradient(155deg, #fff, #e5f1ff);
+  color: #152345;
+  font-size: 0.8rem;
+  box-shadow: inset 0 0 0 2px #111827;
+}
+.payment-check {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: #08775f;
+  color: white;
+}
+.payment-plastic {
+  position: absolute;
+  right: 3%;
+  bottom: 8%;
+  width: 53%;
+  aspect-ratio: 1.59;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  border-radius: 0.72rem;
+  color: white;
+  transform: rotate(11deg);
+  background:
+    radial-gradient(circle at 100% -30%, #ffffff22 50%, transparent 51%),
+    linear-gradient(120deg, #397ef7, #274bd9 55%, #4433af);
+  box-shadow:
+    inset 0 1px 2px #ffffff88,
+    0 2px #253c9e,
+    0 12px 18px -7px #12296177;
+}
+.payment-chip {
+  width: 23px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1px solid #ab8331;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 28%,
+      #aa813a 29% 33%,
+      transparent 34% 65%,
+      #aa813a 66% 70%,
+      transparent 71%
+    ),
+    linear-gradient(165deg, #fff5bf, #e0a540);
+}
+.payment-art[data-stage='reader'] .payment-plastic {
+  transform: translate(-12%, 12%) rotate(-7deg);
+}
+.payment-art[data-stage='paid'] .payment-plastic {
+  transform: translate(5%, 3%) rotate(16deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .payment-plastic {
+    transition: transform 0.65s cubic-bezier(0.22, 1.35, 0.4, 1);
+  }
+  .payment-art[data-stage='reader'] .payment-display {
+    animation: landing-fade-up 0.35s ease-out both;
+  }
+  .payment-art[data-stage='reader'] .payment-display svg {
+    animation: payment-pulse 1.4s ease-in-out 3;
+  }
+  .payment-art[data-stage='paid'] .payment-plastic {
+    animation: payment-touch 0.9s ease-in-out;
+  }
+  .payment-check {
+    animation: landing-pop 0.45s 0.35s both;
+  }
+  @keyframes payment-pulse {
+    50% {
+      transform: scale(1.18);
+      opacity: 0.45;
+    }
+  }
+  @keyframes payment-touch {
+    0% {
+      transform: translate(-12%, 12%) rotate(-7deg);
+    }
+    35% {
+      transform: translate(-50%, -28%) rotate(-4deg);
+    }
+  }
+}

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   _resetAudioContext,
   clearCachedCart,
-  commissionOf,
   parseAmount,
   deskCommissions,
   deskTakes,
@@ -14,6 +13,7 @@ import {
   saveCachedCart,
   setCheckoutSoundEnabled,
 } from './checkout';
+import { commissionOf } from '../shared/commission';
 
 describe('checkout utilities', () => {
   beforeEach(() => {
@@ -245,6 +245,15 @@ describe('what the desk takes', () => {
     expect(deskCommissions([{ price: 140, commissionPercent: 5 }, { price: 90 }], 10)).toEqual([
       7, 9,
     ]);
+  });
+
+  it('takes the least commission of the seller, up to the fee cap (#362)', () => {
+    const line = { price: 2, minCommission: 0.5 };
+    expect(deskCommissions([line, { ...line, price: 20 }, { price: 2 }], 10)).toEqual([
+      0.5, 2, 0.2,
+    ]);
+    const capped = { ...line, sellerId: 'anna', feeCapLeft: 0.8 };
+    expect(deskCommissions([capped, capped, capped], 10)).toEqual([0.5, 0.3, 0]);
   });
 });
 

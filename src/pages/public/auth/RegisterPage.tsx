@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { EmailVerificationForm } from './components/EmailVerificationForm';
 import { OAuthButtons } from './components/OAuthButtons';
 import { AuthPage } from './components/AuthPage';
+import { useResendLimit } from './useResendLimit';
 import { toast } from 'sonner';
 import { useLocation } from 'react-router-dom';
 import { apiErrorCode, appErrorData, getUserFacingErrorMessage } from '../../../lib/errors';
@@ -36,8 +37,6 @@ function buildRegisterSchema(t: TFunction<'auth'>) {
 }
 
 type RegisterFormData = z.infer<ReturnType<typeof buildRegisterSchema>>;
-const MAX_RESEND_ATTEMPTS = 3;
-const RESEND_COOLDOWN_MS = 15 * 60 * 1000;
 
 export function RegisterPage() {
   const { t } = useTranslation('auth');
@@ -52,9 +51,6 @@ export function RegisterPage() {
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  const [resendAttempts, setResendAttempts] = useState(0);
-  const [resendBlockedUntil, setResendBlockedUntil] = useState<number | null>(null);
-  const [nowTs, setNowTs] = useState(Date.now());
   const [verificationSucceeded, setVerificationSucceeded] = useState(false);
   const { isRegistrationEnabled, isLoading: isFlagsLoading } = useFeatureFlags();
   const redirectAfterLogin = useRedirectAfterLogin();
@@ -96,25 +92,11 @@ export function RegisterPage() {
     mode: 'onTouched',
   });
 
-  const resendRemainingSeconds =
-    resendBlockedUntil && resendBlockedUntil > nowTs
-      ? Math.ceil((resendBlockedUntil - nowTs) / 1000)
-      : 0;
-  const isResendBlocked = resendRemainingSeconds > 0;
-
-  useEffect(() => {
-    if (!resendBlockedUntil) return;
-    const timer = window.setInterval(() => setNowTs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [resendBlockedUntil]);
-
-  useEffect(() => {
-    if (!resendBlockedUntil) return;
-    if (Date.now() >= resendBlockedUntil) {
-      setResendBlockedUntil(null);
-      setResendAttempts(0);
-    }
-  }, [nowTs, resendBlockedUntil]);
+  const {
+    isBlocked: isResendBlocked,
+    remainingSeconds: resendRemainingSeconds,
+    countSent,
+  } = useResendLimit();
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -228,14 +210,8 @@ export function RegisterPage() {
       redirectTo: registerRedirectTo,
     })
       .then(() => {
-        const nextAttempts = resendAttempts + 1;
-        setResendAttempts(nextAttempts);
-        if (nextAttempts >= MAX_RESEND_ATTEMPTS) {
-          setResendBlockedUntil(Date.now() + RESEND_COOLDOWN_MS);
-          setError(t('verify.tooManyBlocked'));
-          return;
-        }
-        setInfo(t('verify.resent'));
+        if (countSent()) setError(t('verify.tooManyBlocked'));
+        else setInfo(t('verify.resent'));
       })
       .catch(() => {
         setError(t('verify.resendFailed'));

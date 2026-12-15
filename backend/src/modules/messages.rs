@@ -63,23 +63,23 @@ async fn send_message(ctx: &mut Ctx, args: SendArgs) -> AppResult<Uuid> {
             &[("max", &MAX_MESSAGE_LENGTH.to_string())],
         ));
     }
-    let last_hour: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM contact_messages WHERE created_at >= now() - interval '1 hour'",
-    )
-    .fetch_one(ctx.conn())
-    .await?;
+    let last_hour: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*) FROM contact_messages WHERE created_at >= now() - interval '1 hour'"
+    );
     if last_hour >= MAX_MESSAGES_PER_HOUR {
         return Err(AppError::too_many_requests("contact.rateLimited"));
     }
-    let id = sqlx::query_scalar(
+    let id = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO contact_messages (name, email, message, accepted_privacy_policy)
          VALUES ($1, $2, $3, true) RETURNING id",
-    )
-    .bind(name)
-    .bind(email)
-    .bind(message)
-    .fetch_one(ctx.conn())
-    .await?;
+        name,
+        email,
+        message
+    );
     ctx.touch(Topic::Admin);
     Ok(id)
 }

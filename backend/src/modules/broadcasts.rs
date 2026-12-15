@@ -179,23 +179,24 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
     if recipients.is_empty() {
         return Err(AppError::bad_request("broadcast.noRecipients"));
     }
-    let broadcast: Uuid = sqlx::query_scalar(
+    let broadcast: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO event_broadcasts (event_id, sender_id, subject, body, audience, important)
          VALUES ($1, $2, $3, $4, $5::broadcast_audience, $6) RETURNING id",
-    )
-    .bind(event.id)
-    .bind(user)
-    .bind(&subject)
-    .bind(&body)
-    .bind(args.audience.as_str())
-    .bind(args.important)
-    .fetch_one(ctx.conn())
-    .await?;
-    sqlx::query("INSERT INTO event_broadcast_recipients (broadcast_id, user_id) SELECT $1, unnest($2::uuid[])")
-        .bind(broadcast)
-        .bind(&recipients)
-        .execute(ctx.conn())
-        .await?;
+        event.id,
+        user,
+        &subject,
+        &body,
+        args.audience.as_str(),
+        args.important
+    );
+    sql_exec!(
+        ctx.conn(),
+        "INSERT INTO event_broadcast_recipients (broadcast_id, user_id) SELECT $1, unnest($2::uuid[])",
+        broadcast,
+        &recipients
+    );
     ctx.touch(Topic::Event(event.id));
 
     let paragraphs: Vec<String> = PARAGRAPHS
@@ -249,14 +250,14 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
 /// Red marker on "Events" and the bazaar card, also for sellers who switched the emails
 /// off. Walk-in sellers cannot log in and get none.
 async fn add_message_notice(ctx: &mut Ctx, user: Uuid, event: Uuid) -> AppResult<()> {
-    let can_see: Option<bool> = sqlx::query_scalar(
+    let can_see: Option<bool> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT managed_by_event_id IS NULL AND status IS DISTINCT FROM 'deleted'
                 AND status IS DISTINCT FROM 'banned'
          FROM users WHERE id = $1",
-    )
-    .bind(user)
-    .fetch_optional(ctx.conn())
-    .await?;
+        user
+    );
     if can_see == Some(true) {
         notifications::add_notice(ctx, user, Area::Messages, Some(event)).await?;
     }
@@ -281,13 +282,13 @@ async fn get_my_unread_messages(ctx: &mut Ctx, _: NoArgs) -> AppResult<BTreeMap<
         return Ok(BTreeMap::new());
     };
     ctx.read(Topic::User(user));
-    let rows: Vec<(Uuid, i64, DateTime<Utc>)> = sqlx::query_as(
+    let rows: Vec<(Uuid, i64, DateTime<Utc>)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id, count(*), min(created_at) FROM unread_notices
          WHERE user_id = $1 AND area = 'messages' AND event_id IS NOT NULL GROUP BY event_id",
-    )
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        user
+    );
     Ok(rows
         .into_iter()
         .map(|(event, count, since)| (event, Unread { count, since }))
@@ -325,29 +326,18 @@ async fn list_event_broadcasts(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<
     let event = args.event_id.0;
     ctx.read(Topic::Event(event));
     if has_any_role_or_admin(ctx.conn(), event, user, &TEAM).await? {
-        return Ok(sqlx::query_as(
-            "SELECT b.id, b.subject, b.body, b.important, b.created_at, b.audience::text AS audience,
+        return Ok(sql_as!(fetch_all, ctx.conn(), "SELECT b.id, b.subject, b.body, b.important, b.created_at, b.audience::text AS audience,
                     (SELECT count(*) FROM event_broadcast_recipients r WHERE r.broadcast_id = b.id) AS recipient_count
-             FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50",
-        )
-        .bind(event)
-        .fetch_all(ctx.conn())
-        .await?);
+             FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50", event));
     }
     if !has_role(ctx.conn(), event, user, Role::Seller).await? {
         return Ok(Vec::new());
     }
-    Ok(sqlx::query_as(
-        "SELECT * FROM (
+    Ok(sql_as!(fetch_all, ctx.conn(), "SELECT * FROM (
            SELECT b.id, b.subject, b.body, b.important, b.created_at, NULL::text AS audience,
                   NULL::bigint AS recipient_count
            FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50
          ) latest
          WHERE EXISTS (SELECT 1 FROM event_broadcast_recipients r WHERE r.broadcast_id = latest.id AND r.user_id = $2)
-         ORDER BY created_at DESC",
-    )
-    .bind(event)
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?)
+         ORDER BY created_at DESC", event, user))
 }

@@ -6,6 +6,9 @@ interface RuntimeConfig {
   /** `platform` (bazarpro.de) or `single` (self-hosted association) */
   mode?: string;
   siteUrl?: string;
+  marketingUrl?: string;
+  /** Base of the links on printed labels, if neither siteUrl nor marketingUrl */
+  shortLinkUrl?: string;
   plausibleDomain?: string;
   plausibleApiHost?: string;
 }
@@ -25,6 +28,16 @@ export const runtimeConfig = {
     return (injected().mode ?? import.meta.env.VITE_BAZARPRO_MODE) === 'single'
       ? ('single' as const)
       : ('platform' as const);
+  },
+  get marketingUrl() {
+    return injected().marketingUrl;
+  },
+  /**
+   * Base of the links on printed labels. The main domain instead of the app's: it is shorter,
+   * so the QR code has larger squares; it forwards /p/ to the app (server/index.ts).
+   */
+  get shortLinkUrl() {
+    return (injected().shortLinkUrl || injected().marketingUrl)?.replace(/\/+$/, '');
   },
   get siteUrl() {
     return injected().siteUrl || (import.meta.env.VITE_SITE_URL as string | undefined);

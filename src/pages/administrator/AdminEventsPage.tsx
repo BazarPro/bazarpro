@@ -187,7 +187,7 @@ export function AdminEventsPage() {
                 const manage = `/events/view/${event._id}`;
                 return (
                   <TableRow key={event._id}>
-                    <TableCell className="whitespace-normal @4xl:min-w-[12rem]">
+                    <TableCell className="whitespace-normal wrap-anywhere @4xl:min-w-[12rem]">
                       <Link to={manage} className="font-medium hover:underline">
                         {event.title}
                       </Link>
@@ -202,8 +202,10 @@ export function AdminEventsPage() {
                       <EventDates start={event.startDate} end={event.endDate} />
                     </TableCell>
                     <TableCell data-inline className="whitespace-normal">
-                      <div>{event.organizerName || t('events.unknown')}</div>
-                      <div className="max-w-[13rem] truncate text-xs text-muted-foreground @max-4xl:hidden">
+                      <div className="wrap-anywhere">
+                        {event.organizerName || t('events.unknown')}
+                      </div>
+                      <div className="max-w-[clamp(7rem,15cqw,13rem)] truncate text-xs text-muted-foreground @max-4xl:hidden">
                         {event.organizerEmail || '—'}
                       </div>
                     </TableCell>

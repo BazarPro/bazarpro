@@ -3,6 +3,7 @@
 //! stays a binary of its own, see there.
 
 #[path = "../common/mod.rs"]
+#[macro_use]
 mod common;
 
 mod account_deletion;

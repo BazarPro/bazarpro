@@ -285,24 +285,24 @@ async fn save_event_draft(ctx: &mut Ctx, args: SaveEventDraftArgs) -> AppResult<
     if serde_json::to_vec(&args.draft).is_ok_and(|json| json.len() > 256 * 1024) {
         return Err(invalid("draftTooLarge"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_drafts (organizer_id, draft) VALUES ($1, $2)
          ON CONFLICT (organizer_id) DO UPDATE SET draft = EXCLUDED.draft, updated_at = now()",
-    )
-    .bind(user)
-    .bind(args.draft)
-    .execute(ctx.conn())
-    .await?;
+        user,
+        args.draft
+    );
     ctx.touch(Topic::User(user));
     Ok(())
 }
 
 async fn delete_event_draft(ctx: &mut Ctx, _: NoArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    sqlx::query("DELETE FROM event_drafts WHERE organizer_id = $1")
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_drafts WHERE organizer_id = $1",
+        user
+    );
     ctx.touch(Topic::User(user));
     Ok(())
 }
@@ -372,11 +372,12 @@ const DELETED_AWARE_ORGANIZER: &str =
 async fn with_organizers(ctx: &mut Ctx, events: Vec<Event>) -> AppResult<Vec<AdminEvent>> {
     let mut result = Vec::new();
     for mut event in events {
-        let organizer: Option<(Option<String>, Option<String>)> =
-            sqlx::query_as(DELETED_AWARE_ORGANIZER)
-                .bind(event.organizer_id)
-                .fetch_optional(ctx.conn())
-                .await?;
+        let organizer: Option<(Option<String>, Option<String>)> = sql_as!(
+            fetch_optional,
+            ctx.conn(),
+            DELETED_AWARE_ORGANIZER,
+            event.organizer_id
+        );
         let (organizer_name, organizer_email) = organizer.unwrap_or_default();
         // The admin list shows the effective state, also for events from before approvals
         let approved = is_event_approved(&event);
@@ -401,11 +402,12 @@ async fn get_public_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<
     // Unlike getEventsForAdmin, these are returned unchanged
     let mut result = Vec::new();
     for event in events {
-        let organizer: Option<(Option<String>, Option<String>)> =
-            sqlx::query_as(DELETED_AWARE_ORGANIZER)
-                .bind(event.organizer_id)
-                .fetch_optional(ctx.conn())
-                .await?;
+        let organizer: Option<(Option<String>, Option<String>)> = sql_as!(
+            fetch_optional,
+            ctx.conn(),
+            DELETED_AWARE_ORGANIZER,
+            event.organizer_id
+        );
         let (organizer_name, organizer_email) = organizer.unwrap_or_default();
         result.push(AdminEvent {
             event: view(event, true),
@@ -426,15 +428,14 @@ async fn get_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminEv
 async fn approve_event_for_admin(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
     let event = load(ctx, args.event_id.0).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET is_approved = true, approval_status = 'approved', approved_at = now(),
            approved_by = $2, rejected_at = NULL, rejected_by = NULL, rejection_reason = NULL
          WHERE id = $1",
-    )
-    .bind(event.id)
-    .bind(admin)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        admin
+    );
     log_review(ctx, admin, &event, "approveEvent", None).await?;
     touch_event(ctx, event.id);
     Ok(())
@@ -476,16 +477,15 @@ async fn reject_event_for_admin(ctx: &mut Ctx, args: RejectArgs) -> AppResult<()
     if reason.is_empty() {
         return Err(AppError::bad_request("event.rejectionReasonRequired"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET is_approved = false, approval_status = 'rejected', approved_at = NULL,
            approved_by = NULL, rejected_at = now(), rejected_by = $2, rejection_reason = $3
          WHERE id = $1",
-    )
-    .bind(event.id)
-    .bind(admin)
-    .bind(&reason)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        admin,
+        &reason
+    );
     log_review(ctx, admin, &event, "rejectEvent", Some(&reason)).await?;
     let title = event.title.clone();
     let path = format!("/events/view/{}/settings", event.id);
@@ -535,14 +535,13 @@ async fn request_event_review_for_organizer(ctx: &mut Ctx, args: EventArgs) -> A
     if event.visibility != "public" {
         return Err(AppError::bad_request("event.notPublic"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET is_approved = false, approval_status = 'pending', approved_at = NULL,
            approved_by = NULL, rejected_at = NULL, rejected_by = NULL, rejection_reason = NULL
          WHERE id = $1",
-    )
-    .bind(event.id)
-    .execute(ctx.conn())
-    .await?;
+        event.id
+    );
     if event.approval_status.as_deref() != Some("pending") {
         notify_admins_about_pending_event(ctx, event.id, user).await?;
     }
@@ -570,13 +569,13 @@ pub(super) async fn details(
 ) -> AppResult<EventDetails> {
     ctx.read(Topic::Table("categories"));
     let config = ctx.state.config.clone();
-    let labels: Vec<String> = sqlx::query_scalar(
+    let labels: Vec<String> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT c.label FROM event_categories ec JOIN categories c ON c.id = ec.category_id
          WHERE ec.event_id = $1 ORDER BY ec.position",
-    )
-    .bind(event.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event.id
+    );
     let item_places_left = match event.resolved_features().max_items_total {
         Some(limit) => Some(
             (i64::from(limit) - seller_numbers::items_taking_place(ctx, event.id).await?).max(0),
@@ -757,6 +756,9 @@ struct FeaturesArgs {
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
+    /// Some(None) (null) clears it; left out, the stored value stays (older apps)
+    #[serde(default, with = "serde_with::rust::double_option")]
+    min_commission: Option<Option<f64>>,
     intake_fee: Option<f64>,
     /// Some(None) (null) clears it; left out, the stored value stays (older apps)
     #[serde(default, with = "serde_with::rust::double_option")]
@@ -852,6 +854,7 @@ struct FeeGroupArgs {
     id: String,
     label: String,
     commission: f64,
+    min_commission: Option<f64>,
     intake_fee: Option<f64>,
     max_fees_per_seller: Option<f64>,
     max_items_per_seller: Option<f64>,
@@ -918,6 +921,9 @@ fn sanitize_fee_groups(groups: Vec<FeeGroupArgs>) -> AppResult<Value> {
             "commission".into(),
             json!((group.commission * 100.0).round() / 100.0),
         );
+        if let Some(least) = sanitize_min_commission(group.min_commission)? {
+            entry.insert("minCommission".into(), json!(least));
+        }
         if let Some(fee) = sanitize_intake_fee(group.intake_fee)? {
             entry.insert("intakeFee".into(), json!(fee));
         }
@@ -962,6 +968,18 @@ fn sanitize_fee_cap(cap: Option<f64>) -> AppResult<Option<f64>> {
             Err(AppError::bad_request("event.feeCapRange"))
         }
         Some(cap) => Ok(Some((cap * 100.0).round() / 100.0)),
+    }
+}
+
+/// The least commission per sold item in €; 0 is none.
+fn sanitize_min_commission(least: Option<f64>) -> AppResult<Option<f64>> {
+    match least {
+        None => Ok(None),
+        Some(least) if least.is_nan() => Ok(None),
+        Some(least) if !(0.0..=100.0).contains(&least) => {
+            Err(AppError::bad_request("event.minCommissionRange"))
+        }
+        Some(least) => Ok(Some((least * 100.0).round() / 100.0).filter(|least| *least > 0.0)),
     }
 }
 
@@ -1127,6 +1145,14 @@ fn sanitize_features(
                     .map(str::to_owned))
                 .unwrap_or_else(|| "number".to_owned())
         ),
+    );
+    put(
+        "minCommission",
+        json!(sanitize_min_commission(
+            features
+                .min_commission
+                .unwrap_or_else(|| previous_number("minCommission"))
+        )?),
     );
     put(
         "intakeFee",
@@ -1377,6 +1403,7 @@ fn check_fee_groups_lock(
     });
     for group in added_helper_groups {
         if group.commission > commission
+            || group.min_commission.unwrap_or_default() > new.min_commission.unwrap_or_default()
             || group.intake_fee.unwrap_or_default() > new.intake_fee.unwrap_or_default()
             || infinite(group.max_fees_per_seller.or(new.max_fees_per_seller))
                 > infinite(new.max_fees_per_seller)
@@ -1405,6 +1432,7 @@ fn check_fee_groups_lock(
                 g.commission,
                 g.intake_fee.unwrap_or_default(),
                 infinite(g.max_fees_per_seller.or(f.max_fees_per_seller)),
+                g.min_commission.unwrap_or_default(),
             )
         };
         let (before, after) = (fees(group, old), fees(next, new));
@@ -1420,6 +1448,7 @@ fn check_fee_groups_lock(
         } else if after.0 > before.0
             || after.1 > before.1
             || after.2 > before.2
+            || after.3 > before.3
             || group.assignment != next.assignment
         {
             return Err(AppError::bad_request("event.feeGroupsOnlyLower"));
@@ -1466,29 +1495,30 @@ async fn check_files(ctx: &mut Ctx, files: &[Option<Id>]) -> AppResult<()> {
 }
 
 async fn set_categories(ctx: &mut Ctx, event: Uuid, categories: &[Id]) -> AppResult<()> {
-    sqlx::query("DELETE FROM event_categories WHERE event_id = $1")
-        .bind(event)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_categories WHERE event_id = $1",
+        event
+    );
     let mut position = 0i16;
     for category in categories {
-        let exists: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)")
-                .bind(category.0)
-                .fetch_one(ctx.conn())
-                .await?;
+        let exists: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)",
+            category.0
+        );
         if !exists {
             return Err(invalid("categories"));
         }
-        let inserted = sqlx::query(
+        let inserted = sql_exec!(
+            ctx.conn(),
             "INSERT INTO event_categories (event_id, position, category_id) VALUES ($1, $2, $3)
              ON CONFLICT DO NOTHING",
-        )
-        .bind(event)
-        .bind(position)
-        .bind(category.0)
-        .execute(ctx.conn())
-        .await?;
+            event,
+            position,
+            category.0
+        );
         position += inserted.rows_affected() as i16;
     }
     Ok(())
@@ -1583,45 +1613,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
     let address = sanitize_address(args.address)?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
+    let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
            logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
            $26, $27)
-         RETURNING id",
-    )
-    .bind(&args.title)
-    .bind(&args.description)
-    .bind(args.cover_image.map(|id| id.0))
-    .bind(args.event_map_image.map(|id| id.0))
-    .bind(&args.location)
-    .bind(time_arg(args.start_date, "startDate")?)
-    .bind(time_arg(args.end_date, "endDate")?)
-    .bind(&args.contact_info)
-    .bind(&args.services)
-    .bind(&args.visibility)
-    .bind(!public)
-    .bind(if public { "pending" } else { "approved" })
-    .bind(&args.access_code)
-    .bind(args.vendor_limit.map(|limit| limit as i32))
-    .bind(money(args.commission, "commission")?)
-    .bind(features.unwrap_or_else(|| json!({})))
-    .bind(logistics.and_then(|l| l.dropoff_start))
-    .bind(logistics.and_then(|l| l.dropoff_end))
-    .bind(logistics.and_then(|l| l.pickup_start))
-    .bind(logistics.and_then(|l| l.pickup_end))
-    .bind(logistics.and_then(|l| l.note.clone()))
-    .bind(user)
-    .bind(&address.street)
-    .bind(&address.postal_code)
-    .bind(&address.city)
-    .bind(&address.country)
-    .bind(args.region_map_image.map(|id| id.0))
-    .fetch_one(ctx.conn())
-    .await?;
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, time_arg(args.start_date, "startDate")?, time_arg(args.end_date, "endDate")?, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     if public {
@@ -1728,23 +1727,27 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
             .unwrap_or(false)
     };
     if !admin && direct(Some(&features)) != direct(event.features.as_ref()) {
-        let sold: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM purchases WHERE event_id = $1)")
-                .bind(event.id)
-                .fetch_one(ctx.conn())
-                .await?;
+        let sold: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM purchases WHERE event_id = $1)",
+            event.id
+        );
         if sold {
             return Err(AppError::bad_request("event.directSaleLocked"));
         }
     }
     if !admin && fees_locked(ctx, &event).await? {
-        let fee = |features: Option<&Value>| {
+        let fee = |features: Option<&Value>, key: &str| {
             features
-                .and_then(|f| f.get("intakeFee"))
+                .and_then(|f| f.get(key))
                 .and_then(Value::as_f64)
                 .unwrap_or(0.0)
         };
-        let (old_fee, new_fee) = (fee(event.features.as_ref()), fee(Some(&features)));
+        let before_after =
+            |key: &str| (fee(event.features.as_ref(), key), fee(Some(&features), key));
+        let (old_fee, new_fee) = before_after("intakeFee");
+        let (old_least, new_least) = before_after("minCommission");
         // No cap is the highest one
         let cap = |features: Option<&Value>| {
             features
@@ -1754,10 +1757,18 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         };
         let (old_cap, new_cap) = (cap(event.features.as_ref()), cap(Some(&features)));
         if running {
-            if commission != event.commission || new_fee != old_fee || new_cap != old_cap {
+            if commission != event.commission
+                || new_least != old_least
+                || new_fee != old_fee
+                || new_cap != old_cap
+            {
                 return Err(AppError::bad_request("event.runningNoFees"));
             }
-        } else if commission > event.commission || new_fee > old_fee || new_cap > old_cap {
+        } else if commission > event.commission
+            || new_least > old_least
+            || new_fee > old_fee
+            || new_cap > old_cap
+        {
             return Err(AppError::bad_request("event.feesOnlyLower"));
         }
         let limit = |features: Option<&Value>| {
@@ -1898,11 +1909,12 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
             features.remove("registrationEndsAt");
         }
     }
-    sqlx::query("UPDATE events SET features = $2 WHERE id = $1")
-        .bind(event.id)
-        .bind(Value::Object(features))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET features = $2 WHERE id = $1",
+        event.id,
+        Value::Object(features)
+    );
     touch_event(ctx, event.id);
     Ok(())
 }
@@ -1917,11 +1929,12 @@ async fn delete_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<()> {
     if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
         return Err(AppError::forbidden("auth.forbidden"));
     }
-    let has_sales: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM purchases WHERE event_id = $1)")
-            .bind(event.id)
-            .fetch_one(ctx.conn())
-            .await?;
+    let has_sales: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM purchases WHERE event_id = $1)",
+        event.id
+    );
     if has_sales {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
@@ -1930,10 +1943,7 @@ async fn delete_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<()> {
         ));
     }
     // Items, roles, sellers, messages and offers of the event go with it (foreign keys)
-    sqlx::query("DELETE FROM events WHERE id = $1")
-        .bind(event.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(ctx.conn(), "DELETE FROM events WHERE id = $1", event.id);
     touch_event(ctx, event.id);
     Ok(())
 }
@@ -1981,24 +1991,25 @@ async fn leave_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
         return Err(AppError::bad_request("leave.itemsHandledIn"));
     }
     // Rejected items stay: leaving and joining again does not announce them anew
-    let products: Vec<Uuid> = sqlx::query_scalar(
+    let products: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "DELETE FROM event_products ep USING products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2
            AND ep.status <> 'rejected'
          RETURNING ep.product_id",
-    )
-    .bind(event.id)
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        event.id,
+        user
+    );
     for product in products {
         ctx.touch(Topic::Product(product));
     }
     if let Some(seller) = seller {
-        sqlx::query("DELETE FROM event_sellers WHERE id = $1")
-            .bind(seller.id)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM event_sellers WHERE id = $1",
+            seller.id
+        );
     }
     event_roles::remove_role(ctx, event.id, user, Role::Seller).await?;
     Ok(())
@@ -2009,14 +2020,14 @@ async fn get_my_product_count_for_event(ctx: &mut Ctx, args: EventArgs) -> AppRe
     ctx.read(Topic::Event(args.event_id.0));
     ctx.read(Topic::User(user));
     // Like the item limit: a rejected item takes no place
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status <> 'rejected'",
-    )
-    .bind(args.event_id.0)
-    .bind(user)
-    .fetch_one(ctx.conn())
-    .await?)
+        args.event_id.0,
+        user
+    ))
 }
 
 #[skip_serializing_none]
@@ -2158,11 +2169,11 @@ async fn count_pending_approvals(ctx: &mut Ctx, _: NoArgs) -> AppResult<i64> {
         return Ok(0);
     }
     ctx.read(Topic::Events);
-    Ok(sqlx::query_scalar(
-        "SELECT count(*) FROM events WHERE visibility = 'public' AND approval_status = 'pending'",
-    )
-    .fetch_one(ctx.conn())
-    .await?)
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*) FROM events WHERE visibility = 'public' AND approval_status = 'pending'"
+    ))
 }
 
 /// The events whose start, end, discount start or registration window (opening or
@@ -2393,16 +2404,19 @@ mod tests {
 
     #[test]
     fn item_limit_and_fee_cap_stay_unless_cleared() {
-        let stored = json!({ "maxItemsTotal": 200.0, "maxFeesPerSeller": 20.0 });
+        let stored = json!({ "maxItemsTotal": 200.0, "maxFeesPerSeller": 20.0,
+            "minCommission": 0.5 });
         // An older app does not send them: kept
         let kept = sanitize_features(FeaturesArgs::default(), Some(&stored), &known()).unwrap();
         assert_eq!(kept["maxItemsTotal"], 200.0);
         assert_eq!(kept["maxFeesPerSeller"], 20.0);
+        assert_eq!(kept["minCommission"], 0.5);
         // Sent as null: cleared
         let cleared = sanitize_features(
             FeaturesArgs {
                 max_items_total: Some(None),
                 max_fees_per_seller: Some(None),
+                min_commission: Some(None),
                 ..FeaturesArgs::default()
             },
             Some(&stored),
@@ -2411,6 +2425,18 @@ mod tests {
         .unwrap();
         assert!(cleared.get("maxItemsTotal").is_none());
         assert!(cleared.get("maxFeesPerSeller").is_none());
+        assert!(cleared.get("minCommission").is_none());
+        // 0 is none
+        let zero = sanitize_features(
+            FeaturesArgs {
+                min_commission: Some(Some(0.0)),
+                ..FeaturesArgs::default()
+            },
+            Some(&stored),
+            &known(),
+        )
+        .unwrap();
+        assert!(zero.get("minCommission").is_none());
     }
 
     #[test]
@@ -2482,6 +2508,13 @@ mod tests {
                 ..Default::default()
             }),
             Some("event.feeCapRange")
+        );
+        assert_eq!(
+            err(FeaturesArgs {
+                min_commission: Some(Some(101.0)),
+                ..Default::default()
+            }),
+            Some("event.minCommissionRange")
         );
     }
 

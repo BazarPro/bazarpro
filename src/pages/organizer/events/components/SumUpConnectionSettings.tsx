@@ -3,7 +3,6 @@ import { useFormContext } from 'react-hook-form';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Smartphone } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { InfoTip } from '../../../../components/ui/info-tip';
 import {
@@ -149,10 +148,7 @@ export function SumUpConnectionSettings({ eventId }: { eventId: Id<'events'> }) 
   );
 }
 
-/**
- * The card terminals of the account: the Solos for desks in the browser, paired here, and
- * a word on the readers of the app, which are connected at the desk.
- */
+/** SumUp Solo readers paired with this account. */
 function Devices({ eventId }: { eventId: Id<'events'> }) {
   const { t } = useTranslation('organizer');
   const solo = useSumUpSolo(true, eventId);
@@ -174,12 +170,6 @@ function Devices({ eventId }: { eventId: Id<'events'> }) {
           <SumUpReaderList solo={solo} />
         </>
       )}
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <Smartphone aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>
-          {t('features.sumup.appShort')} <InfoTip>{t('features.sumup.appText')}</InfoTip>
-        </span>
-      </p>
     </div>
   );
 }

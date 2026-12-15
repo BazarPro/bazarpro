@@ -2,104 +2,30 @@
   "start": "Start for free",
   "featuresPage": {
     "seoTitle": "Features: QR Tags, Checkout & Payouts for Consignment Sales | BazarPro",
-    "seoDescription": "Consignor sign-up, QR price tags, smartphone checkout with a cart, automatic payouts and email reminders for kids' consignment sales, bike swaps and rummage sales.",
+    "seoDescription": "Consignor sign-up, QR price tags, smartphone checkout with a cart and card payments, automatic payouts and email reminders for kids' consignment sales, bike swaps and rummage sales.",
     "eyebrow": "Features",
-    "title": "Everything for your bazaar – <highlight>in one app</highlight>",
-    "intro": "From seller registration to checkout to payout: BazarPro replaces paper lists, handwritten labels and counting cash in the evening.",
-    "highlights": {
-      "wizard": {
-        "title": "Your bazaar in eight steps",
-        "text": "Pick a kids' consignment sale, bike swap or rummage sale: the wizard presets suitable settings and explains each step. At the end you see the conditions exactly as consignors will."
-      },
-      "qrLabels": {
-        "title": "QR labels in two sizes",
-        "text": "Sellers print their own labels: large for bikes, small with 40 per page for clothes, as a reusable universal label. The price can go on them too – with discounts the starting price, the checkout takes the discount off."
-      },
-      "phoneCheckout": {
-        "title": "Checkout with a cart",
-        "text": "Scan all items of a buyer and take the money once – in cash or by card, with the phone camera in the browser or a hand scanner, no till needed. If the internet goes down, the BazarPro app keeps selling and books the sales later."
-      },
-      "settlement": {
-        "title": "Settlement at the push of a button",
-        "text": "Sales, commission, intake fee and payout are settled for every seller – no lists, no recounting."
-      },
-      "live": {
-        "title": "Sellers always in the loop",
-        "text": "Sellers see live what has sold. The evening before they get the drop-off details, after the bazaar a pickup reminder – and you reach everyone with one message."
-      },
-      "registration": {
-        "title": "Registration under control",
-        "text": "Access code, participant limit, items per seller and required details like the frame number. Sellers see the fees upfront with a worked example."
-      },
-      "negotiate": {
-        "title": "Haggling where it fits",
-        "text": "For bike, ski and clothing swaps: buyers send price offers online, or the checkout sells down to the minimum price. At a kids’ consignment sale it is off from the start – every feature can be switched on or off per bazaar."
-      },
-      "proof": {
-        "title": "Records for the police",
-        "text": "For bike markets that need records: private sellers only, frame number required, data fixed from registration – and a list of all bikes offered as PDF or CSV."
-      },
-      "languages": {
-        "title": "German and English",
-        "text": "The app and its emails are available in German and English. Everyone gets emails in their own language."
-      }
-    },
+    "title": "What can <highlight>BazarPro do?</highlight>",
+    "intro": "Choose a feature or swipe through the examples.",
     "universalLabel": {
-      "eyebrow": "Universal label",
-      "title": "Like a seller number – only faster to sort",
-      "text": "Instead of a number every seller gets a fixed sorting mark of a digit, letters and a number. Nobody has to scan to sort back: no looking up “number 247” in a list, just the large digit, then letters and number.",
+      "eyebrow": "Universal labels",
+      "title": "One mark for each seller",
+      "text": "The large digit identifies the pile. Letters and numbers point to the right basket. No scanner needed.",
       "example": "Example of three labels from one seller with the same sorting mark, with size and price",
-      "exampleItems": ["Bodysuit with bears", "Rain jacket", "Rubber boots"],
       "steps": {
         "sort": {
           "title": "Sort at a glance",
-          "text": "Helpers first sort by the large digit into ten piles, then by letters and number into the seller's basket. BazarPro prints the signs for the baskets."
+          "text": "Labels and basket signs share the same mark. BazarPro creates both as PDFs."
         },
         "reuse": {
           "title": "Reuse at the next bazaar",
-          "text": "The mark stays with the seller and exists only once. Unsold items keep their label if the next bazaar uses universal labels too."
+          "text": "Keep labels on unsold items if the next bazaar uses universal labels."
         },
         "print": {
           "title": "On any printer",
-          "text": "Colors only help to find a basket, the digit, letters and number make the mark unique. So it works in black and white and for color-blind helpers."
+          "text": "Small or large, in colour or black and white, the mark stays legible."
         }
       },
-      "default": "Universal labels are the default everywhere, in both formats. The sorting mark replaces the seller number; size and price are on them as usual.",
-      "guide": "Guide in the documentation",
-      "exampleSizes": ["Size 74", "Size 104", "Size 27"]
-    },
-    "useCases": {
-      "eyebrow": "Use cases",
-      "title": "For every consignment sale",
-      "text": "Wherever sellers drop off their things and a team sells them. When you create a bazaar, you pick its kind and BazarPro presets suitable settings.",
-      "guide": "Read the guide",
-      "more": "Learn more"
-    },
-    "bazaarTypes": {
-      "kids": {
-        "title": "Kids' consignment sale",
-        "text": "Clothing, kids’ or numbered consignment sale: price and size on the label, quick intake, checkout by phone and sorting back without scanning. Price offers are off here."
-      },
-      "bikes": {
-        "title": "Bike swap",
-        "text": "Bike exchange or bike market: frame number on every bike, negotiable prices and, if needed, records for the police."
-      },
-      "toys": {
-        "title": "Toy bazaar",
-        "text": "Toys, books and baby gear, with questions to the seller for bigger items."
-      },
-      "ski": {
-        "title": "Ski swap",
-        "text": "Skis, boots and helmets with size and brand, discounts towards the end of the day."
-      },
-      "fleaMarket": {
-        "title": "Rummage sale",
-        "text": "Few rules, price offers and discounts – for club, school or church rummage sales."
-      },
-      "books": {
-        "title": "Used book sale",
-        "text": "Many single items without photos, entered quickly and sold in one cart at the checkout."
-      }
+      "guide": "Guide in the documentation"
     },
     "list": {
       "wizard": "Creation wizard with presets for kids' consignment sales, bike swaps and rummage sales",
@@ -108,7 +34,7 @@
       "labels": "QR code labels as PDF, large or small, as a reusable universal label",
       "scan": "Drop-off and checkout by smartphone scan",
       "cart": "Checkout with a cart, by phone camera or hand scanner",
-      "offline": "Offline checkout in the app: sells without internet and books the sales later",
+      "offline": "Offline checkout in the installed web app: sells without internet and books the sales later",
       "cardPayment": "Card payments at the cash desk, with your own terminal or SumUp",
       "discounts": "Discounts during the bazaar, from a set time",
       "offers": "Price offers and negotiable prices with a minimum price",
@@ -131,10 +57,6 @@
       "eyebrow": "Card payments",
       "title": "Cash or card – at the same desk",
       "text": "Switch on “Card payments at the cash desk” in the settings of your bazaar. The desk then chooses between cash and card for every buyer. The money of card payments goes straight to your account; BazarPro earns nothing from it.",
-      "example": "Cash desk with the choice of cash or card: three items for 23 €, the SumUp Solo is ready, the button says “Charge card”",
-      "exampleSum": "Total (3 items)",
-      "exampleReader": "SumUp Solo · Desk 1",
-      "exampleOnline": "online",
       "steps": {
         "terminal": {
           "title": "With any card terminal",
@@ -142,14 +64,23 @@
         },
         "sumup": {
           "title": "With SumUp: the amount goes over by itself",
-          "text": "Connect your SumUp account once in the settings. The desk then sends the amount to the card reader – over Bluetooth in the app, to a SumUp Solo in the browser. The buyer only taps card or phone, and the sale books itself once paid."
+          "text": "Connect your SumUp account once in the settings. The desk then sends the amount to the paired SumUp Solo. The buyer only taps card or phone, and the sale books itself once paid."
         },
         "settlement": {
           "title": "Cash box and account apart",
           "text": "The settlement shows cash and card apart: only the cash should be in the cash box. If it is not enough for the payouts to the sellers, BazarPro tells you how much is missing."
         }
       },
-      "fees": "The organizer pays the card provider's fees; SumUp takes payments from 1 €. Without internet the desk records a card payment by hand, as with your own terminal."
+      "fees": "The organizer pays the card provider's fees; SumUp takes payments from 1 €. When the desk is offline, it cannot send the amount to SumUp. Then you charge as with your own terminal: type the amount on the card device and tick off the payment in BazarPro.",
+      "setup": {
+        "title": "Set up SumUp in three steps",
+        "steps": {
+          "account": "Create a merchant account with SumUp and order a card reader. Direct integration requires a SumUp Solo.",
+          "connect": "In the settings of your bazaar, switch on “Card payments at the cash desk” and choose “Connect SumUp”. Log in to SumUp and allow BazarPro access.",
+          "reader": "Pair the Solo in settings using the code on its display. Then every cash desk of your team can charge."
+        },
+        "guide": "Detailed guide in the documentation"
+      }
     }
   },
   "githubCode": "Code on GitHub",
@@ -229,7 +160,7 @@
       "register": "Sign up for free",
       "features": {
         "unlimited": "Unlimited bazaars and sellers",
-        "labels": "QR labels, drop-off and checkout",
+        "labels": "QR labels, drop-off and checkout, cash or card",
         "settlement": "Automatic settlement",
         "instant": "Ready right away – just sign up"
       },
@@ -288,7 +219,7 @@
     "title": "Contact us",
     "subtitle": "We are here for you",
     "introSingle": "Do you have questions about {{brand}}? Write to us – we will get back to you.",
-    "intro": "Do you have questions about BazarPro or need help getting set up? Our team is happy to help.",
+    "intro": "Questions about BazarPro or setting up your sale? Send us a message. We’re happy to help.",
     "thanks": "Thank you!",
     "sent": "Your message has been sent. We will get back to you shortly.",
     "another": "Send another message",
@@ -303,17 +234,8 @@
     "send": "Send message"
   },
   "labelsPage": {
-    "seoTitle": "Universal labels: sorting back without scanning | BazarPro",
-    "seoDescription": "How BazarPro's universal labels work: one fixed sort mark per seller, two steps to the right basket – with a mini game to try it.",
-    "eyebrow": "Universal label",
-    "title": "Sorting back <highlight>without scanning</highlight>",
-    "intro": "After the bazaar a mountain of unsold items lies on the table. With the sort mark, helpers find the right basket at a glance.",
-    "play": "Try it yourself",
-    "demo": "See the demo",
     "anatomy": {
       "eyebrow": "How to read the mark",
-      "title": "One mark per seller",
-      "text": "It is on all of the seller's labels and on their basket.",
       "pile": {
         "title": "Large digit",
         "text": "One of ten piles. Colour helps, the digit is enough."
@@ -330,7 +252,7 @@
     },
     "game": {
       "eyebrow": "Mini game",
-      "title": "Try it yourself",
+      "title": "Try sorting the labels",
       "text": "First everything onto piles, then you take pile 3 and sort it into the baskets.",
       "step1": "Onto piles",
       "step2": "Pile {{pile}} into baskets",
@@ -419,10 +341,10 @@
       "basketsLater": "Then: pile {{pile}} into {{count}} baskets"
     },
     "teaser": {
-      "eyebrow": "Universal label",
+      "eyebrow": "Universal labels",
       "title": "After the bazaar: sorted in minutes",
       "text": "Every seller has a fixed sort mark. Helpers sort unsold items by the large digit first, then into the basket – no scanning, no list. And the label stays for the next bazaar.",
-      "cta": "How it works, with a mini game"
+      "cta": "Labels and sorting game"
     }
   },
   "bazaarPages": {
@@ -438,7 +360,12 @@
     "comparisonTitle": "Switching from other bazaar software?",
     "comparisonText": "basarlino, easyBasar, UnserBasar and BazarPro side by side: costs, features and differences.",
     "comparisonLink": "See the comparison",
-    "steps": ["prepare", "labels", "sale", "payout"],
+    "steps": [
+      "prepare",
+      "labels",
+      "sale",
+      "payout"
+    ],
     "kidsBazaar": {
       "seoTitle": "Free software for kids' consignment sales | BazarPro",
       "seoDescription": "Run a kids' consignment sale with free open-source software: online seller sign-up, labels printed at home, phone checkout and automatic payouts.",
@@ -456,7 +383,7 @@
         },
         "sale": {
           "title": "Check out with a phone",
-          "text": "At the cash desk, helpers scan all of a buyer's items into one cart with the phone camera. The desk applies late-day discounts by itself."
+          "text": "At the cash desk, helpers scan all of a buyer's items into one cart with the phone camera. Buyers pay cash or by card, and the desk applies late-day discounts by itself."
         },
         "payout": {
           "title": "Sort back and pay out",
@@ -474,11 +401,11 @@
         },
         "hardware": {
           "question": "Do we need scanners or tills?",
-          "answer": "No. A phone or tablet with a camera is enough per cash desk, and every family prints their labels at home. You can add a handheld scanner."
+          "answer": "No. A phone or tablet with a camera is enough per cash desk, and every family prints their labels at home. You can add a handheld scanner. For card payments, add a card reader, for example from SumUp, or your own terminal."
         },
         "offline": {
           "question": "What if the internet fails in the hall?",
-          "answer": "In the BazarPro app for Android and iOS, the cash desk keeps selling without internet and books the sales once the connection is back."
+          "answer": "Once you install the web app and download the bazaar, the cash desk keeps selling without internet and books the sales once the connection is back."
         }
       }
     },
@@ -499,7 +426,7 @@
         },
         "sale": {
           "title": "Questions, offers, one cart",
-          "text": "Visitors browse the online catalog, ask the seller or send a price offer. At the cash desk everything goes into one cart."
+          "text": "Visitors browse the online catalog, ask the seller or send a price offer. At the cash desk everything goes into one cart, paid in cash or by card."
         },
         "payout": {
           "title": "Payouts at a click",
@@ -542,7 +469,7 @@
         },
         "sale": {
           "title": "Haggle down to the minimum",
-          "text": "Buyers send price offers or ask questions beforehand. At the cash desk, prices can go down to the minimum the seller set."
+          "text": "Buyers send price offers or ask questions beforehand. At the cash desk, prices can go down to the minimum the seller set. Buyers pay cash or by card."
         },
         "payout": {
           "title": "Clean accounting",
@@ -564,7 +491,7 @@
         },
         "hardware": {
           "question": "What do we need on the day?",
-          "answer": "Phones or tablets for intake and checkout – nothing else. Sellers print their labels at home."
+          "answer": "Phones or tablets for intake and checkout – nothing else. Sellers print their labels at home. To take cards, add a card reader, for example from SumUp, or your own terminal."
         }
       }
     },
@@ -585,7 +512,7 @@
         },
         "sale": {
           "title": "Haggling at the cash desk",
-          "text": "Buyers send price offers beforehand or haggle on site down to the minimum price. The cash desk books the agreed price."
+          "text": "Buyers send price offers beforehand or haggle on site down to the minimum price. The cash desk books the agreed price, paid in cash or by card."
         },
         "payout": {
           "title": "Payout and record",
@@ -607,7 +534,7 @@
         },
         "hardware": {
           "question": "Do we need till hardware?",
-          "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well."
+          "answer": "No. Intake and checkout use the camera of phones or tablets. A handheld scanner works as well, and for card payments a SumUp card reader or your own terminal."
         },
         "cards": {
           "question": "Can buyers pay for a bike by card?",
@@ -622,7 +549,11 @@
     "eyebrow": "Comparison",
     "title": "The <highlight>free</highlight> alternative to basarlino & co.",
     "intro": "The same workflow – sign-up, labels, phone checkout, payouts. But without a fee per seller and without commission.",
-    "points": ["€0 for club and sellers", "No app needed", "Open source"],
+    "points": [
+      "€0 for club and sellers",
+      "No app needed",
+      "Open source"
+    ],
     "toExample": "See the worked example",
     "scoreboardLabel": "Prices of bazaar software at a glance",
     "short": {
@@ -647,7 +578,7 @@
       "eyebrow": "Worked example",
       "title": "What a typical kids' bazaar costs",
       "text": "300 families sell €80 each – €24,000 in total. This goes to the software provider. Your club's own commission comes on top with all of them alike.",
-      "payer": "With basarlino, sellers pay this fee; easyBasar and UnserBasar charge the organizer.",
+      "payer": "With basarlino, sellers pay the fee (€540) and basarlino bills the VAT to the organizer. UnserBasar charges its flat fee to the organizer; easyBasar doesn't say who pays.",
       "basarlinoAmount": "€642.60",
       "basarlinoNote": "300 × (€1 + 1 % of €80) = €540 plus VAT",
       "easybasarAmount": "€170",
@@ -655,7 +586,7 @@
       "bazarproAmount": "€0",
       "bazarproNote": "no fee, no commission",
       "chartLabel": "Software costs for 300 sellers with €80 revenue each",
-      "footnote": "According to the providers' price pages, as of November 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
+      "footnote": "According to the providers' price pages, as of December 2026. basarlino including VAT (€540 net); easyBasar and UnserBasar don't state VAT clearly.",
       "unserbasarAmount": "€40",
       "unserbasarNote": "Flat fee for up to 300 seller numbers"
     },
@@ -681,12 +612,13 @@
       "bazarproPrice": "Free",
       "basarlinoPrice": "€1 + 1 % of revenue per seller (plus VAT)",
       "easybasarPrice": "1 % of revenue, from medium bazaars €50 + 0.5 %",
-      "app": "in the app",
+      "app": "in the installed web app",
       "sumup": "SumUp",
       "unserbasarPrice": "€10–50 per bazaar, depending on the number of seller numbers",
-      "pcOrAndroid": "PC or Android"
+      "pcOrAndroid": "PC or Android",
+      "euOnly": "EU, no country named"
     },
-    "source": "As of November 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
+    "source": "As of December 2026, according to the providers' websites, without guarantee. Something wrong or out of date? <contact>Let us know</contact> and we'll fix it.",
     "switch": {
       "eyebrow": "Switching",
       "title": "Switching is easy",
@@ -729,7 +661,7 @@
     },
     "strengths": {
       "title": "A fair comparison: where the others are strong",
-      "basarlino": "On the market since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
+      "basarlino": "Developed since 2017, by its own account over 9,000 bazaars. Card payment with SumUp, an online shop with reservations, helper scheduling.",
       "easybasar": "Apps for sellers and organizers, no fee per seller, various label printers – and at the end the system picks the cheaper pricing model by itself.",
       "unserbasar": "Very cheap: a one-time €10–50 per bazaar, no commission. A free cash desk for PC and Android that also works offline, plus helper management and group emails."
     },
@@ -740,7 +672,7 @@
       },
       "app": {
         "question": "Do sellers need an app?",
-        "answer": "No. Sellers sign up in the browser, list their items and print their labels at home. The cash desk runs in the browser too; you only need the BazarPro app to check out without internet."
+        "answer": "No. Sellers sign up in the browser, list their items and print their labels at home. The cash desk runs in the browser too; for offline sales, install the web app and download the bazaar in advance."
       },
       "devices": {
         "question": "What devices do we need on the day?",
@@ -752,7 +684,7 @@
       },
       "cards": {
         "question": "Can buyers pay by card with BazarPro?",
-        "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the card reader itself – over Bluetooth in the app, to a SumUp Solo in the browser. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
+        "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the paired SumUp Solo. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
       }
     }
   }

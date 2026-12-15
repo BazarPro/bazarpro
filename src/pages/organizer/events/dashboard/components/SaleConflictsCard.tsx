@@ -2,6 +2,7 @@ import { AlertTriangle, Check } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { InfoTip } from '../../../../../components/ui/info-tip';
 import { Button } from '../../../../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../../components/ui/card';
 import { dateLocale } from '../../../../../i18n/format';
@@ -79,38 +80,51 @@ export function SaleConflictsCard({
   };
 
   return (
-    <Card className={`border-warning-soft-foreground/30 bg-warning-soft   ${className}`}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <AlertTriangle className="h-5 w-5 text-warning-soft-foreground" />
-          {t('conflicts.title', { count: rows.length })}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">{t('conflicts.text')}</p>
+    <Card className={`border-warning-soft-foreground/30 bg-warning-soft ${className}`}>
+      <CardHeader className="p-3 sm:p-4">
+        <div className="flex items-center gap-2 text-warning-soft-foreground">
+          <AlertTriangle className="size-5 shrink-0" />
+          <CardTitle className="text-base">
+            {t('conflicts.title', { count: rows.length })}
+          </CardTitle>
+          <InfoTip label={t('conflicts.help')} className="size-7 text-current">
+            {t('conflicts.text')}
+          </InfoTip>
+        </div>
       </CardHeader>
-      <CardContent>
-        <ul className="divide-y rounded-lg border bg-background">
+      <CardContent className="px-3 pb-3 sm:px-4 sm:pb-4">
+        <ul className="divide-y rounded-xl border bg-card">
           {rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-medium">{row.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {row.detail} ·{' '}
-                  {new Date(row.at).toLocaleString(dateLocale(), {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  })}
-                  {row.who && <> · {row.who}</>}
-                </p>
-              </div>
+            <li
+              key={row.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+            >
+              <p className="font-semibold [overflow-wrap:anywhere]">{row.title}</p>
               {row.amount !== undefined && (
-                <span className="whitespace-nowrap font-semibold tabular-nums">
+                <span className="col-start-2 row-start-1 whitespace-nowrap font-semibold tabular-nums">
                   {formatPrice(row.amount)} €
                 </span>
               )}
+              <p className="col-span-2 text-sm [overflow-wrap:anywhere] sm:col-span-1 sm:col-start-1 sm:row-start-2">
+                {row.detail}
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:col-start-1 sm:row-start-3">
+                {new Date(row.at).toLocaleString(dateLocale(), {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })}
+                {row.who && (
+                  <span className="block sm:inline">
+                    {' '}
+                    <span className="max-sm:hidden">· </span>
+                    {row.who}
+                  </span>
+                )}
+              </p>
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5"
+                className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
                 loading={resolving === row.id}
                 disabled={resolving !== null}
                 onClick={() => void onResolve(row)}

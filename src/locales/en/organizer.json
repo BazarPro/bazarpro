@@ -1,4 +1,14 @@
 {
+  "offlineChanges": {
+    "back": "Back to inventory",
+    "pending": "Not yet synced ({{count}})",
+    "local": "Only on this device",
+    "sale": "Sale",
+    "note": "Team note changed",
+    "intake": "Bulk intake",
+    "refreshFailed": "The offline checkout copy could not be updated.",
+    "missing": "These item details are not stored on this device. Download the bazaar again when online."
+  },
   "form": {
     "titleShort": "The title needs at least 3 characters",
     "descriptionShort": "The description needs at least 10 characters",
@@ -162,6 +172,9 @@
     "intakeFee": "Intake fee per item in € (optional)",
     "none": "none",
     "intakeFeeHint": "Fixed fee for every accepted item, even if it does not sell – for example 3 € per bike. It is deducted from the payout at settlement, in addition to the commission. Once the first seller has registered, you can only lower it.",
+    "minCommission": "Minimum commission in € (optional)",
+    "minCommissionHint": "Worth it with many small items: with 10 % and at least 0.50 € you keep a flat 0.50 € per sold item up to 5 €, above that 10 %. Never more than the sale price; unsold items cost nothing.",
+    "minCommissionLater": "Once the first seller has registered, you can only lower it.",
     "labels": "Labels",
     "labelsLarge": "Large – 12 per A4 page (e.g. bikes)",
     "labelsSmall": "Small – 40 per A4 page (e.g. clothes)",
@@ -176,7 +189,7 @@
     "priceOnLabelDiscounts": "Discounts are on: the label shows the starting price, the cash desk takes the discount off. Best announce it with a sign.",
     "payOnSite": "Payment still happens on site at the cash desk.",
     "cardPayments": "Card payments at the cash desk",
-    "cardPaymentsText": "The cash desk can book a sale as “paid by card”. In the BazarPro app it charges the card with your SumUp account, on the card reader or with Tap to Pay; otherwise you take the payment on your own card terminal and the desk only books it. You carry the card provider's fees, buyers pay the price on the label. The settlement keeps card and cash apart, so the cash on hand adds up.",
+    "cardPaymentsText": "Online, the desk sends the amount directly to a paired SumUp Solo. For other terminals, enter the amount yourself and confirm payment in BazarPro. Settlement separates cash and card. You pay the provider’s fees.",
     "maxItemsLocked": "Sellers registered with this limit: you can only raise it.",
     "maxItemsLater": "Once the first seller has registered, you can only raise it.",
     "questionsDuringEvent": "Only during the bazaar",
@@ -217,15 +230,13 @@
       "disconnectText": "The cash desks of your team will no longer charge your SumUp account until you connect it again. You can also revoke BazarPro's access in SumUp itself.",
       "keep": "Keep connected",
       "soloTitle": "Card terminals in the browser",
-      "soloText": "For desks on a PC or in a browser without the app: the SumUp Solo is online itself over Wi-Fi or mobile data and gets the amount straight from BazarPro. Pair it here once, and every desk of your team can choose it. Other card readers (Air, 3G) only work in the app.",
+      "soloText": "The SumUp Solo needs Wi-Fi or mobile data. Pair it here once so every desk on your team can use it.",
       "linked": "Connected",
       "notLinked": "Not connected",
-      "appText": "On a phone or tablet the app charges with a SumUp card reader over Bluetooth (e.g. Air or Solo) or with Tap to Pay on iPhone. You connect the card reader at the cash desk under “Card”.",
       "merchant": "Merchant account {{merchant}}",
       "connectedText": "Your SumUp account is connected.",
       "connectShort": "Connect once, and every desk of your team charges it.",
-      "soloNone": "No SumUp Solo paired yet.",
-      "appShort": "In the BazarPro app you connect card readers over Bluetooth right at the desk."
+      "soloNone": "No SumUp Solo paired yet."
     }
   },
   "logistics": {
@@ -371,6 +382,7 @@
     "publicCatalog": "Items visible online",
     "maxItems": "At most {{count}} items per seller",
     "intakeFee": "Intake fee {{amount}} € per item",
+    "minCommission": "At least {{amount}} € commission per item sold",
     "labelsSmall": "Small labels (40 per page)",
     "labelsLarge": "Large labels (12 per page)",
     "priceOnLabel": "Price on the label",
@@ -510,6 +522,7 @@
     "payOut": "Pay out money",
     "sold": "Sold ({{count}} items)",
     "commission": "Commission ({{percent}} %)",
+    "commissionLeast": "Commission ({{percent}} %, min. {{least}} € per item)",
     "intakeFee": "Intake fee ({{items}} × {{perItem}} €)",
     "receivedDirectly": "Received directly from the buyer",
     "pays": "{{name}} pays",
@@ -522,7 +535,8 @@
     "saving": "Saving…",
     "done": "Done, finish",
     "feeCap": "Fee cap",
-    "commissionGroup": "Commission ({{percent}} %, {{group}})"
+    "commissionGroup": "Commission ({{percent}} %, {{group}})",
+    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})"
   },
   "cash": {
     "title": "Settlement",
@@ -875,9 +889,10 @@
     "scanner": "Scanner",
     "soundOff": "Turn off the beep",
     "soundOn": "Turn on the beep",
-    "soundIsOn": "Sound on",
-    "soundIsOff": "Sound off",
-    "codePlaceholder": "Scan or type a code",
+    "scannerSettings": "Scanner settings",
+    "handScanner": "Handheld scanner",
+    "handScannerHint": "Focus the code field on opening checkout and after each sale.",
+    "codePlaceholder": "Enter code",
     "code": "Item code",
     "add": "Add",
     "empty": "The cart is empty. Scan the first label.",
@@ -913,15 +928,16 @@
     "soldDirect_one": "<b>{{count}} item sold</b>, {{total}} € commission taken. Ready for the next sale.",
     "soldDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken. Ready for the next sale.",
     "offline": {
-      "title": "Offline – the cash desk keeps selling",
-      "text": "Prices from the item copy of {{time}}. Sales are stored on the device and booked as soon as there is internet again.",
+      "text": "As of {{time}}",
+      "waiting_one": "{{count}} sale pending",
+      "waiting_other": "{{count}} sales pending",
       "pending_one": "{{count}} sale is waiting to be booked.",
       "pending_other": "{{count}} sales are waiting to be booked.",
       "noCopyTitle": "Offline – no item data",
       "noCopy": "Offline and no item copy on this device. Selling works again with internet. Tip: open the cash desk online once before the bazaar.",
       "browserTitle": "No connection to the server",
-      "browser": "No connection to the server. Selling without internet only works in the BazarPro app.",
-      "ready": "Ready for offline · item copy of {{time}}",
+      "browser": "No connection to the server. For offline sales, install the web app and download the bazaar while online.",
+      "ready": "Ready for offline use · {{time}}",
       "loading": "Loading the item copy for offline use…",
       "syncing_one": "{{count}} sale is being booked",
       "syncing_other": "{{count}} sales are being booked",
@@ -940,18 +956,26 @@
     "payment": "Payment method",
     "cash": "Cash",
     "card": "Card",
-    "cardHint": "Enter the amount on the card terminal.",
+    "cardHint": "Enter {{amount}} € on the card terminal. Confirm only after the payment succeeds.",
     "paidByCard": "Paid by card.",
+    "collect": "Take payment",
+    "collectCommission": "Commission",
+    "exact": "Exact",
+    "more": "+{{count}} details",
+    "less": "Less",
     "cameraOn": "Turn camera on",
     "cameraOff": "Turn camera off",
     "invoice": "Create invoice",
     "direct": {
       "sum_one": "Commission {{percent}} % ({{count}} item)",
       "sum_other": "Commission {{percent}} % ({{count}} items)",
-      "paidToSeller": "Sale price, paid to the seller directly",
-      "received": "{{total}} € commission received from the seller",
+      "paidToSeller": "Already paid to seller",
+      "received": "{{total}} € commission received",
       "commission": "Commission {{amount}} €",
-      "agreed": "Agreed price",
+      "leastShort": "Min. {{amount}} €",
+      "leastHint": "The percentage is below the minimum commission. The commission cannot exceed the sale price.",
+      "commissionLeast": "Minimum commission {{amount}} €",
+      "agreed": "Sale price",
       "agreedPrice": "Agreed price",
       "commissionCapped": "Commission {{amount}} € · cap",
       "capReached": "Fee cap reached, no commission",
@@ -959,8 +983,9 @@
       "sumMixed_other": "Commission ({{count}} items)"
     },
     "steps": {
-      "scan": "Scan the labels",
+      "scan": "Scan",
       "cart": "Cart",
+      "pay": "Payment",
       "money": "Take the money",
       "now": "(now)"
     },
@@ -1089,6 +1114,7 @@
     "failed": "The settlement could not be created",
     "title": "Settlement: {{event}}",
     "subtitle": "{{location}}, {{date}} · commission {{commission}} % · created on {{created}}",
+    "subtitleLeast": "{{location}}, {{date}} · commission {{commission}} %, at least {{least}} € per item · created on {{created}}",
     "sellers_one": "{{count}} seller",
     "sellers_other": "{{count}} sellers",
     "sales_one": "{{count}} sale",
@@ -1181,7 +1207,6 @@
       "setup": "Setup",
       "teardown": "Teardown",
       "open": "open",
-      "commission": "{{percent}} % commission",
       "intakeFee": "+ {{fee}} € per item",
       "registrationOpen": "Registration open",
       "registrationClosed": "By invitation only",
@@ -1259,6 +1284,7 @@
       "bazaarKeeps": "Bazaar keeps",
       "free": "No fees: sellers get the full price.",
       "intakePerItem": "+ {{fee}} intake fee per item handed in, even if it does not sell",
+      "leastCommission": "At least {{fee}} commission per item sold",
       "public": "Public on bazarpro.de",
       "logged-in": "Offers after login",
       "approved": "Only with link and code",
@@ -1312,11 +1338,11 @@
       "coverText": "Pick a template or upload your own picture.",
       "coverPick": "Choose template “{{name}}”",
       "names": {
-        "kids": "Wooden train",
-        "clothing": "Clothes rail",
+        "kids": "Teddy bear",
+        "clothing": "Jacket and bag",
         "ski": "Ski slope",
         "bike": "Bicycle",
-        "market": "Flea market",
+        "market": "Market stall",
         "pattern": "Colourful tiles"
       },
       "own": "Your own picture",
@@ -1347,7 +1373,7 @@
       "text": "Children's clothes, toys, books and gear – many small items per family.",
       "highlights": ["Universal labels", "Photos optional", "Discounts at the end"],
       "exampleTitle": "Children's bazaar",
-      "exampleItems": ["T-shirt and dungarees, size 98", "Lego box, mixed", "Rubber boots, size 27"]
+      "exampleItems": ["Teddy bear, 30 cm", "Lego box, mixed", "Rubber boots, size 27"]
     },
     "clothingBazaar": {
       "title": "Clothing & second-hand bazaar",
@@ -1376,9 +1402,9 @@
     }
   },
   "conflicts": {
-    "title_one": "{{count}} offline item needs your attention",
-    "title_other": "{{count}} offline items need your attention",
-    "text": "This was done without internet or paid by card, but could not be booked afterwards. The money is in the till, or on your account for card payments. Please settle it (e.g. give the money back, refund via SumUp, check the item) and mark it as done – ideally before the payouts.",
+    "title_one": "{{count}} unresolved conflict",
+    "title_other": "{{count}} unresolved conflicts",
+    "text": "Check before payout. If needed, return cash or refund card payments via SumUp. Then mark the entry as resolved.",
     "resolve": "Resolved",
     "reason": {
       "sold": "Already sold at another desk",
@@ -1390,7 +1416,8 @@
     "action": "Offline action",
     "actionRefused": "Intake refused: {{reason}}",
     "card": "Card",
-    "cardCode": "Card, SumUp {{code}}"
+    "cardCode": "Card, SumUp {{code}}",
+    "help": "Resolving conflicts"
   },
   "offlineReady": {
     "preparing": "Loading the bazaar for offline use…",
@@ -1404,7 +1431,7 @@
     "renewText": "Afterwards only new ID codes are valid, e.g. when a team device got lost. The sellers’ phones and your devices fetch the new keys once they are online. Devices working offline recognise the IDs again only after that.",
     "renewed": "ID codes renewed",
     "incomplete": "Not everything could be loaded. The bazaar is not fully on the device yet, please load it again.",
-    "notStored": "The device's storage is full or unavailable. The bazaar is not stored for offline use."
+    "notStored": "Could not save this bazaar on your device. Check available storage and site settings."
   },
   "offlineQueue": {
     "refused": "The server does not accept them: {{message}} Try again once this is sorted out (e.g. back in the team).",
@@ -1554,6 +1581,7 @@
         "teardown": "Take down your stand and settle up",
         "teardownAt": "Teardown and settlement: {{time}}",
         "terms": "{{commission}} % of the proceeds go to the organizer.",
+        "termsLeast": "It is at least {{least}} € per item sold.",
         "termsWithFee": "{{commission}} % of the proceeds and a drop-off fee of {{fee}} € per item go to the organizer."
       },
       "labels": {
@@ -1628,7 +1656,7 @@
   },
   "feeGroups": {
     "title": "Fee groups (optional)",
-    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 % or helpers without commission. Sellers see all groups in the conditions. Up to 4 groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower intake fee. So a high intake fee does not make a group count as dearer than one with more commission.",
+    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 % or helpers without commission. Sellers see all groups in the conditions. Up to 4 groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower minimum commission, then the one with the lower intake fee. So a high intake fee does not make a group count as dearer than one with more commission.",
     "empty": "All sellers pay the same fees. With a group, e.g. club members or helpers pay less.",
     "unnamed": "New group",
     "hasError": "Please check",
@@ -1647,6 +1675,8 @@
       "manualHint": "Sellers cannot choose the group themselves. You assign it in the seller list or at the seller, e.g. cake donors or the board."
     },
     "commission": "Commission",
+    "minCommission": "Min. commission",
+    "minCommissionHint": "Per sold item. Empty: none for the group, even if the bazaar has one.",
     "intakeFee": "Intake fee",
     "cap": "Fee cap",
     "capHint": "Empty: the bazaar's cap applies.",

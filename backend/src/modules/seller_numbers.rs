@@ -20,15 +20,15 @@ pub fn register(registry: &mut Registry) {
 
 /// The next number; the counter on the event remembers numbers of sellers who left.
 pub async fn next_seller_number(ctx: &mut Ctx, event: Uuid) -> AppResult<i32> {
-    let number: Option<i32> = sqlx::query_scalar(
+    let number: Option<i32> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "UPDATE events SET last_seller_number = GREATEST(
            COALESCE(last_seller_number, 0),
            COALESCE((SELECT max(number) FROM event_sellers WHERE event_id = $1), 0)) + 1
          WHERE id = $1 RETURNING last_seller_number",
-    )
-    .bind(event)
-    .fetch_optional(ctx.conn())
-    .await?;
+        event
+    );
     ctx.touch(Topic::Event(event));
     number.ok_or_else(|| AppError::not_found("notFound.event"))
 }
@@ -44,23 +44,17 @@ pub async fn ensure_seller_row(ctx: &mut Ctx, event: &Event, user: Uuid) -> AppR
     let number = next_seller_number(ctx, event.id).await?;
     match row {
         Some(row) => {
-            sqlx::query("UPDATE event_sellers SET number = $2 WHERE id = $1")
-                .bind(row.id)
-                .bind(number)
-                .execute(ctx.conn())
-                .await?;
+            sql_exec!(
+                ctx.conn(),
+                "UPDATE event_sellers SET number = $2 WHERE id = $1",
+                row.id,
+                number
+            );
         }
         None => {
-            sqlx::query(
-                "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
+            sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
                    payout_received, number)
-                 VALUES ($1, $2, 0, 0, 0, false, $3)",
-            )
-            .bind(event.id)
-            .bind(user)
-            .bind(number)
-            .execute(ctx.conn())
-            .await?;
+                 VALUES ($1, $2, 0, 0, 0, false, $3)", event.id, user, number);
         }
     }
     ctx.touch(Topic::User(user));
@@ -82,15 +76,15 @@ async fn assign_missing_seller_numbers(ctx: &mut Ctx, args: EventArgs) -> AppRes
     let event = docs::event(ctx.conn(), args.event_id.0)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;
-    let without: Vec<Uuid> = sqlx::query_scalar(
+    let without: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT r.user_id FROM event_roles r
          LEFT JOIN event_sellers s ON s.event_id = r.event_id AND s.user_id = r.user_id
          WHERE r.event_id = $1 AND r.role = 'seller' AND s.number IS NULL
          ORDER BY r.created_at",
-    )
-    .bind(event.id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event.id
+    );
     for user in &without {
         ensure_seller_row(ctx, &event, *user).await?;
     }
@@ -103,14 +97,14 @@ async fn get_my_seller_number(ctx: &mut Ctx, args: EventArgs) -> AppResult<Optio
     };
     ctx.read(Topic::Event(args.event_id.0));
     ctx.read(Topic::User(user));
-    Ok(
-        sqlx::query_scalar("SELECT number FROM event_sellers WHERE event_id = $1 AND user_id = $2")
-            .bind(args.event_id.0)
-            .bind(user)
-            .fetch_optional(ctx.conn())
-            .await?
-            .flatten(),
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT number FROM event_sellers WHERE event_id = $1 AND user_id = $2",
+        args.event_id.0,
+        user
     )
+    .flatten())
 }
 
 /// Items that take a place at the event: all but rejected ones, whose place is free again.
@@ -132,14 +126,16 @@ pub async fn assert_item_limit(
         .await?
         .max_items_per_seller;
     if let Some(limit) = limit {
-        let current: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+        let current: i64 = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            sqlx::AssertSqlSafe(format!(
+                "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
              WHERE ep.event_id = $1 AND p.vendor_id = $2 AND {TAKING_PLACE}"
-        )))
-        .bind(event.id)
-        .bind(vendor)
-        .fetch_one(ctx.conn())
-        .await?;
+            )),
+            event.id,
+            vendor
+        );
         let limit = i64::from(limit);
         if current + adding > limit {
             let left = (limit - current).max(0).to_string();

@@ -11,6 +11,8 @@ export const APP_ROUTES = [
   '/',
   '/login',
   '/register',
+  '/start/organizer',
+  '/start/seller',
   '/password-reset-request',
   '/features',
   '/labels',

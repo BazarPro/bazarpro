@@ -34,6 +34,8 @@ struct ExportEvent {
     end_date: DateTime<Utc>,
     /// Percent of each sale the bazaar keeps
     commission: Decimal,
+    /// ... but at least this many € per sold item (#362)
+    min_commission: Option<Decimal>,
     /// Fee cap per seller (#301); with it the seller table has a column for it
     max_fees_per_seller: Option<Decimal>,
     /// The bazaar has fee groups (#302); with it the seller table has a column for them
@@ -154,6 +156,7 @@ async fn get_export(ctx: &mut Ctx, args: EventArgs) -> AppResult<Export> {
     sellers.sort_by_key(|seller| seller.seller_number.unwrap_or(i32::MAX));
     Ok(Export {
         event: ExportEvent {
+            min_commission: event.resolved_features().min_commission,
             max_fees_per_seller: event.resolved_features().max_fees_per_seller,
             fee_groups: !event.resolved_features().fee_groups.is_empty(),
             location: event.place(),

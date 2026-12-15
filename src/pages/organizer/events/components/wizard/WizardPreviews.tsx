@@ -49,6 +49,7 @@ import {
   type SellerConditionsEvent,
   formGroupAdvantages,
 } from '../../../../../lib/sellerFees';
+import { commissionOf } from '../../../../../shared/commission';
 import type { FeeGroup } from '../../../../../shared/feeGroups';
 import { cn, formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
@@ -98,6 +99,7 @@ interface WizardValues {
     labelFormat?: 'standard' | 'small';
     priceOnLabel?: boolean;
     labelMark?: LabelMark;
+    minCommission?: number;
     intakeFee?: number;
     maxFeesPerSeller?: number;
     feeGroups?: FeeGroup[];
@@ -353,7 +355,8 @@ export function SalePreview({ type }: { type?: EventType }) {
           {questions && (
             <div className="space-y-1 rounded-lg border bg-card p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <p className="flex items-center gap-1 text-[0.6rem] font-semibold">
-                <MessageCircle className="h-2.5 w-2.5" /> {t('wizard.preview.questionsTitle')}
+                <MessageCircle className="h-2.5 w-2.5 shrink-0" />{' '}
+                {t('wizard.preview.questionsTitle')}
               </p>
               <p className="text-[0.55rem]">{t('wizard.preview.question')}</p>
               <p className="rounded bg-muted px-1 py-0.5 text-[0.55rem] text-muted-foreground">
@@ -504,7 +507,8 @@ export function FeesPreview({ type }: { type?: EventType }) {
   const commission = Math.min(Math.max(given(values.commission) ?? 0, 0), 100);
   const intakeFee = Math.max(given(values.features?.intakeFee) ?? 0, 0);
   const cap = given(values.features?.maxFeesPerSeller);
-  const fullCommission = Math.round(price * commission) / 100;
+  const least = given(values.features?.minCommission);
+  const fullCommission = commissionOf(price, commission, Math.max(least ?? 0, 0));
   const kept = cap === undefined ? fullCommission : Math.min(fullCommission, Math.max(cap, 0));
   const sellerGets = Math.max(price - kept, 0);
   const sellerShare = price > 0 ? (sellerGets / price) * 100 : 100;
@@ -548,6 +552,11 @@ export function FeesPreview({ type }: { type?: EventType }) {
             <dd className="font-semibold tabular-nums">{formatPrice(kept)} €</dd>
           </div>
         </dl>
+        {!!least && least > 0 && (
+          <p className="text-xs text-muted-foreground animate-in fade-in duration-300">
+            {t('wizard.preview.leastCommission', { fee: `${formatPrice(least)} €` })}
+          </p>
+        )}
         {intakeFee > 0 && (
           <p className="text-xs text-muted-foreground animate-in fade-in duration-300">
             {t('wizard.preview.intakePerItem', { fee: `${formatPrice(intakeFee)} €` })}
@@ -582,6 +591,7 @@ export function FeesPreview({ type }: { type?: EventType }) {
         <div className="mt-4 space-y-1 rounded-xl border bg-card p-4 text-xs shadow-sm animate-in fade-in duration-300">
           <p className="font-semibold">{t('wizard.preview.example')}</p>
           <p className="text-muted-foreground">{example.text}</p>
+          {example.least && <p className="text-muted-foreground">{example.least}</p>}
           {example.groups.map((group) => (
             <p key={group} className="text-muted-foreground">
               {group}

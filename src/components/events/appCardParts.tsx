@@ -1,0 +1,13 @@
+import { Link } from 'react-router-dom';
+import { ImageWithFallback } from '../ui/image-with-fallback';
+import type { BazaarCardParts } from './BazaarCard';
+
+/** The bazaar card in the app: the picture by query, the link by the router */
+export const APP_CARD_PARTS: BazaarCardParts = {
+  Picture: ({ event, className }) => (
+    <ImageWithFallback storageId={event.coverImage} alt="" className={className} />
+  ),
+  Link: ({ event, from, ...props }) => (
+    <Link to={`/public-events/${event._id}`} state={{ from }} {...props} />
+  ),
+};

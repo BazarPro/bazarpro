@@ -1,0 +1,14 @@
+---
+import type { Locale } from '@app/shared/constants';
+import { Pricing } from '../../components/pages';
+import Base from '../../layouts/Base.astro';
+import { localeStaticPaths } from '../../lib/head';
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props as { locale: Locale };
+---
+
+<Base locale={locale} path="/pricing">
+  <Pricing locale={locale} />
+</Base>

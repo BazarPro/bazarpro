@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api/functions';
 import type { Locale } from '../shared/constants';
+import { runtimeConfig } from '../lib/runtimeConfig';
 import { localizedPath } from '../shared/localizedRoutes';
 import { currentLocale, detectLocale, pageLocale, rememberedSignIn, storeLocale } from '.';
 
@@ -77,5 +78,10 @@ export function useLocalizedPath(): (path: string) => string {
   // Re-renders the caller when the language changes, so its links follow
   useTranslation();
   const locale = currentLocale();
-  return (path: string) => localizedPath(path, locale);
+  return (path: string) => {
+    const target = localizedPath(path, locale);
+    return runtimeConfig.marketingUrl && path !== '/'
+      ? runtimeConfig.marketingUrl + target
+      : target;
+  };
 }

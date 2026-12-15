@@ -32,6 +32,7 @@ import {
 } from '../ui/dropdown-menu';
 import { loginPath } from '../../lib/loginRedirect';
 import { useTranslation } from 'react-i18next';
+import { isOfflineAvailable } from '../../lib/offlineMode';
 import { HEADER_STATUS_ID } from './OfflineNotice';
 import { UserAvatar } from '../ui/user-avatar';
 import { useLocale, useLocalizedPath } from '../../i18n/useLocale';
@@ -185,7 +186,7 @@ export function Header() {
     <>
       <header className="border-b bg-background sticky top-0 z-50">
         <div
-          className={`px-4 py-4 flex items-center justify-between gap-3 ${fullWidth ? '' : 'container mx-auto'}`}
+          className={`@container/header px-4 py-4 flex items-center justify-between gap-3 ${fullWidth ? '' : 'container mx-auto'}`}
         >
           {/* Logo */}
           <div
@@ -272,9 +273,9 @@ export function Header() {
                           <AppearanceAndLanguage />
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => {
-                              signOut();
-                              navigate('/');
+                            onClick={async () => {
+                              await signOut();
+                              navigate(isOfflineAvailable() ? '/login' : '/', { replace: true });
                             }}
                           >
                             <LogOut />

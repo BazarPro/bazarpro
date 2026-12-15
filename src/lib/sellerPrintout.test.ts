@@ -44,6 +44,7 @@ const printout = (overrides: Partial<SellerPrintout> = {}): SellerPrintout => ({
     sellerNumber: 7,
     totalRevenue: 20,
     commission: 2,
+    commissionPercent: 10,
     receivedDirectly: 0,
     intakeFee: { perItem: 0.5, items: 3, total: 1.5 },
     feeCapCredit: 0,
@@ -119,6 +120,14 @@ describe('seller printouts', () => {
       ['Direkt vom Käufer erhalten', '-225,00 €'],
     ]);
     expect(settlementTotal(direct)).toEqual(['Auszahlung', '0,00 €']);
+  });
+
+  it('names the rate of the seller, with the least commission (#362)', () => {
+    const base = printout();
+    const seller = { ...base.seller, commissionPercent: 5, minCommission: 0.5 };
+    expect(settlementRows({ ...base, seller })[1][0]).toBe(
+      'Provision (5 %, mind. 0,50 € pro Artikel)'
+    );
   });
 
   it('names the seller when they owe the bazaar', () => {

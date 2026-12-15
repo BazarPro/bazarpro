@@ -171,16 +171,15 @@ impl Demo<'_> {
             None,
         )
         .await?;
-        sqlx::query(
+        sql_exec!(
+            self.ctx.conn(),
             "UPDATE events SET region_map_image_id = $3,
                features = features || jsonb_build_object('allowedPostalCodes', $2::jsonb)
              WHERE id = $1",
-        )
-        .bind(event)
-        .bind(postal_codes)
-        .bind(image)
-        .execute(self.ctx.conn())
-        .await?;
+            event,
+            postal_codes,
+            image
+        );
         Ok(())
     }
 
@@ -319,18 +318,18 @@ impl Demo<'_> {
         };
         let event = self.id(creator, "events.createEvent", args).await?;
         if creator != plan.organizer {
-            sqlx::query("UPDATE events SET organizer_id = $2 WHERE id = $1")
-                .bind(event)
-                .bind(plan.organizer)
-                .execute(self.ctx.conn())
-                .await?;
-            sqlx::query(
+            sql_exec!(
+                self.ctx.conn(),
+                "UPDATE events SET organizer_id = $2 WHERE id = $1",
+                event,
+                plan.organizer
+            );
+            sql_exec!(
+                self.ctx.conn(),
                 "UPDATE event_roles SET user_id = $2 WHERE event_id = $1 AND role = 'organizer'",
-            )
-            .bind(event)
-            .bind(plan.organizer)
-            .execute(self.ctx.conn())
-            .await?;
+                event,
+                plan.organizer
+            );
         }
         if approve && self.is_pending(event).await? {
             let admin = self.admin;
@@ -345,11 +344,12 @@ impl Demo<'_> {
     }
 
     async fn is_pending(&mut self, event: Uuid) -> anyhow::Result<bool> {
-        let status: Option<String> =
-            sqlx::query_scalar("SELECT approval_status::text FROM events WHERE id = $1")
-                .bind(event)
-                .fetch_one(self.ctx.conn())
-                .await?;
+        let status: Option<String> = sql_scalar!(
+            fetch_one,
+            self.ctx.conn(),
+            "SELECT approval_status::text FROM events WHERE id = $1",
+            event
+        );
         Ok(status.as_deref() == Some("pending"))
     }
 
@@ -557,13 +557,13 @@ impl Demo<'_> {
             json!({ "targetType": target_type, "targetId": target.to_string(), "reason": reason, "details": details }),
         )
         .await?;
-        Ok(sqlx::query_scalar(
+        Ok(sql_scalar!(
+            fetch_one,
+            self.ctx.conn(),
             "SELECT id FROM reports WHERE reporter_id = $1 AND target_id = $2 ORDER BY created_at DESC LIMIT 1",
-        )
-        .bind(reporter)
-        .bind(target)
-        .fetch_one(self.ctx.conn())
-        .await?)
+            reporter,
+            target
+        ))
     }
 
     /// Items for a seller: `count` entries of the list, starting at an offset per seller.
@@ -599,8 +599,7 @@ impl Demo<'_> {
             ),
             None => (None, None, None, None, None),
         };
-        sqlx::query(
-            "UPDATE events SET start_date = $2, end_date = $3,
+        sql_exec!(self.ctx.conn(), "UPDATE events SET start_date = $2, end_date = $3,
                dropoff_start = $4, dropoff_end = $5, pickup_start = $6, pickup_end = $7, logistics_note = $8,
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
@@ -608,19 +607,7 @@ impl Demo<'_> {
                  ELSE features END,
                created_at = least($2, $9::timestamptz) - interval '45 days',
                approved_at = CASE WHEN approved_at IS NULL THEN NULL ELSE least($2, $9::timestamptz) - interval '44 days' END
-             WHERE id = $1",
-        )
-        .bind(event)
-        .bind(start)
-        .bind(end)
-        .bind(dropoff_start)
-        .bind(dropoff_end)
-        .bind(pickup_start)
-        .bind(pickup_end)
-        .bind(note)
-        .bind(now)
-        .execute(self.ctx.conn())
-        .await?;
+             WHERE id = $1", event, start, end, dropoff_start, dropoff_end, pickup_start, pickup_end, note, now);
         // Registration in the weeks before; sales, offers and questions during the event
         let sold_until = end.min(now);
         let statements = [
@@ -638,12 +625,13 @@ impl Demo<'_> {
             "UPDATE unread_notices SET created_at = $2 + random() * ($3 - $2) WHERE event_id = $1",
         ];
         for statement in statements {
-            sqlx::query(sqlx::AssertSqlSafe(statement))
-                .bind(event)
-                .bind(start.min(now))
-                .bind(sold_until.max(start.min(now)))
-                .execute(self.ctx.conn())
-                .await?;
+            sql_exec!(
+                self.ctx.conn(),
+                sqlx::AssertSqlSafe(statement),
+                event,
+                start.min(now),
+                sold_until.max(start.min(now))
+            );
         }
         Ok(())
     }
@@ -1064,13 +1052,13 @@ async fn kids_bazaar(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                 }),
             )
             .await?;
-        let relation: Uuid = sqlx::query_scalar(
+        let relation: Uuid = sql_scalar!(
+            fetch_one,
+            demo.ctx.conn(),
             "SELECT id FROM event_products WHERE event_id = $1 AND product_id = $2",
-        )
-        .bind(event)
-        .bind(product)
-        .fetch_one(demo.ctx.conn())
-        .await?;
+            event,
+            product
+        );
         walk_in_items.push(Listed {
             product,
             relation,
@@ -1805,12 +1793,12 @@ async fn contact_messages(demo: &mut Demo<'_>) -> anyhow::Result<()> {
             )
             .await
             .map_err(|err| anyhow!("messages.sendMessage: {err}"))?;
-        let id: Uuid = sqlx::query_scalar(
+        let id: Uuid = sql_scalar!(
+            fetch_one,
+            demo.ctx.conn(),
             "SELECT id FROM contact_messages WHERE email = $1 ORDER BY created_at DESC LIMIT 1",
-        )
-        .bind(email)
-        .fetch_one(demo.ctx.conn())
-        .await?;
+            email
+        );
         ids.push(id);
     }
     let admin = demo.admin;
@@ -1820,11 +1808,10 @@ async fn contact_messages(demo: &mut Demo<'_>) -> anyhow::Result<()> {
         json!({ "messageId": ids[1], "handled": true }),
     )
     .await?;
-    sqlx::query(
+    sql_exec!(
+        demo.ctx.conn(),
         "UPDATE contact_messages SET created_at = now() - (random() * interval '6 days') WHERE id = ANY($1)",
-    )
-    .bind(&ids)
-    .execute(demo.ctx.conn())
-    .await?;
+        &ids
+    );
     Ok(())
 }

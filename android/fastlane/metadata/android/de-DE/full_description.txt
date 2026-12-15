@@ -17,6 +17,7 @@ FÜR VERANSTALTER UND HELFER
 • Anmeldung steuern mit Teilnehmerlimit und Zugangscode
 • Warenannahme per Scan, auch alle Artikel eines Verkäufers auf einmal
 • Kasse mit Warenkorb: alle Artikel eines Käufers mit der Handykamera scannen und einmal kassieren
+• Bar oder mit Karte: Die Kasse schickt den Betrag an den SumUp-Kartenleser, der Verkauf bucht sich nach der Zahlung
 • Spontane Verkäufer ohne Konto vor Ort anlegen
 • Abrechnung mit Provision, Annahmegebühr und Auszahlung automatisch
 

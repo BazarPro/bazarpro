@@ -13,6 +13,48 @@ npm run dev:full    # backend on :3000, Vite on :5173 (forwards /api to the back
 
 Open `http://localhost:5173`. Without `AUTH_SMTP_HOST` the backend only logs emails, including the sign-in codes.
 
+### Marketing site
+
+`apps/site` is the website of bazarpro.de (#68, being moved out of the app): static pages built
+with [Astro](https://astro.build) from the app's own components, translations and styles. It is a
+second package of the npm workspace, so `npm install` at the root installs it too.
+
+```bash
+npm run dev -w apps/site      # http://127.0.0.1:4321
+npm run build -w apps/site    # static pages in apps/site/dist, with sitemap.xml and robots.txt
+npm run check -w apps/site    # type check of the .astro files and the app files they use
+```
+
+| Variable                    | At build time                                                                |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `SITE_URL`                  | Address of the site for canonical, hreflang, sitemap (`https://bazarpro.de`) |
+| `PUBLIC_APP_URL`            | Links into the app: sign-in, start, legal texts (`https://app.bazarpro.de`)  |
+| `PUBLIC_API_URL`            | Backend of the islands (bazaars, contact form); `PUBLIC_APP_URL` without     |
+| `PUBLIC_PLAUSIBLE_DOMAIN`   | Plausible site, as `PLAUSIBLE_DOMAIN` of the app; off without                |
+| `PUBLIC_PLAUSIBLE_API_HOST` | Plausible server, as `PLAUSIBLE_API_HOST` of the app                         |
+
+- **Same pages as the app:** each marketing page of the app exports its content (`PricingContent`
+  next to `PricingPage`); the app puts head and footer around it (`MarketingPageFrame`), the site
+  its own (`layouts/Base.astro`). Title, description and schema.org data come from
+  `src/pages/public/marketingHeads.ts` for both.
+- **Links:** the pages get links, session and feature flags from `MarketingEnv`
+  (`src/components/marketing/`): the app fills it from the router, the site with plain links.
+  Start buttons lead to `/start/organizer` and `/start/seller` of the app, which decides on
+  arrival.
+- **Islands:** pages are plain HTML. Interactive parts (process carousel, feature tabs, sorting
+  game) are React islands in `apps/site/src/islands/`; the app pages take them as props (`features`,
+  `game`), the `.astro` page passes them as named slots. An island loads only the translation files
+  it names (`NAMESPACES`); `islands.test.tsx` checks that they suffice, `islands.browser.test.tsx`
+  that they also suffice for the app's helpers (dates, prices, error texts) in the browser.
+- **Live data:** the upcoming bazaars and the contact form ask the app's backend from the browser
+  (`src/lib/api/publicApi.ts`: plain HTTP, no cookies, no live updates). The backend must allow
+  the site's origin in `APP_ORIGINS`. Locally:
+  `APP_ORIGINS=http://127.0.0.1:4321` for the backend and `PUBLIC_API_URL=http://127.0.0.1:3000`
+  for the site. Without an answer the start page offers the bazaar search of the app instead.
+- **Styles:** Tailwind reads only the app's components the site renders (`@source` in
+  `apps/site/src/styles/site.css`). A new one goes into that list; `sources.test.ts` names any
+  that is missing.
+
 ### Demo data
 
 ```bash
@@ -34,6 +76,7 @@ ports: `5173` (Vite) and `3000` (backend).
 
 ```text
 ├── ansible/          # Deployment playbooks and server configuration
+├── apps/site/        # Marketing site of bazarpro.de (Astro, static), from the app's components
 ├── backend/          # Rust backend: migrations, modules (one per area), auth, demo data, tests
 ├── docs/             # This documentation, the README screenshots and the GitHub social preview
 ├── scripts/          # Prerendering, SEO files, backups, screenshots, link preview, event covers
@@ -56,11 +99,48 @@ ports: `5173` (Vite) and `3000` (backend).
 | Unit and integration       | `npm run test`                                               |
 | Backend                    | `cd backend && cargo test` (needs `DATABASE_URL`, see above) |
 | End-to-end                 | `npm run test:e2e`, interactive: `npx playwright test --ui`  |
+| Visual regression          | `npm run test:visual` (see below)                            |
 | Coverage                   | `npm run test:coverage`                                      |
 | Everything but the backend | `npm run test:all`                                           |
 
 The E2E tests wipe and reseed their own database (`E2E_DATABASE_URL`, default
 `bazarpro_e2e` on the Postgres of `backend/docker-compose.dev.yml`).
+
+## Visual regression tests
+
+`npm run test:visual` (`playwright.visual.config.ts`, `src/tests/visual/`) opens every page
+of the app in its states – visitors, sellers, organizers, helpers and admins, bazaars running,
+upcoming, ended, waiting for approval and rejected, with their tabs, dialogs, menus and form
+errors – on a laptop and a phone, in the light and the dark theme, and compares each with its
+screenshot in `src/tests/visual/__screenshots__/<laptop|phone>-<light|dark>/`. The diffs are
+in the HTML report (`npx playwright show-report`).
+
+Screenshots only match when the page is the same on every run, so the tests bring their own
+world:
+
+- a throwaway Postgres on port 55499 (`scripts/visual/postgres.sh`) with its clock frozen at
+  `VISUAL_NOW` (`src/tests/visual/clock.ts`), the backend on a clock that starts there and the
+  browser at the same moment, so "running" and "upcoming" never change (libfaketime,
+  `scripts/visual/faketime.sh`);
+- the demo data from a dump (`src/tests/visual/fixture`, loaded by `scripts/visual/serve.sh`),
+  not a new seed: every seed has new random ids, and every list that orders by them would come
+  out differently. Migrations newer than the dump run when the backend starts.
+
+Needs the Postgres server and libfaketime: `sudo apt install postgresql faketime`.
+
+| What                                                     | Command                      |
+| -------------------------------------------------------- | ---------------------------- |
+| Compare                                                  | `npm run test:visual`        |
+| New screenshots after a wanted change                    | `npm run test:visual:update` |
+| New demo data (after changing the seed), new screenshots | `npm run test:visual:reseed` |
+
+Fonts render slightly differently on other systems, so the screenshots in the repository
+come from CI (`ubuntu-24.04`): the job `visual-test` compares every pull request that changes
+something a screenshot can show, the four projects side by side; the label
+**`visual:update`** on a pull request takes new screenshots there and commits them to its
+branch. Look at them in the diff of the pull request before merging. A new page or state gets
+its test in `src/tests/visual/*.visual.ts`; `snap(page, name)` compares the whole page,
+`openAndSnap(page, button, name)` a dialog or menu.
 
 ## Screenshots of the README
 

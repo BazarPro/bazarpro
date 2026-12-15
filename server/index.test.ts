@@ -111,6 +111,8 @@ describe('static files', () => {
       ['/EN/Features/', '/en/features'],
       ['/features/?ref=1', '/features?ref=1'],
       ['/Pricing', '/pricing'],
+      ['/labels', '/features#universal-labels'],
+      ['/en/labels/?ref=1', '/en/features?ref=1#universal-labels'],
     ]) {
       const { response } = await get(from, { redirect: 'manual' });
       expect(response.status, from).toBe(301);
@@ -371,6 +373,48 @@ describe('single mode', () => {
       expect(sitemap).not.toContain('/pricing');
     } finally {
       await new Promise((resolve) => single.close(resolve));
+    }
+  });
+});
+
+describe('production domains', () => {
+  it('serves Astro on the apex, keeps old links and starts the SPA on the app host', async () => {
+    const marketingDir = path.join(distDir, 'marketing');
+    await mkdir(marketingDir);
+    await writeFile(path.join(marketingDir, 'index.html'), 'Astro home');
+    await writeFile(path.join(marketingDir, 'features.html'), 'Astro features');
+    const split = await createServer({
+      distDir,
+      marketingDir,
+      siteUrl: 'https://app.example.org',
+      clientConfig: { marketingUrl: 'http://localhost' },
+      backend: fakeBackend,
+    });
+    await new Promise<void>((resolve) => split.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (split.address() as AddressInfo).port;
+      const request = (host: string, route: string) =>
+        fetch(`http://${host}:${port}${route}`, { redirect: 'manual' });
+      expect(await (await request('localhost', '/')).text()).toBe('Astro home');
+      expect(await (await request('localhost', '/features')).text()).toBe('Astro features');
+      expect((await request('localhost', '/P/AB-123')).headers.get('location')).toBe(
+        'https://app.example.org/products/view/ab-123'
+      );
+      for (const route of ['/login?redirect=%2Faccount', '/invite/abc']) {
+        expect((await request('localhost', route)).headers.get('location')).toBe(
+          'https://app.example.org' + route
+        );
+      }
+      expect(await (await request('127.0.0.1', '/')).text()).toContain('id="root"');
+      const sitemap = await (await request('127.0.0.1', '/sitemap.xml')).text();
+      expect(sitemap).toContain('https://app.example.org/privacy');
+      expect(sitemap).not.toContain('/features');
+      expect(sitemap).not.toContain('/contact');
+      expect((await request('127.0.0.1', '/features')).headers.get('location')).toBe(
+        'http://localhost/features'
+      );
+    } finally {
+      split.close();
     }
   });
 });

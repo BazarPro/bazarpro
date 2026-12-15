@@ -8,6 +8,8 @@ bazarpro.de itself: production, review apps and the demo instance, all deployed 
 
 ## Production
 
+For the domain switch, see the [release checklist](./release-app-domain.md).
+
 `docker-compose.yml` runs Traefik (wildcard certificate by DNS challenge at Cloudflare), the web
 app, the backend, PostgreSQL and the nightly backup. The pipeline deploys it on every release tag
 (role `ansible/roles/docker_deploy`); the variables are listed in [env.md](./env.md).
@@ -23,7 +25,7 @@ docker compose up
 
 The `backup` service dumps the database and archives the uploaded files every night
 (`scripts/backup.sh`, kept for 7 days); `scripts/restore.sh` restores them. Every deploy also
-dumps the database first (`backups/predeploy_*.dump`).
+dumps the database first (`backups/predeploy_*.dump`, kept for 30 days).
 
 ### Ansible by hand
 

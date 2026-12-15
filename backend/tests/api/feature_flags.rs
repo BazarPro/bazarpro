@@ -47,12 +47,17 @@ async fn admins_list_the_flags_with_defaults(db: PgPool) {
         .map(|flag| flag["key"].as_str().unwrap())
         .collect();
     assert!(keys.contains(&"is_registration_enabled"));
+    assert!(keys.contains(&"is_photo_suggestions_enabled"));
     // The flag of the E2E tests stores sign-in codes: never in the admin area
     assert!(!keys.contains(&"is_e2e_auth_skip_email"));
 
     let registration = admin_flag(&app, &admin, "is_registration_enabled").await;
     assert_eq!(registration["value"], true);
     assert_eq!(registration["isDefault"], true);
+    // On until an admin switches it off: it needs nothing from the server
+    let photos = admin_flag(&app, &admin, "is_photo_suggestions_enabled").await;
+    assert_eq!(photos["value"], true);
+    assert_eq!(photos["isDefault"], true);
     // Set by disable_starter_products, but by no admin
     let starter = admin_flag(&app, &admin, "is_create_products_on_signup_enabled").await;
     assert_eq!(starter["value"], false);

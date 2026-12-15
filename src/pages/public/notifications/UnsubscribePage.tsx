@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ui/error-state';
 import { FieldError } from '../../../components/ui/field-error';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -37,12 +38,12 @@ export function UnsubscribePage() {
     ? t(`notifications.categories.${category}.title`, { ns: 'account' })
     : '';
 
+  if (invalid) return <ErrorState icon={BellOff} title={t('unsubscribe.invalid')} />;
+
   return (
     <main className="container mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center px-4 py-20">
       <div className="space-y-4 rounded-xl border bg-card p-8 text-center">
-        {invalid ? (
-          <p>{t('unsubscribe.invalid')}</p>
-        ) : info === undefined ? (
+        {info === undefined ? (
           <Loading className="space-y-4">
             <Skeleton className="mx-auto h-10 w-10 rounded-full" />
             <Skeleton className="mx-auto h-6 w-2/3" />

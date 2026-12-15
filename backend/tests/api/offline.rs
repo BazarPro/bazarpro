@@ -24,11 +24,11 @@ fn accept(id: Uuid, relation: Uuid) -> Value {
 }
 
 async fn status(db: &PgPool, relation: Uuid) -> String {
-    sqlx::query_scalar("SELECT status::text FROM event_products WHERE id = $1")
-        .bind(relation)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(
+        db,
+        "SELECT status::text FROM event_products WHERE id = $1",
+        relation
+    )
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -49,8 +49,7 @@ async fn offline_intake_is_replayed_once(db: PgPool) {
         }
     };
 
-    let first = replay(json!([accept(action, relation)])).await;
-    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let first = replay(json!([accept(action, relation)])).await.ok();
     assert_eq!(
         first.body["value"],
         json!([{ "id": action, "doneNow": true }])
@@ -105,8 +104,8 @@ async fn a_refused_offline_action_is_recorded_and_leaves_nothing(db: PgPool) {
             json!({ "eventId": desk.event, "actions": [accept(Uuid::new_v4(), relation), note] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["error"], "seller.paidOutUndoFirst");
     // The note does not depend on the payout
     assert!(reply.body["value"][1].get("error").is_none());
@@ -130,15 +129,14 @@ async fn a_refused_offline_action_is_recorded_and_leaves_nothing(db: PgPool) {
     assert_eq!(failed[0]["error"], "seller.paidOutUndoFirst");
     assert!(failed[0]["errorParams"].is_object());
 
-    let resolved = desk
-        .app
+    desk.app
         .mutation(
             "offline.resolveFailedAction",
             json!({ "actionId": failed[0]["_id"] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(resolved.status, StatusCode::OK, "{}", resolved.body);
+        .await
+        .ok();
     let after = desk
         .app
         .query(
@@ -163,15 +161,15 @@ async fn the_id_qr_code_works_with_a_time_based_code(db: PgPool) {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(keys.status, StatusCode::OK, "{}", keys.body);
+        .await
+        .ok();
     assert_eq!(keys.body["value"][0]["userId"], json!(desk.seller));
     // The phone gets the same key for this event
     let mine = desk
         .app
         .mutation("offline.ensureCheckInSecret", json!({}), Some(&seller))
-        .await;
-    assert_eq!(mine.status, StatusCode::OK, "{}", mine.body);
+        .await
+        .ok();
     assert_eq!(mine.body["value"]["userId"], json!(desk.seller));
     assert_eq!(
         mine.body["value"]["keys"],
@@ -240,8 +238,8 @@ async fn the_id_qr_code_works_with_a_time_based_code(db: PgPool) {
             }),
             Some(&other_team),
         )
-        .await;
-    assert_eq!(elsewhere.status, StatusCode::OK, "{}", elsewhere.body);
+        .await
+        .ok();
     assert_eq!(elsewhere.body["value"], Value::Null);
 }
 
@@ -264,17 +262,17 @@ async fn an_offline_status_change_is_refused_when_the_item_moved_on(db: PgPool) 
             json!({ "eventId": desk.event, "actions": [seen(Uuid::new_v4(), "available")] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["error"], "product.statusChanged");
     assert_eq!(status(&db, relation).await, "sold");
 
     // Already where the team wanted it: done, not a conflict
-    sqlx::query("UPDATE event_products SET status = 'available' WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'available' WHERE id = $1",
+        relation
+    );
     let same = desk
         .app
         .mutation(
@@ -326,8 +324,7 @@ async fn an_offline_note_does_not_overwrite_a_newer_one(db: PgPool) {
     };
 
     // Written offline on an item without note: set
-    let first = replay(note_action("Haken 3", "")).await;
-    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let first = replay(note_action("Haken 3", "")).await.ok();
     assert!(
         first.body["value"][0].get("error").is_none(),
         "{}",
@@ -353,11 +350,11 @@ async fn an_offline_note_does_not_overwrite_a_newer_one(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn an_offline_action_of_another_bazaar_is_refused(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
-    let organizer: Uuid = sqlx::query_scalar("SELECT organizer_id FROM events WHERE id = $1")
-        .bind(desk.event)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let organizer: Uuid = scalar!(
+        &db,
+        "SELECT organizer_id FROM events WHERE id = $1",
+        desk.event
+    );
     // The same team runs a second bazaar
     let other = fixtures::event(&db, EventSpec::new("Zweiter Basar", organizer)).await;
     let product = fixtures::product(&db, desk.seller, "Ski", 20.0).await;
@@ -377,8 +374,8 @@ async fn an_offline_action_of_another_bazaar_is_refused(db: PgPool) {
             json!({ "eventId": desk.event, "actions": [accept(Uuid::new_v4(), relation), all] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["error"], "offline.wrongEvent");
     assert_eq!(reply.body["value"][1]["error"], "offline.wrongEvent");
     assert_eq!(status(&db, relation).await, "announced");
@@ -408,8 +405,8 @@ async fn a_batch_answers_each_query_like_one_by_one(db: PgPool) {
             ] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(batch.status, StatusCode::OK, "{}", batch.body);
+        .await
+        .ok();
     let results = &batch.body["results"];
     assert_eq!(results[0], single.body);
     // Mutations and unknown functions are not run
@@ -465,8 +462,8 @@ async fn what_may_not_be_replayed_is_refused_and_the_rest_runs(db: PgPool) {
             json!({ "eventId": desk.event, "actions": [payout, accept(accepted, relation)] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"][0]["error"], "offline.notReplayable");
     assert_eq!(
         reply.body["value"][1],
@@ -539,12 +536,11 @@ async fn only_the_team_replays_and_settles_offline_actions(db: PgPool) {
         )
         .await;
     assert_eq!(resolve.body["code"], "auth.forbidden");
-    let resolved_at: Option<chrono::DateTime<chrono::Utc>> =
-        sqlx::query_scalar("SELECT resolved_at FROM offline_actions WHERE id = $1")
-            .bind(refused)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let resolved_at: Option<chrono::DateTime<chrono::Utc>> = scalar!(
+        &db,
+        "SELECT resolved_at FROM offline_actions WHERE id = $1",
+        refused
+    );
     assert_eq!(resolved_at, None);
 }
 
@@ -595,7 +591,7 @@ async fn the_phone_gets_keys_for_the_next_four_bazaars(db: PgPool) {
             },
         )
         .await;
-        sqlx::query(update).bind(event).execute(&db).await.unwrap();
+        exec!(&db, update, event);
         fixtures::role(&db, event, desk.seller, "seller").await;
     }
 
@@ -603,8 +599,8 @@ async fn the_phone_gets_keys_for_the_next_four_bazaars(db: PgPool) {
     let mine = desk
         .app
         .mutation("offline.ensureCheckInSecret", json!({}), Some(&seller))
-        .await;
-    assert_eq!(mine.status, StatusCode::OK, "{}", mine.body);
+        .await
+        .ok();
     let events: Vec<Value> = mine.body["value"]["keys"]
         .as_array()
         .unwrap()
@@ -620,8 +616,8 @@ async fn the_phone_gets_keys_for_the_next_four_bazaars(db: PgPool) {
     let versions = desk
         .app
         .query("offline.getOwnCheckInVersions", json!({}), Some(&seller))
-        .await;
-    assert_eq!(versions.status, StatusCode::OK, "{}", versions.body);
+        .await
+        .ok();
     let listed: Vec<Value> = versions.body["value"]
         .as_array()
         .unwrap()
@@ -656,8 +652,8 @@ async fn seller_of(desk: &Desk, token: &str) -> Value {
             json!({ "token": token, "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"]["_id"].clone()
 }
 
@@ -669,8 +665,8 @@ async fn stamp(desk: &Desk) -> Value {
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"].clone()
 }
 
@@ -697,15 +693,14 @@ async fn leaving_the_team_renews_the_keys_of_the_id_codes(db: PgPool) {
         .await;
     assert_eq!(by_helper.body["code"], "auth.forbidden");
 
-    let removed = desk
-        .app
+    desk.app
         .mutation(
             "eventRoles.removeCoOrganizerForEvent",
             json!({ "eventId": desk.event, "userId": helper }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(removed.status, StatusCode::OK, "{}", removed.body);
+        .await
+        .ok();
     assert_eq!(seller_of(&desk, &old).await, Value::Null);
     let renewed = team_code(&desk).await;
     assert_eq!(seller_of(&desk, &renewed).await, json!(desk.seller));
@@ -725,15 +720,14 @@ async fn leaving_the_team_renews_the_keys_of_the_id_codes(db: PgPool) {
         json!([{ "eventId": desk.event, "version": 1 }])
     );
 
-    let by_organizer = desk
-        .app
+    desk.app
         .mutation(
             "offline.renewCheckInKeys",
             json!({ "eventId": desk.event }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(by_organizer.status, StatusCode::OK, "{}", by_organizer.body);
+        .await
+        .ok();
     assert_eq!(seller_of(&desk, &renewed).await, Value::Null);
 }
 
@@ -744,11 +738,11 @@ async fn the_stamp_of_the_offline_copy_changes_with_new_items_and_sellers(db: Pg
     let first = stamp(&desk).await;
     // Accepting an item changes nothing the device lacks
     fixtures::event_seller(&db, desk.event, desk.seller, 1, false).await;
-    sqlx::query("UPDATE event_products SET status = 'sold' WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'sold' WHERE id = $1",
+        relation
+    );
     assert_eq!(stamp(&desk).await, first);
 
     desk.item("Helm", 10.0).await;
@@ -816,8 +810,8 @@ async fn accepting_all_offline_takes_only_the_items_the_team_saw(db: PgPool) {
             }] }),
             Some(&desk.team),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert!(
         reply.body["value"][0].get("error").is_none(),
         "{}",

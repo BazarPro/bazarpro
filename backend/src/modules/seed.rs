@@ -66,16 +66,15 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
     if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
         return Err(AppError::forbidden("DEMO_DATA_NOT_ALLOWED"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE events SET start_date = now() - make_interval(hours => $2 + 6),
            end_date = now() - make_interval(hours => $2),
            dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL
          WHERE id = $1",
-    )
-    .bind(args.event_id.0)
-    .bind(args.hours_ago)
-    .execute(ctx.conn())
-    .await?;
+        args.event_id.0,
+        args.hours_ago
+    );
     ctx.touch(Topic::Event(args.event_id.0));
     Ok(())
 }
@@ -89,11 +88,11 @@ struct UserArgs {
 /// Two example items for a new account (flag is_create_products_on_signup_enabled),
 /// with the photos of the demo items if there are any.
 async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
-    let category: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM categories ORDER BY label = 'Sport' DESC, created_at LIMIT 1",
-    )
-    .fetch_optional(ctx.conn())
-    .await?;
+    let category: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT id FROM categories ORDER BY label = 'Sport' DESC, created_at LIMIT 1"
+    );
     let Some(category) = category else {
         tracing::warn!("no category, starter items not created");
         return Ok(());
@@ -115,29 +114,13 @@ async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()>
         ),
     ];
     for (title, description, condition, price, template) in items {
-        let product: Uuid = sqlx::query_scalar(
-            "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale, sold)
-             VALUES ($1, $2, $3, $4::product_condition, $5, $6::numeric, true, false) RETURNING id",
-        )
-        .bind(title)
-        .bind(args.user_id.0)
-        .bind(description)
-        .bind(condition)
-        .bind(category)
-        .bind(price)
-        .fetch_one(ctx.conn())
-        .await?;
+        let product: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale, sold)
+             VALUES ($1, $2, $3, $4::product_condition, $5, $6::numeric, true, false) RETURNING id", title, args.user_id.0, description, condition, category, price);
         // The photos of the latest demo item with this title, shared with it
-        sqlx::query(
-            "INSERT INTO product_images (product_id, position, file_id)
+        sql_exec!(ctx.conn(), "INSERT INTO product_images (product_id, position, file_id)
              SELECT $1, i.position, i.file_id FROM product_images i
              WHERE i.product_id = (SELECT id FROM products WHERE title LIKE '%' || $2 || '%' AND id <> $1
-                                   ORDER BY created_at DESC LIMIT 1)",
-        )
-        .bind(product)
-        .bind(template)
-        .execute(ctx.conn())
-        .await?;
+                                   ORDER BY created_at DESC LIMIT 1)", product, template);
     }
     ctx.touch(Topic::User(args.user_id.0));
     ctx.touch(Topic::Table("products"));
@@ -169,12 +152,12 @@ struct NoArgs {}
 
 /// The demo data is there once its admin exists.
 async fn is_seeded(ctx: &mut Ctx, _: NoArgs) -> AppResult<bool> {
-    Ok(
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)")
-            .bind(SEED_ADMIN_EMAIL)
-            .fetch_one(ctx.conn())
-            .await?,
-    )
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)",
+        SEED_ADMIN_EMAIL
+    ))
 }
 
 /// The flags of a demo or review instance.
@@ -213,15 +196,8 @@ async fn seed_feature_flags(ctx: &mut Ctx, _: NoArgs) -> AppResult<&'static str>
         ),
     ];
     for (key, value, description) in defaults {
-        sqlx::query(
-            "INSERT INTO feature_flags (key, value, description) VALUES ($1, $2, $3)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description",
-        )
-        .bind(key)
-        .bind(value)
-        .bind(description)
-        .execute(ctx.conn())
-        .await?;
+        sql_exec!(ctx.conn(), "INSERT INTO feature_flags (key, value, description) VALUES ($1, $2, $3)
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description", key, value, description);
     }
     ctx.touch(Topic::Table("feature_flags"));
     Ok("Feature flags seeded")
@@ -234,10 +210,11 @@ struct KeyArgs {
 }
 
 async fn toggle_feature_flag(ctx: &mut Ctx, args: KeyArgs) -> AppResult<()> {
-    sqlx::query("UPDATE feature_flags SET value = NOT value WHERE key = $1")
-        .bind(args.key)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE feature_flags SET value = NOT value WHERE key = $1",
+        args.key
+    );
     ctx.touch(Topic::Table("feature_flags"));
     Ok(())
 }
@@ -249,19 +226,20 @@ async fn remove_all_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<&'static str> {
     if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
         return Err(AppError::forbidden("REMOVE_ALL_DATA_NOT_ALLOWED"));
     }
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_sqlx_migrations'",
-    )
-    .fetch_all(ctx.conn())
-    .await?;
+    let tables: Vec<String> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_sqlx_migrations'"
+    );
     let list = tables
         .iter()
         .map(|t| format!("\"{t}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    sqlx::query(sqlx::AssertSqlSafe(format!("TRUNCATE {list} CASCADE")))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!("TRUNCATE {list} CASCADE"))
+    );
     // Like the categories, a fresh instance has its services from the start
     super::services::insert_defaults(ctx.conn()).await?;
     ctx.touch(Topic::Table("event_services"));

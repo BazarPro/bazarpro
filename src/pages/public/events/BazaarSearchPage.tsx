@@ -12,7 +12,8 @@ import { CardGridSkeleton, Loading } from '../../../components/ui/loading';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { api } from '../../../lib/api/functions';
 import type { Doc } from '../../../lib/api/types';
-import { useStartActions } from '../company/components/useStartActions';
+import { useNavigate } from 'react-router-dom';
+import { START_PATHS } from '../../../lib/startTargets';
 
 /**
  * Bazaars around a postal code or town for visitors, with the conditions sellers care
@@ -23,7 +24,7 @@ export function BazaarSearchPage() {
   const events = usePublicQuery(api.events.get, { includePast: true });
   const categories = usePublicQuery(api.categories.getAllCategories, {});
   const search = useBazaarSearch(events as Doc<'events'>[] | undefined, categories);
-  const { goToOrganizer } = useStartActions();
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-background">
@@ -50,7 +51,10 @@ export function BazaarSearchPage() {
                 ))}
               </div>
             ) : (
-              <BazaarSearchEmpty search={search} onOrganize={goToOrganizer} />
+              <BazaarSearchEmpty
+                search={search}
+                onOrganize={() => navigate(START_PATHS.organizer)}
+              />
             )}
           </>
         )}

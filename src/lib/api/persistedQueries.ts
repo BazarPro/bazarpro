@@ -112,33 +112,34 @@ export async function openPersistedQueries(maxAnswers = MAX_ANSWERS): Promise<Pe
   let pending = new Map<string, PersistedAnswer | string | null | undefined>();
   /** Everything goes before the pending changes are written: another user signed in */
   let clearFirst = false;
-  /** Keys whose last write failed: on the device is an older answer or none */
-  const unstored = new Set<string>();
+  // Retry a failed transaction in front of newer writes, including an owner change.
+  let retry = new Map<string, PersistedAnswer | string | null | undefined>();
+  let retryClear = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The last write; the next one waits for it, so flush() covers all before it */
   let written: Promise<void> = Promise.resolve();
   const flush = (): Promise<boolean> => {
     clearTimeout(timer);
     timer = undefined;
-    const batch = pending;
+    const changes = pending;
     const clear = clearFirst;
     pending = new Map();
     clearFirst = false;
-    if (batch.size > 0 || clear) {
+    if (changes.size > 0 || clear || retry.size > 0) {
       written = written.then(
         () =>
           new Promise<void>((resolve) => {
+            const batch = clear || !retry.size ? changes : new Map([...retry, ...changes]);
+            const reset = clear || retryClear;
             const done = (ok: boolean) => {
-              for (const key of batch.keys()) {
-                if (ok) unstored.delete(key);
-                else unstored.add(key);
-              }
+              retry = ok ? new Map() : batch;
+              retryClear = !ok && reset;
               resolve();
             };
             try {
               const tx = db.transaction(STORE, 'readwrite');
               const store = tx.objectStore(STORE);
-              if (clear) store.clear();
+              if (reset) store.clear();
               for (const [key, value] of batch) {
                 if (value === undefined) store.delete(key);
                 else store.put(value, key);
@@ -152,7 +153,7 @@ export async function openPersistedQueries(maxAnswers = MAX_ANSWERS): Promise<Pe
           })
       );
     }
-    return written.then(() => unstored.size === 0);
+    return written.then(() => retry.size === 0);
   };
   // The app may be ended in the background; store what is pending before
   document.addEventListener('visibilitychange', () => {

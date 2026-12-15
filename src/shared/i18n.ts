@@ -34,8 +34,3 @@ export function mailT(locale: Locale = DEFAULT_LOCALE): MailT {
     fixed(key as never, values as never) as unknown as string;
   return Object.assign(t, { locale });
 }
-
-/** The language a user reads emails in; accounts without a choice get German. */
-export function localeOf(user: { locale?: Locale } | null | undefined): Locale {
-  return user?.locale ?? DEFAULT_LOCALE;
-}

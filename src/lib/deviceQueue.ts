@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { ApiClient } from './api/client';
 import { deviceOwner, onDeviceOwnerChange, readDeviceJson, writeDeviceJson } from './deviceFiles';
 import { getUserFacingErrorMessage } from './errors';
-import { isPermanentRefusal } from './offlineMode';
+import { isOfflineAvailable, isPermanentRefusal } from './offlineMode';
 
 /**
  * A queue per event, kept in a file on the device of the signed-in user and sent to the
@@ -63,6 +63,7 @@ export function createDeviceQueue<State, Item, Result>(
     const shown = [...states.keys()];
     states.clear();
     loading.clear();
+    flushing.clear();
     blocked.clear();
     emit();
     for (const eventId of shown) void load(eventId);
@@ -108,17 +109,16 @@ export function createDeviceQueue<State, Item, Result>(
     // The user who did it: their file, also when another one signs in meanwhile
     const user = deviceOwner();
     await load(eventId);
-    if (deviceOwner() !== user) {
-      await serially(async () =>
-        writeDeviceJson(file(eventId), change(await readStored(eventId, user)), user)
-      );
-      return;
-    }
-    // The current state, read after the await: another update may have run meanwhile
-    const next = change(states.get(eventId) ?? empty);
-    states.set(eventId, next);
-    emit();
-    await serially(() => writeDeviceJson(file(eventId), next, user));
+    await serially(async () => {
+      // Only publish durable changes. A failed write must not affect the next sale.
+      const current = deviceOwner() === user ? states.get(eventId) : undefined;
+      const next = change(current ?? (await readStored(eventId, user)));
+      await writeDeviceJson(file(eventId), next, user);
+      if (deviceOwner() === user) {
+        states.set(eventId, next);
+        emit();
+      }
+    });
   }
 
   /**
@@ -129,12 +129,14 @@ export function createDeviceQueue<State, Item, Result>(
     // A run already going: its result counts once, for whoever started it
     const running = flushing.get(eventId);
     if (running) return running.then(() => options.emptyResult());
+    const ownerVersion = owners;
     const run = (async () => {
       const result = options.emptyResult();
       for (;;) {
         const batch = queueOf(await load(eventId)).slice(0, options.batch);
-        if (batch.length === 0) return result;
+        if (ownerVersion !== owners || batch.length === 0) return result;
         const done = await options.send(client, eventId, batch, result);
+        if (ownerVersion !== owners) return options.emptyResult();
         await update(eventId, (state) =>
           withQueue(
             state,
@@ -145,17 +147,20 @@ export function createDeviceQueue<State, Item, Result>(
       }
     })()
       .then((result) => {
+        if (ownerVersion !== owners) return options.emptyResult();
         if (blocked.delete(eventId)) emit();
         return result;
       })
       .catch((error: unknown) => {
-        if (isPermanentRefusal(error)) {
+        if (ownerVersion === owners && isPermanentRefusal(error)) {
           blocked.set(eventId, getUserFacingErrorMessage(error));
           emit();
         }
         throw error;
       })
-      .finally(() => flushing.delete(eventId));
+      .finally(() => {
+        if (ownerVersion === owners) flushing.delete(eventId);
+      });
     flushing.set(eventId, run);
     return run;
   }
@@ -189,6 +194,9 @@ export function createDeviceQueue<State, Item, Result>(
 
   /** The state of the event and the refusal, for components. */
   function useQueueState(eventId: string | undefined) {
+    useEffect(() => {
+      if (eventId && isOfflineAvailable()) void load(eventId);
+    }, [eventId]);
     const state = useSyncExternalStore(subscribe, () =>
       eventId ? (states.get(eventId) ?? empty) : empty
     );
@@ -215,7 +223,7 @@ export function useSendWhileWaiting({
   waiting: boolean;
   pending: number;
   send: () => Promise<void>;
-  clearRefusal: () => void;
+  clearRefusal?: () => void;
 }) {
   useEffect(() => {
     if (waiting) void send();
@@ -228,7 +236,7 @@ export function useSendWhileWaiting({
   }, [waiting, send]);
 
   return useCallback(() => {
-    clearRefusal();
+    clearRefusal?.();
     void send();
   }, [clearRefusal, send]);
 }

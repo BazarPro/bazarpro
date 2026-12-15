@@ -81,18 +81,17 @@ pub async fn record_offers(
     products: &[Uuid],
 ) -> sqlx::Result<()> {
     snapshot_seller(&mut *conn, event, seller, false).await?;
-    sqlx::query(
+    sql_exec!(
+        conn,
         "INSERT INTO offer_records (event_id, product_id, seller_id, title, category_id,
            category_label, attributes, price)
          SELECT $1, p.id, p.vendor_id, p.title, p.category_id, c.label, p.attributes, p.price
          FROM products p LEFT JOIN categories c ON c.id = p.category_id
          WHERE p.id = ANY($2)
          ON CONFLICT (event_id, product_id) DO NOTHING",
-    )
-    .bind(event.id)
-    .bind(products)
-    .execute(conn)
-    .await?;
+        event.id,
+        products
+    );
     Ok(())
 }
 
@@ -124,16 +123,15 @@ pub async fn snapshot_seller(
     // A deleted account keeps what was recorded: anonymized, its profile is empty
     let closed = user.status.as_deref() == Some("deleted");
     let overwrite = refresh && !keeps_seller_record(event) && !closed;
-    sqlx::query(
+    sql_exec!(
+        conn,
         "UPDATE event_sellers SET seller_snapshot = jsonb_strip_nulls($3)
          WHERE event_id = $1 AND user_id = $2 AND (seller_snapshot IS NULL OR $4)",
-    )
-    .bind(event.id)
-    .bind(user_id)
-    .bind(snapshot)
-    .bind(overwrite)
-    .execute(conn)
-    .await?;
+        event.id,
+        user_id,
+        snapshot,
+        overwrite
+    );
     Ok(())
 }
 
@@ -173,7 +171,7 @@ pub async fn backfill_snapshots(conn: &mut PgConnection) -> sqlx::Result<()> {
          FROM users u
          WHERE u.id = s.user_id AND s.seller_snapshot IS NULL",
     ] {
-        sqlx::query(statement).execute(&mut *conn).await?;
+        sql_exec!(&mut *conn, statement);
     }
     Ok(())
 }
@@ -209,13 +207,13 @@ pub fn with_snapshot(mut user: User, snapshot: &Value) -> User {
 /// Whether name and address of the user are fixed: a bazaar keeping their record accepted
 /// an item and is not over.
 pub async fn is_profile_fixed(conn: &mut PgConnection, user_id: Uuid) -> sqlx::Result<bool> {
-    let events: Vec<Uuid> = sqlx::query_scalar(
+    let events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        &mut *conn,
         "SELECT s.event_id FROM event_sellers s JOIN events e ON e.id = s.event_id
          WHERE s.user_id = $1 AND s.seller_snapshot IS NOT NULL AND e.end_date >= now()",
-    )
-    .bind(user_id)
-    .fetch_all(&mut *conn)
-    .await?;
+        user_id
+    );
     for event in events {
         if docs::event(&mut *conn, event)
             .await?
@@ -236,7 +234,9 @@ pub async fn postal_code_fixed_by(
     conn: &mut PgConnection,
     user_id: Uuid,
 ) -> sqlx::Result<(bool, Vec<Uuid>)> {
-    let rows: Vec<(Uuid, bool)> = sqlx::query_as(
+    let rows: Vec<(Uuid, bool)> = sql_as!(
+        fetch_all,
+        conn,
         r#"SELECT e.id, e.end_date >= now()
              AND EXISTS (SELECT 1 FROM event_roles r
                          WHERE r.event_id = e.id AND r.user_id = s.user_id AND r.role = 'seller')
@@ -248,10 +248,8 @@ pub async fn postal_code_fixed_by(
                '{}', true)
            FROM event_sellers s JOIN events e ON e.id = s.event_id
            WHERE s.user_id = $1 AND s.admitted_by_region"#,
-    )
-    .bind(user_id)
-    .fetch_all(conn)
-    .await?;
+        user_id
+    );
     let fixed = rows.iter().any(|(_, fixed)| *fixed);
     Ok((fixed, rows.into_iter().map(|(event, _)| event).collect()))
 }
@@ -468,7 +466,9 @@ async fn get_proof_of_offers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Proof>
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;
     let index = category_fields::FieldIndex::load(ctx.conn()).await?;
-    let records: Vec<RecordRow> = sqlx::query_as(
+    let records: Vec<RecordRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT r.product_id, r.seller_id, r.title, r.category_id, r.category_label, r.attributes,
                 r.price, ep.status::text AS status, pu.total_amount AS sold_for,
                 pu.created_at AS sold_at
@@ -476,10 +476,8 @@ async fn get_proof_of_offers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Proof>
          LEFT JOIN event_products ep ON ep.event_id = r.event_id AND ep.product_id = r.product_id
          LEFT JOIN purchases pu ON pu.offer_record_id = r.id
          WHERE r.event_id = $1 ORDER BY r.accepted_at",
-    )
-    .bind(event_id)
-    .fetch_all(ctx.conn())
-    .await?;
+        event_id
+    );
     let unrecorded = docs::purchases_where(
         ctx.conn(),
         "event_id = $1 AND offer_record_id IS NULL",

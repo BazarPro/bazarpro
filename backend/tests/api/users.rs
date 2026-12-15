@@ -16,11 +16,7 @@ async fn app(db: &PgPool) -> TestApp {
 }
 
 async fn status(db: &PgPool, user: Uuid) -> Option<String> {
-    sqlx::query_scalar("SELECT status::text FROM users WHERE id = $1")
-        .bind(user)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, "SELECT status::text FROM users WHERE id = $1", user)
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -60,14 +56,13 @@ async fn update_profile(db: PgPool) {
     let app = app(&db).await;
     let user = fixtures::user(&db, "Alt").await;
     let session = fixtures::session(&db, user).await;
-    let reply = app
-        .mutation(
-            "users.update",
-            json!({ "firstName": "Erika", "lastName": "Muster", "city": "Ulm" }),
-            Some(&session),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "users.update",
+        json!({ "firstName": "Erika", "lastName": "Muster", "city": "Ulm" }),
+        Some(&session),
+    )
+    .await
+    .ok();
     let viewer = app
         .query("users.viewer", json!({}), Some(&session))
         .await
@@ -87,11 +82,11 @@ async fn update_profile(db: PgPool) {
 async fn users_cannot_change_their_own_status(db: PgPool) {
     let app = app(&db).await;
     let user = fixtures::user(&db, "Gesperrt").await;
-    sqlx::query("UPDATE users SET status = 'banned' WHERE id = $1")
-        .bind(user)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET status = 'banned' WHERE id = $1",
+        user
+    );
     let session = fixtures::session(&db, user).await;
     let reply = app
         .mutation(
@@ -109,17 +104,15 @@ async fn deleting_the_account_ends_sessions_and_clears_the_verification(db: PgPo
     let app = app(&db).await;
     let session = app.user_session("erika@example.org", false).await;
     let (user, ..) = app.user("erika@example.org").await;
-    let reply = app
-        .mutation("users.setDeleted", json!({}), Some(&session))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation("users.setDeleted", json!({}), Some(&session))
+        .await
+        .ok();
     assert_eq!(status(&db, user).await.as_deref(), Some("deleted"));
-    let verified: Option<String> =
-        sqlx::query_scalar("SELECT email_verified FROM auth_accounts WHERE user_id = $1")
-            .bind(user)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let verified: Option<String> = scalar!(
+        &db,
+        "SELECT email_verified FROM auth_accounts WHERE user_id = $1",
+        user
+    );
     assert_eq!(verified, None);
     assert_eq!(
         app.get("/api/auth/session", Some(&session)).await.body,
@@ -223,26 +216,19 @@ async fn deleting_removes_seller_and_helper_roles_and_items(db: PgPool) {
         Some(&fixtures::session(&db, seller).await),
     )
     .await;
-    let roles: i64 = sqlx::query_scalar("SELECT count(*) FROM event_roles WHERE user_id = $1")
-        .bind(seller)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let roles: i64 = scalar!(
+        &db,
+        "SELECT count(*) FROM event_roles WHERE user_id = $1",
+        seller
+    );
     assert_eq!(roles, 0);
     // Announced items go everywhere: only accepted ones are on record
-    let items: i64 = sqlx::query_scalar("SELECT count(*) FROM event_products")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let items: i64 = scalar!(&db, "SELECT count(*) FROM event_products");
     assert_eq!(items, 0);
 }
 
 async fn count(db: &PgPool, sql: &str, user: Uuid) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .bind(user)
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, sqlx::AssertSqlSafe(sql), user)
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -270,11 +256,11 @@ async fn sellers_with_items_at_a_bazaar_cannot_delete_their_account(db: PgPool) 
     assert_eq!(reply.status, StatusCode::CONFLICT, "{}", reply.body);
     assert_eq!(reply.body["code"], "ACCOUNT_HAS_OPEN_SALES");
     assert_eq!(status(&db, seller).await.as_deref(), Some("active"));
-    sqlx::query("UPDATE event_products SET status = 'returned' WHERE id = $1")
-        .bind(relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'returned' WHERE id = $1",
+        relation
+    );
 
     // Sold at a bazaar ten days ago, not paid out yet
     let past = fixtures::event(
@@ -294,13 +280,12 @@ async fn sellers_with_items_at_a_bazaar_cannot_delete_their_account(db: PgPool) 
     fixtures::purchase(&db, past, sold, seller, (100.0, 10.0, 90.0)).await;
     assert_eq!(delete().await.body["code"], "ACCOUNT_HAS_OPEN_SALES");
 
-    sqlx::query("UPDATE event_sellers SET payout_received = true WHERE user_id = $1")
-        .bind(seller)
-        .execute(&db)
-        .await
-        .unwrap();
-    let reply = delete().await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    exec!(
+        &db,
+        "UPDATE event_sellers SET payout_received = true WHERE user_id = $1",
+        seller
+    );
+    delete().await.ok();
     assert_eq!(status(&db, seller).await.as_deref(), Some("deleted"));
 
     // The settlements keep the seller: roles of the bazaars with their items stay, the
@@ -346,14 +331,13 @@ async fn old_bazaars_without_payout_do_not_block_deleting(db: PgPool) {
     fixtures::event_seller(&db, old, seller, 1, false).await;
     let sold = fixtures::product(&db, seller, "Rad", 100.0).await;
     fixtures::event_product(&db, old, sold, "sold").await;
-    let reply = app
-        .mutation(
-            "users.setDeleted",
-            json!({}),
-            Some(&fixtures::session(&db, seller).await),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    app.mutation(
+        "users.setDeleted",
+        json!({}),
+        Some(&fixtures::session(&db, seller).await),
+    )
+    .await
+    .ok();
     assert_eq!(
         count(
             &db,
@@ -411,13 +395,11 @@ async fn check_in_tokens(db: PgPool) {
         scan(as_organizer.clone(), json!("unbekannt")).await.body["value"],
         Value::Null
     );
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE users SET check_in_token_expires_at = now() - interval '1 second' WHERE id = $1",
-    )
-    .bind(seller)
-    .execute(&db)
-    .await
-    .unwrap();
+        seller
+    );
     assert_eq!(
         scan(as_organizer, token["token"].clone()).await.body["value"],
         Value::Null
@@ -555,13 +537,11 @@ async fn change_password(db: PgPool) {
 async fn missing_profile_fields_and_user_by_id(db: PgPool) {
     let app = app(&db).await;
     let user = fixtures::user(&db, "Erika").await;
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE users SET first_name = 'Erika', last_name = '  ', city = 'Ulm' WHERE id = $1",
-    )
-    .bind(user)
-    .execute(&db)
-    .await
-    .unwrap();
+        user
+    );
     let organizer = fixtures::user(&db, "Orga").await;
     let other = fixtures::user(&db, "Other").await;
     let missing = |session: Option<String>| {
@@ -634,11 +614,11 @@ async fn name_and_address_are_fixed_while_a_bazaar_keeps_a_record(db: PgPool) {
     let app = app(&db).await;
     let organizer = fixtures::user(&db, "Orga").await;
     let seller = fixtures::user(&db, "Anna").await;
-    sqlx::query("UPDATE users SET street = 'Münsterplatz 1', phone = '0731 123' WHERE id = $1")
-        .bind(seller)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET street = 'Münsterplatz 1', phone = '0731 123' WHERE id = $1",
+        seller
+    );
     let event = fixtures::event(
         &db,
         EventSpec {
@@ -655,13 +635,11 @@ async fn name_and_address_are_fixed_while_a_bazaar_keeps_a_record(db: PgPool) {
             .body["value"],
         false
     );
-    sqlx::query(
+    exec!(
+        &db,
         "UPDATE event_sellers SET seller_snapshot = '{\"lastName\": \"Rad\"}' WHERE id = $1",
-    )
-    .bind(row)
-    .execute(&db)
-    .await
-    .unwrap();
+        row
+    );
     assert_eq!(
         app.query("users.isMyProfileFixed", json!({}), Some(&session))
             .await
@@ -687,10 +665,10 @@ async fn name_and_address_are_fixed_while_a_bazaar_keeps_a_record(db: PgPool) {
         .await;
     assert_eq!(phone.status, StatusCode::OK);
 
-    sqlx::query("UPDATE events SET start_date = now() - interval '3 hours', end_date = now() - interval '1 hour'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '3 hours', end_date = now() - interval '1 hour'"
+    );
     let after = app
         .mutation(
             "users.update",
@@ -790,12 +768,11 @@ async fn e2e_helpers_need_the_flag(db: PgPool) {
         None,
     )
     .await;
-    let (confirmed, city, street): (Option<bool>, Option<String>, Option<String>) =
-        sqlx::query_as("SELECT is_mail_confirmed, city, street FROM users WHERE email = $1")
-            .bind(email)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let (confirmed, city, street): (Option<bool>, Option<String>, Option<String>) = row!(
+        &db,
+        "SELECT is_mail_confirmed, city, street FROM users WHERE email = $1",
+        email
+    );
     assert_eq!(
         (confirmed, city.as_deref(), street.as_deref()),
         (Some(true), Some("Ulm"), Some("Musterstraße 1"))
@@ -812,21 +789,18 @@ async fn admins_from_the_command_line(db: PgPool) {
         .await
         .unwrap();
     assert!(message.as_str().unwrap().contains("sobald"));
-    let chef: Uuid = sqlx::query_scalar(
+    let chef: Uuid = scalar!(
+        &db,
         "INSERT INTO users (name, email, is_mail_confirmed) VALUES ('Chef', 'chef@verein.de', true) RETURNING id",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     rpc::call(&app.state, None, "users.promoteConfiguredAdmin", json!({}))
         .await
         .unwrap();
-    let role: Option<String> =
-        sqlx::query_scalar("SELECT system_role::text FROM users WHERE id = $1")
-            .bind(chef)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let role: Option<String> = scalar!(
+        &db,
+        "SELECT system_role::text FROM users WHERE id = $1",
+        chef
+    );
     assert_eq!(role.as_deref(), Some("admin"));
 
     let unknown = rpc::call(
@@ -873,21 +847,17 @@ async fn the_chosen_language_is_kept(db: PgPool) {
 async fn profile_countries_become_codes_and_other_text_stays(db: PgPool) {
     let user = fixtures::user(&db, "Erika").await;
     let country = async |stored: &str| -> String {
-        sqlx::query("UPDATE users SET country = $2 WHERE id = $1")
-            .bind(user)
-            .bind(stored)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE users SET country = $2 WHERE id = $1",
+            user,
+            stored
+        );
         sqlx::raw_sql(include_str!("../../migrations/0018_user_country_code.sql"))
             .execute(&db)
             .await
             .unwrap();
-        sqlx::query_scalar("SELECT country FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_one(&db)
-            .await
-            .unwrap()
+        scalar!(&db, "SELECT country FROM users WHERE id = $1", user)
     };
     for (stored, code) in [
         ("Deutschland", "DE"),
@@ -924,12 +894,12 @@ async fn deleted_and_banned_users_have_no_session(db: PgPool) {
     // And a session that survived a status change is not accepted either
     for status in ["deleted", "banned"] {
         let session = fixtures::session(&db, user).await;
-        sqlx::query("UPDATE users SET status = $2::user_status WHERE id = $1")
-            .bind(user)
-            .bind(status)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE users SET status = $2::user_status WHERE id = $1",
+            user,
+            status
+        );
         assert_eq!(signed_in(session).await, Value::Null, "{status}");
     }
     assert_eq!(signed_in(as_admin).await, json!(admin));

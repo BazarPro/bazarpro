@@ -150,10 +150,10 @@ fn sample_export() -> tempfile::NamedTempFile {
 
 async fn count(db: &PgPool, table: &str) -> i64 {
     // Table names from the test itself
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(
+        db,
+        sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}"))
+    )
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -199,14 +199,11 @@ async fn imports_an_export_and_skips_what_points_nowhere(db: PgPool) {
     );
 
     // IDs come from the Convex IDs, references point to the same rows
-    let (vendor, category, price, hidden_reason): (Uuid, Uuid, Decimal, Option<String>) =
-        sqlx::query_as(
-            "SELECT vendor_id, category_id, price, hidden_reason FROM products WHERE id = $1",
-        )
-        .bind(uuid_for("prod-ski"))
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let (vendor, category, price, hidden_reason): (Uuid, Uuid, Decimal, Option<String>) = row!(
+        &db,
+        "SELECT vendor_id, category_id, price, hidden_reason FROM products WHERE id = $1",
+        uuid_for("prod-ski")
+    );
     assert_eq!(
         (vendor, category),
         (uuid_for("user-erika"), uuid_for("cat-ski"))
@@ -215,12 +212,10 @@ async fn imports_an_export_and_skips_what_points_nowhere(db: PgPool) {
     assert_eq!(hidden_reason.as_deref(), Some("Test"));
 
     type EventRow = (Time, Vec<String>, Value, Option<String>, Option<Time>);
-    let (start, services, features, note, dropoff): EventRow = sqlx::query_as(
+    let (start, services, features, note, dropoff): EventRow = row!(
+        &db,
         "SELECT start_date, services::text[], features, logistics_note, dropoff_start FROM events",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(start.to_rfc3339(), "2026-10-24T09:00:00+00:00");
     assert_eq!(services, vec!["Parkplatz", "Getränke"]);
     assert_eq!(
@@ -230,24 +225,20 @@ async fn imports_an_export_and_skips_what_points_nowhere(db: PgPool) {
     assert_eq!(note.as_deref(), Some("Ski mit Schloss"));
     assert_eq!(dropoff.unwrap().to_rfc3339(), "2026-10-23T09:00:00+00:00");
 
-    let parent: Option<Uuid> =
-        sqlx::query_scalar("SELECT parent_id FROM categories WHERE label = 'Kinderski'")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let parent: Option<Uuid> = scalar!(
+        &db,
+        "SELECT parent_id FROM categories WHERE label = 'Kinderski'"
+    );
     assert_eq!(parent, Some(uuid_for("cat-ski")));
-    let managed: Option<Uuid> =
-        sqlx::query_scalar("SELECT managed_by_event_id FROM users WHERE name = 'Laufkundschaft'")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let managed: Option<Uuid> = scalar!(
+        &db,
+        "SELECT managed_by_event_id FROM users WHERE name = 'Laufkundschaft'"
+    );
     assert_eq!(managed, Some(uuid_for("event-1")));
-    let (prefs, role): (Value, Option<String>) = sqlx::query_as(
+    let (prefs, role): (Value, Option<String>) = row!(
+        &db,
         "SELECT notification_prefs, system_role::text FROM users WHERE email = 'erika@example.org'",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     assert_eq!(
         (prefs, role.as_deref()),
         (json!({ "sales": false }), Some("admin"))
@@ -306,10 +297,7 @@ async fn imports_after_the_platform_stats_cron_ran(db: PgPool) {
     import::run(&app.state, export.path().to_str().unwrap())
         .await
         .unwrap();
-    let users: i64 = sqlx::query_scalar("SELECT users FROM platform_stats")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let users: i64 = scalar!(&db, "SELECT users FROM platform_stats");
     assert_eq!(users, 82);
 }
 

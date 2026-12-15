@@ -8,6 +8,7 @@ export interface ClientConfig {
   /** `platform` or `single`, see server/public-routes.ts */
   mode?: string;
   siteUrl?: string;
+  marketingUrl?: string;
   plausibleDomain?: string;
   plausibleApiHost?: string;
 }

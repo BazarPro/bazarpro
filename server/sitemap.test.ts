@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildSitemap } from './sitemap.ts';
+import { buildRobotsTxt, buildSitemap } from './sitemap.ts';
+import { START_PATHS } from '../src/lib/startTargets.ts';
 
 const SITE = 'https://bazarpro.de';
 
@@ -31,5 +32,16 @@ describe('buildSitemap', () => {
     expect(sitemap).toContain(`<loc>${SITE}/contact</loc>`);
     expect(sitemap).not.toContain('/en');
     expect(sitemap).not.toContain('hreflang');
+  });
+});
+
+describe('buildRobotsTxt', () => {
+  it('names the sitemap and keeps crawlers off the start routes, which only forward', () => {
+    const robots = buildRobotsTxt(SITE);
+    expect(robots).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+    for (const path of Object.values(START_PATHS)) {
+      expect(path.startsWith('/start/')).toBe(true);
+    }
+    expect(robots).toContain('Disallow: /start/');
   });
 });

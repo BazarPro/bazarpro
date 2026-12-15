@@ -45,10 +45,10 @@ function connect(address: string) {
 }
 
 describe('ServerSetup', () => {
-  it('suggests bazarpro.de', () => {
+  it('suggests app.bazarpro.de', () => {
     render(<ServerSetup />);
     expect(screen.getByRole('textbox', { name: 'Server-Adresse' })).toHaveValue(
-      'https://bazarpro.de'
+      'https://app.bazarpro.de'
     );
   });
 
@@ -110,9 +110,9 @@ describe('settings', () => {
     expect(normalizeServer('https://')).toBeNull();
   });
 
-  it('uses bazarpro.de until another server is chosen', () => {
+  it('uses app.bazarpro.de until another server is chosen', () => {
     expect(appServer({ server: null, mode: null, token: null })).toEqual({
-      server: 'https://bazarpro.de',
+      server: 'https://app.bazarpro.de',
       mode: 'platform',
     });
     expect(appServer({ server: 'https://verein.example', mode: 'single', token: 't' })).toEqual({

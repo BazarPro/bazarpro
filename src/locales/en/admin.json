@@ -429,6 +429,10 @@
         "title": "Undo sales",
         "text": "The team can take back sales and returns in the item list."
       },
+      "is_photo_suggestions_enabled": {
+        "title": "Recognise items in photos",
+        "text": "Suggests name and category from the photo when an item is created. Recognition runs on the seller's device; photos are not sent anywhere for it."
+      },
       "is_demo_mode": {
         "title": "Demo mode",
         "text": "Shows a demo notice. With the code DEMO anyone gets into protected bazaars."

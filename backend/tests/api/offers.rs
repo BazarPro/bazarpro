@@ -38,11 +38,11 @@ impl Market {
         .await;
         let seller = fixtures::user(&db, "Seller").await;
         let product = fixtures::product(&db, seller, "Ski", 50.0).await;
-        sqlx::query("UPDATE products SET accepts_offers = true WHERE id = $1")
-            .bind(product)
-            .execute(&db)
-            .await
-            .unwrap();
+        exec!(
+            &db,
+            "UPDATE products SET accepts_offers = true WHERE id = $1",
+            product
+        );
         let relation = fixtures::event_product(&db, event, product, "available").await;
         Self {
             seller: fixtures::session(&db, seller).await,
@@ -81,11 +81,11 @@ impl Market {
 
     async fn status(&self, offer: &Value) -> String {
         let id: Uuid = serde_json::from_value(offer.clone()).unwrap();
-        sqlx::query_scalar("SELECT status::text FROM product_offers WHERE id = $1")
-            .bind(id)
-            .fetch_one(&self.db)
-            .await
-            .unwrap()
+        scalar!(
+            &self.db,
+            "SELECT status::text FROM product_offers WHERE id = $1",
+            id
+        )
     }
 }
 
@@ -118,38 +118,37 @@ async fn offers_need_the_feature_the_seller_opt_in_and_a_lower_price(db: PgPool)
         "offer.invalidAmount"
     );
 
-    sqlx::query("UPDATE products SET accepts_offers = false WHERE id = $1")
-        .bind(market.product)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET accepts_offers = false WHERE id = $1",
+        market.product
+    );
     assert_eq!(
         market.offer(&buyer, 30.0).await.body["code"],
         "offer.notAllowed"
     );
-    sqlx::query("UPDATE products SET accepts_offers = true WHERE id = $1")
-        .bind(market.product)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET accepts_offers = true WHERE id = $1",
+        market.product
+    );
     // Announced only, not yet handed in
-    sqlx::query("UPDATE event_products SET status = 'announced' WHERE id = $1")
-        .bind(market.relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'announced' WHERE id = $1",
+        market.relation
+    );
     assert_eq!(
         market.offer(&buyer, 30.0).await.body["code"],
         "offer.notOpenYet"
     );
-    sqlx::query("UPDATE event_products SET status = 'available' WHERE id = $1")
-        .bind(market.relation)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'available' WHERE id = $1",
+        market.relation
+    );
 
-    let first = market.offer(&buyer, 30.0).await;
-    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let first = market.offer(&buyer, 30.0).await.ok();
     // A second offer changes the open one
     let second = market.offer(&buyer, 35.0).await;
     assert_eq!(second.body["value"], first.body["value"]);
@@ -341,19 +340,19 @@ async fn offers_of_ended_events_expire_hourly(db: PgPool) {
     let accepted = market.offer(&b, 40.0).await.body["value"].clone();
     market.respond(&accepted, true).await;
     // The pending one was rejected by the acceptance; put it back to test both kinds
-    sqlx::query("UPDATE product_offers SET status = 'pending' WHERE id = $1")
-        .bind(serde_json::from_value::<Uuid>(pending.clone()).unwrap())
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE product_offers SET status = 'pending' WHERE id = $1",
+        serde_json::from_value::<Uuid>(pending.clone()).unwrap()
+    );
     market.app.run_jobs().await;
     market.app.sent.lock().unwrap().clear();
 
-    sqlx::query("UPDATE events SET end_date = now() - interval '1 minute' WHERE id = $1")
-        .bind(market.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET end_date = now() - interval '1 minute' WHERE id = $1",
+        market.event
+    );
     let mut conn = db.acquire().await.unwrap();
     jobs::enqueue(
         &mut conn,
@@ -388,20 +387,20 @@ async fn offers_of_ended_events_expire_hourly(db: PgPool) {
 async fn hidden_and_sold_items_take_no_offers(db: PgPool) {
     let market = Market::new(db.clone()).await;
     let buyer = market.buyer("Buyer").await;
-    sqlx::query("UPDATE products SET sold = true WHERE id = $1")
-        .bind(market.product)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET sold = true WHERE id = $1",
+        market.product
+    );
     assert_eq!(
         market.offer(&buyer, 30.0).await.body["code"],
         "product.alreadySold"
     );
-    sqlx::query("UPDATE products SET sold = false, hidden_at = now(), hidden_by = vendor_id, hidden_reason = 'x' WHERE id = $1")
-        .bind(market.product)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE products SET sold = false, hidden_at = now(), hidden_by = vendor_id, hidden_reason = 'x' WHERE id = $1",
+        market.product
+    );
     assert_eq!(
         market.offer(&buyer, 30.0).await.body["code"],
         "notFound.product"
@@ -413,11 +412,11 @@ async fn visibility_of_the_event_decides_who_offers(db: PgPool) {
     let market = Market::new(db.clone()).await;
     let buyer = market.buyer("Bob").await;
     let offer = json!({ "productId": market.product, "amount": 30.0 });
-    sqlx::query("UPDATE events SET visibility = 'approved', access_code = 'geheim' WHERE id = $1")
-        .bind(market.event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'approved', access_code = 'geheim' WHERE id = $1",
+        market.event
+    );
     assert_eq!(
         market
             .app

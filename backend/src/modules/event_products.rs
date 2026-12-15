@@ -199,10 +199,12 @@ pub async fn is_product_locked(
     product: Uuid,
     now: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
-    let sold: Option<bool> = sqlx::query_scalar("SELECT sold FROM products WHERE id = $1")
-        .bind(product)
-        .fetch_optional(&mut *conn)
-        .await?;
+    let sold: Option<bool> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
+        "SELECT sold FROM products WHERE id = $1",
+        product
+    );
     if sold == Some(true) {
         return Ok(true);
     }
@@ -271,11 +273,13 @@ pub async fn assert_category_allowed(
     if event.categories.is_empty() || event.categories.contains(&category) {
         return Ok(());
     }
-    let parent: Option<Uuid> = sqlx::query_scalar("SELECT parent_id FROM categories WHERE id = $1")
-        .bind(category)
-        .fetch_optional(conn)
-        .await?
-        .flatten();
+    let parent: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT parent_id FROM categories WHERE id = $1",
+        category
+    )
+    .flatten();
     if parent.is_some_and(|parent| event.categories.contains(&parent)) {
         return Ok(());
     }
@@ -345,13 +349,13 @@ async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) ->
     }
     assert_ready_for_event(ctx.conn(), product, event).await?;
     assert_item_limit(ctx, event, product.vendor_id, 1).await?;
-    let id = sqlx::query_scalar(
+    let id = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO event_products (event_id, product_id, status) VALUES ($1, $2, 'announced') RETURNING id",
-    )
-    .bind(event.id)
-    .bind(product.id)
-    .fetch_one(ctx.conn())
-    .await?;
+        event.id,
+        product.id
+    );
     touch_listing(ctx, event.id, product.id, product.vendor_id);
     Ok(id)
 }
@@ -426,10 +430,11 @@ async fn remove_product_from_event(ctx: &mut Ctx, args: EventProductArgs) -> App
         if relation.status != "announced" {
             return Err(AppError::bad_request("product.acceptedNoRemove"));
         }
-        sqlx::query("DELETE FROM event_products WHERE id = $1")
-            .bind(relation.id)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM event_products WHERE id = $1",
+            relation.id
+        );
         touch_listing(ctx, event.id, product.id, product.vendor_id);
     }
     Ok(())
@@ -454,10 +459,11 @@ async fn set_product_events(ctx: &mut Ctx, args: SetEventsArgs) -> AppResult<Vec
     for relation in &existing {
         if relation.status == "announced" && !wanted.contains(&relation.event_id) {
             close_offers_for_event_product(ctx, relation.id, &product.title, "removed").await?;
-            sqlx::query("DELETE FROM event_products WHERE id = $1")
-                .bind(relation.id)
-                .execute(ctx.conn())
-                .await?;
+            sql_exec!(
+                ctx.conn(),
+                "DELETE FROM event_products WHERE id = $1",
+                relation.id
+            );
             touch_listing(ctx, relation.event_id, product.id, product.vendor_id);
         }
     }
@@ -490,13 +496,13 @@ struct ProductArgs {
 
 async fn get_event_ids_for_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Vec<Uuid>> {
     ctx.read(Topic::Product(args.product_id.0));
-    let ids: Vec<Uuid> = sqlx::query_scalar(
+    let ids: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT event_id FROM event_products WHERE product_id = $1 AND status <> 'rejected'
          ORDER BY created_at, id",
-    )
-    .bind(args.product_id.0)
-    .fetch_all(ctx.conn())
-    .await?;
+        args.product_id.0
+    );
     let mut visible = Vec::new();
     for id in ids {
         if may_see_event(ctx, id).await? {
@@ -531,14 +537,14 @@ async fn get_event_locations_for_product(
     args: ProductArgs,
 ) -> AppResult<Vec<EventLocation>> {
     ctx.read(Topic::Product(args.product_id.0));
-    let rows: Vec<EventLocation> = sqlx::query_as(
+    let rows: Vec<EventLocation> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT ep.event_id, l.label AS location_label FROM event_products ep
          LEFT JOIN event_location_categories l ON l.id = ep.location_category_id
          WHERE ep.product_id = $1 ORDER BY ep.created_at, ep.id",
-    )
-    .bind(args.product_id.0)
-    .fetch_all(ctx.conn())
-    .await?;
+        args.product_id.0
+    );
     let mut visible = Vec::new();
     for row in rows {
         if may_see_event(ctx, row.event_id).await? {
@@ -558,12 +564,12 @@ async fn get_product_ids_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<
     if !may_see_event(ctx, args.event_id.0).await? {
         return Ok(Vec::new());
     }
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT product_id FROM event_products WHERE event_id = $1 ORDER BY created_at, id",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0
+    ))
 }
 
 #[skip_serializing_none]
@@ -579,15 +585,15 @@ async fn get_my_event_product_statuses(ctx: &mut Ctx, args: EventArgs) -> AppRes
     let user = ctx.require_user()?;
     ctx.read(Topic::Event(args.event_id.0));
     ctx.read(Topic::User(user));
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT ep.product_id, ep.status::text AS status, ep.discount_percent
          FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 ORDER BY ep.created_at, ep.id",
-    )
-    .bind(args.event_id.0)
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0,
+        user
+    ))
 }
 
 #[skip_serializing_none]
@@ -609,7 +615,9 @@ async fn get_my_rejections(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<MyRe
     };
     ctx.read(Topic::Event(args.event_id.0));
     ctx.read(Topic::User(user));
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT p.id AS product_id, p.title,
            (SELECT file_id FROM product_images i WHERE i.product_id = p.id
             ORDER BY position LIMIT 1) AS image,
@@ -617,11 +625,9 @@ async fn get_my_rejections(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<MyRe
          FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'rejected'
          ORDER BY rejected_at DESC, p.id",
-    )
-    .bind(args.event_id.0)
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?)
+        args.event_id.0,
+        user
+    ))
 }
 
 #[derive(Serialize)]
@@ -675,23 +681,26 @@ async fn listed_products(
     ctx: &mut Ctx,
     event: Uuid,
 ) -> AppResult<Vec<(EventProduct, Product, Option<String>)>> {
-    let relations: Vec<EventProduct> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.event_id = $1 ORDER BY ep.created_at, ep.id"
-    )))
-    .bind(event)
-    .fetch_all(ctx.conn())
-    .await?;
+    let relations: Vec<EventProduct> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.event_id = $1 ORDER BY ep.created_at, ep.id"
+        )),
+        event
+    );
     let products = docs::products_where(
         ctx.conn(),
         "p.id IN (SELECT product_id FROM event_products WHERE event_id = $1)",
         event,
     )
     .await?;
-    let labels: Vec<(Uuid, String)> =
-        sqlx::query_as("SELECT id, label FROM event_location_categories WHERE event_id = $1")
-            .bind(event)
-            .fetch_all(ctx.conn())
-            .await?;
+    let labels: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id, label FROM event_location_categories WHERE event_id = $1",
+        event
+    );
     Ok(relations
         .into_iter()
         .filter_map(|relation| {
@@ -840,10 +849,12 @@ async fn get_event_product(
     let vendor = docs::user(ctx.conn(), product.vendor_id).await?;
     let location_label: Option<String> = match relation.location_category_id {
         Some(id) => {
-            sqlx::query_scalar("SELECT label FROM event_location_categories WHERE id = $1")
-                .bind(id)
-                .fetch_optional(ctx.conn())
-                .await?
+            sql_scalar!(
+                fetch_optional,
+                ctx.conn(),
+                "SELECT label FROM event_location_categories WHERE id = $1",
+                id
+            )
         }
         None => None,
     };
@@ -893,11 +904,12 @@ async fn set_event_product_note(ctx: &mut Ctx, args: NoteArgs) -> AppResult<()> 
             &[("max", &MAX_INTERNAL_NOTE_LENGTH.to_string())],
         ));
     }
-    sqlx::query("UPDATE event_products SET internal_note = NULLIF($2, '') WHERE id = $1")
-        .bind(relation.id)
-        .bind(note)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET internal_note = NULLIF($2, '') WHERE id = $1",
+        relation.id,
+        note
+    );
     ctx.touch(Topic::Event(relation.event_id));
     Ok(())
 }
@@ -941,11 +953,12 @@ async fn update_product_discount(ctx: &mut Ctx, args: DiscountArgs) -> AppResult
     {
         return Err(AppError::bad_request("discount.onlyIncrease"));
     }
-    sqlx::query("UPDATE event_products SET discount_percent = $2 WHERE id = $1")
-        .bind(relation.id)
-        .bind(percent)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET discount_percent = $2 WHERE id = $1",
+        relation.id,
+        percent
+    );
     touch_listing(ctx, event.id, product.id, user);
     Ok(())
 }
@@ -994,13 +1007,13 @@ struct StatusArgs {
 }
 
 async fn check_location(ctx: &mut Ctx, event: Uuid, location: Uuid) -> AppResult<()> {
-    let ok: bool = sqlx::query_scalar(
+    let ok: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_location_categories WHERE id = $1 AND event_id = $2)",
-    )
-    .bind(location)
-    .bind(event)
-    .fetch_one(ctx.conn())
-    .await?;
+        location,
+        event
+    );
     if ok {
         Ok(())
     } else {
@@ -1055,17 +1068,16 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
         // Taken back in after a return: same as undoing it
         reopen_closed_offers(ctx, relation.id, &title, "return").await?;
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_products SET status = $2::event_product_status, auto_returned_at = NULL,
            location_category_id = CASE WHEN $3 THEN $4 ELSE location_category_id END
          WHERE id = $1",
-    )
-    .bind(relation.id)
-    .bind(args.status.as_str())
-    .bind(args.location_category_id.is_some())
-    .bind(args.location_category_id.map(|id| id.0))
-    .execute(ctx.conn())
-    .await?;
+        relation.id,
+        args.status.as_str(),
+        args.location_category_id.is_some(),
+        args.location_category_id.map(|id| id.0)
+    );
     if let Some(product) = product {
         if args.status == Status::Available {
             record_offers(ctx.conn(), &event, product.vendor_id, &[product.id]).await?;
@@ -1087,11 +1099,12 @@ async fn set_event_product_location_category(ctx: &mut Ctx, args: LocationArgs) 
     if let Some(location) = args.location_category_id {
         check_location(ctx, relation.event_id, location.0).await?;
     }
-    sqlx::query("UPDATE event_products SET location_category_id = $2 WHERE id = $1")
-        .bind(relation.id)
-        .bind(args.location_category_id.map(|id| id.0))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET location_category_id = $2 WHERE id = $1",
+        relation.id,
+        args.location_category_id.map(|id| id.0)
+    );
     ctx.touch(Topic::Event(relation.event_id));
     ctx.touch(Topic::Product(relation.product_id));
     Ok(relation.id)
@@ -1135,17 +1148,10 @@ async fn mark_all_vendor_products_available(
     let seen: Option<Vec<Uuid>> = args
         .seen_product_ids
         .map(|ids| ids.into_iter().map(|id| id.0).collect());
-    let products: Vec<Uuid> = sqlx::query_scalar(
-        "UPDATE event_products ep SET status = 'available' FROM products p
+    let products: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'available' FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'announced'
            AND ($3::uuid[] IS NULL OR p.id = ANY($3))
-         RETURNING p.id",
-    )
-    .bind(event)
-    .bind(vendor)
-    .bind(seen)
-    .fetch_all(ctx.conn())
-    .await?;
+         RETURNING p.id", event, vendor, seen);
     if !products.is_empty() {
         let event = event_of(ctx, event).await?;
         record_offers(ctx.conn(), &event, vendor, &products).await?;
@@ -1163,15 +1169,9 @@ async fn mark_all_vendor_products_returned(ctx: &mut Ctx, args: VendorArgs) -> A
     let (event, vendor) = (args.event_id.0, args.vendor_id.0);
     require_permission(ctx, event, Permission::Return).await?;
     assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
-    let returned: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
-        "UPDATE event_products ep SET status = 'returned' FROM products p
+    let returned: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned' FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
-         RETURNING ep.id, p.id, p.title",
-    )
-    .bind(event)
-    .bind(vendor)
-    .fetch_all(ctx.conn())
-    .await?;
+         RETURNING ep.id, p.id, p.title", event, vendor);
     for (relation, product, title) in &returned {
         close_offers_for_event_product(ctx, *relation, title, "return").await?;
         touch_listing(ctx, event, *product, vendor);
@@ -1225,7 +1225,9 @@ pub async fn return_leftover_items(
     products: Option<&[Uuid]>,
     auto: bool,
 ) -> AppResult<Vec<(Uuid, Uuid, Uuid, String)>> {
-    let returned: Vec<(Uuid, Uuid, Uuid, String)> = sqlx::query_as(
+    let returned: Vec<(Uuid, Uuid, Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "UPDATE event_products ep SET status = 'returned',
            auto_returned_at = CASE WHEN $3 THEN now() END
          FROM products p
@@ -1234,12 +1236,10 @@ pub async fn return_leftover_items(
            AND NOT EXISTS (SELECT 1 FROM event_sellers s
              WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received)
          RETURNING ep.id, p.id, p.vendor_id, p.title",
-    )
-    .bind(event)
-    .bind(products)
-    .bind(auto)
-    .fetch_all(ctx.conn())
-    .await?;
+        event,
+        products,
+        auto
+    );
     for (relation, product, vendor, title) in &returned {
         close_offers_for_event_product(ctx, *relation, title, "return").await?;
         touch_listing(ctx, event, *product, *vendor);
@@ -1274,12 +1274,11 @@ async fn undo_return(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success> {
     if let Some(product) = &product {
         assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_products SET status = 'available', auto_returned_at = NULL WHERE id = $1",
-    )
-    .bind(relation.id)
-    .execute(ctx.conn())
-    .await?;
+        relation.id
+    );
     let title = product
         .as_ref()
         .map_or_else(|| "Artikel".to_owned(), |p| p.title.clone());
@@ -1327,7 +1326,9 @@ async fn reject_not_handed_in(ctx: &mut Ctx, args: RejectArgs) -> AppResult<Reje
         assert_vendor_not_paid_out(ctx.conn(), event_id, vendor).await?;
     }
     let products: Vec<Uuid> = args.product_ids.into_iter().map(|id| id.0).collect();
-    let mut rejected: Vec<(Uuid, Uuid, Uuid, String)> = sqlx::query_as(
+    let mut rejected: Vec<(Uuid, Uuid, Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "UPDATE event_products ep SET status = 'rejected', rejected_at = now(), rejected_by = $4,
            discount_percent = NULL
          FROM products p
@@ -1336,13 +1337,11 @@ async fn reject_not_handed_in(ctx: &mut Ctx, args: RejectArgs) -> AppResult<Reje
            AND NOT EXISTS (SELECT 1 FROM event_sellers s
              WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received)
          RETURNING ep.id, p.id, p.vendor_id, p.title",
-    )
-    .bind(event_id)
-    .bind(&products)
-    .bind(vendor)
-    .bind(reviewer)
-    .fetch_all(ctx.conn())
-    .await?;
+        event_id,
+        &products,
+        vendor,
+        reviewer
+    );
     rejected.sort_by(|a, b| a.3.cmp(&b.3));
     let mut by_seller: std::collections::BTreeMap<Uuid, Vec<String>> = Default::default();
     for (relation, product, vendor, title) in &rejected {
@@ -1442,13 +1441,12 @@ async fn undo_rejection(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success>
     }
     assert_ready_for_event(ctx.conn(), &product, &event).await?;
     assert_item_limit(ctx, &event, product.vendor_id, 1).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_products SET status = 'announced', rejected_at = NULL, rejected_by = NULL
          WHERE id = $1",
-    )
-    .bind(relation.id)
-    .execute(ctx.conn())
-    .await?;
+        relation.id
+    );
     touch_listing(ctx, event.id, product.id, product.vendor_id);
     notify_rejection_undone(ctx, &event, &product).await?;
     Ok(Success { success: true })
@@ -1458,24 +1456,23 @@ async fn undo_rejection(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success>
 /// while other items of theirs are still rejected at the bazaar.
 async fn notify_rejection_undone(ctx: &mut Ctx, event: &Event, product: &Product) -> AppResult<()> {
     let vendor = product.vendor_id;
-    let still_rejected: bool = sqlx::query_scalar(
+    let still_rejected: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'rejected')",
-    )
-    .bind(event.id)
-    .bind(vendor)
-    .fetch_one(ctx.conn())
-    .await?;
+        event.id,
+        vendor
+    );
     if !still_rejected {
-        sqlx::query(
+        sql_exec!(
+            ctx.conn(),
             "DELETE FROM unread_notices
              WHERE user_id = $1 AND area = 'messages' AND event_id = $2 AND reason = $3",
-        )
-        .bind(vendor)
-        .bind(event.id)
-        .bind(REJECTION_NOTICE)
-        .execute(ctx.conn())
-        .await?;
+            vendor,
+            event.id,
+            REJECTION_NOTICE
+        );
         ctx.touch(Topic::User(vendor));
     }
     let (event_title, title, path) = (

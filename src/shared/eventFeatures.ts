@@ -54,6 +54,11 @@ export interface EventFeatures {
    * `none`: only the QR code, which just links to the item. Both can be reused at the next bazaar.
    */
   labelMark: LabelMark;
+  /**
+   * Least commission in € per sold item (src/shared/commission.ts, #362), e.g. 10 % but at
+   * least 0,50 €; unset means only the percentage.
+   */
+  minCommission?: number;
   /** Fixed fee in € per accepted item (sold or not), kept from the payout; unset means none. */
   intakeFee?: number;
   /**

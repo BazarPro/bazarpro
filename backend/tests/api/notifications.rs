@@ -92,12 +92,12 @@ async fn unsubscribing_without_login(db: PgPool) {
     let app = TestApp::new(db.clone());
     let user = fixtures::user(&db, "Erika").await;
     let token = "0123456789abcdef0123456789abcdef";
-    sqlx::query("UPDATE users SET unsubscribe_token = $2 WHERE id = $1")
-        .bind(user)
-        .bind(token)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET unsubscribe_token = $2 WHERE id = $1",
+        user,
+        token
+    );
 
     let info = app
         .query(
@@ -148,12 +148,12 @@ async fn mail_clients_unsubscribe_with_one_post_not_with_a_get(db: PgPool) {
     let app = TestApp::new(db.clone());
     let user = fixtures::user(&db, "Erika").await;
     let token = "0123456789abcdef0123456789abcdef";
-    sqlx::query("UPDATE users SET unsubscribe_token = $2 WHERE id = $1")
-        .bind(user)
-        .bind(token)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET unsubscribe_token = $2 WHERE id = $1",
+        user,
+        token
+    );
     let uri = format!("/api/unsubscribe?t={token}&k=offers");
 
     let get = app
@@ -165,11 +165,11 @@ async fn mail_clients_unsubscribe_with_one_post_not_with_a_get(db: PgPool) {
         .await;
     assert_eq!(post.status, StatusCode::OK);
     assert_eq!(post.bytes, "Abbestellt".as_bytes());
-    let prefs: Value = sqlx::query_scalar("SELECT notification_prefs FROM users WHERE id = $1")
-        .bind(user)
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let prefs: Value = scalar!(
+        &db,
+        "SELECT notification_prefs FROM users WHERE id = $1",
+        user
+    );
     assert_eq!(prefs, json!({ "offers": false }));
     let bad = app
         .request(
@@ -232,16 +232,13 @@ async fn markers_count_until_the_page_is_opened(db: PgPool) {
 async fn banned_users_get_no_mail_and_no_marker(db: PgPool) {
     let app = TestApp::new(db.clone());
     let organizer = fixtures::user(&db, "Orga").await;
-    sqlx::query("UPDATE users SET status = 'banned' WHERE id = $1")
-        .bind(organizer)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE users SET status = 'banned' WHERE id = $1",
+        organizer
+    );
     notify_organizer(&app, &db, organizer).await;
     assert!(app.sent.lock().unwrap().is_empty());
-    let markers: i64 = sqlx::query_scalar("SELECT count(*) FROM unread_notices")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let markers: i64 = scalar!(&db, "SELECT count(*) FROM unread_notices");
     assert_eq!(markers, 0);
 }

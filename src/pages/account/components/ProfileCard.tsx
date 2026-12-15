@@ -1,16 +1,13 @@
 import { useEffect, useMemo } from 'react';
-import { TEXT_LIMITS } from '../../../shared/textLimits';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 import { FormSaveBar } from '../../../components/ui/form-save-bar';
-import { CountrySelect } from '../../../components/ui/country-select';
-import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
 import { Separator } from '../../../components/ui/separator';
 import { FormSection } from '../../../components/ui/form-section';
+import { ProfileAddressFields, ProfileNameFields } from '../../../components/profile/ProfileFields';
 import { Lock, User } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Doc } from '../../../lib/api/types';
@@ -111,93 +108,20 @@ export function ProfileCard({ user }: ProfileCardProps) {
           </Alert>
         )}
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">{t('profile.firstName')}</Label>
-              <Input
-                id="firstName"
-                maxLength={TEXT_LIMITS.personName}
-                placeholder={t('profile.firstNamePlaceholder')}
-                readOnly={fixed}
-                {...register('firstName')}
-              />
-              {errors.firstName && (
-                <p className="text-xs text-destructive">{errors.firstName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lastName">{t('profile.lastName')}</Label>
-              <Input
-                id="lastName"
-                maxLength={TEXT_LIMITS.personName}
-                placeholder={t('profile.lastNamePlaceholder')}
-                readOnly={fixed}
-                {...register('lastName')}
-              />
-              {errors.lastName && (
-                <p className="text-xs text-destructive">{errors.lastName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="phone">{t('profile.phone')}</Label>
-              <Input
-                id="phone"
-                placeholder={t('profile.phonePlaceholder')}
-                {...register('phone')}
-              />
-              {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
-            </div>
-          </div>
+          <ProfileNameFields register={register} errors={errors} readOnly={fixed} />
         </div>
 
         <Separator />
 
         <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="street">{t('profile.street')}</Label>
-            <Input
-              id="street"
-              placeholder={t('profile.streetPlaceholder')}
-              readOnly={fixed}
-              {...register('street')}
-            />
-            {errors.street && <p className="text-xs text-destructive">{errors.street.message}</p>}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="zipCode">{t('profile.zipCode')}</Label>
-              <Input
-                id="zipCode"
-                placeholder={t('profile.zipCodePlaceholder')}
-                readOnly={postalCodeFixed}
-                {...register('zipCode')}
-              />
-              {errors.zipCode && (
-                <p className="text-xs text-destructive">{errors.zipCode.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="city">{t('profile.city')}</Label>
-              <Input
-                id="city"
-                placeholder={t('profile.cityPlaceholder')}
-                readOnly={fixed}
-                {...register('city')}
-              />
-              {errors.city && <p className="text-xs text-destructive">{errors.city.message}</p>}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="country">{t('profile.country')}</Label>
-            <CountrySelect
-              id="country"
-              saved={user.country}
-              emptyLabel={t('profile.countryNone')}
-              disabled={postalCodeFixed}
-              {...register('country')}
-            />
-            {errors.country && <p className="text-xs text-destructive">{errors.country.message}</p>}
-          </div>
+          <ProfileAddressFields
+            register={register}
+            errors={errors}
+            savedCountry={user.country}
+            countryEmptyLabel={t('profile.countryNone')}
+            readOnly={fixed}
+            postalCodeFixed={postalCodeFixed}
+          />
         </div>
 
         <FormSaveBar

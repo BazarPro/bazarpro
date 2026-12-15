@@ -40,11 +40,7 @@ fn labels(body: &Value) -> Vec<String> {
 }
 
 async fn insert_category_unnoticed(db: &PgPool, label: &str) {
-    sqlx::query("INSERT INTO categories (label) VALUES ($1)")
-        .bind(label)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(db, "INSERT INTO categories (label) VALUES ($1)", label);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -176,12 +172,12 @@ fn titles(body: &Value) -> Vec<String> {
 }
 
 async fn rename_event_unnoticed(db: &PgPool, event: Uuid, title: &str) {
-    sqlx::query("UPDATE events SET title = $2 WHERE id = $1")
-        .bind(event)
-        .bind(title)
-        .execute(db)
-        .await
-        .unwrap();
+    exec!(
+        db,
+        "UPDATE events SET title = $2 WHERE id = $1",
+        event,
+        title
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -276,11 +272,11 @@ async fn signed_in_users_do_not_get_the_visitors_answer_for_events_that_are_not_
     let app = live_app(&db).await;
     let organizer = fixtures::user(&db, "Orga").await;
     let event = fixtures::event(&db, EventSpec::new("Mitglieder", organizer)).await;
-    sqlx::query("UPDATE events SET visibility = 'logged-in' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET visibility = 'logged-in' WHERE id = $1",
+        event
+    );
     let erika = fixtures::user(&db, "Erika").await;
     let skates = fixtures::product(&db, erika, "Inliner", 20.0).await;
     fixtures::event_product(&db, event, skates, "available").await;

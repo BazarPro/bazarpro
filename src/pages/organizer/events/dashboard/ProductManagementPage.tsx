@@ -62,6 +62,8 @@ import {
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
+import { PendingChanges } from '../../../../components/layout/PendingChanges';
+import { PENDING_HASH, usePendingChanges } from '../../../../lib/pendingChanges';
 import { useOfflineIntake } from '../../../../lib/offlineActions';
 import { OfflineQueueRefused } from './components/OfflineQueueRefused';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
@@ -153,10 +155,38 @@ export function ProductManagementPage() {
   // Queries
   const { isLoading: rolesLoading, canManage, canLead, can } = useEventAccess(eventId);
 
-  const products = useQuery(
+  const changes = usePendingChanges(eventId);
+  const pendingPanel = useRef<HTMLDetailsElement>(null);
+  const hasPending = changes.count > 0;
+  useEffect(() => {
+    const panel = pendingPanel.current;
+    if (location.hash !== PENDING_HASH || !panel) return;
+    panel.open = true;
+    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }, [location.hash, location.key, hasPending, rolesLoading]);
+  const inventory = useQuery(
     api.eventProducts.getProductsForEventManagement,
     canManage ? { eventId } : 'skip'
   ) as ManagedProduct[] | undefined;
+
+  const products = useMemo(() => {
+    if (!changes.count) return inventory;
+    return inventory?.map((product) => {
+      const item = changes.sold.get(product.eventProductId);
+      if (item)
+        return {
+          ...product,
+          status: 'sold',
+          sold: true,
+          pendingPaid: item.paid,
+          pendingChange: true,
+        };
+      if (changes.changed.has(product.eventProductId) || changes.accepted.has(product._id))
+        return { ...product, pendingChange: true };
+      return product;
+    });
+  }, [inventory, changes]);
 
   const vendors = useQuery(api.eventRoles.getVendorsForEvent, canManage ? { eventId } : 'skip') as
     | VendorWithCalculations[]
@@ -561,11 +591,19 @@ export function ProductManagementPage() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {t('products.title')}
           </h1>
-          {/* "Neu verbinden" is in the offline banner above */}
-          {intake.pending > 0 && !intake.refusedWith && (
-            <p className="mt-1 text-sm font-medium text-warning-soft-foreground">
-              {t('products.offline.pending', { count: intake.pending })}
-            </p>
+          {changes.count > 0 && (
+            <details
+              ref={pendingPanel}
+              id={PENDING_HASH.slice(1)}
+              className="mt-2 scroll-mt-24 rounded-xl border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
+            >
+              <summary className="cursor-pointer font-medium">
+                {changes.sales.length || intake.refusedWith
+                  ? t('offlineChanges.pending', { count: changes.count })
+                  : t('products.offline.pending', { count: intake.pending })}
+              </summary>
+              <PendingChanges changes={changes} />
+            </details>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -1084,7 +1122,9 @@ export function ProductManagementPage() {
         onTriggerConfirm={triggerConfirm}
         onAddToCheckout={(product) => {
           addToCachedCart(eventId, product._id);
-          navigate(`/events/view/${eventId}/checkout`);
+          navigate(`/events/view/${eventId}/checkout`, {
+            state: { fromProducts: location.pathname + location.search },
+          });
         }}
         onDownloadPrivateInvoice={(p) => {
           if (!p.sale) {
@@ -1093,7 +1133,7 @@ export function ProductManagementPage() {
           }
           void downloadPrivateInvoiceForProduct({ client, eventId, product: p, sale: p.sale });
         }}
-        onNavigateToProduct={(id) => navigate(`/products/view/${id}`)}
+        onNavigateToProduct={(id) => navigate(`/products/view/${id}`, { state: { eventId } })}
         onSelectVendor={setSelectedVendorId}
         onEditWalkInProduct={setEditingWalkIn}
         onDeleteWalkInProduct={setDeletingWalkIn}

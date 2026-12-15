@@ -114,6 +114,13 @@ export function buildSitemap(
   ].join('\n');
 }
 
+/** `/start/…` only forwards to the wizard or the login (src/lib/startTargets.ts). */
 export function buildRobotsTxt(siteUrl: string): string {
-  return ['User-agent: *', 'Allow: /', `Sitemap: ${siteUrl}/sitemap.xml`, ''].join('\n');
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /start/',
+    `Sitemap: ${siteUrl}/sitemap.xml`,
+    '',
+  ].join('\n');
 }

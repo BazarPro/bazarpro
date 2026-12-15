@@ -2,7 +2,6 @@
 
 use crate::common;
 
-use axum::http::StatusCode;
 use common::{TestApp, disable_starter_products};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -37,8 +36,8 @@ async fn create_event(app: &TestApp, session: &str, services: Value) -> Uuid {
             }),
             Some(session),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     reply.body["value"].as_str().unwrap().parse().unwrap()
 }
 
@@ -97,22 +96,22 @@ async fn admins_add_rename_and_move_services(db: PgPool) {
         "services.nameLength"
     );
 
-    let added = save(
+    save(
         &admin,
         json!({ "name": " Hüpfburg ", "nameEn": "Bouncy castle" }),
     )
-    .await;
-    assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+    .await
+    .ok();
     assert_eq!(names(&app).await.last().unwrap(), "Hüpfburg");
 
     // Organizers pick it, and keep it when it is renamed
     let event = create_event(&app, &user, json!(["Hüpfburg", "Parkplatz"])).await;
-    let renamed = save(
+    save(
         &admin,
         json!({ "original": "Hüpfburg", "name": "Kinderecke", "nameEn": "" }),
     )
-    .await;
-    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    .await
+    .ok();
     assert_eq!(
         event_services(&app, &user, event).await,
         json!(["Kinderecke", "Parkplatz"])
@@ -165,15 +164,14 @@ async fn services_of_upcoming_bazaars_cannot_be_deleted(db: PgPool) {
     assert_eq!(refused.body["params"]["count"], "1");
 
     // Once the bazaar is over, the service goes, and the bazaar loses it
-    sqlx::query("UPDATE events SET start_date = now() - interval '2 days', end_date = now() - interval '1 day' WHERE id = $1")
-        .bind(event)
-        .execute(&db)
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '2 days', end_date = now() - interval '1 day' WHERE id = $1",
+        event
+    );
+    app.mutation("services.delete", json!({ "name": "Imbiss" }), Some(&admin))
         .await
-        .unwrap();
-    let deleted = app
-        .mutation("services.delete", json!({ "name": "Imbiss" }), Some(&admin))
-        .await;
-    assert_eq!(deleted.status, StatusCode::OK, "{}", deleted.body);
+        .ok();
     assert!(!names(&app).await.contains(&"Imbiss".to_owned()));
     assert_eq!(
         event_services(&app, &user, event).await,

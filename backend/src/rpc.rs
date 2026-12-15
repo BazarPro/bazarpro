@@ -262,9 +262,7 @@ async fn run_mutation(
                 // whole table, so every parallel write to it counts as a conflict. Index
                 // scans only lock the rows (see "Serializable Isolation Level" in the
                 // Postgres docs); without a usable index the planner still scans.
-                sqlx::query("SET LOCAL enable_seqscan = off")
-                    .execute(ctx.conn())
-                    .await?;
+                sql_exec!(ctx.conn(), "SET LOCAL enable_seqscan = off");
                 let value = handler(&mut ctx, args.clone()).await?;
                 realtime::touch(&mut ctx.tx, &ctx.topics).await?;
                 Ok::<_, AppError>(value)

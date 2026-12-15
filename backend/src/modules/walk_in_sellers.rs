@@ -50,11 +50,12 @@ async fn require_open_event_manager(ctx: &mut Ctx, event: Uuid) -> AppResult<Eve
 
 /// The seller was created at this event's desk and is not paid out yet.
 async fn require_unsettled_walk_in(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> AppResult<()> {
-    let managed_by: Option<Option<Uuid>> =
-        sqlx::query_scalar("SELECT managed_by_event_id FROM users WHERE id = $1")
-            .bind(seller)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let managed_by: Option<Option<Uuid>> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT managed_by_event_id FROM users WHERE id = $1",
+        seller
+    );
     if managed_by.flatten() != Some(event) {
         return Err(AppError::bad_request("product.walkInOnly"));
     }
@@ -93,34 +94,25 @@ async fn create_walk_in_seller(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uui
     if email.is_some_and(|e| !EMAIL_PATTERN.is_match(e)) {
         return Err(AppError::bad_request("common.invalidEmail"));
     }
-    let user: Uuid = sqlx::query_scalar(
+    let user: Uuid = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "INSERT INTO users (name, first_name, last_name, phone, contact_email, status, system_role,
            needs_onboarding, managed_by_event_id)
          VALUES ($1, $2, $3, $4, $5, 'active', 'user', false, $6) RETURNING id",
-    )
-    .bind(format!("{first} {last}"))
-    .bind(first)
-    .bind(last)
-    .bind(
+        format!("{first} {last}"),
+        first,
+        last,
         args.phone
             .as_deref()
             .map(str::trim)
             .filter(|p| !p.is_empty()),
-    )
-    .bind(email)
-    .bind(event.id)
-    .fetch_one(ctx.conn())
-    .await?;
+        email,
+        event.id
+    );
     let number = next_seller_number(ctx, event.id).await?;
-    sqlx::query(
-        "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received, number)
-         VALUES ($1, $2, 0, 0, 0, false, $3)",
-    )
-    .bind(event.id)
-    .bind(user)
-    .bind(number)
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received, number)
+         VALUES ($1, $2, 0, 0, 0, false, $3)", event.id, user, number);
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
     Ok(user)
 }
@@ -172,11 +164,12 @@ async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> 
     }
     let changed = match args.product_id {
         Some(id) => {
-            let current: Option<Uuid> =
-                sqlx::query_scalar("SELECT category_id FROM products WHERE id = $1")
-                    .bind(id.0)
-                    .fetch_optional(ctx.conn())
-                    .await?;
+            let current: Option<Uuid> = sql_scalar!(
+                fetch_optional,
+                ctx.conn(),
+                "SELECT category_id FROM products WHERE id = $1",
+                id.0
+            );
             current != Some(args.product_category.0)
         }
         None => true,
@@ -196,21 +189,9 @@ async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> 
                 return Err(AppError::bad_request("product.soldNoEdit"));
             }
             check_item_texts(&args.title, &args.description, Some(&product))?;
-            sqlx::query(
-                "UPDATE products SET title = $2, description = $3, condition = $4::product_condition, category_id = $5,
+            sql_exec!(ctx.conn(), "UPDATE products SET title = $2, description = $3, condition = $4::product_condition, category_id = $5,
                    price = $6, attributes = $7, accepts_offers = false, minimum_price = $8, updated_at = now()
-                 WHERE id = $1",
-            )
-            .bind(product.id)
-            .bind(&item.title)
-            .bind(&args.description)
-            .bind(&args.condition)
-            .bind(args.product_category.0)
-            .bind(item.price)
-            .bind(attributes_json(item.attributes))
-            .bind(item.minimum_price)
-            .execute(ctx.conn())
-            .await?;
+                 WHERE id = $1", product.id, &item.title, &args.description, &args.condition, args.product_category.0, item.price, attributes_json(item.attributes), item.minimum_price);
             if let Some(images) = &args.images {
                 set_images(ctx, product.id, images).await?;
             }
@@ -292,28 +273,15 @@ async fn insert_item(
     condition: &str,
     category: Uuid,
 ) -> AppResult<Uuid> {
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale,
+    let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO products (title, vendor_id, description, condition, category_id, price, ready_for_sale,
            sold, attributes, accepts_offers, minimum_price)
-         VALUES ($1, $2, $3, $4::product_condition, $5, $6, true, false, $7, false, $8) RETURNING id",
-    )
-    .bind(&item.title)
-    .bind(seller)
-    .bind(description)
-    .bind(condition)
-    .bind(category)
-    .bind(item.price)
-    .bind(attributes_json(item.attributes))
-    .bind(item.minimum_price)
-    .fetch_one(ctx.conn())
-    .await?;
-    sqlx::query(
+         VALUES ($1, $2, $3, $4::product_condition, $5, $6, true, false, $7, false, $8) RETURNING id", &item.title, seller, description, condition, category, item.price, attributes_json(item.attributes), item.minimum_price);
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_products (event_id, product_id, status) VALUES ($1, $2, 'announced')",
-    )
-    .bind(event)
-    .bind(id)
-    .execute(ctx.conn())
-    .await?;
+        event,
+        id
+    );
     Ok(id)
 }
 
@@ -399,20 +367,17 @@ async fn delete_walk_in_product(ctx: &mut Ctx, args: DeleteArgs) -> AppResult<()
         .await?
         .ok_or_else(|| AppError::not_found("notFound.product"))?;
     require_unsettled_walk_in(ctx, event.id, product.vendor_id).await?;
-    let sold_somewhere: bool = sqlx::query_scalar(
+    let sold_somewhere: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_products WHERE product_id = $1 AND status = 'sold')",
-    )
-    .bind(product.id)
-    .fetch_one(ctx.conn())
-    .await?;
+        product.id
+    );
     if product.sold || sold_somewhere {
         return Err(AppError::bad_request("product.soldNoDelete"));
     }
     // Event products, questions and offers go with it through the foreign keys
-    sqlx::query("DELETE FROM products WHERE id = $1")
-        .bind(product.id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(ctx.conn(), "DELETE FROM products WHERE id = $1", product.id);
     for image in &product.images {
         storage::delete_later(ctx.conn(), *image).await?;
     }

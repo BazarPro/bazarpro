@@ -286,27 +286,14 @@ async fn update_settings(ctx: &mut Ctx, args: UpdateSettingsArgs) -> AppResult<(
         .color_theme
         .map(|theme| theme.as_str().to_owned())
         .or(existing.color_theme);
-    sqlx::query(
-        "INSERT INTO site_settings (name, contact_email, logo_id, plausible_enabled, plausible_domain,
+    sql_exec!(ctx.conn(), "INSERT INTO site_settings (name, contact_email, logo_id, plausible_enabled, plausible_domain,
            plausible_api_host, start_page, color_theme, updated_at, updated_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7::start_page, $9, now(), $8)
          ON CONFLICT (singleton) DO UPDATE SET
            name = EXCLUDED.name, contact_email = EXCLUDED.contact_email, logo_id = EXCLUDED.logo_id,
            plausible_enabled = EXCLUDED.plausible_enabled, plausible_domain = EXCLUDED.plausible_domain,
            plausible_api_host = EXCLUDED.plausible_api_host, start_page = EXCLUDED.start_page,
-           color_theme = EXCLUDED.color_theme, updated_at = now(), updated_by = EXCLUDED.updated_by",
-    )
-    .bind(name)
-    .bind(contact_email)
-    .bind(logo)
-    .bind(plausible_enabled)
-    .bind(plausible_domain)
-    .bind(plausible_api_host)
-    .bind(start_page)
-    .bind(admin)
-    .bind(color_theme)
-    .execute(ctx.conn())
-    .await?;
+           color_theme = EXCLUDED.color_theme, updated_at = now(), updated_by = EXCLUDED.updated_by", name, contact_email, logo, plausible_enabled, plausible_domain, plausible_api_host, start_page, admin, color_theme);
     ctx.touch(SETTINGS);
     Ok(())
 }
@@ -325,15 +312,15 @@ struct CurrentEvent {
 /// the next upcoming. Hidden events are skipped; null if there is none.
 async fn get_current_event(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<CurrentEvent>> {
     ctx.read(Topic::Events);
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT id, title, start_date FROM events
          WHERE hidden_at IS NULL AND end_date >= now()
          ORDER BY (start_date <= now()) DESC,
                   CASE WHEN start_date <= now() THEN end_date ELSE start_date END
-         LIMIT 1",
-    )
-    .fetch_optional(ctx.conn())
-    .await?)
+         LIMIT 1"
+    ))
 }
 
 #[derive(Serialize)]
@@ -361,12 +348,12 @@ async fn get_my_access(ctx: &mut Ctx, _: NoArgs) -> AppResult<Access> {
             can_create_events: true,
         });
     }
-    let in_team: bool = sqlx::query_scalar(
+    let in_team: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_roles WHERE user_id = $1 AND role IN ('organizer', 'coorganizer'))",
-    )
-    .bind(user)
-    .fetch_one(ctx.conn())
-    .await?;
+        user
+    );
     Ok(Access {
         can_organize: in_team,
         can_create_events: false,

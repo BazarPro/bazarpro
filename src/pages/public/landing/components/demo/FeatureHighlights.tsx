@@ -1,87 +1,54 @@
+import { panelTitle } from '../../../../../components/marketing/headings';
+import { CardPaymentScene } from './CardPaymentScene';
 import {
   BadgePercent,
+  CreditCard,
+  Tags,
   Check,
   CloudUpload,
   Handshake,
   Sparkles,
   Wifi,
   WifiOff,
-  type LucideIcon,
+  RotateCcw,
+  ArrowRight,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ExampleLabel } from './ExampleLabel';
+import { labelItems } from './labelItems';
+import { GalleryControls } from '../GalleryControls';
+import { useDemoGallery } from '../../hooks/useDemoGallery';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MarketItem } from '../../../../../components/illustrations/MarketScene';
+import { MarketingLink } from '../../../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../../../components/marketing/marketingEnv';
+import { BAZAAR_TYPE_PAGES } from '../../../../../shared/localizedRoutes';
+import { EVENT_TYPES } from '../../../../../lib/eventTypes';
 import { cn, formatPrice } from '../../../../../lib/utils';
-import { useInView, usePrefersReducedMotion } from '../../hooks/useLandingMotion';
-import { usePhaseLoop } from '../../hooks/usePhaseLoop';
 import { HangTag, PhoneFrame } from './Illustrations';
 
-/*
- * The four features that set BazarPro apart, each a tile with a small looping demo.
- * The demos step through phases (usePhaseLoop) and run only while in view; with reduced
- * motion they rest in their last, complete phase. Decorative: title and text say it all.
- */
-
-/** With a no-break space: the € never wraps to a line of its own */
 const euro = (value: number) => `${formatPrice(value)}\u00a0€`;
+const action =
+  'rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground cursor-pointer motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95';
+const choice =
+  'cursor-pointer rounded-xl border bg-card px-2 py-2 text-sm font-semibold transition-colors hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary';
 
-/** Fades and lifts an element in once `show` is true; stays in its place before. */
-function Reveal({
-  show,
-  children,
-  className,
-}: {
-  show: boolean;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'transition-all duration-500 ease-out motion-reduce:transition-none',
-        show ? 'translate-y-0 opacity-100' : 'translate-y-1.5 opacity-0',
-        className
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** A finger tap on a button: pressed while `pressed`. */
-function tapClass(pressed: boolean) {
-  return cn(
-    'transition-all duration-200 motion-reduce:transition-none',
-    pressed && 'scale-95 ring-4 ring-primary/30'
-  );
-}
-
-// --- Offline checkout -------------------------------------------------------------------
-
-/** online → offline → three sales stored on the phone → online again → all booked */
-const OFFLINE_PHASES = [600, 1100, 900, 900, 1100, 1200, 2800];
 const OFFLINE_SALES = [19, 7.5, 45];
 
-function OfflineDemo({ running }: { running: boolean }) {
+function OfflineDemo() {
   const { t } = useTranslation('landing');
-  const phase = usePhaseLoop(OFFLINE_PHASES, running);
-  const offline = phase >= 1 && phase <= 4;
-  const syncing = phase === 5;
-  const synced = phase === 6;
-  const sales = phase >= 6 ? 3 : Math.max(0, Math.min(3, phase - 1));
-  const status = synced
+  const [sales, setSales] = useState(0);
+  const offline = sales <= OFFLINE_SALES.length;
+  const status = !offline
     ? t('features.highlights.offline.demo.synced')
-    : syncing
-      ? t('features.highlights.offline.demo.syncing')
-      : offline && sales > 0
-        ? t('features.highlights.offline.demo.stored', { count: sales })
-        : offline
-          ? t('features.highlights.offline.demo.keepsSelling')
-          : t('features.highlights.offline.demo.ready');
+    : sales
+      ? t('features.highlights.offline.demo.stored', { count: sales })
+      : t('features.highlights.offline.demo.keepsSelling');
   const total = OFFLINE_SALES.slice(0, sales).reduce((sum, amount) => sum + amount, 0);
 
   return (
     <div className="flex w-full max-w-lg items-center justify-center gap-4 sm:gap-6">
-      <PhoneFrame short className="w-[46%] max-w-44 shrink-0 sm:w-40">
+      <PhoneFrame className="min-h-72 w-[46%] max-w-40 shrink-0">
         <div className="flex items-center justify-between gap-1 border-b px-2.5 py-1.5">
           <span className="truncate text-[0.6rem] font-bold">{t('demo.checkout')}</span>
           <span
@@ -101,9 +68,11 @@ function OfflineDemo({ running }: { running: boolean }) {
         <ul className="space-y-1.5 p-2">
           {OFFLINE_SALES.map((amount, index) => (
             <li key={amount}>
-              <Reveal
-                show={index < sales}
-                className="flex items-center justify-between gap-1 rounded-lg border bg-card px-2 py-1.5"
+              <div
+                className={cn(
+                  'flex items-center justify-between gap-1 rounded-lg border bg-card px-2 py-1.5',
+                  index < sales ? 'landing-fade-up' : 'invisible'
+                )}
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[0.55rem] text-muted-foreground">
@@ -114,18 +83,14 @@ function OfflineDemo({ running }: { running: boolean }) {
                 <span
                   className={cn(
                     'flex size-4 shrink-0 items-center justify-center rounded-full transition-colors duration-300',
-                    synced
+                    !offline
                       ? 'bg-success-soft text-success-soft-foreground'
                       : 'bg-muted text-muted-foreground'
                   )}
                 >
-                  {synced ? (
-                    <Check className="size-2.5" />
-                  ) : (
-                    <CloudUpload className={cn('size-2.5', syncing && 'animate-pulse')} />
-                  )}
+                  {!offline ? <Check className="size-2.5" /> : <CloudUpload className="size-2.5" />}
                 </span>
-              </Reveal>
+              </div>
             </li>
           ))}
         </ul>
@@ -152,249 +117,273 @@ function OfflineDemo({ running }: { running: boolean }) {
           ) : (
             <Wifi className="size-8 sm:size-10" />
           )}
-          {sales > 0 && !synced && (
+          {sales > 0 && offline && (
             <span className="landing-pop absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background tabular-nums">
               {sales}
             </span>
           )}
         </span>
         <p
-          key={status}
+          aria-live="polite"
           className="landing-fade-up min-h-10 text-balance text-sm font-semibold leading-snug"
         >
           {status}
         </p>
+        <button type="button" className={action} onClick={() => setSales(offline ? sales + 1 : 0)}>
+          {!offline
+            ? t('features.reset')
+            : sales === OFFLINE_SALES.length
+              ? t('features.connect')
+              : t('features.sell', { price: euro(OFFLINE_SALES[sales]) })}
+        </button>
       </div>
     </div>
   );
 }
 
-// --- Wizard with templates --------------------------------------------------------------
-
-const WIZARD_TYPES = ['kidsBazaar', 'skiBazaar', 'bikeExchange'] as const;
-const WIZARD_PHASES = [2800, 2800, 2800];
-
-function WizardDemo({ running }: { running: boolean }) {
+function WizardDemo() {
   const { t } = useTranslation(['landing', 'organizer']);
-  const phase = usePhaseLoop(WIZARD_PHASES, running);
-  // The last phase is the resting one: the kids' bazaar, the most common
-  const selected = WIZARD_TYPES[(phase + 1) % WIZARD_TYPES.length];
-  const highlights = t(`organizer:eventTypes.${selected}.highlights`, {
+  const { page } = useMarketing();
+  const [type, setType] = useState(EVENT_TYPES[0]);
+  const highlights = t(`organizer:eventTypes.${type.id}.highlights`, {
     returnObjects: true,
   }) as string[];
-
   return (
-    <div className="w-full max-w-xs space-y-3">
-      <p className="text-center text-xs font-semibold text-muted-foreground">
-        {t('features.highlights.wizard.demo.pick')}
-      </p>
-      <div className="flex flex-wrap justify-center gap-1.5">
-        {WIZARD_TYPES.map((type) => (
-          <span
-            // Remounted when picked, so the tap plays
-            key={type === selected ? `${type}-picked` : type}
-            className={cn(
-              'rounded-full border px-2.5 py-1 text-xs font-semibold',
-              type === selected && 'landing-tap',
-              type === selected
-                ? 'border-primary bg-primary text-primary-foreground shadow-md'
-                : 'bg-card text-muted-foreground'
-            )}
+    <div className="w-full max-w-lg space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {EVENT_TYPES.map((item) => (
+          <button
+            type="button"
+            className={choice}
+            key={item.id}
+            aria-pressed={type === item}
+            onClick={() => setType(item)}
           >
-            {t(`organizer:eventTypes.${type}.title`)}
-          </span>
+            {t(`organizer:eventTypes.${item.id}.title`)}
+          </button>
         ))}
       </div>
-      <ul key={selected} className="space-y-2 rounded-2xl border bg-card p-4 shadow-lg">
-        {highlights.map((highlight, index) => (
-          <li
-            key={highlight}
-            className="landing-fade-up flex items-center gap-2 text-sm"
-            style={{ animationDelay: `${index * 250}ms` }}
+      <div
+        key={type.id}
+        className="landing-fade-up flex flex-wrap items-center justify-center gap-4 rounded-2xl border bg-card p-4 shadow-sm"
+      >
+        <MarketItem item={type.item} className="landing-pop h-24 w-28" />
+        <div className="min-w-0 flex-auto basis-48 space-y-2">
+          {highlights.map((text, i) => (
+            <p
+              key={text}
+              className="landing-fade-up flex items-center gap-2 text-sm"
+              style={{ animationDelay: i * 90 + 'ms' }}
+            >
+              <Check className="size-4 shrink-0 text-primary" />
+              {text}
+            </p>
+          ))}
+          <MarketingLink
+            to={page(BAZAAR_TYPE_PAGES[type.id])}
+            className="inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline"
           >
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Check className="size-3" />
-            </span>
-            {highlight}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// --- Discounts without a new label ------------------------------------------------------
-
-/** 20 € on the tag → the seller taps −50 % → the checkout charges 10 €, same label */
-const DISCOUNT_PHASES = [1300, 600, 2800];
-
-function DiscountDemo({ running }: { running: boolean }) {
-  const { t } = useTranslation('landing');
-  const phase = usePhaseLoop(DISCOUNT_PHASES, running);
-  const tapped = phase === 1;
-  const discounted = phase === 2;
-  return (
-    <div className="flex w-full max-w-xs items-start justify-center gap-4">
-      <div className="flex flex-col items-center gap-2">
-        <HangTag className="w-20" title={t('features.highlights.discount.demo.item')} price={20} />
-        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">
-          <Check className="size-3" /> {t('features.highlights.discount.demo.sameLabel')}
-        </span>
-      </div>
-      <div className="mt-3 w-40 space-y-2 rounded-2xl border bg-card p-3 shadow-lg">
-        <p className="truncate text-xs text-muted-foreground">
-          {t('features.highlights.discount.demo.item')}
-        </p>
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span
-            className={cn(
-              'whitespace-nowrap font-extrabold tabular-nums transition-all duration-300',
-              discounted ? 'text-sm text-muted-foreground line-through' : 'text-xl'
-            )}
-          >
-            {euro(20)}
-          </span>
-          {discounted && (
-            <span className="landing-pop whitespace-nowrap text-xl font-extrabold tabular-nums text-primary">
-              {euro(10)}
-            </span>
-          )}
+            {t('kinds.more')}
+            <ArrowRight className="size-4" />
+          </MarketingLink>
         </div>
-        <span
-          className={cn(
-            'block rounded-lg py-1.5 text-center text-xs font-bold',
-            discounted ? 'bg-muted text-muted-foreground' : 'bg-primary text-primary-foreground',
-            tapClass(tapped)
-          )}
-        >
-          {discounted
-            ? t('features.highlights.discount.demo.active')
-            : t('features.highlights.discount.demo.action')}
-        </span>
       </div>
     </div>
   );
 }
 
-// --- Price offers -----------------------------------------------------------------------
-
-/** A visitor offers 15 € for the 20 € item → the seller accepts → valid at the checkout */
-const OFFER_PHASES = [700, 1400, 700, 3000];
-
-function OfferDemo({ running }: { running: boolean }) {
+function DiscountDemo() {
   const { t } = useTranslation('landing');
-  const phase = usePhaseLoop(OFFER_PHASES, running);
+  const [discount, setDiscount] = useState(25);
   return (
-    <div className="grid w-full max-w-2xl items-center gap-3 sm:grid-cols-3 sm:gap-4">
-      {/* The visitor asks */}
-      <Reveal show={phase >= 1}>
-        <div className="max-w-[16rem] rounded-2xl rounded-bl-sm border bg-card p-3 shadow-lg sm:max-w-none">
-          <p className="text-[0.65rem] font-semibold text-muted-foreground">
-            {t('features.highlights.offer.demo.visitor')}
-          </p>
-          <p className="text-sm font-semibold">
-            {t('features.highlights.offer.demo.offer', { price: euro(15) })}
-          </p>
+    <div className="w-full max-w-sm">
+      <div
+        className="relative mx-auto w-fit origin-top motion-safe:transition-transform"
+        style={{ transform: `rotate(${(discount - 25) / 6}deg)` }}
+      >
+        <MarketItem item="clothing" className="h-36 w-44 sm:h-44 sm:w-56" />
+        <HangTag
+          className="market-tag absolute -right-3 top-4 w-16 origin-top rotate-12 drop-shadow-md"
+          price={20}
+          title={t('tour.clothing.item')}
+        />
+      </div>
+      <div className="mt-3 rounded-2xl border bg-card p-5 shadow-md">
+        <label className="block text-sm font-semibold">
+          <span className="flex justify-between">
+            {t('features.discount')}
+            <span aria-hidden="true" className="font-bold text-primary">
+              {discount} %
+            </span>
+          </span>
+          <input
+            type="range"
+            aria-valuetext={discount + ' %'}
+            min="0"
+            max="50"
+            step="5"
+            value={discount}
+            onChange={(event) => setDiscount(event.target.valueAsNumber)}
+            className="my-2 h-6 w-full cursor-pointer accent-primary"
+          />
+        </label>
+        <div className="flex items-center justify-between gap-2 border-t pt-3">
+          <span className="text-sm font-bold">{t('features.highlights.offer.demo.checkout')}</span>
+          <output className="text-2xl font-extrabold tabular-nums text-primary">
+            {euro(20 * (1 - discount / 100))}
+          </output>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OfferDemo() {
+  const { t } = useTranslation('landing');
+  const [accepted, setAccepted] = useState<boolean>();
+  return (
+    <div className="w-full max-w-sm space-y-4">
+      <div className="landing-fade-up mr-6 flex items-center gap-3 rounded-2xl rounded-bl-sm border bg-card p-4 shadow-sm">
+        <MarketItem item="bike" className="w-20 shrink-0" />
+        <div>
           <p className="text-xs text-muted-foreground">
             {t('features.highlights.offer.demo.item', { price: euro(20) })}
           </p>
-        </div>
-      </Reveal>
-      {/* The seller decides with one tap */}
-      <Reveal show={phase >= 1}>
-        <div className="mx-auto max-w-[16rem] space-y-2 rounded-2xl border bg-card p-3 shadow-lg sm:max-w-none">
-          <p className="text-[0.65rem] font-semibold text-muted-foreground">
-            {t('features.highlights.offer.demo.inbox')}
+          <p className="font-semibold">
+            {t('features.highlights.offer.demo.offer', { price: euro(15) })}
           </p>
-          <p className="text-lg font-extrabold tabular-nums">{euro(15)}</p>
-          {phase < 3 ? (
-            <div className="grid grid-cols-2 gap-1.5">
-              <span
-                className={cn(
-                  'rounded-lg bg-primary py-1.5 text-center text-xs font-bold text-primary-foreground',
-                  tapClass(phase === 2)
-                )}
-              >
-                {t('features.highlights.offer.demo.accept')}
-              </span>
-              <span className="rounded-lg bg-muted py-1.5 text-center text-xs font-bold text-muted-foreground">
-                {t('features.highlights.offer.demo.decline')}
-              </span>
-            </div>
-          ) : (
-            <p className="landing-pop flex items-center justify-center gap-1 rounded-lg bg-success-soft py-1.5 text-xs font-bold text-success-soft-foreground">
-              <Check className="size-3.5" /> {t('features.highlights.offer.demo.accepted')}
-            </p>
-          )}
         </div>
-      </Reveal>
-      {/* And the checkout charges the new price */}
-      <Reveal show={phase >= 3}>
-        <div className="ml-auto max-w-[16rem] rounded-2xl rounded-br-sm bg-success-soft p-3 text-success-soft-foreground shadow-lg sm:max-w-none">
-          <p className="text-xs font-semibold">{t('features.highlights.offer.demo.checkout')}</p>
-          <p className="text-2xl font-extrabold tabular-nums">{euro(15)}</p>
+      </div>
+      <div
+        className="landing-fade-up ml-6 rounded-2xl rounded-br-sm border bg-card p-4 shadow-sm"
+        style={{ animationDelay: '120ms' }}
+      >
+        <p className="mb-2 text-sm font-bold">{t('features.highlights.offer.demo.inbox')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[true, false].map((yes) => (
+            <button
+              key={String(yes)}
+              type="button"
+              className={choice}
+              aria-pressed={accepted === yes}
+              onClick={() => setAccepted(yes)}
+            >
+              {t(
+                yes
+                  ? 'features.highlights.offer.demo.accept'
+                  : 'features.highlights.offer.demo.decline'
+              )}
+            </button>
+          ))}
         </div>
-      </Reveal>
+      </div>
+      <div
+        aria-live="polite"
+        className="flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-card px-4 font-bold"
+      >
+        {t('features.highlights.offer.demo.checkout')}
+        <span key={String(accepted)} className="landing-pop text-xl text-primary">
+          {euro(accepted ? 15 : 20)}
+        </span>
+        <button
+          type="button"
+          onClick={() => setAccepted(undefined)}
+          className="cursor-pointer rounded-full p-2 hover:bg-muted"
+          aria-label={t('features.reset')}
+        >
+          <RotateCcw className="size-4" />
+        </button>
+      </div>
     </div>
   );
 }
 
-// --- The tiles --------------------------------------------------------------------------
-
-interface Highlight {
-  id: 'offline' | 'wizard' | 'discount' | 'offer';
-  icon: LucideIcon;
-  Demo: (props: { running: boolean }) => ReactNode;
-  /** Wide tiles span two of three columns on large screens */
-  wide?: boolean;
-}
-
-const HIGHLIGHTS: Highlight[] = [
-  { id: 'offline', icon: WifiOff, Demo: OfflineDemo, wide: true },
-  { id: 'wizard', icon: Sparkles, Demo: WizardDemo },
-  { id: 'discount', icon: BadgePercent, Demo: DiscountDemo },
-  { id: 'offer', icon: Handshake, Demo: OfferDemo, wide: true },
-];
-
-function HighlightTile({ highlight }: { highlight: Highlight }) {
+function LabelDemo() {
   const { t } = useTranslation('landing');
-  const { ref, inView } = useInView<HTMLLIElement>(0.4);
-  const reducedMotion = usePrefersReducedMotion();
-  const { Demo, icon: Icon, id } = highlight;
+  const [index, setIndex] = useState(0);
+  const { item } = labelItems[index];
   return (
-    <li
-      ref={ref}
-      className={cn(
-        'flex flex-col overflow-hidden rounded-[2rem] border bg-card shadow-sm',
-        highlight.wide && 'lg:col-span-2'
-      )}
-    >
-      <div
-        aria-hidden="true"
-        className="flex min-h-60 flex-1 items-center justify-center bg-gradient-to-br from-primary/10 via-muted/40 to-transparent p-5 sm:min-h-64"
+    <div className="w-full max-w-xs text-center">
+      <div key={item} className="landing-fade-up" aria-live="polite">
+        <MarketItem item={item} className="mx-auto mb-4 h-28 w-36" />
+        <ExampleLabel example={labelItems[index]} />
+      </div>
+      <button
+        type="button"
+        className={cn(action, 'mt-6 inline-flex items-center gap-2')}
+        onClick={() => setIndex((index + 1) % labelItems.length)}
       >
-        <Demo running={inView && !reducedMotion} />
-      </div>
-      <div className="space-y-1.5 p-6">
-        <h3 className="flex items-center gap-2 text-lg font-bold">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Icon className="size-4" />
-          </span>
-          {t(`features.highlights.${id}.title`)}
-        </h3>
-        <p className="text-pretty text-muted-foreground">{t(`features.highlights.${id}.text`)}</p>
-      </div>
-    </li>
+        {t('features.highlights.labels.next')}
+        <ArrowRight className="size-4" />
+      </button>
+    </div>
   );
 }
 
-/** The highlight tiles: wide and narrow ones in turn, a bento grid on large screens. */
+const examples = [
+  { id: 'discount', icon: BadgePercent, Demo: DiscountDemo },
+  { id: 'offer', icon: Handshake, Demo: OfferDemo },
+  { id: 'offline', icon: WifiOff, Demo: OfflineDemo },
+  { id: 'labels', icon: Tags, Demo: LabelDemo },
+  { id: 'payment', icon: CreditCard, Demo: CardPaymentScene },
+  { id: 'wizard', icon: Sparkles, Demo: WizardDemo },
+] as const;
+
 export function FeatureHighlights() {
+  const { t } = useTranslation('landing');
+  const gallery = useDemoGallery(examples.length);
+  const { active, select } = gallery;
+  const { id, Demo } = examples[active];
   return (
-    <ul className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-3">
-      {HIGHLIGHTS.map((highlight) => (
-        <HighlightTile key={highlight.id} highlight={highlight} />
-      ))}
-    </ul>
+    <section {...gallery.swipe} aria-label={t('features.try')} className="mx-auto max-w-6xl px-4">
+      <div className="grid overflow-hidden rounded-[2rem] border bg-card shadow-sm lg:grid-cols-[2fr_3fr]">
+        <div className="p-4 sm:p-8 lg:p-10">
+          <div className="grid grid-cols-2 gap-2">
+            {examples.map(({ id, icon: Icon }, i) => (
+              <button
+                type="button"
+                className={cn(
+                  choice,
+                  'flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs min-[370px]:flex-row sm:gap-2 sm:py-3 sm:text-sm lg:flex-col xl:flex-row'
+                )}
+                key={id}
+                aria-pressed={i === active}
+                onClick={() => select(i)}
+              >
+                <Icon className="size-4 shrink-0 sm:size-5" />
+                {t(`features.highlights.${id}.short`)}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4">
+            <GalleryControls
+              gallery={gallery}
+              titles={examples.map((example) => t(`features.highlights.${example.id}.short`))}
+            />
+          </div>
+          <div key={id} className="landing-fade-up mt-4 space-y-2" aria-live="polite">
+            <h2 className={panelTitle}>{t(`features.highlights.${id}.title`)}</h2>
+            <p className="text-pretty leading-relaxed text-muted-foreground">
+              {t(`features.highlights.${id}.text`)}
+            </p>
+            {(id === 'labels' || id === 'payment') && (
+              <a
+                href={id === 'labels' ? '#universal-labels' : '#card-payment'}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                {t('features.details')}
+                <ArrowRight className="size-4" />
+              </a>
+            )}
+          </div>
+        </div>
+        <div
+          key={id}
+          className="landing-fade-up flex min-h-96 items-center justify-center bg-gradient-to-br from-primary/10 via-muted/60 to-primary/5 p-4 sm:p-8"
+        >
+          <Demo />
+        </div>
+      </div>
+    </section>
   );
 }

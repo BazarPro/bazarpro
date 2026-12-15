@@ -27,10 +27,7 @@ async fn sign_in(app: &TestApp, email: &str) -> String {
 }
 
 async fn count(db: &PgPool, sql: &str) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar!(db, sqlx::AssertSqlSafe(sql))
 }
 
 async fn event_id(db: &PgPool, title: &str) -> String {
@@ -181,17 +178,15 @@ async fn bazaars_in_every_state(db: PgPool) {
     // The views of organizers, sellers and admins work on the data
     let kids = event_id(&db, "Kinderbasar Kita Sonnenschein").await;
     // Universal labels: the seller's lasting code instead of the number of this bazaar
-    let item: String = sqlx::query_scalar(
+    let item: String = scalar!(
+        &db,
         "SELECT p.id::text FROM products p
            JOIN event_products ep ON ep.product_id = p.id
            JOIN events e ON e.id = ep.event_id
            JOIN users u ON u.id = p.vendor_id
          WHERE e.title = 'Kinderbasar Kita Sonnenschein' AND u.email = 'anna.schmidt@example.org'
          LIMIT 1",
-    )
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    );
     let labels = ok(
         &app,
         "labels.getLabelData",
@@ -344,15 +339,15 @@ async fn bazaars_in_every_state(db: PgPool) {
     );
 
     // The next deploy of a review app only moves the running bazaars to today
-    sqlx::query("UPDATE events SET start_date = now() - interval '9 days', end_date = now() - interval '2 days' WHERE title = 'Kinderbasar Kita Sonnenschein'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '9 days', end_date = now() - interval '2 days' WHERE title = 'Kinderbasar Kita Sonnenschein'"
+    );
     // Seeded days ago: the bike market with its hand-in and pickup of that day
-    sqlx::query("UPDATE events SET start_date = start_date - interval '6 days', end_date = end_date - interval '6 days', dropoff_start = dropoff_start - interval '6 days', dropoff_end = dropoff_end - interval '6 days', pickup_start = pickup_start - interval '6 days', pickup_end = pickup_end - interval '6 days' WHERE title = 'Fahrradflohmarkt Ulm'")
-        .execute(&db)
-        .await
-        .unwrap();
+    exec!(
+        &db,
+        "UPDATE events SET start_date = start_date - interval '6 days', end_date = end_date - interval '6 days', dropoff_start = dropoff_start - interval '6 days', dropoff_end = dropoff_end - interval '6 days', pickup_start = pickup_start - interval '6 days', pickup_end = pickup_end - interval '6 days' WHERE title = 'Fahrradflohmarkt Ulm'"
+    );
     let skipped = demo::run(&app.state, options(Locale::De)).await.unwrap();
     assert!(skipped.contains("übersprungen"), "{skipped}");
     // Hand-in and pickup moved along with the sale, not left days before it

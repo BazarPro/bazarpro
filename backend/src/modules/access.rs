@@ -14,14 +14,14 @@ pub async fn is_platform_admin(
     let Some(user_id) = user_id else {
         return Ok(false);
     };
-    let admin: Option<bool> = sqlx::query_scalar(
+    let admin: Option<bool> = sql_scalar!(
+        fetch_optional,
+        conn,
         "SELECT system_role = 'admin' AND status IS DISTINCT FROM 'banned'
                 AND status IS DISTINCT FROM 'deleted'
          FROM users WHERE id = $1",
+        user_id
     )
-    .bind(user_id)
-    .fetch_optional(conn)
-    .await?
     .flatten();
     Ok(admin.unwrap_or(false))
 }

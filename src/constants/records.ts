@@ -53,7 +53,3 @@ export const VENDOR_PAYOUT_STATUS_OPTIONS = {
     badgeVariant: 'outline' as const,
   }),
 };
-
-export function vendorPayoutStatusFromPaid(paid: boolean) {
-  return paid ? VENDOR_PAYOUT_STATUS_OPTIONS.paid : VENDOR_PAYOUT_STATUS_OPTIONS.pending;
-}

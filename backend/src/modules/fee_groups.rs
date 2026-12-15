@@ -39,6 +39,8 @@ pub struct SellerFees {
     pub group: Option<FeeGroup>,
     /// Percent of each sale
     pub commission: Decimal,
+    /// Least commission in € per sold item (#362)
+    pub min_commission: Option<Decimal>,
     /// € per accepted item
     pub intake_fee: Option<Decimal>,
     /// All fees of the seller together at most
@@ -53,6 +55,7 @@ impl SellerFees {
         Self {
             group: None,
             commission: event.commission,
+            min_commission: features.min_commission,
             intake_fee: features.intake_fee.filter(|fee| *fee > Decimal::ZERO),
             max_fees_per_seller: features.max_fees_per_seller,
             max_items_per_seller: features.max_items_per_seller,
@@ -65,14 +68,32 @@ impl SellerFees {
         Self {
             group: Some(group.clone()),
             commission: group.commission,
+            min_commission: group.min_commission,
             intake_fee: group.intake_fee.filter(|fee| *fee > Decimal::ZERO),
             max_fees_per_seller: group.max_fees_per_seller.or(base.max_fees_per_seller),
             max_items_per_seller: group.max_items_per_seller.or(base.max_items_per_seller),
         }
     }
 
-    /// The commission of a sale at `total`, in cents
+    /// The commission of a sale at `total`, in cents: the percentage, at least
+    /// `min_commission`, never more than the price. The app computes the same
+    /// (commissionOf, src/lib/checkout.ts).
     pub fn commission_of(&self, total: Decimal) -> Option<Decimal> {
+        let percentage = self.percentage_of(total)?;
+        Some(match self.min_commission {
+            Some(least) => percentage.max(least.min(total)),
+            None => percentage,
+        })
+    }
+
+    /// Whether the least commission decides the commission of a sale at `total`
+    pub fn min_commission_applies(&self, total: Decimal) -> bool {
+        self.percentage_of(total)
+            .zip(self.commission_of(total))
+            .is_some_and(|(percentage, commission)| commission > percentage)
+    }
+
+    fn percentage_of(&self, total: Decimal) -> Option<Decimal> {
         total
             .checked_mul(self.commission)
             .map(|c| (c / Decimal::ONE_HUNDRED).cents())
@@ -80,13 +101,14 @@ impl SellerFees {
 }
 
 /// Which of two fee sets is cheaper for the seller: the lower commission, then the lower
-/// intake fee, then the lower cap. The app sorts the same (compareFees in feeGroups.ts).
+/// least commission, then the lower intake fee, then the lower cap. The app sorts the same (compareFees in feeGroups.ts).
 /// Deliberately not by the expected total: that would need the seller's items and could
 /// switch the group with every sale. The editor tells organizers that commission decides.
 fn compare(a: &SellerFees, b: &SellerFees) -> Ordering {
     let key = |f: &SellerFees| {
         (
             f.commission,
+            f.min_commission.unwrap_or_default(),
             f.intake_fee.unwrap_or_default(),
             f.max_fees_per_seller.unwrap_or(Decimal::MAX),
         )
@@ -215,7 +237,9 @@ impl FeeBook {
         let default = SellerFees::of_event(event);
         let mut by_seller = HashMap::new();
         if !event.resolved_features().fee_groups.is_empty() {
-            let rows: Vec<FeeBookRow> = sqlx::query_as(
+            let rows: Vec<FeeBookRow> = sql_as!(
+                fetch_all,
+                conn,
                 "SELECT u.user_id, s.fee_group_id, s.fee_group_decided_at, bool_or(u.helper) FROM (
                    SELECT user_id, false AS helper FROM event_sellers
                    WHERE event_id = $1 AND fee_group_id IS NOT NULL
@@ -224,10 +248,8 @@ impl FeeBook {
                  ) u
                  LEFT JOIN event_sellers s ON s.event_id = $1 AND s.user_id = u.user_id
                  GROUP BY u.user_id, s.fee_group_id, s.fee_group_decided_at",
-            )
-            .bind(event.id)
-            .fetch_all(conn)
-            .await?;
+                event.id
+            );
             for (seller, stored, decided_at, helper) in rows {
                 let member = Membership {
                     stored,
@@ -274,16 +296,18 @@ pub async fn reprice_seller_sales(
     seller: Uuid,
 ) -> sqlx::Result<()> {
     let fees = seller_fees(&mut *conn, event, seller).await?;
-    let rows: Vec<(Uuid, Decimal, Decimal, Decimal, bool)> = sqlx::query_as(
-        "SELECT id, total_amount, commission_amount, payout_amount, direct_sale FROM purchases
+    let rows: Vec<(Uuid, Decimal, Decimal, Decimal, bool, bool)> = sql_as!(
+        fetch_all,
+        &mut *conn,
+        "SELECT id, total_amount, commission_amount, payout_amount, direct_sale,
+           min_commission_applied FROM purchases
          WHERE event_id = $1 AND seller_id = $2 ORDER BY created_at, id",
-    )
-    .bind(event.id)
-    .bind(seller)
-    .fetch_all(&mut *conn)
-    .await?;
+        event.id,
+        seller
+    );
     let mut paid_directly = Decimal::ZERO;
-    for (id, total, commission, payout, direct) in rows {
+    for (id, total, commission, payout, direct, least_applied) in rows {
+        let least_applies = fees.min_commission_applies(total);
         let full = fees.commission_of(total).unwrap_or(commission);
         let (due, rest) = if direct {
             let due = sales::capped_commission(full, paid_directly, fees.max_fees_per_seller);
@@ -293,15 +317,16 @@ pub async fn reprice_seller_sales(
         } else {
             (full, total - full)
         };
-        if due != commission {
-            sqlx::query(
-                "UPDATE purchases SET commission_amount = $2, payout_amount = $3 WHERE id = $1",
-            )
-            .bind(id)
-            .bind(due)
-            .bind(rest)
-            .execute(&mut *conn)
-            .await?;
+        if due != commission || least_applies != least_applied {
+            sql_exec!(
+                &mut *conn,
+                "UPDATE purchases SET commission_amount = $2, payout_amount = $3,
+                   min_commission_applied = $4 WHERE id = $1",
+                id,
+                due,
+                rest,
+                least_applies
+            );
         }
     }
     Ok(())
@@ -449,12 +474,13 @@ async fn choose_fee_group(ctx: &mut Ctx, args: ChooseArgs) -> AppResult<()> {
     if has_accepted_items(ctx.conn(), event.id, user).await? {
         return Err(AppError::bad_request("feeGroup.locked"));
     }
-    sqlx::query("UPDATE event_sellers SET fee_group_id = $3 WHERE event_id = $1 AND user_id = $2")
-        .bind(event.id)
-        .bind(user)
-        .bind(args.group_id)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_sellers SET fee_group_id = $3 WHERE event_id = $1 AND user_id = $2",
+        event.id,
+        user,
+        args.group_id
+    );
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(user));
     Ok(())
@@ -483,18 +509,17 @@ async fn decide(
         return Err(AppError::bad_request("seller.notSeller"));
     }
     sales::lock_seller_fees(ctx.conn(), event.id, seller).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_sellers SET fee_group_id = CASE WHEN $3 THEN $4 ELSE fee_group_id END,
            fee_group_decided_at = now(), fee_group_decided_by = $5
          WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(event.id)
-    .bind(seller)
-    .bind(group.is_some())
-    .bind(group.flatten())
-    .bind(by)
-    .execute(ctx.conn())
-    .await?;
+        event.id,
+        seller,
+        group.is_some(),
+        group.flatten(),
+        by
+    );
     reprice_seller_sales(ctx.conn(), event, seller).await?;
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(seller));
@@ -693,6 +718,46 @@ mod tests {
         member.decided_at = Some(Utc::now());
         assert!(member.pending(&event).is_none());
         assert_eq!(member.fees(&event).commission, Decimal::new(5, 0));
+    }
+
+    #[test]
+    fn at_least_the_least_commission_but_never_more_than_the_price() {
+        let cents = |cents: i64| Decimal::new(cents, 2);
+        let event = event(json!({
+            "minCommission": 0.5,
+            "feeGroups": [
+                { "id": "members", "label": "Mitglieder", "commission": 10, "minCommission": 0.2,
+                  "assignment": "manual" },
+                { "id": "helpers", "label": "Helfer", "commission": 0, "assignment": "helpers" }
+            ]
+        }));
+        let fees = fees_for(&event, None, false);
+        // 10 %, at least 0.50 €: the same cases as in src/lib/checkout.test.ts
+        for (price, commission, least) in [
+            (0, 0, false),
+            (30, 30, true),
+            (100, 50, true),
+            (500, 50, false),
+            (510, 51, false),
+            (2000, 200, false),
+        ] {
+            assert_eq!(
+                fees.commission_of(cents(price)),
+                Some(cents(commission)),
+                "{price}"
+            );
+            assert_eq!(fees.min_commission_applies(cents(price)), least, "{price}");
+        }
+        // Same percentage: the lower least commission is cheaper
+        let members = fees_for(&event, Some("members"), false);
+        assert_eq!(
+            members.group.as_ref().map(|g| g.id.as_str()),
+            Some("members")
+        );
+        assert_eq!(members.commission_of(cents(100)), Some(cents(20)));
+        // A group without one does not take over the bazaar's: helpers pay nothing
+        let helpers = fees_for(&event, None, true);
+        assert_eq!(helpers.commission_of(cents(100)), Some(cents(0)));
     }
 
     #[test]

@@ -173,10 +173,7 @@ async fn contact_messages_need_the_privacy_consent(db: PgPool) {
         .mutation("messages.sendMessage", message(true), None)
         .await;
     assert!(sent.body["value"].is_string());
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM contact_messages")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let count: i64 = scalar!(&db, "SELECT count(*) FROM contact_messages");
     assert_eq!(count, 1);
 }
 
@@ -206,9 +203,6 @@ async fn contact_messages_are_limited_in_size_and_number(db: PgPool) {
     let limited = send(message("max@example.org", "Hallo")).await;
     assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(limited.body["code"], "contact.rateLimited");
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM contact_messages")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let count: i64 = scalar!(&db, "SELECT count(*) FROM contact_messages");
     assert_eq!(count, 30);
 }

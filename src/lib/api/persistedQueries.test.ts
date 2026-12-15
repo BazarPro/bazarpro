@@ -165,6 +165,26 @@ describe('openPersistedQueries', () => {
     expect(await q.flush()).toBe(true);
   });
 
+  it('retries a failed owner change and its answers with the next batch', async () => {
+    const q = await openPersistedQueries();
+    q.claim('old');
+    q.put('private', 1);
+    await q.flush();
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementationOnce(() => {
+      throw new Error('full');
+    });
+    q.claim('new');
+    q.put('first', 2);
+    expect(await q.flush()).toBe(false);
+    q.put('next', 3);
+    expect(await q.flush()).toBe(true);
+    const reopened = await openPersistedQueries();
+    expect(reopened.owner()).toBe('new');
+    expect(reopened.has('private')).toBe(false);
+    expect((await reopened.load('first'))?.value).toBe(2);
+    expect((await reopened.load('next'))?.value).toBe(3);
+  });
+
   it('reports a write the device aborts', async () => {
     const q = await openPersistedQueries();
     const original = IDBDatabase.prototype.transaction;

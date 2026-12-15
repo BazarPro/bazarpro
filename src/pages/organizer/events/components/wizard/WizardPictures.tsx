@@ -1,7 +1,7 @@
 import { Check, Lock } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ItemKind } from '../../../../../components/illustrations/ItemIllustrations';
+import type { ItemKind } from '../../../../../components/illustrations/MarketScene';
 import { Button } from '../../../../../components/ui/button';
 import { ImageUpload } from '../../../../../components/ui/ImageUpload';
 import { Label } from '../../../../../components/ui/label';

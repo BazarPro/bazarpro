@@ -20,22 +20,22 @@ async fn key(conn: &mut PgConnection, config: &Config) -> sqlx::Result<Vec<u8>> 
     if let Some(key) = &config.identity_hmac_key {
         return Ok(key.as_bytes().to_vec());
     }
-    let stored: Option<Vec<u8>> =
-        sqlx::query_scalar("SELECT value FROM instance_secrets WHERE name = $1")
-            .bind(KEY_NAME)
-            .fetch_optional(&mut *conn)
-            .await?;
+    let stored: Option<Vec<u8>> = sql_scalar!(
+        fetch_optional,
+        &mut *conn,
+        "SELECT value FROM instance_secrets WHERE name = $1",
+        KEY_NAME
+    );
     if let Some(key) = stored {
         return Ok(key);
     }
     // A parallel first use may win; then its key is the one
-    sqlx::query(
+    sql_exec!(
+        &mut *conn,
         "INSERT INTO instance_secrets (name, value) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING",
-    )
-    .bind(KEY_NAME)
-    .bind(rand::random::<[u8; 32]>().to_vec())
-    .execute(&mut *conn)
-    .await?;
+        KEY_NAME,
+        rand::random::<[u8; 32]>().to_vec()
+    );
     sqlx::query_scalar("SELECT value FROM instance_secrets WHERE name = $1")
         .bind(KEY_NAME)
         .fetch_one(conn)
@@ -61,15 +61,9 @@ pub async fn ban(
     until: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     let hmac = email_hmac(conn, config, email).await?;
-    sqlx::query(
-        "INSERT INTO banned_identities (email_hmac, expires_at) VALUES ($1, $2)
+    sql_exec!(conn, "INSERT INTO banned_identities (email_hmac, expires_at) VALUES ($1, $2)
          ON CONFLICT (email_hmac) DO UPDATE SET
-           banned_at = now(), expires_at = GREATEST(banned_identities.expires_at, EXCLUDED.expires_at)",
-    )
-    .bind(hmac)
-    .bind(until)
-    .execute(conn)
-    .await?;
+           banned_at = now(), expires_at = GREATEST(banned_identities.expires_at, EXCLUDED.expires_at)", hmac, until);
     Ok(())
 }
 

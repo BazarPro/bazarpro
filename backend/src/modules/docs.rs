@@ -344,12 +344,14 @@ pub const EVENT_COLUMNS: &str = concat!(
 );
 
 pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Event>> {
-    let row: Option<EventRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {EVENT_COLUMNS} FROM events e WHERE e.id = $1"
-    )))
-    .bind(id)
-    .fetch_optional(conn)
-    .await?;
+    let row: Option<EventRow> = sql_as!(
+        fetch_optional,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_COLUMNS} FROM events e WHERE e.id = $1"
+        )),
+        id
+    );
     Ok(row.map(Event::from))
 }
 
@@ -357,10 +359,11 @@ pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Eve
 /// event (the last place of the market) run one at a time.
 /// Does not block inserts that only reference the event.
 pub async fn lock_event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<()> {
-    sqlx::query("SELECT 1 FROM events WHERE id = $1 FOR NO KEY UPDATE")
-        .bind(id)
-        .execute(conn)
-        .await?;
+    sql_exec!(
+        conn,
+        "SELECT 1 FROM events WHERE id = $1 FOR NO KEY UPDATE",
+        id
+    );
     Ok(())
 }
 
@@ -373,12 +376,14 @@ pub async fn events_where<P>(
 where
     P: for<'q> sqlx::Encode<'q, sqlx::Postgres> + sqlx::Type<sqlx::Postgres> + Send,
 {
-    let rows: Vec<EventRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {EVENT_COLUMNS} FROM events e WHERE {condition} ORDER BY e.start_date, e.id"
-    )))
-    .bind(param)
-    .fetch_all(conn)
-    .await?;
+    let rows: Vec<EventRow> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_COLUMNS} FROM events e WHERE {condition} ORDER BY e.start_date, e.id"
+        )),
+        param
+    );
     Ok(rows.into_iter().map(Event::from).collect())
 }
 
@@ -483,12 +488,14 @@ pub const PRODUCT_COLUMNS: &str = "p.id, p.created_at, p.title, p.vendor_id, p.d
     p.label_printed_at";
 
 pub async fn product(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Product>> {
-    let row: Option<ProductRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {PRODUCT_COLUMNS} FROM products p WHERE p.id = $1"
-    )))
-    .bind(id)
-    .fetch_optional(conn)
-    .await?;
+    let row: Option<ProductRow> = sql_as!(
+        fetch_optional,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {PRODUCT_COLUMNS} FROM products p WHERE p.id = $1"
+        )),
+        id
+    );
     Ok(row.map(Product::from))
 }
 
@@ -501,12 +508,14 @@ pub async fn products_where<P>(
 where
     P: for<'q> sqlx::Encode<'q, sqlx::Postgres> + sqlx::Type<sqlx::Postgres> + Send,
 {
-    let rows: Vec<ProductRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {PRODUCT_COLUMNS} FROM products p WHERE {condition} ORDER BY p.created_at, p.id"
-    )))
-    .bind(param)
-    .fetch_all(conn)
-    .await?;
+    let rows: Vec<ProductRow> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {PRODUCT_COLUMNS} FROM products p WHERE {condition} ORDER BY p.created_at, p.id"
+        )),
+        param
+    );
     Ok(rows.into_iter().map(Product::from).collect())
 }
 
@@ -569,6 +578,8 @@ pub struct EventSeller {
     pub fee_group_label: Option<String>,
     /// The commission percent applied at the payout
     pub commission_percent: Option<Decimal>,
+    /// The least commission per sold item applied at the payout (#362)
+    pub min_commission: Option<Decimal>,
     #[serde(with = "ms_opt")]
     pub private_seller_confirmed_at: Option<DateTime<Utc>>,
     pub seller_snapshot: Option<Value>,
@@ -578,7 +589,7 @@ pub const EVENT_SELLER_COLUMNS: &str =
     "id, created_at, event_id, user_id, total_fee, commission_fee,
     sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, number, intake_fee,
     intake_fee_items, fee_cap_credit, fee_group_id, fee_group_decided_at, fee_group_label,
-    commission_percent, private_seller_confirmed_at, seller_snapshot";
+    commission_percent, min_commission, private_seller_confirmed_at, seller_snapshot";
 
 pub async fn event_seller(
     conn: &mut PgConnection,
@@ -628,6 +639,8 @@ pub struct Purchase {
     pub seller_number: Option<i32>,
     /// Paid to the seller at the item; the cash desk took only the commission
     pub direct_sale: bool,
+    /// Booked with the least commission per item instead of the percentage (#362)
+    pub min_commission_applied: bool,
 }
 
 impl Purchase {
@@ -658,7 +671,7 @@ pub fn desk_takes(direct: bool, total: Decimal, commission: Decimal) -> Decimal 
 pub const PURCHASE_COLUMNS: &str = "id, created_at, product_id, event_id, seller_id, total_amount,
     commission_amount, payout_amount, payout_status, payout_date, discount_percent, list_price,
     price_source::text AS price_source, offer_id, product_title, category_id, category_label,
-    product_attributes, seller_number, direct_sale";
+    product_attributes, seller_number, direct_sale, min_commission_applied";
 
 pub async fn purchases_where<P>(
     conn: &mut PgConnection,

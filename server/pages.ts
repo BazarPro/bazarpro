@@ -7,7 +7,7 @@ import {
   type PublicEvent,
   type PublicProduct,
 } from './seo.ts';
-import { staticRoutesFor, type InstanceMode } from './public-routes.ts';
+import { LEGAL_ROUTES, staticRoutesFor, type InstanceMode } from './public-routes.ts';
 import { buildSitemap, type SitemapEvent, type SitemapProduct } from './sitemap.ts';
 
 export interface PageResult {
@@ -72,7 +72,7 @@ export async function resolvePage(
 export async function resolveSitemap(
   backend: BackendQueryClient,
   siteUrl: string,
-  mode: InstanceMode = 'platform'
+  mode: InstanceMode | 'app' = 'platform'
 ): Promise<string | null> {
   try {
     const events =
@@ -87,8 +87,8 @@ export async function resolveSitemap(
       for (const product of eventProducts) products.set(product._id, product);
     }
     return buildSitemap(siteUrl, publicEvents, [...products.values()], {
-      staticRoutes: staticRoutesFor(mode),
-      localized: mode !== 'single',
+      staticRoutes: mode === 'app' ? LEGAL_ROUTES : staticRoutesFor(mode),
+      localized: mode === 'platform',
     });
   } catch (err) {
     if (err instanceof BackendUnavailableError) {

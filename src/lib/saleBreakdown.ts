@@ -67,9 +67,12 @@ export function buildPriceLines(sale: SaleInfo, copy: InvoiceCopy): PriceLine[] 
     const percent = feePercent(sale);
     lines.push({
       label:
-        percent === null
-          ? text('price.fee')
-          : text('price.feePercent', { percent: formatPercent(percent) }),
+        // The least commission per item is no percentage of the price (#362)
+        sale.minCommissionApplied
+          ? text('price.feeLeast')
+          : percent === null
+            ? text('price.fee')
+            : text('price.feePercent', { percent: formatPercent(percent) }),
       amount: -sale.commission,
       kind: 'deduction',
     });

@@ -34,15 +34,19 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<BTreeMap<String, bool>> 
     ctx.read(TOPIC);
     let rows: Vec<(String, bool)> = match args.key {
         Some(key) => {
-            sqlx::query_as("SELECT key, value FROM feature_flags WHERE key = $1")
-                .bind(key)
-                .fetch_all(ctx.conn())
-                .await?
+            sql_as!(
+                fetch_all,
+                ctx.conn(),
+                "SELECT key, value FROM feature_flags WHERE key = $1",
+                key
+            )
         }
         None => {
-            sqlx::query_as("SELECT key, value FROM feature_flags")
-                .fetch_all(ctx.conn())
-                .await?
+            sql_as!(
+                fetch_all,
+                ctx.conn(),
+                "SELECT key, value FROM feature_flags"
+            )
         }
     };
     Ok(rows.into_iter().collect())
@@ -57,15 +61,8 @@ struct SetArgs {
 }
 
 async fn set(ctx: &mut Ctx, args: SetArgs) -> AppResult<()> {
-    sqlx::query(
-        "INSERT INTO feature_flags (key, value, description) VALUES ($1, $2, $3)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description",
-    )
-    .bind(args.key)
-    .bind(args.value)
-    .bind(args.description)
-    .execute(ctx.conn())
-    .await?;
+    sql_exec!(ctx.conn(), "INSERT INTO feature_flags (key, value, description) VALUES ($1, $2, $3)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description", args.key, args.value, args.description);
     ctx.touch(TOPIC);
     Ok(())
 }
@@ -99,16 +96,16 @@ async fn list_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminFlag>> {
     require_admin(ctx).await?;
     ctx.read(TOPIC);
     let keys: Vec<&str> = ADMIN_FLAGS.iter().map(|(key, _)| *key).collect();
-    let rows: Vec<StoredFlag> = sqlx::query_as(
+    let rows: Vec<StoredFlag> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT f.key, f.value, f.updated_at,
            COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name, u.email)
              AS updated_by
          FROM feature_flags f LEFT JOIN users u ON u.id = f.updated_by
          WHERE f.key = ANY($1)",
-    )
-    .bind(&keys)
-    .fetch_all(ctx.conn())
-    .await?;
+        &keys
+    );
     Ok(ADMIN_FLAGS
         .iter()
         .map(|(key, default)| {
@@ -137,16 +134,15 @@ async fn update(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     if !ADMIN_FLAGS.iter().any(|(key, _)| *key == args.key) {
         return Err(AppError::bad_request("featureFlags.unknown"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO feature_flags (key, value, updated_at, updated_by) VALUES ($1, $2, now(), $3)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
            updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by",
-    )
-    .bind(&args.key)
-    .bind(args.value)
-    .bind(admin)
-    .execute(ctx.conn())
-    .await?;
+        &args.key,
+        args.value,
+        admin
+    );
     ctx.touch(TOPIC);
     Ok(())
 }

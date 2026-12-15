@@ -39,13 +39,13 @@ impl Bazaar {
     /// A user with this postal code and country in the profile
     async fn person(&self, name: &str, zip: Option<&str>, country: &str) -> (Uuid, String) {
         let user = fixtures::user(&self.db, name).await;
-        sqlx::query("UPDATE users SET zip_code = $2, country = $3 WHERE id = $1")
-            .bind(user)
-            .bind(zip)
-            .bind(country)
-            .execute(&self.db)
-            .await
-            .unwrap();
+        exec!(
+            &self.db,
+            "UPDATE users SET zip_code = $2, country = $3 WHERE id = $1",
+            user,
+            zip,
+            country
+        );
         (user, fixtures::session(&self.db, user).await)
     }
 
@@ -61,8 +61,7 @@ impl Bazaar {
 
     async fn seller(&self, name: &str) -> (Uuid, String) {
         let (user, session) = self.person(name, Some("89073"), "DE").await;
-        let joined = self.join(&session, json!({})).await;
-        assert_eq!(joined.status, StatusCode::OK, "{}", joined.body);
+        self.join(&session, json!({})).await.ok();
         (user, session)
     }
 
@@ -100,14 +99,12 @@ impl Bazaar {
     }
 
     async fn is_seller(&self, user: Uuid) -> bool {
-        sqlx::query_scalar(
+        scalar!(
+            &self.db,
             "SELECT EXISTS (SELECT 1 FROM event_roles WHERE event_id = $1 AND user_id = $2 AND role = 'seller')",
+            self.event,
+            user
         )
-        .bind(self.event)
-        .bind(user)
-        .fetch_one(&self.db)
-        .await
-        .unwrap()
     }
 
     async fn preview(&self) -> i64 {
@@ -118,8 +115,8 @@ impl Bazaar {
                 json!({ "eventId": self.event, "audience": "withoutItems" }),
                 Some(&self.organizer),
             )
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            .await
+            .ok();
         reply.body["value"]["recipients"].as_i64().unwrap()
     }
 
@@ -131,8 +128,8 @@ impl Bazaar {
                 json!({ "eventId": self.event }),
                 Some(&self.organizer),
             )
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            .await
+            .ok();
         reply.body["value"]
             .as_array()
             .unwrap()
@@ -188,15 +185,14 @@ async fn invitations_and_the_team_pass_the_region(db: PgPool) {
     let b = Bazaar::new(db, region()).await;
     // An invitation by mail is the organizer's exception
     let (guest, guest_session) = b.person("Gast", Some("10115"), "DE").await;
-    let sent = b
-        .app
+    b.app
         .mutation(
             "eventInvitations.send",
             json!({ "eventId": b.event, "email": "gast@test.example", "helper": false }),
             Some(&b.organizer),
         )
-        .await;
-    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+        .await
+        .ok();
     b.app.run_jobs().await;
     let token = {
         let sent = b.app.sent.lock().unwrap();
@@ -204,8 +200,9 @@ async fn invitations_and_the_team_pass_the_region(db: PgPool) {
         let start = html.find("/invite/").unwrap() + 8;
         html[start..start + html[start..].find('"').unwrap()].to_owned()
     };
-    let joined = b.join(&guest_session, json!({ "invitation": token })).await;
-    assert_eq!(joined.status, StatusCode::OK, "{}", joined.body);
+    b.join(&guest_session, json!({ "invitation": token }))
+        .await
+        .ok();
     assert!(b.is_seller(guest).await);
 
     // A helper sells whenever they like
@@ -217,17 +214,16 @@ async fn invitations_and_the_team_pass_the_region(db: PgPool) {
     );
 
     // Not the access code: everyone needs it once it is set, so it is no exception
-    sqlx::query("UPDATE events SET access_code = 'RAD' WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET access_code = 'RAD' WHERE id = $1",
+        b.event
+    );
     let (_, berlin) = b.person("Berlin", Some("10117"), "DE").await;
     let refused = b.join(&berlin, json!({ "accessCode": "RAD" })).await;
     assert_eq!(refused.body["code"], "join.postalCode", "{}", refused.body);
     let (_, ulm) = b.person("Ulm", Some("89073"), "DE").await;
-    let joined = b.join(&ulm, json!({ "accessCode": "RAD" })).await;
-    assert_eq!(joined.status, StatusCode::OK, "{}", joined.body);
+    b.join(&ulm, json!({ "accessCode": "RAD" })).await.ok();
 
     // The region did not let them in, so their postal code is not fixed either
     for session in [&guest_session, &helper_session] {
@@ -236,11 +232,10 @@ async fn invitations_and_the_team_pass_the_region(db: PgPool) {
             .query("users.isMyPostalCodeFixed", json!({}), Some(session))
             .await;
         assert_eq!(fixed.body["value"], json!(false), "{}", fixed.body);
-        let moved = b
-            .app
+        b.app
             .mutation("users.update", json!({ "zipCode": "20095" }), Some(session))
-            .await;
-        assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+            .await
+            .ok();
     }
 }
 
@@ -248,16 +243,12 @@ async fn invitations_and_the_team_pass_the_region(db: PgPool) {
 async fn the_region_is_saved_short_and_checked(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
     let edit = |features: Value| b.edit(features);
-    let saved = edit(json!({ "allowedPostalCodes": {
+    edit(json!({ "allowedPostalCodes": {
         "DE": ["890", " 89 ", "7322", "73"], "at": ["6"], "CH": []
     } }))
-    .await;
-    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
-    let features: Value = sqlx::query_scalar("SELECT features FROM events WHERE id = $1")
-        .bind(b.event)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+    .await
+    .ok();
+    let features: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
     let saved_region = json!({ "AT": ["6"], "DE": ["73", "89"] });
     assert_eq!(features["allowedPostalCodes"], saved_region);
 
@@ -266,11 +257,7 @@ async fn the_region_is_saved_short_and_checked(db: PgPool) {
         edit(json!({ "discounts": false })).await.status,
         StatusCode::OK
     );
-    let features: Value = sqlx::query_scalar("SELECT features FROM events WHERE id = $1")
-        .bind(b.event)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+    let features: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
     assert_eq!(features["allowedPostalCodes"], saved_region);
 
     let wrong = edit(json!({ "allowedPostalCodes": { "DE": ["89a"] } })).await;
@@ -284,11 +271,7 @@ async fn the_region_is_saved_short_and_checked(db: PgPool) {
             .status,
         StatusCode::OK
     );
-    let features: Value = sqlx::query_scalar("SELECT features FROM events WHERE id = $1")
-        .bind(b.event)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+    let features: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
     assert!(features.get("allowedPostalCodes").is_none(), "{features}");
 }
 
@@ -296,32 +279,28 @@ async fn the_region_is_saved_short_and_checked(db: PgPool) {
 /// seller and an excluded seller without items.
 async fn crowd(b: &Bazaar) -> (Uuid, Uuid, Uuid, Uuid) {
     let (anna, anna_session) = b.seller("Anna").await;
-    let announced = b.announce(anna, &anna_session).await;
-    assert_eq!(announced.status, StatusCode::OK, "{}", announced.body);
+    b.announce(anna, &anna_session).await.ok();
     let (ben, _) = b.seller("Ben").await;
     let (cleo, _) = b.seller("Cleo").await;
     let rejected = fixtures::product(&b.db, cleo, "Kaputt", 5.0).await;
     fixtures::event_product(&b.db, b.event, rejected, "rejected").await;
     let (helper, _) = b.seller("Helfer").await;
     fixtures::role(&b.db, b.event, helper, "coorganizer").await;
-    let walk_in: Uuid = sqlx::query_scalar(
+    let walk_in: Uuid = scalar!(
+        &b.db,
         "INSERT INTO users (name, managed_by_event_id, status) VALUES ('Vor Ort', $1, 'active') RETURNING id",
-    )
-    .bind(b.event)
-    .fetch_one(&b.db)
-    .await
-    .unwrap();
+        b.event
+    );
     fixtures::role(&b.db, b.event, walk_in, "seller").await;
     let (excluded, _) = b.seller("Ausgeschlossen").await;
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventExclusions.exclude",
             json!({ "eventId": b.event, "userId": excluded }),
             Some(&b.organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     (anna, ben, cleo, helper)
 }
 
@@ -349,15 +328,14 @@ async fn sellers_without_items_get_their_own_message(db: PgPool) {
             }),
             Some(&b.organizer),
         )
-        .await;
-    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+        .await
+        .ok();
     assert_eq!(sent.body["value"], 2);
-    let audience: String =
-        sqlx::query_scalar("SELECT audience::text FROM event_broadcasts WHERE event_id = $1")
-            .bind(b.event)
-            .fetch_one(&b.db)
-            .await
-            .unwrap();
+    let audience: String = scalar!(
+        &b.db,
+        "SELECT audience::text FROM event_broadcasts WHERE event_id = $1",
+        b.event
+    );
     assert_eq!(audience, "withoutItems");
 }
 
@@ -366,11 +344,11 @@ async fn the_organizer_unregisters_all_sellers_without_items(db: PgPool) {
     let b = Bazaar::new(db, json!({ "photosOptional": true })).await;
     let (anna, ben, cleo, helper) = crowd(&b).await;
     // Full: Anna, Ben and Cleo take the places, the team and the excluded take none
-    sqlx::query("UPDATE events SET vendor_limit = 3 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET vendor_limit = 3 WHERE id = $1",
+        b.event
+    );
     let (_, late) = b.person("Spät", Some("89073"), "DE").await;
     assert_eq!(
         b.join(&late, json!({})).await.body["code"],
@@ -386,28 +364,24 @@ async fn the_organizer_unregisters_all_sellers_without_items(db: PgPool) {
 
     let reply = b
         .unregister(&b.organizer, Some("Die Plätze sind knapp."))
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(reply.body["value"], 2);
     assert!(b.is_seller(anna).await && b.is_seller(helper).await);
     assert!(!b.is_seller(ben).await && !b.is_seller(cleo).await);
-    let rows: i64 = sqlx::query_scalar(
+    let rows: i64 = scalar!(
+        &b.db,
         "SELECT count(*) FROM event_sellers WHERE event_id = $1 AND user_id = ANY($2)",
-    )
-    .bind(b.event)
-    .bind(vec![ben, cleo])
-    .fetch_one(&b.db)
-    .await
-    .unwrap();
+        b.event,
+        vec![ben, cleo]
+    );
     assert_eq!(rows, 0);
     // The rejected item stays rejected, as when leaving on one's own
-    let rejected: i64 = sqlx::query_scalar(
+    let rejected: i64 = scalar!(
+        &b.db,
         "SELECT count(*) FROM event_products WHERE event_id = $1 AND status = 'rejected'",
-    )
-    .bind(b.event)
-    .fetch_one(&b.db)
-    .await
-    .unwrap();
+        b.event
+    );
     assert_eq!(rejected, 1);
     assert!(b.without_items_in_list().await.is_empty());
 
@@ -428,8 +402,7 @@ async fn the_organizer_unregisters_all_sellers_without_items(db: PgPool) {
 
     // Not excluded: Ben's place is free and he joins again
     let ben_session = fixtures::session(&b.db, ben).await;
-    let again = b.join(&ben_session, json!({})).await;
-    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    b.join(&ben_session, json!({})).await.ok();
 
     // Nothing left to do: none, and no mails
     let reply = b.unregister(&b.organizer, None).await;
@@ -460,15 +433,13 @@ async fn an_item_announced_meanwhile_keeps_its_seller(db: PgPool) {
     );
     assert_eq!(unregistered.status, StatusCode::OK, "{}", unregistered.body);
     for ((user, _), reply) in sellers.iter().zip(announced) {
-        let item: bool = sqlx::query_scalar(
+        let item: bool = scalar!(
+            &b.db,
             "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                             WHERE ep.event_id = $1 AND p.vendor_id = $2)",
-        )
-        .bind(b.event)
-        .bind(user)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+            b.event,
+            user
+        );
         // Either the item came first and the seller stays, or the seller left first and
         // the item was refused: never an item of someone no longer at the bazaar
         if reply.status == StatusCode::OK {
@@ -507,8 +478,7 @@ async fn sellers_of_a_region_keep_their_postal_code(db: PgPool) {
     };
     let (_, outsider) = b.person("Noch nicht dabei", Some("10115"), "DE").await;
     assert_eq!(fixed(outsider.clone()).await, json!(false));
-    let ok = update(outsider, json!({ "zipCode": "89073" })).await;
-    assert_eq!(ok.status, StatusCode::OK, "{}", ok.body);
+    update(outsider, json!({ "zipCode": "89073" })).await.ok();
 
     let (seller, session) = b.seller("Dabei").await;
     assert_eq!(fixed(session.clone()).await, json!(true));
@@ -518,25 +488,20 @@ async fn sellers_of_a_region_keep_their_postal_code(db: PgPool) {
         assert!(refused.body.to_string().contains("profile.postalCodeFixed"));
     }
     // The same code and country, as the profile form sends them, and other fields pass
-    let same = update(
+    update(
         session.clone(),
         json!({ "zipCode": " 89073", "country": "DE", "phone": "0731 1" }),
     )
-    .await;
-    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    .await
+    .ok();
 
     // Free again once the bazaar is over
-    sqlx::query("UPDATE events SET start_date = now() - interval '2 days', end_date = now() - interval '1 day' WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
-    let moved = update(session, json!({ "zipCode": "10115" })).await;
-    assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
-    let zip: Option<String> = sqlx::query_scalar("SELECT zip_code FROM users WHERE id = $1")
-        .bind(seller)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET start_date = now() - interval '2 days', end_date = now() - interval '1 day' WHERE id = $1",
+        b.event
+    );
+    update(session, json!({ "zipCode": "10115" })).await.ok();
+    let zip: Option<String> = scalar!(&b.db, "SELECT zip_code FROM users WHERE id = $1", seller);
     assert_eq!(zip.as_deref(), Some("10115"));
 }

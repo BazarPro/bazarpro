@@ -36,35 +36,29 @@ fn token_hash(token: &str) -> Vec<u8> {
 /// Creates a session and returns the token for the cookie.
 pub async fn create(conn: &mut PgConnection, user_id: Uuid) -> sqlx::Result<String> {
     let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-    sqlx::query(
+    sql_exec!(
+        &mut *conn,
         "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + $3)",
-    )
-    .bind(user_id)
-    .bind(token_hash(&token))
-    .bind(LIFETIME)
-    .execute(&mut *conn)
-    .await?;
-    sqlx::query("UPDATE users SET last_login_at = now() WHERE id = $1")
-        .bind(user_id)
-        .execute(conn)
-        .await?;
+        user_id,
+        token_hash(&token),
+        LIFETIME
+    );
+    sql_exec!(
+        conn,
+        "UPDATE users SET last_login_at = now() WHERE id = $1",
+        user_id
+    );
     Ok(token)
 }
 
 pub async fn delete(conn: &mut PgConnection, session_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM sessions WHERE id = $1")
-        .bind(session_id)
-        .execute(conn)
-        .await?;
+    sql_exec!(conn, "DELETE FROM sessions WHERE id = $1", session_id);
     Ok(())
 }
 
 /// Signs the user out everywhere else, e.g. after a password reset.
 pub async fn delete_all_of_user(conn: &mut PgConnection, user_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-        .bind(user_id)
-        .execute(conn)
-        .await?;
+    sql_exec!(conn, "DELETE FROM sessions WHERE user_id = $1", user_id);
     Ok(())
 }
 
@@ -74,11 +68,12 @@ pub async fn delete_others_of_user(
     user_id: Uuid,
     keep: Uuid,
 ) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND id <> $2")
-        .bind(user_id)
-        .bind(keep)
-        .execute(conn)
-        .await?;
+    sql_exec!(
+        conn,
+        "DELETE FROM sessions WHERE user_id = $1 AND id <> $2",
+        user_id,
+        keep
+    );
     Ok(())
 }
 
@@ -129,29 +124,27 @@ pub struct AuthUser {
 
 impl AuthUser {
     pub async fn from_token(conn: &mut PgConnection, token: &str) -> sqlx::Result<Option<Self>> {
-        let row: Option<(Uuid, Uuid, bool)> = sqlx::query_as(
-            // Deleted and banned users are signed out when their status is set; the check
+        let row: Option<(Uuid, Uuid, bool)> = sql_as!(
+            fetch_optional,
+            &mut *conn, // Deleted and banned users are signed out when their status is set; the check
             // holds for every path that sets it, also one that forgets the sessions
             "SELECT s.id, s.user_id, s.last_seen_at < now() - $2
              FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()
                AND u.status NOT IN ('deleted', 'banned')",
-        )
-        .bind(token_hash(token))
-        .bind(TOUCH_AFTER)
-        .fetch_optional(&mut *conn)
-        .await?;
+            token_hash(token),
+            TOUCH_AFTER
+        );
         let Some((session_id, user_id, stale)) = row else {
             return Ok(None);
         };
         if stale {
-            sqlx::query(
+            sql_exec!(
+                conn,
                 "UPDATE sessions SET last_seen_at = now(), expires_at = now() + $2 WHERE id = $1",
-            )
-            .bind(session_id)
-            .bind(LIFETIME)
-            .execute(conn)
-            .await?;
+                session_id,
+                LIFETIME
+            );
         }
         Ok(Some(Self {
             user_id,

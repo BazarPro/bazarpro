@@ -75,12 +75,12 @@ impl Bazaar {
     }
 
     async fn set_features(&self, features: Value) {
-        sqlx::query("UPDATE events SET features = $2 WHERE id = $1")
-            .bind(self.event)
-            .bind(features)
-            .execute(&self.db)
-            .await
-            .unwrap();
+        exec!(
+            &self.db,
+            "UPDATE events SET features = $2 WHERE id = $1",
+            self.event,
+            features
+        );
     }
 
     async fn roles(&self, user: Uuid) -> Vec<String> {
@@ -111,11 +111,11 @@ impl Bazaar {
     }
 
     async fn status(&self, relation: Uuid) -> String {
-        sqlx::query_scalar("SELECT status::text FROM event_products WHERE id = $1")
-            .bind(relation)
-            .fetch_one(&self.db)
-            .await
-            .unwrap()
+        scalar!(
+            &self.db,
+            "SELECT status::text FROM event_products WHERE id = $1",
+            relation
+        )
     }
 
     /// Turns down the items as not handed in, all sellers' or one seller's
@@ -155,21 +155,19 @@ async fn closed_registration_lets_only_invited_people_in(db: PgPool) {
     assert_eq!(b.join(b.seller, json!({})).await.status, StatusCode::OK);
 
     // An invitation still works, so the organizer can take latecomers in
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventInvitations.send",
             json!({ "eventId": b.event, "email": "neu@test.example", "helper": false }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let mails = b.mails().await;
     let html = &mails.last().unwrap().2;
     let start = html.find("/invite/").unwrap() + 8;
     let token = &html[start..start + html[start..].find('"').unwrap()];
-    let reply = b.join(newcomer, json!({ "invitation": token })).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.join(newcomer, json!({ "invitation": token })).await.ok();
     assert_eq!(b.roles(newcomer).await, ["seller"]);
 }
 
@@ -194,8 +192,7 @@ async fn registration_opens_and_closes_with_its_window(db: PgPool) {
         "registrationEndsAt": now_ms() + HOUR_MS
     }))
     .await;
-    let reply = b.join(newcomer, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.join(newcomer, json!({})).await.ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -246,15 +243,14 @@ async fn the_organizer_sets_the_registration_in_the_settings(db: PgPool) {
         .await;
     assert_eq!(reply.body["code"], "event.registrationWindow");
 
-    let reply = b
+    b
         .app
         .mutation(
             "events.editEvent",
             edit(json!({ "registrationOpen": true, "registrationStartsAt": start, "registrationEndsAt": end })),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await.ok();
     let stored = features().await;
     assert_eq!(stored["registrationOpen"], json!(true));
     // Times in `features` are kept as numbers of milliseconds, like the discount start
@@ -303,15 +299,14 @@ async fn the_organizer_sets_the_registration_in_the_settings(db: PgPool) {
 async fn saving_settings_keeps_the_deadline_of_a_closed_registration(db: PgPool) {
     let end = now_ms() + HOUR_MS;
     let b = Bazaar::new(db, json!({ "registrationEndsAt": end })).await;
-    let reply = b
-        .app
+    b.app
         .mutation(
             "events.setRegistrationOpen",
             json!({ "eventId": b.event, "open": false }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     let event = b
         .app
         .query(
@@ -324,8 +319,7 @@ async fn saving_settings_keeps_the_deadline_of_a_closed_registration(db: PgPool)
         .clone();
     // The form of a closed registration, and an older app that knows nothing of it
     for features in [json!({ "registrationOpen": false }), json!({})] {
-        let reply = b
-            .app
+        b.app
             .mutation(
                 "events.editEvent",
                 json!({
@@ -344,8 +338,8 @@ async fn saving_settings_keeps_the_deadline_of_a_closed_registration(db: PgPool)
                 }),
                 Some(&b.as_organizer),
             )
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            .await
+            .ok();
     }
     b.app
         .mutation(
@@ -354,11 +348,7 @@ async fn saving_settings_keeps_the_deadline_of_a_closed_registration(db: PgPool)
             Some(&b.as_organizer),
         )
         .await;
-    let stored: Value = sqlx::query_scalar("SELECT features FROM events WHERE id = $1")
-        .bind(b.event)
-        .fetch_one(&b.db)
-        .await
-        .unwrap();
+    let stored: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
     assert_eq!(stored["registrationOpen"], json!(true));
     assert_eq!(stored["registrationEndsAt"].as_f64(), Some(end as f64));
 }
@@ -403,8 +393,7 @@ async fn the_organizer_switches_the_registration_on_the_sellers_page(db: PgPool)
     );
 
     // Closing keeps the window for later
-    let reply = switch(false, &b.as_organizer).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    switch(false, &b.as_organizer).await.ok();
     let stored = features().await;
     assert_eq!(stored["registrationOpen"], json!(false));
     assert_eq!(stored["registrationEndsAt"].as_f64(), Some(end as f64));
@@ -420,8 +409,7 @@ async fn the_organizer_switches_the_registration_on_the_sellers_page(db: PgPool)
     assert_eq!(stored["registrationOpen"], json!(true));
     assert_eq!(stored.get("registrationStartsAt"), None);
     assert_eq!(stored["registrationEndsAt"].as_f64(), Some(end as f64));
-    let reply = b.join(newcomer, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.join(newcomer, json!({})).await.ok();
 
     // A deadline already passed would keep it closed: it goes
     b.set_features(json!({ "registrationEndsAt": now_ms() - HOUR_MS }))
@@ -458,20 +446,19 @@ async fn an_excluded_seller_keeps_handed_in_items_only_announced_ones_refuse(db:
     assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
     assert_eq!(reply.body["code"], "exclusion.hasItems");
     assert!(b.mails().await.is_empty());
-    sqlx::query("UPDATE event_products SET status = 'rejected' WHERE id = $1")
-        .bind(announced)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE event_products SET status = 'rejected' WHERE id = $1",
+        announced
+    );
 
-    let reply = b
-        .exclude(
-            b.seller,
-            Some("  Beim letzten Mal nichts abgeholt  "),
-            &b.as_organizer,
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.exclude(
+        b.seller,
+        Some("  Beim letzten Mal nichts abgeholt  "),
+        &b.as_organizer,
+    )
+    .await
+    .ok();
     // Items handed in: still a seller, for the ID code and the return
     assert_eq!(b.roles(b.seller).await, ["seller"]);
     // Handed in: goes back in the normal return; rejected stays as it was
@@ -615,11 +602,11 @@ async fn an_excluded_seller_gets_a_marker_and_a_helper_one_for_organizing(db: Pg
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn excluded_sellers_cannot_join_again_nor_announce(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
-    sqlx::query("UPDATE events SET access_code = 'GEHEIM' WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET access_code = 'GEHEIM' WHERE id = $1",
+        b.event
+    );
     let invite = || {
         b.app.mutation(
             "eventInvitations.send",
@@ -687,15 +674,14 @@ async fn an_excluded_seller_cannot_leave_and_stays_in_the_seller_list(db: PgPool
 async fn the_organizer_takes_an_exclusion_back(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
     b.exclude(b.seller, None, &b.as_organizer).await;
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventExclusions.readmit",
             json!({ "eventId": b.event, "userId": b.seller }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     // A seller again, with the same number
     assert_eq!(b.roles(b.seller).await, ["seller"]);
     assert_eq!(
@@ -721,13 +707,11 @@ async fn the_organizer_takes_an_exclusion_back(db: PgPool) {
     let (_, subject, _) = b.mails().await.pop().unwrap();
     assert!(subject.contains("wieder"), "{subject}");
     // The marker of the exclusion goes, and the bazaar is no longer listed as excluded
-    let unread: i64 = sqlx::query_scalar(
+    let unread: i64 = scalar!(
+        &b.db,
         "SELECT count(*) FROM unread_notices WHERE user_id = $1 AND area = 'participation'",
-    )
-    .bind(b.seller)
-    .fetch_one(&b.db)
-    .await
-    .unwrap();
+        b.seller
+    );
     assert_eq!(unread, 0);
     let excluded = b
         .app
@@ -745,14 +729,13 @@ async fn taking_an_exclusion_back_respects_the_seller_limit(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
     b.exclude(b.seller, None, &b.as_organizer).await;
     // The freed place went to someone else (the helper is on the team and takes none)
-    sqlx::query("UPDATE events SET vendor_limit = 1 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET vendor_limit = 1 WHERE id = $1",
+        b.event
+    );
     let other = fixtures::user(&b.db, "Olga").await;
-    let joined = b.join(other, json!({})).await;
-    assert_eq!(joined.status, StatusCode::OK, "{}", joined.body);
+    b.join(other, json!({})).await.ok();
     let readmit = || {
         b.app.mutation(
             "eventExclusions.readmit",
@@ -764,20 +747,19 @@ async fn taking_an_exclusion_back_respects_the_seller_limit(db: PgPool) {
     // Still excluded
     assert!(b.roles(b.seller).await.is_empty());
     // Not excluded: nothing to take back, so the full bazaar does not matter
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventExclusions.readmit",
             json!({ "eventId": b.event, "userId": other }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    sqlx::query("UPDATE events SET vendor_limit = 2 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
         .await
-        .unwrap();
+        .ok();
+    exec!(
+        &b.db,
+        "UPDATE events SET vendor_limit = 2 WHERE id = $1",
+        b.event
+    );
     assert_eq!(readmit().await.status, StatusCode::OK);
     assert_eq!(b.roles(b.seller).await, ["seller"]);
 }
@@ -787,21 +769,20 @@ async fn without_a_seller_row_the_mail_tells_whether_joining_is_open(db: PgPool)
     let b = Bazaar::new(db, json!({ "registrationOpen": false })).await;
     let user = fixtures::user(&b.db, "Paul").await;
     // Excluded before joining, e.g. right after leaving
-    sqlx::query("INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)")
-        .bind(b.event)
-        .bind(user)
-        .execute(&b.db)
-        .await
-        .unwrap();
-    let reply = b
-        .app
+    exec!(
+        &b.db,
+        "INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)",
+        b.event,
+        user
+    );
+    b.app
         .mutation(
             "eventExclusions.readmit",
             json!({ "eventId": b.event, "userId": user }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert!(b.roles(user).await.is_empty());
     let (_, _, html) = b.mails().await.pop().unwrap();
     assert!(html.contains("Einladung"), "{html}");
@@ -840,12 +821,12 @@ async fn only_the_organizer_excludes_and_only_sellers_with_an_account(db: PgPool
         "seller.notParticipant"
     );
     let walk_in = fixtures::user(&b.db, "Vor Ort").await;
-    sqlx::query("UPDATE users SET managed_by_event_id = $2 WHERE id = $1")
-        .bind(walk_in)
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE users SET managed_by_event_id = $2 WHERE id = $1",
+        walk_in,
+        b.event
+    );
     fixtures::role(&b.db, b.event, walk_in, "seller").await;
     assert_eq!(
         b.exclude(walk_in, None, &b.as_organizer).await.body["code"],
@@ -860,8 +841,7 @@ async fn only_the_organizer_excludes_and_only_sellers_with_an_account(db: PgPool
     assert_eq!(b.roles(b.seller).await, ["seller"]);
 
     // Excluding a helper takes the helper role too
-    let reply = b.exclude(b.helper, None, &b.as_organizer).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.exclude(b.helper, None, &b.as_organizer).await.ok();
     assert!(b.roles(b.helper).await.is_empty());
 }
 
@@ -873,8 +853,7 @@ async fn a_rejected_item_is_neither_listed_nor_sold(db: PgPool) {
     let (product, relation) = b.item("Kaputter Roller", "announced").await;
     let (_, other) = b.item("Puppe", "announced").await;
 
-    let reply = b.reject(&[product], None, &b.as_helper).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let reply = b.reject(&[product], None, &b.as_helper).await.ok();
     assert_eq!(reply.body["value"]["rejectedCount"], 1);
     assert_eq!(b.status(relation).await, "rejected");
 
@@ -1030,12 +1009,11 @@ async fn the_seller_sees_the_rejection_and_cannot_announce_it_again(db: PgPool) 
         "{html}"
     );
     // The marker belongs to the bazaar's page, not to "My items"
-    let marker: (String, Option<Uuid>) =
-        sqlx::query_as("SELECT area::text, event_id FROM unread_notices WHERE user_id = $1")
-            .bind(b.seller)
-            .fetch_one(&b.db)
-            .await
-            .unwrap();
+    let marker: (String, Option<Uuid>) = row!(
+        &b.db,
+        "SELECT area::text, event_id FROM unread_notices WHERE user_id = $1",
+        b.seller
+    );
     assert_eq!(marker, ("messages".to_owned(), Some(b.event)));
 }
 
@@ -1084,8 +1062,7 @@ async fn rejecting_needs_the_intake_right_and_an_announced_item(db: PgPool) {
     assert_eq!(undo().await.body["code"], "product.incomplete");
     assert_eq!(b.status(relation).await, "rejected");
     b.set_features(json!({ "photosOptional": true })).await;
-    let undo = undo().await;
-    assert_eq!(undo.status, StatusCode::OK, "{}", undo.body);
+    undo().await.ok();
     assert_eq!(b.status(relation).await, "announced");
 }
 
@@ -1100,19 +1077,17 @@ async fn items_not_handed_in_are_rejected_with_one_mail_per_seller(db: PgPool) {
     // The helper sells too; already paid out, so the settlement is done
     let paid = fixtures::product(&b.db, b.helper, "Kreisel", 3.0).await;
     let paid_relation = fixtures::event_product(&b.db, b.event, paid, "announced").await;
-    sqlx::query(
+    exec!(
+        &b.db,
         "UPDATE event_sellers SET payout_received = true WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(b.event)
-    .bind(b.helper)
-    .execute(&b.db)
-    .await
-    .unwrap();
+        b.event,
+        b.helper
+    );
 
     let reply = b
         .reject(&[ball, roller, rad, paid], None, &b.as_organizer)
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     assert_eq!(
         reply.body["value"],
         json!({ "rejectedCount": 2, "sellerCount": 1 })
@@ -1142,15 +1117,14 @@ async fn a_rejection_is_not_taken_back_for_a_seller_who_left(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
     let (ball, relation) = b.item("Ball", "announced").await;
     b.reject(&[ball], None, &b.as_organizer).await;
-    let left = b
-        .app
+    b.app
         .mutation(
             "events.leaveEvent",
             json!({ "eventId": b.event }),
             Some(&b.as_seller),
         )
-        .await;
-    assert_eq!(left.status, StatusCode::OK, "{}", left.body);
+        .await
+        .ok();
     let undo = b
         .app
         .mutation(
@@ -1203,15 +1177,14 @@ async fn a_rejected_item_takes_no_place_in_the_item_limit(db: PgPool) {
     let (ball, relation) = b.item("Ball", "announced").await;
     b.reject(&[ball], None, &b.as_organizer).await;
     let product = fixtures::product(&b.db, b.seller, "Kreisel", 3.0).await;
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventProducts.addProductToEvent",
             json!({ "eventId": b.event, "productId": product }),
             Some(&b.as_seller),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
     // Taking the rejection back would go beyond the limit
     let undo = b
         .app
@@ -1241,11 +1214,11 @@ async fn the_team_joins_as_sellers_while_the_registration_is_closed(db: PgPool) 
         json!({ "registrationOpen": false, "photosOptional": true }),
     )
     .await;
-    sqlx::query("UPDATE events SET access_code = 'GEHEIM', vendor_limit = 1 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET access_code = 'GEHEIM', vendor_limit = 1 WHERE id = $1",
+        b.event
+    );
     let places = || async {
         b.app
             .query(
@@ -1260,8 +1233,7 @@ async fn the_team_joins_as_sellers_while_the_registration_is_closed(db: PgPool) 
     // The helper of the team sells too and takes no place
     assert_eq!(places().await, 1);
     // Closed, with a code and all places taken: the organizer still gets in
-    let reply = b.join(b.organizer, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.join(b.organizer, json!({})).await.ok();
     assert!(b.roles(b.organizer).await.contains(&"seller".to_owned()));
     assert_eq!(places().await, 1);
     // An administrator of the platform is not on the team of the bazaar
@@ -1277,33 +1249,31 @@ async fn the_team_joins_as_sellers_while_the_registration_is_closed(db: PgPool) 
         "join.vendorLimit"
     );
     let product = fixtures::product(&b.db, b.organizer, "Wippe", 5.0).await;
-    let reply = b
-        .app
+    b.app
         .mutation(
             "eventProducts.addProductToEvent",
             json!({ "eventId": b.event, "productId": product }),
             Some(&b.as_organizer),
         )
-        .await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        .await
+        .ok();
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn an_excluded_seller_who_handed_in_frees_the_place(db: PgPool) {
     let b = Bazaar::new(db, json!({})).await;
     b.item("Rad", "available").await;
-    sqlx::query("UPDATE events SET vendor_limit = 1 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET vendor_limit = 1 WHERE id = $1",
+        b.event
+    );
     let newcomer = fixtures::user(&b.db, "Neu").await;
     assert_eq!(
         b.join(newcomer, json!({})).await.body["code"],
         "join.vendorLimit"
     );
-    let reply = b.exclude(b.seller, None, &b.as_organizer).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.exclude(b.seller, None, &b.as_organizer).await.ok();
     // The role stays for the return, the place does not
     assert_eq!(b.roles(b.seller).await, ["seller"]);
     let event = b
@@ -1315,8 +1285,7 @@ async fn an_excluded_seller_who_handed_in_frees_the_place(db: PgPool) {
         )
         .await;
     assert_eq!(event.body["value"]["sellerCount"], 0, "{}", event.body);
-    let reply = b.join(newcomer, json!({})).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    b.join(newcomer, json!({})).await.ok();
     // The place is gone: taking the exclusion back would make it one seller too many
     let readmit = || {
         b.app.mutation(
@@ -1326,11 +1295,11 @@ async fn an_excluded_seller_who_handed_in_frees_the_place(db: PgPool) {
         )
     };
     assert_eq!(readmit().await.body["code"], "exclusion.vendorLimit");
-    sqlx::query("UPDATE events SET vendor_limit = 2 WHERE id = $1")
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
+    exec!(
+        &b.db,
+        "UPDATE events SET vendor_limit = 2 WHERE id = $1",
+        b.event
+    );
     assert_eq!(readmit().await.status, StatusCode::OK);
 }
 
@@ -1377,8 +1346,7 @@ async fn a_rejection_taken_back_is_told_and_not_after_the_payout(db: PgPool) {
     };
     assert_eq!(notices().await, 1);
 
-    let reply = undo(relation).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    undo(relation).await.ok();
     let mails = b.mails().await;
     let (to, subject, _) = mails.last().unwrap();
     assert_eq!(to, "sina@test.example");
@@ -1386,34 +1354,29 @@ async fn a_rejection_taken_back_is_told_and_not_after_the_payout(db: PgPool) {
     // The roller is still rejected: the marker stays
     assert_eq!(notices().await, 1);
 
-    sqlx::query(
+    exec!(
+        &b.db,
         "UPDATE event_sellers SET payout_received = true WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(b.event)
-    .bind(b.seller)
-    .execute(&b.db)
-    .await
-    .unwrap();
+        b.event,
+        b.seller
+    );
     assert_eq!(undo(other).await.body["code"], "seller.paidOutUndoFirst");
     assert_eq!(b.status(other).await, "rejected");
 
-    sqlx::query(
+    exec!(
+        &b.db,
         "UPDATE event_sellers SET payout_received = false WHERE event_id = $1 AND user_id = $2",
-    )
-    .bind(b.event)
-    .bind(b.seller)
-    .execute(&b.db)
-    .await
-    .unwrap();
+        b.event,
+        b.seller
+    );
     // An organizer message at the same bazaar, not read yet
-    sqlx::query("INSERT INTO unread_notices (user_id, area, event_id) VALUES ($1, 'messages', $2)")
-        .bind(b.seller)
-        .bind(b.event)
-        .execute(&b.db)
-        .await
-        .unwrap();
-    let reply = undo(other).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    exec!(
+        &b.db,
+        "INSERT INTO unread_notices (user_id, area, event_id) VALUES ($1, 'messages', $2)",
+        b.seller,
+        b.event
+    );
+    undo(other).await.ok();
     // Nothing rejected any more: the marker of the rejection goes, the message's stays
     assert_eq!(notices().await, 1);
 }

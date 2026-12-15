@@ -1,13 +1,10 @@
+import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { CheckCircle2, Github, GraduationCap, Heart, Linkedin, Server } from 'lucide-react';
-import { useMemo } from 'react';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
 import { GITHUB_URL, selfHostUrl } from '../../../lib/links';
-import { organization, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
-import { useStartActions } from './components/useStartActions';
 import { Trans, useTranslation } from 'react-i18next';
 
 const TEAM = ['Henning von Besser', 'Johannes Staudenraus', 'Ivo Zeitz'];
@@ -25,20 +22,19 @@ const STACK = [
 ];
 
 export function AboutPage() {
-  const { isAuthenticated, goToOrganizer, goToSeller } = useStartActions();
+  return (
+    <MarketingPageFrame page="/about">
+      <AboutContent />
+    </MarketingPageFrame>
+  );
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function AboutContent() {
   const { t, i18n } = useTranslation('company');
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language, and t changes with it
-  const jsonLd = useMemo(() => [organization(), softwareApplication()], [t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('about.seoTitle')}
-        description={t('about.seoDescription')}
-        canonical="/about"
-        jsonLd={jsonLd}
-      />
-
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t('about.eyebrow')}
@@ -49,58 +45,54 @@ export function AboutPage() {
               components={{ highlight: <span className="text-primary" /> }}
             />
           }
+          aside={
+            <ul className="divide-y rounded-[2rem] border bg-card px-6 shadow-sm sm:px-8">
+              <StatusItem
+                icon={CheckCircle2}
+                title={t('about.status.done.title')}
+                text={t('about.status.done.text')}
+              />
+              <StatusItem
+                icon={Heart}
+                title={t('about.status.free.title')}
+                text={t('about.status.free.text')}
+              />
+              <StatusItem
+                icon={Github}
+                title={t('about.status.openSource.title')}
+                text={t('about.status.openSource.text')}
+              />
+            </ul>
+          }
           actions={
             <>
-              <Button asChild size="lg" className="h-12 px-6 text-base font-semibold">
-                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-                  <Github className="mr-2 h-5 w-5" />
-                  {t('githubCode')}
-                </a>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="h-12 px-6 text-base font-semibold"
+              <a
+                className={primaryAction}
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                <a
-                  href={selfHostUrl(i18n.resolvedLanguage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Server className="mr-2 h-5 w-5" />
-                  {t('selfHost')}
-                </a>
-              </Button>
+                <Github className="size-5" />
+                {t('githubCode')}
+              </a>
+
+              <a
+                className={secondaryAction}
+                href={selfHostUrl(i18n.resolvedLanguage)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Server className="size-5" />
+                {t('selfHost')}
+              </a>
             </>
           }
         >
           {t('about.intro')}
         </MarketingHero>
 
-        {/* Status */}
-        <section className="pb-20 sm:pb-24">
-          <div className="container mx-auto grid max-w-5xl gap-4 px-4 sm:grid-cols-3">
-            <StatusCard
-              icon={CheckCircle2}
-              title={t('about.status.done.title')}
-              text={t('about.status.done.text')}
-            />
-            <StatusCard
-              icon={Heart}
-              title={t('about.status.free.title')}
-              text={t('about.status.free.text')}
-            />
-            <StatusCard
-              icon={Github}
-              title={t('about.status.openSource.title')}
-              text={t('about.status.openSource.text')}
-            />
-          </div>
-        </section>
-
         {/* Timeline */}
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('about.history.eyebrow')} title={t('about.history.title')} />
             <ol className="mx-auto max-w-3xl space-y-0">
@@ -119,7 +111,7 @@ export function AboutPage() {
                     <p className="text-sm font-semibold uppercase tracking-wider text-primary">
                       {t(`about.milestones.${milestone}.label`)}
                     </p>
-                    <h3 className="text-xl font-bold">
+                    <h3 className="text-lg font-bold">
                       {t(`about.milestones.${milestone}.title`)}
                     </h3>
                     <p className="text-pretty leading-relaxed text-muted-foreground">
@@ -133,7 +125,7 @@ export function AboutPage() {
         </section>
 
         {/* Team */}
-        <section className="py-20 sm:py-24">
+        <section className="py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('about.team.eyebrow')} title={t('about.team.title')}>
               {t('about.team.text')}
@@ -141,10 +133,7 @@ export function AboutPage() {
 
             <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
               {TEAM.map((name) => (
-                <div
-                  key={name}
-                  className="flex flex-col items-center rounded-[1.5rem] border bg-card p-6 text-center shadow-xs"
-                >
+                <div key={name} className="flex flex-col items-center text-center">
                   <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
                     {initials(name)}
                   </span>
@@ -154,7 +143,7 @@ export function AboutPage() {
               ))}
             </div>
 
-            <div className="mx-auto mt-6 flex max-w-4xl flex-col items-center gap-4 rounded-[1.5rem] border bg-card p-6 text-center shadow-xs sm:flex-row sm:text-left">
+            <div className="mx-auto mt-8 flex max-w-4xl flex-col items-center gap-4 border-t pt-6 text-center sm:flex-row sm:text-left">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <GraduationCap className="h-6 w-6" />
               </span>
@@ -187,7 +176,7 @@ export function AboutPage() {
         </section>
 
         {/* Contribute */}
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading
               eyebrow={t('about.contribute.eyebrow')}
@@ -216,15 +205,9 @@ export function AboutPage() {
           </div>
         </section>
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
-
-      <Footer />
-    </div>
+    </>
   );
 }
 
@@ -233,7 +216,7 @@ function initials(name: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`;
 }
 
-function StatusCard({
+function StatusItem({
   icon: Icon,
   title,
   text,
@@ -243,12 +226,14 @@ function StatusCard({
   text: string;
 }) {
   return (
-    <div className="rounded-[1.5rem] border bg-card p-6 shadow-xs">
-      <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+    <li className="flex items-start gap-4 py-5">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Icon className="h-5 w-5" />
       </span>
-      <h2 className="mb-1.5 text-lg font-bold">{title}</h2>
-      <p className="text-pretty text-sm leading-relaxed text-muted-foreground">{text}</p>
-    </div>
+      <div>
+        <h2 className="mb-1.5 text-lg font-bold">{title}</h2>
+        <p className="text-pretty text-sm leading-relaxed text-muted-foreground">{text}</p>
+      </div>
+    </li>
   );
 }

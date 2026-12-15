@@ -3,106 +3,6 @@
  * prefers-reduced-motion (animations disabled) renders a complete static scene.
  */
 
-/* Hero sale demo: one 6s cycle = scan -> sold stamp -> payout toast */
-@keyframes landing-scan {
-  0%,
-  6% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-  10% {
-    opacity: 1;
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(var(--landing-scan-distance, 5.5rem));
-  }
-  34%,
-  100% {
-    opacity: 0;
-    transform: translateY(var(--landing-scan-distance, 5.5rem));
-  }
-}
-
-@keyframes landing-stamp {
-  0%,
-  32% {
-    opacity: 0;
-    transform: scale(1.6) rotate(-12deg);
-  }
-  38% {
-    opacity: 1;
-    transform: scale(0.95) rotate(-12deg);
-  }
-  42%,
-  90% {
-    opacity: 1;
-    transform: scale(1) rotate(-12deg);
-  }
-  97%,
-  100% {
-    opacity: 0;
-    transform: scale(1) rotate(-12deg);
-  }
-}
-
-@keyframes landing-toast {
-  0%,
-  42% {
-    opacity: 0;
-    transform: translateY(0.75rem) scale(0.97);
-  }
-  50%,
-  90% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  97%,
-  100% {
-    opacity: 0;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* price shows right after the scan, "Verkauft" follows (landing-toast) */
-@keyframes landing-appear {
-  0%,
-  28% {
-    opacity: 0;
-    transform: translateY(0.4rem);
-  }
-  34%,
-  90% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  97%,
-  100% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-}
-
-@keyframes landing-swing {
-  0%,
-  100% {
-    transform: rotate(3deg);
-  }
-  50% {
-    transform: rotate(-3deg);
-  }
-}
-
-@keyframes landing-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 /* Continuous scan line for the process step "Scannen" */
 @keyframes landing-scan-loop {
   0%,
@@ -123,24 +23,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes landing-type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes landing-print {
-  from {
-    transform: translateY(-105%);
-  }
-  to {
-    transform: translateY(0);
   }
 }
 
@@ -229,37 +111,11 @@
   }
 }
 
-.landing-scan {
-  animation: landing-scan 6s ease-in-out infinite both;
-}
-.landing-stamp {
-  /* final state for reduced motion; the animation overrides it */
-  transform: rotate(-12deg);
-  animation: landing-stamp 6s ease-out infinite both;
-}
-.landing-toast {
-  animation: landing-toast 6s ease-out infinite both;
-}
-.landing-appear {
-  animation: landing-appear 6s ease-out infinite both;
-}
-.landing-swing {
-  animation: landing-swing 3s ease-in-out infinite;
-}
-.landing-float {
-  animation: landing-float 5s ease-in-out infinite;
-}
 .landing-scan-loop {
   animation: landing-scan-loop 2.4s ease-in-out infinite;
 }
 .landing-fade-up {
   animation: landing-fade-up 0.5s ease-out both;
-}
-.landing-type {
-  animation: landing-type 0.9s steps(18, end) both;
-}
-.landing-print {
-  animation: landing-print 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) both;
 }
 .landing-grow-x {
   transform-origin: left;
@@ -290,133 +146,9 @@
   animation: landing-grow-x var(--landing-step-duration, 5s) linear both;
 }
 
-/* Hero sale of two items (HeroSaleScene), one 8s cycle: scan the raincoat, scan the bike,
-   both in the cart, sold. Base styles show the final state (reduced motion). */
-@keyframes landing-hero-scan-a {
-  0%,
-  4% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-  7% {
-    opacity: 1;
-  }
-  20% {
-    opacity: 1;
-    transform: translateY(var(--landing-scan-distance, 3rem));
-  }
-  23%,
-  100% {
-    opacity: 0;
-    transform: translateY(var(--landing-scan-distance, 3rem));
-  }
-}
-@keyframes landing-hero-scan-b {
-  0%,
-  30% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-  33% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 1;
-    transform: translateY(var(--landing-scan-distance, 3rem));
-  }
-  49%,
-  100% {
-    opacity: 0;
-    transform: translateY(var(--landing-scan-distance, 3rem));
-  }
-}
-@keyframes landing-hero-line-a {
-  0%,
-  20% {
-    opacity: 0;
-    transform: translateY(0.4rem);
-  }
-  25%,
-  92% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  98%,
-  100% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-}
-@keyframes landing-hero-line-b {
-  0%,
-  46% {
-    opacity: 0;
-    transform: translateY(0.4rem);
-  }
-  51%,
-  92% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  98%,
-  100% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-}
-@keyframes landing-hero-sold {
-  0%,
-  58% {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.97);
-  }
-  64%,
-  92% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  98%,
-  100% {
-    opacity: 0;
-    transform: translateY(0) scale(1);
-  }
-}
-.landing-hero-scan-a,
-.landing-hero-scan-b {
-  opacity: 0;
-}
-.landing-hero-scan-a {
-  animation: landing-hero-scan-a 8s ease-in-out infinite both;
-}
-.landing-hero-scan-b {
-  animation: landing-hero-scan-b 8s ease-in-out infinite both;
-}
-.landing-hero-line-a {
-  animation: landing-hero-line-a 8s ease-out infinite both;
-}
-.landing-hero-line-b {
-  animation: landing-hero-line-b 8s ease-out infinite both;
-}
-.landing-hero-sold {
-  animation: landing-hero-sold 8s ease-out infinite both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .landing-hero-scan-a,
-  .landing-hero-scan-b,
-  .landing-hero-line-a,
-  .landing-hero-line-b,
-  .landing-hero-sold,
-  .landing-scan,
-  .landing-stamp,
-  .landing-toast,
-  .landing-appear,
-  .landing-swing,
-  .landing-float,
   .landing-scan-loop,
   .landing-fade-up,
-  .landing-type,
-  .landing-print,
   .landing-grow-x,
   .landing-pop,
   .landing-flash,
@@ -428,8 +160,157 @@
   }
 
   /* The scan line is purely decorative motion */
-  .landing-scan,
   .landing-scan-loop {
     display: none;
+  }
+}
+
+.market-tag {
+  rotate: 9deg;
+}
+.market-scan {
+  opacity: 0;
+}
+
+@keyframes market-scan {
+  0%,
+  15% {
+    opacity: 0;
+    top: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+    top: calc(100% - 2px);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    top: calc(100% - 2px);
+  }
+}
+
+@keyframes market-sale {
+  0%,
+  41% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.93);
+  }
+  49% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.035);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes market-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(5%) rotate(2deg);
+  }
+}
+
+@keyframes market-breeze {
+  50% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes market-drift {
+  to {
+    transform: translateX(24px);
+  }
+}
+
+@keyframes market-sparkle {
+  0%,
+  100% {
+    transform: scale(0.65);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .market-art {
+    animation: market-arrive 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .market-flowers,
+  .market-glint {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+  }
+  .market-flowers {
+    animation: market-breeze 5s ease-in-out infinite;
+  }
+  .market-cloud {
+    animation: market-drift 8s ease-in-out infinite alternate;
+  }
+  .market-glint {
+    transform-origin: center;
+    animation: market-sparkle 3s ease-in-out infinite;
+  }
+  .market-scan {
+    animation: market-scan 4s ease-in-out;
+  }
+  .market-receipt {
+    animation: market-sale 4s ease-out;
+  }
+}
+
+.tour-control,
+.tour-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.tour-control {
+  width: 2.5rem;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+}
+.tour-control svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.tour-control:hover {
+  background: var(--muted);
+}
+.tour-action {
+  gap: 0.25rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.market-demo button {
+  cursor: pointer;
+}
+.market-demo button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .market-receipt:not(.market-scanned) {
+    animation: landing-pop 0.45s ease-out both;
+  }
+  .market-tag {
+    animation:
+      landing-attach 0.55s ease-out backwards,
+      market-breeze 3.8s 0.55s ease-in-out infinite;
+  }
+  .market-demo[data-paused='true'] :is(.market-flowers, .market-tag, .market-cloud, .market-glint) {
+    animation: none;
   }
 }

@@ -1,4 +1,4 @@
-import type { ItemKind } from '../components/illustrations/ItemIllustrations';
+import type { ItemKind } from '../components/illustrations/MarketScene';
 import type { StoredEventFeatures } from '../shared/eventFeatures';
 import { compactSelection, groupCategories } from '../shared/categoryTree';
 

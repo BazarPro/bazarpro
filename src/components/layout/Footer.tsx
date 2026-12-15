@@ -19,15 +19,19 @@ export function Footer() {
 
   return (
     <footer className="py-12 border-t">
-      <div className="container mx-auto px-4">
+      <div className="@container container mx-auto px-4">
         <div
           className={
             showMarketingLinks
-              ? 'grid grid-cols-2 gap-8 md:grid-cols-5'
+              ? 'grid gap-8 @min-[17rem]:grid-cols-2 @min-[46rem]:grid-cols-5'
               : 'grid gap-8 md:grid-cols-4'
           }
         >
-          <div className={showMarketingLinks ? 'col-span-2 md:col-span-1' : undefined}>
+          <div
+            className={
+              showMarketingLinks ? '@min-[17rem]:col-span-2 @min-[46rem]:col-span-1' : undefined
+            }
+          >
             <Link
               to={localized('/')}
               className="flex items-center gap-2 mb-4 hover:opacity-80 transition-opacity"
@@ -55,7 +59,10 @@ export function Footer() {
                     </Link>
                   </li>
                   <li>
-                    <Link to={localized('/labels')} className="hover:text-primary">
+                    <Link
+                      to={localized('/features') + '#universal-labels'}
+                      className="hover:text-primary"
+                    >
                       {t('footer.labels')}
                     </Link>
                   </li>

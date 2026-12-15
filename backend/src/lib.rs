@@ -1,3 +1,30 @@
+// Short forms of the sqlx calls the modules make all the time; they expand to the very same
+// chain, `?` included, so errors reach the caller as before. Defined before the modules,
+// which see them by their place in the file.
+
+/// `sqlx::query(sql).bind(a)….execute(conn).await?`: `sql_exec!(conn, sql, a, …)`
+macro_rules! sql_exec {
+    ($conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query($sql)$(.bind($arg))*.execute($conn).await?
+    };
+}
+
+/// `sqlx::query_scalar(sql).bind(a)….fetch(conn).await?`: `sql_scalar!(fetch_one, conn, sql, a, …)`,
+/// likewise with `fetch_optional` and `fetch_all`
+macro_rules! sql_scalar {
+    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query_scalar($sql)$(.bind($arg))*.$fetch($conn).await?
+    };
+}
+
+/// `sqlx::query_as(sql).bind(a)….fetch(conn).await?`: `sql_as!(fetch_all, conn, sql, a, …)`,
+/// likewise with `fetch_one` and `fetch_optional`
+macro_rules! sql_as {
+    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as($sql)$(.bind($arg))*.$fetch($conn).await?
+    };
+}
+
 pub mod auth;
 pub mod config;
 pub mod demo;

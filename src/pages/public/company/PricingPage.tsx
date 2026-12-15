@@ -1,53 +1,39 @@
+import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
+import { marketingFaq } from '../marketingHeads';
 import { ArrowRight, Check, Cloud, Server } from 'lucide-react';
 import { useMemo } from 'react';
-import { Footer } from '../../../components/layout/Footer';
-import { Seo } from '../../../components/seo/Seo';
-import { Button } from '../../../components/ui/button';
+import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
 import { selfHostUrl } from '../../../lib/links';
-import { faqPage, softwareApplication } from '../../../lib/structuredData';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from './components/MarketingHero';
 import { OpenSourceSection } from './components/OpenSourceSection';
-import { useStartActions } from './components/useStartActions';
+import { MarketingLink } from '../../../components/marketing/MarketingLink';
+import { useMarketing } from '../../../components/marketing/marketingEnv';
+import { START_PATHS } from '../../../lib/startTargets';
 import { Trans, useTranslation } from 'react-i18next';
 
 const HOSTED_FEATURES = ['unlimited', 'labels', 'settlement', 'instant'] as const;
 
 const SELFHOSTED_FEATURES = ['allFeatures', 'ownData', 'ownDomain', 'docker'] as const;
 
-const FAQ = [
-  'free',
-  'useCases',
-  'commission',
-  'hardware',
-  'cards',
-  'universalLabels',
-  'selfHost',
-] as const;
-
 export function PricingPage() {
-  const { isAuthenticated, registrationOpen, goToOrganizer, goToSeller } = useStartActions();
-  const { t, i18n } = useTranslation(['company', 'landing']);
-  const faq = useMemo(
-    () =>
-      FAQ.map((id) => ({
-        question: t(`pricing.faq.items.${id}.question`),
-        answer: t(`pricing.faq.items.${id}.answer`),
-      })),
-    [t]
+  return (
+    <MarketingPageFrame page="/pricing">
+      <PricingContent />
+    </MarketingPageFrame>
   );
-  const jsonLd = useMemo(() => [softwareApplication(), faqPage(faq)], [faq]);
+}
+
+/** The page without head and footer, which the marketing site (apps/site) brings itself. */
+export function PricingContent() {
+  const { isAuthenticated, registrationOpen, app } = useMarketing();
+  const { t, i18n } = useTranslation(['company', 'landing']);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts follow the language
+  const faq = useMemo(() => marketingFaq('/pricing', i18n), [i18n, t]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
-      <Seo
-        title={t('pricing.seoTitle')}
-        description={t('pricing.seoDescription')}
-        canonical="/pricing"
-        jsonLd={jsonLd}
-      />
-
+    <>
       <main className="flex-grow">
         <MarketingHero
           eyebrow={t('pricing.eyebrow')}
@@ -62,7 +48,7 @@ export function PricingPage() {
           {t('pricing.intro')}
         </MarketingHero>
 
-        <section className="pb-20 sm:pb-24">
+        <section className="pb-14 sm:pb-20">
           <div className="container mx-auto grid max-w-5xl gap-6 px-4 md:grid-cols-2">
             <PlanCard
               icon={Cloud}
@@ -74,18 +60,14 @@ export function PricingPage() {
               )}
               highlighted
               action={
-                <Button
-                  size="lg"
-                  className="group h-12 w-full text-base font-semibold"
-                  onClick={goToOrganizer}
-                >
+                <MarketingLink className={primaryAction} to={app(START_PATHS.organizer)}>
                   {isAuthenticated
                     ? t('landing:actions.myEvents')
                     : registrationOpen
                       ? t('pricing.hosted.register')
                       : t('pricing.hosted.login')}
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Button>
+                  <ArrowRight className="size-5 motion-safe:transition-transform group-hover:translate-x-1" />
+                </MarketingLink>
               }
             />
             <PlanCard
@@ -95,26 +77,20 @@ export function PricingPage() {
               priceNote={t('pricing.selfHosted.priceNote')}
               features={SELFHOSTED_FEATURES.map((id) => t(`pricing.selfHosted.features.${id}`))}
               action={
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="h-12 w-full text-base font-semibold"
+                <a
+                  className={secondaryAction}
+                  href={selfHostUrl(i18n.resolvedLanguage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <a
-                    href={selfHostUrl(i18n.resolvedLanguage)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('pricing.selfHosted.guide')}
-                  </a>
-                </Button>
+                  {t('pricing.selfHosted.guide')}
+                </a>
               }
             />
           </div>
         </section>
 
-        <section className="bg-muted/40 py-20 sm:py-24">
+        <section className="bg-muted/30 py-14 sm:py-20">
           <div className="container mx-auto px-4">
             <SectionHeading eyebrow={t('pricing.faq.eyebrow')} title={t('pricing.faq.title')} />
             <FaqList entries={faq} />
@@ -123,15 +99,9 @@ export function PricingPage() {
 
         <OpenSourceSection />
 
-        <LandingCTA
-          isAuthenticated={isAuthenticated}
-          onOrganizerClick={goToOrganizer}
-          onSellerClick={goToSeller}
-        />
+        <LandingCTA />
       </main>
-
-      <Footer />
-    </div>
+    </>
   );
 }
 
@@ -156,23 +126,23 @@ function PlanCard({
     <div
       className={
         highlighted
-          ? 'flex flex-col rounded-[2rem] border-2 border-primary bg-card p-7 shadow-xl sm:p-9'
-          : 'flex flex-col rounded-[2rem] border bg-card p-7 shadow-sm sm:p-9'
+          ? 'flex flex-col rounded-[2rem] border bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8'
+          : 'flex flex-col rounded-[2rem] border bg-card p-6 shadow-sm sm:p-8'
       }
     >
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-xl font-bold">{name}</h2>
+          <h2 className="text-lg font-bold">{name}</h2>
           <p className="text-sm text-muted-foreground">{tagline}</p>
         </div>
       </div>
-      <p className="mb-6 text-5xl font-extrabold tracking-tight">
+      <p className="mb-5 text-5xl font-extrabold tracking-tight">
         0 €<span className="ml-2 text-base font-normal text-muted-foreground">{priceNote}</span>
       </p>
-      <ul className="mb-8 space-y-3">
+      <ul className="mb-6 space-y-2">
         {features.map((feature) => (
           <li key={feature} className="flex items-start gap-3">
             <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
@@ -180,7 +150,7 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      <div className="mt-auto">{action}</div>
+      <div className="mt-auto flex justify-center text-center [&>a]:w-full">{action}</div>
     </div>
   );
 }

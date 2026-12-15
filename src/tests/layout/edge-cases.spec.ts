@@ -8,7 +8,8 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
  * running out of its button or badge or cut off by its card, and pictures stretched out
  * of shape; also with the large text a phone may be set to. Each page is attached as a
  * screenshot in the light and the dark theme and with large text (test-results, or the
- * HTML report with `--reporter=html`).
+ * HTML report with `--reporter=html`). The pages for visitors are checked on a laptop
+ * screen as well, where cards in a row are narrower than on a phone.
  */
 
 const ORGANIZER = 'grenzfall.veranstalterin@example.org';
@@ -48,16 +49,20 @@ async function findProblems(page: Page): Promise<Problem[]> {
       }
       return false;
     };
-    const visible = (el: Element) => {
+    /**
+     * Seen on the screen; icons count although screen readers skip them, and also with
+     * no width left (squeezed to nothing by text next to them, which is what we look for)
+     */
+    const visible = (el: Element, { icon = false } = {}) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       return (
         style.visibility !== 'hidden' &&
         style.display !== 'none' &&
         Number(style.opacity) > 0 &&
-        rect.width > 0 &&
+        (icon || rect.width > 0) &&
         rect.height > 0 &&
-        !el.closest('[aria-hidden="true"], .sr-only')
+        !el.closest(icon ? '.sr-only' : '[aria-hidden="true"], .sr-only')
       );
     };
 
@@ -148,6 +153,24 @@ async function findProblems(page: Page): Promise<Problem[]> {
         });
       }
     }
+    // Icons squeezed by long text next to them, down to a dot (a flex item without shrink-0)
+    for (const svg of document.body.querySelectorAll('svg[viewBox]')) {
+      if (!visible(svg, { icon: true })) continue;
+      const view = (svg as SVGSVGElement).viewBox.baseVal;
+      if (!view?.width || !view.height) continue;
+      const rect = svg.getBoundingClientRect();
+      // Illustrations keep their shape in a box of another (preserveAspectRatio)
+      if (rect.height > 48) continue;
+      const shown = rect.width / rect.height;
+      const own = view.width / view.height;
+      if (Math.abs(shown / own - 1) > 0.2) {
+        problems.push({
+          kind: 'icon squeezed',
+          element: describe(svg.parentElement ?? svg),
+          detail: `${Math.round(rect.width)}×${Math.round(rect.height)}px, drawn ${view.width}×${view.height}`,
+        });
+      }
+    }
     // An element and its children report the same overflow: keep the outermost of each text
     return problems.filter(
       (problem, index) =>
@@ -171,7 +194,9 @@ async function check(page: Page, testInfo: TestInfo, name: string) {
   const found: string[] = [];
   for (const pass of PASSES) {
     await page.evaluate((value) => localStorage.setItem('bazarpro-theme', value), pass.theme);
-    await page.emulateMedia({ colorScheme: pass.theme });
+    // Without motion: icons in the animated demos are measured at rest, not mid-scale or
+    // mid-swing (the landing renders its complete static scene then)
+    await page.emulateMedia({ colorScheme: pass.theme, reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForLoadState('networkidle');
     if (pass.textScale !== 1) {
@@ -307,4 +332,22 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
       await check(page, testInfo, `organizer-${name}${tab.replace('/', '-') || '-overview'}`);
     }
   }
+});
+
+test.describe('on a laptop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test('visitor: landing, search and a bazaar page', async ({ page }, testInfo) => {
+    test.setTimeout(300_000);
+    await page.goto('/');
+    await check(page, testInfo, 'laptop-landing');
+
+    await page.goto('/bazaars?q=24582');
+    await expect(page.getByRole('link', { name: LONG_TITLE }).first()).toBeVisible();
+    await check(page, testInfo, 'laptop-search');
+
+    await page.goto(await publicBazaar(page, LONG_TITLE));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await check(page, testInfo, 'laptop-bazaar');
+  });
 });

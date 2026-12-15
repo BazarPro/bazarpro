@@ -72,48 +72,46 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
         return Err(AppError::bad_request("invitation.invalidEmail"));
     }
     // The link would never work (`join_event`): the exclusion has to be taken back first
-    let excluded: bool = sqlx::query_scalar(
+    let excluded: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM event_exclusions x JOIN users u ON u.id = x.user_id
                         WHERE x.event_id = $1 AND lower(btrim(u.email)) = $2)",
-    )
-    .bind(event_id)
-    .bind(&email)
-    .fetch_one(ctx.conn())
-    .await?;
+        event_id,
+        &email
+    );
     if excluded {
         return Err(AppError::bad_request("invitation.excluded"));
     }
-    let sent: i64 = sqlx::query_scalar(
+    let sent: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
         "SELECT count(*) FROM event_invitations
          WHERE event_id = $1 AND created_at > now() - interval '1 day'",
-    )
-    .bind(event_id)
-    .fetch_one(ctx.conn())
-    .await?;
+        event_id
+    );
     if sent >= MAX_INVITATIONS_PER_DAY {
         return Err(AppError::too_many_requests("invitation.limit"));
     }
 
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_invitations SET closed_at = now()
          WHERE event_id = $1 AND email = $2 AND closed_at IS NULL",
-    )
-    .bind(event_id)
-    .bind(&email)
-    .execute(ctx.conn())
-    .await?;
+        event_id,
+        &email
+    );
     let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "INSERT INTO event_invitations (event_id, email, helper, invited_by, token_hash)
          VALUES ($1, $2, $3, $4, $5)",
-    )
-    .bind(event_id)
-    .bind(&email)
-    .bind(args.helper)
-    .bind(viewer)
-    .bind(token_hash(&token))
-    .execute(ctx.conn())
-    .await?;
+        event_id,
+        &email,
+        args.helper,
+        viewer,
+        token_hash(&token)
+    );
     ctx.touch(Topic::Event(event_id));
 
     let inviter = docs::user(ctx.conn(), viewer).await?;
@@ -121,12 +119,14 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
         .as_ref()
         .and_then(|user| user.name.clone())
         .unwrap_or_default();
-    let locale: Locale = sqlx::query_scalar("SELECT locale FROM users WHERE id = $1")
-        .bind(viewer)
-        .fetch_optional(ctx.conn())
-        .await?
-        .flatten()
-        .unwrap_or_default();
+    let locale: Locale = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT locale FROM users WHERE id = $1",
+        viewer
+    )
+    .flatten()
+    .unwrap_or_default();
     let path = format!("/invite/{token}");
     let when = format_range(event.start_date, Some(event.end_date), locale);
     let place = [
@@ -187,14 +187,13 @@ async fn revoke(ctx: &mut Ctx, args: RevokeArgs) -> AppResult<Success> {
     {
         return Err(AppError::forbidden("auth.forbidden"));
     }
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE event_invitations SET closed_at = now()
          WHERE id = $1 AND event_id = $2 AND closed_at IS NULL",
-    )
-    .bind(args.invitation_id.0)
-    .bind(args.event_id.0)
-    .execute(ctx.conn())
-    .await?;
+        args.invitation_id.0,
+        args.event_id.0
+    );
     ctx.touch(Topic::Event(args.event_id.0));
     Ok(Success { success: true })
 }
@@ -223,13 +222,13 @@ async fn list_open(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<OpenInvitati
         return Err(AppError::forbidden("auth.forbidden"));
     }
     ctx.read(Topic::Event(args.event_id.0));
-    let rows: Vec<(Uuid, String, bool, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+    let rows: Vec<(Uuid, String, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, email, helper, created_at FROM event_invitations
          WHERE event_id = $1 AND closed_at IS NULL ORDER BY created_at DESC",
-    )
-    .bind(args.event_id.0)
-    .fetch_all(ctx.conn())
-    .await?;
+        args.event_id.0
+    );
     Ok(rows
         .into_iter()
         .map(|(id, email, helper, sent_at)| OpenInvitation {
@@ -259,13 +258,13 @@ struct InvitationView {
 /// What the invited person sees; the link alone opens it, without an account yet. Also for
 /// bazaars that visitors cannot see otherwise. Nothing once used, taken back or over.
 async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<InvitationView>> {
-    let row: Option<(Uuid, String, bool)> = sqlx::query_as(
+    let row: Option<(Uuid, String, bool)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT event_id, email, helper FROM event_invitations
          WHERE token_hash = $1 AND closed_at IS NULL",
-    )
-    .bind(token_hash(&args.token))
-    .fetch_optional(ctx.conn())
-    .await?;
+        token_hash(&args.token)
+    );
     let Some((event_id, email, helper)) = row else {
         return Ok(None);
     };
@@ -285,14 +284,14 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Invita
 
 /// Whether the link fits this event and account; the answer is whether it makes a helper.
 pub async fn check(ctx: &mut Ctx, event: Uuid, token: &str, user: Uuid) -> AppResult<bool> {
-    let row: Option<(String, bool)> = sqlx::query_as(
+    let row: Option<(String, bool)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT email, helper FROM event_invitations
          WHERE token_hash = $1 AND event_id = $2 AND closed_at IS NULL",
-    )
-    .bind(token_hash(token))
-    .bind(event)
-    .fetch_optional(ctx.conn())
-    .await?;
+        token_hash(token),
+        event
+    );
     let (email, helper) = row.ok_or_else(|| AppError::bad_request("invitation.invalid"))?;
     let account = docs::user(ctx.conn(), user)
         .await?
@@ -311,10 +310,11 @@ pub async fn redeem(
     user: Uuid,
     helper: bool,
 ) -> AppResult<()> {
-    sqlx::query("UPDATE event_invitations SET closed_at = now() WHERE token_hash = $1")
-        .bind(token_hash(token))
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET closed_at = now() WHERE token_hash = $1",
+        token_hash(token)
+    );
     if helper && !event_roles::has_role(ctx.conn(), event, user, Role::Organizer).await? {
         event_roles::add_role(ctx, event, user, Role::Coorganizer).await?;
         // Helpers may pay the fees of a helper group (#302)

@@ -3,12 +3,19 @@ FROM node:24-slim AS builder
 
 WORKDIR /app
 
-# Install dependencies
+# Install dependencies; the lock file also names the marketing site (npm workspace, #68)
 COPY package.json package-lock.json ./
+COPY apps/site/package.json ./apps/site/
 # Local packages of package.json (file:plugins/…)
 COPY plugins ./plugins
 RUN npm ci
 RUN npx playwright install --with-deps chromium
+
+# The image model of the photo suggestions, in a layer of its own: it stays in the layer
+# cache until the model changes, instead of coming from Hugging Face on every build
+COPY scripts/fetch-photo-model.ts ./scripts/
+COPY src/lib/photoSuggestions/model.ts ./src/lib/photoSuggestions/
+RUN node scripts/fetch-photo-model.ts
 
 # Copy source code
 COPY . .
@@ -26,6 +33,9 @@ ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 # Build the application
 RUN npm run build:prerender
+ARG PUBLIC_PLAUSIBLE_API_HOST
+RUN SITE_URL=https://${DOMAIN_NAME:-bazarpro.de} PUBLIC_APP_URL=https://app.${DOMAIN_NAME:-bazarpro.de} \
+    PUBLIC_PLAUSIBLE_DOMAIN=${DOMAIN_NAME:-bazarpro.de} npm run build -w apps/site
 
 # Production stage: Node server with server-side SEO (server/index.ts).
 # Node 24 runs the TypeScript sources directly (type stripping), no build step.
@@ -52,6 +62,7 @@ COPY src/shared/eventJsonLd.ts ./src/shared/eventJsonLd.ts
 COPY src/shared/constants.ts ./src/shared/constants.ts
 COPY src/shared/localizedRoutes.ts ./src/shared/localizedRoutes.ts
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/apps/site/dist ./marketing
 
 USER node
 EXPOSE 8080

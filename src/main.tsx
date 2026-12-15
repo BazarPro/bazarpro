@@ -30,7 +30,11 @@ const client = new ApiClient();
 void initPlausible(client);
 
 async function start() {
-  // Only with the test flag in the browser; the app keeps its answers always (native/start.tsx)
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.warn('Offline startup unavailable', error);
+    });
+  }
   if (isOfflineAvailable()) client.setPersistence(await openPersistedQueries());
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

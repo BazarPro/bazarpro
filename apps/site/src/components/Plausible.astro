@@ -1,0 +1,18 @@
+---
+/** Page views to Plausible; Base.astro renders this only when Plausible is configured. */
+---
+
+<script>
+  import { init } from '@plausible-analytics/tracker';
+  import { PLAUSIBLE } from '../lib/config';
+
+  // Only the configured site counts, never previews or other domains (as in the app)
+  const host = window.location.hostname;
+  if (PLAUSIBLE && (host === PLAUSIBLE.domain || host === `www.${PLAUSIBLE.domain}`)) {
+    init({
+      domain: PLAUSIBLE.domain,
+      endpoint: `${PLAUSIBLE.apiHost}/api/event`,
+      autoCapturePageviews: true,
+    });
+  }
+</script>

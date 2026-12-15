@@ -42,12 +42,7 @@ export function FormSaveBar({
 }) {
   const { t } = useTranslation('common');
   return (
-    <StickyActionBar
-      className={cn(
-        'bottom-[calc(var(--bottom-inset,0px)+var(--tab-bar-bulge,0px)+0.75rem)] mx-0 mb-3 rounded-xl border bg-card/95 px-4 pb-3 shadow-lg md:mx-0 md:px-5 lg:mx-0 lg:px-5',
-        className
-      )}
-    >
+    <StickyActionBar variant="form" className={className}>
       {status &&
         (dirty ? (
           <span className="flex items-center gap-1 text-sm text-muted-foreground" role="status">

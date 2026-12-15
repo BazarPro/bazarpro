@@ -1,4 +1,4 @@
-import { Banknote, Check, MapPin, PackageOpen, Printer, ScanLine } from 'lucide-react';
+import { Check, MapPin, Printer, ScanLine } from 'lucide-react';
 import { QrCode } from '../../../../../components/ui/QrCode';
 import type { CSSProperties, ReactNode } from 'react';
 import { cn, formatPrice } from '../../../../../lib/utils';
@@ -47,7 +47,7 @@ function StatusChip({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold [&>svg]:shrink-0',
         tones[tone],
         className
       )}
@@ -157,8 +157,8 @@ export function CheckInScene() {
           }
         />
       </div>
-      <PhoneFrame short className="w-[48%] max-w-44 shrink-0 sm:w-36">
-        <AppBar title={t('landing:process.steps.checkIn.title')} />
+      <PhoneFrame className="min-h-72 w-[48%] max-w-44 shrink-0 sm:w-40">
+        <AppBar title={t('landing:scenes.intake')} />
         <div className="space-y-2 p-2">
           <div className="overflow-hidden rounded-lg">
             <BikePhoto className="px-3 pt-2" />
@@ -189,7 +189,7 @@ export function SellScene() {
         <p className="text-center text-xs font-semibold text-muted-foreground">
           {t('landing:scenes.visitorScans')}
         </p>
-        <PhoneFrame short className="w-full">
+        <PhoneFrame className="w-full min-h-64">
           <AppBar title={t('landing:scenes.product')} />
           <div className="space-y-1.5 p-2 pb-3">
             <div className="landing-fade-up overflow-hidden rounded-lg" style={delay(300)}>
@@ -199,7 +199,7 @@ export function SellScene() {
               <p className="text-[0.65rem] font-bold leading-tight">{item.title}</p>
               <p className="text-base font-extrabold tabular-nums">{item.price}</p>
               <p className="flex items-center gap-1 text-[0.6rem] text-muted-foreground">
-                <MapPin className="h-3 w-3" /> {t('landing:scenes.location')}
+                <MapPin className="h-3 w-3 shrink-0" /> {t('landing:scenes.location')}
               </p>
             </div>
           </div>
@@ -210,7 +210,7 @@ export function SellScene() {
           {t('landing:scenes.checkoutScans')}
         </p>
         <div className="landing-fade-up" style={delay(1100)}>
-          <PhoneFrame short className="w-full">
+          <PhoneFrame className="w-full min-h-64">
             <AppBar title={t('landing:demo.checkout')} />
             <div className="space-y-2 p-2 pb-3">
               <div className="rounded-lg border bg-card p-1.5">
@@ -317,66 +317,49 @@ export function SettlementScene() {
 export function PickupScene() {
   const { t } = useScene();
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:gap-3 sm:gap-4">
-      <PhoneFrame short className={PHONE}>
-        <AppBar title={t('landing:scenes.mySettlement')} />
-        <div className="space-y-2 p-2.5 pb-3">
-          <div className="landing-fade-up rounded-lg border bg-card p-2" style={delay(200)}>
-            <p className="text-[0.6rem] text-muted-foreground">{t('landing:scenes.payout')}</p>
-            <p className="text-base font-extrabold tabular-nums">{formatPrice(BIKE_PAYOUT)} €</p>
-            {/* The thread from the settlement: the bike's price less the commission */}
-            <p className="text-[0.5rem] text-muted-foreground tabular-nums">
-              {t('landing:scenes.payoutLine', {
-                price: `${formatPrice(BIKE_PRICE)} €`,
-                commission: `${formatPrice(BIKE_PRICE * COMMISSION)} €`,
-              })}
+    <div className="w-full max-w-sm">
+      <div className="landing-fade-up rounded-3xl border bg-card p-5 shadow-lg sm:p-7">
+        <p className="text-sm font-bold text-muted-foreground">
+          {t('landing:scenes.mySettlement')}
+        </p>
+        <div className="my-4 flex items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">{t('landing:scenes.payout')}</p>
+            <p className="whitespace-nowrap text-3xl font-extrabold tabular-nums tracking-tight sm:text-4xl">
+              {formatPrice(BIKE_PAYOUT)} €
             </p>
           </div>
+          <div className="w-20 sm:w-28">
+            <BikePhoto className="rounded-2xl pt-2" />
+          </div>
+        </div>
+        <div className="flex items-center gap-4 border-y border-dashed py-4">
           <div
-            className="landing-fade-up flex flex-col items-center gap-1 rounded-lg bg-white p-2 text-zinc-900"
-            style={delay(800)}
+            className="landing-pop shrink-0 rounded-xl bg-white p-2 text-black"
+            style={delay(200)}
           >
-            <QrCode value="https://bazarpro.de" className="h-[52px] w-[52px]" />
-            <p className="text-[0.55rem] font-semibold">{t('account:digitalId.title')}</p>
+            <QrCode value="https://bazarpro.de" className="size-16" />
           </div>
-        </div>
-      </PhoneFrame>
-      <div className="w-full min-w-0 flex-1 space-y-3">
-        <div
-          className="landing-fade-up flex items-center gap-2 rounded-2xl border bg-card p-2.5 shadow-lg sm:gap-3 sm:p-3"
-          style={delay(1300)}
-        >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 bg-success-soft text-success-soft-foreground">
-            <Banknote className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 space-y-1">
-            <p className="text-sm font-semibold">{t('landing:scenes.collectMoney')}</p>
-            <StatusChip tone="success" className="landing-pop" style={delay(1700)}>
-              <Check className="h-3 w-3" /> {t('records:payout.paid.title')}
-            </StatusChip>
-          </div>
-        </div>
-        <div
-          className="landing-fade-up flex items-center gap-2 rounded-2xl border bg-card p-2.5 shadow-lg sm:gap-3 sm:p-3"
-          style={delay(1900)}
-        >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 bg-primary/15 text-primary">
-            <PackageOpen className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 space-y-1">
-            <p className="text-sm font-semibold">{t('landing:scenes.collectItems')}</p>
-            <StatusChip tone="muted" className="landing-pop" style={delay(2300)}>
-              <Check className="h-3 w-3" /> {t('landing:scenes.nothingLeft')}
+          <div className="space-y-2">
+            <p className="text-sm font-bold">{t('account:digitalId.title')}</p>
+            <StatusChip tone="success" className="landing-pop" style={delay(650)}>
+              <Check className="size-4" />
+              {t('records:payout.paid.title')}
             </StatusChip>
           </div>
         </div>
         <p
-          className="landing-fade-up flex items-start gap-1.5 text-xs text-muted-foreground"
-          style={delay(2600)}
+          className="landing-fade-up mt-4 flex items-center gap-2 text-sm font-semibold"
+          style={delay(900)}
         >
-          <ScanLine className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('landing:scenes.scanHint')}
+          <Check className="size-5 shrink-0 text-primary" />
+          {t('landing:scenes.nothingLeft')}
         </p>
       </div>
+      <p className="mt-5 flex items-center justify-center gap-2 text-pretty text-sm text-muted-foreground">
+        <ScanLine className="size-5 shrink-0" />
+        {t('landing:scenes.scanHint')}
+      </p>
     </div>
   );
 }

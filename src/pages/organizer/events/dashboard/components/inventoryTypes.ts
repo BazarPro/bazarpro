@@ -11,6 +11,8 @@ export type ProductWithStatus = Doc<'products'> & {
   moderation?: { reason: string };
   /** Sold items: what the buyer paid and how the price came about. */
   sale?: SaleInfo;
+  pendingPaid?: number;
+  pendingChange?: boolean;
   /** Returned by the nightly cron after the bazaar, not by a person (#305) */
   autoReturnedAt?: number;
 };

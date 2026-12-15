@@ -88,13 +88,13 @@ struct UserArgs {
 
 async fn get_user_system_role(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<String>> {
     ctx.read(Topic::User(args.user_id.0));
-    Ok(
-        sqlx::query_scalar("SELECT system_role::text FROM users WHERE id = $1")
-            .bind(args.user_id.0)
-            .fetch_optional(ctx.conn())
-            .await?
-            .flatten(),
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT system_role::text FROM users WHERE id = $1",
+        args.user_id.0
     )
+    .flatten())
 }
 
 /// Sign-in methods of the current user (password, google, github).
@@ -103,21 +103,22 @@ async fn get_user_providers(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<String>> 
         return Ok(Vec::new());
     };
     ctx.read(Topic::User(id));
-    Ok(sqlx::query_scalar(
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
         "SELECT provider FROM auth_accounts WHERE user_id = $1 ORDER BY created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?)
+        id
+    ))
 }
 
 async fn mark_onboarding_seen(ctx: &mut Ctx, _: NoArgs) -> AppResult<()> {
     let (id, user) = me(ctx).await?;
     if user.needs_onboarding == Some(true) {
-        sqlx::query("UPDATE users SET needs_onboarding = false WHERE id = $1")
-            .bind(id)
-            .execute(ctx.conn())
-            .await?;
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE users SET needs_onboarding = false WHERE id = $1",
+            id
+        );
         ctx.touch(Topic::User(id));
     }
     Ok(())
@@ -209,25 +210,24 @@ async fn update(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET
            first_name = COALESCE($2, first_name), last_name = COALESCE($3, last_name),
            phone = COALESCE($4, phone), street = COALESCE($5, street), city = COALESCE($6, city),
            zip_code = COALESCE($7, zip_code), country = COALESCE($8, country),
            name = CASE WHEN $9 <> '' THEN $9 ELSE name END
          WHERE id = $1",
-    )
-    .bind(id)
-    .bind(args.first_name)
-    .bind(args.last_name)
-    .bind(args.phone)
-    .bind(args.street)
-    .bind(args.city)
-    .bind(args.zip_code)
-    .bind(args.country)
-    .bind(name)
-    .execute(ctx.conn())
-    .await?;
+        id,
+        args.first_name,
+        args.last_name,
+        args.phone,
+        args.street,
+        args.city,
+        args.zip_code,
+        args.country,
+        name
+    );
     ctx.touch(Topic::User(id));
     Ok(())
 }
@@ -298,14 +298,13 @@ async fn generate_check_in_token(ctx: &mut Ctx, _: NoArgs) -> AppResult<CheckInT
     let id = ctx.require_user()?;
     let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 16]>());
     let expires = Utc::now() + Duration::seconds(60);
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET check_in_token = $2, check_in_token_expires_at = $3 WHERE id = $1",
-    )
-    .bind(id)
-    .bind(&token)
-    .bind(expires)
-    .execute(ctx.conn())
-    .await?;
+        id,
+        &token,
+        expires
+    );
     Ok(CheckInToken { token, expires })
 }
 
@@ -325,12 +324,13 @@ async fn get_user_by_check_in_token(ctx: &mut Ctx, args: CheckInArgs) -> AppResu
         // "<user>.<codes>": the time-based codes the phone shows, also offline
         Some((user, codes)) => match Uuid::parse_str(user) {
             Ok(user) => {
-                let secret: Option<Vec<u8>> =
-                    sqlx::query_scalar("SELECT check_in_secret FROM users WHERE id = $1")
-                        .bind(user)
-                        .fetch_optional(ctx.conn())
-                        .await?
-                        .flatten();
+                let secret: Option<Vec<u8>> = sql_scalar!(
+                    fetch_optional,
+                    ctx.conn(),
+                    "SELECT check_in_secret FROM users WHERE id = $1",
+                    user
+                )
+                .flatten();
                 let version = offline::check_in_key_version(ctx, args.event_id.0).await?;
                 secret
                     .filter(|secret| {
@@ -346,12 +346,12 @@ async fn get_user_by_check_in_token(ctx: &mut Ctx, args: CheckInArgs) -> AppResu
             }
             Err(_) => None,
         },
-        None => sqlx::query_scalar(
+        None => sql_scalar!(
+            fetch_optional,
+            ctx.conn(),
             "SELECT id FROM users WHERE check_in_token = $1 AND check_in_token_expires_at >= now()",
-        )
-        .bind(&args.token)
-        .fetch_optional(ctx.conn())
-        .await?,
+            &args.token
+        ),
     };
     let Some(user) = user else { return Ok(None) };
     ctx.read(Topic::User(user));
@@ -480,64 +480,54 @@ struct Export {
 /// sales and payouts, offers, questions and roles.
 async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let (id, user) = me(ctx).await?;
-    let products = sqlx::query_as(
+    let products = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT title, description, price, condition::text AS condition, created_at
          FROM products WHERE vendor_id = $1 ORDER BY created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let organized_events = sqlx::query_as(
+        id
+    );
+    let organized_events = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT title, description, location, start_date, end_date, created_at
          FROM events WHERE organizer_id = $1 ORDER BY created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let sales = sqlx::query_as(
+        id
+    );
+    let sales = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT e.title AS event, COALESCE(pu.product_title, p.title) AS title, pu.total_amount,
                 pu.commission_amount, pu.payout_amount, pu.created_at AS sold_at
          FROM purchases pu JOIN events e ON e.id = pu.event_id
          LEFT JOIN products p ON p.id = pu.product_id
          WHERE pu.seller_id = $1 ORDER BY pu.created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let seller_participations = sqlx::query_as(
+        id
+    );
+    let seller_participations = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT e.title AS event, s.number AS seller_number, s.payout_received, s.payout_amount,
                 s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details
          FROM event_sellers s JOIN events e ON e.id = s.event_id
          WHERE s.user_id = $1 ORDER BY s.created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let offers = sqlx::query_as(
-        "SELECT e.title AS event, p.title AS product, o.amount, o.message, o.status::text AS status,
+        id
+    );
+    let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.message, o.status::text AS status,
                 o.created_at
          FROM product_offers o JOIN events e ON e.id = o.event_id JOIN products p ON p.id = o.product_id
-         WHERE o.buyer_id = $1 ORDER BY o.created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let questions = sqlx::query_as(
-        "SELECT e.title AS event, p.title AS product, q.question, q.answer, q.created_at
+         WHERE o.buyer_id = $1 ORDER BY o.created_at", id);
+    let questions = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, q.question, q.answer, q.created_at
          FROM product_questions q JOIN events e ON e.id = q.event_id JOIN products p ON p.id = q.product_id
-         WHERE q.asker_id = $1 ORDER BY q.created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let event_roles = sqlx::query_as(
+         WHERE q.asker_id = $1 ORDER BY q.created_at", id);
+    let event_roles = sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT e.title AS event, r.role::text AS role, r.created_at
          FROM event_roles r JOIN events e ON e.id = r.event_id
          WHERE r.user_id = $1 ORDER BY r.created_at",
-    )
-    .bind(id)
-    .fetch_all(ctx.conn())
-    .await?;
+        id
+    );
     Ok(Export {
         profile: ExportProfile {
             name: user.name,
@@ -578,21 +568,22 @@ struct EmailArgs {
 
 async fn get_e2e_verification_code(ctx: &mut Ctx, args: EmailArgs) -> AppResult<String> {
     require_e2e(ctx).await?;
-    let code: Option<String> =
-        sqlx::query_scalar("SELECT code FROM e2e_auth_tokens WHERE lower(email) = lower($1)")
-            .bind(&args.email)
-            .fetch_optional(ctx.conn())
-            .await?;
+    let code: Option<String> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT code FROM e2e_auth_tokens WHERE lower(email) = lower($1)",
+        &args.email
+    );
     code.ok_or_else(|| AppError::not_found("E2E_CODE_NOT_FOUND"))
 }
 
 async fn user_by_email(ctx: &mut Ctx, email: &str) -> AppResult<Uuid> {
-    let user: Option<Uuid> = sqlx::query_scalar(
+    let user: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT id FROM users WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 1",
-    )
-    .bind(email)
-    .fetch_optional(ctx.conn())
-    .await?;
+        email
+    );
     user.ok_or_else(|| {
         AppError::coded(
             axum::http::StatusCode::NOT_FOUND,
@@ -610,18 +601,16 @@ struct Done {
 async fn confirm_email_for_e2e(ctx: &mut Ctx, args: EmailArgs) -> AppResult<Done> {
     require_e2e(ctx).await?;
     let user = user_by_email(ctx, &args.email).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET is_mail_confirmed = true, email_verified_at = now() WHERE id = $1",
-    )
-    .bind(user)
-    .execute(ctx.conn())
-    .await?;
-    sqlx::query(
+        user
+    );
+    sql_exec!(
+        ctx.conn(),
         "UPDATE auth_accounts SET email_verified = $1 WHERE lower(provider_account_id) = lower($1)",
-    )
-    .bind(&args.email)
-    .execute(ctx.conn())
-    .await?;
+        &args.email
+    );
     ctx.touch(Topic::User(user));
     Ok(Done { ok: true })
 }
@@ -643,20 +632,19 @@ struct E2eProfileArgs {
 async fn set_profile_for_e2e(ctx: &mut Ctx, args: E2eProfileArgs) -> AppResult<Done> {
     require_e2e(ctx).await?;
     let user = user_by_email(ctx, &args.email).await?;
-    sqlx::query(
+    sql_exec!(
+        ctx.conn(),
         "UPDATE users SET first_name = $2, last_name = $3, phone = $4, street = $5, zip_code = $6,
            city = $7, country = $8 WHERE id = $1",
-    )
-    .bind(user)
-    .bind(args.first_name.unwrap_or_else(|| "E2E".into()))
-    .bind(args.last_name.unwrap_or_else(|| "Onboarding".into()))
-    .bind(args.phone.unwrap_or_else(|| "+49 123 456789".into()))
-    .bind(args.street.unwrap_or_else(|| "Musterstraße 1".into()))
-    .bind(args.zip_code.unwrap_or_else(|| "12345".into()))
-    .bind(args.city.unwrap_or_else(|| "Musterstadt".into()))
-    .bind(args.country.unwrap_or_else(|| "DE".into()))
-    .execute(ctx.conn())
-    .await?;
+        user,
+        args.first_name.unwrap_or_else(|| "E2E".into()),
+        args.last_name.unwrap_or_else(|| "Onboarding".into()),
+        args.phone.unwrap_or_else(|| "+49 123 456789".into()),
+        args.street.unwrap_or_else(|| "Musterstraße 1".into()),
+        args.zip_code.unwrap_or_else(|| "12345".into()),
+        args.city.unwrap_or_else(|| "Musterstadt".into()),
+        args.country.unwrap_or_else(|| "DE".into())
+    );
     ctx.touch(Topic::User(user));
     Ok(Done { ok: true })
 }
@@ -682,14 +670,14 @@ struct AdminUser {
 async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUser>> {
     require_admin(ctx).await?;
     ctx.read(Topic::Admin);
-    Ok(sqlx::query_as(
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
         "SELECT id, created_at, name, email, phone, status::text AS status,
                 system_role::text AS system_role, last_login_at,
                 managed_by_event_id IS NOT NULL AS is_walk_in
-         FROM users WHERE anonymized_at IS NULL ORDER BY created_at",
-    )
-    .fetch_all(ctx.conn())
-    .await?)
+         FROM users WHERE anonymized_at IS NULL ORDER BY created_at, id"
+    ))
 }
 
 #[derive(Deserialize)]
@@ -730,15 +718,14 @@ async fn set_user_status_for_admin(ctx: &mut Ctx, args: StatusArgs) -> AppResult
     }
     // Only the status: deleting for good, with its checks, is users.deleteUserForAdmin.
     // Any other status ends a pending deletion.
-    let updated = sqlx::query(
+    let updated = sql_exec!(
+        ctx.conn(),
         "UPDATE users SET status = $2::user_status,
            deletion_requested_at = CASE WHEN $2 = 'deleted' THEN deletion_requested_at END
          WHERE id = $1 AND anonymized_at IS NULL",
-    )
-    .bind(user)
-    .bind(args.status.as_str())
-    .execute(ctx.conn())
-    .await?;
+        user,
+        args.status.as_str()
+    );
     if updated.rows_affected() == 0 {
         return Err(AppError::not_found("notFound.user"));
     }
@@ -759,11 +746,12 @@ struct LocaleArgs {
 /// The language the user chose; emails to them use it as well.
 async fn set_my_locale(ctx: &mut Ctx, args: LocaleArgs) -> AppResult<()> {
     let Some(id) = ctx.user else { return Ok(()) };
-    sqlx::query("UPDATE users SET locale = $2 WHERE id = $1")
-        .bind(id)
-        .bind(args.locale)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET locale = $2 WHERE id = $1",
+        id,
+        args.locale
+    );
     ctx.touch(Topic::User(id));
     Ok(())
 }
@@ -772,10 +760,11 @@ async fn set_my_locale(ctx: &mut Ctx, args: LocaleArgs) -> AppResult<()> {
 async fn make_admin(ctx: &mut Ctx, args: EmailArgs) -> AppResult<String> {
     let email = args.email.trim().to_owned();
     let user = user_by_email(ctx, &email).await?;
-    sqlx::query("UPDATE users SET system_role = 'admin' WHERE id = $1")
-        .bind(user)
-        .execute(ctx.conn())
-        .await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET system_role = 'admin' WHERE id = $1",
+        user
+    );
     ctx.touch(Topic::User(user));
     Ok(format!("{email} ist jetzt Administrator."))
 }
@@ -787,13 +776,13 @@ async fn promote_configured_admin_on_start(ctx: &mut Ctx, _: NoArgs) -> AppResul
         return Ok("ADMIN_EMAIL ist nicht gesetzt.".to_owned());
     };
     // Imported addresses keep how they were typed; .env may differ in case
-    let user: Option<(Uuid, Option<bool>)> = sqlx::query_as(
+    let user: Option<(Uuid, Option<bool>)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
         "SELECT id, is_mail_confirmed FROM users WHERE lower(email) = lower($1)
          ORDER BY email = $1 DESC, created_at LIMIT 1",
-    )
-    .bind(&email)
-    .fetch_optional(ctx.conn())
-    .await?;
+        &email
+    );
     match user {
         Some((id, Some(true))) => {
             let config = ctx.state.config.clone();

@@ -274,13 +274,13 @@ pub async fn app_exchange(
     Json(request): Json<AppExchange>,
 ) -> AppResult<Json<AppToken>> {
     let mut tx = state.db.begin().await?;
-    let row: Option<(Uuid, String)> = sqlx::query_as(
+    let row: Option<(Uuid, String)> = sql_as!(
+        fetch_optional,
+        &mut *tx,
         "DELETE FROM app_sign_in_codes WHERE code_hash = $1 AND expires_at > now()
          RETURNING user_id, challenge",
-    )
-    .bind(Sha256::digest(request.code.as_bytes()).to_vec())
-    .fetch_optional(&mut *tx)
-    .await?;
+        Sha256::digest(request.code.as_bytes()).to_vec()
+    );
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(request.verifier.as_bytes()));
     let user_id = match row {
         Some((user_id, expected)) if expected == challenge => user_id,
@@ -307,16 +307,15 @@ pub async fn app_sign_in(
     let user_id = account_user(state, &mut tx, provider, identity).await?;
     ensure_active(&mut tx, user_id).await?;
     let code = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-    sqlx::query(
+    sql_exec!(
+        &mut *tx,
         "INSERT INTO app_sign_in_codes (code_hash, user_id, challenge, expires_at)
          VALUES ($1, $2, $3, now() + $4)",
-    )
-    .bind(Sha256::digest(code.as_bytes()).to_vec())
-    .bind(user_id)
-    .bind(challenge)
-    .bind(APP_CODE_LIFETIME)
-    .execute(&mut *tx)
-    .await?;
+        Sha256::digest(code.as_bytes()).to_vec(),
+        user_id,
+        challenge,
+        APP_CODE_LIFETIME
+    );
     tx.commit().await?;
     Ok(code)
 }
@@ -466,26 +465,25 @@ async fn account_user(
     provider: Provider,
     identity: &Identity,
 ) -> AppResult<Uuid> {
-    let linked: Option<Uuid> = sqlx::query_scalar(
+    let linked: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        &mut *tx,
         "SELECT user_id FROM auth_accounts WHERE provider = $1 AND provider_account_id = $2",
-    )
-    .bind(provider.id())
-    .bind(&identity.account_id)
-    .fetch_optional(&mut *tx)
-    .await?;
+        provider.id(),
+        &identity.account_id
+    );
 
     Ok(match linked {
         Some(user_id) => {
             // Signing in again within the grace period brings a deleted account back,
             // like the reactivation with password
-            sqlx::query(
+            sql_exec!(
+                &mut *tx,
                 "UPDATE users SET status = 'active', deletion_requested_at = NULL
                  WHERE id = $1 AND status = 'deleted' AND deletion_requested_at IS NOT NULL
                    AND anonymized_at IS NULL",
-            )
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+                user_id
+            );
             // Only the flag and status checks: the address at the provider may have
             // changed to one of another user here
             create_or_update_user(
@@ -508,16 +506,15 @@ async fn account_user(
             };
             let user_id =
                 create_or_update_user(tx, &state.config, None, SignInKind::OAuth, &profile).await?;
-            sqlx::query(
+            sql_exec!(
+                &mut *tx,
                 "INSERT INTO auth_accounts (user_id, provider, provider_account_id, email_verified)
                  VALUES ($1, $2, $3, $4)",
-            )
-            .bind(user_id)
-            .bind(provider.id())
-            .bind(&identity.account_id)
-            .bind(&profile.email)
-            .execute(&mut *tx)
-            .await?;
+                user_id,
+                provider.id(),
+                &identity.account_id,
+                &profile.email
+            );
             user_id
         }
     })

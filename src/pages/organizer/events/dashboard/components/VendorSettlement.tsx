@@ -53,6 +53,7 @@ export function VendorSettlement({
       : owes
         ? t('settle.feeReceived', { amount, name })
         : t('settle.nothing');
+  const least = vendor.minCommission ? formatPrice(vendor.minCommission) : undefined;
   const hasMoney = Math.abs(vendor.payout) > 0.005;
 
   if (vendor.paid) {
@@ -181,11 +182,15 @@ export function VendorSettlement({
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">
                 {vendor.feeGroup
-                  ? t('settle.commissionGroup', {
+                  ? t(least ? 'settle.commissionGroupLeast' : 'settle.commissionGroup', {
                       percent: commissionPercent,
+                      least,
                       group: vendor.feeGroup.label,
                     })
-                  : t('settle.commission', { percent: commissionPercent })}
+                  : t(least ? 'settle.commissionLeast' : 'settle.commission', {
+                      percent: commissionPercent,
+                      least,
+                    })}
               </dt>
               <dd className="whitespace-nowrap">
                 {vendor.commission > 0 ? '−' : ''}

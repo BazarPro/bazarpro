@@ -123,6 +123,7 @@ export interface Docs {
           priceOnLabel?: boolean | undefined;
           labelMark?: 'universal' | 'none' | undefined;
           intakeFee?: number | undefined;
+          minCommission?: number | undefined;
           maxFeesPerSeller?: number | undefined;
           feeGroups?: FeeGroup[] | undefined;
           privateSellersOnly?: boolean | undefined;
@@ -373,9 +374,6 @@ export type BroadcastView = {
   _id: Id<'eventBroadcasts'>;
 };
 
-/** An extra field of item categories, as admins define it */
-export type CategoryFieldDefinition = CategoryField;
-
 /** A value of an item with the name of its field (in German and maybe English) */
 export type CategoryAttribute = DescribedAttribute;
 
@@ -461,6 +459,7 @@ export type EventFeatures = {
   priceOnLabel: boolean;
   labelMark: 'universal' | 'none';
   intakeFee?: number | undefined;
+  minCommission?: number | undefined;
   maxFeesPerSeller?: number | undefined;
   feeGroups?: FeeGroup[] | undefined;
   privateSellersOnly: boolean;
@@ -540,6 +539,8 @@ export type SettlementExport = {
     startDate: number;
     endDate: number;
     commission: number;
+    /** ... but at least this many € per sold item (#362) */
+    minCommission?: number | undefined;
     /** Fee cap per seller; with it the seller table has its column */
     maxFeesPerSeller?: number | undefined;
     /** The bazaar has fee groups; with it the seller table has a column for them */
@@ -593,6 +594,8 @@ export type SaleInfo = {
   payout: number;
   /** The buyer paid the seller at the item; the seller paid the commission at the desk */
   directSale: boolean;
+  /** The bazaar's least commission per item, not the percentage (#362) */
+  minCommissionApplied?: boolean | undefined;
   soldAt: number;
 };
 
@@ -672,6 +675,8 @@ export type VendorWithCalculations = {
   feeGroup?: VendorFeeGroup | undefined;
   /** The seller's commission in percent: their group's or the bazaar's; once paid out the one settled with */
   commissionPercent: number;
+  /** The least commission in € per sold item that goes with it (#362) */
+  minCommission?: number | undefined;
   /** Has not announced any item yet (#304); not for the team, walk-in or excluded sellers */
   withoutItems?: boolean | undefined;
 };
@@ -1320,6 +1325,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1398,6 +1404,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1478,6 +1485,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1558,6 +1566,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1648,6 +1657,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1731,6 +1741,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1809,6 +1820,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1874,6 +1886,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -1937,6 +1950,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -2025,6 +2039,7 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: 'universal' | 'none' | undefined;
               intakeFee?: number | undefined;
+              minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
@@ -2845,6 +2860,8 @@ export interface Api {
         feeCapLeft?: number;
         /** The seller's commission in percent, when their fee group has its own (#302) */
         commissionPercent?: number;
+        /** The seller's least commission in € per sold item (#362) */
+        minCommission?: number;
       } | null
     >;
     getCheckoutSnapshot: FunctionReference<
@@ -2950,6 +2967,8 @@ export interface Api {
           endDate: number;
           /** The seller's commission: their fee group's or the bazaar's */
           commissionPercent: number;
+          /** The least commission in € per sold item that goes with it (#362) */
+          minCommission?: number | undefined;
           /** The seller's fee group (#302) */
           feeGroup?: string | undefined;
         };

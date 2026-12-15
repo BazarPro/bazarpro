@@ -6,8 +6,12 @@ import type {
   SumUpSoloCalls,
 } from './types';
 import { getFunctionName } from './functions';
-import type { PersistedQueries } from './persistedQueries';
+import { isNetworkError } from '../networkError';
+import { openPersistedQueries, type PersistedQueries } from './persistedQueries';
 import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
+import { ApiError, readError } from './apiError';
+
+export { ApiError, type ApiErrorData, type ErrorParams } from './apiError';
 
 /**
  * Talks to the Rust backend (backend/): queries and mutations over HTTP, live updates
@@ -21,35 +25,8 @@ import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
  * every sale changes the item list, and all open pages would otherwise load it at once.
  */
 
-export type ErrorParams = Record<string, string | number>;
-
-export type ApiErrorData = {
-  code: string;
-  params?: ErrorParams;
-  /** German text, for logs and codes the app does not know */
-  message: string;
-  /** The error of one item when a whole cart fails */
-  cause?: { code: string; params?: ErrorParams };
-};
-
 /** A query of a batch that failed for now and may pass when asked again (ApiClient.batchQuery) */
 export const RETRY = Symbol('retry');
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly data: ApiErrorData;
-
-  constructor(status: number, data: ApiErrorData) {
-    super(data.message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.data = data;
-  }
-
-  get code() {
-    return this.data.code;
-  }
-}
 
 type Listener = () => void;
 
@@ -135,21 +112,6 @@ function keyOf(name: string, args: Record<string, unknown>) {
   return `${name}:${JSON.stringify(args)}`;
 }
 
-async function readError(response: Response): Promise<ApiError> {
-  let body: Partial<ApiErrorData> | null = null;
-  try {
-    body = (await response.json()) as Partial<ApiErrorData>;
-  } catch {
-    // not JSON, e.g. a proxy error page
-  }
-  return new ApiError(response.status, {
-    code: typeof body?.code === 'string' ? body.code : 'internal',
-    message: typeof body?.message === 'string' ? body.message : `HTTP ${response.status}`,
-    ...(body?.params ? { params: body.params } : {}),
-    ...(body?.cause ? { cause: body.cause } : {}),
-  });
-}
-
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly entries = new Map<string, Entry>();
@@ -164,8 +126,13 @@ export class ApiClient {
   private serverAnswersPings = false;
   /** Answers kept on the device, see setPersistence */
   private persisted?: PersistedQueries;
+  private openingStore?: Promise<PersistedQueries>;
+  private missedOfflineQuery = false;
   /** The session could not be checked (no connection); checked again once online */
   private sessionUnchecked = false;
+  private pendingSignOut?: Promise<void>;
+  // Ignore responses from the previous account, even if they arrive after signing out.
+  private accountVersion = 0;
   private started = false;
   private everConnected = false;
   private nextOptimisticId = 1;
@@ -209,6 +176,7 @@ export class ApiClient {
    * internet, until the backend answers. Before `start`.
    */
   setPersistence(store: PersistedQueries) {
+    if (!this.app && signOutPending()) store.claim(null);
     this.persisted = store;
   }
 
@@ -271,6 +239,8 @@ export class ApiClient {
   // --- calls
 
   private async post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+    // A cookie left after an offline logout must never populate the anonymous cache.
+    if (!this.app && signOutPending()) await this.sendPendingSignOut();
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...this.authInit({ 'Content-Type': 'application/json' }),
       method: 'POST',
@@ -309,12 +279,25 @@ export class ApiClient {
    * refused one, and RETRY where one failed for now (busy backend).
    */
   async batchQuery(calls: { fn: unknown; args: Record<string, unknown> }[]): Promise<unknown[]> {
+    const version = this.accountVersion;
+    // An installed PWA can inherit a running tab that started without persistence.
+    if (!this.persisted) {
+      const store = await (this.openingStore ??= openPersistedQueries());
+      if (!this.persisted) {
+        store.claim(this.auth.userId);
+        for (const [key, entry] of this.entries) {
+          if (entry.state.loaded && !entry.state.error) store.put(key, entry.state.value);
+        }
+        this.setPersistence(store);
+      }
+    }
     const response = await this.post('/api/batch-query', {
       calls: calls.map(({ fn, args }) => ({ name: getFunctionName(fn), args })),
     });
     const { results } = (await response.json()) as {
       results: ({ value: unknown } | { retry: true } | null)[];
     };
+    if (version !== this.accountVersion) throw new DOMException('Account changed', 'AbortError');
     return calls.map(({ fn, args }, index) => {
       const result = results[index];
       if (!result) return undefined;
@@ -406,7 +389,9 @@ export class ApiClient {
     fn: Query,
     ...rest: OptionalRestArgs<Query>
   ): Promise<FunctionReturnType<Query>> {
+    const version = this.accountVersion;
     const { value } = await this.callQuery(getFunctionName(fn), rest[0] ?? {});
+    if (version !== this.accountVersion) throw new DOMException('Account changed', 'AbortError');
     return value as FunctionReturnType<Query>;
   }
 
@@ -532,9 +517,12 @@ export class ApiClient {
    * The answers on the device were of another user: what pages show of them goes, they
    * show loading until the backend answers for the user now.
    */
-  private forgetDeviceAnswers() {
+  private forgetAccountAnswers() {
+    this.accountVersion++;
     for (const entry of this.entries.values()) {
-      if (!entry.fromDevice) continue;
+      entry.optimistic = [];
+      entry.topics = [];
+      entry.retries = 0;
       entry.fromDevice = false;
       entry.json = undefined;
       entry.state = EMPTY;
@@ -574,10 +562,12 @@ export class ApiClient {
         clearTimeout(entry.liveTimer);
         entry.liveTimer = undefined;
         entry.lastLoad = Date.now();
+        const version = this.accountVersion;
         const served = entry.waiting;
         entry.waiting = [];
         try {
           const { value, topics } = await this.callQuery(entry.name, entry.args);
+          if (version !== this.accountVersion) continue;
           const json = JSON.stringify(value);
           if (json !== entry.json || entry.fromDevice) {
             this.persisted?.put(keyOf(entry.name, entry.args), value);
@@ -590,20 +580,25 @@ export class ApiClient {
           entry.topics = topics;
           entry.retries = 0;
         } catch (error) {
+          if (version !== this.accountVersion) continue;
           // Network and server errors are usually over soon: keep the last answer (or
           // keep loading) and try again; errors of the function itself are shown. With
           // `again` the answer is out of date, e.g. from before a sign-in: the next load decides
           const transient = !(error instanceof ApiError) || error.status >= 500;
-          if (transient && entry.retries < MAX_RETRIES) {
+          if (this.persisted && !this.connected && isNetworkError(error)) {
+            // An uncached optional query must not take down a cached page.
+            this.missedOfflineQuery = true;
+          } else if (transient && entry.retries < MAX_RETRIES) {
             this.retryLater(entry);
           } else if (!entry.again && (!transient || !entry.state.loaded)) {
             entry.json = undefined;
             entry.state = { loaded: true, error };
           }
+        } finally {
+          this.syncTopics();
+          this.emit(entry);
+          for (const resolve of served) resolve();
         }
-        this.syncTopics();
-        this.emit(entry);
-        for (const resolve of served) resolve();
       } while (entry.again);
       entry.fetching = false;
     })();
@@ -680,7 +675,8 @@ export class ApiClient {
       this.following = new Set();
       this.syncTopics();
       // Changes while there was no connection are unknown
-      if (this.everConnected) {
+      if (this.everConnected || this.missedOfflineQuery || this.sessionUnchecked) {
+        this.missedOfflineQuery = false;
         if (signOutPending()) void session.then(() => this.refetchAll());
         else void this.refetchAll();
       }
@@ -788,10 +784,10 @@ export class ApiClient {
     const changed = auth.userId !== this.auth.userId;
     // Answers of someone else must not show, also not those pages took while the session
     // loaded; checked by the backend only. Also when nobody is signed in now
-    if (confirmed && !auth.isLoading && this.persisted && this.persisted.owner() !== auth.userId) {
-      this.persisted.claim(auth.userId);
-      this.forgetDeviceAnswers();
-    }
+    const differentOwner =
+      confirmed && !auth.isLoading && this.persisted && this.persisted.owner() !== auth.userId;
+    if (differentOwner) this.persisted?.claim(auth.userId);
+    if (differentOwner || (changed && this.auth.userId !== null)) this.forgetAccountAnswers();
     // The offline queues and keys of this user; without connection the device's last one
     if (!auth.isLoading) setDeviceOwner(auth.userId);
     // Before the pages hear of it: those opening now would throw a refusal meant for the last
@@ -799,20 +795,22 @@ export class ApiClient {
     if (changed) this.forgetErrors();
     this.auth = auth;
     for (const listener of [...this.authListeners]) listener();
-    if (changed) {
-      this.reconnect();
-      void this.refetchAll();
-    }
+    if (changed) this.reconnect();
+    // A cached account can expire before startup, leaving both auth states anonymous.
+    if (changed || differentOwner) void this.refetchAll();
   }
 
   async refreshSession() {
+    const version = this.accountVersion;
     try {
       await this.sendPendingSignOut();
       const response = await fetch(`${this.baseUrl}/api/auth/session`, this.authInit());
       const body = (await response.json()) as { userId: string | null };
+      if (version !== this.accountVersion) return;
       this.sessionUnchecked = false;
       this.setAuth({ isLoading: false, userId: body.userId ?? null });
     } catch {
+      if (version !== this.accountVersion) return;
       // Without connection the device's last user stays signed in, with its answers
       const known = this.persisted?.owner() ?? null;
       this.sessionUnchecked = known !== null || signOutPending();
@@ -828,6 +826,7 @@ export class ApiClient {
     provider: string,
     params: Record<string, unknown> = {}
   ): Promise<{ signingIn: boolean; redirect?: URL }> {
+    if (!this.app && signOutPending()) await this.sendPendingSignOut();
     if (provider !== 'password' && this.app) {
       this.oauthVerifier = randomBase64Url(32);
       const redirect = new URL(`${this.baseUrl}/api/auth/oauth/${provider}`);
@@ -916,18 +915,27 @@ export class ApiClient {
       await removeDeviceFiles('check-in');
       this.app?.setToken(null);
       this.setAuth({ isLoading: false, userId: null });
+      await this.persisted?.flush();
     }
   }
 
   private async postSignOut() {
-    await fetch(`${this.baseUrl}/api/auth/signout`, { ...this.authInit(), method: 'POST' });
+    const response = await fetch(`${this.baseUrl}/api/auth/signout`, {
+      ...this.authInit(),
+      method: 'POST',
+    });
+    if (!response.ok) throw await readError(response);
   }
 
   /** A sign-out without connection: the cookie must go before the session is checked. */
   private async sendPendingSignOut() {
     if (this.app || !signOutPending()) return;
-    await this.postSignOut();
-    setSignOutPending(false);
+    this.pendingSignOut ??= this.postSignOut()
+      .then(() => setSignOutPending(false))
+      .finally(() => {
+        this.pendingSignOut = undefined;
+      });
+    await this.pendingSignOut;
   }
 }
 

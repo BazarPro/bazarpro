@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMutation } from '../../../lib/api/react';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
+import { ApiError } from '../../../lib/api/apiError';
 import { ContactPage } from './ContactPage';
 
 vi.mock('../../../lib/api/react', () => ({ useMutation: vi.fn() }));
@@ -37,9 +38,14 @@ describe('ContactPage', () => {
     );
   });
 
-  it('shows the address of BazarPro on the platform', () => {
+  it('shows email and phone of BazarPro on the platform, the postal address only in the imprint', () => {
     renderPage({ isSingle: false, brand: 'BazarPro' });
     expect(screen.getByText('kontakt@bazarpro.de')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /\+49/ })).toHaveAttribute(
+      'href',
+      'tel:+4915678675811'
+    );
+    expect(screen.queryByText(/Nevadastraße/)).toBeNull();
   });
 
   it('shows the association and its contact address on a self-hosted instance', () => {
@@ -50,7 +56,7 @@ describe('ContactPage', () => {
       'mailto:basar@ulm.de'
     );
     expect(screen.queryByText('kontakt@bazarpro.de')).toBeNull();
-    expect(screen.queryByText(/Syrlinstraße/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /\+49/ })).toBeNull();
   });
 
   it('without a contact address the self-hosted page shows none', () => {
@@ -77,5 +83,24 @@ describe('ContactPage', () => {
       })
     );
     expect(await screen.findByText('Vielen Dank!')).toBeInTheDocument();
+  });
+
+  it('names a refusal next to the button, until the next try', async () => {
+    const { sendMessage } = renderPage({ isSingle: false, brand: 'BazarPro' });
+    sendMessage.mockRejectedValueOnce(
+      new ApiError(400, { code: 'contact.invalidEmail', message: 'Ungültige E-Mail' })
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Erika' } });
+    fireEvent.change(screen.getByLabelText('E-Mail'), { target: { value: 'erika@test.de' } });
+    fireEvent.change(screen.getByLabelText('Nachricht'), { target: { value: 'Hallo' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nachricht senden' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bitte gib eine gültige E-Mail-Adresse an, damit wir dir antworten können.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nachricht senden' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
