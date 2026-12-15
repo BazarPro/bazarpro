@@ -22,7 +22,7 @@ Stand: [[Datum]]
 
 (5) Der Anbieter schuldet die Bereitstellung der Plattform im Rahmen der technischen, betrieblichen und wirtschaftlichen Möglichkeiten. Ein Anspruch auf ununterbrochene Verfügbarkeit besteht nicht.
 
-(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
+(6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse, öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
 
 (7) Nimmt ein Verkäufer einen Preisvorschlag an, kann der Käufer den Artikel während der Veranstaltung zu diesem Preis an der Kasse kaufen. Der Kaufvertrag kommt erst vor Ort zustande. Bis dahin kann der Artikel nicht garantiert werden, etwa wenn er vorher verkauft oder zurückgegeben wird.
 

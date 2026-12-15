@@ -1,25 +1,24 @@
-## Angaben gemäß § 5 TMG
+## Angaben gemäß § 5 DDG
 
 Ivo Zeitz\
-Syrlinstraße 8\
-89073 Ulm
+Nevadastraße 25\
+70806 Kornwestheim
 
 ## Kontakt
 
-Telefon: +49 (0) 7141 9132745\
+Telefon: +49 (0) 15678 675811\
 E-Mail: kontakt@bazarpro.de\
 Datenschutz & Rechtsfragen: datenschutz@bazarpro.de
 
 ## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
 
 Ivo Zeitz\
-Syrlinstraße 8\
-89073 Ulm
+Nevadastraße 25\
+70806 Kornwestheim
 
-## EU-Streitschlichtung
+## Kontaktstelle nach dem Digital Services Act
 
-Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:\
-[https://ec.europa.eu/consumers/odr/](https://ec.europa.eu/consumers/odr/)
+Zentrale Kontaktstelle für Behörden und Nutzer nach Art. 11 und 12 der Verordnung (EU) 2022/2065 (DSA): kontakt@bazarpro.de. Sie erreichen uns auf Deutsch und Englisch.
 
 ## Verbraucherstreitbeilegung
 

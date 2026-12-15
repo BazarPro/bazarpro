@@ -1,6 +1,6 @@
 import { panelTitle } from '../../../components/marketing/headings';
 import { MarketingHero } from './components/MarketingHero';
-import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
+import { CheckCircle2, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { MarketingLink } from '../../../components/marketing/MarketingLink';
@@ -202,19 +202,9 @@ export function ContactContent({ send, instance }: ContactContentProps) {
               </div>
               <div className="flex items-center gap-4">
                 <Phone className="size-5 shrink-0 text-primary" />
-                <a className="hover:underline" href="tel:+4971419132745">
-                  +49 (0) 7141 9132745
+                <a className="hover:underline" href="tel:+4915678675811">
+                  +49 (0) 15678 675811
                 </a>
-              </div>
-              <div className="flex items-center gap-4">
-                <MapPin className="size-5 shrink-0 text-primary" />
-                <span>
-                  Ivo Zeitz
-                  <br />
-                  Syrlinstraße 8
-                  <br />
-                  89073 Ulm
-                </span>
               </div>
             </div>
           )}

@@ -38,9 +38,14 @@ describe('ContactPage', () => {
     );
   });
 
-  it('shows the address of BazarPro on the platform', () => {
+  it('shows email and phone of BazarPro on the platform, the postal address only in the imprint', () => {
     renderPage({ isSingle: false, brand: 'BazarPro' });
     expect(screen.getByText('kontakt@bazarpro.de')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /\+49/ })).toHaveAttribute(
+      'href',
+      'tel:+4915678675811'
+    );
+    expect(screen.queryByText(/Nevadastraße/)).toBeNull();
   });
 
   it('shows the association and its contact address on a self-hosted instance', () => {
@@ -51,7 +56,7 @@ describe('ContactPage', () => {
       'mailto:basar@ulm.de'
     );
     expect(screen.queryByText('kontakt@bazarpro.de')).toBeNull();
-    expect(screen.queryByText(/Syrlinstraße/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /\+49/ })).toBeNull();
   });
 
   it('without a contact address the self-hosted page shows none', () => {
