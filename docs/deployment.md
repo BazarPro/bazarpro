@@ -25,7 +25,7 @@ docker compose up
 
 The `backup` service dumps the database and archives the uploaded files every night
 (`scripts/backup.sh`, kept for 7 days); `scripts/restore.sh` restores them. Every deploy also
-dumps the database first (`backups/predeploy_*.dump`).
+dumps the database first (`backups/predeploy_*.dump`, kept for 30 days).
 
 ### Ansible by hand
 
