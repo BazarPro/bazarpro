@@ -20,6 +20,10 @@ Wir verarbeiten personenbezogene Daten ausschließlich im Einklang mit der Daten
 
 Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder identifizierbare natürliche Person beziehen (z. B. Name, E-Mail-Adresse, Nutzungsdaten, IP-Adresse).
 
+### Wer wofür verantwortlich ist
+
+Wir sind verantwortlich für Nutzerkonten, Anmeldung, Sicherheit der Plattform, Meldungen und Moderation, Kontaktanfragen und Statistik. Für die Daten, die ein Veranstalter zur Durchführung und Abrechnung seines Basars verarbeitet, ist der Veranstalter verantwortlich. Dazu gehören Teilnahme, Kontaktdaten der Verkäufer, Verkäufe und Auszahlung. Diese Daten verarbeiten wir in seinem Auftrag (Art. 28 DSGVO); die Vereinbarung dazu steht in der Anlage der AGB. Sie können sich mit Ihren Rechten an den Veranstalter oder an uns wenden, wir leiten Ihre Anfrage dann weiter.
+
 ## 3. Kategorien verarbeiteter Daten
 
 Je nach Nutzung verarbeiten wir insbesondere folgende Datenkategorien:
@@ -174,6 +178,8 @@ Ein automatischer Löschlauf prüft täglich diese Fristen:
 | Meldungen: E-Mail-Adresse, Konto und Angaben der meldenden Person                                                                            | 6 Monate nach Erledigung                                                                                                                              |
 | Moderationsprotokoll                                                                                                                         | 2 Jahre                                                                                                                                               |
 | Abgelaufene Anmeldungen und Einmalcodes                                                                                                      | nach Ablauf                                                                                                                                           |
+
+In Sicherungskopien bleiben gelöschte Daten noch kurze Zeit erhalten: in den nächtlichen Sicherungen etwa eine Woche, in Sicherungen vor einer Aktualisierung der Plattform etwa 30 Tage. Danach werden auch diese Kopien automatisch gelöscht.
 
 ### Konto löschen
 

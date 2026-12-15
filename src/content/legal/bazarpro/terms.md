@@ -118,6 +118,14 @@ Stand: 15.12.2026
 
 (2) Der Anbieter ist berechtigt, Funktionen zu ändern, zu erweitern oder einzustellen, sofern die berechtigten Interessen der Nutzer angemessen berücksichtigt werden.
 
+## § 11a Änderungen dieser AGB
+
+(1) Der Anbieter kann diese AGB ändern, soweit das wegen einer geänderten Rechtslage, aus Gründen der Sicherheit oder für neue Funktionen nötig ist und der Nutzer dadurch nicht unangemessen benachteiligt wird. Änderungen, die das Verhältnis von Leistung und Gegenleistung verschieben oder wesentliche Pflichten der Parteien ändern, insbesondere die Einführung von Entgelten, gelten nur mit ausdrücklicher Zustimmung des Nutzers.
+
+(2) Der Anbieter teilt dem Nutzer Änderungen mindestens 30 Tage vor ihrem Inkrafttreten per E-Mail mit und nennt dabei die geänderten Stellen.
+
+(3) Der Nutzer kann den Änderungen bis zu ihrem Inkrafttreten widersprechen und den Vertrag jederzeit kündigen, auch durch Löschen des Nutzerkontos. Widerspricht er, gelten für ihn die bisherigen AGB weiter; beide Seiten können den Vertrag dann nach § 7 kündigen. Auf diese Rechte weist der Anbieter in der E-Mail hin.
+
 ## § 12 Haftung
 
 (1) Der Anbieter haftet unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper oder Gesundheit.
@@ -134,9 +142,11 @@ Stand: 15.12.2026
 
 Es gelten die gesetzlichen Vorschriften über Mängelrechte bei digitalen Produkten, soweit zwischen den Parteien nichts Abweichendes wirksam vereinbart wurde.
 
-## § 14 Datenschutz
+## § 14 Datenschutz und Auftragsverarbeitung
 
-Die Verarbeitung personenbezogener Daten erfolgt gemäß der gesonderten Datenschutzerklärung in ihrer jeweils aktuellen Fassung.
+(1) Die Verarbeitung personenbezogener Daten erfolgt gemäß der gesonderten Datenschutzerklärung in ihrer jeweils aktuellen Fassung.
+
+(2) Für die Daten, die ein Veranstalter zur Durchführung und Abrechnung seiner Veranstaltung verarbeitet, ist der Veranstalter Verantwortlicher im Sinne der DSGVO. BazarPro verarbeitet diese Daten in seinem Auftrag. Es gilt die Vereinbarung zur Auftragsverarbeitung in der Anlage zu diesen AGB, die mit dem Anlegen einer Veranstaltung Bestandteil des Vertrags wird.
 
 ## § 15 Schlussbestimmungen
 
@@ -149,3 +159,68 @@ Die Verarbeitung personenbezogener Daten erfolgt gemäß der gesonderten Datensc
 ## § 16 Verbraucherstreitbeilegung
 
 Der Anbieter ist nicht verpflichtet und nicht bereit, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen, sofern keine gesetzliche Verpflichtung besteht.
+
+## Anlage: Vereinbarung zur Auftragsverarbeitung (Art. 28 DSGVO)
+
+Diese Vereinbarung gilt zwischen dem Veranstalter (Verantwortlicher) und BazarPro (Auftragsverarbeiter).
+
+### 1. Gegenstand, Dauer und Zweck
+
+(1) BazarPro speichert und verarbeitet für den Veranstalter personenbezogene Daten, damit dieser seine Veranstaltung auf der Plattform vorbereiten, durchführen und abrechnen kann. Dazu gehören Anmeldung und Einladung von Verkäufern und Helfern, Annahme, Verkauf, Rückgabe und Auszahlung sowie die dazugehörigen E-Mails.
+
+(2) Die Vereinbarung gilt, solange BazarPro solche Daten für den Veranstalter speichert.
+
+(3) **Betroffene Personen:** Verkäufer, Helfer, eingeladene Personen und Käufer, die eine E-Mail-Adresse für den Kaufbeleg angeben.
+
+(4) **Arten von Daten:** Name, Anschrift, E-Mail-Adresse, Telefonnummer, Verkäufernummer, Teilnahme und Rolle, Artikel, Verkäufe, Zahlungsart, Transaktionscode, Abrechnung, Notizen und Begründungen des Veranstalter-Teams. Besondere Kategorien personenbezogener Daten (Art. 9 DSGVO) sind nicht vorgesehen und dürfen nicht eingegeben werden.
+
+(5) Nicht unter diese Vereinbarung fallen Nutzerkonten, Anmeldung, Sicherheit der Plattform sowie Meldungen und Moderation. Dafür ist BazarPro selbst verantwortlich.
+
+### 2. Weisungen
+
+(1) BazarPro verarbeitet die Daten nur auf dokumentierte Weisung des Veranstalters. Weisungen sind diese Vereinbarung, die Einstellungen und Eingaben des Veranstalters und seines Teams auf der Plattform sowie Weisungen per E-Mail an datenschutz@bazarpro.de. Ausgenommen ist eine Verarbeitung, zu der BazarPro gesetzlich verpflichtet ist; darüber informiert BazarPro den Veranstalter vorher, soweit das erlaubt ist.
+
+(2) Hält BazarPro eine Weisung für rechtswidrig, weist BazarPro den Veranstalter unverzüglich darauf hin.
+
+### 3. Pflichten von BazarPro
+
+(1) Zugriff auf die Daten haben nur Personen, die ihn für ihre Aufgabe brauchen und zur Vertraulichkeit verpflichtet sind.
+
+(2) BazarPro trifft die nach Art. 32 DSGVO erforderlichen technischen und organisatorischen Maßnahmen. Dazu gehören:
+
+- verschlüsselte Übertragung (TLS)
+- Passwörter nur als Hash
+- Zugriff auf die Daten einer Veranstaltung nur nach Rolle und Berechtigung
+- Begrenzung von Anmeldeversuchen
+- tägliche Sicherungen
+- Betrieb auf Servern in Deutschland
+
+BazarPro darf die Maßnahmen weiterentwickeln, solange das Schutzniveau nicht sinkt.
+
+(3) BazarPro unterstützt den Veranstalter mit geeigneten Maßnahmen dabei, Anfragen betroffener Personen zu beantworten und seine Pflichten nach Art. 32 bis 36 DSGVO zu erfüllen. Anfragen, die den Veranstalter betreffen, leitet BazarPro an ihn weiter.
+
+(4) BazarPro meldet dem Veranstalter Verletzungen des Schutzes seiner Daten unverzüglich, nachdem sie bekannt geworden sind, mit den Angaben, die der Veranstalter für eine Meldung nach Art. 33 DSGVO braucht.
+
+### 4. Weitere Auftragsverarbeiter
+
+(1) Der Veranstalter stimmt dem Einsatz der netcup GmbH, Deutschland, für Server und E-Mail-Versand zu.
+
+(2) BazarPro informiert den Veranstalter mindestens 30 Tage vorher per E-Mail über neue oder andere Auftragsverarbeiter. Der Veranstalter kann aus wichtigem datenschutzrechtlichem Grund widersprechen. Findet sich keine Lösung, können beide Seiten den Vertrag kündigen.
+
+(3) BazarPro verpflichtet weitere Auftragsverarbeiter vertraglich auf dieselben Datenschutzpflichten und haftet für deren Einhaltung.
+
+(4) Kartenanbieter wie SumUp sind keine Auftragsverarbeiter von BazarPro. Der Veranstalter nutzt sie auf Grundlage seines eigenen Vertrags.
+
+### 5. Löschung und Rückgabe
+
+(1) BazarPro löscht die Daten nach den Fristen in der Datenschutzerklärung. Sie berücksichtigen die Aufbewahrungspflichten des Veranstalters. Der Veranstalter kann eine frühere Löschung verlangen, soweit keine gesetzliche Pflicht entgegensteht.
+
+(2) Endet der Vertrag, löscht BazarPro die Daten des Veranstalters oder gibt sie ihm auf Wunsch vorher in einem gängigen Format heraus, soweit keine gesetzliche Pflicht zur Speicherung besteht. Sicherungen werden nach den dort genannten Fristen überschrieben oder gelöscht.
+
+### 6. Nachweise und Kontrollen
+
+BazarPro stellt dem Veranstalter auf Anfrage die Informationen bereit, die er zum Nachweis der Pflichten aus Art. 28 DSGVO braucht. BazarPro ermöglicht Überprüfungen durch den Veranstalter oder einen von ihm beauftragten Prüfer und wirkt daran mit. Überprüfungen werden in der Regel mindestens 14 Tage vorher angekündigt und stören den Betrieb nicht mehr als nötig.
+
+### 7. Pflichten des Veranstalters
+
+Der Veranstalter ist dafür verantwortlich, dass er die Daten verarbeiten darf und die betroffenen Personen informiert. Das gilt auch für Verkäufer ohne eigenes Konto und für eingeladene Personen. Bei Widersprüchen geht diese Vereinbarung in Fragen des Datenschutzes den AGB vor.
