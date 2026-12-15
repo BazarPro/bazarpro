@@ -9,7 +9,7 @@ test.describe('event creation and co-organizer flow', () => {
     page,
     browser,
   }, testInfo) => {
-    test.setTimeout(60000);
+    test.slow();
     const uniqueTag = testInfo.project.name.replace(/\s+/g, '-').toLowerCase();
     const eventTitle = `E2E Event ${uniqueTag} ${Date.now()}`;
     const startDate = buildDateOffset(1, 10, 0);

@@ -42,6 +42,16 @@ process.env.LISTEN_ADDR = `127.0.0.1:${backendPort}`;
 process.env.BACKEND_URL = `http://127.0.0.1:${backendPort}`;
 if (isCI) console.log('🚀 Running in CI mode');
 
+/**
+ * Firefox loads the many modules of the Vite dev server much more slowly than Chromium on
+ * the CI runners; with the default limits its tests ran out of time at changing places.
+ */
+const FIREFOX = {
+  use: { ...devices['Desktop Firefox'] },
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+};
+
 export default defineConfig({
   testDir: './src/tests',
   /* Run tests in files in parallel */
@@ -105,12 +115,12 @@ export default defineConfig({
       ? [
           {
             name: 'firefox',
-            use: { ...devices['Desktop Firefox'] },
+            ...FIREFOX,
             testMatch: 'public/*.spec.ts',
           },
           {
             name: 'auth firefox',
-            use: { ...devices['Desktop Firefox'] },
+            ...FIREFOX,
             testMatch: 'auth/*.spec.ts',
           },
         ]

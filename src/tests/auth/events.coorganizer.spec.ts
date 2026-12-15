@@ -9,7 +9,7 @@ test.describe('co-organizer permissions', () => {
     page,
     browser,
   }, testInfo) => {
-    test.setTimeout(60000);
+    test.slow();
     test.skip(testInfo.project.name != 'auth chromium'); // Otherwise Tests cancel each other out
     const uniqueTag = testInfo.project.name.replace(/\s+/g, '-').toLowerCase();
     const eventTitle = `E2E Event Helper ${uniqueTag} ${Date.now()}`;
