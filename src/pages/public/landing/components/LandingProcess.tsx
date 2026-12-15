@@ -1,3 +1,4 @@
+import { panelTitle, sectionTitle } from '../../../../components/marketing/headings';
 import { useTranslation } from 'react-i18next';
 import { GalleryControls } from './GalleryControls';
 import { useDemoGallery } from '../hooks/useDemoGallery';
@@ -30,13 +31,10 @@ export function LandingProcess() {
       aria-labelledby="process-title"
       className="mx-auto mt-14 max-w-6xl scroll-mt-20 sm:mt-20"
     >
-      <p className="text-center text-sm font-bold uppercase tracking-wider text-primary">
+      <p className="text-center text-sm font-semibold uppercase tracking-wider text-primary">
         {t('process.eyebrow')}
       </p>
-      <h2
-        id="process-title"
-        className="mb-7 mt-3 text-balance text-center text-3xl font-bold tracking-tight sm:text-4xl"
-      >
+      <h2 id="process-title" className={`mb-7 mt-3 text-center ${sectionTitle}`}>
         {t('process.title')}
       </h2>
       <div
@@ -53,9 +51,7 @@ export function LandingProcess() {
                 </span>
                 {t(`process.groups.${group}`)}
               </p>
-              <h3 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">
-                {titles[gallery.active]}
-              </h3>
+              <h3 className={panelTitle}>{titles[gallery.active]}</h3>
               <p className="text-pretty leading-relaxed text-muted-foreground">
                 {t(`process.steps.${id}.description`)}
               </p>

@@ -1,3 +1,4 @@
+import { leadText, sectionTitle } from '../../../../components/marketing/headings';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ExampleLabel } from './demo/ExampleLabel';
@@ -17,10 +18,8 @@ export function LandingLabels() {
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           {t('labelsPage.teaser.eyebrow')}
         </p>
-        <h2 className="text-balance text-3xl font-bold tracking-tight">
-          {t('labelsPage.teaser.title')}
-        </h2>
-        <p className="text-pretty text-lg text-muted-foreground">{t('labelsPage.teaser.text')}</p>
+        <h2 className={sectionTitle}>{t('labelsPage.teaser.title')}</h2>
+        <p className={leadText}>{t('labelsPage.teaser.text')}</p>
         <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
           <MarketingLink to={page('/features') + '#universal-labels'}>
             {t('labelsPage.teaser.cta')}

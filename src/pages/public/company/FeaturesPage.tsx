@@ -38,7 +38,7 @@ export function FeaturesContent({
           <Trans
             i18nKey="featuresPage.title"
             ns="company"
-            components={{ highlight: <span className="marketing-highlight" /> }}
+            components={{ highlight: <span className="text-primary" /> }}
           />
         }
       >

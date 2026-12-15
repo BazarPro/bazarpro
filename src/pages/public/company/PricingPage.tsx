@@ -41,7 +41,7 @@ export function PricingContent() {
             <Trans
               i18nKey="pricing.title"
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
         >
@@ -135,7 +135,7 @@ function PlanCard({
           <Icon className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-xl font-bold">{name}</h2>
+          <h2 className="text-lg font-bold">{name}</h2>
           <p className="text-sm text-muted-foreground">{tagline}</p>
         </div>
       </div>

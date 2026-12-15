@@ -1,3 +1,4 @@
+import { panelTitle } from '../../../../components/marketing/headings';
 import type { ReactNode } from 'react';
 import { SortingGame } from './SortingGame';
 import { ExampleLabel } from '../../landing/components/demo/ExampleLabel';
@@ -80,7 +81,7 @@ export function UniversalLabelSection({ game = <SortingGame /> }: { game?: React
           </div>
         </div>
         <div id="sortieren" className="mt-10 scroll-mt-24">
-          <h3 className="text-center text-2xl font-bold">{t('labelsPage.game.title')}</h3>
+          <h3 className={`text-center ${panelTitle}`}>{t('labelsPage.game.title')}</h3>
           <p className="mb-5 mt-2 text-center text-muted-foreground">{t('labelsPage.game.text')}</p>
           {game}
         </div>

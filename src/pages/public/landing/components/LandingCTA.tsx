@@ -1,3 +1,4 @@
+import { sectionTitle } from '../../../../components/marketing/headings';
 import { ArrowRight, Calendar, Tag } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Trans, useTranslation } from 'react-i18next';
@@ -17,10 +18,8 @@ export function LandingCTA() {
       </div>
 
       <div className="container mx-auto max-w-3xl space-y-8 px-4 text-center">
-        <h2 className="text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl md:text-5xl">
-          {t('cta.title')}
-        </h2>
-        <p className="text-pretty text-lg text-white/85 sm:text-xl">{t('cta.text')}</p>
+        <h2 className={sectionTitle}>{t('cta.title')}</h2>
+        <p className="text-pretty text-base text-white/85">{t('cta.text')}</p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
           <Button
             asChild

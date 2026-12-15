@@ -1,3 +1,4 @@
+import { leadText, panelTitle, sectionTitle } from '../../../components/marketing/headings';
 import { primaryAction, secondaryAction } from '../../../components/marketing/actions';
 import { MarketingPageFrame } from '../../../components/marketing/MarketingPageFrame';
 import { marketingFaq } from '../marketingHeads';
@@ -119,7 +120,7 @@ export function ComparisonContent() {
             <Trans
               i18nKey="comparison.title"
               ns="company"
-              components={{ highlight: <span className="marketing-highlight" /> }}
+              components={{ highlight: <span className="text-primary" /> }}
             />
           }
           aside={
@@ -272,7 +273,7 @@ export function ComparisonContent() {
             </ul>
 
             <div className="mt-14 text-center">
-              <h3 className="text-xl font-bold">{t('comparison.why.kindsTitle')}</h3>
+              <h3 className={panelTitle}>{t('comparison.why.kindsTitle')}</h3>
               <p className="mt-1 text-muted-foreground">{t('comparison.why.kindsText')}</p>
             </div>
             <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
@@ -322,12 +323,8 @@ function CostExample() {
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             {t('comparison.example.eyebrow')}
           </p>
-          <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
-            {t('comparison.example.title')}
-          </h2>
-          <p className="text-pretty text-lg text-muted-foreground">
-            {t('comparison.example.text')}
-          </p>
+          <h2 className={sectionTitle}>{t('comparison.example.title')}</h2>
+          <p className={leadText}>{t('comparison.example.text')}</p>
           <p className="text-pretty text-sm text-muted-foreground">
             {t('comparison.example.payer')}
           </p>

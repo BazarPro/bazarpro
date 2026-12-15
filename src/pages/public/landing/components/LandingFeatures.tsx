@@ -1,3 +1,4 @@
+import { leadText, panelTitle, sectionTitle } from '../../../../components/marketing/headings';
 import {
   ArrowRight,
   BadgePercent,
@@ -132,12 +133,8 @@ export function LandingFeatures({ compact = false }: { compact?: boolean } = {})
       <section className={cn('py-14 sm:py-20', !compact && 'my-14 bg-muted/30 sm:my-20')}>
         <div className="container mx-auto px-4">
           <div className="mx-auto mb-6 max-w-2xl space-y-3 text-center">
-            <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-              {t(compact ? 'features.overview' : 'features.title')}
-            </h2>
-            {!compact && (
-              <p className="text-pretty text-lg text-muted-foreground">{t('features.subtitle')}</p>
-            )}
+            <h2 className={sectionTitle}>{t(compact ? 'features.overview' : 'features.title')}</h2>
+            {!compact && <p className={leadText}>{t('features.subtitle')}</p>}
           </div>
 
           <div
@@ -308,12 +305,8 @@ function RoleExample({ role }: { role: FeatureGroup['id'] }) {
         </span>
       </div>
       <div className="mx-auto max-w-md text-center md:text-left">
-        <h3 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
-          {t(`features.example.${role}.title`)}
-        </h3>
-        <p className="mt-3 text-pretty leading-relaxed text-muted-foreground sm:text-lg">
-          {t(`features.example.${role}.text`)}
-        </p>
+        <h3 className={panelTitle}>{t(`features.example.${role}.title`)}</h3>
+        <p className={`mt-3 ${leadText}`}>{t(`features.example.${role}.text`)}</p>
         <MarketingLink
           to={page('/features')}
           className="group mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-primary"

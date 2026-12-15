@@ -1,3 +1,4 @@
+import { leadText, sectionTitle } from '../../../../components/marketing/headings';
 import { BookOpen, Github, Server } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { docsUrl, GITHUB_URL, selfHostUrl } from '../../../../lib/links';
@@ -14,10 +15,8 @@ export function OpenSourceSection() {
             <p className="text-sm font-semibold uppercase tracking-wider text-primary">
               {t('openSource.eyebrow')}
             </p>
-            <h2 className="text-balance text-3xl font-bold tracking-tight">
-              {t('openSource.title')}
-            </h2>
-            <p className="text-pretty text-lg text-muted-foreground">{t('openSource.text')}</p>
+            <h2 className={sectionTitle}>{t('openSource.title')}</h2>
+            <p className={leadText}>{t('openSource.text')}</p>
           </div>
           <div className="flex flex-col gap-3">
             <Button asChild size="lg" className="h-12 justify-start text-base">
