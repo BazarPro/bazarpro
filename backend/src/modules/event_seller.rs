@@ -558,10 +558,33 @@ async fn require_staff_and_seller(
     Ok(event)
 }
 
+/// Whether the seller handed in anything at the event: an item accepted, or sold and
+/// deleted since.
+async fn handed_anything_in(ctx: &mut Ctx, event: Uuid, vendor: Uuid) -> sqlx::Result<bool> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+                        WHERE ep.event_id = $1 AND p.vendor_id = $2
+                          AND ep.status IN {})
+             OR EXISTS (SELECT 1 FROM purchases WHERE event_id = $1 AND seller_id = $2)",
+        sales::ACCEPTED_STATUSES
+    )))
+    .bind(event)
+    .bind(vendor)
+    .fetch_one(ctx.conn())
+    .await
+}
+
 /// Marks the payout of a seller as done and stores the totals and the intake fee kept.
-/// Nothing happens when already paid.
+/// Nothing happens when already paid. Who never handed anything in has nothing to settle
+/// and is refused (#330).
 async fn record_payout(ctx: &mut Ctx, event_id: Uuid, vendor: Uuid) -> AppResult<()> {
     let event = require_staff_and_seller(ctx, event_id, vendor, "seller.payoutStaffOnly").await?;
+    let paid = docs::event_seller(ctx.conn(), event.id, vendor)
+        .await?
+        .is_some_and(|row| row.payout_received);
+    if !paid && !handed_anything_in(ctx, event.id, vendor).await? {
+        return Err(AppError::bad_request("seller.nothingHandedIn"));
+    }
     write_payout(ctx, &event, vendor, false).await?;
     Ok(())
 }

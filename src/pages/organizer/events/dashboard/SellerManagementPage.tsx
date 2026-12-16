@@ -138,8 +138,11 @@ export function SellerManagementPage() {
 
     let result = vendors;
 
-    if (activeFilter === 'open') result = result.filter((v) => !v.paid);
-    if (activeFilter === 'paid') result = result.filter((v) => v.paid);
+    if (activeFilter === 'open') result = result.filter((v) => v.settlement === 'due');
+    // With nothing left to do, whether marked as settled or not
+    if (activeFilter === 'paid') {
+      result = result.filter((v) => v.settlement === 'settled' || v.settlement === 'clear');
+    }
     if (activeFilter === 'helpers') result = result.filter((v) => v.isHelper);
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
     if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
@@ -433,7 +436,7 @@ export function SellerManagementPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
-                        <PaidBadge paid={v.paid} />
+                        <SettlementBadge vendor={v} />
                       </TableCell>
                       {showRoles && (
                         <TableCell className="text-center">
@@ -507,7 +510,7 @@ export function SellerManagementPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                      <PaidBadge paid={v.paid} />
+                      <SettlementBadge vendor={v} />
                     </div>
                   </div>
                 </div>
@@ -570,16 +573,27 @@ export function SellerManagementPage() {
   );
 }
 
-/** Whether the seller got their money already. */
-function PaidBadge({ paid }: { paid?: boolean }) {
+/** Where the seller stands in the settlement; green once there is nothing left to do. */
+function SettlementBadge({ vendor }: { vendor: VendorWithCalculations }) {
   const { t } = useTranslation('organizer');
-  return paid ? (
-    <Badge variant="success" className="gap-1.5 whitespace-nowrap">
-      <CheckCircle2 className="h-3 w-3" /> {t('sellers.paid')}
-    </Badge>
-  ) : (
-    // The usual state: quiet text, only what happened stands out
-    <span className="whitespace-nowrap text-sm text-muted-foreground">{t('sellers.open')}</span>
+  const { settlement, hasMoney } = vendor;
+  if (settlement === 'settled' || settlement === 'clear') {
+    return (
+      <Badge variant="success" className="gap-1.5 whitespace-nowrap">
+        <CheckCircle2 className="h-3 w-3" />{' '}
+        {hasMoney ? t('sellers.paid') : t('sellers.nothingOpen')}
+      </Badge>
+    );
+  }
+  // The usual states: quiet text, only what happened stands out
+  return (
+    <span className="whitespace-nowrap text-sm text-muted-foreground">
+      {settlement === 'itemsLeft'
+        ? t('sellers.itemsLeft')
+        : settlement === 'nothingHandedIn'
+          ? t('sellers.nothingHandedIn')
+          : t('sellers.open')}
+    </span>
   );
 }
 

@@ -15,6 +15,7 @@ function makeVendor(payout: number, paid: boolean, intakeFee = NO_FEE) {
     payout,
     intakeFee,
     paid,
+    settlement: paid ? 'settled' : 'due',
     grossRevenue: payout,
     totalDiscount: 0,
     isHelper: false,
@@ -137,5 +138,41 @@ describe('VendorSettlement: the commission', () => {
     expect(screen.getByText('Provision (10 %, mind. 0,50 € pro Artikel, Mitglieder)')).toBeTruthy();
     rerender(settlement({}));
     expect(screen.getByText('Provision (10 %)')).toBeTruthy();
+  });
+});
+
+describe('VendorSettlement: nothing to settle (#330)', () => {
+  const renderState = (settlement: VendorWithCalculations['settlement']) =>
+    render(
+      <VendorSettlement
+        vendor={{ ...makeVendor(0, false), settlement }}
+        commissionPercent={10}
+        itemsToReturn={settlement === 'itemsLeft' ? [{ _id: 'p1', title: 'Helm' }] : []}
+        soldCount={0}
+        returnedCount={0}
+        notHandedInCount={0}
+        isSubmitting={false}
+        onSettle={vi.fn()}
+        onUndo={vi.fn()}
+      />
+    );
+  const finish = () => screen.queryByRole('button', { name: /Abrechnung abschließen/ });
+
+  it('cannot settle a seller who never handed anything in', () => {
+    renderState('nothingHandedIn');
+    expect(screen.getByText(/Erika Muster hat nichts abgegeben/)).toBeTruthy();
+    expect(finish()).toBeNull();
+  });
+
+  it('says so when everything went back without a sale', () => {
+    renderState('clear');
+    expect(screen.getByText('Nichts abzurechnen')).toBeTruthy();
+    expect(finish()).toBeNull();
+  });
+
+  it('still gives unsold items back in one step', () => {
+    renderState('itemsLeft');
+    expect(screen.getByText('Helm')).toBeTruthy();
+    expect(finish()).toBeTruthy();
   });
 });

@@ -198,6 +198,105 @@ async fn the_night_after_the_bazaar_the_rest_goes_back_and_sellers_without_money
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn only_sellers_with_money_wait_for_the_settlement(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let (_, sold) = desk.item("Ski", 50.0).await;
+    desk.sell(json!({ "eventProductId": sold })).await.ok();
+    let left = seller(&desk, "Lena").await;
+    desk.item_of(left, "Rad", 80.0).await;
+    let back = seller(&desk, "Nora").await;
+    let (_, back_rel) = desk.item_of(back, "Helm", 10.0).await;
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'returned' WHERE id = $1",
+        back_rel
+    );
+    let absent = seller(&desk, "Abwesend").await;
+    let never = fixtures::product(&db, absent, "Schlitten", 10.0).await;
+    fixtures::event_product(&db, desk.event, never, "announced").await;
+    let empty = seller(&desk, "Ohne").await;
+
+    let args = json!({ "eventId": desk.event });
+    let states = async || {
+        let reply = desk
+            .app
+            .query(
+                "eventRoles.getVendorsForEvent",
+                args.clone(),
+                Some(&desk.team),
+            )
+            .await
+            .ok();
+        let vendors = reply.body["value"].as_array().unwrap().clone();
+        [desk.seller, left, back, absent, empty].map(|id| {
+            let vendor = vendors.iter().find(|v| v["_id"] == json!(id)).unwrap();
+            (
+                vendor["settlement"].as_str().unwrap().to_owned(),
+                vendor["hasMoney"].as_bool().unwrap(),
+            )
+        })
+    };
+    let state = |settlement: &str, money: bool| (settlement.to_owned(), money);
+    assert_eq!(
+        states().await,
+        [
+            state("due", true),
+            state("itemsLeft", false),
+            state("clear", false),
+            state("nothingHandedIn", false),
+            state("nothingHandedIn", false),
+        ]
+    );
+
+    // Who never handed anything in cannot be settled, by neither way
+    for vendor in [absent, empty] {
+        for function in [
+            "eventSeller.settleVendor",
+            "eventSeller.markVendorPayoutReceived",
+        ] {
+            let reply = desk
+                .app
+                .mutation(
+                    function,
+                    json!({ "eventId": desk.event, "vendorUserId": vendor }),
+                    Some(&desk.team),
+                )
+                .await;
+            assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+            assert_eq!(reply.body["code"], "seller.nothingHandedIn");
+        }
+        assert_eq!(settled(&desk, vendor).await, None);
+    }
+
+    // The others can; a settlement of 0 € does not count in the progress
+    for vendor in [desk.seller, left] {
+        desk.app
+            .mutation(
+                "eventSeller.settleVendor",
+                json!({ "eventId": desk.event, "vendorUserId": vendor }),
+                Some(&desk.team),
+            )
+            .await
+            .ok();
+    }
+    assert_eq!(
+        states().await[..2],
+        [state("settled", true), state("settled", false)]
+    );
+    let summary = desk
+        .app
+        .query(
+            "events.getEventFinancialSummary",
+            args.clone(),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    assert_eq!(summary.body["value"]["vendorsPaidCount"], 1);
+    assert_eq!(summary.body["value"]["vendorsTotalCount"], 1);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn an_intake_fee_keeps_the_seller_open(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({ "intakeFee": 1 })).await;
     let (_, rel) = desk.item("Jacke", 20.0).await;
