@@ -125,6 +125,28 @@ export function VendorSettlement({
     );
   }
 
+  // Never handed in: the backend refuses to settle them (#330)
+  if (vendor.settlement === 'nothingHandedIn') {
+    return (
+      <p className="flex items-start gap-3 rounded-xl border bg-background p-4 text-sm text-muted-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        {t('settle.nothingHandedIn', { name })}
+      </p>
+    );
+  }
+  // No money either way and nothing to give back: there is nothing to confirm
+  if (vendor.settlement === 'clear') {
+    return (
+      <div className="flex items-start gap-3 rounded-xl border border-success/40 bg-success-soft p-4 text-success-soft-foreground">
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold">{t('settle.clear')}</p>
+          <p className="text-sm">{t('settle.clearText')}</p>
+        </div>
+      </div>
+    );
+  }
+
   const returnCount = itemsToReturn.length;
 
   return (

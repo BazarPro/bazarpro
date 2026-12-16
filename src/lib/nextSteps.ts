@@ -1,4 +1,5 @@
 import type { NextStep } from '../components/ui/next-steps';
+import type { VendorWithCalculations } from './api/types';
 
 /**
  * At most one step is due now: the first one marked. Two rules may hold at once, e.g. no
@@ -21,6 +22,15 @@ export interface OrganizerStepState {
   lapsed?: boolean;
 }
 
+/** How far the settlement is: only sellers with sales or fees count (#330). */
+export function settlementProgress(vendors: Pick<VendorWithCalculations, 'hasMoney' | 'paid'>[]) {
+  const withMoney = vendors.filter((vendor) => vendor.hasMoney);
+  return {
+    toSettle: withMoney.length,
+    settled: withMoney.filter((vendor) => vendor.paid).length,
+  };
+}
+
 /**
  * What is done and what is due now, for the roadmap on the bazaar's overview and the dot in
  * the menu: both have to name the same step.
@@ -31,6 +41,7 @@ export function organizerStepStates({
   endDate,
   promoted,
   sellers,
+  toSettle,
   settled,
   products,
   waiting,
@@ -39,8 +50,9 @@ export function organizerStepStates({
   startDate: number;
   endDate: number;
   promoted: boolean;
-  /** Sellers of the bazaar, and of them those already settled */
   sellers: number;
+  /** Sellers with sales or fees to settle (#330), and of them those already settled */
+  toSettle: number;
   settled: number;
   /** Items of the bazaar, and of them those announced but not handed in yet */
   products: number;
@@ -65,8 +77,9 @@ export function organizerStepStates({
     },
     sale: { done: hasEnded, current: hasStarted && !hasEnded },
     settle: {
-      done: sellers > 0 && settled === sellers,
-      current: hasEnded && settled < sellers,
+      // Until the end further sellers may get something to settle
+      done: hasEnded && sellers > 0 && settled === toSettle,
+      current: hasEnded && settled < toSettle,
     },
   };
   // One step at most is due now: the first one

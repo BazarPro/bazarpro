@@ -123,25 +123,38 @@ fn stored_fee(seller: Option<&EventSeller>) -> Option<IntakeFee> {
     })
 }
 
-/// Accepted items per seller of the event, for the event-wide views.
-pub async fn accepted_items_by_seller(
+/// What a seller handed in at the event.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HandedIn {
+    /// Accepted items, whatever became of them
+    pub accepted: i64,
+    /// Of those still at the bazaar, unsold
+    pub left: i64,
+}
+
+/// Items handed in per seller of the event, for the event-wide views.
+pub async fn handed_in_by_seller(
     conn: &mut PgConnection,
     event_id: Uuid,
-) -> sqlx::Result<HashMap<Uuid, i64>> {
-    let rows: Vec<(Uuid, i64)> = sql_as!(
+) -> sqlx::Result<HashMap<Uuid, HandedIn>> {
+    let rows: Vec<(Uuid, i64, i64)> = sql_as!(
         fetch_all,
         conn,
         sqlx::AssertSqlSafe(format!(
-        "SELECT p.vendor_id, count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+            "SELECT p.vendor_id, count(*), count(*) FILTER (WHERE ep.status = 'available')
+         FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND ep.status IN {ACCEPTED_STATUSES}
          GROUP BY p.vendor_id"
-    )),
+        )),
         event_id
     );
-    Ok(rows.into_iter().collect())
+    Ok(rows
+        .into_iter()
+        .map(|(seller, accepted, left)| (seller, HandedIn { accepted, left }))
+        .collect())
 }
 
-/// Intake fee of one seller, given the accepted items (see accepted_items_by_seller) and
+/// Intake fee of one seller, given the accepted items (see handed_in_by_seller) and
 /// the fees that apply to them (their group's or the bazaar's).
 pub fn intake_fee_of(
     fees: &SellerFees,

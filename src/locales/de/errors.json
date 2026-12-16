@@ -240,6 +240,7 @@
     "itemLimit": "Bei „{{event}}“ sind höchstens {{limit}} Artikel pro Verkäufer erlaubt. Du kannst noch {{left}} anmelden.",
     "notHelper": "Nur ein Helfer dieses Basars kann ihn übernehmen.",
     "notParticipant": "Der Nutzer nimmt nicht an diesem Basar teil.",
+    "nothingHandedIn": "Dieser Verkäufer hat nichts abgegeben, es gibt nichts abzurechnen.",
     "notSeller": "Nutzer ist kein Verkäufer bei diesem Basar",
     "organizerHasAll": "Der Veranstalter hat bereits alle Rechte.",
     "organizerRoleFixed": "Die Veranstalter-Rolle kann nicht entfernt werden.",

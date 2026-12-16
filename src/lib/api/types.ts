@@ -659,6 +659,13 @@ export type VendorWithCalculations = {
   /** Direct sales: what the seller got from the buyers and keeps; not in the payout */
   receivedDirectly: number;
   paid: boolean;
+  /**
+   * Where the seller stands in the settlement (#330): settled, money still due, only unsold
+   * items to give back, nothing open any more, or never handed anything in
+   */
+  settlement: 'settled' | 'due' | 'itemsLeft' | 'clear' | 'nothingHandedIn';
+  /** Sales to pay out or fees to collect, settled or not: counts in the progress */
+  hasMoney: boolean;
   grossRevenue: number;
   totalDiscount: number;
   isHelper: boolean;

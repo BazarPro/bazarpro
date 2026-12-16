@@ -2064,6 +2064,7 @@ struct FinancialSummary {
     total_card_revenue: Decimal,
     card_sales_count: i64,
     sales_count: usize,
+    /// Sellers with money to settle (#330), and of them those settled; the others do not count
     vendors_paid_count: usize,
     vendors_total_count: usize,
 }
@@ -2105,14 +2106,6 @@ async fn get_event_financial_summary(
     let vendors = load_vendors_with_calculations(ctx, event).await?;
     // A seller whose sales do not cover the intake fee pays in instead of getting paid out
     let owes = |payout: Decimal| payout < Decimal::new(-5, 3);
-    // At a direct-sale event a seller without money either way has nothing to settle; the
-    // progress counts only those who have, or who were settled anyway
-    let direct_event = docs::event(ctx.conn(), event)
-        .await?
-        .is_some_and(|event| event.resolved_features().direct_sale);
-    let to_settle = |v: &&event_roles::VendorWithCalculations| {
-        !direct_event || v.paid || v.payout.abs() >= Decimal::new(5, 3)
-    };
     let sum = |paid: bool, owing: bool| -> Decimal {
         vendors
             .iter()
@@ -2157,8 +2150,8 @@ async fn get_event_financial_summary(
         total_card_revenue: card,
         card_sales_count: card_sales,
         sales_count: purchases.len(),
-        vendors_paid_count: vendors.iter().filter(|v| v.paid).count(),
-        vendors_total_count: vendors.iter().filter(to_settle).count(),
+        vendors_paid_count: vendors.iter().filter(|v| v.has_money && v.paid).count(),
+        vendors_total_count: vendors.iter().filter(|v| v.has_money).count(),
     })
 }
 
