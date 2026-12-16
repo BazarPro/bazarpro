@@ -1,4 +1,20 @@
 {
+  "purchaseProof": {
+    "title": "Kaufnachweise",
+    "off": "Deaktiviert",
+    "request": "Auf Wunsch",
+    "suggest": "Nach Preis oder Kategorie vorauswählen",
+    "all": "Für alle Artikel erstellen",
+    "notice": "Der Käufer erhält den Namen des Verkäufers. Vorab alle Verkäufer informieren und ihre Beauftragung sicherstellen, auch bei Anmeldung vor Ort.",
+    "minimum": "Ab Verkaufspreis in € oder für ausgewählte Kategorien",
+    "address": "Anschrift des Verkäufers aufnehmen",
+    "contact": "Käufer können dem jeweiligen Verkäufer ihre Daten freiwillig übermitteln",
+    "offline": "Offline ist eine Belegadresse erforderlich. Der Link kommt nach dem Abgleich per E-Mail.",
+    "delivery": "Ausgewählte Nachweise sind 30 Tage per QR-Code und über die Belegmail abrufbar. Die E-Mail-Adresse vor dem Kassieren prüfen.",
+    "coding": "Fahrradcodierung (optional, nur im Nachweis)",
+    "scan": "QR-Code für Käufer",
+    "close": "QR-Code ausblenden"
+  },
   "offlineChanges": {
     "back": "Zurück zur Artikelliste",
     "pending": "Noch nicht synchronisiert ({{count}})",
@@ -597,7 +613,6 @@
     "labelsFailed": "Fehler beim Erstellen der Etiketten",
     "noteFailed": "Notiz konnte nicht gespeichert werden",
     "receiptSent": "Beleg wird per E-Mail verschickt",
-    "noSale": "Zu diesem Artikel wurde kein Verkauf gefunden.",
     "title": "Artikel",
     "search": "Artikel oder Verkäufer suchen...",
     "clearSearch": "Suche leeren",
@@ -974,7 +989,6 @@
     "less": "Weniger",
     "cameraOn": "Kamera einschalten",
     "cameraOff": "Kamera ausschalten",
-    "invoice": "Rechnung erstellen",
     "direct": {
       "sum_one": "Provision {{percent}} % ({{count}} Artikel)",
       "sum_other": "Provision {{percent}} % ({{count}} Artikel)",

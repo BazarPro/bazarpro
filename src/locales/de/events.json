@@ -91,6 +91,8 @@
     "comingSoon": "Die Angebote erscheinen hier, sobald Artikel abgegeben sind."
   },
   "conditions": {
+    "proof": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen mitzuteilen.",
+    "proofAddress": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen und deine Anschrift mitzuteilen.",
     "title": "Bedingungen für Verkäufer",
     "fees": "Gebühren",
     "noFees": "Keine Gebühren: Du bekommst den vollen Verkaufspreis.",

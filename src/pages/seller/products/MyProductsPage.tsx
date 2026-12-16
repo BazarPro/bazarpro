@@ -12,15 +12,12 @@ import { useOnboarding } from '../../../context/OnboardingContext';
 import { ProductQRCodeDialog } from '../../../components/products/ProductQRCodeDialog';
 import { ProductFilters } from '../../../components/products/ProductFilters';
 import { Button } from '../../../components/ui/button';
-import { downloadPrivateInvoiceForProduct } from '../../../lib/privateInvoice';
-import type { InvoiceCopy } from '../../../lib/saleBreakdown';
 import { filterAndSortProducts, labelMissing } from '../../../hooks/useMyProductsFilters';
 import { BulkEventAssignmentDialog } from './components/BulkEventAssignmentDialog';
 import {
   CompleteProductsDialog,
   type ProductCompletion,
 } from './components/CompleteProductsDialog';
-import type { MyProductCardProduct } from './components/MyProductCard';
 import { MyProductsGrid } from './components/MyProductsGrid';
 import { MyProductsPageHeader } from './components/MyProductsPageHeader';
 import {
@@ -446,18 +443,6 @@ export function MyProductsPage() {
     }
   };
 
-  const onDownloadPrivateInvoice = async (product: MyProductCardProduct, copy: InvoiceCopy) => {
-    const eventId = product.eventIds?.[0] as Id<'events'> | undefined;
-    if (!eventId || !product.sale) {
-      toast.error(t('myProducts.invoiceUnavailable'), {
-        description: t('myProducts.noSaleFound'),
-      });
-      return;
-    }
-
-    await downloadPrivateInvoiceForProduct({ client, eventId, product, sale: product.sale, copy });
-  };
-
   const { isActive: isOnboardingActive, currentStep: onboardingStep } = useOnboarding();
   const isOnboardingFirstProductStep =
     isOnboardingActive && onboardingStep?.id === 'participant-first-product';
@@ -877,7 +862,6 @@ export function MyProductsPage() {
                   onEdit={onEditProduct}
                   onDuplicate={onDuplicateProduct}
                   onDelete={handleDeleteProduct}
-                  onDownloadPrivateInvoice={onDownloadPrivateInvoice}
                   onViewQR={onViewProduct}
                   onCreateProduct={onCreateProduct}
                   onCardClick={onCardClick}

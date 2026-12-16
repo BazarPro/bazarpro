@@ -205,6 +205,12 @@
     }
   },
   "receipt": {
+    "withdrawn": "Einwilligung zur Kontaktweitergabe widerrufen",
+    "remove": "Bitte verwende die Käuferdaten dieses Kaufs nicht mehr und lösche sie, soweit keine andere Rechtsgrundlage ihre Aufbewahrung erlaubt.",
+    "proof": "Kaufnachweise öffnen (30 Tage)",
+    "contact": "Freigegebene Käuferdaten",
+    "purpose": "Nur für den Kaufnachweis und zur Kontaktaufnahme bei einem Fund verwenden. Bitte sicher aufbewahren und löschen, sobald die Angaben nicht mehr benötigt werden.",
+    "reference": "Kaufnummer",
     "heading": "Vielen Dank für deinen Einkauf",
     "item": "Artikel",
     "paid": "Bezahlt",

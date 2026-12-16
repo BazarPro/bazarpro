@@ -67,7 +67,15 @@ Für den Versand von Verifizierungs- und Sicherheits-E-Mails verarbeiten wir ins
 
 Außerdem senden wir Benachrichtigungen, die zur Nutzung der Plattform gehören, z. B. wenn ein Artikel verkauft wurde, ein Preisvorschlag eingeht oder beantwortet wird, eine Frage zu Ihrem Artikel gestellt oder beantwortet wird oder eine Moderationsentscheidung Sie betrifft (Art. 6 Abs. 1 lit. b DSGVO).
 
-Käufer können an der Kasse eine E-Mail-Adresse angeben, um einen Kaufbeleg zu erhalten. Diese Adresse verwenden wir ausschließlich für den Versand dieses Belegs (Art. 6 Abs. 1 lit. b DSGVO).
+Käufer können an der Kasse eine E-Mail-Adresse angeben, um einen Kaufbeleg zu erhalten. Diese Adresse verwenden wir ausschließlich für den Versand des Belegs einschließlich eines gegebenenfalls angeforderten Kaufnachweises (Art. 6 Abs. 1 lit. b DSGVO). Sie wird nicht automatisch an Verkäufer weitergegeben. Bei Offline-Verkäufen bleiben Belegadresse und gegebenenfalls Fahrradcodierung bis zur Synchronisierung auf dem Kassengerät.
+
+### Kaufnachweise und freiwillige Kontaktweitergabe
+
+Wenn der Veranstalter Kaufnachweise anbietet, erhalten Käufer über die Belegmail oder den QR-Code Zugriff auf die Nachweise ihres Einkaufs. Wer den Link hat, kann sie öffnen. Bitte halten Sie ihn vertraulich. Jeder Nachweis enthält Kaufnummer, Verkaufszeitpunkt, Kaufpreis, Artikelmerkmale (gegebenenfalls Rahmennummer und Fahrradcodierung) und den Namen des Verkäufers. Ist es für die vereinbarte Dokumentation erforderlich, kann der Veranstalter auch die Anschrift des Verkäufers aufnehmen. Der Veranstalter informiert vorab über den Umfang und prüft die erforderliche Beauftragung und Rechtsgrundlage. Soweit diese Verarbeitung zur Erfüllung der Vereinbarung erforderlich ist, beruht sie auf Art. 6 Abs. 1 lit. b DSGVO.
+
+Käufer können ihr PDF lokal ergänzen. Nur mit gesonderter freiwilliger Einwilligung je Artikel übermittelt der Veranstalter die dort eingegebenen Angaben (Name, E-Mail und optional Anschrift) per E-Mail und bei einem Verkäuferkonto im Nachweis an den jeweiligen Verkäufer. Sie dienen der Dokumentation des Kaufs und der Kontaktaufnahme bei einem Fund (Art. 6 Abs. 1 lit. a DSGVO). Ein Widerruf ist jederzeit über den Veranstalter und während der Abruffrist auch über den Kauflink möglich. Der Widerruf wirkt für die Zukunft. Die Online-Kopie der Käuferdaten wird entfernt und der Verkäufer über den Widerruf informiert. Bereits empfangene E-Mails und Downloads lassen sich nicht zurückholen.
+
+Die Nachweise einschließlich Freigabezeitpunkt, Version der Einwilligung und gegebenenfalls Widerrufszeitpunkt sind 30 Tage ab Erstellung abrufbar und werden anschließend beim nächsten Bereinigungslauf gelöscht. Bei Stornierung endet der Zugriff sofort. Die getrennten Abrechnungsdaten des Veranstalters unterliegen den unten genannten Fristen.
 
 ## Veröffentlichte Inhalte und Funktionen bei Veranstaltungen
 

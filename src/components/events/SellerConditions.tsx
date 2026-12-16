@@ -63,6 +63,13 @@ export function SellerConditions({
       </h3>
 
       <div className="divide-y [&>section]:py-4 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0">
+        {event.features?.purchaseProofs && event.features.purchaseProofs.mode !== 'off' && (
+          <p className="py-3 text-sm">
+            {t(
+              event.features.purchaseProofs.address ? 'conditions.proofAddress' : 'conditions.proof'
+            )}
+          </p>
+        )}
         <ConditionsSection title={t('conditions.fees')}>
           {eventId && <MyFeeGroup eventId={eventId} event={event} />}
           {lines.length === 0 ? (

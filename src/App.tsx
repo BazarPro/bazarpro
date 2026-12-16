@@ -62,6 +62,7 @@ const MyProductsPage = lazyPage(
   'MyProductsPage'
 );
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
+const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
 const ProductForm = lazyPage(() => import('./pages/seller/products/ProductForm'), 'ProductForm');
 const EventManagementDashboard = lazyPage(
@@ -308,6 +309,7 @@ function App() {
                   <RouteErrorBoundary>
                     <AppMarketingProvider>
                       <Routes>
+                        <Route path="/proof" element={<PurchaseProofPage />} />
                         <Route path="/login" element={<LoginRoute />} />
                         <Route path="/" element={<HomePage landing={visitorStart()} />} />
                         {Capacitor.isNativePlatform() && (

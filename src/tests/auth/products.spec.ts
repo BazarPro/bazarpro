@@ -208,7 +208,7 @@ async function markAvailableAndSell(page: Page, productTitle: string) {
   await page.getByRole('checkbox', { name: /erhalten/ }).check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByText('1 Artikel verkauft')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Rechnung erstellen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rechnung erstellen' })).toHaveCount(0);
   await page.goto(itemsPage);
   await expect(card.getByText('Verkauft', { exact: true })).toBeVisible();
 }

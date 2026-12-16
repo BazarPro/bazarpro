@@ -275,6 +275,31 @@ describe('CheckoutPage', () => {
     }) as typeof useQuery);
   });
 
+  it('offers records only for the selected items and clears the QR with the next cart', async () => {
+    const items = vi.mocked(useQuery).getMockImplementation()!;
+    const event = { features: { purchaseProofs: { mode: 'suggest', minimum: 8, categories: [] } } };
+    vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+      if (getFunctionName(query) === 'events.getEvent') return event;
+      return (items as (q: unknown, a: unknown) => unknown)(query, args);
+    }) as typeof useQuery);
+    sellProducts.mockResolvedValue({ purchaseIds: ['p1', 'p2'], total: 15, proofToken: 'secret' });
+    renderPage();
+    scan('jack');
+    scan('hose');
+    await waitFor(() => expect(received()).toBeEnabled());
+    expect(screen.getByRole('checkbox', { name: 'Jacke' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Hose' })).not.toBeChecked();
+    fireEvent.click(received());
+    fireEvent.click(finish());
+    fireEvent.click(await screen.findByText('QR-Code für Käufer'));
+    expect(screen.getByLabelText('QR-Code')).toBeInTheDocument();
+    expect(sellProducts).toHaveBeenCalledWith(
+      expect.objectContaining({ proofs: [{ productId: 'jacke0000000000000001' }] })
+    );
+    scan('jack');
+    expect(screen.queryByLabelText('QR-Code')).not.toBeInTheDocument();
+  });
+
   it('shows every detail and the team note of a scanned item', () => {
     renderPage();
     scan('jack');
