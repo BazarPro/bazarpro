@@ -143,7 +143,7 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
         {facts(proof).map(([k, v], i) => (
           <div key={i} className="flex flex-wrap justify-between gap-2 py-2">
             <dt>{k}</dt>
-            <dd className="font-medium break-all">{v}</dd>
+            <dd className="font-medium wrap-anywhere">{v}</dd>
           </div>
         ))}
       </dl>
