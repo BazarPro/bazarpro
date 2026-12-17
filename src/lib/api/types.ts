@@ -127,6 +127,7 @@ export interface Docs {
           maxFeesPerSeller?: number | undefined;
           feeGroups?: FeeGroup[] | undefined;
           privateSellersOnly?: boolean | undefined;
+          purchaseProofs?: ProofSettings;
           fixedSellerData?: boolean | undefined;
           cardPayments?: boolean | undefined;
           directSale?: boolean | undefined;
@@ -442,7 +443,26 @@ export type SumUpSoloCalls = {
   'checkout/cancel': [{ eventId: Id<'events'>; readerId: string }, { success: boolean }];
 };
 
+type ProofSettings = import('../../shared/eventFeatures').ProofSettings;
+export type PurchaseProof = {
+  organizerContact: string;
+  id: string;
+  event: string;
+  title: string;
+  seller: string;
+  address: string;
+  price: number;
+  soldAt: number;
+  attributes: CategoryAttribute[];
+  coding?: string;
+  contact: boolean;
+  shared?: boolean;
+  withdrawn?: boolean;
+  buyer?: { name: string; email: string; address: string };
+};
+export type ProofSelection = { productId: string; coding?: string };
 export type EventFeatures = {
+  purchaseProofs?: ProofSettings;
   discounts: boolean;
   discountStartsAt?: number | undefined;
   maxDiscountPercent: number;
@@ -1336,6 +1356,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1415,6 +1436,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1496,6 +1518,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1577,6 +1600,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1668,6 +1692,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1752,6 +1777,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1831,6 +1857,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1897,6 +1924,7 @@ export interface Api {
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -1961,6 +1989,7 @@ export interface Api {
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -2050,6 +2079,7 @@ export interface Api {
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
               privateSellersOnly?: boolean | undefined;
+              purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
@@ -2822,10 +2852,33 @@ export interface Api {
       },
       Id<'purchase'>
     >;
+    deskProofToken: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; deskSaleId: string },
+      string | null
+    >;
+    openProofs: FunctionReference<
+      'mutation',
+      { token: string } | { purchaseId: string },
+      PurchaseProof[]
+    >;
+    shareContact: FunctionReference<
+      'mutation',
+      {
+        token: string;
+        purchaseId: string;
+        consent: boolean;
+        name?: string;
+        email?: string;
+        address?: string;
+      },
+      boolean
+    >;
     sellProducts: FunctionReference<
       'mutation',
       {
         buyerEmail?: string | undefined;
+        proofs?: ProofSelection[];
         items: {
           offerId?: Id<'productOffers'> | undefined;
           negotiatedPrice?: number | undefined;
@@ -2839,6 +2892,7 @@ export interface Api {
         cardTransactionCode?: string | undefined;
       },
       {
+        proofToken?: string;
         purchaseIds: Id<'purchase'>[];
         total: number;
         /** What the desk took: the total, at direct sales only their commission */
@@ -2859,6 +2913,7 @@ export interface Api {
         listPrice: number;
         minimumPrice: number | undefined;
         sellerPaidOut: boolean;
+        categoryId?: string;
         attributes: CategoryAttribute[];
         internalNote?: string;
         /** The seller, so a cart shares the rest of the fee cap among their items */
@@ -2889,6 +2944,7 @@ export interface Api {
           deskSaleId: string;
           soldAt: number;
           buyerEmail?: string | undefined;
+          proofs?: ProofSelection[];
           paymentMethod?: PaymentMethod | undefined;
           cardTransactionCode?: string | undefined;
           /** How the desk sold: it took only the commission. Booked that way */
@@ -2982,6 +3038,7 @@ export interface Api {
         paid: boolean;
         sellerNumber: number | undefined;
         items: {
+          hasProof?: boolean;
           purchaseId: Id<'purchase'>;
           productId?: Id<'products'> | undefined;
           title: string;

@@ -1,4 +1,23 @@
 {
+  "purchaseProof": {
+    "title": "Proof of purchase",
+    "off": "Disabled",
+    "request": "On request",
+    "suggest": "Preselect by price or category",
+    "all": "Create for all items",
+    "notice": "Buyers receive the seller’s name. Inform all sellers and obtain authorisation first, including walk-ins.",
+    "minimum": "Minimum sale price in € or selected categories",
+    "address": "Include seller’s postal address",
+    "contact": "Allow buyers to share their details with each seller voluntarily",
+    "offline": "The link will be emailed after sync. Without an email address, the buyer will need to scan the QR code at this desk after sync.",
+    "delivery": "Selected records are available for 30 days via QR code and receipt email. Check the email before taking payment.",
+    "coding": "Bike code (optional, private record only)",
+    "scan": "Buyer QR code",
+    "close": "Hide QR code",
+    "noEmail": "Complete sale without email?",
+    "synced": "Synced proofs of purchase",
+    "pending": "The QR code will be available at this desk after sync."
+  },
   "offlineChanges": {
     "back": "Back to inventory",
     "pending": "Not yet synced ({{count}})",
@@ -597,7 +616,6 @@
     "labelsFailed": "Creating the labels failed",
     "noteFailed": "The note could not be saved",
     "receiptSent": "The receipt is being emailed",
-    "noSale": "No sale was found for this item.",
     "title": "Items",
     "search": "Search item or seller…",
     "clearSearch": "Clear search",
@@ -974,7 +992,6 @@
     "less": "Less",
     "cameraOn": "Turn camera on",
     "cameraOff": "Turn camera off",
-    "invoice": "Create invoice",
     "direct": {
       "sum_one": "Commission {{percent}} % ({{count}} item)",
       "sum_other": "Commission {{percent}} % ({{count}} items)",

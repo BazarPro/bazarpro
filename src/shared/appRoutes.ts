@@ -9,6 +9,7 @@ import { APP_LOCALIZED_ROUTES, splitLocalePrefix } from './localizedRoutes.ts';
  */
 export const APP_ROUTES = [
   '/',
+  '/proof',
   '/login',
   '/register',
   '/start/organizer',

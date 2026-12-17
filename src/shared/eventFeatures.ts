@@ -11,7 +11,16 @@ import type { FeeGroup } from './feeGroups';
 /** Highest discount a seller may ever grant, regardless of the event setting. */
 export const MAX_DISCOUNT_PERCENT = 50;
 
+export interface ProofSettings {
+  mode: 'off' | 'suggest' | 'request' | 'all';
+  minimum?: number | null;
+  categories: string[];
+  contact: boolean;
+  address: boolean;
+}
+
 export interface EventFeatures {
+  purchaseProofs?: ProofSettings;
   /** Sellers may discount their own items during the event. */
   discounts: boolean;
   /** Discounts may only be set from this timestamp on (e.g. 15:00 on bazaar day). */

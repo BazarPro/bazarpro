@@ -1,24 +1,13 @@
 import { formatItemPrice } from '../../../lib/productDisplay';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { PageHeader } from '../../../components/ui/page-header';
-import { useApiClient, useQuery } from '../../../lib/api/react';
-import { CheckCircle2, Clock, Download, Receipt } from 'lucide-react';
-import { toast } from 'sonner';
+import { useQuery } from '../../../lib/api/react';
+import { CheckCircle2, Clock, Receipt } from 'lucide-react';
 import { api } from '../../../lib/api/functions';
-import type { Id } from '../../../lib/api/types';
-import type { SaleInfo } from '../../../lib/api/types';
+import { SellerProofButton } from '../../PurchaseProofPage';
 import { Badge } from '../../../components/ui/badge';
-import { Button } from '../../../components/ui/button';
 import { StorageImage } from '../../../components/ui/StorageImage';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../components/ui/dropdown-menu';
-import { downloadPrivateInvoiceForProduct } from '../../../lib/privateInvoice';
-import { priceSourceLabel, sellerKeeps, type InvoiceCopy } from '../../../lib/saleBreakdown';
-import { getUserFacingErrorMessage } from '../../../lib/errors';
+import { priceSourceLabel, sellerKeeps } from '../../../lib/saleBreakdown';
 import { formatPrice } from '../../../lib/utils';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { useTranslation } from 'react-i18next';
@@ -31,28 +20,6 @@ export function MySalesPage() {
   const { t } = useTranslation('sales');
   useMarkNoticesSeen('sales');
   const groups = useQuery(api.purchases.getMySales, {});
-  const client = useApiClient();
-
-  const download = async (
-    eventId: Id<'events'>,
-    item: { title: string; description: string; images: Id<'_storage'>[]; sale: SaleInfo },
-    copy: InvoiceCopy
-  ) => {
-    try {
-      await downloadPrivateInvoiceForProduct({
-        client,
-        eventId,
-        product: item,
-        sale: item.sale,
-        copy,
-      });
-    } catch (error) {
-      toast.error(t('mySales.invoiceFailed'), {
-        description: getUserFacingErrorMessage(error),
-      });
-    }
-  };
-
   return (
     <div className="page-wide space-y-6 pb-10">
       <PageHeader title={t('mySales.title')} />
@@ -179,25 +146,7 @@ export function MySalesPage() {
                             </dd>
                           </div>
                         </dl>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" aria-label={t('mySales.invoice')}>
-                              <Download className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onSelect={() => download(group.event._id, item, 'buyer')}
-                            >
-                              {t('mySales.invoiceBuyer')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => download(group.event._id, item, 'seller')}
-                            >
-                              {t('mySales.invoiceSeller')}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {item.hasProof && <SellerProofButton purchaseId={item.purchaseId} />}
                       </div>
                     </li>
                   );

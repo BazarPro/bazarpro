@@ -26,7 +26,12 @@ export type OfflineSale = FunctionArgs<typeof api.purchases.syncOfflineSales>['s
 /** Per seller: the commission a direct sale took from their fee cap (#301) */
 export type FeeCapSpent = Record<string, number>;
 
+export type QueuedProof = { deskSaleId: string; soldAt: number; titles: string[] };
+
+const proofLifetime = 30 * 24 * 60 * 60 * 1000;
+
 export type OfflineState = {
+  proofHistory?: QueuedProof[];
   snapshot: CheckoutSnapshot | null;
   /** Sales not booked yet, oldest first */
   queue: OfflineSale[];
@@ -54,6 +59,7 @@ const store = createDeviceQueue<OfflineState, OfflineSale, SyncResult>({
     if (!stored) return EMPTY;
     const parsed = stored as Partial<OfflineState>;
     return {
+      proofHistory: parsed.proofHistory?.filter((p) => p.soldAt > Date.now() - proofLifetime),
       snapshot: parsed.snapshot ?? null,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       feeCapSpent: parsed.feeCapSpent ?? {},
@@ -84,7 +90,27 @@ const store = createDeviceQueue<OfflineState, OfflineSale, SyncResult>({
       result.booked += 1;
       result.conflicts += sale.conflicts.length;
     }
-    return new Set(synced.map((sale) => sale.deskSaleId));
+    // A lost reply can mean the server already booked this sale. Keep a lookup
+    // reference even then, without persisting the link or any buyer details.
+    const history: QueuedProof[] = [];
+    for (const { deskSaleId, conflicts } of synced) {
+      const sale = sales.find((s) => s.deskSaleId === deskSaleId);
+      if (!sale?.proofs?.length || sale.buyerEmail) continue;
+      const selected = new Set(sale.proofs.map((p) => p.productId));
+      const titles = sale.items
+        .filter((item) => selected.has(item.productId) && !conflicts.includes(item.productId))
+        .map((item) => item.title);
+      if (titles.length) history.unshift({ deskSaleId, soldAt: sale.soldAt, titles });
+    }
+    return {
+      done: new Set(synced.map((sale) => sale.deskSaleId)),
+      apply: (state) => ({
+        ...state,
+        proofHistory: [...history, ...(state.proofHistory ?? [])].filter(
+          (p) => p.soldAt > Date.now() - proofLifetime
+        ),
+      }),
+    };
   },
 });
 
@@ -250,6 +276,7 @@ export function useOfflineCheckout(
     disconnected,
     /** Sells from the copy and queues the sales */
     offline: available && disconnected,
+    proofHistory: state.proofHistory,
     snapshot: state.snapshot,
     pending,
     refusedWith,

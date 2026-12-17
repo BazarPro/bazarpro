@@ -37,7 +37,9 @@ use crate::register;
 use crate::rpc::{Ctx, Registry};
 use crate::shape::{Id, ms, ms_opt};
 
+mod proofs;
 pub fn register(registry: &mut Registry) {
+    proofs::register(registry);
     register!(registry, Mutation "purchases.sellProduct" => sell_product);
     register!(registry, Mutation "purchases.sellProducts" => sell_products);
     register!(registry, Query "purchases.getCheckoutItem" => get_checkout_item);
@@ -549,6 +551,7 @@ async fn send_receipt(
     event: &Event,
     items: &[SoldItem],
     locale: Locale,
+    proof_token: Option<Uuid>,
 ) -> AppResult<()> {
     let title = event.title.clone();
     if let [item] = items {
@@ -581,7 +584,9 @@ async fn send_receipt(
                 heading: t.t("receipt.heading", &[]),
                 paragraphs: vec![t.t("receipt.one.text", &[("event", &title)])],
                 details,
-                link: t.link("moderation.viewProduct", path.clone()),
+                link: proof_token
+                    .and_then(|token| t.link("receipt.proof", format!("/proof#{token}")))
+                    .or_else(|| t.link("moderation.viewProduct", path.clone())),
                 footnote: Some(t.t("receipt.footnote", &[])),
                 category: None,
             }
@@ -609,6 +614,7 @@ async fn send_receipt(
         Content {
             subject: t.count("receipt.many.subject", count, &[("event", &title)]),
             heading: t.t("receipt.heading", &[]),
+            link: proof_token.and_then(|token| t.link("receipt.proof", format!("/proof#{token}"))),
             paragraphs: vec![t.t("receipt.many.text", &[("event", &title)])],
             details,
             footnote: Some(t.t("receipt.footnote", &[])),
@@ -653,7 +659,8 @@ async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
     let purchase = sold.purchase;
     if let Some(address) = address {
         let locale = cash_desk_locale(ctx, user).await?;
-        send_receipt(ctx, address, &event, &[sold], locale).await?;
+        let token = proofs::create(ctx, &event, std::slice::from_ref(&sold), None).await?;
+        send_receipt(ctx, address, &event, &[sold], locale, token).await?;
     }
     Ok(purchase)
 }
@@ -661,6 +668,7 @@ async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CartArgs {
+    proofs: Option<Vec<proofs::Selection>>,
     items: Vec<SaleRequest>,
     buyer_email: Option<String>,
     /// From the app: a retry after a lost reply returns the first sale
@@ -674,6 +682,8 @@ struct CartArgs {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CartResult {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    proof_token: Option<Uuid>,
     purchase_ids: Vec<Uuid>,
     total: Decimal,
     /// What the desk took: the total, at direct sales only their commission
@@ -722,6 +732,7 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
                 let booked =
                     docs::purchases_where(ctx.conn(), "desk_sale_id = $1", sale.id).await?;
                 return Ok(CartResult {
+                    proof_token: proofs::token_for_sale(ctx, event_id, sale.id, user).await?,
                     purchase_ids,
                     total: booked.iter().map(|p| p.total_amount).sum(),
                     taken: booked.iter().map(docs::Purchase::taken).sum(),
@@ -761,14 +772,16 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
     }
     let event = event.ok_or_else(|| AppError::bad_request("checkout.empty"))?;
     notify_sellers(ctx, &event, &sold).await?;
+    let proof_token = proofs::create(ctx, &event, &sold, args.proofs.as_deref()).await?;
     let result = CartResult {
+        proof_token,
         purchase_ids: sold.iter().map(|item| item.purchase).collect(),
         total: sold.iter().map(|item| item.total).sum(),
         taken: sold.iter().map(SoldItem::taken).sum(),
     };
     if let Some(address) = address {
         let locale = cash_desk_locale(ctx, user).await?;
-        send_receipt(ctx, address, &event, &sold, locale).await?;
+        send_receipt(ctx, address, &event, &sold, locale, proof_token).await?;
     }
     Ok(result)
 }
@@ -784,6 +797,7 @@ struct CheckoutItemArgs {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CheckoutItem {
+    category_id: Uuid,
     event_product_id: Uuid,
     product_id: Uuid,
     title: String,
@@ -901,6 +915,7 @@ async fn get_checkout_item(
     };
     let commission_percent = Some(fees.commission).filter(|percent| *percent != event.commission);
     Ok(Some(CheckoutItem {
+        category_id: product.product_category,
         event_product_id: relation.id,
         product_id: product.id,
         image: product.images.first().copied(),
@@ -989,6 +1004,7 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
         items.push(SnapshotItem {
             offers: offers.remove(&relation.id).unwrap_or_default(),
             item: CheckoutItem {
+                category_id: product.product_category,
                 event_product_id: relation.id,
                 product_id: product.id,
                 title: product.title.clone(),
@@ -1043,6 +1059,7 @@ struct OfflineItem {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct OfflineSale {
+    proofs: Option<Vec<proofs::Selection>>,
     desk_sale_id: Id,
     #[serde(with = "ms")]
     sold_at: DateTime<Utc>,
@@ -1196,10 +1213,11 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
                 .await?
                 .ok_or_else(|| AppError::not_found("notFound.event"))?;
             notify_sellers(ctx, &event, &sold).await?;
+            let proof_token = proofs::create(ctx, &event, &sold, sale.proofs.as_deref()).await?;
             // The desk checked the address offline; a bad one costs the receipt, not the sale
             if let Ok(Some(address)) = receipt_address(sale.buyer_email.as_deref()) {
                 let locale = cash_desk_locale(ctx, user).await?;
-                send_receipt(ctx, address, &event, &sold, locale).await?;
+                send_receipt(ctx, address, &event, &sold, locale, proof_token).await?;
             }
         }
         if !conflicts.is_empty() {
@@ -1410,6 +1428,8 @@ async fn get_purchases_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Ve
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SaleItem {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    has_proof: bool,
     purchase_id: Uuid,
     /// None once the product is deleted
     product_id: Option<Uuid>,
@@ -1472,6 +1492,12 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
     };
     ctx.read(Topic::User(user));
     let purchases = docs::purchases_where(ctx.conn(), "seller_id = $1", user).await?;
+    let proofs: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT purchase_id FROM purchase_proofs JOIN purchases ON purchases.id=purchase_id WHERE seller_id=$1 AND expires_at>now()",
+        user
+    );
     let mut events: Vec<Uuid> = Vec::new();
     for purchase in &purchases {
         if !events.contains(&purchase.event_id) {
@@ -1516,6 +1542,7 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 .or_else(|| product.map(|p| p.title.clone()))
                 .unwrap_or_else(|| "Gelöschter Artikel".to_owned());
             items.push(SaleItem {
+                has_proof: proofs.contains(&purchase.id),
                 purchase_id: purchase.id,
                 product_id: purchase.product_id,
                 title,

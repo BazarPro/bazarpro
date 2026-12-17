@@ -29,9 +29,15 @@ export type DeviceQueueOptions<State, Item, Result> = {
   emptyResult: () => Result;
   /**
    * Sends a batch and counts what the backend did now into `result`. Returns the IDs it
-   * answered for; they leave the queue. Throws on a network error or refusal.
+   * answered for; they leave the queue. Optional state changes are saved in the same write.
+   * Throws on a network error or refusal.
    */
-  send: (client: ApiClient, eventId: string, batch: Item[], result: Result) => Promise<Set<string>>;
+  send: (
+    client: ApiClient,
+    eventId: string,
+    batch: Item[],
+    result: Result
+  ) => Promise<{ done: Set<string>; apply?: (state: State) => State }>;
   idOf: (item: Item) => string;
 };
 
@@ -135,11 +141,11 @@ export function createDeviceQueue<State, Item, Result>(
       for (;;) {
         const batch = queueOf(await load(eventId)).slice(0, options.batch);
         if (ownerVersion !== owners || batch.length === 0) return result;
-        const done = await options.send(client, eventId, batch, result);
+        const { done, apply } = await options.send(client, eventId, batch, result);
         if (ownerVersion !== owners) return options.emptyResult();
         await update(eventId, (state) =>
           withQueue(
-            state,
+            apply ? apply(state) : state,
             queueOf(state).filter((item) => !done.has(options.idOf(item)))
           )
         );

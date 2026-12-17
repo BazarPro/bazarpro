@@ -735,9 +735,20 @@ async fn get_events(ctx: &mut Ctx, args: IdsArgs) -> AppResult<Vec<EventView>> {
 }
 
 /// eventFeaturesValidator
+#[derive(Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PurchaseProofSettings {
+    mode: String,
+    minimum: Option<f64>,
+    categories: Vec<Uuid>,
+    contact: bool,
+    address: bool,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct FeaturesArgs {
+    purchase_proofs: Option<PurchaseProofSettings>,
     discounts: Option<bool>,
     discount_starts_at: Option<f64>,
     max_discount_percent: Option<f64>,
@@ -1066,6 +1077,21 @@ fn sanitize_features(
             stored.insert(key.to_owned(), value);
         }
     };
+    if let Some(settings) = features.purchase_proofs {
+        if !matches!(
+            settings.mode.as_str(),
+            "off" | "request" | "suggest" | "all"
+        ) || settings.minimum.is_some_and(|n| !n.is_finite() || n < 0.)
+            || settings.categories.len() > 500
+        {
+            return Err(invalid("purchaseProofs"));
+        }
+        if settings.mode != "off" {
+            put("purchaseProofs", json!(settings));
+        }
+    } else if let Some(old) = previous.and_then(|v| v.get("purchaseProofs")) {
+        put("purchaseProofs", old.clone());
+    }
     put("discounts", json!(discounts));
     put(
         "discountStartsAt",

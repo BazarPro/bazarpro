@@ -33,6 +33,7 @@ describe('trackedUrl', () => {
   });
 
   it('keeps only campaigns of the query, no codes or searches', () => {
+    expect(trackedUrl(`${APP}/proof#private-token`, APP)).toBe(`${APP}/proof`);
     expect(trackedUrl(`${APP}/login?resetCode=123&utm_source=flyer#x`, APP)).toBe(
       `${APP}/login?utm_source=flyer`
     );

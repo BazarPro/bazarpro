@@ -2,7 +2,6 @@ import type { Id } from '../../../../lib/api/types';
 import { useOnboarding } from '../../../../context/OnboardingContext';
 import { MyProductCard, type MyProductCardProduct, type MyProductLayout } from './MyProductCard';
 import { cn } from '../../../../lib/utils';
-import type { InvoiceCopy } from '../../../../lib/saleBreakdown';
 import { MyProductsEmptyState } from './MyProductsEmptyState';
 import i18n from '../../../../i18n';
 import { categoryName } from '../../../../i18n/categories';
@@ -42,7 +41,6 @@ interface MyProductsGridProps {
   onEdit: (id: Id<'products'>) => void;
   onDuplicate?: (id: Id<'products'>) => void;
   onDelete?: (id: Id<'products'>) => void;
-  onDownloadPrivateInvoice: (product: MyProductCardProduct, copy: InvoiceCopy) => void;
   onViewQR: (id: Id<'products'>, title: string) => void;
   onCreateProduct: () => void;
   onCardClick: (id: Id<'products'>) => void;
@@ -67,7 +65,6 @@ export function MyProductsGrid({
   onEdit,
   onDuplicate,
   onDelete,
-  onDownloadPrivateInvoice,
   onViewQR,
   onCreateProduct,
   onCardClick,
@@ -120,7 +117,6 @@ export function MyProductsGrid({
             onEdit={isDummy ? noop : onEdit}
             onDuplicate={isDummy ? undefined : onDuplicate}
             onDelete={isDummy ? undefined : onDelete}
-            onDownloadPrivateInvoice={onDownloadPrivateInvoice}
             onViewQR={isDummy ? noop : onViewQR}
             onCardClick={isDummy ? noop : onCardClick}
             onUpdateDiscount={onUpdateDiscount}

@@ -202,6 +202,13 @@ const buildEventSchema = (
         fixedSellerData: z.boolean(),
         cardPayments: z.boolean(),
         directSale: z.boolean(),
+        purchaseProofs: z.object({
+          mode: z.enum(['off', 'request', 'suggest', 'all']),
+          minimum: z.number().min(0).nullish(),
+          categories: z.array(z.string()),
+          contact: z.boolean(),
+          address: z.boolean(),
+        }),
         registrationOpen: z.boolean(),
         registrationStartsAt: z.string(),
         registrationEndsAt: z.string(),
@@ -510,6 +517,13 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
     directSale: features.directSale,
+    purchaseProofs: features.purchaseProofs ?? {
+      mode: 'off',
+      minimum: 250,
+      categories: [],
+      contact: false,
+      address: false,
+    },
     registrationOpen: features.registrationOpen,
     registrationStartsAt: features.registrationStartsAt
       ? formatForDateTimeLocal(features.registrationStartsAt)
@@ -588,6 +602,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
     directSale: features.directSale,
+    purchaseProofs: features.purchaseProofs,
     // Sent in full: without a time the window is gone
     registrationOpen: features.registrationOpen,
     registrationStartsAt: timeFromForm(features.registrationOpen, features.registrationStartsAt),

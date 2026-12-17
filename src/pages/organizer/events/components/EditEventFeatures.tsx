@@ -14,6 +14,7 @@ import { getCategoryFields } from '../../../../shared/categoryFields';
 import { expandCategories } from '../../../../shared/categoryTree';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
+import { categoryName } from '../../../../i18n/categories';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '../../../../lib/api/types';
@@ -379,6 +380,80 @@ function EuroField({
 export type FeaturePart = 'sale' | 'items' | 'registration' | 'fees';
 const ALL_PARTS: FeaturePart[] = ['sale', 'items', 'registration', 'fees'];
 
+function ProofSettingsEditor() {
+  const { t } = useTranslation('organizer');
+  const { watch, register, control } = useFormContext();
+  const list = useQuery(api.categories.getAllCategories);
+  const mode = watch('features.purchaseProofs.mode');
+  const categories = expandCategories(watch('categories') ?? [], list);
+  return (
+    <fieldset className="space-y-3 rounded-xl border p-4">
+      <legend className="px-1 font-semibold">{t('purchaseProof.title')}</legend>
+      <NativeSelect
+        aria-label={t('purchaseProof.title')}
+        {...register('features.purchaseProofs.mode')}
+      >
+        {(['off', 'request', 'suggest', 'all'] as const).map((m) => (
+          <option key={m} value={m}>
+            {t(`purchaseProof.${m}`)}
+          </option>
+        ))}
+      </NativeSelect>
+      {mode && mode !== 'off' && (
+        <>
+          <p className="text-sm text-muted-foreground">{t('purchaseProof.notice')}</p>
+          {mode === 'suggest' && (
+            <>
+              <label className="block text-sm">
+                {t('purchaseProof.minimum')}
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  {...register('features.purchaseProofs.minimum', {
+                    setValueAs: (v) => (v === '' ? null : Number(v)),
+                  })}
+                />
+              </label>
+              <Controller
+                control={control}
+                name="features.purchaseProofs.categories"
+                render={({ field }) => (
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    {list
+                      ?.filter((c) => categories.includes(c._id))
+                      .map((c) => (
+                        <label key={c._id} className="flex items-center gap-2">
+                          <Checkbox
+                            checked={field.value?.includes(c._id) ?? false}
+                            onCheckedChange={(on) =>
+                              field.onChange(
+                                on
+                                  ? [...field.value, c._id]
+                                  : field.value.filter((id: string) => id !== c._id)
+                              )
+                            }
+                          />
+                          {categoryName(c)}
+                        </label>
+                      ))}
+                  </div>
+                )}
+              />
+            </>
+          )}
+          {(['address', 'contact'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register(`features.purchaseProofs.${k}`)} />
+              {t(`purchaseProof.${k}`)}
+            </label>
+          ))}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 /** Organizer chooses which buyer and seller features this event offers. */
 export function EditEventFeatures({
   feeLock = null,
@@ -444,6 +519,7 @@ export function EditEventFeatures({
             description={t('features.directSaleText')}
           />
 
+          <ProofSettingsEditor />
           <FeatureToggle
             name="publicCatalog"
             title={t('features.publicCatalog')}

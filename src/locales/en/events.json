@@ -91,6 +91,8 @@
     "comingSoon": "The offers appear here once items are handed in."
   },
   "conditions": {
+    "proof": "You authorise the checkout team to include your name in the buyer’s proof of purchase.",
+    "proofAddress": "You authorise the checkout team to include your name and postal address in the buyer’s proof of purchase.",
     "title": "Conditions for sellers",
     "fees": "Fees",
     "noFees": "No fees: you get the full sale price.",
