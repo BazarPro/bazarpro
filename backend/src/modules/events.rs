@@ -25,7 +25,10 @@ use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
     load_vendors_with_calculations, require_permission,
 };
-use super::features::{self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT};
+use super::features::{
+    self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT, default_item_deadline,
+    item_registration_closes_at,
+};
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
 use super::{retention, sales, seller_numbers};
@@ -74,6 +77,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "events.deleteEventDraft" => delete_event_draft);
     register!(registry, Mutation "events.editEvent" => edit_event);
     register!(registry, Mutation "events.setRegistrationOpen" => set_registration_open);
+    register!(registry, Mutation "events.setItemRegistrationOpen" => set_item_registration_open);
     register!(registry, Mutation "events.deleteEvent" => delete_event);
     register!(registry, Query "events.getMyRegisteredEvents" => get_my_registered_events);
     register!(registry, Mutation "events.leaveEvent" => leave_event);
@@ -782,6 +786,9 @@ struct FeaturesArgs {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    /// Absent (older apps): switch and deadline stay as stored
+    item_registration_open: Option<bool>,
+    item_registration_ends_at: Option<f64>,
     /// Absent (older apps): the stored groups stay
     fee_groups: Option<Vec<FeeGroupArgs>>,
     /// The kind of bazaar (#303); null clears it, left out the stored one stays
@@ -1249,9 +1256,25 @@ fn sanitize_features(
             previous_window,
         ),
     };
+    // Same rules for the items' deadline (#331): closing keeps it, an older app sends none
+    let (items_open, items_end) = match features.item_registration_open {
+        Some(open) => (
+            open,
+            features.item_registration_ends_at.or_else(|| {
+                (!open)
+                    .then(|| previous_time("itemRegistrationEndsAt"))
+                    .flatten()
+            }),
+        ),
+        None => (
+            previous_bool("itemRegistrationOpen").unwrap_or(true),
+            previous_time("itemRegistrationEndsAt"),
+        ),
+    };
     for (time, key) in [
         (starts, "registrationStartsAt"),
         (ends, "registrationEndsAt"),
+        (items_end, "itemRegistrationEndsAt"),
     ] {
         if time.is_some_and(|ms| from_ms(ms).is_none()) {
             return Err(invalid(key));
@@ -1265,6 +1288,8 @@ fn sanitize_features(
     put("registrationOpen", json!(registration_open));
     put("registrationStartsAt", json!(starts));
     put("registrationEndsAt", json!(ends));
+    put("itemRegistrationOpen", json!(items_open));
+    put("itemRegistrationEndsAt", json!(items_end));
     put(
         "feeGroups",
         match features.fee_groups {
@@ -1910,19 +1935,8 @@ struct RegistrationArgs {
 /// opening again brings a deadline back. Opening means now: a planned start goes, as
 /// does a deadline already passed.
 async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
-    let user = ctx.require_user()?;
-    let event = load(ctx, args.event_id.0).await?;
     let now = Utc::now();
-    if event.end_date < now {
-        return Err(AppError::bad_request("event.pastNoEdit"));
-    }
-    if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let mut features = match event.features {
-        Some(Value::Object(features)) => features,
-        _ => Map::new(),
-    };
+    let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
     features.insert("registrationOpen".to_owned(), json!(args.open));
     if args.open {
         features.remove("registrationStartsAt");
@@ -1935,13 +1949,59 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
             features.remove("registrationEndsAt");
         }
     }
+    save_features(ctx, event.id, features).await
+}
+
+/// The quick switch on the items page (organizer only, #331). Closing keeps the deadline.
+/// Opening means now: a deadline already passed goes, and where the drop-off or the start
+/// of the bazaar would close it again, it stays open until the bazaar ends.
+async fn set_item_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
+    let now = Utc::now();
+    let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
+    features.insert("itemRegistrationOpen".to_owned(), json!(args.open));
+    if args.open && item_registration_closes_at(&event) <= now {
+        if default_item_deadline(&event) > now {
+            features.remove("itemRegistrationEndsAt");
+        } else {
+            features.insert(
+                "itemRegistrationEndsAt".to_owned(),
+                json!(crate::shape::to_ms(&event.end_date)),
+            );
+        }
+    }
+    save_features(ctx, event.id, features).await
+}
+
+/// The stored settings of a bazaar for one of the quick switches: organizer only, and not
+/// once it is over.
+async fn features_to_switch(
+    ctx: &mut Ctx,
+    event: Uuid,
+    now: DateTime<Utc>,
+) -> AppResult<(Event, Map<String, Value>)> {
+    let user = ctx.require_user()?;
+    let event = load(ctx, event).await?;
+    if event.end_date < now {
+        return Err(AppError::bad_request("event.pastNoEdit"));
+    }
+    if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    let features = match &event.features {
+        Some(Value::Object(features)) => features.clone(),
+        _ => Map::new(),
+    };
+    Ok((event, features))
+}
+
+async fn save_features(ctx: &mut Ctx, event: Uuid, features: Map<String, Value>) -> AppResult<()> {
     sql_exec!(
         ctx.conn(),
         "UPDATE events SET features = $2 WHERE id = $1",
-        event.id,
+        event,
         Value::Object(features)
     );
-    touch_event(ctx, event.id);
+    touch_event(ctx, event);
     Ok(())
 }
 

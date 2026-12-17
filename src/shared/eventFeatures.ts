@@ -104,6 +104,13 @@ export interface EventFeatures {
   registrationStartsAt?: number;
   /** Joining ends at this time; unset: with the bazaar. */
   registrationEndsAt?: number;
+  /** Sellers may announce items (#331). Off: only the team adds some on site. */
+  itemRegistrationOpen: boolean;
+  /**
+   * Items can be announced until this time; unset: until the drop-off ends, without
+   * drop-off times until the bazaar starts.
+   */
+  itemRegistrationEndsAt?: number;
   /**
    * The kind of bazaar chosen in the creation wizard (`EVENT_TYPES` in src/lib/eventTypes.ts),
    * e.g. "bikeExchange"; the conditions pick their worked example by it (#303). Unset: none.
@@ -140,6 +147,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   cardPayments: false,
   directSale: false,
   registrationOpen: true,
+  itemRegistrationOpen: true,
 };
 
 export function resolveEventFeatures(event: { features?: StoredEventFeatures }): EventFeatures {
@@ -287,4 +295,34 @@ export function getRegistrationState(
 export function registrationTimes(event: { features?: StoredEventFeatures }): number[] {
   const { registrationStartsAt, registrationEndsAt } = resolveEventFeatures(event);
   return [registrationStartsAt, registrationEndsAt].filter((time) => time !== undefined);
+}
+
+/** What decides until when sellers can announce items for a bazaar. */
+export interface ItemRegistrationEvent {
+  startDate: number;
+  endDate: number;
+  features?: StoredEventFeatures;
+  sellerLogistics?: { dropoffEnd?: number };
+}
+
+/**
+ * Until when sellers announce items (#331): the organizer's time, else the end of the
+ * drop-off, else the start of the bazaar; never after it. Same rule as
+ * `item_registration_closes_at` in the backend.
+ */
+export function itemRegistrationClosesAt(event: ItemRegistrationEvent): number {
+  const { itemRegistrationEndsAt } = resolveEventFeatures(event);
+  return Math.min(
+    itemRegistrationEndsAt ?? event.sellerLogistics?.dropoffEnd ?? event.startDate,
+    event.endDate
+  );
+}
+
+/** Whether sellers can announce items right now; items announced before stay. */
+export function getItemRegistrationState(
+  event: ItemRegistrationEvent,
+  now: number
+): { open: boolean; closesAt: number } {
+  const closesAt = itemRegistrationClosesAt(event);
+  return { open: resolveEventFeatures(event).itemRegistrationOpen && now < closesAt, closesAt };
 }

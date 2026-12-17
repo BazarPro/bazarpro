@@ -207,7 +207,8 @@
     "notRegistered": "Register as a seller for this bazaar first.",
     "rejectedHere": "“{{title}}” was rejected at “{{event}}” and cannot be registered there again.",
     "chooseSubcategory": "Please choose a sub-category, for example the kind of bike under “Bikes”.",
-    "categoryNotAllowed": "This category is not allowed at “{{event}}”."
+    "categoryNotAllowed": "This category is not allowed at “{{event}}”.",
+    "registrationClosed": "Item registration for “{{event}}” is closed. Ask the organizer if you would like to bring more items."
   },
   "profile": {
     "nameRequired": "Please enter your first and last name.",

@@ -28,6 +28,7 @@ import {
   ImageOff,
   Lock,
   MessageCircleQuestion,
+  PackagePlus,
   Percent,
   Printer,
   ShieldCheck,
@@ -51,6 +52,7 @@ type FeatureKey =
   | 'fixedSellerData'
   | 'directSale'
   | 'registrationOpen'
+  | 'itemRegistrationOpen'
   | 'cardPayments';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
@@ -65,6 +67,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
   registrationOpen: UserPlus,
+  itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
 };
 
@@ -490,6 +493,7 @@ export function EditEventFeatures({
   const labelMark = watch('features.labelMark') as string;
   const publicCatalog = watch('features.publicCatalog') as boolean;
   const registrationOpen = watch('features.registrationOpen') as boolean;
+  const itemRegistrationOpen = watch('features.itemRegistrationOpen') as boolean;
   const needsCatalog = publicCatalog === false ? t('features.needsCatalog') : undefined;
   const featureErrors = errors.features as
     | Partial<
@@ -597,6 +601,33 @@ export function EditEventFeatures({
             title={t('features.photosOptional')}
             description={t('features.photosOptionalText')}
           />
+
+          <div className="space-y-2">
+            <FeatureToggle
+              name="itemRegistrationOpen"
+              title={t('features.itemRegistrationOpen')}
+              description={t('features.itemRegistrationOpenText')}
+            >
+              <div className="max-w-xs space-y-2">
+                <LabelWithInfo
+                  htmlFor="itemRegistrationEndsAt"
+                  info={t('features.itemRegistrationUntilHint')}
+                >
+                  {t('features.itemRegistrationUntil')}
+                </LabelWithInfo>
+                <Input
+                  id="itemRegistrationEndsAt"
+                  type="datetime-local"
+                  {...register('features.itemRegistrationEndsAt')}
+                />
+              </div>
+            </FeatureToggle>
+            {!itemRegistrationOpen && (
+              <p className="pl-11 text-xs text-muted-foreground">
+                {t('features.itemRegistrationClosedHint')}
+              </p>
+            )}
+          </div>
 
           <RequiredFieldsPicker />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

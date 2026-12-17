@@ -27,7 +27,13 @@ import {
   type ProductViewMode,
 } from '../../../lib/productDisplay';
 import { downloadBasketLabel } from '../../../lib/sortSheetsPdf';
-import { resolveEventFeatures } from '../../../shared/eventFeatures';
+import {
+  getItemRegistrationState,
+  itemRegistrationClosesAt,
+  resolveEventFeatures,
+} from '../../../shared/eventFeatures';
+import { useNowPassing } from '../../../hooks/useNowPassing';
+import { itemRegistrationText } from '../../../components/participation/itemRegistrationText';
 import { LabelPrintDialog } from '../../../components/products/LabelPrintDialog';
 import { ProductDiscountDialog } from './components/ProductDiscountDialog';
 import { toast } from 'sonner';
@@ -229,6 +235,12 @@ export function MyProductsPage() {
   }, [eventProductStatuses]);
 
   const selectionEvent = events?.find((event) => event._id === eventSelectionEventId);
+  // After the deadline for items (#331) nothing new; announced items can still be taken off
+  const now = useNowPassing((events ?? []).map(itemRegistrationClosesAt));
+  const itemsOpenAt = (event: NonNullable<typeof events>[number] | undefined) =>
+    !event || getItemRegistrationState(event, now).open;
+  const itemDeadline =
+    filteredEvent && filteredEvent.endDate >= now && itemRegistrationText(filteredEvent, now);
   // The bazaar only takes items of the categories it allows
   const isCategoryRefused = (productId: Id<'products'>) => {
     const product = productsById.get(productId);
@@ -246,7 +258,8 @@ export function MyProductsPage() {
     if (!product) return false;
     if (product.sold) return true;
     if (isCategoryRefused(productId)) return true;
-    if (!assignedProductIds.has(productId)) return false;
+    // Ticked off in this selection but still announced: it can be ticked again
+    if (!assignedProductIds.has(productId)) return !itemsOpenAt(selectionEvent);
     const status = eventProductStatusMap.get(productId as string);
     return status !== 'announced';
   };
@@ -284,6 +297,10 @@ export function MyProductsPage() {
       }
       if (isCategoryRefused(productId)) {
         toast.error(t('myProducts.categoryNotAllowed', { event: selectionEvent?.title ?? '' }));
+        return;
+      }
+      if (isNewAtEvent(productId) && !itemsOpenAt(selectionEvent)) {
+        toast.error(t('form.itemRegistrationClosed', { event: selectionEvent?.title ?? '' }));
         return;
       }
       if (isSelectionLocked(productId)) {
@@ -384,9 +401,14 @@ export function MyProductsPage() {
     setIsBulkSubmitting(true);
     try {
       for (const productId of selectedProducts.filter((id) => !skipped.includes(id))) {
+        // A bazaar that takes no more items cannot be chosen: what is there stays (#331).
+        // Asked anew, as `eventIds` of the item also names bazaars that rejected it
+        const staying = (await client.query(api.eventProducts.getEventIdsForProduct, { productId }))
+          .filter((id) => !bulkSelectedEvents.includes(id))
+          .filter((id) => !itemsOpenAt(events?.find((event) => event._id === id)));
         await setProductEvents({
           productId,
-          eventIds: bulkSelectedEvents.map((id) => id as Id<'events'>),
+          eventIds: [...bulkSelectedEvents, ...staying].map((id) => id as Id<'events'>),
         });
       }
       toast.success(t('myProducts.eventsUpdated'));
@@ -752,6 +774,7 @@ export function MyProductsPage() {
                       : placesAfterSelection === 0
                         ? t('myProducts.marketFull')
                         : t('myProducts.placesLeft', { count: placesAfterSelection }),
+                  itemDeadline,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -788,7 +811,12 @@ export function MyProductsPage() {
                 <SelectionBar
                   sticky={false}
                   title={filteredEvent?.title ?? t('myProducts.event')}
-                  text={t('myProducts.atEvent', { count: filteredEventAssignedCount })}
+                  text={[
+                    t('myProducts.atEvent', { count: filteredEventAssignedCount }),
+                    itemDeadline,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 >
                   <Button type="button" onClick={handleEnterEventSelection}>
                     {t('myProducts.editAtEvent')}
@@ -800,11 +828,15 @@ export function MyProductsPage() {
               )}
 
             {!isEventSelectionMode && filterEvent !== 'all' && filteredProducts.length === 0 ? (
-              <EmptyState title={t('myProducts.noneForEvent')}>
+              <EmptyState title={t('myProducts.noneForEvent')} text={itemDeadline || undefined}>
                 <Button type="button" variant="outline" onClick={handleClearEventFilter}>
                   {t('myProducts.clearFilter')}
                 </Button>
-                <Button type="button" onClick={handleCreateProductForEvent}>
+                <Button
+                  type="button"
+                  disabled={!itemsOpenAt(filteredEvent)}
+                  onClick={handleCreateProductForEvent}
+                >
                   {t('myProducts.createForEvent')}
                 </Button>
               </EmptyState>
@@ -991,7 +1023,7 @@ function SelectionBar({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2 lg:shrink-0">{children}</div>
     </div>
   );
 }

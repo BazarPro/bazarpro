@@ -207,7 +207,8 @@
     "notRegistered": "Melde dich zuerst als Verkäufer bei diesem Basar an.",
     "rejectedHere": "„{{title}}“ wurde bei „{{event}}“ abgelehnt und kann dort nicht erneut angemeldet werden.",
     "chooseSubcategory": "Bitte wähle eine Unterkategorie, zum Beispiel unter „Fahrräder“ die Art des Rads.",
-    "categoryNotAllowed": "Diese Kategorie ist bei „{{event}}“ nicht erlaubt."
+    "categoryNotAllowed": "Diese Kategorie ist bei „{{event}}“ nicht erlaubt.",
+    "registrationClosed": "Die Artikel-Anmeldung für „{{event}}“ ist geschlossen. Frag den Veranstalter, wenn du noch Artikel mitbringen möchtest."
   },
   "profile": {
     "nameRequired": "Bitte Vor- und Nachnamen angeben.",

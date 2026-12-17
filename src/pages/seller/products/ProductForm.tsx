@@ -14,7 +14,11 @@ import { MyProductBasicInfo } from './components/MyProductBasicInfo';
 import { MyProductEditImages } from './components/MyProductEditImages';
 import { MyProductSelectEvents } from './components/MyProductSelectEvents';
 import { isPriceInRange, PRODUCT_CONDITIONS } from '../../../shared/constants';
-import { missingForEvent, resolveEventFeatures } from '../../../shared/eventFeatures';
+import {
+  getItemRegistrationState,
+  missingForEvent,
+  resolveEventFeatures,
+} from '../../../shared/eventFeatures';
 import { getCategoryFields } from '../../../shared/categoryFields';
 import { isCategoryAllowed } from '../../../shared/categoryTree';
 import { uploadImages } from '../../../lib/uploadImages';
@@ -197,7 +201,8 @@ export function ProductForm() {
     }
   }, [product, productEventIds, isDirty, reset]);
 
-  // The copy fills the form once its item and bazaars are loaded; past bazaars stay out
+  // The copy fills the form once its item and bazaars are loaded; bazaars that are over or
+  // take no more items (#331) stay out
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copyFrom || copied || !copySource || copyEventIds === undefined || !registeredEvents) {
@@ -205,7 +210,9 @@ export function ProductForm() {
     }
     const now = Date.now();
     const upcoming = new Set(
-      registeredEvents.filter((event) => event.endDate >= now).map((event) => event._id as string)
+      registeredEvents
+        .filter((event) => getItemRegistrationState(event, now).open)
+        .map((event) => event._id as string)
     );
     reset({
       ...methods.getValues(),
@@ -223,9 +230,15 @@ export function ProductForm() {
   useEffect(() => {
     if (isEditing || copyFrom || preselected.current || !registeredEvents) return;
     preselected.current = true;
-    if (methods.getValues('eventIds')?.length) return;
     const now = Date.now();
-    const upcoming = registeredEvents.filter((event) => event.endDate >= now);
+    const upcoming = registeredEvents.filter((event) => getItemRegistrationState(event, now).open);
+    const given = methods.getValues('eventIds');
+    if (given?.length) {
+      // Came from a bazaar that takes no more items (#331): the item is created without it
+      const open = given.filter((id) => upcoming.some((event) => event._id === id));
+      if (open.length < given.length) methods.setValue('eventIds', open, { shouldDirty: false });
+      return;
+    }
     if (upcoming.length === 1) {
       methods.setValue('eventIds', [upcoming[0]._id as string], { shouldDirty: false });
     }
@@ -263,6 +276,16 @@ export function ProductForm() {
       return;
     }
     clearErrors('imageFiles');
+
+    // The deadline may have passed while the form was open: before the item is saved
+    const closed = chosenEvents.find(
+      (event) =>
+        !productEventIds?.includes(event._id) && !getItemRegistrationState(event, Date.now()).open
+    );
+    if (closed) {
+      toast.error(t('form.itemRegistrationClosed', { event: closed.title }));
+      return;
+    }
 
     // The picker only offers what the bazaars take; a category chosen before stays
     const refusing = chosenEvents.find(
@@ -492,7 +515,7 @@ export function ProductForm() {
               {isEditing && images}
 
               <div className="bg-card rounded-xl border p-5 sm:p-6">
-                <MyProductSelectEvents />
+                <MyProductSelectEvents announcedEvents={productEventIds} />
               </div>
 
               <FormSaveBar

@@ -296,6 +296,152 @@ async fn the_organizer_sets_the_registration_in_the_settings(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn items_are_announced_until_the_deadline(db: PgPool) {
+    let b = Bazaar::new(db, json!({})).await;
+    let move_to = |start: i64, dropoff_end: Option<i64>| {
+        let at = |hours: i64| chrono::Utc::now() + chrono::Duration::hours(hours);
+        sqlx::query(
+            "UPDATE events SET start_date = $2, end_date = $3, dropoff_end = $4 WHERE id = $1",
+        )
+        .bind(b.event)
+        .bind(at(start))
+        .bind(at(start + 8))
+        .bind(dropoff_end.map(at))
+        .execute(&b.db)
+    };
+    let announce = |product: Uuid| {
+        b.app.mutation(
+            "eventProducts.addProductToEvent",
+            json!({ "eventId": b.event, "productId": product }),
+            Some(&b.as_seller),
+        )
+    };
+    let switch = |open: bool, session: &str| {
+        let session = session.to_owned();
+        let (app, event) = (&b.app, b.event);
+        async move {
+            app.mutation(
+                "events.setItemRegistrationOpen",
+                json!({ "eventId": event, "open": open }),
+                Some(&session),
+            )
+            .await
+        }
+    };
+    b.set_features(json!({ "photosOptional": true })).await;
+    let first = fixtures::product(&b.db, b.seller, "Jacke", 10.0).await;
+    let second = fixtures::product(&b.db, b.seller, "Hose", 10.0).await;
+    let third = fixtures::product(&b.db, b.seller, "Schal", 10.0).await;
+
+    // Before the bazaar, then after the drop-off although it has not started
+    move_to(2, None).await.unwrap();
+    announce(first).await.ok();
+    move_to(2, Some(-1)).await.unwrap();
+    assert_eq!(
+        announce(second).await.body["code"],
+        "product.registrationClosed"
+    );
+    // The item form goes another way; what is announced already stays
+    let set_events = |product: Uuid| {
+        b.app.mutation(
+            "eventProducts.setProductEvents",
+            json!({ "productId": product, "eventIds": [b.event] }),
+            Some(&b.as_seller),
+        )
+    };
+    assert_eq!(
+        set_events(second).await.body["code"],
+        "product.registrationClosed"
+    );
+    set_events(first).await.ok();
+
+    // Only the organizer opens it again, then until the bazaar ends
+    for session in [&b.as_helper, &b.as_seller] {
+        assert_eq!(switch(true, session).await.status, StatusCode::FORBIDDEN);
+    }
+    move_to(-1, Some(-2)).await.unwrap();
+    switch(true, &b.as_organizer).await.ok();
+    let stored: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
+    assert_eq!(stored["itemRegistrationOpen"], json!(true));
+    assert!(stored["itemRegistrationEndsAt"].as_f64().unwrap() > now_ms() as f64);
+    assert_eq!(stored["photosOptional"], json!(true));
+    announce(second).await.ok();
+
+    // Closed by hand: nothing new, withdrawing still works
+    switch(false, &b.as_organizer).await.ok();
+    assert_eq!(
+        announce(third).await.body["code"],
+        "product.registrationClosed"
+    );
+    b.app
+        .mutation(
+            "eventProducts.removeProductFromEvent",
+            json!({ "eventId": b.event, "productId": second }),
+            Some(&b.as_seller),
+        )
+        .await
+        .ok();
+
+    // Opened before the default deadline: a passed time of the organizer's own goes
+    move_to(2, Some(1)).await.unwrap();
+    b.set_features(json!({ "photosOptional": true, "itemRegistrationEndsAt": now_ms() - HOUR_MS }))
+        .await;
+    switch(true, &b.as_organizer).await.ok();
+    let stored: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
+    assert_eq!(stored.get("itemRegistrationEndsAt"), None);
+    announce(third).await.ok();
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn saving_settings_keeps_the_items_deadline_of_older_apps(db: PgPool) {
+    let end = now_ms() + HOUR_MS;
+    let b = Bazaar::new(db, json!({ "itemRegistrationEndsAt": end })).await;
+    let event = b
+        .app
+        .query(
+            "events.getEvent",
+            json!({ "id": b.event }),
+            Some(&b.as_organizer),
+        )
+        .await
+        .body["value"]
+        .clone();
+    let save = async |features: Value| {
+        b.app
+            .mutation(
+                "events.editEvent",
+                json!({
+                    "id": b.event,
+                    "title": event["title"],
+                    "description": event["description"],
+                    "location": event["location"],
+                    "startDate": event["startDate"],
+                    "endDate": event["endDate"],
+                    "categories": [],
+                    "contactInfo": event["contactInfo"],
+                    "commission": event["commission"],
+                    "services": [],
+                    "visibility": event["visibility"],
+                    "features": features,
+                }),
+                Some(&b.as_organizer),
+            )
+            .await
+            .ok();
+        scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event)
+    };
+    // An older app knows nothing of it; closed, the form sends no time
+    let stored: Value = save(json!({})).await;
+    assert_eq!(stored["itemRegistrationEndsAt"].as_f64(), Some(end as f64));
+    let stored: Value = save(json!({ "itemRegistrationOpen": false })).await;
+    assert_eq!(stored["itemRegistrationOpen"], json!(false));
+    assert_eq!(stored["itemRegistrationEndsAt"].as_f64(), Some(end as f64));
+    // Open without a time: the default deadline
+    let stored: Value = save(json!({ "itemRegistrationOpen": true })).await;
+    assert_eq!(stored.get("itemRegistrationEndsAt"), None);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn saving_settings_keeps_the_deadline_of_a_closed_registration(db: PgPool) {
     let end = now_ms() + HOUR_MS;
     let b = Bazaar::new(db, json!({ "registrationEndsAt": end })).await;

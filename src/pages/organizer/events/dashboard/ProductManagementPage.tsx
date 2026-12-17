@@ -87,6 +87,7 @@ import {
   HelperRoleDialog,
   type HelperAction,
 } from '../../../../components/helpers/HelperRoleDialog';
+import { ItemRegistrationPanel } from '../../../../components/participation/ItemRegistrationPanel';
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import {
   ExclusionDialog,
@@ -709,6 +710,9 @@ export function ProductManagementPage() {
       </div>
 
       <SaleConflictsCard eventId={eventId} />
+
+      {/* About all items: out of the way while one seller is served */}
+      {event && !selectedVendor && <ItemRegistrationPanel event={event} canSwitch={canLead} />}
 
       {/* Seller Management Card */}
       {selectedVendor && selectedVendor.managedByEventId === eventId && (

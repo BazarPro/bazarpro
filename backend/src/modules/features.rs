@@ -46,6 +46,8 @@ struct Stored {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    item_registration_open: Option<bool>,
+    item_registration_ends_at: Option<f64>,
     fee_groups: Option<Vec<StoredFeeGroup>>,
     /// `{"DE": ["89"], "AT": ["6"]}`
     allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
@@ -141,6 +143,10 @@ pub struct EventFeatures {
     /// Joining is possible from / until then; either may be missing
     pub registration_starts_at: Option<DateTime<Utc>>,
     pub registration_ends_at: Option<DateTime<Utc>>,
+    /// Sellers may announce items (#331); off, only the team adds some
+    pub item_registration_open: bool,
+    /// Items are announced until then; none: see `item_registration_closes_at`
+    pub item_registration_ends_at: Option<DateTime<Utc>>,
     /// Sellers with own fees (#302); see `fee_groups`
     pub fee_groups: Vec<FeeGroup>,
     /// Only sellers from these postal codes join on their own (#304); none: everyone
@@ -272,6 +278,8 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),
         registration_ends_at: stored.registration_ends_at.and_then(from_ms),
+        item_registration_open: stored.item_registration_open.unwrap_or(true),
+        item_registration_ends_at: stored.item_registration_ends_at.and_then(from_ms),
         fee_groups: stored
             .fee_groups
             .unwrap_or_default()
@@ -422,6 +430,32 @@ pub fn registration_unavailable(event: &Event, now: DateTime<Utc>) -> Option<&'s
         return Some("join.closed");
     }
     None
+}
+
+/// When sellers can no longer announce items (#331) unless the organizer sets a time: at the
+/// end of the drop-off, without one when the bazaar starts.
+pub fn default_item_deadline(event: &Event) -> DateTime<Utc> {
+    event
+        .seller_logistics
+        .as_ref()
+        .and_then(|logistics| logistics.dropoff_end)
+        .unwrap_or(event.start_date)
+}
+
+/// Until when sellers announce items, never after the bazaar. Same rule as
+/// `getItemRegistrationState` in src/shared/eventFeatures.ts.
+pub fn item_registration_closes_at(event: &Event) -> DateTime<Utc> {
+    event
+        .resolved_features()
+        .item_registration_ends_at
+        .unwrap_or_else(|| default_item_deadline(event))
+        .min(event.end_date)
+}
+
+/// Whether sellers can announce items right now: switch and deadline. Items already
+/// announced stay, and the team still adds items of sellers without an account.
+pub fn item_registration_is_open(event: &Event, now: DateTime<Utc>) -> bool {
+    event.resolved_features().item_registration_open && now < item_registration_closes_at(event)
 }
 
 /// Price after a seller discount.
@@ -592,6 +626,42 @@ mod tests {
             registration_unavailable(&window(Some(ms(-1)), Some(ms(1))), now),
             None
         );
+    }
+
+    #[test]
+    fn items_are_announced_until_the_drop_off_ends() {
+        let now = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+        let at = |hours: i64| now + chrono::Duration::hours(hours);
+        let event = |features: Value, dropoff_end: Option<i64>, start: i64| Event {
+            start_date: at(start),
+            end_date: at(start + 8),
+            seller_logistics: dropoff_end.map(|end| crate::modules::docs::SellerLogistics {
+                dropoff_start: None,
+                dropoff_end: Some(at(end)),
+                pickup_start: None,
+                pickup_end: None,
+                note: None,
+            }),
+            ..event_with(features)
+        };
+        let open = |event: &Event| item_registration_is_open(event, now);
+        // Without a drop-off until the bazaar starts; the moment itself is closed
+        assert!(open(&event(json!({}), None, 1)));
+        assert!(!open(&event(json!({}), None, 0)));
+        // The end of the drop-off, before or after the start
+        assert!(!open(&event(json!({}), Some(-1), 1)));
+        assert!(open(&event(json!({}), Some(1), -1)));
+        // The organizer's own time wins, but never past the bazaar
+        let ms = |hours: i64| at(hours).timestamp_millis() as f64;
+        let until = |hours| json!({ "itemRegistrationEndsAt": ms(hours) });
+        assert!(open(&event(until(1), Some(-1), -2)));
+        assert!(!open(&event(until(-1), None, 1)));
+        assert!(!open(&event(until(1), None, -9)));
+        assert!(!open(&event(
+            json!({ "itemRegistrationOpen": false, "itemRegistrationEndsAt": ms(1) }),
+            None,
+            1
+        )));
     }
 
     #[test]

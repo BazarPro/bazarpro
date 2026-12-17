@@ -3,7 +3,10 @@ import { countryName } from '../../../../../i18n/countries';
 import type { ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react';
 import type { Doc } from '../../../../../lib/api/types';
-import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
+import {
+  itemRegistrationClosesAt,
+  resolveEventFeatures,
+} from '../../../../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import { formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { Badge } from '../../../../../components/ui/badge';
@@ -148,6 +151,11 @@ export function EventSettingsSummary({
         {event.services.length > 0
           ? event.services.map(serviceLabel).join(', ')
           : t('summary.none')}
+      </Row>,
+      <Row key="itemRegistration" label={t('summary.itemRegistration')}>
+        {features.itemRegistrationOpen
+          ? t('summary.untilTime', { time: timeFormat.format(itemRegistrationClosesAt(event)) })
+          : t('summary.itemRegistrationClosed')}
       </Row>,
       <Features key="features" label={t('summary.features')}>
         {feature(features.photosOptional, t('summary.photosOptional'))}

@@ -212,6 +212,8 @@ const buildEventSchema = (
         registrationOpen: z.boolean(),
         registrationStartsAt: z.string(),
         registrationEndsAt: z.string(),
+        itemRegistrationOpen: z.boolean(),
+        itemRegistrationEndsAt: z.string(),
         /** The kind of bazaar (#303); empty: none */
         eventType: z.string(),
         /** Only sellers from the region (#304); the prefixes stay while it is off */
@@ -531,6 +533,10 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     registrationEndsAt: features.registrationEndsAt
       ? formatForDateTimeLocal(features.registrationEndsAt)
       : '',
+    itemRegistrationOpen: features.itemRegistrationOpen,
+    itemRegistrationEndsAt: features.itemRegistrationEndsAt
+      ? formatForDateTimeLocal(features.itemRegistrationEndsAt)
+      : '',
     eventType: findEventType(features.eventType)?.id ?? '',
     regionOnly: regionSize(features.allowedPostalCodes) > 0,
     allowedPostalCodes: features.allowedPostalCodes ?? {},
@@ -607,6 +613,11 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     registrationOpen: features.registrationOpen,
     registrationStartsAt: timeFromForm(features.registrationOpen, features.registrationStartsAt),
     registrationEndsAt: timeFromForm(features.registrationOpen, features.registrationEndsAt),
+    itemRegistrationOpen: features.itemRegistrationOpen,
+    itemRegistrationEndsAt: timeFromForm(
+      features.itemRegistrationOpen,
+      features.itemRegistrationEndsAt
+    ),
     eventType: features.eventType || null,
     // Always sent: none lets everyone in again
     allowedPostalCodes: features.regionOnly ? compactRegion(features.allowedPostalCodes) : {},
@@ -1325,13 +1336,16 @@ export function EditEventForm({
         pickupStart: logistics.pickupStart ?? '',
         pickupEnd: logistics.pickupEnd ?? '',
         registrationEndsAt: features.registrationEndsAt ?? '',
+        itemRegistrationEndsAt: features.itemRegistrationEndsAt ?? '',
         discountStartsAt: features.discountStartsAt ?? '',
       });
       if (!changes) return;
       lastEventTimes.current = next;
       for (const [key, value] of Object.entries(changes)) {
         const field =
-          key === 'registrationEndsAt' || key === 'discountStartsAt'
+          key === 'registrationEndsAt' ||
+          key === 'itemRegistrationEndsAt' ||
+          key === 'discountStartsAt'
             ? (`features.${key}` as const)
             : (`sellerLogistics.${key as 'dropoffStart'}` as const);
         methods.setValue(field, value, { shouldDirty: true });
@@ -1393,6 +1407,7 @@ export function EditEventForm({
           discountStartsAt: '',
           registrationStartsAt: '',
           registrationEndsAt: '',
+          itemRegistrationEndsAt: '',
         },
         // Times belong to the old date; the note for sellers is worth keeping
         sellerLogistics: logisticsToForm(template.sellerLogistics, false),

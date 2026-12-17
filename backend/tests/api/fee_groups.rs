@@ -17,6 +17,7 @@ fn groups() -> Value {
         "intakeFee": 1,
         "maxItemsPerSeller": 2,
         "photosOptional": true,
+        "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END,
         "feeGroups": [
             { "id": "members", "label": "Vereinsmitglieder", "commission": 5,
               "assignment": "selfDeclared", "proofHint": "Ausweis zeigen" },

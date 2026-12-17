@@ -12,6 +12,7 @@ import {
   areOffersOpen,
   areQuestionsOpen,
   getDiscountAvailability,
+  getItemRegistrationState,
   getRegistrationState,
   missingInfoLabel,
   resolveEventFeatures,
@@ -168,5 +169,29 @@ describe('getRegistrationState', () => {
     });
     // The end itself is closed already, as in the backend
     expect(state({ registrationEndsAt: now })).toEqual({ open: false, reason: 'closed' });
+  });
+});
+
+describe('getItemRegistrationState', () => {
+  const now = Date.UTC(2026, 2, 1, 10);
+  const hour = 3_600_000;
+  const event = { startDate: now + hour, endDate: now + 9 * hour };
+
+  test('until the drop-off ends, without one until the bazaar starts', () => {
+    expect(getItemRegistrationState(event, now)).toEqual({ open: true, closesAt: now + hour });
+    expect(getItemRegistrationState(event, now + hour).open).toBe(false);
+    const dropoff = { ...event, sellerLogistics: { dropoffEnd: now - hour } };
+    expect(getItemRegistrationState(dropoff, now)).toEqual({ open: false, closesAt: now - hour });
+  });
+
+  test("the organizer's time wins, but not past the bazaar", () => {
+    const until = (time: number) => ({ ...event, features: { itemRegistrationEndsAt: time } });
+    expect(getItemRegistrationState(until(now + 2 * hour), now).closesAt).toBe(now + 2 * hour);
+    expect(getItemRegistrationState(until(now + 99 * hour), now).closesAt).toBe(event.endDate);
+  });
+
+  test('switched off', () => {
+    const closed = { ...event, features: { itemRegistrationOpen: false } };
+    expect(getItemRegistrationState(closed, now).open).toBe(false);
   });
 });

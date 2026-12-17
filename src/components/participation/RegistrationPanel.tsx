@@ -24,6 +24,7 @@ import { getRegistrationState, registrationTimes } from '../../shared/eventFeatu
 import { VISIBILITY_OPTIONS } from '../../constants/records';
 import { Button } from '../ui/button';
 import { spotsLeft } from './registrationText';
+import { StatusDot } from './StatusDot';
 
 type RegistrationPanelEvent = Pick<
   Doc<'events'>,
@@ -194,20 +195,7 @@ export function RegistrationPanel({
           onClick={() => setExpanded((open) => !open)}
           className="flex min-w-0 flex-1 items-center gap-2 text-left sm:pointer-events-none sm:flex-none"
         >
-          <span className="relative flex size-2.5 shrink-0" aria-hidden>
-            {tone === 'open' && (
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
-            )}
-            <span
-              className={cn(
-                'relative inline-flex size-2.5 rounded-full',
-                tone === 'open' && 'bg-success',
-                tone === 'full' && 'bg-warning-soft-foreground',
-                tone === 'waiting' && 'bg-muted-foreground',
-                tone === 'closed' && 'bg-muted-foreground/50'
-              )}
-            />
-          </span>
+          <StatusDot tone={tone} />
           <span>
             <span className="sr-only">{t('registrationPanel.title')}: </span>
             <span className="font-semibold">{statusText}</span>
