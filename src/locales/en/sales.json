@@ -24,23 +24,14 @@
     "withdraw": "Withdraw consent",
     "withdrawn": "Consent withdrawn.",
     "agreement": "The seller sells the item described above to the buyer at the stated price.",
-    "form": "Download contract template"
+    "form": "Download contract template",
+    "confirmWithdraw": "Your shared details will be deleted. You cannot share them again using this link.",
+    "loadFailed": "Could not load the proof of purchase. Check your connection and try again."
   },
   "price": {
     "offer": "Price offer",
     "negotiated": "Negotiated",
-    "discount": "−{{percent}} % discount",
-    "label": "Label price",
-    "viaOffer": "Reduction through an accepted price offer",
-    "viaNegotiation": "Reduction negotiated at the cash desk",
-    "discountLine": "Discount ({{percent}} %)",
-    "reduction": "Reduction",
-    "salePrice": "Sale price",
-    "fee": "Bazaar fee",
-    "feePercent": "Bazaar fee ({{percent}} %)",
-    "feeLeast": "Bazaar fee (minimum commission)",
-    "payout": "Payout to the seller",
-    "receivedDirectly": "Kept by the seller (received directly from the buyer)"
+    "discount": "−{{percent}} % discount"
   },
   "mySales": {
     "title": "My sales",

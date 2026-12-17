@@ -3,7 +3,9 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
+import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { Input } from '../components/ui/input';
+import { ApiError } from '../lib/api/apiError';
 import { api } from '../lib/api/functions';
 import type { PurchaseProof } from '../lib/api/types';
 import { useMutation } from '../lib/api/react';
@@ -108,18 +110,20 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
   const [withdrawn, setWithdrawn] = useState(proof.withdrawn);
   const [busy, setBusy] = useState(false);
   const copy = Object.values(buyer).some((v) => v.trim()) ? { ...proof, buyer } : proof;
-  async function submit() {
+  async function updateConsent(grant: boolean) {
     setBusy(true);
     try {
       const id = { token, purchaseId: proof.id };
-      const ok = await share(shared ? { ...id, consent: false } : { ...id, consent, ...buyer });
+      const ok = await share(
+        grant ? { ...id, consent: true, ...buyer } : { ...id, consent: false }
+      );
       if (!ok) {
         toast.error(t('proof.error'));
         return;
       }
-      if (shared) setWithdrawn(true);
+      if (!grant) setWithdrawn(true);
       setConsent(false);
-      setShared(!shared);
+      setShared(grant);
     } catch {
       toast.error(t('proof.error'));
     } finally {
@@ -153,7 +157,7 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && (shared || consent)) void submit();
+          if (!busy && !shared && !withdrawn && consent) void updateConsent(true);
         }}
       >
         <h3 className="font-medium">{t('proof.details')}</h3>
@@ -201,9 +205,24 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
                   </label>
                 )}
                 <p className="text-muted-foreground">{t('proof.privacy')}</p>
-                <Button type="submit" disabled={busy || (!shared && !consent)}>
-                  {t(shared ? 'proof.withdraw' : 'proof.send')}
-                </Button>
+                {shared ? (
+                  <ConfirmDialog
+                    trigger={
+                      <Button type="button" disabled={busy}>
+                        {t('proof.withdraw')}
+                      </Button>
+                    }
+                    title={t('proof.withdraw')}
+                    description={t('proof.confirmWithdraw')}
+                    confirmLabel={t('proof.withdraw')}
+                    destructive
+                    onConfirm={() => void updateConsent(false)}
+                  />
+                ) : (
+                  <Button type="submit" disabled={busy || !consent}>
+                    {t('proof.send')}
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -215,27 +234,42 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
 
 export function PurchaseProofPage() {
   const { t } = useTranslation('sales');
+  const { t: tCommon } = useTranslation('common');
   const token = useLocation().hash.slice(1);
   const open = useMutation(api.purchases.openProofs);
-  const [result, setResult] = useState<{ token: string; list: PurchaseProof[] }>();
+  const [result, setResult] = useState<{ token: string; list: PurchaseProof[] | null }>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     open({ token })
       .then((list) => {
         if (active) setResult({ token, list });
       })
-      .catch(() => {
-        if (active) setResult({ token, list: [] });
+      .catch((error: unknown) => {
+        if (active)
+          setResult({ token, list: error instanceof ApiError && error.status === 400 ? [] : null });
       });
     return () => {
       active = false;
     };
-  }, [token, open]);
+  }, [token, open, attempt]);
   return (
     <main className="mx-auto max-w-xl space-y-4 p-4">
       <h1 className="text-2xl font-semibold">{t('proof.title')}</h1>
       {result?.token !== token ? (
         <p>{t('proof.loading')}</p>
+      ) : result.list === null ? (
+        <div role="alert" className="space-y-3">
+          <p>{t('proof.loadFailed')}</p>
+          <Button
+            onClick={() => {
+              setResult(undefined);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {tCommon('loadState.retry')}
+          </Button>
+        </div>
       ) : !result.list.length ? (
         <p>{t('proof.error')}</p>
       ) : (

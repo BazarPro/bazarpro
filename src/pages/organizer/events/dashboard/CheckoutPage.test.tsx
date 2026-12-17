@@ -287,14 +287,22 @@ describe('CheckoutPage', () => {
     scan('jack');
     scan('hose');
     await waitFor(() => expect(received()).toBeEnabled());
-    expect(screen.getByRole('checkbox', { name: 'Jacke' })).toBeChecked();
+    const jacket = screen.getByRole('checkbox', { name: 'Jacke' });
+    expect(jacket).toBeChecked();
+    const coding = () => screen.getByLabelText(/Fahrradcodierung/);
+    fireEvent.change(coding(), { target: { value: 'EIN-123' } });
+    fireEvent.click(jacket);
+    fireEvent.click(jacket);
+    expect(coding()).toHaveValue('EIN-123');
     expect(screen.getByRole('checkbox', { name: 'Hose' })).not.toBeChecked();
     fireEvent.click(received());
     fireEvent.click(finish());
     fireEvent.click(await screen.findByText('QR-Code für Käufer'));
     expect(screen.getByLabelText('QR-Code')).toBeInTheDocument();
     expect(sellProducts).toHaveBeenCalledWith(
-      expect.objectContaining({ proofs: [{ productId: 'jacke0000000000000001' }] })
+      expect.objectContaining({
+        proofs: [{ productId: 'jacke0000000000000001', coding: 'EIN-123' }],
+      })
     );
     scan('jack');
     expect(screen.queryByLabelText('QR-Code')).not.toBeInTheDocument();
@@ -767,6 +775,25 @@ describe('CheckoutPage without internet (app)', () => {
     apiClient.mutation.mockReset().mockResolvedValue([]);
   });
 
+  it('confirms mandatory proofs offline without requiring an email', async () => {
+    localStorage.setItem(STORE, JSON.stringify({ snapshot: copy, queue: [] }));
+    vi.mocked(useConnected).mockReturnValue(false);
+    const event = { features: { purchaseProofs: { mode: 'all', categories: [] } } };
+    vi.mocked(useQuery).mockImplementation(((query: unknown) =>
+      getFunctionName(query) === 'events.getEvent' ? event : NO_OFFERS) as typeof useQuery);
+    renderPage();
+    await screen.findByText('Offline', {}, { timeout: 3000 });
+    scan('jack');
+    fireEvent.click(received());
+    fireEvent.click(finish());
+    expect(queue()).toEqual([]);
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verkauf abschließen' })
+    );
+    await screen.findByText(/offline gespeichert/);
+    expect(queue()[0].proofs).toEqual([{ productId: 'jacke0000000000000001' }]);
+  });
+
   it('sells from the copy on the device and queues the sale', async () => {
     localStorage.setItem(STORE, JSON.stringify({ snapshot: copy, queue: [] }));
     vi.mocked(useConnected).mockReturnValue(false);
@@ -831,6 +858,38 @@ describe('CheckoutPage without internet (app)', () => {
     expect(await screen.findByText(/offline gespeichert/)).toBeInTheDocument();
     const sent = sellProducts.mock.calls[0][0] as { deskSaleId: string };
     expect(queue().map((sale) => sale.deskSaleId)).toEqual([sent.deskSaleId]);
+  });
+
+  it('recovers the QR code by sale ID when only the online reply was lost', async () => {
+    vi.mocked(useConnected).mockReturnValue(true);
+    const query = vi.mocked(useQuery).getMockImplementation()!;
+    const event = { features: { purchaseProofs: { mode: 'all', categories: [] } } };
+    vi.mocked(useQuery).mockImplementation(((fn: unknown, args: unknown) =>
+      getFunctionName(fn) === 'events.getEvent'
+        ? event
+        : (query as (q: unknown, a: unknown) => unknown)(fn, args)) as typeof useQuery);
+    sellProducts
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce('secret');
+    apiClient.mutation.mockImplementation((async (
+      _: unknown,
+      { sales }: { sales: { deskSaleId: string }[] }
+    ) =>
+      sales.map(({ deskSaleId }) => ({ deskSaleId, bookedNow: false, conflicts: [] }))) as never);
+    renderPage();
+    await screen.findByText(/Offline bereit/);
+    scan('jack');
+    fireEvent.click(received());
+    fireEvent.click(finish());
+    fireEvent.click(await screen.findByText('Kaufnachweise nach dem Abgleich'));
+    fireEvent.click(screen.getByRole('button', { name: /· Jacke/ }));
+    fireEvent.click(await screen.findByText('QR-Code für Käufer'));
+    expect(screen.getByLabelText('QR-Code')).toBeInTheDocument();
+    expect(sellProducts).toHaveBeenLastCalledWith({
+      eventId: 'evt1',
+      deskSaleId: sellProducts.mock.calls[0][0].deskSaleId,
+    });
+    expect(localStorage.getItem(STORE)).not.toContain('secret');
   });
 
   it('books a sale with a lost reply at once while the connection is up', async () => {

@@ -78,7 +78,13 @@ test('mixed cart gives the buyer only the selected proof and shares contact on c
     }
     await buyer.reload();
     await expect(buyer.getByLabel('Vor- und Nachname')).toHaveValue('');
+    await buyer.getByLabel('Vor- und Nachname').press('Enter');
+    await expect(buyer.getByRole('alertdialog')).toHaveCount(0);
     await buyer.getByRole('button', { name: 'Einwilligung widerrufen' }).click();
+    await buyer
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Einwilligung widerrufen' })
+      .click();
     await expect(buyer.getByText('Einwilligung widerrufen.')).toBeVisible();
   } finally {
     await buyer.close();

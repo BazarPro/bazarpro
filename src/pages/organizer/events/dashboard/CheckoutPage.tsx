@@ -82,7 +82,8 @@ import { SumUpSoloPanel } from './components/SumUpSoloPanel';
 import { SUMUP_MIN_AMOUNT, useSumUp, type SumUpOutcome } from '../../../../native/sumup';
 import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
-import { ProofAccess, ProofPicker } from './components/ProofPicker';
+import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
+import { ProofAccess, ProofPicker, SyncedProofs } from './components/ProofPicker';
 import { selectProofs, type Choices } from './components/proofSelection';
 
 import { commissionOf, leastCommissionApplies } from '../../../../shared/commission';
@@ -361,7 +362,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const total = lines.reduce((sum, line) => sum + (line?.ok ? line.price : 0), 0);
   const ready = lines.flatMap((line) => (line?.ok ? [line] : []));
   const policy = event?.features?.purchaseProofs;
-  const proofs = selectProofs(policy, ready, choices);
+  const categories = useQuery(
+    api.categories.getAllCategories,
+    policy?.mode === 'suggest' && policy.categories.length ? {} : 'skip'
+  );
+  const proofs = selectProofs(policy, ready, choices, categories);
   // Direct sale: the commission of each item, items of one seller share their fee cap
   const commissions = deskCommissions(ready, commissionPercent);
   const commissionOfLine = new Map(
@@ -374,10 +379,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         false,
         commissionPercent
       );
-  const emailValid =
-    buyerEmail.trim() === ''
-      ? !(offline.offline && proofs.length)
-      : EMAIL_PATTERN.test(buyerEmail.trim());
+  const emailValid = !buyerEmail.trim() || EMAIL_PATTERN.test(buyerEmail.trim());
+  const [confirmOffline, setConfirmOffline] = useState(false);
   // Card payments run over the organizer's terminal; the desk records how it was paid
   const cardPayments = !!event && resolveEventFeatures(event).cardPayments;
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('cash');
@@ -498,6 +501,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       },
       feeCapSpent
     );
+    if (proofs.length && !buyerEmail.trim()) toast.info(t('purchaseProof.pending'));
     setLastSale({
       count: ready.length,
       total: taken,
@@ -835,7 +839,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             size="lg"
             className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
             disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
-            onClick={submit}
+            onClick={() =>
+              offline.offline && proofs.length && !buyerEmail.trim()
+                ? setConfirmOffline(true)
+                : void submit()
+            }
           >
             {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
             {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
@@ -871,6 +879,15 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   const desk = (
     <>
+      <ConfirmDialog
+        open={confirmOffline}
+        onOpenChange={setConfirmOffline}
+        title={t('purchaseProof.noEmail')}
+        description={t('purchaseProof.offline')}
+        confirmLabel={t('checkout.complete')}
+        disabled={!canCollect || !moneyReceived || isSubmitting}
+        onConfirm={() => void submit()}
+      />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
       {offline.refusedWith && offline.pending > 0 && (
         <OfflineQueueRefused
@@ -1020,6 +1037,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
         {/* A column of flex items: on phones the receipt button moves above the sum bar */}
         <section className="flex min-w-0 flex-col gap-2 lg:gap-4">
+          {eventId && cart.length === 0 && !!offline.proofHistory?.length && (
+            <SyncedProofs key={eventId} eventId={eventId} sales={offline.proofHistory} />
+          )}
           {lastSale && cart.length === 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-success/30 bg-success-soft p-4 text-success-soft-foreground">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -1150,6 +1170,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               )}
               {policy && policy.mode !== 'off' && (
                 <ProofPicker
+                  selected={proofs}
                   policy={policy}
                   lines={ready}
                   choices={choices}

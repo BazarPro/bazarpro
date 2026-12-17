@@ -126,7 +126,7 @@
           },
           "receipt": {
             "title": "Beleg erhalten",
-            "text": "Ein Beleg für den ganzen Einkauf per E-Mail oder eine Privatrechnung als PDF."
+            "text": "Ein Beleg für den ganzen Einkauf per E-Mail. Je nach Basar gibt es zusätzlich einen Kaufnachweis als PDF."
           }
         },
         "short": "Besucher"

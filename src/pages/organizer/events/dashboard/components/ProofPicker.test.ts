@@ -17,6 +17,12 @@ describe('purchase proof selection', () => {
     expect(selectProofs({ ...policy, categories: [] }, lines, {})).toEqual([{ productId: 'bike' }]);
     expect(selectProofs({ ...policy, categories: ['extras'] }, lines, {})).toHaveLength(2);
   });
+  it('includes children of a selected main category below the minimum', () => {
+    const tree = [{ _id: 'extras', parentCategory: 'accessories' }];
+    expect(selectProofs({ ...policy, categories: ['accessories'] }, lines, {}, tree)).toHaveLength(
+      2
+    );
+  });
   it('limits overrides to the cart and respects mandatory and disabled modes', () => {
     const choices = {
       bike: { selected: false },

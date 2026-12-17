@@ -732,14 +732,7 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
                 let booked =
                     docs::purchases_where(ctx.conn(), "desk_sale_id = $1", sale.id).await?;
                 return Ok(CartResult {
-                    proof_token: sql_scalar!(
-                        fetch_optional,
-                        ctx.conn(),
-                        "SELECT access_token FROM purchase_proofs d
-                         JOIN purchases p ON p.id=d.purchase_id JOIN desk_sales s ON s.id=p.desk_sale_id
-                         WHERE s.id=$1 AND s.user_id=$2 AND d.expires_at>now() LIMIT 1",
-                        sale.id,user
-                    ),
+                    proof_token: proofs::token_for_sale(ctx, event_id, sale.id, user).await?,
                     purchase_ids,
                     total: booked.iter().map(|p| p.total_amount).sum(),
                     taken: booked.iter().map(docs::Purchase::taken).sum(),

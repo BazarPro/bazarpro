@@ -9,11 +9,14 @@
     "minimum": "Ab Verkaufspreis in € oder für ausgewählte Kategorien",
     "address": "Anschrift des Verkäufers aufnehmen",
     "contact": "Käufer können dem jeweiligen Verkäufer ihre Daten freiwillig übermitteln",
-    "offline": "Offline ist eine Belegadresse erforderlich. Der Link kommt nach dem Abgleich per E-Mail.",
+    "offline": "Nach dem Abgleich kommt der Link per E-Mail. Ohne E-Mail muss der Käufer den QR-Code dann an dieser Kasse scannen.",
     "delivery": "Ausgewählte Nachweise sind 30 Tage per QR-Code und über die Belegmail abrufbar. Die E-Mail-Adresse vor dem Kassieren prüfen.",
     "coding": "Fahrradcodierung (optional, nur im Nachweis)",
     "scan": "QR-Code für Käufer",
-    "close": "QR-Code ausblenden"
+    "close": "QR-Code ausblenden",
+    "noEmail": "Verkauf ohne E-Mail abschließen?",
+    "synced": "Kaufnachweise nach dem Abgleich",
+    "pending": "Der QR-Code ist nach dem Abgleich an dieser Kasse abrufbar."
   },
   "offlineChanges": {
     "back": "Zurück zur Artikelliste",

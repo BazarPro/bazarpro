@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { it, expect, vi } from 'vitest';
 import { PurchaseProofPage } from './PurchaseProofPage';
@@ -56,7 +56,25 @@ it('keeps PDF edits local and requires fresh consent after editing', async () =>
     email: 'eva@example.org',
     address: '',
   });
+  fireEvent.submit(screen.getByLabelText('Vor- und Nachname').closest('form')!);
+  expect(share).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText('Einwilligung widerrufen'));
+  expect(share).toHaveBeenCalledTimes(1);
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Einwilligung widerrufen' })
+  );
   await screen.findByText('Einwilligung widerrufen.');
   expect(share).toHaveBeenLastCalledWith({ token: 'secret', purchaseId: 'sale', consent: false });
+});
+
+it('retries a failed request without calling the link expired', async () => {
+  open.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  render(
+    <MemoryRouter initialEntries={['/proof#secret']}>
+      <PurchaseProofPage />
+    </MemoryRouter>
+  );
+  fireEvent.click(await screen.findByText('Erneut versuchen'));
+  await screen.findByText('Rad');
+  expect(open).toHaveBeenLastCalledWith({ token: 'secret' });
 });

@@ -3,8 +3,41 @@ use super::*;
 use serde_json::{Value, json};
 
 pub(super) fn register(registry: &mut Registry) {
+    register!(registry, Mutation "purchases.deskProofToken" => desk_token);
     register!(registry, Mutation "purchases.openProofs" => open);
     register!(registry, Mutation "purchases.shareContact" => share);
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DeskArgs {
+    event_id: Id,
+    desk_sale_id: Id,
+}
+
+/// Recover a queued sale after sync without storing a bearer token on the device.
+async fn desk_token(ctx: &mut Ctx, args: DeskArgs) -> AppResult<Option<Uuid>> {
+    let user = ctx.require_user()?;
+    require_permission(ctx, args.event_id.0, Permission::Sale).await?;
+    token_for_sale(ctx, args.event_id.0, args.desk_sale_id.0, user).await
+}
+
+pub(super) async fn token_for_sale(
+    ctx: &mut Ctx,
+    event: Uuid,
+    sale: Uuid,
+    user: Uuid,
+) -> AppResult<Option<Uuid>> {
+    Ok(sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT access_token FROM purchase_proofs d
+         JOIN purchases p ON p.id=d.purchase_id JOIN desk_sales s ON s.id=p.desk_sale_id
+         WHERE s.id=$1 AND s.user_id=$2 AND s.event_id=$3 AND d.expires_at>now() LIMIT 1",
+        sale,
+        user,
+        event
+    ))
 }
 
 #[derive(Deserialize)]

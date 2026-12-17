@@ -1540,6 +1540,13 @@ async fn proofs_are_scoped_to_the_purchase_and_consent(db: PgPool) {
     let result = result.ok();
     let token = &result.body["value"]["proofToken"];
     assert!(token.is_string(), "{:?}", result.body);
+    let recover = json!({"eventId":desk.event,"deskSaleId":args["deskSaleId"]});
+    let recovered = desk
+        .app
+        .mutation("purchases.deskProofToken", recover, Some(&desk.team))
+        .await
+        .ok();
+    assert_eq!(&recovered.body["value"], token);
     let again = desk
         .app
         .mutation("purchases.sellProducts", args, Some(&desk.team))
@@ -1625,7 +1632,9 @@ async fn offline_proof_uses_payment_time_and_expires(db: PgPool) {
         "UPDATE users SET street='Weg 1' WHERE id=$1",
         desk.seller
     );
-    let mut sale = offline_sale(Uuid::new_v4(), &[(ep, product, 75.)]);
+    let sale_id = Uuid::new_v4();
+    let recover = json!({"eventId":desk.event,"deskSaleId":sale_id});
+    let mut sale = offline_sale(sale_id, &[(ep, product, 75.)]);
     sale["buyerEmail"] = json!("buyer@example.com");
     desk.sync(json!([sale])).await.ok();
     let (id, token, doc): (Uuid, Uuid, Value) = row!(
@@ -1634,9 +1643,34 @@ async fn offline_proof_uses_payment_time_and_expires(db: PgPool) {
     );
     assert_eq!(doc["soldAt"], 1_700_000_000_000_i64);
     assert_eq!(doc["address"], "Weg 1");
+    let recovered = desk
+        .app
+        .mutation(
+            "purchases.deskProofToken",
+            recover.clone(),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    assert_eq!(recovered.body["value"], json!(token));
+    let other = fixtures::user(&db, "Other").await;
+    fixtures::role(&db, desk.event, other, "organizer").await;
+    let session = fixtures::session(&db, other).await;
+    let hidden = desk
+        .app
+        .mutation("purchases.deskProofToken", recover.clone(), Some(&session))
+        .await
+        .ok();
+    assert!(hidden.body["value"].is_null());
     let refused=desk.app.mutation("purchases.shareContact",json!({"token":token,"purchaseId":id,"consent":true,"email":"buyer@example.com","name":"Buyer"}),None).await.ok();
     assert_eq!(refused.body["value"], false);
     exec!(&db, "UPDATE purchase_proofs SET expires_at=now()");
+    let expired = desk
+        .app
+        .mutation("purchases.deskProofToken", recover, Some(&desk.team))
+        .await
+        .ok();
+    assert!(expired.body["value"].is_null());
     let view = desk
         .app
         .mutation("purchases.openProofs", json!({"token":token}), None)

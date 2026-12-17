@@ -209,6 +209,23 @@ describe('offline cash desk', () => {
     expect(online.mutation).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps only the synced proof titles and sale ID across a restart', async () => {
+    const soldAt = Date.now();
+    const proofs = [{ productId: 'a' }, { productId: 'b' }];
+    await enqueueSale('evt', { ...sale('first', 'a', 'b', 'c'), soldAt, proofs });
+    await enqueueSale('evt', {
+      ...sale('second', 'a'),
+      soldAt,
+      proofs,
+      buyerEmail: 'buyer@example.org',
+    });
+    await flushQueue(fakeClient({ mutation: bookAll({ first: ['b'] }) }), 'evt');
+    resetOfflineCheckout();
+    expect((await loadOfflineState('evt')).proofHistory).toEqual([
+      { deskSaleId: 'first', soldAt, titles: ['Artikel a'] },
+    ]);
+  });
+
   it('does not count a sale an earlier sync already booked', async () => {
     await enqueueSale('evt', sale('s1', 'a'));
     const client = fakeClient({

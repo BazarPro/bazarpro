@@ -24,23 +24,14 @@
     "withdraw": "Einwilligung widerrufen",
     "withdrawn": "Einwilligung widerrufen.",
     "agreement": "Der Verkäufer verkauft dem Käufer den oben beschriebenen Artikel zum angegebenen Kaufpreis.",
-    "form": "Vertragsvorlage als PDF"
+    "form": "Vertragsvorlage als PDF",
+    "confirmWithdraw": "Deine freigegebenen Daten werden gelöscht. Du kannst sie über diesen Link nicht erneut freigeben.",
+    "loadFailed": "Nachweis konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
   },
   "price": {
     "offer": "Preisvorschlag",
     "negotiated": "VB verhandelt",
-    "discount": "−{{percent}} % Rabatt",
-    "label": "Etikettpreis",
-    "viaOffer": "Nachlass durch angenommenen Preisvorschlag",
-    "viaNegotiation": "Nachlass, an der Kasse verhandelt (VB)",
-    "discountLine": "Rabatt ({{percent}} %)",
-    "reduction": "Nachlass",
-    "salePrice": "Verkaufspreis",
-    "fee": "Bazar-Gebühr",
-    "feePercent": "Bazar-Gebühr ({{percent}} %)",
-    "feeLeast": "Bazar-Gebühr (Mindestprovision)",
-    "payout": "Auszahlung an den Verkäufer",
-    "receivedDirectly": "Bleibt beim Verkäufer (direkt vom Käufer erhalten)"
+    "discount": "−{{percent}} % Rabatt"
   },
   "mySales": {
     "title": "Meine Verkäufe",

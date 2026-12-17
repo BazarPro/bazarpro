@@ -9,11 +9,14 @@
     "minimum": "Minimum sale price in € or selected categories",
     "address": "Include seller’s postal address",
     "contact": "Allow buyers to share their details with each seller voluntarily",
-    "offline": "Offline sales require a receipt email. The link is sent after sync.",
+    "offline": "The link will be emailed after sync. Without an email address, the buyer will need to scan the QR code at this desk after sync.",
     "delivery": "Selected records are available for 30 days via QR code and receipt email. Check the email before taking payment.",
     "coding": "Bike code (optional, private record only)",
     "scan": "Buyer QR code",
-    "close": "Hide QR code"
+    "close": "Hide QR code",
+    "noEmail": "Complete sale without email?",
+    "synced": "Synced proofs of purchase",
+    "pending": "The QR code will be available at this desk after sync."
   },
   "offlineChanges": {
     "back": "Back to inventory",

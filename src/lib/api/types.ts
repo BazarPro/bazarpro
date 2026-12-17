@@ -460,7 +460,7 @@ export type PurchaseProof = {
   withdrawn?: boolean;
   buyer?: { name: string; email: string; address: string };
 };
-type ProofSelection = { productId: string; coding?: string };
+export type ProofSelection = { productId: string; coding?: string };
 export type EventFeatures = {
   purchaseProofs?: ProofSettings;
   discounts: boolean;
@@ -2851,6 +2851,11 @@ export interface Api {
         eventProductId: Id<'eventProducts'>;
       },
       Id<'purchase'>
+    >;
+    deskProofToken: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; deskSaleId: string },
+      string | null
     >;
     openProofs: FunctionReference<
       'mutation',

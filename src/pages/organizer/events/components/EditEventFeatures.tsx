@@ -14,6 +14,7 @@ import { getCategoryFields } from '../../../../shared/categoryFields';
 import { expandCategories } from '../../../../shared/categoryTree';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
+import { categoryName } from '../../../../i18n/categories';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '../../../../lib/api/types';
@@ -433,7 +434,7 @@ function ProofSettingsEditor() {
                               )
                             }
                           />
-                          {c.label}
+                          {categoryName(c)}
                         </label>
                       ))}
                   </div>

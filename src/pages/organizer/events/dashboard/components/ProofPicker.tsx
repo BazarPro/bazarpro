@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import type { ProofSettings } from '../../../../../shared/eventFeatures';
 import { getSiteUrl } from '../../../../../lib/seo';
@@ -6,9 +7,15 @@ import { QrCode } from '../../../../../components/ui/QrCode';
 import { Button } from '../../../../../components/ui/button';
 import { Input } from '../../../../../components/ui/input';
 
-import { selectProofs, type Choices, type Line } from './proofSelection';
+import { api } from '../../../../../lib/api/functions';
+import { useMutation } from '../../../../../lib/api/react';
+import type { Id, ProofSelection } from '../../../../../lib/api/types';
+import type { QueuedProof } from '../../../../../lib/offlineCheckout';
+import { dateLocale } from '../../../../../i18n/format';
+import type { Choices, Line } from './proofSelection';
 
 export function ProofPicker({
+  selected,
   policy,
   lines,
   choices,
@@ -16,6 +23,7 @@ export function ProofPicker({
   offline,
   disabled,
 }: {
+  selected: ProofSelection[];
   policy: ProofSettings;
   lines: Line[];
   choices: Choices;
@@ -24,7 +32,7 @@ export function ProofPicker({
   disabled: boolean;
 }) {
   const { t } = useTranslation('organizer');
-  const selected = selectProofs(policy, lines, choices);
+
   return (
     <details open={selected.length > 0} className="rounded-xl border bg-card p-4">
       <summary className="cursor-pointer font-medium">
@@ -43,7 +51,9 @@ export function ProofPicker({
                   type="checkbox"
                   checked={checked}
                   disabled={policy.mode === 'all'}
-                  onChange={(e) => onChange({ ...choices, [id]: { selected: e.target.checked } })}
+                  onChange={(e) =>
+                    onChange({ ...choices, [id]: { ...choices[id], selected: e.target.checked } })
+                  }
                 />
                 {title}
               </label>
@@ -85,5 +95,49 @@ export function ProofAccess({ token }: { token: string }) {
       </a>
       {show && <QrCode value={url} className="size-48" />}
     </div>
+  );
+}
+
+export function SyncedProofs({ eventId, sales }: { eventId: string; sales: QueuedProof[] }) {
+  const { t } = useTranslation('organizer');
+  const { t: tSales } = useTranslation('sales');
+  const recover = useMutation(api.purchases.deskProofToken);
+  const [access, setAccess] = useState<{ deskSaleId: string; token: string }>();
+  const [busy, setBusy] = useState(false);
+  async function load(deskSaleId: string) {
+    setAccess(undefined);
+    setBusy(true);
+    try {
+      const token = await recover({ eventId: eventId as Id<'events'>, deskSaleId });
+      if (token) setAccess({ deskSaleId, token });
+      else toast.error(tSales('proof.error'));
+    } catch {
+      toast.error(tSales('proof.loadFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details
+      className="rounded-xl border p-3"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) setAccess(undefined);
+      }}
+    >
+      <summary className="cursor-pointer">{t('purchaseProof.synced')}</summary>
+      {sales.map(({ deskSaleId, soldAt, titles }) => (
+        <div key={deskSaleId} className="space-y-2 py-2">
+          <Button
+            variant="outline"
+            className="h-auto whitespace-normal"
+            disabled={busy}
+            onClick={() => void load(deskSaleId)}
+          >
+            {new Date(soldAt).toLocaleString(dateLocale())} · {titles.join(', ')}
+          </Button>
+          {access?.deskSaleId === deskSaleId && <ProofAccess token={access.token} />}
+        </div>
+      ))}
+    </details>
   );
 }
