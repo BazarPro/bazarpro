@@ -89,10 +89,11 @@ test('sellers', async ({ page, isPhone }) => {
     );
   }
 
-  // Phones fold the registration panel to its state; it opens to the rest
+  // Phones fold the registration panel to its state; it opens to the rest. Closed, as the
+  // bazaar runs already
   if (isPhone) {
     await page.goto(`${bazaar}/sellers`);
-    await page.getByRole('button', { name: /^Anmeldung: Offen/ }).click();
+    await page.getByRole('button', { name: /^Anmeldung: Geschlossen/ }).click();
     await snap(page, 'organizer-sellers-registration');
   }
 });

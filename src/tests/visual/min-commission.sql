@@ -6,8 +6,10 @@
 UPDATE events SET features = features || '{"minCommission": 5, "cardPayments": true}'
 WHERE title = 'Fahrradflohmarkt Ulm';
 
--- Sale at the desk: 10 %, at least 0.50 €, and a small part sold for 2 €
+-- Sale at the desk: 10 %, at least 0.50 €, and a small part sold for 2 €. Sellers still
+-- register while it runs (#331), as in the seed
 UPDATE events SET features = features || '{"minCommission": 0.5}'
+  || jsonb_build_object('itemRegistrationEndsAt', (extract(epoch FROM end_date) * 1000)::bigint)
 WHERE title = 'Fahrradbörse Bürgerhalle (alle Funktionen)';
 UPDATE products p SET title = 'Fahrradklingel Messing', price = 2
 FROM purchases pu
