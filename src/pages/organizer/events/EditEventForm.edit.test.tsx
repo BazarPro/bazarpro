@@ -117,6 +117,22 @@ describe('editing an event', () => {
     expect(editEvent.mock.calls[0][0].clearVendorLimit).toBeUndefined();
   });
 
+  it('stays on the same tab after saving, with everything saved', async () => {
+    mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
+    renderAt('/events/edit/event1?tab=fees');
+    const commission = await screen.findByLabelText(/Provision/);
+    await waitFor(() => expect(commission).toHaveValue(15));
+    fireEvent.change(commission, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByTestId('form-saved')).toBeInTheDocument();
+    expect(editEvent).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Event-Dashboard')).not.toBeInTheDocument();
+    // Not back to the old value while the saved bazaar is on its way
+    expect(commission).toHaveValue(12);
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+
   it('removes the vendor limit when the field is emptied', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });
     renderAt('/events/edit/event1');
@@ -151,7 +167,7 @@ describe('editing an event', () => {
       features: { intakeFee: 2, maxItemsPerSeller: 10, maxDiscountPercent: 30 },
       sellerLogistics: { note: 'Bitte Schloss mitbringen' },
     });
-    expect(await screen.findByText('Event-Dashboard')).toBeInTheDocument();
+    expect(await screen.findByTestId('form-saved')).toBeInTheDocument();
   });
 
   it('keeps the fees sellers registered with: they may only go down', async () => {

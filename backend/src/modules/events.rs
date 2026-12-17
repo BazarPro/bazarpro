@@ -1933,7 +1933,8 @@ struct RegistrationArgs {
 
 /// The quick switch on the sellers page (organizer only). Closing keeps the window, so
 /// opening again brings a deadline back. Opening means now: a planned start goes, as
-/// does a deadline already passed.
+/// does a deadline already passed. Sellers join only while they can announce items, so
+/// opening opens the items too.
 async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
     let now = Utc::now();
     let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
@@ -1948,6 +1949,7 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
         if passed {
             features.remove("registrationEndsAt");
         }
+        open_items(&mut features, &event, now);
     }
     save_features(ctx, event.id, features).await
 }
@@ -1958,18 +1960,28 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
 async fn set_item_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
     let now = Utc::now();
     let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
-    features.insert("itemRegistrationOpen".to_owned(), json!(args.open));
-    if args.open && item_registration_closes_at(&event) <= now {
-        if default_item_deadline(&event) > now {
-            features.remove("itemRegistrationEndsAt");
-        } else {
-            features.insert(
-                "itemRegistrationEndsAt".to_owned(),
-                json!(crate::shape::to_ms(&event.end_date)),
-            );
-        }
+    if args.open {
+        open_items(&mut features, &event, now);
+    } else {
+        features.insert("itemRegistrationOpen".to_owned(), json!(false));
     }
     save_features(ctx, event.id, features).await
+}
+
+/// Sellers can announce items from now on; a deadline still ahead stays.
+fn open_items(features: &mut Map<String, Value>, event: &Event, now: DateTime<Utc>) {
+    features.insert("itemRegistrationOpen".to_owned(), json!(true));
+    if item_registration_closes_at(event) > now {
+        return;
+    }
+    if default_item_deadline(event) > now {
+        features.remove("itemRegistrationEndsAt");
+    } else {
+        features.insert(
+            "itemRegistrationEndsAt".to_owned(),
+            json!(crate::shape::to_ms(&event.end_date)),
+        );
+    }
 }
 
 /// The stored settings of a bazaar for one of the quick switches: organizer only, and not
@@ -2255,8 +2267,8 @@ async fn count_pending_approvals(ctx: &mut Ctx, _: NoArgs) -> AppResult<i64> {
     ))
 }
 
-/// The events whose start, end, discount start or registration window (opening or
-/// closing) lies in `(from, to]`.
+/// The events whose start, end, end of the drop-off (the items close then), discount start
+/// or registration window of sellers and items (opening or closing) lies in `(from, to]`.
 pub async fn events_crossing_time_boundaries(
     conn: &mut sqlx::PgConnection,
     from: DateTime<Utc>,
@@ -2267,11 +2279,13 @@ pub async fn events_crossing_time_boundaries(
         "SELECT id FROM events,
            LATERAL (SELECT ARRAY(
              SELECT to_timestamp((features->>key)::double precision / 1000)
-             FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt']) key
+             FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt',
+                               'itemRegistrationEndsAt']) key
              WHERE jsonb_typeof(features->key) = 'number'
            ) AS times) f
          WHERE (start_date > $1 AND start_date <= $2)
             OR (end_date > $1 AND end_date <= $2)
+            OR (dropoff_end > $1 AND dropoff_end <= $2)
             OR EXISTS (SELECT 1 FROM unnest(f.times) t WHERE t > $1 AND t <= $2)",
     )
     .bind(from)

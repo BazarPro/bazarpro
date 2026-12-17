@@ -1354,9 +1354,11 @@ export function EditEventForm({
     return () => subscription.unsubscribe();
   }, [isEditing, methods]);
 
-  // Live updates fill the form, but never over what the user is typing
+  // Live updates fill the form, but never over what the user is typing, nor with the state
+  // from before saving while the saved one is on its way
+  const savedOver = useRef<typeof event>(undefined);
   useEffect(() => {
-    if (!event || !isEditing || isDirty) return;
+    if (!event || !isEditing || isDirty || event === savedOver.current) return;
 
     reset({
       title: event.title,
@@ -1786,8 +1788,15 @@ export function EditEventForm({
 
         await editEvent(editPayload);
         toast.success(t('form.updated'));
-
-        navigate('/events/view/' + eventId);
+        // Stay here: what was saved is the new starting point, its pictures are uploaded
+        savedOver.current = event;
+        reset({
+          ...data,
+          coverImageFile: undefined,
+          removeCoverImage: false,
+          eventMapImageFile: undefined,
+          removeEventMapImage: false,
+        });
       } else {
         const features = featuresFromForm(data.features);
         // Older servers reject unknown fields. On creation the default is off, but an

@@ -208,7 +208,6 @@
     "taken": "{{count}} of {{limit}} taken",
     "registration": "Registration",
     "registrationUntil": "until {{time}}",
-    "registrationFrom": "from {{time}}",
     "registrationWindow": "{{from}} to {{until}}",
     "registrationClosed": "closed, invitation only"
   },

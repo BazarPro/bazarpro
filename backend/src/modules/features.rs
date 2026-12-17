@@ -415,9 +415,11 @@ pub fn discount_unavailable(event: &Event, now: DateTime<Utc>) -> Option<&'stati
 
 /// Why sellers cannot join on their own right now; None when they can. An invitation
 /// still lets someone in (#252). Over is checked before: nobody joins a past bazaar.
+/// Once no items can be announced (#331) joining makes no sense either, so it ends with them.
+/// Same rule as `getRegistrationState` in src/shared/eventFeatures.ts.
 pub fn registration_unavailable(event: &Event, now: DateTime<Utc>) -> Option<&'static str> {
     let features = event.resolved_features();
-    if !features.registration_open {
+    if !features.registration_open || !item_registration_is_open(event, now) {
         return Some("join.closed");
     }
     if features
@@ -601,9 +603,23 @@ mod tests {
     fn registration_follows_the_switch_and_the_window() {
         let now = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
         let ms = |hours: i64| (now.timestamp() + hours * 3600) as f64 * 1000.0;
+        // Five hours ahead
+        let event_with = |features: Value| Event {
+            start_date: now + chrono::Duration::hours(5),
+            end_date: now + chrono::Duration::hours(13),
+            ..event_with(features)
+        };
         assert_eq!(registration_unavailable(&event_with(json!({})), now), None);
+        // Without announcing items joining makes no sense (#331)
+        for closed in ["registrationOpen", "itemRegistrationOpen"] {
+            assert_eq!(
+                registration_unavailable(&event_with(json!({ closed: false })), now),
+                Some("join.closed")
+            );
+        }
+        let start = now + chrono::Duration::hours(5);
         assert_eq!(
-            registration_unavailable(&event_with(json!({ "registrationOpen": false })), now),
+            registration_unavailable(&event_with(json!({})), start),
             Some("join.closed")
         );
         let window = |start: Option<f64>, end: Option<f64>| {

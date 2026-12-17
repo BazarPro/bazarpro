@@ -270,33 +270,6 @@ export function showsPriceOnLabel(event: { features?: StoredEventFeatures }): bo
   return resolveEventFeatures(event).priceOnLabel;
 }
 
-/**
- * Whether sellers can join on their own right now; an invitation lets them in anyway.
- * Whether the bazaar is over is up to the caller: nobody joins a past bazaar.
- */
-export type RegistrationState =
-  | { open: true; closesAt?: number }
-  | { open: false; reason: 'closed' }
-  | { open: false; reason: 'notYet'; opensAt: number };
-
-export function getRegistrationState(
-  event: { features?: StoredEventFeatures },
-  now: number
-): RegistrationState {
-  const features = resolveEventFeatures(event);
-  if (!features.registrationOpen) return { open: false, reason: 'closed' };
-  const { registrationStartsAt: opensAt, registrationEndsAt: closesAt } = features;
-  if (opensAt !== undefined && now < opensAt) return { open: false, reason: 'notYet', opensAt };
-  if (closesAt !== undefined && now >= closesAt) return { open: false, reason: 'closed' };
-  return closesAt === undefined ? { open: true } : { open: true, closesAt };
-}
-
-/** The times at which the registration opens or closes, e.g. for `useNowPassing`. */
-export function registrationTimes(event: { features?: StoredEventFeatures }): number[] {
-  const { registrationStartsAt, registrationEndsAt } = resolveEventFeatures(event);
-  return [registrationStartsAt, registrationEndsAt].filter((time) => time !== undefined);
-}
-
 /** What decides until when sellers can announce items for a bazaar. */
 export interface ItemRegistrationEvent {
   startDate: number;
@@ -325,4 +298,37 @@ export function getItemRegistrationState(
 ): { open: boolean; closesAt: number } {
   const closesAt = itemRegistrationClosesAt(event);
   return { open: resolveEventFeatures(event).itemRegistrationOpen && now < closesAt, closesAt };
+}
+
+/**
+ * Whether sellers can join on their own right now; an invitation lets them in anyway. Once
+ * no items can be announced (`items`), joining makes no sense either: it ends with them.
+ * Whether the bazaar is over is up to the caller: nobody joins a past bazaar. Same rule as
+ * `registration_unavailable` in the backend.
+ */
+export type RegistrationState =
+  | { open: true; closesAt: number }
+  | { open: false; reason: 'closed' | 'items' }
+  | { open: false; reason: 'notYet'; opensAt: number };
+
+export function getRegistrationState(event: ItemRegistrationEvent, now: number): RegistrationState {
+  const features = resolveEventFeatures(event);
+  if (!features.registrationOpen) return { open: false, reason: 'closed' };
+  if (!getItemRegistrationState(event, now).open) return { open: false, reason: 'items' };
+  const { registrationStartsAt: opensAt } = features;
+  if (opensAt !== undefined && now < opensAt) return { open: false, reason: 'notYet', opensAt };
+  const closesAt = registrationClosesAt(event);
+  return now >= closesAt ? { open: false, reason: 'closed' } : { open: true, closesAt };
+}
+
+/** Until when sellers join: the organizer's time, at the latest when the items close. */
+export function registrationClosesAt(event: ItemRegistrationEvent): number {
+  const { registrationEndsAt } = resolveEventFeatures(event);
+  return Math.min(registrationEndsAt ?? Infinity, itemRegistrationClosesAt(event));
+}
+
+/** The times at which the registration opens or closes, e.g. for `useNowPassing`. */
+export function registrationTimes(event: ItemRegistrationEvent): number[] {
+  const { registrationStartsAt } = resolveEventFeatures(event);
+  return [registrationStartsAt, registrationClosesAt(event)].filter((time) => time !== undefined);
 }

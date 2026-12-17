@@ -565,6 +565,46 @@ async fn the_organizer_switches_the_registration_on_the_sellers_page(db: PgPool)
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sellers_join_only_while_they_can_announce_items(db: PgPool) {
+    // Runs already: the deadline for items has passed
+    let b = Bazaar::new(db, json!({})).await;
+    exec!(
+        &b.db,
+        "UPDATE events SET start_date = now() - interval '1 hour' WHERE id = $1",
+        b.event
+    );
+    let newcomer = fixtures::user(&b.db, "Neu").await;
+    assert_eq!(
+        b.join(newcomer, json!({})).await.body["code"],
+        "join.closed"
+    );
+
+    // Opening the registration opens the items with it
+    b.app
+        .mutation(
+            "events.setRegistrationOpen",
+            json!({ "eventId": b.event, "open": true }),
+            Some(&b.as_organizer),
+        )
+        .await;
+    let stored: Value = scalar!(&b.db, "SELECT features FROM events WHERE id = $1", b.event);
+    assert_eq!(stored["itemRegistrationOpen"], json!(true));
+    assert!(stored["itemRegistrationEndsAt"].as_f64().unwrap() > now_ms() as f64);
+    b.join(newcomer, json!({})).await.ok();
+
+    // Closing the items closes it for new sellers
+    b.app
+        .mutation(
+            "events.setItemRegistrationOpen",
+            json!({ "eventId": b.event, "open": false }),
+            Some(&b.as_organizer),
+        )
+        .await;
+    let late = fixtures::user(&b.db, "Spät").await;
+    assert_eq!(b.join(late, json!({})).await.body["code"], "join.closed");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn opening_and_closing_registration_reaches_open_pages(db: PgPool) {
     let b = Bazaar::new(db, json!({ "registrationEndsAt": now_ms() - 30_000 })).await;
     let mut conn = b.db.acquire().await.unwrap();

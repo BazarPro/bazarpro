@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
@@ -8,7 +8,6 @@ import {
   Link2,
   Lock,
   LockOpen,
-  Package,
   Settings2,
   Users,
 } from 'lucide-react';
@@ -24,72 +23,21 @@ import { getRegistrationState, registrationTimes } from '../../shared/eventFeatu
 import { VISIBILITY_OPTIONS } from '../../constants/records';
 import { Button } from '../ui/button';
 import { spotsLeft } from './registrationText';
+import { Meter } from './Meter';
 import { StatusDot } from './StatusDot';
 
 type RegistrationPanelEvent = Pick<
   Doc<'events'>,
-  '_id' | 'features' | 'vendorLimit' | 'sellerCount' | 'accessCode' | 'visibility' | 'endDate'
-> & {
-  /** Places for items left on the whole market; sent with `maxItemsTotal` */
-  itemPlacesLeft?: number;
-};
-
-/** "12 / 50 Plätze" with a short bar that turns yellow once every place is taken. */
-function Meter({
-  icon,
-  taken,
-  limit,
-  unit,
-  label,
-  leftText,
-  fullText,
-  testId,
-}: {
-  icon: ReactNode;
-  taken: number;
-  limit: number;
-  unit: string;
-  label: string;
-  leftText: string;
-  fullText: string;
-  testId?: string;
-}) {
-  const full = taken >= limit;
-  return (
-    <div
-      className="flex min-w-0 items-center gap-2"
-      data-testid={testId}
-      title={full ? fullText : leftText}
-    >
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="tabular-nums">
-        <span className="font-semibold">{taken}</span>
-        <span className="text-muted-foreground"> / {limit}</span> {unit}
-      </span>
-      <span
-        className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={limit}
-        aria-valuenow={Math.min(taken, limit)}
-        aria-label={label}
-      >
-        <span
-          className={cn(
-            'block h-full rounded-full',
-            full ? 'bg-warning-soft-foreground' : 'bg-muted-foreground'
-          )}
-          style={{ width: `${Math.min(100, (taken / limit) * 100)}%` }}
-        />
-      </span>
-      <span
-        className={cn('text-xs', full ? 'font-medium text-warning-soft-foreground' : 'sr-only')}
-      >
-        {full ? fullText : leftText}
-      </span>
-    </div>
-  );
-}
+  | '_id'
+  | 'features'
+  | 'vendorLimit'
+  | 'sellerCount'
+  | 'accessCode'
+  | 'visibility'
+  | 'startDate'
+  | 'endDate'
+  | 'sellerLogistics'
+>;
 
 /**
  * How new sellers get in, in one slim bar above the sellers: whether the registration is
@@ -124,11 +72,6 @@ export function RegistrationPanel({
   const left = spotsLeft(event);
   const taken = event.sellerCount ?? sellers ?? 0;
   const full = left === 0;
-  const maxItemsTotal =
-    event.features?.maxItemsTotal && event.features.maxItemsTotal > 0
-      ? event.features.maxItemsTotal
-      : undefined;
-  const itemsLeft = maxItemsTotal !== undefined ? event.itemPlacesLeft : undefined;
   const code = event.accessCode?.trim() || undefined;
   const linkOnly = event.visibility === 'approved';
 
@@ -148,17 +91,25 @@ export function RegistrationPanel({
   const statusDetail = !state.open
     ? state.reason === 'notYet'
       ? t('registrationPanel.opensAt', { time: formatDateTimeDE(state.opensAt) })
-      : t('registrationPanel.invitationOnly')
-    : state.closesAt !== undefined
-      ? t('registrationPanel.until', { time: formatDateTimeDE(state.closesAt) })
-      : t('registrationPanel.noDeadline');
+      : t(
+          state.reason === 'items'
+            ? 'registrationPanel.itemsClosed'
+            : 'registrationPanel.invitationOnly'
+        )
+    : t('registrationPanel.until', { time: formatDateTimeDE(state.closesAt) });
 
   const toggle = async () => {
     setIsSaving(true);
     try {
       await setRegistrationOpen({ eventId: event._id, open: !state.open });
       toast.success(
-        t(state.open ? 'registrationPanel.closedToast' : 'registrationPanel.openedToast')
+        t(
+          state.open
+            ? 'registrationPanel.closedToast'
+            : state.reason === 'items'
+              ? 'registrationPanel.openedWithItemsToast'
+              : 'registrationPanel.openedToast'
+        )
       );
     } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
@@ -238,25 +189,6 @@ export function RegistrationPanel({
               </span>
             </div>
           )}
-
-          {maxItemsTotal !== undefined &&
-            (itemsLeft !== undefined ? (
-              <Meter
-                icon={<Package className="size-4" />}
-                taken={Math.max(0, maxItemsTotal - itemsLeft)}
-                limit={maxItemsTotal}
-                unit={t('registrationPanel.items')}
-                label={t('registrationPanel.itemPlaces')}
-                leftText={t('registrationPanel.itemsLeft', { count: itemsLeft })}
-                fullText={t('registrationPanel.noItemsLeft')}
-                testId="item-places"
-              />
-            ) : (
-              <div className="flex items-center gap-2" data-testid="item-places">
-                <Package className="size-4 text-muted-foreground" />
-                {t('registrationPanel.itemLimit', { count: maxItemsTotal })}
-              </div>
-            ))}
 
           <div className="flex min-w-0 items-center gap-2">
             <KeyRound className="size-4 shrink-0 text-muted-foreground" />

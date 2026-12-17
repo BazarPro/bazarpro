@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Doc, Id } from '../../lib/api/types';
@@ -10,7 +10,10 @@ vi.mock('../../lib/api/react', () => ({ useMutation: () => setItemRegistrationOp
 const HOUR = 3_600_000;
 const eventId = '0199f2a4-7c1e-7b3a-9d2e-5f6a7b8c9d0e' as Id<'events'>;
 
-function renderPanel(event: Partial<Doc<'events'>> = {}, canSwitch = true) {
+function renderPanel(
+  event: Partial<Doc<'events'>> & { itemPlacesLeft?: number } = {},
+  canSwitch = true
+) {
   const now = Date.now();
   render(
     <MemoryRouter>
@@ -50,6 +53,20 @@ describe('registration of items on the items page', () => {
     expect(screen.getByText('Artikel-Anmeldung geschlossen')).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('shows the places for items of the whole market, only with a limit', () => {
+    renderPanel({ features: { maxItemsTotal: 400 }, itemPlacesLeft: 100 });
+    const items = within(screen.getByTestId('item-places'));
+    expect(items.getByText('300')).toBeVisible();
+    expect(items.getByText('/ 400')).toBeVisible();
+    expect(items.getByText('Noch 100 Artikel möglich')).toBeVisible();
+    cleanup();
+    renderPanel({ features: { maxItemsTotal: 400 }, itemPlacesLeft: 0 });
+    expect(screen.getByText('Alle Plätze für Artikel belegt')).toBeVisible();
+    cleanup();
+    renderPanel();
+    expect(screen.queryByTestId('item-places')).toBeNull();
   });
 
   it('is gone once the bazaar is over', () => {

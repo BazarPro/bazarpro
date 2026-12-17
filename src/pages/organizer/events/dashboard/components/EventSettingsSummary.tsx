@@ -5,6 +5,7 @@ import { Check, Minus } from 'lucide-react';
 import type { Doc } from '../../../../../lib/api/types';
 import {
   itemRegistrationClosesAt,
+  registrationClosesAt,
   resolveEventFeatures,
 } from '../../../../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
@@ -223,18 +224,15 @@ export function EventSettingsSummary({
           : t('summary.unlimited')}
       </Row>,
       <Row key="registration" label={t('summary.registration')}>
-        {!features.registrationOpen
+        {!features.registrationOpen || !features.itemRegistrationOpen
           ? t('summary.registrationClosed')
-          : features.registrationStartsAt !== undefined || features.registrationEndsAt !== undefined
-            ? [
-                features.registrationStartsAt !== undefined &&
-                  t('summary.fromTime', { time: timeFormat.format(features.registrationStartsAt) }),
-                features.registrationEndsAt !== undefined &&
-                  t('summary.untilTime', { time: timeFormat.format(features.registrationEndsAt) }),
-              ]
-                .filter(Boolean)
-                .join(' ')
-            : t('summary.registrationOpen')}
+          : [
+              features.registrationStartsAt !== undefined &&
+                t('summary.fromTime', { time: timeFormat.format(features.registrationStartsAt) }),
+              t('summary.untilTime', { time: timeFormat.format(registrationClosesAt(event)) }),
+            ]
+              .filter(Boolean)
+              .join(' ')}
       </Row>,
       <Features key="features" label={t('summary.features')}>
         {region &&

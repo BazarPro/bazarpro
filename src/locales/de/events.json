@@ -208,7 +208,6 @@
     "taken": "{{count}} von {{limit}} belegt",
     "registration": "Anmeldung",
     "registrationUntil": "bis {{time}}",
-    "registrationFrom": "ab {{time}}",
     "registrationWindow": "{{from}} bis {{until}}",
     "registrationClosed": "geschlossen, nur mit Einladung"
   },

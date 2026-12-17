@@ -35,7 +35,13 @@ function renderDialog(
       hasAccessCode={false}
       invitation={invitation}
       invitedAsHelper={invitedAsHelper}
-      conditions={{ commission: 10, features, ...places }}
+      conditions={{
+        commission: 10,
+        features,
+        startDate: Date.now() + 86_400_000,
+        endDate: Date.now() + 2 * 86_400_000,
+        ...places,
+      }}
       onSuccess={() => {}}
     />
   );

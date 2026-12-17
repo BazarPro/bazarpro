@@ -718,9 +718,13 @@ export function EditEventFeatures({
               >
                 <RegistrationWindowFields />
               </FeatureToggle>
-              {!registrationOpen && (
+              {!(registrationOpen && itemRegistrationOpen) && (
                 <p className="pl-11 text-xs text-muted-foreground">
-                  {t('features.registrationClosedHint')}
+                  {t(
+                    registrationOpen
+                      ? 'features.registrationItemsClosedHint'
+                      : 'features.registrationClosedHint'
+                  )}
                 </p>
               )}
             </div>
