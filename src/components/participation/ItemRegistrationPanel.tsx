@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Lock, LockOpen, Package, Settings2 } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import type { Doc } from '../../lib/api/types';
@@ -15,9 +14,8 @@ import {
   itemRegistrationClosesAt,
   resolveEventFeatures,
 } from '../../shared/eventFeatures';
-import { Button } from '../ui/button';
 import { Meter } from './Meter';
-import { StatusDot } from './StatusDot';
+import { RegistrationBar } from './RegistrationBar';
 
 /**
  * Until when sellers can announce items (#331), in one slim bar above the items, like the
@@ -74,26 +72,30 @@ export function ItemRegistrationPanel({
   };
 
   return (
-    <section
-      aria-label={t('itemRegistrationPanel.title')}
-      data-testid="item-registration-panel"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-xl sm:gap-x-6 border bg-card px-4 py-3 text-sm shadow-xs sm:px-5"
+    <RegistrationBar
+      title={t('itemRegistrationPanel.title')}
+      testId="item-registration-panel"
+      tone={open ? 'open' : 'closed'}
+      statusText={t(open ? 'itemRegistrationPanel.open' : 'itemRegistrationPanel.closed')}
+      statusDetail={detail}
+      controls={
+        canSwitch
+          ? {
+              open,
+              saving: isSaving,
+              toggle,
+              label: t(open ? 'itemRegistrationPanel.close' : 'itemRegistrationPanel.reopen'),
+              action: t(
+                open ? 'itemRegistrationPanel.closeShort' : 'itemRegistrationPanel.reopenShort'
+              ),
+              edit: t('itemRegistrationPanel.edit'),
+              href: `/events/view/${event._id}/settings?tab=items`,
+            }
+          : undefined
+      }
     >
-      <div className="flex min-w-0 items-center gap-2 max-sm:flex-1">
-        <StatusDot tone={open ? 'open' : 'closed'} />
-        <span>
-          <span className="font-semibold">
-            {t(open ? 'itemRegistrationPanel.open' : 'itemRegistrationPanel.closed')}
-          </span>
-          {/* Phones: the time on a line of its own */}
-          <span className="text-muted-foreground max-sm:block">
-            <span className="max-sm:hidden"> · </span>
-            {detail}
-          </span>
-        </span>
-      </div>
-      {!!maxItemsTotal && (
-        <div className="max-sm:order-last max-sm:w-full">
+      {maxItemsTotal ? (
+        <div className="max-sm:w-full">
           {itemsLeft !== undefined ? (
             <Meter
               icon={<Package className="size-4" />}
@@ -112,30 +114,7 @@ export function ItemRegistrationPanel({
             </div>
           )}
         </div>
-      )}
-      {canSwitch && (
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isSaving}
-            onClick={() => void toggle()}
-            aria-label={t(open ? 'itemRegistrationPanel.close' : 'itemRegistrationPanel.reopen')}
-          >
-            {open ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
-            {t(open ? 'itemRegistrationPanel.closeShort' : 'itemRegistrationPanel.reopenShort')}
-          </Button>
-          <Button asChild variant="ghost" size="icon" className="size-8">
-            <Link
-              to={`/events/view/${event._id}/settings?tab=items`}
-              aria-label={t('itemRegistrationPanel.edit')}
-              title={t('itemRegistrationPanel.edit')}
-            >
-              <Settings2 className="size-4" />
-            </Link>
-          </Button>
-        </div>
-      )}
-    </section>
+      ) : null}
+    </RegistrationBar>
   );
 }

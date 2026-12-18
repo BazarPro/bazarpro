@@ -232,6 +232,20 @@ async fn the_organizer_sets_the_registration_in_the_settings(db: PgPool) {
             .unwrap()
     };
     let (start, end) = (now_ms() + HOUR_MS, now_ms() + 2 * HOUR_MS);
+    for deadline in [start, start - 1] {
+        let reply = b
+            .app
+            .mutation(
+                "events.editEvent",
+                edit(
+                    json!({ "registrationOpen": true, "registrationStartsAt": start,
+                "itemRegistrationOpen": true, "itemRegistrationEndsAt": deadline }),
+                ),
+                Some(&b.as_organizer),
+            )
+            .await;
+        assert_eq!(reply.body["code"], "event.registrationAfterItems");
+    }
 
     let reply = b
         .app

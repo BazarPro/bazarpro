@@ -316,8 +316,9 @@ export function getRegistrationState(event: ItemRegistrationEvent, now: number):
   if (!features.registrationOpen) return { open: false, reason: 'closed' };
   if (!getItemRegistrationState(event, now).open) return { open: false, reason: 'items' };
   const { registrationStartsAt: opensAt } = features;
-  if (opensAt !== undefined && now < opensAt) return { open: false, reason: 'notYet', opensAt };
   const closesAt = registrationClosesAt(event);
+  if (opensAt !== undefined && opensAt >= closesAt) return { open: false, reason: 'closed' };
+  if (opensAt !== undefined && now < opensAt) return { open: false, reason: 'notYet', opensAt };
   return now >= closesAt ? { open: false, reason: 'closed' } : { open: true, closesAt };
 }
 

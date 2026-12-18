@@ -235,8 +235,12 @@ export function EditEventMapSection({
   allowMapImage = true,
 }: EditEventMapSectionProps) {
   const { t } = useTranslation('organizer');
-  const { setValue } = useFormContext();
-  const initialMapUrls = initialEventMapUrl ? [initialEventMapUrl] : [];
+  const { setValue, watch } = useFormContext();
+  const pendingImage = watch('eventMapImageFile') as File | undefined;
+  const initialMapUrls =
+    initialEventMapUrl && !pendingImage && !watch('removeEventMapImage')
+      ? [initialEventMapUrl]
+      : [];
 
   const handleMapFilesChange = (files: File[]) => {
     const nextFile = files[0];
@@ -271,6 +275,8 @@ export function EditEventMapSection({
             {t('map.image')}
           </LabelWithInfo>
           <ImageUpload
+            key={pendingImage ? 'pending' : 'saved'}
+            initialFiles={pendingImage ? [pendingImage] : []}
             onFilesChange={handleMapFilesChange}
             initialImageUrls={initialMapUrls}
             onRemoveExistingImage={handleRemoveExistingMap}

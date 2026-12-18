@@ -17,3 +17,9 @@ WHERE pu.product_id = p.id AND pu.product_title = 'Hollandrad Gazelle';
 UPDATE purchases SET product_title = 'Fahrradklingel Messing', list_price = 2, total_amount = 2,
   commission_amount = 0.5, payout_amount = 1.5
 WHERE product_title = 'Hollandrad Gazelle';
+
+-- Keep the photo requirement in the item form and the original registration dialogs
+-- under test. Other running bazaars (e.g. Fahrradflohmarkt Ulm) close at drop-off.
+UPDATE events SET features = coalesce(features, '{}'::jsonb)
+  || jsonb_build_object('itemRegistrationEndsAt', (extract(epoch FROM end_date) * 1000)::bigint)
+WHERE title IN ('Kinderbasar Kita Sonnenschein', 'Laufender Test-Bazar (AKTUELL)');

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toast } from 'sonner';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Doc, Id } from '../../lib/api/types';
@@ -71,6 +72,16 @@ describe('registration on the sellers page', () => {
     await waitFor(() => expect(setRegistrationOpen).toHaveBeenCalledWith({ eventId, open: true }));
   });
 
+  it('announces both changes when both switches were off', async () => {
+    const success = vi.spyOn(toast, 'success');
+    renderPanel({ features: { registrationOpen: false, itemRegistrationOpen: false } });
+    fireEvent.click(screen.getByRole('button', { name: 'Anmeldung öffnen' }));
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith('Anmeldung ist offen, auch für Artikel')
+    );
+    success.mockRestore();
+  });
+
   it('shows the access code sellers need', () => {
     renderPanel({ accessCode: 'SKI2026', visibility: 'approved' });
     expect(screen.getByText('SKI2026')).toBeVisible();
@@ -80,8 +91,10 @@ describe('registration on the sellers page', () => {
 
   it('lets the organizer close and open the registration', async () => {
     renderPanel({ features: { registrationEndsAt: Date.now() + HOUR } });
-    expect(within(screen.getByTestId('registration-details')).getByText('Offen')).toBeVisible();
-    expect(screen.getByText(/· Bis /)).toBeVisible();
+    expect(
+      within(screen.getByTestId('registration-details')).getByText('Anmeldung offen')
+    ).toBeVisible();
+    expect(screen.getByText(/^bis /)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Anmeldung schließen' }));
     await waitFor(() => expect(setRegistrationOpen).toHaveBeenCalledWith({ eventId, open: false }));
   });
@@ -89,7 +102,7 @@ describe('registration on the sellers page', () => {
   it('offers to open a closed registration, not to helpers', () => {
     renderPanel({ features: { registrationOpen: false } });
     expect(
-      within(screen.getByTestId('registration-details')).getByText('Geschlossen')
+      within(screen.getByTestId('registration-details')).getByText('Anmeldung geschlossen')
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Anmeldung öffnen' })).toBeVisible();
 

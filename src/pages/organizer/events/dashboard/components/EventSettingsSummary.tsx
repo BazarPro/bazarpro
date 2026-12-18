@@ -224,7 +224,10 @@ export function EventSettingsSummary({
           : t('summary.unlimited')}
       </Row>,
       <Row key="registration" label={t('summary.registration')}>
-        {!features.registrationOpen || !features.itemRegistrationOpen
+        {!features.registrationOpen ||
+        !features.itemRegistrationOpen ||
+        (features.registrationStartsAt !== undefined &&
+          features.registrationStartsAt >= registrationClosesAt(event))
           ? t('summary.registrationClosed')
           : [
               features.registrationStartsAt !== undefined &&

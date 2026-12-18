@@ -63,6 +63,7 @@ import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PendingChanges } from '../../../../components/layout/PendingChanges';
 import { PENDING_HASH, usePendingChanges } from '../../../../lib/pendingChanges';
+import { useDisconnected } from '../../../../lib/offlineMode';
 import { useOfflineIntake } from '../../../../lib/offlineActions';
 import { OfflineQueueRefused } from './components/OfflineQueueRefused';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
@@ -111,6 +112,7 @@ export function ProductManagementPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const eventId = params.eventId as Id<'events'>;
   const { isUndoInventoryActionsEnabled } = useFeatureFlags();
+  const disconnected = useDisconnected();
   const intake = useOfflineIntake(eventId, ({ done, refused }) => {
     if (refused > 0) toast.warning(t('products.offline.refused', { count: refused }));
     else toast.success(t('products.offline.replayed', { count: done }));
@@ -712,7 +714,9 @@ export function ProductManagementPage() {
       <SaleConflictsCard eventId={eventId} />
 
       {/* About all items: out of the way while one seller is served */}
-      {event && !selectedVendor && <ItemRegistrationPanel event={event} canSwitch={canLead} />}
+      {event && !selectedVendor && !disconnected && (
+        <ItemRegistrationPanel event={event} canSwitch={canLead} />
+      )}
 
       {/* Seller Management Card */}
       {selectedVendor && selectedVendor.managedByEventId === eventId && (

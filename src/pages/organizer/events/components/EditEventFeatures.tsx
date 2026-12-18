@@ -283,8 +283,7 @@ function DiscountStartField() {
 }
 
 /**
- * When sellers may join on their own: from and until, both optional. Unlike the discount
- * start it does not depend on the event's dates, so the wizard asks for it right here.
+ * Both fields are optional. The item deadline also limits this window.
  */
 function RegistrationWindowFields() {
   const { t } = useTranslation('organizer');
@@ -292,8 +291,10 @@ function RegistrationWindowFields() {
     register,
     formState: { errors },
   } = useFormContext();
-  const error = (errors.features as { registrationEndsAt?: { message?: string } } | undefined)
-    ?.registrationEndsAt;
+  const windowErrors = errors.features as
+    | Partial<Record<'registrationStartsAt' | 'registrationEndsAt', { message?: string }>>
+    | undefined;
+  const error = windowErrors?.registrationStartsAt ?? windowErrors?.registrationEndsAt;
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -304,6 +305,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationStartsAt"
             type="datetime-local"
+            aria-invalid={!!windowErrors?.registrationStartsAt}
             {...register('features.registrationStartsAt')}
           />
         </div>
@@ -314,7 +316,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationEndsAt"
             type="datetime-local"
-            aria-invalid={!!error}
+            aria-invalid={!!windowErrors?.registrationEndsAt}
             {...register('features.registrationEndsAt')}
           />
         </div>

@@ -28,6 +28,7 @@ import { logisticsFromForm } from '../../../lib/sellerLogistics';
 import type { FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
+  itemRegistrationClosesAt,
   resolveEventFeatures,
   type StoredEventFeatures,
 } from '../../../shared/eventFeatures';
@@ -346,6 +347,29 @@ const buildEventSchema = (
       {
         ...zodMessage('features.registrationWindow', 'organizer'),
         path: ['features', 'registrationEndsAt'],
+      }
+    )
+    .refine(
+      ({ features, sellerLogistics, startDate, endDate }) => {
+        if (
+          !features.registrationOpen ||
+          !features.itemRegistrationOpen ||
+          !features.registrationStartsAt
+        )
+          return true;
+        const deadline = itemRegistrationClosesAt({
+          startDate: new Date(startDate).getTime(),
+          endDate: new Date(endDate).getTime(),
+          sellerLogistics: logisticsFromForm(sellerLogistics),
+          features: { itemRegistrationEndsAt: timeFromForm(true, features.itemRegistrationEndsAt) },
+        });
+        return (
+          !Number.isFinite(deadline) || new Date(features.registrationStartsAt).getTime() < deadline
+        );
+      },
+      {
+        ...zodMessage('features.registrationAfterItems', 'organizer'),
+        path: ['features', 'registrationStartsAt'],
       }
     )
     .refine(
@@ -717,6 +741,7 @@ const SECTION_FIELDS = {
     'visibility',
     'accessCode',
     'vendorLimit',
+    'features.registrationStartsAt',
     'features.registrationEndsAt',
     'features.allowedPostalCodes',
   ],

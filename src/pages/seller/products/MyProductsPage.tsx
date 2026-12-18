@@ -252,6 +252,8 @@ export function MyProductsPage() {
     );
   };
 
+  const isAdditionBlocked = (productId: Id<'products'>) =>
+    !selectedProducts.includes(productId) && !itemsOpenAt(selectionEvent);
   const isSelectionLocked = (productId: Id<'products'>) => {
     if (!isEventSelectionMode) return false;
     const product = productsById.get(productId);
@@ -259,7 +261,7 @@ export function MyProductsPage() {
     if (product.sold) return true;
     if (isCategoryRefused(productId)) return true;
     // Ticked off in this selection but still announced: it can be ticked again
-    if (!assignedProductIds.has(productId)) return !itemsOpenAt(selectionEvent);
+    if (!assignedProductIds.has(productId)) return isAdditionBlocked(productId);
     const status = eventProductStatusMap.get(productId as string);
     return status !== 'announced';
   };
@@ -299,7 +301,7 @@ export function MyProductsPage() {
         toast.error(t('myProducts.categoryNotAllowed', { event: selectionEvent?.title ?? '' }));
         return;
       }
-      if (isNewAtEvent(productId) && !itemsOpenAt(selectionEvent)) {
+      if (isNewAtEvent(productId) && isAdditionBlocked(productId)) {
         toast.error(t('form.itemRegistrationClosed', { event: selectionEvent?.title ?? '' }));
         return;
       }

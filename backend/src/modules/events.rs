@@ -1433,6 +1433,28 @@ fn sanitize_logistics(args: LogisticsArgs) -> AppResult<Logistics> {
     })
 }
 
+fn check_registration_start(
+    stored: Option<&Value>,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    dropoff_end: Option<DateTime<Utc>>,
+) -> AppResult<()> {
+    let f = features::resolve(stored);
+    let deadline = f
+        .item_registration_ends_at
+        .or(dropoff_end)
+        .unwrap_or(start)
+        .min(end);
+    if f.registration_open
+        && f.item_registration_open
+        && f.registration_starts_at
+            .is_some_and(|from| from >= deadline)
+    {
+        return Err(AppError::bad_request("event.registrationAfterItems"));
+    }
+    Ok(())
+}
+
 fn time_arg(ms: f64, field: &str) -> AppResult<DateTime<Utc>> {
     from_ms(ms).ok_or_else(|| invalid(field))
 }
@@ -1663,6 +1685,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         .transpose()?;
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
+    let start = time_arg(args.start_date, "startDate")?;
+    let end = time_arg(args.end_date, "endDate")?;
+    check_registration_start(
+        features.as_ref(),
+        start,
+        end,
+        logistics.and_then(|l| l.dropoff_end),
+    )?;
     let address = sanitize_address(args.address)?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
@@ -1671,7 +1701,7 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
            $26, $27)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, time_arg(args.start_date, "startDate")?, time_arg(args.end_date, "endDate")?, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     if public {
@@ -1846,6 +1876,11 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let keep_logistics = logistics.is_none();
     let logistics = logistics.as_ref();
+    let dropoff_end = match logistics {
+        Some(l) => l.dropoff_end,
+        None => event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
+    };
+    check_registration_start(Some(&features), start, end, dropoff_end)?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
     sqlx::query(

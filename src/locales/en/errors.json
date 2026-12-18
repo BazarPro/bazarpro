@@ -92,6 +92,7 @@
     "sellerNoteTooLong": "The note for sellers may have at most {{max}} characters.",
     "settlementClosed": "The settlement of this bazaar is closed. Sales and returns can no longer be changed.",
     "startMissing": "Please also give the start of the {{label}}.",
+    "registrationAfterItems": "Seller registration must start before item registration ends.",
     "registrationWindow": "Registration must end after it begins.",
     "feeGroupsTooMany": "A bazaar can have at most 4 fee groups.",
     "feeGroupLabel": "Every fee group needs a name of at most 60 characters.",

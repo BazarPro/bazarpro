@@ -1,30 +1,23 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  KeyRound,
-  Link2,
-  Lock,
-  LockOpen,
-  Settings2,
-  Users,
-} from 'lucide-react';
+import { Check, Copy, KeyRound, Link2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import type { Doc } from '../../lib/api/types';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import { getUserFacingErrorMessage } from '../../lib/errors';
-import { cn, formatDateTimeDE } from '../../lib/utils';
+import { formatDateTimeDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
-import { getRegistrationState, registrationTimes } from '../../shared/eventFeatures';
+import {
+  getItemRegistrationState,
+  getRegistrationState,
+  registrationTimes,
+} from '../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../constants/records';
 import { Button } from '../ui/button';
 import { spotsLeft } from './registrationText';
 import { Meter } from './Meter';
-import { StatusDot } from './StatusDot';
+import { RegistrationBar } from './RegistrationBar';
 
 type RegistrationPanelEvent = Pick<
   Doc<'events'>,
@@ -62,8 +55,6 @@ export function RegistrationPanel({
   const setRegistrationOpen = useMutation(api.events.setRegistrationOpen);
   const [isSaving, setIsSaving] = useState(false);
   const [copied, setCopied] = useState(false);
-  // Phones: the status in one line, the rest on a tap; the list of sellers comes sooner
-  const [expanded, setExpanded] = useState(false);
   const now = useNowPassing([...registrationTimes(event), event.endDate]);
   if (event.endDate < now) return null;
 
@@ -106,7 +97,7 @@ export function RegistrationPanel({
         t(
           state.open
             ? 'registrationPanel.closedToast'
-            : state.reason === 'items'
+            : !getItemRegistrationState(event, now).open
               ? 'registrationPanel.openedWithItemsToast'
               : 'registrationPanel.openedToast'
         )
@@ -129,139 +120,99 @@ export function RegistrationPanel({
     }
   };
 
+  const label = t(
+    state.open
+      ? 'registrationPanel.close'
+      : state.reason === 'notYet'
+        ? 'registrationPanel.openNow'
+        : 'registrationPanel.reopen'
+  );
   return (
-    <section
-      aria-label={t('registrationPanel.title')}
-      className="rounded-xl border bg-card shadow-xs"
-      data-testid="registration-panel"
+    <RegistrationBar
+      title={t('registrationPanel.title')}
+      testId="registration-panel"
+      detailsId="registration-details"
+      tone={tone}
+      statusText={statusText}
+      statusDetail={statusDetail}
+      controls={
+        canSwitch
+          ? {
+              open: state.open,
+              saving: isSaving,
+              toggle,
+              label,
+              action:
+                !state.open && state.reason === 'notYet'
+                  ? label
+                  : t(
+                      state.open
+                        ? 'itemRegistrationPanel.closeShort'
+                        : 'itemRegistrationPanel.reopenShort'
+                    ),
+              edit: t('registrationPanel.edit'),
+              href: `/events/view/${event._id}/settings?tab=registration`,
+            }
+          : undefined
+      }
     >
-      <div
-        data-testid="registration-details"
-        className="flex flex-wrap items-center gap-x-6 gap-y-2.5 px-4 py-3 text-sm sm:px-5"
-      >
-        {/* Open or not: the one thing to see first; on phones it opens the rest */}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left sm:pointer-events-none sm:flex-none"
-        >
-          <StatusDot tone={tone} />
+      {limit !== undefined ? (
+        <Meter
+          icon={<Users className="size-4" />}
+          taken={taken}
+          limit={limit}
+          unit={t('registrationPanel.placesUnit')}
+          label={t('registrationPanel.places')}
+          leftText={t('registrationPanel.left', { count: left ?? 0 })}
+          fullText={t('registrationPanel.noneLeft')}
+        />
+      ) : (
+        <div className="flex items-center gap-2" title={t('registrationPanel.unlimitedHint')}>
+          <Users className="size-4 text-muted-foreground" />
           <span>
-            <span className="sr-only">{t('registrationPanel.title')}: </span>
-            <span className="font-semibold">{statusText}</span>
-            <span className="text-muted-foreground"> · {statusDetail}</span>
-          </span>
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'ml-auto size-4 shrink-0 transition-transform sm:hidden',
-              expanded && 'rotate-180'
-            )}
-          />
-        </button>
-        <div
-          className={cn(
-            'contents',
-            !expanded && 'max-sm:hidden',
-            expanded &&
-              'max-sm:flex max-sm:w-full max-sm:flex-col max-sm:items-start max-sm:gap-2.5'
-          )}
-        >
-          {limit !== undefined ? (
-            <Meter
-              icon={<Users className="size-4" />}
-              taken={taken}
-              limit={limit}
-              unit={t('registrationPanel.placesUnit')}
-              label={t('registrationPanel.places')}
-              leftText={t('registrationPanel.left', { count: left ?? 0 })}
-              fullText={t('registrationPanel.noneLeft')}
-            />
-          ) : (
-            <div className="flex items-center gap-2" title={t('registrationPanel.unlimitedHint')}>
-              <Users className="size-4 text-muted-foreground" />
-              <span>
-                <span className="font-semibold">
-                  {t('registrationPanel.summarySellers', { count: taken })}
-                </span>
-                <span className="text-muted-foreground"> · {t('registrationPanel.unlimited')}</span>
-              </span>
-            </div>
-          )}
-
-          <div className="flex min-w-0 items-center gap-2">
-            <KeyRound className="size-4 shrink-0 text-muted-foreground" />
-            {code ? (
-              <>
-                <code
-                  className="rounded-md border border-dashed bg-muted/60 px-1.5 py-0.5 font-mono font-semibold tracking-wider"
-                  title={t('registrationPanel.codeNeeded')}
-                >
-                  {code}
-                </code>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 shrink-0"
-                  aria-label={t('registrationPanel.copyCode')}
-                  title={t('registrationPanel.copyCode')}
-                  onClick={() => void copyCode()}
-                >
-                  {copied ? (
-                    <Check className="size-4 text-success-soft-foreground" />
-                  ) : (
-                    <Copy className="size-4" />
-                  )}
-                </Button>
-              </>
-            ) : (
-              <span className="font-semibold" title={t('registrationPanel.noCodeHint')}>
-                {t('registrationPanel.noCode')}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
-              · {linkOnly && <Link2 className="size-3.5" />}
-              {VISIBILITY_OPTIONS[event.visibility].title}
+            <span className="font-semibold">
+              {t('registrationPanel.summarySellers', { count: taken })}
             </span>
-          </div>
-
-          {canSwitch && (
-            <div className="flex items-center gap-1 sm:ml-auto">
-              <Button
-                variant={state.open ? 'outline' : 'default'}
-                size="sm"
-                disabled={isSaving}
-                onClick={() => void toggle()}
-              >
-                {state.open ? (
-                  <>
-                    <Lock className="size-4" /> {t('registrationPanel.close')}
-                  </>
-                ) : (
-                  <>
-                    <LockOpen className="size-4" />{' '}
-                    {t(
-                      state.reason === 'notYet'
-                        ? 'registrationPanel.openNow'
-                        : 'registrationPanel.reopen'
-                    )}
-                  </>
-                )}
-              </Button>
-              <Button asChild variant="ghost" size="icon" className="size-8">
-                <Link
-                  to={`/events/view/${event._id}/settings?tab=registration`}
-                  aria-label={t('registrationPanel.edit')}
-                  title={t('registrationPanel.edit')}
-                >
-                  <Settings2 className="size-4" />
-                </Link>
-              </Button>
-            </div>
-          )}
+            <span className="text-muted-foreground"> · {t('registrationPanel.unlimited')}</span>
+          </span>
         </div>
+      )}
+
+      <div className="flex min-w-0 items-center gap-2">
+        <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+        {code ? (
+          <>
+            <code
+              className="rounded-md border border-dashed bg-muted/60 px-1.5 py-0.5 font-mono font-semibold tracking-wider"
+              title={t('registrationPanel.codeNeeded')}
+            >
+              {code}
+            </code>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 shrink-0"
+              aria-label={t('registrationPanel.copyCode')}
+              title={t('registrationPanel.copyCode')}
+              onClick={() => void copyCode()}
+            >
+              {copied ? (
+                <Check className="size-4 text-success-soft-foreground" />
+              ) : (
+                <Copy className="size-4" />
+              )}
+            </Button>
+          </>
+        ) : (
+          <span className="font-semibold" title={t('registrationPanel.noCodeHint')}>
+            {t('registrationPanel.noCode')}
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          · {linkOnly && <Link2 className="size-3.5" />}
+          {VISIBILITY_OPTIONS[event.visibility].title}
+        </span>
       </div>
-    </section>
+    </RegistrationBar>
   );
 }

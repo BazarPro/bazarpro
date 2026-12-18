@@ -422,6 +422,13 @@ pub fn registration_unavailable(event: &Event, now: DateTime<Utc>) -> Option<&'s
     if !features.registration_open || !item_registration_is_open(event, now) {
         return Some("join.closed");
     }
+    // Older events may have a start at or beyond the new item deadline.
+    if features
+        .registration_starts_at
+        .is_some_and(|start| start >= item_registration_closes_at(event))
+    {
+        return Some("join.closed");
+    }
     if features
         .registration_starts_at
         .is_some_and(|start| now < start)
@@ -625,6 +632,10 @@ mod tests {
         let window = |start: Option<f64>, end: Option<f64>| {
             event_with(json!({ "registrationStartsAt": start, "registrationEndsAt": end }))
         };
+        assert_eq!(
+            registration_unavailable(&window(Some(ms(5)), None), now),
+            Some("join.closed")
+        );
         assert_eq!(
             registration_unavailable(&window(Some(ms(1)), None), now),
             Some("join.notYet")

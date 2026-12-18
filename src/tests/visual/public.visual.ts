@@ -160,9 +160,7 @@ test('bazaar page: dialogs', async ({ page }) => {
     'public-bazaar-report'
   );
 
-  // Without an account, registering as a seller asks to log in first. A running bazaar takes
-  // no more sellers (#331): one that is still to come
-  await page.goto(await publicBazaarPath(page, SKI_BAZAAR));
+  // Without an account, registering as a seller asks to log in first
   await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).first().click();
   await page.waitForLoadState('networkidle');
   await snap(page, 'public-bazaar-register-as-visitor', { viewport: true });

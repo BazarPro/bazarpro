@@ -5,6 +5,11 @@ import { useMutation, useQuery } from '../../../lib/api/react';
 import { getFunctionName } from '../../../lib/api/functions';
 import { EditEventForm } from './EditEventForm';
 
+vi.mock('../../../lib/imageProcessing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/imageProcessing')>()),
+  normalizeImageForUpload: async (file: File) => file,
+}));
+
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
   useQueryResult: (ref: Parameters<typeof useQuery>[0]) => ({
@@ -12,7 +17,7 @@ vi.mock('../../../lib/api/react', () => ({
     loading: false,
   }),
   useMutation: vi.fn(),
-  useApiClient: () => ({}),
+  useApiClient: () => ({ upload: async () => 'saved-image' }),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
 }));
 
@@ -133,6 +138,31 @@ describe('editing an event', () => {
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   });
 
+  it('clears both local image previews after saving in place', async () => {
+    mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
+    renderAt('/events/edit/event1');
+    await screen.findByLabelText('Titel des Basars *');
+    const inputs = document.querySelectorAll('input[type="file"]');
+    expect(inputs).toHaveLength(2);
+    const preview = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    try {
+      for (const [index, input] of Array.from(inputs).entries()) {
+        const file = new File(['image'], `image-${index}.jpg`, { type: 'image/jpeg' });
+        fireEvent.change(input, { target: { files: [file] } });
+        await screen.findByAltText(`Preview ${file.name}`);
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await screen.findByTestId('form-saved');
+      expect(editEvent.mock.calls[0][0]).toMatchObject({
+        coverImage: 'saved-image',
+        eventMapImage: 'saved-image',
+      });
+      expect(screen.queryAllByAltText(/^Preview /)).toHaveLength(0);
+    } finally {
+      preview.mockRestore();
+    }
+  });
+
   it('removes the vendor limit when the field is emptied', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });
     renderAt('/events/edit/event1');
@@ -225,6 +255,23 @@ describe('editing an event', () => {
     expect(
       await screen.findByText('Verkäufer sind angemeldet: höchstens 0,00 €')
     ).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a start at the end of drop-off, even without an explicit seller deadline', async () => {
+    const event = storedEvent(new Date('2099-04-18T10:00').getTime());
+    Object.assign(event.sellerLogistics, {
+      dropoffStart: new Date('2099-04-17T17:00').getTime(),
+      dropoffEnd: new Date('2099-04-17T18:00').getTime(),
+    });
+    mockBackend({ event });
+    renderAt('/events/edit/event1?tab=registration');
+    await screen.findByRole('tab', { name: 'Mitmachen' });
+    fireEvent.change(document.getElementById('registrationStartsAt')!, {
+      target: { value: '2099-04-17T18:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/Die Verkäuferanmeldung muss vor/)).toBeVisible();
     expect(editEvent).not.toHaveBeenCalled();
   });
 

@@ -65,6 +65,7 @@ test('sellers', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
   await expect(page.getByRole('tab', { name: 'Alle' })).toBeVisible();
+  await expect(page.getByTestId('registration-panel')).toContainText('Anmeldung offen');
   await snap(page, 'organizer-sellers');
 
   for (const [name, tab] of [
@@ -89,20 +90,33 @@ test('sellers', async ({ page, isPhone }) => {
     );
   }
 
-  // Phones fold the registration panel to its state; it opens to the rest. Closed, as the
-  // bazaar runs already
+  // Phones fold the registration panel to its state; it opens to the rest
   if (isPhone) {
     await page.goto(`${bazaar}/sellers`);
-    await page.getByRole('button', { name: /^Anmeldung: Geschlossen/ }).click();
+    await page.getByRole('button', { name: /^Anmeldung offen/ }).click();
     await snap(page, 'organizer-sellers-registration');
   }
 });
 
-test('items', async ({ page }) => {
+test('items', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/products`);
   await expect(page.getByRole('tab', { name: /^Alle/ })).toBeVisible();
+  await expect(page.getByTestId('item-registration-panel')).toContainText(
+    'Artikel-Anmeldung offen'
+  );
   await snap(page, 'organizer-items');
+  if (isPhone) {
+    const toggle = page
+      .getByTestId('item-registration-panel')
+      .getByRole('button', { expanded: false });
+    await toggle.click();
+    await snap(page, 'organizer-items-registration');
+    await page
+      .getByTestId('item-registration-panel')
+      .getByRole('button', { expanded: true })
+      .click();
+  }
 
   for (const [name, tab] of [
     ['check-in', /^Annahme/],

@@ -171,6 +171,16 @@ describe('getRegistrationState', () => {
     expect(state({ registrationOpen: false })).toEqual({ open: false, reason: 'closed' });
   });
 
+  test('never promises an impossible opening for older bazaars', () => {
+    expect(state({ registrationStartsAt: event.startDate })).toEqual({
+      open: false,
+      reason: 'closed',
+    });
+    expect(
+      state({ registrationStartsAt: now + hour, itemRegistrationEndsAt: now + hour - 1 })
+    ).toEqual({ open: false, reason: 'closed' });
+  });
+
   test('before, within and after the window', () => {
     expect(state({ registrationStartsAt: now + hour })).toEqual({
       open: false,
