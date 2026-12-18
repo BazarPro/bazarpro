@@ -63,7 +63,8 @@ describe('EventRegistrationDialog', () => {
   });
 
   it('names the time the registration opens', () => {
-    const opensAt = Date.now() + 86_400_000;
+    // Before the bazaar starts: from then on nobody registers items, so it would never open
+    const opensAt = Date.now() + 3_600_000;
     renderDialog({ registrationStartsAt: opensAt });
     expect(screen.getByText(/^Anmeldung ab /)).toBeVisible();
   });
