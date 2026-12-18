@@ -230,6 +230,28 @@
     "reason": "Reason",
     "admin": "Admin"
   },
+  "system": {
+    "title": "Setup and system checks",
+    "first": "Run the system check to test the database, uploads and connection.",
+    "second": "Send yourself a test email and check your inbox.",
+    "third": "Enter your association name and contact address below and save your settings.",
+    "next": "Next",
+    "database": "Database and categories",
+    "storage": "Uploads",
+    "https": "HTTPS",
+    "websocket": "Live connection",
+    "smtp": "SMTP",
+    "sumup": "SumUp",
+    "oidc": "OpenID Connect",
+    "enabled": "Configured",
+    "off": "Not configured",
+    "problem": "Check required",
+    "check": "Run system check",
+    "send": "Email me a test",
+    "download": "Download report",
+    "sent": "The mail server accepted the test email.",
+    "failed": "Check failed. Inspect the backend logs."
+  },
   "settings": {
     "saved": "Settings saved",
     "title": "Settings",

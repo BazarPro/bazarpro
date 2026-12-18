@@ -759,7 +759,11 @@ export interface Api {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
   };
   authProviders: {
-    configured: FunctionReference<'query', EmptyObject, { google: boolean; github: boolean }>;
+    configured: FunctionReference<
+      'query',
+      EmptyObject,
+      { google: boolean; github: boolean; oidc?: boolean }
+    >;
   };
   broadcasts: {
     getBroadcastPreview: FunctionReference<
@@ -2187,6 +2191,12 @@ export interface Api {
     delete: FunctionReference<'mutation', { name: string }, null>;
   };
   instance: {
+    checkSystem: FunctionReference<
+      'mutation',
+      EmptyObject,
+      { database: boolean; storage: boolean; smtp: boolean; sumup: boolean; oidc: boolean }
+    >;
+    testMail: FunctionReference<'mutation', EmptyObject, boolean>;
     getConfig: FunctionReference<
       'query',
       EmptyObject,

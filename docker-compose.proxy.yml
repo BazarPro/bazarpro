@@ -1,0 +1,10 @@
+# Reverse proxy on the host. Include with -f after docker-compose.selfhost.yml.
+services:
+  traefik:
+    profiles: [bundled-proxy]
+  app:
+    ports:
+      - '127.0.0.1:8080:8080'
+  backend:
+    ports:
+      - '127.0.0.1:3000:3000'

@@ -333,3 +333,28 @@ async fn the_colour_scheme_is_blue_until_an_admin_picks_another(db: PgPool) {
     assert_ne!(unknown.status, StatusCode::OK);
     assert_eq!(config(&app).await["colorTheme"], "violet");
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn diagnostics_are_admin_only_and_mail_goes_to_the_caller(db: PgPool) {
+    let (app, admin, user) = setup(&db, InstanceMode::Single).await;
+    for name in ["instance.testMail", "instance.checkSystem"] {
+        assert_eq!(
+            app.mutation(name, json!({}), Some(&user)).await.body["code"],
+            "auth.forbidden"
+        );
+    }
+    let report = app
+        .mutation("instance.checkSystem", json!({}), Some(&admin))
+        .await;
+    assert_eq!(report.body["value"]["storage"], true);
+    assert_eq!(
+        app.mutation("instance.testMail", json!({}), Some(&admin))
+            .await
+            .body["value"],
+        true
+    );
+    assert_eq!(
+        app.sent.lock().unwrap().last().unwrap().to,
+        "admin@example.org"
+    );
+}

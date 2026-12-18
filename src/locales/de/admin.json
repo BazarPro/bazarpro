@@ -230,6 +230,28 @@
     "reason": "Begründung",
     "admin": "Admin"
   },
+  "system": {
+    "title": "Einrichtung und Systemprüfung",
+    "first": "Prüfe zuerst Datenbank, Uploads und Verbindung mit „System prüfen“.",
+    "second": "Sende dir eine Testmail und prüfe deinen Posteingang.",
+    "third": "Trage unten Vereinsname und Kontaktadresse ein und speichere die Einstellungen.",
+    "next": "Weiter",
+    "database": "Datenbank und Kategorien",
+    "storage": "Uploads",
+    "https": "HTTPS",
+    "websocket": "Live-Verbindung",
+    "smtp": "SMTP",
+    "sumup": "SumUp",
+    "oidc": "OpenID Connect",
+    "enabled": "Konfiguriert",
+    "off": "Nicht eingerichtet",
+    "problem": "Prüfen",
+    "check": "System prüfen",
+    "send": "Testmail an mich",
+    "download": "Bericht herunterladen",
+    "sent": "Der Mailserver hat die Testmail angenommen.",
+    "failed": "Prüfung fehlgeschlagen. Prüfe die Backend-Logs."
+  },
   "settings": {
     "saved": "Einstellungen gespeichert",
     "title": "Einstellungen",
