@@ -170,3 +170,7 @@ branch and a link to open the pull request by hand.
 - `public/og-image.png` (1200 × 630): Open Graph image of bazarpro.de
 - `docs/social-preview.png` (1280 × 640): upload it in the repository settings under
   "Social preview"; GitHub offers no API for it.
+
+To regenerate only the GitHub image, run `node scripts/social-preview/render.mjs --github-only`.
+
+Run `node scripts/social-preview/render.mjs --markets` for `docs/social-preview-markets.png`, the GitHub variant with all four illustrations and a QR code linking to bazarpro.de.
