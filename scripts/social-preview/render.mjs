@@ -5,7 +5,9 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-const targets = { og: 'public/og-image.png', github: 'docs/social-preview.png' };
+const targets = process.argv.includes('--markets')
+  ? { markets: 'docs/social-preview-markets.png' }
+  : { og: 'public/og-image.png', github: 'docs/social-preview.png' };
 
 const server = await createServer({ server: { port: 5198, open: false }, logLevel: 'error' });
 await server.listen();
@@ -16,6 +18,7 @@ await page.waitForSelector('[data-preview]');
 await page.evaluate(() => document.fonts.ready);
 
 for (const [id, file] of Object.entries(targets)) {
+  if (process.argv.includes('--github-only') && id === 'og') continue;
   await page.locator(`[data-preview="${id}"]`).screenshot({ path: resolve(file) });
   console.log(file);
 }

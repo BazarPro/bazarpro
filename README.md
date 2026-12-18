@@ -18,7 +18,7 @@ Sellers list their items at home and print QR labels. At the bazaar every phone 
 
 </div>
 
-> 🇩🇪 **Auf Deutsch:** BazarPro ist eine kostenlose Open-Source-Software für **Kinderbasare, Kleiderbasare, Flohmärkte, Fahrradbörsen und Skibasare**. Verkäufer erfassen ihre Artikel zu Hause und drucken **QR-Etiketten**. Am Basartag wird mit dem Handy **gescannt und kassiert**, bar oder **mit Karte** (SumUp oder eigenes Terminal), und die **Abrechnung mit Provision** erstellt BazarPro automatisch. Ohne Installation auf [bazarpro.de](https://bazarpro.de) oder **selbst gehostet** mit Docker. Zum Ausprobieren: [demo.bazarpro.de](https://demo.bazarpro.de). Anleitungen gibt es auf [docs.bazarpro.de](https://docs.bazarpro.de).
+> 🇩🇪 **Auf Deutsch:** BazarPro ist eine kostenlose Open-Source-Software für **Kinderbasare, Kleiderbasare, Flohmärkte, Fahrradbörsen und Skibasare**. Verkäufer erfassen ihre Artikel zu Hause und drucken **QR-Etiketten**. Am Basartag wird mit dem Handy **gescannt und kassiert**, bar oder **mit Karte** (SumUp oder eigenes Terminal), und die **Abrechnung mit Provision** erstellt BazarPro automatisch. Ohne Installation auf [app.bazarpro.de](https://app.bazarpro.de) oder **selbst gehostet** mit Docker. Zum Ausprobieren: [demo.bazarpro.de](https://demo.bazarpro.de). Anleitungen gibt es auf [docs.bazarpro.de](https://docs.bazarpro.de).
 
 ## Features
 
@@ -51,7 +51,7 @@ Sellers list their items at home and print QR labels. At the bazaar every phone 
 ## Try it
 
 - **Demo:** [demo.bazarpro.de](https://demo.bazarpro.de) with sample bazaars; it is reset every night and sends no emails. Sign in with one of the demo accounts shown on the login page.
-- **Hosted:** [bazarpro.de](https://bazarpro.de), free for bazaars.
+- **Hosted:** [app.bazarpro.de](https://app.bazarpro.de), free for bazaars.
 - **Self-hosted:** see below.
 
 ## Self-hosting
