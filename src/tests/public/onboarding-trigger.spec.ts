@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pickCategory, runBackend } from '../utils';
 
+const UPCOMING_EVENT = 'Großer Winterflohmarkt';
+
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll('enable registration and e2e mail bypass', async () => {
@@ -38,7 +40,7 @@ test('2) Registrierung mit EventID + Neuer Artikel -> Onboarding nach Artikel hi
   test.setTimeout(240000);
   const uniqueEmail = makeUniqueEmail('join-create-product', testInfo.project.name);
 
-  const eventTitle = await openFirstPublicEvent(page);
+  const eventTitle = await openUpcomingEvent(page);
   await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).click();
   await expect(page).toHaveURL(/\/register\?joinEventId=/);
 
@@ -75,7 +77,7 @@ test('3) Registrierung mit EventID + Event-Wizard schließen -> Onboarding sofor
   test.setTimeout(180000);
   const uniqueEmail = makeUniqueEmail('join-close-wizard', testInfo.project.name);
 
-  await openFirstPublicEvent(page);
+  await openUpcomingEvent(page);
   await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).click();
   await expect(page).toHaveURL(/\/register\?joinEventId=/);
 
@@ -121,9 +123,10 @@ async function registerAndVerify(page: Page, email: string, registerPath?: strin
   await page.getByRole('button', { name: 'E-Mail bestätigen' }).click();
 }
 
-async function openFirstPublicEvent(page: Page): Promise<string> {
+/** A running bazaar takes no more items (#331): one of the demo that is still to come. */
+async function openUpcomingEvent(page: Page): Promise<string> {
   await page.goto('/');
-  await page.locator('[data-landing-event-card]').first().click();
+  await page.locator('[data-landing-event-card]').filter({ hasText: UPCOMING_EVENT }).click();
   await page.waitForURL(/\/public-events\/.+/, { timeout: 30000 });
   return (await page.getByRole('heading', { level: 1 }).first().innerText()).trim();
 }

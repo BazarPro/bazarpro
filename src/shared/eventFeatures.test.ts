@@ -12,6 +12,7 @@ import {
   areOffersOpen,
   areQuestionsOpen,
   getDiscountAvailability,
+  getItemRegistrationState,
   getRegistrationState,
   missingInfoLabel,
   resolveEventFeatures,
@@ -146,14 +147,38 @@ describe('opening rules', () => {
 describe('getRegistrationState', () => {
   const now = Date.UTC(2026, 2, 1, 10);
   const hour = 3_600_000;
-  const state = (features: Record<string, unknown>) => getRegistrationState({ features }, now);
+  const event = { startDate: now + 5 * hour, endDate: now + 9 * hour };
+  const state = (features: Record<string, unknown>) =>
+    getRegistrationState({ ...event, features }, now);
 
-  test('open by default, also for bazaars from before the setting', () => {
-    expect(getRegistrationState({}, now)).toEqual({ open: true });
+  test('open by default until the items close, also for bazaars from before the setting', () => {
+    expect(getRegistrationState(event, now)).toEqual({ open: true, closesAt: now + 5 * hour });
+  });
+
+  test('never open longer than items can be announced', () => {
+    expect(state({ registrationEndsAt: now + 8 * hour })).toEqual({
+      open: true,
+      closesAt: now + 5 * hour,
+    });
+    expect(state({ itemRegistrationOpen: false })).toEqual({ open: false, reason: 'items' });
+    expect(getRegistrationState(event, now + 5 * hour)).toEqual({ open: false, reason: 'items' });
+    // The organizer lets items in while the bazaar runs: sellers too
+    const running = { ...event, features: { itemRegistrationEndsAt: now + 8 * hour } };
+    expect(getRegistrationState(running, now + 6 * hour).open).toBe(true);
   });
 
   test('switched off', () => {
     expect(state({ registrationOpen: false })).toEqual({ open: false, reason: 'closed' });
+  });
+
+  test('never promises an impossible opening for older bazaars', () => {
+    expect(state({ registrationStartsAt: event.startDate })).toEqual({
+      open: false,
+      reason: 'closed',
+    });
+    expect(
+      state({ registrationStartsAt: now + hour, itemRegistrationEndsAt: now + hour - 1 })
+    ).toEqual({ open: false, reason: 'closed' });
   });
 
   test('before, within and after the window', () => {
@@ -168,5 +193,29 @@ describe('getRegistrationState', () => {
     });
     // The end itself is closed already, as in the backend
     expect(state({ registrationEndsAt: now })).toEqual({ open: false, reason: 'closed' });
+  });
+});
+
+describe('getItemRegistrationState', () => {
+  const now = Date.UTC(2026, 2, 1, 10);
+  const hour = 3_600_000;
+  const event = { startDate: now + hour, endDate: now + 9 * hour };
+
+  test('until the drop-off ends, without one until the bazaar starts', () => {
+    expect(getItemRegistrationState(event, now)).toEqual({ open: true, closesAt: now + hour });
+    expect(getItemRegistrationState(event, now + hour).open).toBe(false);
+    const dropoff = { ...event, sellerLogistics: { dropoffEnd: now - hour } };
+    expect(getItemRegistrationState(dropoff, now)).toEqual({ open: false, closesAt: now - hour });
+  });
+
+  test("the organizer's time wins, but not past the bazaar", () => {
+    const until = (time: number) => ({ ...event, features: { itemRegistrationEndsAt: time } });
+    expect(getItemRegistrationState(until(now + 2 * hour), now).closesAt).toBe(now + 2 * hour);
+    expect(getItemRegistrationState(until(now + 99 * hour), now).closesAt).toBe(event.endDate);
+  });
+
+  test('switched off', () => {
+    const closed = { ...event, features: { itemRegistrationOpen: false } };
+    expect(getItemRegistrationState(closed, now).open).toBe(false);
   });
 });

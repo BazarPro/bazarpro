@@ -23,8 +23,10 @@ import { useNowPassing } from '../../../../hooks/useNowPassing';
 import { Progress } from '../../../../components/ui/progress';
 import { formatDateTimeDE } from '../../../../lib/utils';
 import {
+  getRegistrationState,
+  registrationClosesAt,
   registrationTimes,
-  resolveEventFeatures,
+  type ItemRegistrationEvent,
   type StoredEventFeatures,
 } from '../../../../shared/eventFeatures';
 
@@ -45,6 +47,7 @@ export interface EventPageSidebarEvent {
   itemPlacesLeft?: number;
   contactInfo: string;
   features?: StoredEventFeatures;
+  sellerLogistics?: { dropoffEnd?: number };
 }
 
 interface EventPageSidebarProps {
@@ -288,31 +291,20 @@ export function EventPageSidebar({
 }
 
 /**
- * The registration window, only where the organizer set one or closed it: "bis 14.03.2026,
- * 18:00", "ab …", "… bis …" or "geschlossen, nur mit Einladung".
+ * The registration of sellers: "bis 14.03.2026, 18:00", "… bis …" before it opens, or
+ * "geschlossen, nur mit Einladung".
  */
 function registrationText(
-  event: { features?: StoredEventFeatures },
+  event: ItemRegistrationEvent,
   now: number,
   t: TFunction<'events'>
-): string | undefined {
-  const {
-    registrationOpen,
-    registrationStartsAt: from,
-    registrationEndsAt: until,
-  } = resolveEventFeatures(event);
-  if (!registrationOpen || (until !== undefined && now >= until)) {
-    return t('sidebar.registrationClosed');
-  }
-  if (from !== undefined && now < from) {
-    return until === undefined
-      ? t('sidebar.registrationFrom', { time: formatDateTimeDE(from) })
-      : t('sidebar.registrationWindow', {
-          from: formatDateTimeDE(from),
-          until: formatDateTimeDE(until),
-        });
-  }
-  return until === undefined
-    ? undefined
-    : t('sidebar.registrationUntil', { time: formatDateTimeDE(until) });
+): string {
+  const state = getRegistrationState(event, now);
+  if (state.open) return t('sidebar.registrationUntil', { time: formatDateTimeDE(state.closesAt) });
+  return state.reason === 'notYet'
+    ? t('sidebar.registrationWindow', {
+        from: formatDateTimeDE(state.opensAt),
+        until: formatDateTimeDE(registrationClosesAt(event)),
+      })
+    : t('sidebar.registrationClosed');
 }

@@ -25,7 +25,10 @@ use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
     load_vendors_with_calculations, require_permission,
 };
-use super::features::{self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT};
+use super::features::{
+    self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT, default_item_deadline,
+    item_registration_closes_at,
+};
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
 use super::{retention, sales, seller_numbers};
@@ -74,6 +77,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "events.deleteEventDraft" => delete_event_draft);
     register!(registry, Mutation "events.editEvent" => edit_event);
     register!(registry, Mutation "events.setRegistrationOpen" => set_registration_open);
+    register!(registry, Mutation "events.setItemRegistrationOpen" => set_item_registration_open);
     register!(registry, Mutation "events.deleteEvent" => delete_event);
     register!(registry, Query "events.getMyRegisteredEvents" => get_my_registered_events);
     register!(registry, Mutation "events.leaveEvent" => leave_event);
@@ -782,6 +786,9 @@ struct FeaturesArgs {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    /// Absent (older apps): switch and deadline stay as stored
+    item_registration_open: Option<bool>,
+    item_registration_ends_at: Option<f64>,
     /// Absent (older apps): the stored groups stay
     fee_groups: Option<Vec<FeeGroupArgs>>,
     /// The kind of bazaar (#303); null clears it, left out the stored one stays
@@ -1249,9 +1256,25 @@ fn sanitize_features(
             previous_window,
         ),
     };
+    // Same rules for the items' deadline (#331): closing keeps it, an older app sends none
+    let (items_open, items_end) = match features.item_registration_open {
+        Some(open) => (
+            open,
+            features.item_registration_ends_at.or_else(|| {
+                (!open)
+                    .then(|| previous_time("itemRegistrationEndsAt"))
+                    .flatten()
+            }),
+        ),
+        None => (
+            previous_bool("itemRegistrationOpen").unwrap_or(true),
+            previous_time("itemRegistrationEndsAt"),
+        ),
+    };
     for (time, key) in [
         (starts, "registrationStartsAt"),
         (ends, "registrationEndsAt"),
+        (items_end, "itemRegistrationEndsAt"),
     ] {
         if time.is_some_and(|ms| from_ms(ms).is_none()) {
             return Err(invalid(key));
@@ -1265,6 +1288,8 @@ fn sanitize_features(
     put("registrationOpen", json!(registration_open));
     put("registrationStartsAt", json!(starts));
     put("registrationEndsAt", json!(ends));
+    put("itemRegistrationOpen", json!(items_open));
+    put("itemRegistrationEndsAt", json!(items_end));
     put(
         "feeGroups",
         match features.fee_groups {
@@ -1406,6 +1431,28 @@ fn sanitize_logistics(args: LogisticsArgs) -> AppResult<Logistics> {
         pickup_end: time(args.pickup_end),
         note,
     })
+}
+
+fn check_registration_start(
+    stored: Option<&Value>,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    dropoff_end: Option<DateTime<Utc>>,
+) -> AppResult<()> {
+    let f = features::resolve(stored);
+    let deadline = f
+        .item_registration_ends_at
+        .or(dropoff_end)
+        .unwrap_or(start)
+        .min(end);
+    if f.registration_open
+        && f.item_registration_open
+        && f.registration_starts_at
+            .is_some_and(|from| from >= deadline)
+    {
+        return Err(AppError::bad_request("event.registrationAfterItems"));
+    }
+    Ok(())
 }
 
 fn time_arg(ms: f64, field: &str) -> AppResult<DateTime<Utc>> {
@@ -1638,6 +1685,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         .transpose()?;
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
+    let start = time_arg(args.start_date, "startDate")?;
+    let end = time_arg(args.end_date, "endDate")?;
+    check_registration_start(
+        features.as_ref(),
+        start,
+        end,
+        logistics.and_then(|l| l.dropoff_end),
+    )?;
     let address = sanitize_address(args.address)?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
@@ -1646,7 +1701,7 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
            $26, $27)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, time_arg(args.start_date, "startDate")?, time_arg(args.end_date, "endDate")?, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     if public {
@@ -1821,6 +1876,11 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let keep_logistics = logistics.is_none();
     let logistics = logistics.as_ref();
+    let dropoff_end = match logistics {
+        Some(l) => l.dropoff_end,
+        None => event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
+    };
+    check_registration_start(Some(&features), start, end, dropoff_end)?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
     sqlx::query(
@@ -1908,21 +1968,11 @@ struct RegistrationArgs {
 
 /// The quick switch on the sellers page (organizer only). Closing keeps the window, so
 /// opening again brings a deadline back. Opening means now: a planned start goes, as
-/// does a deadline already passed.
+/// does a deadline already passed. Sellers join only while they can announce items, so
+/// opening opens the items too.
 async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
-    let user = ctx.require_user()?;
-    let event = load(ctx, args.event_id.0).await?;
     let now = Utc::now();
-    if event.end_date < now {
-        return Err(AppError::bad_request("event.pastNoEdit"));
-    }
-    if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let mut features = match event.features {
-        Some(Value::Object(features)) => features,
-        _ => Map::new(),
-    };
+    let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
     features.insert("registrationOpen".to_owned(), json!(args.open));
     if args.open {
         features.remove("registrationStartsAt");
@@ -1934,14 +1984,71 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
         if passed {
             features.remove("registrationEndsAt");
         }
+        open_items(&mut features, &event, now);
     }
+    save_features(ctx, event.id, features).await
+}
+
+/// The quick switch on the items page (organizer only, #331). Closing keeps the deadline.
+/// Opening means now: a deadline already passed goes, and where the drop-off or the start
+/// of the bazaar would close it again, it stays open until the bazaar ends.
+async fn set_item_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResult<()> {
+    let now = Utc::now();
+    let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
+    if args.open {
+        open_items(&mut features, &event, now);
+    } else {
+        features.insert("itemRegistrationOpen".to_owned(), json!(false));
+    }
+    save_features(ctx, event.id, features).await
+}
+
+/// Sellers can announce items from now on; a deadline still ahead stays.
+fn open_items(features: &mut Map<String, Value>, event: &Event, now: DateTime<Utc>) {
+    features.insert("itemRegistrationOpen".to_owned(), json!(true));
+    if item_registration_closes_at(event) > now {
+        return;
+    }
+    if default_item_deadline(event) > now {
+        features.remove("itemRegistrationEndsAt");
+    } else {
+        features.insert(
+            "itemRegistrationEndsAt".to_owned(),
+            json!(crate::shape::to_ms(&event.end_date)),
+        );
+    }
+}
+
+/// The stored settings of a bazaar for one of the quick switches: organizer only, and not
+/// once it is over.
+async fn features_to_switch(
+    ctx: &mut Ctx,
+    event: Uuid,
+    now: DateTime<Utc>,
+) -> AppResult<(Event, Map<String, Value>)> {
+    let user = ctx.require_user()?;
+    let event = load(ctx, event).await?;
+    if event.end_date < now {
+        return Err(AppError::bad_request("event.pastNoEdit"));
+    }
+    if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    let features = match &event.features {
+        Some(Value::Object(features)) => features.clone(),
+        _ => Map::new(),
+    };
+    Ok((event, features))
+}
+
+async fn save_features(ctx: &mut Ctx, event: Uuid, features: Map<String, Value>) -> AppResult<()> {
     sql_exec!(
         ctx.conn(),
         "UPDATE events SET features = $2 WHERE id = $1",
-        event.id,
+        event,
         Value::Object(features)
     );
-    touch_event(ctx, event.id);
+    touch_event(ctx, event);
     Ok(())
 }
 
@@ -2195,8 +2302,8 @@ async fn count_pending_approvals(ctx: &mut Ctx, _: NoArgs) -> AppResult<i64> {
     ))
 }
 
-/// The events whose start, end, discount start or registration window (opening or
-/// closing) lies in `(from, to]`.
+/// The events whose start, end, end of the drop-off (the items close then), discount start
+/// or registration window of sellers and items (opening or closing) lies in `(from, to]`.
 pub async fn events_crossing_time_boundaries(
     conn: &mut sqlx::PgConnection,
     from: DateTime<Utc>,
@@ -2207,11 +2314,13 @@ pub async fn events_crossing_time_boundaries(
         "SELECT id FROM events,
            LATERAL (SELECT ARRAY(
              SELECT to_timestamp((features->>key)::double precision / 1000)
-             FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt']) key
+             FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt',
+                               'itemRegistrationEndsAt']) key
              WHERE jsonb_typeof(features->key) = 'number'
            ) AS times) f
          WHERE (start_date > $1 AND start_date <= $2)
             OR (end_date > $1 AND end_date <= $2)
+            OR (dropoff_end > $1 AND dropoff_end <= $2)
             OR EXISTS (SELECT 1 FROM unnest(f.times) t WHERE t > $1 AND t <= $2)",
     )
     .bind(from)

@@ -131,6 +131,7 @@
     "noCategories": "No matching category.",
     "categoryNotAllowed": "“{{category}}” is not allowed at “{{event}}”. Choose another category or bazaar.",
     "categoryNotAllowedShort": "The category is not allowed at “{{event}}”.",
+    "itemRegistrationClosed": "Item registration for “{{event}}” is closed. You can no longer register new items there.",
     "categoriesOfBazaar": "Only categories {{events}} allows.",
     "price": "Price (€) *",
     "images": "Photos *",

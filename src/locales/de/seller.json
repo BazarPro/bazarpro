@@ -131,6 +131,7 @@
     "noCategories": "Keine passende Kategorie.",
     "categoryNotAllowed": "„{{category}}“ ist bei „{{event}}“ nicht erlaubt. Wähle eine andere Kategorie oder einen anderen Basar.",
     "categoryNotAllowedShort": "Die Kategorie ist bei „{{event}}“ nicht erlaubt.",
+    "itemRegistrationClosed": "Die Artikel-Anmeldung für „{{event}}“ ist geschlossen. Neue Artikel kannst du dort nicht mehr anmelden.",
     "categoriesOfBazaar": "Nur Kategorien, die {{events}} erlaubt.",
     "price": "Preis (€) *",
     "images": "Bilder *",

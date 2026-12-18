@@ -420,7 +420,11 @@ pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
            features = CASE WHEN features ? 'discountStartsAt'
              THEN jsonb_set(features, '{discountStartsAt}',
                to_jsonb((extract(epoch FROM now() - interval '1 hour') * 1000)::bigint))
-             ELSE features END,
+             ELSE features END
+             || CASE WHEN features ? 'itemRegistrationEndsAt'
+               THEN jsonb_build_object('itemRegistrationEndsAt', (extract(epoch FROM
+                 date_trunc('hour', now()) - interval '2 hours' + (end_date - start_date)) * 1000)::bigint)
+               ELSE '{}'::jsonb END,
            reminder_day_before_sent_for = date_trunc('hour', now()) - interval '2 hours'
          WHERE title = ANY($1) AND end_date < now() + interval '1 day'
          RETURNING id", &titles);

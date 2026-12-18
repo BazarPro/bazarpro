@@ -13,6 +13,7 @@ import {
 import { Button } from '../ui/button';
 import { Package, PlusCircle, CheckCircle2 } from 'lucide-react';
 import type { Id } from '../../lib/api/types';
+import { getItemRegistrationState } from '../../shared/eventFeatures';
 import { setParticipantOnboardingPending } from '../../lib/onboardingTrigger';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -35,7 +36,11 @@ export function PostRegistrationSuccessDialog({
   const { isAuthenticated } = useAuthState();
   const products = useQuery(api.products.getMyProducts, isAuthenticated ? {} : 'skip');
 
+  const event = useQuery(api.events.getEvent, { id: eventId });
+
   const hasProducts = products && products.length > 0;
+  // Joined after the deadline for items (#331): nothing to add any more
+  const itemsClosed = !!event && !getItemRegistrationState(event, Date.now()).open;
 
   const handleAddExisting = () => {
     actionRef.current = 'addExisting';
@@ -59,6 +64,7 @@ export function PostRegistrationSuccessDialog({
 
     onOpenChange(false);
 
+    if (itemsClosed) return;
     if (actionRef.current === 'createNew') {
       return;
     }
@@ -82,7 +88,7 @@ export function PostRegistrationSuccessDialog({
           <DialogTitle className="text-center text-2xl">{t('registered.title')}</DialogTitle>
           <DialogDescription className="text-center">
             <Trans
-              i18nKey="registered.text"
+              i18nKey={itemsClosed ? 'registered.textItemsClosed' : 'registered.text'}
               ns="events"
               values={{ event: eventTitle }}
               components={{ strong: <strong /> }}
@@ -90,31 +96,33 @@ export function PostRegistrationSuccessDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-4">
-          {hasProducts ? (
-            <Button
-              variant="outline"
-              className="h-auto py-4 px-4 justify-start gap-4"
-              onClick={handleAddExisting}
-            >
-              <Package className="h-6 w-6 text-primary" />
-              <span className="font-semibold">{t('registered.addExisting')}</span>
-            </Button>
-          ) : (
-            <div className="p-4 bg-muted rounded-lg text-sm text-center italic">
-              {t('registered.noProducts')}
-            </div>
-          )}
+        {!itemsClosed && (
+          <div className="grid gap-4 py-4">
+            {hasProducts ? (
+              <Button
+                variant="outline"
+                className="h-auto py-4 px-4 justify-start gap-4"
+                onClick={handleAddExisting}
+              >
+                <Package className="h-6 w-6 text-primary" />
+                <span className="font-semibold">{t('registered.addExisting')}</span>
+              </Button>
+            ) : (
+              <div className="p-4 bg-muted rounded-lg text-sm text-center italic">
+                {t('registered.noProducts')}
+              </div>
+            )}
 
-          <Button className="h-auto py-4 px-4 justify-start gap-4" onClick={handleCreateNew}>
-            <PlusCircle className="h-6 w-6" />
-            <span className="font-semibold">{t('registered.createNew')}</span>
-          </Button>
-        </div>
+            <Button className="h-auto py-4 px-4 justify-start gap-4" onClick={handleCreateNew}>
+              <PlusCircle className="h-6 w-6" />
+              <span className="font-semibold">{t('registered.createNew')}</span>
+            </Button>
+          </div>
+        )}
 
         <DialogFooter className="sm:justify-center">
           <Button variant="ghost" onClick={() => handleOpenChange(false)}>
-            {t('registered.later')}
+            {itemsClosed ? t('close', { ns: 'common' }) : t('registered.later')}
           </Button>
         </DialogFooter>
       </DialogContent>

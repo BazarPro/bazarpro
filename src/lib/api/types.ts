@@ -134,6 +134,8 @@ export interface Docs {
           registrationOpen?: boolean | undefined;
           registrationStartsAt?: number | undefined;
           registrationEndsAt?: number | undefined;
+          itemRegistrationOpen?: boolean | undefined;
+          itemRegistrationEndsAt?: number | undefined;
         }
       | undefined;
     sellerLogistics?:
@@ -489,6 +491,8 @@ export type EventFeatures = {
   registrationOpen?: boolean | undefined;
   registrationStartsAt?: number | undefined;
   registrationEndsAt?: number | undefined;
+  itemRegistrationOpen?: boolean | undefined;
+  itemRegistrationEndsAt?: number | undefined;
 };
 
 export type IntakeFee = { perItem: number; items: number; total: number };
@@ -2027,6 +2031,12 @@ export interface Api {
     >;
     /** Organizer's quick switch: opening means now, closing keeps the window */
     setRegistrationOpen: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; open: boolean },
+      null
+    >;
+    /** Organizer's quick switch for announcing items (#331), closing keeps the deadline */
+    setItemRegistrationOpen: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; open: boolean },
       null

@@ -28,6 +28,7 @@ import {
   ImageOff,
   Lock,
   MessageCircleQuestion,
+  PackagePlus,
   Percent,
   Printer,
   ShieldCheck,
@@ -51,6 +52,7 @@ type FeatureKey =
   | 'fixedSellerData'
   | 'directSale'
   | 'registrationOpen'
+  | 'itemRegistrationOpen'
   | 'cardPayments';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
@@ -65,6 +67,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
   registrationOpen: UserPlus,
+  itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
 };
 
@@ -280,8 +283,7 @@ function DiscountStartField() {
 }
 
 /**
- * When sellers may join on their own: from and until, both optional. Unlike the discount
- * start it does not depend on the event's dates, so the wizard asks for it right here.
+ * Both fields are optional. The item deadline also limits this window.
  */
 function RegistrationWindowFields() {
   const { t } = useTranslation('organizer');
@@ -289,8 +291,10 @@ function RegistrationWindowFields() {
     register,
     formState: { errors },
   } = useFormContext();
-  const error = (errors.features as { registrationEndsAt?: { message?: string } } | undefined)
-    ?.registrationEndsAt;
+  const windowErrors = errors.features as
+    | Partial<Record<'registrationStartsAt' | 'registrationEndsAt', { message?: string }>>
+    | undefined;
+  const error = windowErrors?.registrationStartsAt ?? windowErrors?.registrationEndsAt;
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -301,6 +305,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationStartsAt"
             type="datetime-local"
+            aria-invalid={!!windowErrors?.registrationStartsAt}
             {...register('features.registrationStartsAt')}
           />
         </div>
@@ -311,7 +316,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationEndsAt"
             type="datetime-local"
-            aria-invalid={!!error}
+            aria-invalid={!!windowErrors?.registrationEndsAt}
             {...register('features.registrationEndsAt')}
           />
         </div>
@@ -490,6 +495,7 @@ export function EditEventFeatures({
   const labelMark = watch('features.labelMark') as string;
   const publicCatalog = watch('features.publicCatalog') as boolean;
   const registrationOpen = watch('features.registrationOpen') as boolean;
+  const itemRegistrationOpen = watch('features.itemRegistrationOpen') as boolean;
   const needsCatalog = publicCatalog === false ? t('features.needsCatalog') : undefined;
   const featureErrors = errors.features as
     | Partial<
@@ -598,6 +604,33 @@ export function EditEventFeatures({
             description={t('features.photosOptionalText')}
           />
 
+          <div className="space-y-2">
+            <FeatureToggle
+              name="itemRegistrationOpen"
+              title={t('features.itemRegistrationOpen')}
+              description={t('features.itemRegistrationOpenText')}
+            >
+              <div className="max-w-xs space-y-2">
+                <LabelWithInfo
+                  htmlFor="itemRegistrationEndsAt"
+                  info={t('features.itemRegistrationUntilHint')}
+                >
+                  {t('features.itemRegistrationUntil')}
+                </LabelWithInfo>
+                <Input
+                  id="itemRegistrationEndsAt"
+                  type="datetime-local"
+                  {...register('features.itemRegistrationEndsAt')}
+                />
+              </div>
+            </FeatureToggle>
+            {!itemRegistrationOpen && (
+              <p className="pl-11 text-xs text-muted-foreground">
+                {t('features.itemRegistrationClosedHint')}
+              </p>
+            )}
+          </div>
+
           <RequiredFieldsPicker />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
@@ -687,9 +720,13 @@ export function EditEventFeatures({
               >
                 <RegistrationWindowFields />
               </FeatureToggle>
-              {!registrationOpen && (
+              {!(registrationOpen && itemRegistrationOpen) && (
                 <p className="pl-11 text-xs text-muted-foreground">
-                  {t('features.registrationClosedHint')}
+                  {t(
+                    registrationOpen
+                      ? 'features.registrationItemsClosedHint'
+                      : 'features.registrationClosedHint'
+                  )}
                 </p>
               )}
             </div>

@@ -29,6 +29,7 @@ use super::event_roles::{
 };
 use super::events::{admitted_by_visibility, is_event_approved, is_live};
 use super::features::discount_unavailable;
+use super::features::item_registration_is_open;
 use super::fee_groups;
 use super::notifications::{self, Area, Content, T};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
@@ -341,11 +342,18 @@ pub fn touch_listing(ctx: &mut Ctx, event: Uuid, product: Uuid, vendor: Uuid) {
 }
 
 /// Only sellers of the bazaar announce items: joining is where the access code, the
-/// registration window and the seller limit are checked.
+/// registration window and the seller limit are checked. Items have a deadline of their own.
 async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) -> AppResult<Uuid> {
     assert_not_excluded(ctx.conn(), event.id, product.vendor_id).await?;
     if !has_role(ctx.conn(), event.id, product.vendor_id, Role::Seller).await? {
         return Err(AppError::bad_request("product.notRegistered"));
+    }
+    if !item_registration_is_open(event, Utc::now()) {
+        return Err(AppError::coded(
+            axum::http::StatusCode::BAD_REQUEST,
+            "product.registrationClosed",
+            &[("event", &event.title)],
+        ));
     }
     assert_ready_for_event(ctx.conn(), product, event).await?;
     assert_item_limit(ctx, event, product.vendor_id, 1).await?;

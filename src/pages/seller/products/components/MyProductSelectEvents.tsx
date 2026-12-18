@@ -1,10 +1,16 @@
 import { formatEventPlace } from '../../../../shared/eventJsonLd';
 import { useFormContext } from 'react-hook-form';
+import { itemRegistrationText } from '../../../../components/participation/itemRegistrationText';
+import { useNowPassing } from '../../../../hooks/useNowPassing';
+import {
+  getItemRegistrationState,
+  itemRegistrationClosesAt,
+} from '../../../../shared/eventFeatures';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
-import { formatDateRangeDE } from '../../../../lib/utils';
+import { cn, formatDateRangeDE } from '../../../../lib/utils';
 import type { Doc } from '../../../../lib/api/types';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '../../../../components/ui/loading';
@@ -15,6 +21,8 @@ interface MyProductSelectEventsProps {
   onEventsChange?: (events: string[]) => void;
   hideDisclaimer?: boolean;
   description?: string;
+  /** Bazaars the item is announced for already: they can be ticked again after the deadline */
+  announcedEvents?: readonly string[];
 }
 
 export function MyProductSelectEvents({
@@ -22,6 +30,7 @@ export function MyProductSelectEvents({
   onEventsChange,
   hideDisclaimer = false,
   description,
+  announcedEvents = [],
 }: MyProductSelectEventsProps) {
   const { t } = useTranslation('seller');
   const formContext = useFormContext(); // Optional context
@@ -43,7 +52,11 @@ export function MyProductSelectEvents({
   const selectedEvents: string[] = getSelectedEvents();
   const allMyEvents = useQuery(api.events.getMyRegisteredEvents, { includePast: true });
 
-  const now = Date.now();
+  const now = useNowPassing((allMyEvents ?? []).map(itemRegistrationClosesAt));
+  // After the deadline for items (#331) nothing new; taking an item off still works
+  const canAdd = (event: Doc<'events'>) =>
+    event.endDate >= now &&
+    (getItemRegistrationState(event, now).open || announcedEvents.includes(event._id));
   const events = allMyEvents?.filter((e: Doc<'events'>) => {
     // If it's selected, keep it (so we don't accidentally remove it from past events in edit mode)
     // but only allow selecting NEW events that are in the future
@@ -52,8 +65,7 @@ export function MyProductSelectEvents({
 
   const toggleEvent = (eventId: string) => {
     const event = allMyEvents?.find((e) => e._id === eventId);
-    if (event && event.endDate < now && !selectedEvents.includes(eventId)) {
-      // Don't allow adding to past events
+    if (event && !canAdd(event) && !selectedEvents.includes(eventId)) {
       return;
     }
 
@@ -83,23 +95,29 @@ export function MyProductSelectEvents({
       <div className="space-y-2">
         {events?.map((event: Doc<'events'>) => {
           const isPast = event.endDate < now;
+          const locked = !canAdd(event) && !selectedEvents.includes(event._id);
           return (
             <label
               key={event._id}
-              className={`flex items-start gap-3 rounded-lg border border-border/50 bg-background/60 px-3 py-2 ${isPast ? 'opacity-60 grayscale-[0.5]' : 'hover:bg-muted/40 cursor-pointer'}`}
+              className={`flex items-start gap-3 rounded-lg border border-border/50 bg-background/60 px-3 py-2 ${isPast ? 'opacity-60 grayscale-[0.5]' : locked ? '' : 'hover:bg-muted/40 cursor-pointer'}`}
             >
               <Checkbox
                 checked={selectedEvents.includes(event._id)}
                 onCheckedChange={() => toggleEvent(event._id)}
-                disabled={isPast && !selectedEvents.includes(event._id)}
+                disabled={locked}
               />
               <div className="flex-1">
-                <div className="text-sm font-medium">
+                <div className={cn('text-sm font-medium', locked && 'text-muted-foreground')}>
                   {event.title} {isPast && t('form.ended')}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {formatDateRangeDE(event.startDate, event.endDate)} · {formatEventPlace(event)}
                 </div>
+                {!isPast && (
+                  <div className="text-xs text-muted-foreground">
+                    {itemRegistrationText(event, now)}
+                  </div>
+                )}
               </div>
             </label>
           );

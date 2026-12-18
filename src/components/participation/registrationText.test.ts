@@ -1,9 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { describeRegistration, spotsLeft } from './registrationText';
+import {
+  describeRegistration as describeEvent,
+  spotsLeft,
+  type Admission,
+  type RegistrationEvent,
+} from './registrationText';
 import type { Id } from '../../lib/api/types';
 
 const HOUR = 3_600_000;
 const now = Date.UTC(2026, 2, 14, 10);
+
+/** A bazaar a week ahead */
+const describeRegistration = (
+  event: Partial<RegistrationEvent>,
+  at: number,
+  admission?: Admission
+) =>
+  describeEvent(
+    { startDate: now + 168 * HOUR, endDate: now + 176 * HOUR, ...event },
+    at,
+    admission
+  );
 
 describe('describeRegistration', () => {
   it('names the end of the registration and the places left while it is open', () => {
@@ -16,8 +33,19 @@ describe('describeRegistration', () => {
     expect(info.spots).toBe('Nur noch ein Platz von 20 frei');
   });
 
-  it('says nothing extra without an end or a limit', () => {
-    expect(describeRegistration({}, now)).toEqual({ until: undefined, spots: undefined });
+  it('ends with the registration of items without an end of its own', () => {
+    const info = describeRegistration({ startDate: now + HOUR }, now);
+    expect(info.until).toMatch(/^Anmeldung bis 14\.03\.2026/);
+    expect(info.spots).toBeUndefined();
+  });
+
+  it('is closed once no items can be announced; an invitation still lets people in', () => {
+    const running = { startDate: now - HOUR };
+    expect(describeRegistration(running, now)).toEqual({
+      blocked: 'Anmeldung geschlossen',
+      invitationHelps: true,
+    });
+    expect(describeRegistration(running, now, 'invitation').blocked).toBeUndefined();
   });
 
   it('is blocked when all places are taken; an invitation does not make room', () => {
