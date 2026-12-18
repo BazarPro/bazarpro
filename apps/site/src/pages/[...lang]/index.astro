@@ -17,7 +17,7 @@ const { locale } = Astro.props as { locale: Locale };
 
 <Base locale={locale} path="/" class={LANDING_CLASS}>
   <Landing locale={locale}>
-    <MarketDemo slot="process" client:load locale={locale} />
+    <MarketDemo slot="process" client:visible locale={locale} />
     <LandingFeatures slot="features" client:visible locale={locale} compact />
     <PaymentDemo slot="payment" client:visible locale={locale} />
     <LandingEvents slot="events" client:visible locale={locale} />

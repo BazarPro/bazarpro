@@ -28,7 +28,7 @@ export function LandingContent({
   features = <LandingFeatures compact />,
 }: LandingContentProps) {
   return (
-    <>
+    <main>
       <LandingHero demoScene={process} />
 
       {features}
@@ -47,6 +47,6 @@ export function LandingContent({
       )}
 
       <LandingCTA />
-    </>
+    </main>
   );
 }

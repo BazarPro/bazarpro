@@ -96,7 +96,7 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
   }
 
   it.each([
-    ['header', <SiteHeader locale={locale} versions={versions} wide />],
+    ['header', <SiteHeader locale={locale} versions={versions} />],
     ['footer', <SiteFooter locale={locale} versions={versions} />],
   ] as const)('%s links to pages of the site in its language or into the app', (_, part) => {
     expectSiteLinks(render(part).hrefs);
@@ -121,21 +121,24 @@ describe.each(['de', 'en'] as const)('site in %s', (locale) => {
     expect(html).toContain(locale === 'de' ? '4,00' : '4.00');
   });
 
-  it('lets the app check whether registration is open from the header', () => {
-    const { hrefs } = render(<SiteHeader locale={locale} versions={versions} wide />);
-    expect(hrefs).toContain(`${APP_URL}/start/seller`);
+  it('offers one session-aware app entry and localized navigation', () => {
+    const { hrefs } = render(<SiteHeader locale={locale} versions={versions} />);
+    expect(hrefs).toContain(`${APP_URL}/start/app`);
+    expect(hrefs).not.toContain(`${APP_URL}/login`);
+    expect(hrefs).not.toContain(`${APP_URL}/start/seller`);
+    expect(hrefs).toContain(localizedPath('/pricing', locale));
     expect(hrefs).not.toContain(`${APP_URL}/register`);
   });
 
-  it('leads the start buttons, sign-in and legal texts into the app', () => {
+  it('leads the start buttons, app entry and legal texts into the app', () => {
     const { hrefs } = render(
       <>
-        <SiteHeader locale={locale} versions={versions} wide />
+        <SiteHeader locale={locale} versions={versions} />
         {pageElement('/features', locale)}
         <SiteFooter locale={locale} versions={versions} />
       </>
     );
-    for (const path of ['/start/organizer', '/start/seller', '/login', '/privacy', '/imprint']) {
+    for (const path of ['/start/organizer', '/start/app', '/privacy', '/imprint']) {
       expect(hrefs).toContain(`${APP_URL}${path}`);
     }
   });

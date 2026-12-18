@@ -29,6 +29,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <AppMarketingProvider>
         <Routes>
+          <Route path={START_PATHS.app} element={<StartRedirect role="app" />} />
           <Route path={START_PATHS.organizer} element={<StartRedirect role="organizer" />} />
           <Route path={START_PATHS.seller} element={<StartRedirect role="seller" />} />
           <Route path="*" element={<Target />} />
@@ -43,6 +44,16 @@ describe('StartRedirect', () => {
     state.flags = {};
     state.failed = false;
     state.auth = { isLoading: false, isAuthenticated: false };
+  });
+
+  it.each([
+    [true, '/'],
+    [false, '/login'],
+  ] as const)('opens the app without waiting for flags (signed in: %s)', (signedIn, target) => {
+    state.flags = undefined;
+    state.auth.isAuthenticated = signedIn;
+    renderAt(START_PATHS.app);
+    expect(screen.getByTestId('target').textContent).toBe(target);
   });
 
   it('opens the wizard and the registration for visitors', () => {
