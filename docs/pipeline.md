@@ -60,9 +60,22 @@ Packages the application for deployment.
 - **`build-image`** (pull requests and release tags only):
   - Reads the build-time sitemap from the live backend (`BACKEND_URL=https://app.<DOMAIN>` build arg).
   - Also builds the backend image (`<image>/backend`, `backend/Dockerfile`), used by production, review apps and self-hosters.
-  - Builds the Docker image and pushes it to the registry.
+  - Builds both images for linux/amd64, adding linux/arm64 on release tags via QEMU.
   - Tags the image with the commit SHA (PRs) or the Git tag plus `latest` (releases).
   - Builds the app and the marketing site (`apps/site`).
+
+#### Self-hosting check
+
+After both images are pushed, `selfhost` packages the Compose files, backup script and
+environment template with the image tag from this run. It starts an isolated stack with
+Mailpit and Traefik’s default certificate. The check covers routing, WebSockets, admin
+verification, a bazaar and item, container recreation and restoring a database dump.
+Production deployment depends on this job. The GitHub release includes the versioned
+configuration as `bazarpro-selfhost.tar.gz`.
+
+To reproduce on a disposable Docker host with ports 80, 443 and 8025 free, run
+`scripts/package-selfhost.sh <published-image-tag>` and `scripts/test-selfhost.sh`.
+The test removes its own Compose project and volumes on exit.
 
 #### Frontend server (`server/`)
 

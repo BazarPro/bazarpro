@@ -42,12 +42,14 @@ const APP_CODE_LIFETIME: std::time::Duration = std::time::Duration::from_secs(12
 pub enum Provider {
     Google,
     GitHub,
+    Oidc,
 }
 
 impl Provider {
     fn parse(name: &str) -> Option<Self> {
         match name {
             "google" => Some(Self::Google),
+            "oidc" => Some(Self::Oidc),
             "github" => Some(Self::GitHub),
             _ => None,
         }
@@ -57,6 +59,7 @@ impl Provider {
     pub fn id(self) -> &'static str {
         match self {
             Self::Google => "google",
+            Self::Oidc => "oidc",
             Self::GitHub => "github",
         }
     }
@@ -64,12 +67,14 @@ impl Provider {
     fn credentials(self, state: &AppState) -> Option<&OAuthCredentials> {
         match self {
             Self::Google => state.config.google.as_ref(),
+            Self::Oidc => state.config.oidc.as_ref(),
             Self::GitHub => state.config.github.as_ref(),
         }
     }
 
     fn authorize_url(self) -> &'static str {
         match self {
+            Self::Oidc => unreachable!("OIDC uses discovery"),
             Self::Google => "https://accounts.google.com/o/oauth2/v2/auth",
             Self::GitHub => "https://github.com/login/oauth/authorize",
         }
@@ -77,6 +82,7 @@ impl Provider {
 
     fn token_url(self) -> &'static str {
         match self {
+            Self::Oidc => unreachable!("OIDC uses discovery"),
             Self::Google => "https://oauth2.googleapis.com/token",
             Self::GitHub => "https://github.com/login/oauth/access_token",
         }
@@ -84,7 +90,7 @@ impl Provider {
 
     fn scope(self) -> &'static str {
         match self {
-            Self::Google => "openid email profile",
+            Self::Google | Self::Oidc => "openid email profile",
             Self::GitHub => "read:user user:email",
         }
     }
@@ -142,22 +148,34 @@ pub async fn start(
         None => safe_redirect(query.redirect_to.as_deref().unwrap_or("/")),
     };
 
+    let endpoint = if provider == Provider::Oidc {
+        super::oidc::authorization(&state.config).await?
+    } else {
+        provider.authorize_url().to_owned()
+    };
     let mut url = format!(
         "{}?response_type=code&client_id={}&redirect_uri={}&scope={}&state={}",
-        provider.authorize_url(),
+        endpoint,
         urlencoding::encode(&credentials.client_id),
         urlencoding::encode(&callback_url(&state, provider)),
         urlencoding::encode(provider.scope()),
         csrf,
     );
-    if provider == Provider::Google {
+    if provider == Provider::Oidc {
+        url.push_str(&format!("&nonce={csrf}"));
+    }
+    if provider != Provider::GitHub {
         url.push_str(&format!(
             "&code_challenge={challenge}&code_challenge_method=S256"
         ));
     }
     let cookie = Cookie::build((
         STATE_COOKIE,
-        format!("{csrf}.{verifier}.{}", urlencoding::encode(&target)),
+        format!(
+            "{}.{csrf}.{verifier}.{}",
+            provider.id(),
+            urlencoding::encode(&target)
+        ),
     ))
     .path(STATE_COOKIE_PATH)
     .http_only(true)
@@ -199,7 +217,10 @@ pub async fn callback(
     let jar = jar.add(removal);
 
     let parts: Option<(String, String, String)> = stored.as_deref().and_then(|value| {
-        let mut parts = value.splitn(3, '.');
+        let mut parts = value
+            .strip_prefix(provider.id())?
+            .strip_prefix('.')?
+            .splitn(3, '.');
         Some((
             parts.next()?.to_owned(),
             parts.next()?.to_owned(),
@@ -224,7 +245,18 @@ pub async fn callback(
     }
 
     let result = async {
-        let identity = fetch_identity(&state, provider, &code, &verifier).await?;
+        let identity = if provider == Provider::Oidc {
+            super::oidc::identity(
+                &state.config,
+                callback_url(&state, provider),
+                &code,
+                &verifier,
+                &csrf,
+            )
+            .await?
+        } else {
+            fetch_identity(&state, provider, &code, &verifier).await?
+        };
         Ok::<_, AppError>(match &app_challenge {
             Some(challenge) => {
                 let code = app_sign_in(&state, provider, &identity, challenge).await?;
@@ -395,6 +427,7 @@ async fn fetch_identity(
                 },
             })
         }
+        Provider::Oidc => unreachable!("OIDC uses discovery"),
         Provider::GitHub => {
             #[derive(Deserialize)]
             struct User {

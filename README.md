@@ -56,14 +56,22 @@ Sellers list their items at home and print QR labels. At the bazaar every phone 
 
 ## Self-hosting
 
-One server with Docker is enough, no build and no CI needed:
+Use Docker Compose v2 on Linux. For releases with a **bazarpro-selfhost.tar.gz** asset,
+start in a new directory. Older releases including v2.7.1 use the [manual installation](https://docs.bazarpro.de/en/selbst-hosten/).
 
 ```bash
-curl -O https://raw.githubusercontent.com/BazarPro/bazarpro/main/docker-compose.selfhost.yml
-curl -o .env https://raw.githubusercontent.com/BazarPro/bazarpro/main/.env.selfhost.example
-# edit .env: domain, e-mail for Let's Encrypt, SMTP server
-docker compose -f docker-compose.selfhost.yml up -d
+mkdir bazarpro && cd bazarpro
+umask 077
+curl -fL -o bazarpro-selfhost.tar.gz https://github.com/BazarPro/bazarpro/releases/latest/download/bazarpro-selfhost.tar.gz
+tar -xzf bazarpro-selfhost.tar.gz
+cp -n .env.selfhost.example .env
+# Generate POSTGRES_PASSWORD with openssl rand -hex 24.
+# Edit .env first: DOMAIN, POSTGRES_PASSWORD, ACME_EMAIL, ADMIN_EMAIL, SMTP and AUTH_EMAIL_FROM.
+docker compose -f docker-compose.selfhost.yml config -q
+docker compose -f docker-compose.selfhost.yml up -d --wait
 ```
+
+Already running a reverse proxy? Choose the [proxy configuration](https://docs.bazarpro.de/en/selbst-hosten/config/) before starting the stack. Keep the same Compose files for updates and backups.
 
 The stack contains Traefik (HTTPS via Let's Encrypt), PostgreSQL, the backend and the web app, all under one domain. The account in `ADMIN_EMAIL` becomes administrator once it has signed up. Step-by-step guide: [English](https://docs.bazarpro.de/en/selbst-hosten/) · [Deutsch](https://docs.bazarpro.de/selbst-hosten/).
 

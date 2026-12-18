@@ -96,7 +96,7 @@ impl Mailer {
         let tls = if smtp.secure {
             Tls::Wrapper(tls_parameters)
         } else if smtp.starttls {
-            Tls::Opportunistic(tls_parameters)
+            Tls::Required(tls_parameters)
         } else {
             Tls::None
         };
@@ -565,6 +565,53 @@ pub fn send_notification(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn required_starttls_never_submits_mail_to_a_plaintext_server() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut config = Config::for_tests("");
+        config.smtp = Some(crate::config::SmtpConfig {
+            host: "127.0.0.1".into(),
+            port: listener.local_addr().unwrap().port(),
+            secure: false,
+            starttls: true,
+            user: None,
+            pass: None,
+            ehlo_host: None,
+            timeout: std::time::Duration::from_secs(3),
+        });
+        let mailer = Mailer::from_config(&config).unwrap();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            socket
+                .write_all(b"220 localhost SMTP ready\r\n")
+                .await
+                .unwrap();
+            let mut line = String::new();
+            socket.read_line(&mut line).await.unwrap();
+            assert!(line.starts_with("EHLO"));
+            socket.write_all(b"250 localhost\r\n").await.unwrap();
+            line.clear();
+            socket.read_line(&mut line).await.unwrap();
+            assert!(line.is_empty() || line.starts_with("QUIT"), "{line}");
+        });
+        let result = mailer
+            .send(Mail {
+                to: "admin@example.org".into(),
+                subject: "Test".into(),
+                html: "Test".into(),
+                sender_name: None,
+                list_unsubscribe: None,
+            })
+            .await;
+        assert!(result.is_err());
+        tokio::time::timeout(std::time::Duration::from_secs(5), server)
+            .await
+            .unwrap()
+            .unwrap();
+    }
 
     fn brand(name: &str) -> Brand {
         Brand {

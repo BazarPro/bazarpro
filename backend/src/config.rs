@@ -37,6 +37,8 @@ pub struct Config {
     /// From header, e.g. `BazarPro <noreply@bazarpro.de>`
     pub email_from: String,
     pub google: Option<OAuthCredentials>,
+    pub oidc: Option<OAuthCredentials>,
+    pub oidc_issuer: Option<String>,
     pub github: Option<OAuthCredentials>,
     /// SumUp OAuth app for card payments at the cash desk (modules::sumup); without it the
     /// app logs the SumUp SDK in with SumUp's own login screen on each device
@@ -155,7 +157,7 @@ pub struct SmtpConfig {
     pub port: u16,
     /// Implicit TLS (port 465)
     pub secure: bool,
-    /// Upgrade with STARTTLS when the server offers it
+    /// Require STARTTLS unless implicit TLS is active
     pub starttls: bool,
     pub user: Option<String>,
     pub pass: Option<String>,
@@ -224,6 +226,21 @@ impl Config {
             smtp,
             email_from: decode_email_from(env("AUTH_EMAIL_FROM")),
             google: oauth("AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"),
+            oidc: {
+                let credentials = oauth("AUTH_OIDC_ID", "AUTH_OIDC_SECRET");
+                if env("AUTH_OIDC_ID").is_some()
+                    || env("AUTH_OIDC_SECRET").is_some()
+                    || env("AUTH_OIDC_ISSUER").is_some()
+                {
+                    anyhow::ensure!(
+                        credentials.is_some()
+                            && env("AUTH_OIDC_ISSUER").is_some_and(|s| s.starts_with("https://")),
+                        "OIDC requires an HTTPS issuer, client ID and secret"
+                    );
+                }
+                credentials
+            },
+            oidc_issuer: env("AUTH_OIDC_ISSUER"),
             github: oauth("AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"),
             sumup: oauth("SUMUP_CLIENT_ID", "SUMUP_CLIENT_SECRET"),
             sumup_api_url: env_or("SUMUP_API_URL", SUMUP_API_URL)
@@ -274,6 +291,8 @@ impl Config {
             email_from: "BazarPro <noreply@bazarpro.test>".to_owned(),
             google: None,
             github: None,
+            oidc: None,
+            oidc_issuer: None,
             sumup: None,
             sumup_api_url: SUMUP_API_URL.to_owned(),
             sumup_allowed_merchant: None,
