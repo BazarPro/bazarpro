@@ -1,14 +1,7 @@
 ---
-// Fonts as in the app (src/main.tsx): self-hosted, only the subsets a page needs load
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/inter/800.css';
-import '@fontsource/inter/900.css';
-import '@fontsource/bricolage-grotesque/600.css';
-import '@fontsource/bricolage-grotesque/700.css';
-import '@fontsource/bricolage-grotesque/800.css';
+// One display face for headings, system fonts for body text.
+import '@fontsource/bricolage-grotesque/latin-800.css';
+import displayFont from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2?url';
 import '../styles/site.css';
 import { marketingHead, type MarketingPage } from '../marketing/marketingHeads';
 import type { Locale } from '@app/shared/constants';
@@ -48,6 +41,7 @@ const image = `${SITE_URL}/og-image.png`;
 <html lang={locale}>
   <head>
     <meta charset="UTF-8" />
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin="anonymous" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -84,7 +78,7 @@ const image = `${SITE_URL}/og-image.png`;
     </script>
   </head>
   <body>
-    <SiteHeader locale={locale} versions={versions} wide={path !== '/'} />
+    <SiteHeader locale={locale} versions={versions} />
     <div class={wrapperClass}>
       <slot />
       <SiteFooter locale={locale} versions={versions} />

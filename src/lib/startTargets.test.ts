@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { isStartPath, startTarget } from './startTargets';
 
 describe('startTarget', () => {
+  it('opens the overview for members and keeps guests inside the app', () => {
+    expect(isStartPath('/start/app')).toBe(true);
+    for (const registrationOpen of [true, false]) {
+      expect(startTarget('app', { isAuthenticated: true, registrationOpen })).toBe('/');
+      expect(startTarget('app', { isAuthenticated: false, registrationOpen })).toBe('/login');
+    }
+  });
+
   it('sends signed-in users to their own area', () => {
     const signedIn = { isAuthenticated: true, registrationOpen: false };
     expect(startTarget('organizer', signedIn)).toBe('/my-events');

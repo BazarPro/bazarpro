@@ -7,6 +7,7 @@ import { loginPath } from './loginRedirect';
  * on arrival (pages/public/start/StartRedirect.tsx).
  */
 export const START_PATHS = {
+  app: '/start/app',
   organizer: '/start/organizer',
   seller: '/start/seller',
 } as const;
@@ -30,6 +31,7 @@ export function startTarget(
   role: StartRole,
   { isAuthenticated, registrationOpen }: { isAuthenticated: boolean; registrationOpen: boolean }
 ): string {
+  if (role === 'app') return isAuthenticated ? '/' : '/login';
   if (role === 'organizer') {
     if (isAuthenticated) return '/my-events';
     return registrationOpen ? '/events/new' : loginPath('/events/new');

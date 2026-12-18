@@ -321,6 +321,7 @@ function App() {
                           path="/start/organizer"
                           element={<StartRedirect role="organizer" />}
                         />
+                        <Route path="/start/app" element={<StartRedirect role="app" />} />
                         <Route path="/start/seller" element={<StartRedirect role="seller" />} />
                         {/* Old address: the login opens its "forgot password" form */}
                         <Route
