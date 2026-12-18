@@ -1,3 +1,4 @@
+import { VolunteerPlanner } from '../../../components/helpers/VolunteerPlanner';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { useEffect, useState } from 'react';
@@ -387,6 +388,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         {isSeller && (
           <div className="mb-6 space-y-6 empty:hidden">
+            {!exclusion && <VolunteerPlanner event={event} />}
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
           </div>

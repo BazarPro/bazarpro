@@ -1,4 +1,8 @@
 {
+  "volunteers": {
+    "invalid": "Check the volunteer plan details.",
+    "conflict": "This place is taken, the times overlap or the signup is locked."
+  },
   "account": {
     "cannotReactivate": "The account cannot be reactivated.",
     "privacyRequired": "You must accept the privacy policy.",

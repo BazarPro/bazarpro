@@ -555,6 +555,10 @@ pub async fn load_vendors_with_calculations(
             .map(|stored| permissions_of(stored.clone()));
         let member = if groups {
             Membership {
+                bonuses: seller
+                    .as_ref()
+                    .map(|r| r.bonuses.clone())
+                    .unwrap_or_default(),
                 stored: seller.as_ref().and_then(|s| s.fee_group_id.clone()),
                 decided_at: seller.as_ref().and_then(|s| s.fee_group_decided_at),
                 helper: helper_permissions.is_some(),

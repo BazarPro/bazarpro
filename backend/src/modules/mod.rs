@@ -42,6 +42,7 @@ pub mod sumup;
 pub mod sumup_solo;
 pub mod text_limits;
 pub mod users;
+pub mod volunteers;
 pub mod walk_in_sellers;
 
 use crate::rpc::Registry;
@@ -61,6 +62,7 @@ pub fn register_all() -> Registry {
     events::register(&mut registry);
     feature_flags::register(&mut registry);
     fee_groups::register(&mut registry);
+    volunteers::register(&mut registry);
     instance::register(&mut registry);
     labels::register(&mut registry);
     messages::register(&mut registry);

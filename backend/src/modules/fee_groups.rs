@@ -121,12 +121,22 @@ fn compare(a: &SellerFees, b: &SellerFees) -> Ordering {
 /// costs more than the bazaar: once the bazaar's fees are lowered below a group's, its
 /// members pay the bazaar's, keeping the group's item limit if that is higher.
 pub fn fees_for(event: &Event, stored: Option<&str>, helper: bool) -> SellerFees {
+    with_bonuses(event, stored, helper, &[])
+}
+
+fn with_bonuses(
+    event: &Event,
+    stored: Option<&str>,
+    helper: bool,
+    bonuses: &[String],
+) -> SellerFees {
     let groups = event.resolved_features().fee_groups;
     let bazaar = SellerFees::of_event(event);
     let Some(cheapest) = groups
         .iter()
         .filter(|group| {
             Some(group.id.as_str()) == stored
+                || bonuses.contains(&group.id)
                 || (helper && group.assignment == FeeGroupAssignment::Helpers)
         })
         .map(|group| SellerFees::of_group(event, group))
@@ -151,6 +161,7 @@ pub fn fees_for(event: &Event, stored: Option<&str>, helper: bool) -> SellerFees
 /// What the event needs to know of a seller for their group.
 #[derive(Debug, Clone, Default)]
 pub struct Membership {
+    pub bonuses: Vec<String>,
     pub stored: Option<String>,
     pub decided_at: Option<DateTime<Utc>>,
     pub helper: bool,
@@ -159,6 +170,7 @@ pub struct Membership {
 impl Membership {
     fn from_row(row: Option<&docs::EventSeller>, helper: bool) -> Self {
         Self {
+            bonuses: row.map(|r| r.bonuses.clone()).unwrap_or_default(),
             stored: row.and_then(|row| row.fee_group_id.clone()),
             decided_at: row.and_then(|row| row.fee_group_decided_at),
             helper,
@@ -167,7 +179,7 @@ impl Membership {
 
     /// The fees as the seller claims them, counting a self-declared group nobody checked yet
     pub fn claimed(&self, event: &Event) -> SellerFees {
-        fees_for(event, self.stored.as_deref(), self.helper)
+        with_bonuses(event, self.stored.as_deref(), self.helper, &self.bonuses)
     }
 
     /// A self-declared group the team has not checked yet, and it would be the one that
@@ -185,7 +197,7 @@ impl Membership {
     /// matters for a helper who chose a group and loses the role after items were accepted.
     pub fn fees(&self, event: &Event) -> SellerFees {
         if self.pending(event).is_some() {
-            fees_for(event, None, self.helper)
+            with_bonuses(event, None, self.helper, &self.bonuses)
         } else {
             self.claimed(event)
         }
@@ -223,7 +235,13 @@ pub async fn seller_fees(
 }
 
 /// Seller, stored group, when the team decided on it, helper
-type FeeBookRow = (Uuid, Option<String>, Option<DateTime<Utc>>, bool);
+type FeeBookRow = (
+    Uuid,
+    Option<String>,
+    Option<DateTime<Utc>>,
+    bool,
+    Vec<String>,
+);
 
 /// The fees of every seller of the event, for the cash desk and the lists. Sellers without
 /// a group pay the bazaar's.
@@ -240,18 +258,21 @@ impl FeeBook {
             let rows: Vec<FeeBookRow> = sql_as!(
                 fetch_all,
                 conn,
-                "SELECT u.user_id, s.fee_group_id, s.fee_group_decided_at, bool_or(u.helper) FROM (
+                "SELECT u.user_id, s.fee_group_id, s.fee_group_decided_at, bool_or(u.helper),
+                   COALESCE(b.groups, '{}') FROM (
                    SELECT user_id, false AS helper FROM event_sellers
-                   WHERE event_id = $1 AND fee_group_id IS NOT NULL
+                   WHERE event_id = $1
                    UNION ALL SELECT user_id, true FROM event_roles
                    WHERE event_id = $1 AND role = 'coorganizer'
                  ) u
                  LEFT JOIN event_sellers s ON s.event_id = $1 AND s.user_id = u.user_id
-                 GROUP BY u.user_id, s.fee_group_id, s.fee_group_decided_at",
+                 LEFT JOIN volunteer_bonuses b ON b.event_id=$1 AND b.user_id=u.user_id
+                 GROUP BY b.groups,u.user_id, s.fee_group_id, s.fee_group_decided_at",
                 event.id
             );
-            for (seller, stored, decided_at, helper) in rows {
+            for (seller, stored, decided_at, helper, bonuses) in rows {
                 let member = Membership {
+                    bonuses,
                     stored,
                     decided_at,
                     helper,
@@ -688,6 +709,7 @@ mod tests {
         );
         // A self-declaration costing more than the bazaar is nothing to check
         let member = Membership {
+            bonuses: vec![],
             stored: Some("members".to_owned()),
             decided_at: None,
             helper: false,
@@ -699,6 +721,7 @@ mod tests {
     fn only_an_unchecked_self_declaration_is_pending() {
         let event = event(groups());
         let mut member = Membership {
+            bonuses: vec![],
             stored: Some("members".to_owned()),
             decided_at: None,
             helper: false,

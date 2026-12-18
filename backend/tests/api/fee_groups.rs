@@ -790,3 +790,146 @@ async fn a_cheaper_group_gives_back_what_the_desk_took_for_a_direct_sale(db: PgP
     assert_eq!(vendor["receivedDirectly"], json!(90.0), "{vendor}");
     assert_eq!(vendor["payout"], json!(10.0));
 }
+
+impl Market {
+    async fn volunteer(&self, session: &str, action: Value) -> Reply {
+        self.app
+            .mutation(
+                "volunteers.change",
+                json!({"eventId":self.event,"action":action}),
+                Some(session),
+            )
+            .await
+    }
+    async fn plan(&self, session: &str) -> Value {
+        self.app
+            .query(
+                "volunteers.plan",
+                json!({"eventId":self.event,"roster":true}),
+                Some(session),
+            )
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
+    let m = Market::new(db).await;
+    let (seller, a) = m.join("Anna", None).await;
+    let (_, b) = m.join("Ben", None).await;
+    let start = chrono::Utc::now().timestamp_millis() + 3600000;
+    let task = json!({"starts":start,"ends":start+3600000,"title":"Kasse","capacity":2,"instructions":"","supplies":false,"variants":{}});
+    let mut cake = task.clone();
+    cake["supplies"] = json!(true);
+    cake["title"] = json!("Torte");
+    cake["variants"] = json!({"Apfel":1,"Birne":2});
+    let add = json!({"type":"add","tasks":[task,task,cake]});
+    assert_eq!(
+        m.volunteer(&a, add.clone()).await.body["code"],
+        "auth.forbidden"
+    );
+    m.volunteer(&m.organizer, add).await.ok();
+    let plan = m.plan(&a).await;
+    let tasks = &plan["tasks"];
+    let join = |i: usize| json!({"type":"join","id":tasks[i]["id"]});
+    m.volunteer(&a, join(0)).await.ok();
+    assert_eq!(
+        m.volunteer(&a, join(1)).await.body["code"],
+        "volunteers.conflict"
+    );
+    let mut guest = join(0);
+    guest["guest"] = json!("Gast");
+    m.volunteer(&m.organizer, guest).await.ok();
+    assert_eq!(
+        m.volunteer(&b, join(0)).await.body["code"],
+        "volunteers.conflict"
+    );
+    let mut supply = join(2);
+    supply["variant"] = json!("Apfel");
+    m.volunteer(&a, supply.clone()).await.ok();
+    assert_eq!(
+        m.volunteer(&b, supply).await.body["code"],
+        "volunteers.conflict"
+    );
+    assert_eq!(m.plan(&b).await["entries"], json!([]));
+    assert_eq!(
+        m.plan(&m.organizer).await["entries"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    let rules = json!({"type":"rewards","rules":[{"supplies":true,"minimum":1,"groupId":"bakers"},{"supplies":false,"minimum":1,"groupId":"helpers"}]});
+    m.volunteer(&m.organizer, rules).await.ok();
+    let (product, relation) = m.announced(seller, "Rad", 100.).await;
+    m.accept(relation, &m.organizer).await.ok();
+    m.sell(relation).await;
+    assert_eq!(m.commission(product).await, 10.);
+    let mine = m.plan(&a).await;
+    for (i, fee) in [(2usize, 3.), (0, 0.)] {
+        let entry = mine["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["taskId"] == tasks[i]["id"])
+            .unwrap();
+        let confirm = json!({"type":"confirm","id":entry["id"],"confirmed":true});
+        assert_eq!(
+            m.volunteer(&a, confirm.clone()).await.body["code"],
+            "auth.forbidden"
+        );
+        m.volunteer(&m.organizer, confirm).await.ok();
+        assert_eq!(m.commission(product).await, fee);
+    }
+    assert_eq!(m.my_group(&a).await["applied"], "helpers");
+    assert_eq!(m.vendor(seller).await["feeGroup"]["label"], "Helfer");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn volunteer_last_place_and_withdrawal(db: PgPool) {
+    let m = Market::new(db).await;
+    let (_, a) = m.join("Anna", None).await;
+    let (_, b) = m.join("Ben", None).await;
+    let start = chrono::Utc::now().timestamp_millis() + 3600000;
+    let mut task = json!({"starts":start,"ends":start+3600000,"title":"Abbau","capacity":1,"instructions":"","supplies":false,"variants":{}});
+    m.volunteer(&m.organizer, json!({"type":"add","tasks":[task]}))
+        .await
+        .ok();
+    let id = m.plan(&a).await["tasks"][0]["id"].clone();
+    let join = json!({"type":"join","id":id});
+    let (one, two) = tokio::join!(m.volunteer(&a, join.clone()), m.volunteer(&b, join));
+    let (winner, other) = if one.status == StatusCode::OK {
+        assert_eq!(two.body["code"], "volunteers.conflict");
+        (&a, &b)
+    } else {
+        two.ok();
+        assert_eq!(one.body["code"], "volunteers.conflict");
+        (&b, &a)
+    };
+    let plan = m.plan(winner).await;
+    assert_eq!(plan["tasks"][0]["taken"], 1);
+    let leave = json!({"type":"leave","id":plan["entries"][0]["id"]});
+    assert_eq!(
+        m.volunteer(other, leave.clone()).await.body["code"],
+        "volunteers.conflict"
+    );
+    task["capacity"] = json!(2);
+    m.volunteer(&m.organizer, json!({"type":"edit","id":id,"task":task}))
+        .await
+        .ok();
+    task["starts"] = json!(start + 60000);
+    assert_eq!(
+        m.volunteer(&m.organizer, json!({"type":"edit","id":id,"task":task}))
+            .await
+            .body["code"],
+        "volunteers.conflict"
+    );
+    m.volunteer(winner, leave).await.ok();
+    m.volunteer(&m.organizer, json!({"type":"delete","id":id}))
+        .await
+        .ok();
+    assert_eq!(m.plan(winner).await["tasks"], json!([]));
+}
