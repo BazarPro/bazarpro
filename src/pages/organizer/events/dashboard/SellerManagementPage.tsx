@@ -1,3 +1,4 @@
+import { VolunteerPlanner } from '../../../../components/helpers/VolunteerPlanner';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -279,6 +280,7 @@ export function SellerManagementPage() {
         />
       )}
 
+      {canManageHelpers && event && vendors && <VolunteerPlanner event={event} vendors={vendors} />}
       {clashingCodes.size > 0 && (
         <Alert variant="warning">
           <AlertTriangle />

@@ -1,4 +1,8 @@
 {
+  "volunteers": {
+    "invalid": "Bitte prüfe die Angaben im Helferplan.",
+    "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt."
+  },
   "account": {
     "cannotReactivate": "Account kann nicht reaktiviert werden.",
     "privacyRequired": "Du musst der Datenschutzerklärung zustimmen.",

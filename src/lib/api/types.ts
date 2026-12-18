@@ -1,3 +1,4 @@
+import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 /**
  * Types of the backend functions and documents, the contract between app and backend
  * (backend/src/modules). Generated once from the former Convex definitions; keep it in
@@ -755,6 +756,10 @@ export interface FunctionReference<Kind extends 'query' | 'mutation', Args = any
 }
 
 export interface Api {
+  volunteers: {
+    plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
+    change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
+  };
   auth: {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
   };
