@@ -95,41 +95,39 @@ export function OwnBazaarCard({
         status={
           // Only what is news; the items are counted on the button
           (exclusion || unreadMessages > 0 || schedule.length > 0 || !over) && (
-            <ul className="space-y-1.5 text-sm">
-              {exclusion && (
-                <li className={cn(line, 'text-destructive')}>
-                  <Ban className="mt-0.5 size-4 shrink-0" />
-                  {t('search.excludedSince', { date: formatDateDE(exclusion.excludedAt) })}
-                </li>
-              )}
-              {unreadMessages > 0 && (
-                <li className={line}>
-                  <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <Link to={page} state={{ from }} className={cn(link, 'text-primary')}>
-                    {t('search.newMessages', { count: unreadMessages })}
-                  </Link>
-                </li>
-              )}
-              {!over && !exclusion && (
-                <li className={cn(line, 'text-muted-foreground')}>
-                  <PackagePlus className="mt-0.5 size-4 shrink-0" />
-                  {itemRegistrationText(event, now)}
-                </li>
-              )}
-              {schedule.map((row) => (
-                <li key={row.label} className={cn(line, 'text-muted-foreground')}>
-                  <Clock className="mt-0.5 size-4 shrink-0" />
-                  <span>
-                    <span className="font-medium text-foreground">{row.label}:</span> {row.value}
-                  </span>
-                </li>
-              ))}
-              {!over && !exclusion && (
-                <li>
-                  <VolunteerPlanner event={event} />
-                </li>
-              )}
-            </ul>
+            <>
+              <ul className="space-y-1.5 text-sm">
+                {exclusion && (
+                  <li className={cn(line, 'text-destructive')}>
+                    <Ban className="mt-0.5 size-4 shrink-0" />
+                    {t('search.excludedSince', { date: formatDateDE(exclusion.excludedAt) })}
+                  </li>
+                )}
+                {unreadMessages > 0 && (
+                  <li className={line}>
+                    <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <Link to={page} state={{ from }} className={cn(link, 'text-primary')}>
+                      {t('search.newMessages', { count: unreadMessages })}
+                    </Link>
+                  </li>
+                )}
+                {!over && !exclusion && (
+                  <li className={cn(line, 'text-muted-foreground')}>
+                    <PackagePlus className="mt-0.5 size-4 shrink-0" />
+                    {itemRegistrationText(event, now)}
+                  </li>
+                )}
+                {schedule.map((row) => (
+                  <li key={row.label} className={cn(line, 'text-muted-foreground')}>
+                    <Clock className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      <span className="font-medium text-foreground">{row.label}:</span> {row.value}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {!over && !exclusion && <VolunteerPlanner event={event} />}
+            </>
           )
         }
         actions={
