@@ -61,6 +61,14 @@ test('switch bazaar', async ({ page, isPhone }) => {
   await snap(page, 'organizer-switch-bazaar', { viewport: true });
 });
 
+test('volunteer planning', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/volunteers`);
+  await expect(page.getByRole('heading', { name: 'Helferplan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aus Basarzeiten erstellen' })).toBeEnabled();
+  await snap(page, 'organizer-volunteers');
+});
+
 test('sellers', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
