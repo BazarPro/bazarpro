@@ -34,14 +34,17 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
 
   const organizer = await loginAs(page, ORGANIZER);
   await organizer.goto(`/events/view/${eventId}/sellers`);
-  const plan = await openPlan(organizer);
+  await organizer.getByRole('link', { name: 'Helferplan' }).last().click();
+  const plan = organizer.getByRole('group', { name: 'Helferplan' });
+  await expect(plan.getByRole('button', { name: 'Aus Basarzeiten erstellen' })).toBeVisible();
   await plan.getByRole('button', { name: 'Aus Basarzeiten erstellen' }).click();
   await expect(plan.getByText('Abbau', { exact: true })).toBeVisible();
-  await plan.locator('summary').filter({ hasText: 'Helferbonus' }).click();
+  await plan.getByRole('button', { name: /Helferbonus/ }).click();
   await plan.getByRole('button', { name: /Bonusstufe hinzufügen/ }).click();
   await plan.getByRole('button', { name: 'Speichern' }).click();
-  await expect(plan.locator('summary').filter({ hasText: 'Helferbonus' })).toContainText('· 1');
+  await expect(plan.getByRole('button', { name: /Helferbonus/ })).toContainText('· 1');
 
+  await plan.getByRole('button', { name: 'Schichten' }).click();
   const seller = await loginAs(page, SELLER);
   await seller.goto(`/public-events/${eventId}`);
   const mine = await openPlan(seller);
@@ -70,8 +73,9 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
 }, info) => {
   const { eventId } = createShowcase(info, 'VolunteerSupplies');
   await login(page, ORGANIZER);
-  await page.goto(`/events/view/${eventId}/sellers`);
-  const plan = await openPlan(page);
+  await page.goto(`/events/view/${eventId}/volunteers`);
+  const plan = page.getByRole('group', { name: 'Helferplan' });
+  await plan.getByRole('button', { name: 'Mitbringlisten' }).click();
   await plan.getByRole('button', { name: /Mitbringliste anlegen/ }).click();
   await plan.getByLabel('Aufgabe').fill('Kuchenspende');
   await plan.getByLabel('Beginn').fill('2099-09-10T08:00');

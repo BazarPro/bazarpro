@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { useQuery, useMutation } from '../../lib/api/react';
@@ -70,10 +71,60 @@ describe('volunteer planning', () => {
   });
   it('creates an entire template with one mutation', () => {
     plan.tasks = [];
-    render(<VolunteerPlanner event={event} vendors={[]} />);
-    fireEvent.click(screen.getByText('Helferplan'));
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Aus Basarzeiten erstellen' }));
     expect(change.mock.calls[0][0].action.tasks).toHaveLength(6);
+  });
+  it('previews the selected shifts across sections and only saves those', () => {
+    plan.tasks = [];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: /Kuchentheke/ }));
+    fireEvent.change(screen.getByLabelText(/Minuten pro Schicht/), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Helferbonus' }));
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/events/view/basar/settings?tab=fees'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Schichten' }));
+    expect(screen.getByText('8 Einträge · 34 Plätze')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Aus Basarzeiten erstellen' }));
+    expect(change.mock.calls[0][0].action.tasks).toHaveLength(8);
+  });
+  it('keeps unsaved shifts when creating a supply list in parallel', () => {
+    plan.tasks = [];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Schicht anlegen/ }));
+    fireEvent.change(screen.getByLabelText('Aufgabe'), { target: { value: 'Einlass' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mitbringlisten' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mitbringliste anlegen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schichten' }));
+    expect(screen.getByDisplayValue('Einlass')).toBeVisible();
+  });
+  it('blocks partial generation if a selected task exceeds the shift limit', () => {
+    plan.tasks = [];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner
+          event={{ ...event, endDate: event.startDate + 14 * 86400000 }}
+          vendors={[]}
+        />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText(/Minuten pro Schicht/), { target: { value: '60' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('250');
+    expect(screen.getByRole('button', { name: 'Aus Basarzeiten erstellen' })).toBeDisabled();
   });
   it('lets a seller join without assigning a role or another user', () => {
     render(<VolunteerPlanner event={event} />);
@@ -84,11 +135,21 @@ describe('volunteer planning', () => {
   });
   it('allows guests without an account and disables full varieties', () => {
     plan.tasks = [
-      { ...task, supplies: true, variants: { Apfel: 1, Birne: 3 }, counts: { Apfel: 1 } },
+      {
+        ...task,
+        title: 'Kuchen',
+        supplies: true,
+        variants: { Apfel: 1, Birne: 3 },
+        counts: { Apfel: 1 },
+      },
     ];
-    render(<VolunteerPlanner event={event} vendors={[]} />);
-    fireEvent.click(screen.getByText('Helferplan'));
-    fireEvent.click(screen.getByText('Kasse'));
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mitbringlisten' }));
+    fireEvent.click(screen.getByText('Kuchen'));
     fireEvent.click(screen.getByLabelText('Extern ohne Konto'));
     fireEvent.change(screen.getByLabelText('Name des Gastes'), { target: { value: 'Eva' } });
     expect(screen.getByRole('option', { name: 'Apfel' })).toBeDisabled();

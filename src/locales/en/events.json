@@ -1,5 +1,16 @@
 {
   "volunteers": {
+    "keepBonus": "Your existing reward levels will be kept.",
+    "start": "Plan shifts",
+    "listHint": "For example, cakes or drinks. You can set a limit for each variety.",
+    "previewHint": "Select the tasks you need. You can change times and capacity later.",
+    "suggested": "Event times",
+    "places_one": "{{count}} spot",
+    "places_other": "{{count}} spots",
+    "summary_one": "{{count}} entry · {{places}}",
+    "summary_other": "{{count}} entries · {{places}}",
+    "tooMany": "Maximum 250 entries. Choose longer shifts or fewer tasks.",
+    "fees": "Manage fees",
     "title": "Volunteer plan",
     "shifts": "Shifts",
     "lists": "Supplies",

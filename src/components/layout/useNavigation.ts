@@ -62,7 +62,7 @@ export function useNavigation({
   isAdmin: boolean;
   eventId?: Id<'events'>;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'events']);
   const { changeRole } = useUserRole();
   const { isSingle } = useInstanceConfig();
   // A self-hosted association approves nothing: its admins create the bazaars
@@ -77,6 +77,7 @@ export function useNavigation({
     api.eventRoles.getMyPermissionsForEvent,
     eventId ? { eventId } : 'skip'
   );
+  const roles = useQuery(api.eventRoles.getMyRolesForEvent, eventId ? { eventId } : 'skip');
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -202,6 +203,15 @@ export function useNavigation({
           page: `/events/view/${eventId}/sellers`,
           current: at('sellers'),
         },
+        ...(isAdmin || roles?.includes('organizer')
+          ? [
+              {
+                icon: Calendar,
+                label: t('events:volunteers.title'),
+                page: `/events/view/${eventId}/volunteers`,
+              },
+            ]
+          : []),
         {
           icon: Box,
           label: t('menu.products'),

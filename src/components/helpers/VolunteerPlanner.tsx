@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronDown, Check } from 'lucide-react';
+import { CalendarDays, ChevronDown, Check, Gift, ShoppingBasket, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
@@ -26,9 +26,10 @@ export function VolunteerPlanner({ event, vendors }: Props) {
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: vendors !== undefined });
   const change = useMutation(api.volunteers.change);
   const [expanded, setExpanded] = useState(false);
+  const [section, setSection] = useState<'shifts' | 'lists' | 'bonus'>('shifts');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | 'open' | 'mine'>('all');
-  const [editing, setEditing] = useState<string>();
+  const [editors, setEditors] = useState<{ shifts?: string; lists?: string }>({});
   const now = useNowPassing(plan?.tasks.map((task) => task.starts) ?? []);
   const manager = vendors !== undefined;
   if (!plan || (!manager && !plan.tasks.length)) return null;
@@ -37,6 +38,7 @@ export function VolunteerPlanner({ event, vendors }: Props) {
     setBusy(true);
     try {
       await change({ eventId: event._id, action });
+      if (action.type === 'add' && action.tasks.every((task) => task.supplies)) setSection('lists');
       toast.success(t('saved'));
       return true;
     } catch (error) {
@@ -47,6 +49,173 @@ export function VolunteerPlanner({ event, vendors }: Props) {
     }
   }
   const mine = plan.tasks.filter((task) => plan.entries.some((e) => e.taskId === task.id));
+  const content = (
+    <fieldset
+      aria-label={t('title')}
+      disabled={busy}
+      className={manager ? 'min-w-0 space-y-4 text-sm' : 'min-w-0 space-y-4 px-4 pb-4'}
+    >
+      {manager && (
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+          {(['shifts', 'lists', 'bonus'] as const).map((key) => {
+            const Icon = key === 'shifts' ? Clock : key === 'lists' ? ShoppingBasket : Gift;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={section === key}
+                className="flex flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm sm:flex-row sm:gap-2 sm:text-sm"
+                onClick={() => {
+                  setSection(key);
+                  setFilter('all');
+                }}
+              >
+                <Icon className="size-4" />
+                {t(key)}
+                {key === 'bonus' && !!plan.rewards.length && ' · ' + plan.rewards.length}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {!manager && !!plan.rewards.length && (
+        <div className="rounded-lg bg-muted/50 p-3">
+          <strong>{t('bonus')}</strong>
+          {plan.rewards.map((r) => {
+            const group = event.features?.feeGroups?.find((g) => g.id === r.groupId);
+            return (
+              group && (
+                <p key={String(r.supplies) + r.minimum}>
+                  {t(r.supplies ? 'lists' : 'shifts')} ≥ {r.minimum} · {group.label} (
+                  {group.commission} %)
+                </p>
+              )
+            );
+          })}
+          <p className="text-xs text-muted-foreground">{t('bonusHint')}</p>
+        </div>
+      )}
+      {(!manager
+        ? !!plan.tasks.length
+        : section !== 'bonus' &&
+          plan.tasks.some((task) => task.supplies === (section === 'lists'))) && (
+        <div className="flex flex-wrap gap-3">
+          {(['open', 'mine'] as const).map((f) =>
+            manager && f === 'mine' ? null : (
+              <label key={f} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={filter === f}
+                  onChange={() => setFilter(filter === f ? 'all' : f)}
+                />
+                {t(f)}
+              </label>
+            )
+          )}
+        </div>
+      )}
+      {[false, true].map((supplies) => {
+        const key = supplies ? 'lists' : 'shifts';
+        const editing = editors[key];
+        const setEditing = (value?: string) =>
+          setEditors((current) => ({ ...current, [key]: value }));
+        const tasks = plan.tasks.filter((task) => task.supplies === supplies);
+        if (!manager && !tasks.length) return null;
+        const visible = tasks.filter((task) =>
+          filter === 'mine'
+            ? mine.includes(task)
+            : filter === 'all' || (available(task) && (manager || task.starts > now))
+        );
+        return (
+          <section key={key} hidden={manager && section !== key} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {(!manager || !!tasks.length) && (
+                <h4 className="font-semibold">
+                  {t(key)} · {tasks.reduce((n, s) => n + s.taken, 0)}/
+                  {tasks.reduce((n, s) => n + s.capacity, 0)}
+                </h4>
+              )}
+              {manager && !tasks.length && (
+                <h2 className="text-lg font-semibold">{t(supplies ? 'lists' : 'start')}</h2>
+              )}
+              {manager && editing !== key && (
+                <Button variant="outline" size="sm" onClick={() => setEditing(key)}>
+                  + {t(supplies ? 'list' : 'add')}
+                </Button>
+              )}
+            </div>
+            {manager && editing === key && (
+              <TaskEditor
+                event={event}
+                supplies={supplies}
+                save={save}
+                cancel={() => setEditing(undefined)}
+              />
+            )}
+            {manager &&
+              !tasks.length &&
+              editing !== key &&
+              (supplies ? (
+                <p className="text-muted-foreground">{t('listHint')}</p>
+              ) : (
+                <Templates
+                  key={plan.tasks.length ? 'append' : 'empty'}
+                  event={event}
+                  save={save}
+                  existing={plan.tasks.length}
+                  hasRewards={!!plan.rewards.length}
+                />
+              ))}
+
+            {visible.map((task) =>
+              editing === task.id ? (
+                <TaskEditor
+                  key={task.id}
+                  event={event}
+                  save={save}
+                  task={task}
+                  supplies={supplies}
+                  cancel={() => setEditing(undefined)}
+                />
+              ) : (
+                <TaskRow
+                  key={task.id}
+                  event={event}
+                  vendors={vendors}
+                  task={task}
+                  entries={plan.entries.filter((e) => e.taskId === task.id)}
+                  save={save}
+                  edit={() => setEditing(task.id)}
+                  started={task.starts <= now}
+                  overlap={
+                    !manager &&
+                    !supplies &&
+                    mine.some(
+                      (other) =>
+                        !other.supplies && other.starts < task.ends && task.starts < other.ends
+                    )
+                  }
+                />
+              )
+            )}
+            {!visible.length && !!tasks.length && <p>{t('empty')}</p>}
+          </section>
+        );
+      })}
+      {manager && (
+        <section hidden={section !== 'bonus'}>
+          <Rewards
+            key={JSON.stringify(plan.rewards)}
+            rules={plan.rewards}
+            event={event}
+            save={save}
+          />
+        </section>
+      )}
+      {manager && <p className="border-t pt-3 text-xs text-muted-foreground">{t('help')}</p>}
+    </fieldset>
+  );
+  if (manager) return content;
   return (
     <details className="group/plan my-3 rounded-xl border bg-card text-sm">
       <summary
@@ -56,129 +225,11 @@ export function VolunteerPlanner({ event, vendors }: Props) {
         <CalendarDays className="size-5 shrink-0 text-primary" />
         {t('title')}
         <span className="ml-auto text-xs font-normal text-muted-foreground">
-          {manager
-            ? plan.tasks.map((task) => task.taken).reduce((a, b) => a + b, 0) +
-              ' / ' +
-              plan.tasks.reduce((n, task) => n + task.capacity, 0)
-            : t('mine') + ' · ' + mine.length}
+          {t('mine')} · {mine.length}
         </span>
         <ChevronDown className="size-4 group-open/plan:rotate-180" />
       </summary>
-      {expanded && (
-        <fieldset disabled={busy} className="min-w-0 space-y-4 px-4 pb-4">
-          {manager && <p className="text-muted-foreground">{t('help')}</p>}
-          {manager && !plan.tasks.length && <Templates event={event} save={save} />}
-          {!manager && !!plan.rewards.length && (
-            <div className="rounded-lg bg-muted/50 p-3">
-              <strong>{t('bonus')}</strong>
-              {plan.rewards.map((r) => {
-                const group = event.features?.feeGroups?.find((g) => g.id === r.groupId);
-                return (
-                  group && (
-                    <p key={String(r.supplies) + r.minimum}>
-                      {t(r.supplies ? 'lists' : 'shifts')} ≥ {r.minimum} · {group.label} (
-                      {group.commission} %)
-                    </p>
-                  )
-                );
-              })}
-              <p className="text-xs text-muted-foreground">{t('bonusHint')}</p>
-            </div>
-          )}
-          {!!plan.tasks.length && (
-            <div className="flex flex-wrap gap-3">
-              {(['open', 'mine'] as const).map((f) =>
-                manager && f === 'mine' ? null : (
-                  <label key={f} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={filter === f}
-                      onChange={() => setFilter(filter === f ? 'all' : f)}
-                    />
-                    {t(f)}
-                  </label>
-                )
-              )}
-            </div>
-          )}
-          {[false, true].map((supplies) => {
-            const key = supplies ? 'lists' : 'shifts';
-            const tasks = plan.tasks.filter((task) => task.supplies === supplies);
-            if (!manager && !tasks.length) return null;
-            const visible = tasks.filter((task) =>
-              filter === 'mine'
-                ? mine.includes(task)
-                : filter === 'all' || (available(task) && (manager || task.starts > now))
-            );
-            return (
-              <section key={key} className="space-y-2">
-                <h4 className="font-semibold">
-                  {t(key)} · {tasks.reduce((n, s) => n + s.taken, 0)}/
-                  {tasks.reduce((n, s) => n + s.capacity, 0)}
-                </h4>
-                {visible.map((task) =>
-                  editing === task.id ? (
-                    <TaskEditor
-                      key={task.id}
-                      event={event}
-                      save={save}
-                      task={task}
-                      supplies={supplies}
-                      cancel={() => setEditing(undefined)}
-                    />
-                  ) : (
-                    <TaskRow
-                      key={task.id}
-                      event={event}
-                      vendors={vendors}
-                      task={task}
-                      entries={plan.entries.filter((e) => e.taskId === task.id)}
-                      save={save}
-                      edit={() => setEditing(task.id)}
-                      started={task.starts <= now}
-                      overlap={
-                        !manager &&
-                        !supplies &&
-                        mine.some(
-                          (other) =>
-                            !other.supplies && other.starts < task.ends && task.starts < other.ends
-                        )
-                      }
-                    />
-                  )
-                )}
-                {!visible.length && !!tasks.length && <p>{t('empty')}</p>}
-                {manager &&
-                  (editing === key ? (
-                    <TaskEditor
-                      event={event}
-                      supplies={supplies}
-                      save={save}
-                      cancel={() => setEditing(undefined)}
-                    />
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => setEditing(key)}>
-                      + {t(supplies ? 'list' : 'add')}
-                    </Button>
-                  ))}
-              </section>
-            );
-          })}
-          {manager && (
-            <details className="border-t pt-3">
-              <summary className="mb-2 cursor-pointer font-semibold">
-                {t('bonus')} · {plan.rewards.length}
-              </summary>
-              <Rewards
-                key={JSON.stringify(plan.rewards)}
-                rules={plan.rewards}
-                event={event}
-                save={save}
-              />
-            </details>
-          )}
-        </fieldset>
-      )}
+      {expanded && content}
     </details>
   );
 }

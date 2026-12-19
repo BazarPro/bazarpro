@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -167,10 +168,16 @@ export function TaskEditor({
   );
 }
 
-export function Templates({ event, save }: Props) {
+export function Templates({
+  event,
+  save,
+  existing,
+  hasRewards,
+}: Props & { existing: number; hasRewards: boolean }) {
   const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
   const [source, setSource] = useState('');
+  const [excluded, setExcluded] = useState<number[]>([]);
   const previous = events?.find((e) => e._id === source);
   const plan = useQuery(api.volunteers.plan, previous ? { eventId: previous._id } : 'skip');
   const [minutes, setMinutes] = useState(0);
@@ -186,9 +193,10 @@ export function Templates({ event, save }: Props) {
         cafe: t('cafe'),
         cleanup: t('cleanup'),
       });
-  const tasks = minutes
-    ? base.flatMap((row) => (row.supplies ? [row] : splitTask(row, minutes)))
-    : base;
+  const batches = base.map((row) => (minutes && !row.supplies ? splitTask(row, minutes) : [row]));
+  const selected = batches.filter((_, i) => !excluded.includes(i));
+  const tasks = selected.flat();
+  const tooMany = selected.some((batch) => !batch.length) || tasks.length + existing > 250;
   const rules = plan?.rewards.flatMap((rule) => {
     const old = previous?.features?.feeGroups?.find((g) => g.id === rule.groupId);
     const match = event.features?.feeGroups?.find(
@@ -198,45 +206,84 @@ export function Templates({ event, save }: Props) {
     return match ? [{ ...rule, groupId: match.id }] : [];
   });
   return (
-    <div className="space-y-3 rounded-lg bg-muted/40 p-3">
-      <label>
-        {t('template')}
-        <NativeSelect value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">{t('generate')}</option>
-          {events
-            ?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId)
-            .map((e) => (
-              <option key={e._id} value={e._id}>
-                {e.title} · {new Date(e.startDate).getFullYear()}
-              </option>
-            ))}
-        </NativeSelect>
-      </label>
-      <Duration minutes={minutes} onChange={setMinutes} />
-      {tasks.map((row, i) => (
-        <div key={i} className="flex justify-between gap-2">
-          <span>
-            {row.title}
-            <span className="block text-xs text-muted-foreground">
-              {formatBerlinRange(
-                row.starts,
-                row.ends,
-                i18n.language.startsWith('en') ? 'en' : 'de'
-              )}
+    <div className="space-y-4 rounded-xl border bg-card p-4">
+      <p className="text-muted-foreground">{t('previewHint')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {!existing && (
+          <label className="min-w-0">
+            {t('template')}
+            <NativeSelect
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setExcluded([]);
+              }}
+            >
+              <option value="">{t('suggested')}</option>
+              {events
+                ?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId)
+                .map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.title} · {new Date(e.startDate).getFullYear()}
+                  </option>
+                ))}
+            </NativeSelect>
+          </label>
+        )}
+        <Duration minutes={minutes} onChange={setMinutes} />
+      </div>
+      <div className="divide-y">
+        {base.map((row, i) => (
+          <label key={i} className="flex cursor-pointer items-center gap-3 py-2">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-primary"
+              checked={!excluded.includes(i)}
+              onChange={(e) =>
+                setExcluded(e.target.checked ? excluded.filter((n) => n !== i) : [...excluded, i])
+              }
+            />
+            <span className="min-w-0 flex-1 break-words font-medium">
+              {row.title}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {formatBerlinRange(
+                  row.starts,
+                  row.ends,
+                  i18n.language.startsWith('en') ? 'en' : 'de'
+                )}
+              </span>
             </span>
-          </span>
-          <strong>×{row.capacity}</strong>
-        </div>
-      ))}
-      {previous && plan && !tasks.length && <p>{t('empty')}</p>}
-      {rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
-      <Button
-        disabled={!tasks.length}
-        className="h-auto whitespace-normal"
-        onClick={() => void save({ type: 'add', tasks, rules })}
-      >
-        {previous ? t('copy') : t('generate')}
-      </Button>
+            <span className="text-muted-foreground">
+              {minutes && !row.supplies ? batches[i].length + ' × ' : ''}
+              {t('places', { count: row.capacity })}
+            </span>
+          </label>
+        ))}
+      </div>
+      {previous && plan && !base.length && <p>{t('empty')}</p>}
+      {hasRewards && previous && <p>{t('keepBonus')}</p>}
+      {!hasRewards && !!rules?.length && (
+        <p>
+          {t('bonus')} · {rules.length}
+        </p>
+      )}
+      {!hasRewards && rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <strong>
+          {t('summary', {
+            count: tasks.length,
+            places: t('places', { count: tasks.reduce((sum, row) => sum + row.capacity, 0) }),
+          })}
+        </strong>
+        <Button
+          disabled={!tasks.length || tooMany}
+          className="h-auto whitespace-normal"
+          onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
+        >
+          {previous ? t('copy') : t('generate')}
+        </Button>
+      </div>
+      {tooMany && <p role="alert">{t('tooMany')}</p>}
     </div>
   );
 }
@@ -257,7 +304,17 @@ export function Rewards({ event, save, rules }: Props & { rules: Reward[] }) {
       }}
     >
       <p>{t('bonusHint')}</p>
-      {!groups.length && <p>{t('groupHint')}</p>}
+      {!groups.length && (
+        <p>
+          {t('groupHint')}{' '}
+          <Link
+            className="text-primary underline"
+            to={`/events/view/${event._id}/settings?tab=fees`}
+          >
+            {t('fees')}
+          </Link>
+        </p>
+      )}
       {rows.map((r, i) => (
         <div className="flex flex-wrap items-end gap-2" key={i}>
           <label>

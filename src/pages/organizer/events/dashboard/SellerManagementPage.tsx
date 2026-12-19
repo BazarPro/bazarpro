@@ -1,4 +1,4 @@
-import { VolunteerPlanner } from '../../../../components/helpers/VolunteerPlanner';
+import { CalendarDays } from 'lucide-react';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -12,7 +12,7 @@ import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBa
 import { FeeGroupBadge } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
 import { useQuery } from '../../../../lib/api/react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { Badge } from '../../../../components/ui/badge';
@@ -76,7 +76,7 @@ type SellerFilter = 'all' | 'open' | 'paid' | 'helpers' | 'withoutItems';
 type GroupFilter = 'all' | 'none' | (string & {});
 
 export function SellerManagementPage() {
-  const { t } = useTranslation('organizer');
+  const { t } = useTranslation(['organizer', 'events']);
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -280,7 +280,14 @@ export function SellerManagementPage() {
         />
       )}
 
-      {canManageHelpers && event && vendors && <VolunteerPlanner event={event} vendors={vendors} />}
+      {canManageHelpers && (
+        <Button asChild variant="outline">
+          <Link to={`/events/view/${eventId}/volunteers`}>
+            <CalendarDays />
+            {t('events:volunteers.title')}
+          </Link>
+        </Button>
+      )}
       {clashingCodes.size > 0 && (
         <Alert variant="warning">
           <AlertTriangle />

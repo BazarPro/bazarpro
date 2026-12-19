@@ -1,5 +1,16 @@
 {
   "volunteers": {
+    "keepBonus": "Deine bisherigen Bonusstufen bleiben erhalten.",
+    "start": "Schichten planen",
+    "listHint": "Zum Beispiel Kuchen oder Getränke. Du kannst für jede Sorte eine Höchstmenge festlegen.",
+    "previewHint": "Wähle die Aufgaben aus, die ihr braucht. Zeiten und Plätze kannst du später ändern.",
+    "suggested": "Basarzeiten",
+    "places_one": "{{count}} Platz",
+    "places_other": "{{count}} Plätze",
+    "summary_one": "{{count}} Eintrag · {{places}}",
+    "summary_other": "{{count}} Einträge · {{places}}",
+    "tooMany": "Maximal 250 Einträge. Wähle längere Schichten oder weniger Aufgaben.",
+    "fees": "Gebühren einstellen",
     "title": "Helferplan",
     "shifts": "Schichten",
     "lists": "Mitbringlisten",
