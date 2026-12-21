@@ -4,6 +4,10 @@ global:
   checkNewVersion: false
   sendAnonymousUsage: false
 
+# Reuse backend connections between bursts of catalog updates (#294).
+serversTransport:
+  maxIdleConnsPerHost: 512
+
 entryPoints:
   web:
     address: :80

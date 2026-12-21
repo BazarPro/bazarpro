@@ -4,28 +4,32 @@
 
 /// `sqlx::query(sql).bind(a)….execute(conn).await?`: `sql_exec!(conn, sql, a, …)`
 macro_rules! sql_exec {
-    ($conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+    ($conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {{
+        let _timer = $crate::bench_timing::sql();
         sqlx::query($sql)$(.bind($arg))*.execute($conn).await?
-    };
+    }};
 }
 
 /// `sqlx::query_scalar(sql).bind(a)….fetch(conn).await?`: `sql_scalar!(fetch_one, conn, sql, a, …)`,
 /// likewise with `fetch_optional` and `fetch_all`
 macro_rules! sql_scalar {
-    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {{
+        let _timer = $crate::bench_timing::sql();
         sqlx::query_scalar($sql)$(.bind($arg))*.$fetch($conn).await?
-    };
+    }};
 }
 
 /// `sqlx::query_as(sql).bind(a)….fetch(conn).await?`: `sql_as!(fetch_all, conn, sql, a, …)`,
 /// likewise with `fetch_one` and `fetch_optional`
 macro_rules! sql_as {
-    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {
+    ($fetch:ident, $conn:expr, $sql:expr $(, $arg:expr)* $(,)?) => {{
+        let _timer = $crate::bench_timing::sql();
         sqlx::query_as($sql)$(.bind($arg))*.$fetch($conn).await?
-    };
+    }};
 }
 
 pub mod auth;
+mod bench_timing;
 pub mod config;
 pub mod demo;
 pub mod error;
@@ -59,6 +63,8 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 pub struct AppState {
     pub db: PgPool,
     pub hub: realtime::Hub,
+    /// Bound concurrent visitor-page database work during refetch bursts.
+    pub visitor_queries: Arc<tokio::sync::Semaphore>,
     /// Mutations may wait for locks and retry; they get at most half of the database
     /// connections, so queries of visitors never queue behind them
     pub mutations: Arc<tokio::sync::Semaphore>,
@@ -77,6 +83,9 @@ impl AppState {
         Self {
             db,
             hub: realtime::Hub::new(),
+            visitor_queries: Arc::new(tokio::sync::Semaphore::new(
+                (config.database_max_connections as usize / 2).max(1),
+            )),
             mutations: Arc::new(tokio::sync::Semaphore::new(
                 (config.database_max_connections as usize / 2).max(1),
             )),
