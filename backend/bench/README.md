@@ -605,3 +605,102 @@ im p95. Die Kasseniteration lief diesmal bereits innerhalb der früheren
 Frist aus. Eine unterbrochene Bestätigung im ersten Lauf bleibt daher eine
 plausible Erklärung, ist aber nicht bewiesen. Beide Workflows verfehlten
 die Latenzziele. Alle sieben Messungen hatten null Browserfehler.
+
+### CPU und RAM getrennt vergleichen (#294)
+
+Im Workflow **Verteilter Demo-Lasttest** das Profil `hardware` wählen. Es
+läuft auf vier Ubuntu-24.04-Runnern. Drei erzeugen die Besucherlast. Auf
+dem vierten laufen der Teststack, die fünf Kassen, die Orga, fünf
+Verkäufer-Tabs und zwei Chromium-Tabs. Die öffentliche Demo bleibt bestehen.
+Sie vermittelt die Besucher über drei getrennte, nur an Loopback gebundene
+SSH-Rückleitungen. Kassen und Browser greifen lokal per HTTPS auf Traefik
+zu. Ihre Laufzeiten sind deshalb nur innerhalb dieses Vergleichs sinnvoll
+vergleichbar. Auf dem Demo-Host werden keine Servergrößen geändert.
+
+Der Workflow prüft vier verfügbare CPUs, Docker mit systemd und cgroup v2.
+Pro Lauf haben PostgreSQL, Backend, Frontend, Seed und Traefik eine gemeinsame
+systemd-Slice. Der Workflow begrenzt die CPU-Menge und den gesamten RAM,
+deaktiviert Swap für die Slice und prüft nach dem Start die Prozesszuordnung.
+Kassen, Browser und SSH laufen außerhalb der Slice, teilen aber die VM mit
+den Diensten. Das ist ein Ressourcenvergleich auf einem Runner und kein
+Wechsel zwischen unterschiedlichen AWS-Instanztypen.
+
+Jedes Profil läuft bei 2025 Artikeln mit 1000 und 2000 Besuchern. Gleiche
+Stufen wie im verteilten Test, ohne die separaten Erstaufrufe. Das Artefakt
+`demo-grid` enthält pro Lauf die effektiven Grenzen (`limits`), Zeitstempel,
+CPU-Zähler von Slice und Proxy, Speichermaximum und OOM-Zähler (`hardware`).
+Die CPU-Zeit umfasst auch den Auslauf bis zur letzten Besuchermessung.
+Das Speichermaximum umfasst die Vorbereitung der Testdaten. Ein OOM-Kill
+macht die Messung ungültig. Die CPU des Hosts umfasst auch Browser und
+Lastgenerator. Die Weiterleitung wird separat erfasst (`relay.log`).
+
+**Verteilter Vergleich vom 21.12.2026**
+
+[Messlauf mit sechs Stufen](https://github.com/BazarPro/bazarpro/actions/runs/50818764561)
+mit dem Stand aus #293 (`20d26023`, Backend und Frontend in den Demo-Images
+v2.7.1 ersetzt). Ein Durchgang je Kombination. Laufzeiten sind p95 in ms,
+Nachladen zeigt die Spanne über die drei Besucher-Runner. Die CPU-Zeiten
+sind in Sekunden angegeben.
+
+| Besucher | vCPU | GiB | Scan  | Verkauf | Chromium | Nachladen    | Stack-CPU | davon Traefik | Peak MiB | Artikel | HTTP-Fehler Besucher |
+| -------- | ---- | --- | ----- | ------- | -------- | ------------ | --------- | ------------- | -------- | ------- | -------------------- |
+| 1000     | 2    | 2   | 118.4 | 166.4   | 506      | 454–529      | 43.9      | 20.1          | 970      | 70      | 0/45708              |
+| 1000     | 4    | 2   | 59.9  | 98.8    | 371      | 507.3–551    | 46.1      | 21.3          | 924      | 72      | 0/44140              |
+| 1000     | 4    | 4   | 71.1  | 69.4    | 439      | 453–519      | 50.4      | 22.6          | 980      | 70      | 0/50035              |
+| 2000     | 2    | 2   | 532.2 | 627.7   | 1429     | 1125–1195.8  | 79.6      | 39.0          | 1634     | 70      | 3/86633              |
+| 2000     | 4    | 2   | 458.2 | 750.2   | 1506     | 975.8–1035.4 | 90.0      | 43.0          | 1637     | 70      | 17/90946             |
+| 2000     | 4    | 4   | 482.8 | 597.2   | 1575     | 1213–1305.6  | 92.4      | 47.6          | 1692     | 66      | 0/83552              |
+
+Bei 1000 Besuchern erfüllten alle Profile beide Kassenziele (Scan unter
+300 ms, Verkauf unter 500 ms). Bei 2000 verfehlten alle beide Ziele.
+Der Koordinator meldete den Gesamtlauf als fehlgeschlagen. Die ursprüngliche
+Auswertung wertete zusätzlich leere k6-Checks der Besucher als Fehler.
+Die korrigierte Auswertung derselben Rohdaten markiert nur die drei
+Stufen mit 2000 Besuchern als zu langsam. Die Datenbank
+bestätigte alle 418 Artikel. Keine Browser- oder WebSocket-Fehler und keine
+OOM-Kills. Traefik beanspruchte rund 45–52 % der CPU-Zeit des Stacks.
+
+Bei 2000 Besuchern erreichte der Demo-Host in beiden 2-GiB-Läufen zeitweise
+100 % CPU. Die separat aufgezeichneten Stichproben der Weiterleitung waren
+im ersten und letzten Lauf unvollständig. Das Artefakt enthält `relay.log`
+erst ab dem nächsten Lauf. Die Weiterleitung kann den Besucherdurchsatz
+begrenzen. Vier vCPUs verkürzten die Kassenzeiten bei 1000 Besuchern.
+Ein zusätzlicher Vorteil von 4 GiB ist bei maximal 1692 MiB nicht eindeutig
+erkennbar. Vor einer Entscheidung für 2000 Besucher den Vergleich auf der
+Ziel-VM mit direkt angebundenen Lastgeneratoren wiederholen.
+
+**Direkter Lesetest ohne SSH**
+
+Am 21.12.2026 auf einem Ryzen 5 3600 mit Linux, PostgreSQL 15, Traefik
+3.6.11 und Backend `20d26023` im Release-Modus. Der lokale Test verwendete
+den größten Basar aus `seed` mit 75 Artikeln. Nur der API-Pfad lief über
+Traefik. Das Profil verwendete 512 freie Verbindungen pro Host.
+`taskset` begrenzte Traefik, Backend und PostgreSQL gemeinsam auf CPUs
+0,6 bzw. 0,1,6,7 (ein bzw. zwei physische Kerne mit SMT). k6 lief auf
+2–5 und 8–11. Je Modus vier Läufe in der Reihenfolge 2/4/4/2 mit
+Neustart der Dienste und zwei Sekunden Aufwärmen mit 30 Lesern.
+
+```bash
+k6 run -e VUS=200 -e DURATION=20s -e READ_CAPACITY=1 browse.js
+```
+
+Wie bei `browse.js` vorher BASE und Testdaten einrichten. Bei selbstsigniertem
+Zertifikat im isolierten Test zusätzlich `--insecure-skip-tls-verify` verwenden.
+`READ_CAPACITY=1` verwirft den Antwortkörper in k6 nach dem Transfer.
+Der Standardlauf parst die Antwort wie bisher als JSON.
+Beide Varianten übertrugen rund 21,4 kB pro Anfrage. Alle acht Läufe
+hatten null HTTP-Fehler. Die Prozess-CPU pro Anfrage ergibt sich aus
+der Differenz von Benutzer- und Systemzeit in `/proc/<pid>/stat` geteilt
+durch die Zahl der HTTP-Anfragen.
+
+| JSON in k6 | Logische CPUs | Anfragen/s | HTTP p95 (ms) | Traefik ms/Anfrage | Backend ms/Anfrage |
+| ---------- | ------------: | ---------: | ------------: | -----------------: | -----------------: |
+| ja         |             2 |  3624–3696 |   166,8–170,5 |        0,415–0,421 |        0,085–0,086 |
+| ja         |             4 |  3668–3699 |   163,5–169,4 |        0,489–0,492 |              0,091 |
+| nein       |             2 |  4021–4024 |     71,4–71,9 |              0,412 |        0,081–0,082 |
+| nein       |             4 |  8031–8037 |     46,5–46,7 |        0,418–0,419 |        0,072–0,073 |
+
+Mit JSON-Verarbeitung beanspruchte k6 zeitweise mehr als sieben logische
+CPUs. Ohne diesen Aufwand verdoppelte sich die Leserate fast. Traefik
+verbrauchte pro Anfrage rund fünfmal so viel CPU wie das Backend. Die
+frühere pprof-Messung und der Vergleich der Verbindungspools stehen oben.

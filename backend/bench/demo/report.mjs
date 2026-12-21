@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 const read = (file) => readFileSync(process.argv[2] + '/' + file, 'utf8').trim();
+const hardware = existsSync(process.argv[2] + '/hardware');
 const grid = Boolean(process.env.GRID_STAGE || existsSync(process.argv[2] + '/visitors-1.json'));
 const { metrics } = JSON.parse(read('k6.json'));
 const { samples, failures } = JSON.parse(read('browser.json'));
@@ -7,7 +8,7 @@ const [before, initial] = read('before').split('|').map(Number);
 const [after, total, errors] = read('after').split('|').map(Number);
 const sold = metrics.sold_items?.count ?? 0;
 const p95 = samples.sort((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1];
-console.log('# Basartag auf dem Demo-Server\n');
+console.log(hardware ? '# Hardwarevergleich auf dem Runner\n' : '# Basartag auf dem Demo-Server\n');
 console.log(read('profile'));
 console.log(read('images').replaceAll('\n', '  \n'));
 console.log('\n| Messung | p95 (ms) |\n|---|---:|');
@@ -55,28 +56,72 @@ if (metrics.catalog_loads) {
   );
 }
 
-const rows = read('server.log').split('\n');
-const cpu = rows
-  .filter((line) => line.startsWith('cpu '))
-  .map((line) => line.trim().split(/\s+/).slice(1, 9).map(Number));
-const utilization = [];
-for (let i = 1; i < cpu.length; i++) {
-  const delta = cpu[i].map((n, j) => n - cpu[i - 1][j]);
-  const sum = delta.reduce((a, b) => a + b, 0);
-  if (sum) utilization.push(100 * (1 - (delta[3] + delta[4]) / sum));
+if (hardware) {
+  const values = read('hardware').split(/\s+/).map(Number);
+  const [start, cpu, proxy, , , end, cpuEnd, proxyEnd, peak, kills] = values;
+  if (
+    values.length !== 10 ||
+    values.some((v) => !Number.isFinite(v)) ||
+    end <= start ||
+    cpuEnd <= cpu ||
+    proxyEnd <= proxy ||
+    !peak ||
+    kills
+  )
+    throw Error('Ungültige Hardwaremessung oder OOM-Kill');
+  const duration = (end - start) / 1e9;
+  const stackSeconds = (cpuEnd - cpu) / 1e6;
+  const proxySeconds = (proxyEnd - proxy) / 1e6;
+  console.log(
+    '\nStack-CPU',
+    stackSeconds.toFixed(2),
+    's, davon Traefik',
+    proxySeconds.toFixed(2),
+    's.'
+  );
+  console.log(
+    'Im Mittel',
+    (stackSeconds / duration).toFixed(2),
+    'Kerne. Speichermaximum seit Stackstart',
+    Math.ceil(peak / 1024 ** 2),
+    'MiB.'
+  );
 }
+const rows = read('server.log').split('\n');
+function cpuIntervals(rows) {
+  const cpu = rows
+    .filter((line) => line.startsWith('cpu '))
+    .map((line) => line.trim().split(/\s+/).slice(1, 9).map(Number));
+  const utilization = [];
+  for (let i = 1; i < cpu.length; i++) {
+    const delta = cpu[i].map((n, j) => n - cpu[i - 1][j]);
+    const sum = delta.reduce((a, b) => a + b, 0);
+    if (sum) utilization.push(100 * (1 - (delta[3] + delta[4]) / sum));
+  }
+  return utilization;
+}
+if (hardware && existsSync(process.argv[2] + '/relay.log')) {
+  const relay = cpuIntervals(read('relay.log').split('\n'));
+  if (relay.length)
+    console.log(
+      'CPU des Demo-Hosts mit SSH-Weiterleitung im Mittel',
+      (relay.reduce((a, b) => a + b, 0) / relay.length).toFixed(1) + ' %, maximal',
+      Math.max(...relay).toFixed(1) + ' %.'
+    );
+}
+const utilization = cpuIntervals(rows);
 if (utilization.length) {
   const memory = rows
     .filter((line) => line.startsWith('MemAvailable'))
     .map((line) => Number(line.split(/\s+/)[1]) / 1024);
   console.log(
-    '\nServer-CPU im Mittel',
+    hardware ? '\nGesamter Runner, CPU im Mittel' : '\nServer-CPU im Mittel',
     (utilization.reduce((a, b) => a + b, 0) / utilization.length).toFixed(1) + ' %, maximal',
     Math.max(...utilization).toFixed(1) + ' %. Mindestens',
     Math.floor(Math.min(...memory)),
     'MiB verfügbar.'
   );
-  console.log('\nServer-CPU je Messintervall (0–100 %)\n');
+  console.log('\nHost-CPU je Messintervall (0–100 %)\n');
   for (let i = 0; i < utilization.length; i += 100) {
     console.log(
       '    ' +
@@ -164,7 +209,8 @@ if (existsSync(process.argv[2] + '/local.log')) {
 
 if (grid) {
   const invalid = !sold || after - before !== sold || errors || !p95 || failures;
-  process.exitCode = invalid ? 1 : p95 > 3000 ? 99 : 0;
+  const slow = p95 > 3000 || metrics.scan?.['p(95)'] >= 300 || metrics.sale?.['p(95)'] >= 500;
+  process.exitCode = invalid ? 1 : slow ? 99 : 0;
   for (const group of ['firstvisit-50', 'firstvisit-100', 'visitors']) {
     if (
       group !== 'visitors' &&
@@ -193,9 +239,14 @@ if (grid) {
       const count = visit ? m.updates_received?.count : m.iterations?.count;
       if (!count || !Number.isFinite(failure) || failure >= 0.02)
         throw Error('Unvollständige Messung ' + group + '-' + i);
+      // Older visitor summaries include a checks metric with no samples.
+      const emptyChecks = visit && m.checks?.passes === 0 && m.checks?.fails === 0;
       if (
         !invalid &&
-        (dropped || failure >= 0.001 || m.checks?.value <= 0.999 || m.ws_errors?.count)
+        (dropped ||
+          failure >= 0.001 ||
+          (!emptyChecks && m.checks?.value <= 0.999) ||
+          m.ws_errors?.count)
       )
         process.exitCode = 99;
       console.log(

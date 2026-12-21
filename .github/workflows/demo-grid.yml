@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Alle Stufen oder einzelne Wiederholung (Artikel-Besucher)
+        description: Alle Stufen, Hardwarevergleich oder einzelne Stufe (Artikel-Besucher)
         type: choice
         default: all
-        options: [all, '75-1000', '75-1500', '75-2000', '2025-1000', '2025-1500', '2025-2000']
+        options: [all, hardware, '75-1000', '75-1500', '75-2000', '2025-1000', '2025-1500', '2025-2000']
 permissions:
   contents: read
 concurrency:

@@ -74,6 +74,7 @@ test('grid keeps percentiles separate and distinguishes thresholds from incomple
       JSON.stringify({
         metrics: {
           http_req_failed: { value: errors },
+          checks: { passes: 0, fails: 0, value: 0 },
           updates_received: { count: 10 },
           page_load: { 'p(95)': i * 100 },
           update_refetch: { 'p(95)': i * 50 },
@@ -85,9 +86,30 @@ test('grid keeps percentiles separate and distinguishes thresholds from incomple
   worker(2);
   assert.equal(report().status, 1);
   worker(3);
+  for (const [name, limit] of [
+    ['scan', 300],
+    ['sale', 500],
+  ]) {
+    write(
+      'k6.json',
+      JSON.stringify({ metrics: { sold_items: { count: 2 }, [name]: { 'p(95)': limit } } })
+    );
+    assert.equal(report().status, 99);
+  }
+  write('k6.json', JSON.stringify({ metrics: { sold_items: { count: 2 } } }));
   const ok = report();
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /3 \| 300 \| 150 \| 10 \| 0.000 % \| 200 % \| 1/);
+  write('hardware', '1000000000 1000 500 1000 0\n3000000000 3001000 1000500 10485760 0');
+  write('relay.log', 'cpu  1 0 0 1 0 0 0 0\ncpu  4 0 0 2 0 0 0 0');
+  const hw = report();
+  assert.match(hw.stdout, /SSH-Weiterleitung im Mittel 75.0 %, maximal 75.0 %/);
+  assert.equal(hw.status, 0, hw.stderr);
+  assert.match(hw.stdout, /Stack-CPU 3.00 s, davon Traefik 1.00 s/);
+  assert.match(hw.stdout, /1.50 Kerne.*10 MiB/);
+  write('hardware', '1000000000 1000 500 1000 0\n3000000000 3001000 1000500 10485760 1');
+  assert.equal(report().status, 1);
+  rmSync(join(dir, 'hardware'));
   worker(3, 0.005);
   assert.equal(report().status, 99);
   write('after', '24|125|0');

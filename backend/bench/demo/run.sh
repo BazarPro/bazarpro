@@ -23,42 +23,47 @@ echo "$ITEMS Artikel, $VISITORS Besucher, $CASHIERS Kassen, $SELLERS Verkäufer-
 remote() { ssh -S "$CONTROL" "$TARGET" "$@"; }
 dir=/tmp/$PROJECT
 if [[ -n ${GRID_STAGE:-} ]]; then
-  [[ $GRID_STAGE =~ ^[0-9]+-[0-9]+-(75|2025)-(1000|1500|2000)$ ]] || exit 2
+  [[ $GRID_STAGE =~ ^[0-9]+-[0-9]+-(75|2025)-(1000|1500|2000)(-[24]-[24])?$ ]] || exit 2
   dir=/tmp/bench-grid-$GRID_STAGE
 fi
 compose="cd $dir && sudo -n docker compose -p $PROJECT"
-cleanup() {
-  set +e
-  for pid in ${arrivals:-} ${browser:-} ${monitor:-} ${probe:-} ${load:-}; do kill "$pid" 2>/dev/null; done
-  rm -f .data.json
-  local result=0
-  remote "$compose down -v && rm -rf $dir && sudo systemctl stop $PROJECT.timer" || { echo "Remote cleanup pending"; result=1; }
-  ssh -S "$CONTROL" -O exit "$TARGET"
-  rm -rf "$tmp"
-  if ((result)); then exit 1; fi
-}
-ssh -M -S "$CONTROL" -fnNT -o ExitOnForwardFailure=yes -o BatchMode=yes -o ServerAliveInterval=15 \
-  -i "${DEMO_KEY:-$HOME/.ssh/bazarpro_demo}" -L 127.0.0.1:18443:127.0.0.1:18443 "$TARGET"
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-# HTTP and WebSocket traffic share a dedicated SSH connection. The demo host
-# defaults to 1024 descriptors, exhausted around 500 visitors. Only raise the
-# soft limit of this connection, leaving the system and other sessions alone.
-if (( VISITORS >= 400 )); then
-  remote '
-    set -eu
-    case "$(ps -p "$PPID" -o comm=)" in
-      sshd|sshd-session) ;;
-      *) echo "Unexpected SSH parent" >&2; exit 1 ;;
-    esac
-    soft=$(prlimit --pid "$PPID" --nofile --output SOFT --noheadings)
-    if [ "$soft" -lt 8192 ]; then prlimit --pid "$PPID" --nofile=8192:; fi
-  '
+if [[ -n ${HARDWARE:-} ]]; then
+  source demo/hardware.sh
+else
+  exchange() { remote "$@"; }
+  cleanup() {
+    set +e
+    for pid in ${arrivals:-} ${browser:-} ${monitor:-} ${probe:-} ${load:-}; do kill "$pid" 2>/dev/null; done
+    rm -f .data.json
+    local result=0
+    remote "$compose down -v && rm -rf $dir && sudo systemctl stop $PROJECT.timer" || { echo "Remote cleanup pending"; result=1; }
+    ssh -S "$CONTROL" -O exit "$TARGET"
+    rm -rf "$tmp"
+    if ((result)); then exit 1; fi
+  }
+  ssh -M -S "$CONTROL" -fnNT -o ExitOnForwardFailure=yes -o BatchMode=yes -o ServerAliveInterval=15 \
+    -i "${DEMO_KEY:-$HOME/.ssh/bazarpro_demo}" -L 127.0.0.1:18443:127.0.0.1:18443 "$TARGET"
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM
+  # HTTP and WebSocket traffic share a dedicated SSH connection. The demo host
+  # defaults to 1024 descriptors, exhausted around 500 visitors. Only raise the
+  # soft limit of this connection, leaving the system and other sessions alone.
+  if (( VISITORS >= 400 )); then
+    remote '
+      set -eu
+      case "$(ps -p "$PPID" -o comm=)" in
+        sshd|sshd-session) ;;
+        *) echo "Unexpected SSH parent" >&2; exit 1 ;;
+      esac
+      soft=$(prlimit --pid "$PPID" --nofile --output SOFT --noheadings)
+      if [ "$soft" -lt 8192 ]; then prlimit --pid "$PPID" --nofile=8192:; fi
+    '
+  fi
+  tar -C demo -cf - compose.yml routes.yml | remote "mkdir -m700 $dir && cd $dir && tar xf - &&
+    for service in backend frontend; do sudo docker inspect -f '{{.Config.Image}}' bazarpro-demo-\$service-1; done |
+    sed '1s/^/BACKEND_IMAGE=/;2s/^/FRONTEND_IMAGE=/' > .env && cat .env &&
+    sudo systemd-run --unit=$PROJECT --on-active=$((SECONDS_LOAD+900))s /usr/bin/docker compose -f $dir/compose.yml --env-file $dir/.env -p $PROJECT down -v" | tee "$out/images"
 fi
-tar -C demo -cf - compose.yml routes.yml | remote "mkdir -m700 $dir && cd $dir && tar xf - &&
-  for service in backend frontend; do sudo docker inspect -f '{{.Config.Image}}' bazarpro-demo-\$service-1; done |
-  sed '1s/^/BACKEND_IMAGE=/;2s/^/FRONTEND_IMAGE=/' > .env && cat .env &&
-  sudo systemd-run --unit=$PROJECT --on-active=$((SECONDS_LOAD+900))s /usr/bin/docker compose -f $dir/compose.yml --env-file $dir/.env -p $PROJECT down -v" | tee "$out/images"
 remote "$compose up -d"
 sql="sudo docker exec -i $PROJECT-postgres-1 psql -XAt -U bazarpro -v ON_ERROR_STOP=1"
 export VISITOR_ACCOUNTS=$((VISITORS<200?VISITORS:200))
@@ -75,6 +80,9 @@ remote "while sudo docker inspect $PROJECT-backend-1 >/dev/null 2>&1; do date +%
 monitor=$!
 backend_cpu() { remote "sudo docker exec $PROJECT-backend-1 cat /sys/fs/cgroup/cpu.stat" | awk '/^usage_usec /{print $2}'; }
 if [[ -n ${GRID_STAGE:-} ]]; then
+  if [[ -n ${HARDWARE:-} ]]; then
+    verify_hardware
+  fi
   source demo/coordinate.sh
   export GRID_ROLE=checkout VISITORS=0
 fi
@@ -116,6 +124,7 @@ if [[ -n ${arrivals:-} ]]; then
 fi
 wait "$browser" || status=1
 unset browser
+if [[ -n ${HARDWARE:-} ]]; then hardware_sample >> "$out/hardware"; fi
 backend_cpu >> "$out/backend.cpu"
 kill "$probe" 2>/dev/null || true
 wait "$probe" || true
