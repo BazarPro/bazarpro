@@ -190,9 +190,24 @@ pub async fn require_permission_or(
     permission: Permission,
     outside_team: &'static str,
 ) -> AppResult<Uuid> {
-    let user = ctx.require_user()?;
     // The answer of a query depends on the choice, which is stored on the role
     ctx.read(Topic::Event(event));
+    check_permission(ctx, event, permission, outside_team).await
+}
+
+/// Sale mutations report their own changes. Registering a read on the whole
+/// event here would also publish it as changed and discard the stable catalog.
+pub(super) async fn check_sale_permission(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
+    check_permission(ctx, event, Permission::Sale, "auth.forbidden").await
+}
+
+async fn check_permission(
+    ctx: &mut Ctx,
+    event: Uuid,
+    permission: Permission,
+    outside_team: &'static str,
+) -> AppResult<Uuid> {
+    let user = ctx.require_user()?;
     match team_permissions(ctx.conn(), event, user).await? {
         None => Err(AppError::forbidden(outside_team)),
         Some(permissions) if !permissions.contains(&permission) => Err(permission.missing()),
@@ -206,6 +221,7 @@ pub async fn has_role(
     user: Uuid,
     role: Role,
 ) -> sqlx::Result<bool> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM event_roles
                         WHERE event_id = $1 AND user_id = $2 AND role = $3::event_role_kind)",
@@ -224,6 +240,7 @@ pub async fn has_any_role(
     roles: &[Role],
 ) -> sqlx::Result<bool> {
     let roles: Vec<&str> = roles.iter().map(|role| role.as_str()).collect();
+    let _sql = crate::bench_timing::sql();
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM event_roles
                         WHERE event_id = $1 AND user_id = $2 AND role::text = ANY($3))",

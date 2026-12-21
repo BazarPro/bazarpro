@@ -109,3 +109,49 @@ if (existsSync(process.argv[2] + '/firstvisit.json')) {
     'ausgefallenen Starts.'
   );
 }
+
+if (metrics.scan_total && metrics.sale_total) {
+  console.log('\n| p95 (ms) | Scan | Verkauf |\n|---|---:|---:|');
+  for (const phase of ['total', 'pool', 'permit', 'sql', 'backoff', 'outside']) {
+    const p = (name) => metrics[name + '_' + phase]?.['p(95)']?.toFixed(2) ?? '–';
+    console.log('|', phase, '|', p('scan'), '|', p('sale'), '|');
+  }
+  console.log('\nWiederholungen beim Verkauf', metrics.sale_retries?.count ?? 0);
+  const builds = metrics.catalog_builds?.count ?? 0;
+  console.log(
+    'Katalogberechnungen',
+    builds,
+    'pro gebuchtem Artikel',
+    sold ? (builds / sold).toFixed(3) : '–',
+    'gzip-Antworten',
+    metrics.catalog_compressions?.count ?? '–'
+  );
+  for (const phase of ['sql', 'fingerprint', 'json', 'gzip']) {
+    console.log(
+      'Katalog',
+      phase,
+      'p95',
+      metrics['catalog_' + phase]?.['p(95)']?.toFixed(2) ?? '–',
+      'ms'
+    );
+  }
+}
+if (existsSync(process.argv[2] + '/backend.cpu')) {
+  const [start, end] = read('backend.cpu').split(/\s+/).map(Number);
+  if (end >= start) console.log('\nBackend-CPU', ((end - start) / 1e6).toFixed(2), 's');
+}
+if (existsSync(process.argv[2] + '/local.log')) {
+  const probe = read('local.log')
+    .split('\n')
+    .filter((line) => line.startsWith('200 '))
+    .map((line) => Number(line.split(' ')[1]) * 1000)
+    .sort((a, b) => a - b);
+  if (probe.length)
+    console.log(
+      'Lokale Sonde events.get',
+      probe.length,
+      'Aufrufe, p95',
+      probe[Math.ceil(0.95 * probe.length) - 1].toFixed(1),
+      'ms'
+    );
+}

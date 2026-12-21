@@ -25,7 +25,7 @@ dir=/tmp/$PROJECT
 compose="cd $dir && sudo -n docker compose -p $PROJECT"
 cleanup() {
   set +e
-  for pid in ${arrivals:-} ${browser:-} ${monitor:-} ${load:-}; do kill "$pid" 2>/dev/null; done
+  for pid in ${arrivals:-} ${browser:-} ${monitor:-} ${probe:-} ${load:-}; do kill "$pid" 2>/dev/null; done
   rm -f .data.json
   local result=0
   remote "$compose down -v && rm -rf $dir && sudo systemctl stop $PROJECT.timer" || { echo "Remote cleanup pending"; result=1; }
@@ -69,6 +69,12 @@ audit | tee "$out/before"
 grep -q '^.*|0$' "$out/before"
 remote "while sudo docker inspect $PROJECT-backend-1 >/dev/null 2>&1; do date +%s; head -1 /proc/stat; grep MemAvailable /proc/meminfo; sudo docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.NetIO}}' | grep ^$PROJECT; sleep 2; done" > "$out/server.log" &
 monitor=$!
+backend_cpu() { remote "sudo docker exec $PROJECT-backend-1 cat /sys/fs/cgroup/cpu.stat" | awk '/^usage_usec /{print $2}'; }
+backend_cpu > "$out/backend.cpu"
+# A lightweight reference through the same reverse proxy, without the SSH tunnel.
+remote 'while curl -ksS --max-time 5 -o /dev/null -w "%{http_code} %{time_total}\n" \
+  https://127.0.0.1:18443/api/query/events.get -H "Content-Type: application/json" -d "{}"; do sleep 2; done' > "$out/local.log" &
+probe=$!
 if ((ARRIVALS)); then
   k6 run -q --address=127.0.0.1:0 --insecure-skip-tls-verify --summary-export "$out/firstvisit.json" -e RATE="$ARRIVALS" -e DURATION="${SECONDS_LOAD}s" -e DEMO_RUN=1 firstvisit.js > "$out/firstvisit.log" &
   arrivals=$!
@@ -93,6 +99,10 @@ if [[ -n ${arrivals:-} ]]; then
 fi
 wait "$browser" || status=1
 unset browser
+backend_cpu >> "$out/backend.cpu"
+kill "$probe" 2>/dev/null || true
+wait "$probe" || true
+unset probe
 audit | tee "$out/after"
 node demo/report.mjs "$out" | tee "$out/report.md"
 exit "$status"

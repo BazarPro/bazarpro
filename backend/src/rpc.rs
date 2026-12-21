@@ -8,7 +8,7 @@
 //! Internal functions (internalQuery/internalMutation) can only be run from the CLI.
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -27,6 +27,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::auth::AuthUser;
+use crate::bench_timing::{self, Phase};
 use crate::error::{AppError, AppResult};
 use crate::realtime::{self, Topic};
 
@@ -35,6 +36,7 @@ pub struct Ctx {
     pub state: AppState,
     pub user: Option<Uuid>,
     pub tx: Transaction<'static, Postgres>,
+    pub(crate) catalog_end: Option<chrono::DateTime<chrono::Utc>>,
     topics: Vec<Topic>,
 }
 
@@ -66,6 +68,7 @@ impl Ctx {
             state: state.clone(),
             user: None,
             tx: state.db.begin().await?,
+            catalog_end: None,
             topics: Vec::new(),
         })
     }
@@ -214,19 +217,43 @@ async fn run_query(
     handler: Handler,
     args: Value,
 ) -> AppResult<(Value, Vec<Topic>)> {
+    let (value, ctx) = query_snapshot(state, user, handler, args).await?;
+    Ok((value, ctx.topics))
+}
+
+struct Snapshot {
+    topics: Vec<Topic>,
+    end: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+async fn query_snapshot(
+    state: &AppState,
+    user: Option<Uuid>,
+    handler: Handler,
+    args: Value,
+) -> AppResult<(Value, Snapshot)> {
     let mut ctx = Ctx {
         state: state.clone(),
         user,
-        tx: state
-            .db
-            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            .await?,
+        tx: bench_timing::begin(
+            &state.db,
+            "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+        )
+        .await?,
+        catalog_end: None,
         topics: Vec::new(),
     };
     let result = handler(&mut ctx, args).await;
     // Explicitly, also after an error: the connection goes back to the pool clean
+    let _sql = bench_timing::start(Phase::Sql);
     ctx.tx.rollback().await?;
-    Ok((result?, ctx.topics))
+    Ok((
+        result?,
+        Snapshot {
+            topics: ctx.topics,
+            end: ctx.catalog_end,
+        },
+    ))
 }
 
 /// Demo and test data (seed.*, only allowed on test instances) is written in large
@@ -251,11 +278,14 @@ async fn run_mutation(
     loop {
         let result = async {
             // Held while the transaction is open, released while waiting for a retry
+            let permit = bench_timing::start(Phase::Permit);
             let _permit = state.mutations.acquire().await.expect("never closed");
+            drop(permit);
             let mut ctx = Ctx {
                 state: state.clone(),
                 user,
-                tx: state.db.begin_with(begin_statement(name)).await?,
+                tx: bench_timing::begin(&state.db, begin_statement(name)).await?,
+                catalog_end: None,
                 topics: Vec::new(),
             };
             let work = async {
@@ -271,17 +301,22 @@ async fn run_mutation(
             .await;
             match work {
                 Ok(value) => {
+                    let sql = bench_timing::start(Phase::Sql);
                     ctx.tx.commit().await?;
+                    drop(sql);
                     // The caller refetches as soon as the answer arrives, maybe before the
                     // NOTIFY reached this instance's listener: drop the cached answers now.
                     // The NOTIFY still informs other instances and the WebSockets (#274)
                     for topic in &ctx.topics {
-                        state.hub.cache.invalidate(&topic.key());
+                        state
+                            .hub
+                            .invalidate(&topic.key(), matches!(topic, Topic::Sale(_)));
                     }
                     Ok((value, ctx.topics))
                 }
                 Err(err) => {
                     // Explicitly: the connection goes back to the pool clean
+                    let _sql = bench_timing::sql();
                     let _ = ctx.tx.rollback().await;
                     Err(err)
                 }
@@ -291,6 +326,8 @@ async fn run_mutation(
         match result {
             Err(err) if is_conflict(&err) && attempt < MAX_ATTEMPTS => {
                 tracing::debug!(function = name, attempt, "mutation conflicted, retrying");
+                bench_timing::retry();
+                let _backoff = bench_timing::start(Phase::Backoff);
                 tokio::time::sleep(backoff(attempt)).await;
                 attempt += 1;
             }
@@ -328,12 +365,31 @@ fn find(name: &str, allowed: Kind) -> AppResult<Handler> {
     }
 }
 
-/// A shared answer: the JSON and, made once, its gzip for clients that accept it.
 #[derive(Clone)]
-pub struct Answer {
+pub struct Answer(Arc<Shared>);
+
+enum Shared {
+    Plain(Encoded),
+    Catalog {
+        base: Arc<Catalog>,
+        sold: Vec<usize>,
+        update: Bytes,
+        full: tokio::sync::OnceCell<Encoded>,
+    },
+}
+
+struct Encoded {
     json: Bytes,
     gzip: Bytes,
-    catalog: Option<(String, Bytes)>,
+}
+
+pub(crate) struct Catalog {
+    version: String,
+    topics: Vec<String>,
+    end: Option<chrono::DateTime<chrono::Utc>>,
+    event: Uuid,
+    positions: HashMap<Uuid, usize>,
+    rows: Vec<Vec<u8>>,
 }
 
 /// The position of each item is valid only for this exact public catalog. Normalize
@@ -359,24 +415,91 @@ fn catalog_state(items: &[Value]) -> anyhow::Result<(String, Vec<usize>)> {
     Ok((hex::encode(hash.finalize()), sold))
 }
 
-impl Answer {
-    fn new(mut body: Value, catalog: bool) -> anyhow::Result<Self> {
-        let catalog = if catalog && let Some(items) = body["value"].as_array() {
-            let (version, sold) = catalog_state(items)?;
-            body["catalogVersion"] = json!(version);
-            let update =
-                json!({"catalogVersion": version, "soldIndices": sold, "topics": body["topics"]});
-            Some((version, Bytes::from(serde_json::to_vec(&update)?)))
-        } else {
-            None
+impl Catalog {
+    fn new(mut items: Value, snapshot: Snapshot) -> anyhow::Result<(Self, Vec<usize>)> {
+        let [Topic::Event(event)] = snapshot.topics.as_slice() else {
+            anyhow::bail!("unexpected catalog dependencies")
         };
-        let json = serde_json::to_vec(&body)?;
+        let items = items
+            .as_array_mut()
+            .ok_or_else(|| anyhow::anyhow!("expected catalog array"))?;
+        let timer = bench_timing::start(Phase::Fingerprint);
+        let (version, sold) = catalog_state(items)?;
+        drop(timer);
+        let _timer = bench_timing::start(Phase::Json);
+        for &i in &sold {
+            items[i]["status"] = json!("available");
+            items[i]["sold"] = json!(false);
+        }
+        let mut positions = HashMap::new();
+        let mut rows = Vec::with_capacity(items.len());
+        for (i, item) in items.iter().enumerate() {
+            positions.insert(serde_json::from_value(item["eventProductId"].clone())?, i);
+            rows.push(serde_json::to_vec(item)?);
+        }
+        Ok((
+            Self {
+                version,
+                topics: snapshot.topics.iter().map(Topic::key).collect(),
+                end: snapshot.end,
+                event: *event,
+                positions,
+                rows,
+            },
+            sold,
+        ))
+    }
+
+    async fn sold(&self, state: &AppState) -> AppResult<Vec<usize>> {
+        let ids: Vec<Uuid> = sql_scalar!(
+            fetch_all,
+            &state.db,
+            "SELECT id FROM event_products WHERE event_id=$1 AND status='sold'",
+            self.event
+        );
+        let mut sold: Vec<_> = ids
+            .iter()
+            .filter_map(|id| self.positions.get(id).copied())
+            .collect();
+        sold.sort_unstable();
+        Ok(sold)
+    }
+
+    // Only the first new visitor needs a full copy for this sales snapshot.
+    fn render(&self, sold: &[usize]) -> anyhow::Result<Encoded> {
+        let timer = bench_timing::start(Phase::Json);
+        let mut json =
+            serde_json::to_vec(&json!({"catalogVersion":self.version,"topics":self.topics}))?;
+        json.pop();
+        json.extend_from_slice(br#","value":["#);
+        let mut sold = sold.iter().copied().peekable();
+        for (i, row) in self.rows.iter().enumerate() {
+            if i > 0 {
+                json.push(b',');
+            }
+            if sold.next_if_eq(&i).is_some() {
+                let mut item: Value = serde_json::from_slice(row)?;
+                item["status"] = json!("sold");
+                item["sold"] = json!(true);
+                serde_json::to_writer(&mut json, &item)?;
+            } else {
+                json.extend_from_slice(row);
+            }
+        }
+        json.extend_from_slice(b"]}");
+        drop(timer);
+        Encoded::new(json)
+    }
+}
+
+impl Encoded {
+    fn new(json: Vec<u8>) -> anyhow::Result<Self> {
+        let _gzip = bench_timing::start(Phase::Gzip);
         let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(&json)?;
         Ok(Self {
             gzip: encoder.finish()?.into(),
             json: json.into(),
-            catalog,
         })
     }
 }
@@ -418,7 +541,10 @@ pub async fn query_handler(
     let mut key = format!("{name}\n{args}");
     if let Some(signed_in) = user {
         let audience = match FUNCTIONS.audience(&name) {
-            Some(check) => check(&mut *state.db.acquire().await?, signed_in, &args).await?,
+            Some(check) => {
+                let _permit = state.visitor_queries.acquire().await.expect("never closed");
+                check(&mut *state.db.acquire().await?, signed_in, &args).await?
+            }
             None => Audience::Personal,
         };
         match audience {
@@ -430,35 +556,76 @@ pub async fn query_handler(
             }
         }
     }
-    let answer = run_query_body(&state, user, handler, args);
+    let catalog = name == "eventProducts.getProductsForEvent" && user.is_none();
     let shared = state
         .hub
         .cache
-        .get_or_compute(key, || async {
-            let (body, topics) = answer.await?;
+        .get_or_compute(key.clone(), || async {
+            if !catalog {
+                let (body, topics) = run_query_body(&state, user, handler, args).await?;
+                let bytes = serde_json::to_vec(&body).map_err(anyhow::Error::from)?;
+                return Ok((
+                    Answer(Arc::new(Shared::Plain(Encoded::new(bytes)?))),
+                    topics,
+                ));
+            }
+            let mut initial = None;
+            let base = state
+                .hub
+                .catalogs
+                .get_or_compute(key, || async {
+                    let (items, snapshot) = query_snapshot(&state, None, handler, args).await?;
+                    let (base, sold) = Catalog::new(items, snapshot)?;
+                    initial = Some(sold);
+                    let topics = base.topics.clone();
+                    Ok((Arc::new(base), topics))
+                })
+                .await?;
+            let sold = match initial {
+                Some(sold) => sold,
+                None => base.sold(&state).await?,
+            };
+            let topics = base.topics.clone();
+            let update = json!({"catalogVersion":base.version,"topics":topics,"soldIndices":sold});
+            let update = Bytes::from(serde_json::to_vec(&update).map_err(anyhow::Error::from)?);
             Ok((
-                Answer::new(
-                    body,
-                    name == "eventProducts.getProductsForEvent" && user.is_none(),
-                )?,
+                Answer(Arc::new(Shared::Catalog {
+                    base,
+                    sold,
+                    update,
+                    full: Default::default(),
+                })),
                 topics,
             ))
         })
         .await?;
-    if let Some((version, update)) = shared.catalog
-        && headers
-            .get("x-catalog-version")
-            .is_some_and(|v| v == version.as_str())
-    {
-        return Ok(json_response(update));
-    }
+    let encoded = match shared.0.as_ref() {
+        Shared::Plain(bytes) => bytes,
+        Shared::Catalog {
+            base,
+            sold,
+            update,
+            full,
+        } => {
+            if base.end.is_some_and(|end| end < chrono::Utc::now()) {
+                return Ok(Json(json!({"value":[],"topics":base.topics})).into_response());
+            }
+            if headers
+                .get("x-catalog-version")
+                .is_some_and(|v| v == base.version.as_str())
+            {
+                return Ok(json_response(update.clone()));
+            }
+            full.get_or_try_init(|| async { base.render(sold) }).await?
+        }
+    };
     let accepts_gzip = headers
         .get_all(header::ACCEPT_ENCODING)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .any(|value| value.contains("gzip"));
     if !accepts_gzip {
-        return Ok(json_response(shared.json));
+        return Ok(json_response(encoded.json.clone()));
     }
     // Already compressed: the compression layer passes it on as it is
     Ok((
@@ -467,7 +634,7 @@ pub async fn query_handler(
             (header::CONTENT_ENCODING, "gzip"),
             (header::VARY, "accept-encoding"),
         ],
-        shared.gzip,
+        encoded.gzip.clone(),
     )
         .into_response())
 }

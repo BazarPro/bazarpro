@@ -93,6 +93,7 @@ pub async fn relations_of_product(
     conn: &mut PgConnection,
     product: Uuid,
 ) -> sqlx::Result<Vec<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = $1 ORDER BY ep.created_at, ep.id"
     )))
@@ -106,6 +107,7 @@ pub async fn relation(
     event: Uuid,
     product: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.event_id = $1 AND ep.product_id = $2"
     )))
@@ -119,6 +121,7 @@ pub async fn relation_by_id(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.id = $1"
     )))
@@ -750,6 +753,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(Vec::new());
     };
+    ctx.catalog_end = Some(event.end_date);
     let viewer = ctx.user;
     let team = match viewer {
         Some(user) => has_any_role_or_admin(ctx.conn(), event_id, user, &TEAM).await?,

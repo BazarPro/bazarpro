@@ -1,3 +1,4 @@
+import { timing } from './timing.js';
 // Bazaar day: cash desks sell items while visitors keep the event page open with live
 // updates, the way the app's API client does it (queries over HTTP, the WebSocket only
 // names changed topics, then the affected queries are refetched).
@@ -188,6 +189,7 @@ export function visitor() {
     try {
       entry.topics = res.json('topics') || [];
       if (entry.name === 'eventProducts.getProductsForEvent') {
+        timing(entry.name, res);
         entry.catalogVersion = res.json('catalogVersion');
         if (res.json('soldIndices') !== undefined) catalogUpdates.add(1);
         else catalogLoads.add(1);

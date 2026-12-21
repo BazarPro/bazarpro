@@ -67,7 +67,7 @@ fn rpc_routes() -> Router<AppState> {
 /// a handler in the middle of a database call can hand its connection back to the pool
 /// with the transaction still open, and a mutation would stop halfway.
 async fn run_to_completion(request: Request, next: Next) -> Response {
-    match tokio::spawn(next.run(request)).await {
+    match tokio::spawn(crate::bench_timing::run(request, next)).await {
         Ok(response) => response,
         Err(err) => {
             tracing::error!(error = %err, "request task failed");

@@ -15,6 +15,7 @@ services:
       SITE_URL: https://127.0.0.1:18443
       BAZARPRO_MODE: platform
       RUST_LOG: warn
+      BENCH_TIMING: '1'
     volumes: ['files:/data/files']
     ulimits:
       nofile: 65536

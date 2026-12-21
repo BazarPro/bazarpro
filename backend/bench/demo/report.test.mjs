@@ -22,6 +22,28 @@ test('report checks new purchases against the seeded baseline and validates brow
   const ok = report();
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /20\.00 € Umsatz/);
+  write('backend.cpu', '10000\n2010000\n');
+  write('local.log', '000 5.000\n200 0.083\n200 0.012\n');
+  write(
+    'k6.json',
+    JSON.stringify({
+      metrics: {
+        sold_items: { count: 2 },
+        catalog_builds: { count: 1 },
+        catalog_compressions: { count: 2 },
+        scan_total: { 'p(95)': 15 },
+        sale_total: { 'p(95)': 70 },
+        sale_retries: { count: 3 },
+      },
+    })
+  );
+  const measured = report();
+  assert.equal(measured.status, 0, measured.stderr);
+  assert.match(measured.stdout, /Backend-CPU 2\.00 s/);
+  assert.match(measured.stdout, /2 Aufrufe, p95 83\.0 ms/);
+  assert.match(measured.stdout, /total \| 15\.00 \| 70\.00/);
+  assert.match(measured.stdout, /Wiederholungen beim Verkauf 3/);
+  assert.match(measured.stdout, /Katalogberechnungen 1 pro gebuchtem Artikel 0\.500/);
   write('after', '22|415.40|0');
   assert.equal(report().status, 1);
   write('after', '23|425.40|1');

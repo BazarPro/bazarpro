@@ -395,3 +395,127 @@ beim Verkauf und 1062 ms im Browser. Alle 68 Artikel waren korrekt verbucht
 und alle Grenzwerte eingehalten. Die Streuung der beiden kurzen Läufe ist
 groß. Aus der einzelnen Messung pro Stufe lässt sich keine verlässliche
 Produktionsgrenze ableiten.
+
+### Katalog und Kasse unter Last (#381, #382)
+
+Bei einem Verkauf oder Storno bleibt die Reihenfolge der öffentlichen Artikel
+erhalten. Der Server liest die aktuell verkauften Zuordnungen und bildet sie
+auf die Positionen der sichtbaren Artikel ab. Eine Aktualisierung enthält
+immer den gesamten Verkaufsstand. Für neue Besucher oder eine abweichende
+Version entsteht die vollständige komprimierte Antwort beim ersten Bedarf.
+Änderungen an Inhalten und Zugriff, das Entfernen aus anderen Basaren,
+ein Verbindungsverlust zum Listener und der Ablauf der Cache-Frist von zehn
+Sekunden verwerfen auch die Basis. Die Rollenprüfung bleibt pro Anfrage
+erhalten. Das Veranstaltungsende wird auch bei einem Cache-Treffer geprüft.
+
+Der Demo-Stack setzt `BENCH_TIMING=1`. Das Backend liefert damit je Anfrage
+über `Server-Timing` ausschließlich Zeiten und Zähler. k6 speichert Aggregate.
+Die lokale Sonde fragt alle zwei Sekunden über HTTPS auf dem Demo-Host
+`events.get` ab. Sie erfasst die Erreichbarkeit über denselben Proxy ohne
+SSH-Tunnel. Die Serverzeiten für die Kasse stammen direkt aus dem jeweiligen
+Scan oder Verkauf. Das Skript misst die CPU-Zeit des Backend-Containers über
+`cpu.stat` zwischen Start und Ende der Lastgeneratoren.
+
+Am 21.12.2026 liefen pro Stufe zwei Durchgänge mit je 5.000 Artikeln,
+fünf Kassen, fünf Verkäufer-Tabs, einer Orga, 30 % angemeldeten Besuchern,
+zwei Chromium-Tabs und zwei neuen Seitenaufrufen je Sekunde. Nach 20 s
+Anstieg folgten 30 s Volllast und der Auslauf. Auf der Demo liefen getrennte
+Container mit eigener Datenbank und lokalen Release-Binaries, vorher mit
+dem Verhalten von `a7a4905e` plus Messung. Die folgenden Zeiten sind p95
+in Millisekunden. A und B stehen für einzelne Läufe.
+
+**Katalog und Besucher**
+
+„Aufbau“ zählt vollständige Berechnungen mit Fingerabdruck, die k6 beim
+Abruf des Besucherkatalogs beobachtet hat. Ein anderer Client kann den
+Cache zuerst füllen. Die Zähler sind deshalb Untergrenzen. Die Bezugsgröße
+ist die Zahl gebuchter Artikel, ein Warenkorb umfasst bis zu zwei Artikel.
+„gzip“ zählt vollständige Komprimierungen, CPU-s die Backend-Prozessorzeit
+in Sekunden. Nachladen ist nach anonymen und angemeldeten Besuchern
+getrennt. Ausfälle sind verpasste Starts beim Erstaufruf.
+
+| Lauf           | Artikel | Aufbau | je Artikel | gzip | CPU‑s | Nachladen | angemeldet | Chromium | Ausfälle |
+| -------------- | ------: | -----: | ---------: | ---: | ----: | --------: | ---------: | -------: | -------: |
+| 200 vorher A   |      70 |     29 |      0.414 |   29 | 10.98 |       550 |        638 |     1975 |        0 |
+| 200 vorher B   |      70 |     32 |      0.457 |   32 | 12.01 |       433 |        437 |      951 |        0 |
+| 200 nachher A  |      70 |      4 |      0.057 |   26 |  9.77 |       545 |        648 |     1247 |        0 |
+| 200 nachher B  |      68 |      5 |      0.074 |   24 |   8.7 |       430 |        516 |     1463 |        0 |
+| 500 vorher A   |      64 |     26 |      0.406 |   26 | 15.71 |      1003 |       1307 |     2814 |        0 |
+| 500 vorher B   |      60 |     28 |      0.467 |   28 | 16.32 |      1095 |       1347 |     4719 |        1 |
+| 500 nachher A  |      66 |      3 |      0.045 |   27 |  13.8 |       764 |       1173 |     1481 |        0 |
+| 500 nachher B  |      64 |      4 |      0.062 |   26 | 13.21 |       652 |        855 |     1780 |        0 |
+| 1000 nachher A |      52 |      5 |      0.096 |   26 | 16.36 |      2177 |       2601 |     4452 |        7 |
+| 1000 nachher B |      52 |      4 |      0.077 |   22 | 15.87 |      2572 |       2864 |     5267 |        6 |
+
+**Zeit an der Kasse**
+
+Auf Scan und Verkauf folgen jeweils die gesamte gemessene Serverzeit,
+Wartezeit auf Verbindungen einschließlich Anmeldung, Zeit in SQLx-Aufrufen
+und die übrige HTTP-Dauer außerhalb des Handlers. k6 misst diese Differenz
+pro Anfrage. Darin stecken unter anderem Proxy, Transport und Wartezeiten
+vor dem Handler. Die p95 der Spalten gehören oft zu verschiedenen Anfragen
+und lassen sich deshalb nicht addieren. SQLx misst auch das Warten auf die
+Antwort und die Wiederaufnahme des Tasks. Vorher wurden die gemeinsamen
+SQL-Makros erfasst, nachher zusätzlich direkte SQLx-Aufrufe etwa für Rollen
+und Artikelzuordnungen. Die SQL-Spalte ist deshalb nur innerhalb derselben
+Version vergleichbar. Auf dem Rechner des Lastgenerators liefen zeitweise
+auch lokale Builds und Tests. Das kann die Streuung erhöhen. Die Wartezeit auf die Mutationsfreigabe lag gerundet
+im p95 bei 0 ms. Es gab keine Konfliktwiederholungen. Scans sind Lesezugriffe
+ohne Mutationsfreigabe oder Wiederholung.
+
+| Lauf           | Scan | Server | Pool | SQL | Rest | Verkauf | Server | Pool | SQL | Rest | Sonde |
+| -------------- | ---: | -----: | ---: | --: | ---: | ------: | -----: | ---: | --: | ---: | ----: |
+| 200 vorher A   |  230 |    133 |   19 |  51 |   61 |     222 |    178 |   18 |  68 |   81 |   155 |
+| 200 vorher B   |  291 |    154 |   51 |  48 |   97 |     177 |    110 |    9 |  60 |   61 |   162 |
+| 200 nachher A  |  487 |    355 |  118 | 270 |  228 |     432 |    319 |   14 | 253 |  185 |   134 |
+| 200 nachher B  |  451 |    287 |   49 | 225 |  282 |     199 |    146 |    7 | 127 |   73 |    64 |
+| 500 vorher A   |  631 |    287 |  260 |  53 |  500 |     794 |    553 |  315 | 153 |  418 |   508 |
+| 500 vorher B   |  803 |    338 |  303 | 150 |  628 |    2089 |   1084 |  390 | 342 | 1254 |   348 |
+| 500 nachher A  |  577 |    277 |  119 | 231 |  474 |    1068 |    565 |   73 | 459 |  495 |   533 |
+| 500 nachher B  |  641 |    146 |   40 | 121 |  580 |     498 |    301 |   19 | 255 |  409 |   533 |
+| 1000 nachher A | 1779 |    340 |   41 | 269 | 1733 |    2561 |    464 |   29 | 297 | 2342 |  1444 |
+| 1000 nachher B | 1862 |    309 |   67 | 226 | 1812 |    1881 |    418 |   16 | 374 | 1800 |  2393 |
+
+**Kosten des Katalogs**
+
+SQL und Fingerabdruck beziehen sich auf vollständige Berechnungen. JSON und
+gzip werden bei Bedarf auch getrennt davon ausgeführt. Vorher wurde bei
+jeder beobachteten Berechnung komprimiert. Bei wenigen Berechnungen liegt
+der p95 nahe dem Maximum.
+
+| Lauf           | SQL | Fingerabdruck | JSON | gzip |
+| -------------- | --: | ------------: | ---: | ---: |
+| 200 vorher A   | 297 |            85 |   15 |   78 |
+| 200 vorher B   | 325 |            95 |   28 |  190 |
+| 200 nachher A  | 346 |            71 |   17 |  396 |
+| 200 nachher B  | 301 |            94 |   22 |   91 |
+| 500 vorher A   | 762 |           155 |   56 |  243 |
+| 500 vorher B   | 651 |           267 |   58 |  226 |
+| 500 nachher A  | 746 |           167 |   50 |  356 |
+| 500 nachher B  | 225 |            63 |   25 |  215 |
+| 1000 nachher A | 561 |           188 |   72 |  251 |
+| 1000 nachher B | 397 |           168 |   42 |  261 |
+
+**Einordnung**
+
+- Beim ersten Vergleich mit 500 Besuchern zeigte sich eine lange Warteschlange
+  am Datenbankpool. Die parallelen Sitzungs- und Berechtigungsprüfungen der
+  Besucherseite dürfen nun zusammen höchstens die Hälfte der konfigurierten
+  Poolgröße belegen. Die Poolwartezeit beim Verkauf sank bei 500 Besuchern
+  von 315–390 auf 19–73 ms. Neue Besucher benötigen weiterhin eine vollständige
+  Antwort. Die Zahl der Komprimierungen blieb deshalb bei 500 Besuchern fast gleich.
+- Bei 200 Besuchern stieg der Scan von 230–291 auf 451–487 ms. Der Verkauf
+  blieb in beiden Läufen im p95 unter 500 ms. Bei 500 Besuchern war das anonyme Nachladen
+  schneller, der Verkauf blieb nur einmal unter 500 ms. Kein neuer Lauf
+  erreichte das Scan-Ziel von unter 300 ms. Die beiden Änderungen wurden
+  gemeinsam geprüft. Ihr jeweiliger Anteil lässt sich daraus nicht ableiten.
+- Bei 1.000 Besuchern wurde nur der neue Stand geprüft. Die lange HTTP-Zeit
+  außerhalb des Handlers und die ebenfalls langsame lokale Sonde sprechen
+  für einen weiteren Test mit getrennten Lastgeneratoren und eigenem
+  Verbindungsweg für die Kasse (#293). Zwei kurze Läufe auf zwei vCPUs
+  ergeben keine verlässliche Produktionsgrenze.
+- In den zehn ausgewerteten Läufen stimmten alle 636 bestätigten Artikel
+  mit den zusätzlichen Buchungen überein. Keine doppelten Käufe, Abweichungen
+  bei Status oder Betragsaufteilung, HTTP- oder WebSocket-Fehler im Basartag
+  und keine Browserfehler. Verpasste Erstaufrufe und Zeitüberschreitungen
+  der Zielwerte sind separat ausgewiesen.

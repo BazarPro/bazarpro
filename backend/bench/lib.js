@@ -1,3 +1,4 @@
+import { timing } from './timing.js';
 // Shared by the k6 scenarios: calls a query or mutation like the app's API client.
 import http from 'k6/http';
 import { SharedArray } from 'k6/data';
@@ -27,6 +28,7 @@ export function call(type, name, args, params = {}) {
     headers: { 'content-type': 'application/json', ...(rest.headers || {}) },
     tags: { fn: name, ...(rest.tags || {}) },
   });
+  if (name === 'purchases.getCheckoutItem' || name === 'purchases.sellProducts') timing(name, res);
   const code = res.status === 200 ? null : String(res.body).match(/"code":"([^"]+)"/)?.[1];
   const ok = check(res, { [name]: (r) => r.status === 200 || expected.includes(code) });
   if (!ok && __ENV.DEBUG) console.log(name, res.status, String(res.body).slice(0, 300));
