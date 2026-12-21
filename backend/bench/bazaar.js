@@ -33,6 +33,8 @@ const updates = new Counter('updates_received');
 const wsErrors = new Counter('ws_errors');
 
 const demo = __ENV.DEMO_RUN === '1';
+const visitorsOnly = __ENV.GRID_ROLE === 'visitor';
+const checkoutOnly = __ENV.GRID_ROLE === 'checkout';
 const soldItems = new Counter('sold_items');
 const scan = new Trend('scan', true);
 const seconds = demo ? parseInt(DURATION, 10) + 20 : 0;
@@ -44,28 +46,29 @@ export const options = {
         'rate<0.001',
       ],
       checks: ['rate>0.999'],
-      sold_items: ['count>0'],
-      sale: ['p(95)<500'],
-      scan: ['p(95)<300'],
-      ws_errors: ['count==0'],
-      updates_received: ['count>0'],
+      ...(!visitorsOnly && { sold_items: ['count>0'], sale: ['p(95)<500'], scan: ['p(95)<300'] }),
+      ...(!checkoutOnly && { ws_errors: ['count==0'], updates_received: ['count>0'] }),
     },
   }),
   scenarios: {
-    ...(demo && {
-      sellers: {
-        executor: 'constant-vus',
-        exec: 'seller',
-        vus: Number(__ENV.SELLERS),
-        duration: seconds + 's',
-      },
-      organizer: { executor: 'constant-vus', exec: 'organizer', vus: 1, duration: seconds + 's' },
-    }),
+    ...(demo &&
+      !visitorsOnly && {
+        sellers: {
+          executor: 'constant-vus',
+          exec: 'seller',
+          vus: Number(__ENV.SELLERS),
+          duration: seconds + 's',
+        },
+        organizer: { executor: 'constant-vus', exec: 'organizer', vus: 1, duration: seconds + 's' },
+      }),
     ...(CASHIERS > 0 && {
       cashiers: {
         executor: 'constant-vus',
         exec: 'cashier',
         vus: CASHIERS,
+        // A final cart may still be waiting for two scans and one sale
+        // (up to 60s each). Let it record the response before the audit.
+        ...(demo && { gracefulStop: '210s' }),
         duration: demo ? seconds + 's' : DURATION,
       },
     }),

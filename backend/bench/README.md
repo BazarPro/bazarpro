@@ -519,3 +519,89 @@ der p95 nahe dem Maximum.
   bei Status oder Betragsaufteilung, HTTP- oder WebSocket-Fehler im Basartag
   und keine Browserfehler. Verpasste Erstaufrufe und Zeitüberschreitungen
   der Zielwerte sind separat ausgewiesen.
+
+### Verteilter Demo-Lasttest (#293)
+
+Der manuelle GitHub-Actions-Workflow **Verteilter Demo-Lasttest** braucht
+vier gleichzeitig verfügbare Linux-Runner. Er verwendet dieselbe Demo-Konfiguration
+wie der einzelne Lasttest und belegt dieselbe Concurrency-Gruppe. Alle vier Jobs
+gemeinsam starten, auch bei einer Wiederholung. Die Kennung aus Run-ID und
+Versuch verhindert, dass ein neuer Lauf alte Ergebnisse übernimmt.
+
+- Rechner 0 richtet den isolierten Stack ein. Fünf Kassen, fünf Verkäufer,
+  eine Orga und zwei Chromium-Tabs laufen über seine eigene SSH-Verbindung.
+  Nur dieser Rechner schreibt Verkäufe. Die Prüfung vergleicht bestätigte
+  Artikel mit dem Buchungszuwachs und kontrolliert Status und Betragsaufteilung.
+- Rechner 1 bis 3 starten jeweils einen eigenen k6-Prozess mit separatem
+  SSH-Tunnel zum lokalen HTTPS-Port des Teststacks. Sie erhalten Basar-ID
+  und synthetische Besuchersitzungen. Die Verteilung der Besucher beträgt
+  334/333/333, 500/500/500 und 667/667/666. 30 % der Besuche sind angemeldet.
+- Vor der ersten Stufe laufen getrennte Erstaufruftests über jeweils 30 s
+  mit insgesamt 50 und 100 Starts/s. Danach folgen pro Artikelzahl drei
+  Basartage mit 20 s Anstieg, 30 s Volllast und Auslauf. Jeder Basartag
+  startet mit einer eigenen Datenbank. Die Besucher starten nach gemeinsamer
+  Freigabe. Die Initialisierung von k6 kann den Start geringfügig verschieben.
+- Im Artefakt `demo-grid` liegen die Einzelberichte, k6-Aggregate und
+  Prozessmessungen. Die Einzelwerte pro Rechner bleiben getrennt. Der
+  Durchschnitt dreier p95 wäre kein p95 für alle Anfragen. Die CPU-Angabe
+  pro k6-Prozess entspricht der verbrauchten CPU-Zeit geteilt durch die
+  Laufzeit, 100 % entspricht einem Kern.
+- Verfehlte Zeitziele oder ausgefallene Starts markieren den Workflow
+  am Ende als fehlgeschlagen. Unvollständige Messungen, Buchungsfehler
+  oder eine HTTP-Fehlerquote ab 2 % auf einem Besucherrechner brechen die
+  Serie ab. Bei vorzeitigem Abbruch gibt es Wartefristen für die anderen
+  Rechner und einen unabhängigen Aufräumtimer für die Container.
+
+**Messung am 21.12.2026**
+
+[Erster Durchlauf](https://github.com/BazarPro/bazarpro/actions/runs/50812235901)
+mit vier GitHub-gehosteten Ubuntu-24.04-Runnern und k6 1.4.2. Der Teststack
+verwendete die Demo-Images v2.7.1 mit eingebundenem Frontend und Backend
+des PR-Stands `20d26023`. Der reguläre Workflow verwendet die auf der Demo
+installierten Images. Die Ergebnisse beziehen sich auf die Demo mit zwei
+vCPUs und rund 1,86 GiB RAM. Alle drei Besucherrechner erreichten ihre
+vorgesehene VU-Zahl. Das ist die Lastvorgabe, keine Zählung gleichzeitig
+offener WebSockets. Die Messung enthält SSH- und Netzwerklatenz.
+
+Zeiten in ms (p95). Bei Seite und Nachladen steht die Spanne der drei
+Rechner für anonyme Besucher. Die Kasse misst Ende zu Ende. Die letzte
+Spalte vergleicht bestätigte Artikel mit zusätzlichen Datenbankbuchungen.
+
+| Artikel | Besucher |       Seite |   Nachladen | Scan | Verkauf | Chromium | WS-Fehler | Bestätigt / gebucht |
+| ------: | -------: | ----------: | ----------: | ---: | ------: | -------: | --------: | ------------------: |
+|      75 |     1000 |   4369–4790 |   1399–1420 | 1261 |    1373 |     3425 |         0 |             40 / 40 |
+|      75 |     1500 |  9472–10502 |   2624–2806 | 1825 |    2286 |     5407 |         0 |             40 / 40 |
+|      75 |     2000 | 26481–27652 | 12004–12479 | 3393 |    5869 |    12469 |         0 |             30 / 30 |
+|    2025 |     1000 |   6179–6699 |   2599–2672 | 2401 |    1589 |     7859 |         0 |             52 / 52 |
+|    2025 |     1500 |  9214–11268 |   2657–3178 | 2888 |    2240 |     3958 |         0 |             50 / 50 |
+|    2025 |     2000 | 21523–29642 | 13376–16420 | 7772 |   11604 |    11523 |        54 |             36 / 40 |
+
+Die Erstaufrufe laden die HTML-Seite mit Skripten und Styles über neue
+Verbindungen. Bei 50/s wurden 1502 Aufrufe abgeschlossen, kein Start fiel
+aus (p95 599–638 ms). Bei 100/s waren es 2873 Aufrufe und 129 verpasste
+Starts (p95 2952–4492 ms). Die gesendeten Anfragen beider Stufen hatten
+keine HTTP-Fehler.
+
+Die Besucherprozesse beanspruchten im Basartag durchschnittlich je 21–44 %
+eines Kerns. Die Server-CPU erreichte in allen Stufen kurzzeitig mindestens
+99,7 %. Bei 2025 Artikeln sank die Zahl der Besucher-HTTP-Anfragen von
+34247 bei 1500 Besuchern auf 19409 bei 2000. Gleichzeitig stieg die
+Serverzeit des Verkaufs im p95 von 331 auf 4550 ms. Auch die lokale Sonde
+erreichte bei der höchsten Last ihr Fünf-Sekunden-Timeout. Die nächste
+Messung sollte bei gleicher Last die Ressourcen von Proxy und Backend
+getrennt variieren (#294). Die Belastungsgrenze der Produktion bleibt offen.
+
+Keine doppelten Käufe oder Fehler bei Verkaufsstatus und Betragsaufteilung.
+Bei der höchsten Last endete die Kassenmessung nach 80 s mit zwei noch
+aktiven virtuellen Nutzern. Vier Buchungen blieben im Zähler der bestätigten
+Artikel unberücksichtigt. Kassen haben deshalb jetzt bis zu 210 s Zeit,
+einen bereits begonnenen Warenkorb abzuschließen. Die Zeit für neue
+Warenkörbe bleibt unverändert.
+
+Die [Wiederholung mit verlängertem Auslauf](https://github.com/BazarPro/bazarpro/actions/runs/50815467435)
+bei 2025 Artikeln und 2000 Besuchern ergab 46 bestätigte Artikel und 46
+neue Buchungen, keine WebSocket-Fehler, Scan 6496 ms und Verkauf 7970 ms
+im p95. Die Kasseniteration lief diesmal bereits innerhalb der früheren
+Frist aus. Eine unterbrochene Bestätigung im ersten Lauf bleibt daher eine
+plausible Erklärung, ist aber nicht bewiesen. Beide Workflows verfehlten
+die Latenzziele. Alle sieben Messungen hatten null Browserfehler.

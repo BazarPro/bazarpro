@@ -1,0 +1,62 @@
+name: Verteilter Demo-Lasttest
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Alle Stufen oder einzelne Wiederholung (Artikel-Besucher)
+        type: choice
+        default: all
+        options: [all, '75-1000', '75-1500', '75-2000', '2025-1000', '2025-1500', '2025-2000']
+permissions:
+  contents: read
+concurrency:
+  group: demo
+  cancel-in-progress: false
+jobs:
+  grid:
+    runs-on: ubuntu-24.04
+    environment: demo
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install Chromium and k6
+        run: |
+          if [[ "${{ matrix.worker }}" == 0 ]]; then
+            npm ci --ignore-scripts
+            npx playwright install --with-deps chromium
+          fi
+          curl -fsSL https://github.com/grafana/k6/releases/download/v1.4.2/k6-v1.4.2-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          echo 'c827501f510265db9c3313e4164d2585a97c7a3485ed440b93f7b1cfe6facd28  /tmp/k6.tar.gz' | sha256sum -c
+          tar xzf /tmp/k6.tar.gz -C /tmp
+          echo /tmp/k6-v1.4.2-linux-amd64 >> "$GITHUB_PATH"
+      - name: Basartag
+        env:
+          DEMO_HOST: ${{ vars.DEMO_HOST }}
+          PRIVATE_KEY: ${{ secrets.DEMO_SSH_PRIVATE_KEY }}
+          PROFILE: ${{ inputs.profile }}
+          GRID_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          WORKER: ${{ matrix.worker }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$PRIVATE_KEY" | base64 -d > ~/.ssh/bazarpro_demo
+          unset PRIVATE_KEY
+          echo "$DEMO_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDWW570Fc8dn3BO0F//ieyoQW9x1pA6hZKsKH4tEiEiP" >> ~/.ssh/known_hosts
+          backend/bench/demo/grid.sh
+      - if: always() && matrix.worker == 0
+        run: cat backend/bench/results/*/report.md >> "$GITHUB_STEP_SUMMARY" || echo 'Kein vollständiger Bericht'
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.worker == 0
+        with:
+          name: demo-grid
+          path: backend/bench/results/
+          retention-days: 14

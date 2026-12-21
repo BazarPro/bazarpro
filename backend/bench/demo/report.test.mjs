@@ -52,3 +52,49 @@ test('report checks new purchases against the seeded baseline and validates brow
   write('browser.json', JSON.stringify({ samples: [3100], failures: 0 }));
   assert.equal(report().status, 1);
 });
+
+test('grid keeps percentiles separate and distinguishes thresholds from incomplete runs', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'bench-grid-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (file, value) => writeFileSync(join(dir, file), value);
+  const report = () =>
+    spawnSync(process.execPath, [fileURLToPath(new URL('./report.mjs', import.meta.url)), dir], {
+      encoding: 'utf8',
+      env: { ...process.env, GRID_STAGE: '123-1-2025-1500' },
+    });
+  for (const file of ['images', 'profile', 'server.log']) write(file, '');
+  write('before', '21|100|0');
+  write('after', '23|120|0');
+  write('k6.json', JSON.stringify({ metrics: { sold_items: { count: 2 } } }));
+  write('browser.json', JSON.stringify({ samples: [50], failures: 0 }));
+  function worker(i, errors = 0) {
+    write('visitors-' + i + '.time', 'Command exited with non-zero status 99\n3 1 2 1024');
+    write(
+      'visitors-' + i + '.json',
+      JSON.stringify({
+        metrics: {
+          http_req_failed: { value: errors },
+          updates_received: { count: 10 },
+          page_load: { 'p(95)': i * 100 },
+          update_refetch: { 'p(95)': i * 50 },
+        },
+      })
+    );
+  }
+  worker(1);
+  worker(2);
+  assert.equal(report().status, 1);
+  worker(3);
+  const ok = report();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /3 \| 300 \| 150 \| 10 \| 0.000 % \| 200 % \| 1/);
+  worker(3, 0.005);
+  assert.equal(report().status, 99);
+  write('after', '24|125|0');
+  const unmatched = report();
+  assert.equal(unmatched.status, 1);
+  assert.match(unmatched.stdout, /WS-Fehler/);
+  write('after', '23|120|0');
+  worker(3, 0.03);
+  assert.equal(report().status, 1);
+});

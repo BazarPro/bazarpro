@@ -22,6 +22,10 @@ mkdir -p "$out"
 echo "$ITEMS Artikel, $VISITORS Besucher, $CASHIERS Kassen, $SELLERS Verkäufer-Tabs, $BROWSERS Chromium-Tabs, $ARRIVALS Erstaufrufe/s, ${SECONDS_LOAD}s Volllast" > "$out/profile"
 remote() { ssh -S "$CONTROL" "$TARGET" "$@"; }
 dir=/tmp/$PROJECT
+if [[ -n ${GRID_STAGE:-} ]]; then
+  [[ $GRID_STAGE =~ ^[0-9]+-[0-9]+-(75|2025)-(1000|1500|2000)$ ]] || exit 2
+  dir=/tmp/bench-grid-$GRID_STAGE
+fi
 compose="cd $dir && sudo -n docker compose -p $PROJECT"
 cleanup() {
   set +e
@@ -70,10 +74,17 @@ grep -q '^.*|0$' "$out/before"
 remote "while sudo docker inspect $PROJECT-backend-1 >/dev/null 2>&1; do date +%s; head -1 /proc/stat; grep MemAvailable /proc/meminfo; sudo docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.NetIO}}' | grep ^$PROJECT; sleep 2; done" > "$out/server.log" &
 monitor=$!
 backend_cpu() { remote "sudo docker exec $PROJECT-backend-1 cat /sys/fs/cgroup/cpu.stat" | awk '/^usage_usec /{print $2}'; }
+if [[ -n ${GRID_STAGE:-} ]]; then
+  source demo/coordinate.sh
+  export GRID_ROLE=checkout VISITORS=0
+fi
 backend_cpu > "$out/backend.cpu"
 # A lightweight reference through the same reverse proxy, without the SSH tunnel.
-remote 'while curl -ksS --max-time 5 -o /dev/null -w "%{http_code} %{time_total}\n" \
-  https://127.0.0.1:18443/api/query/events.get -H "Content-Type: application/json" -d "{}"; do sleep 2; done' > "$out/local.log" &
+remote 'while sudo docker inspect '"$PROJECT"'-backend-1 >/dev/null 2>&1; do
+  curl -ksS --max-time 5 -o /dev/null -w "%{http_code} %{time_total}\n" \
+    https://127.0.0.1:18443/api/query/events.get -H "Content-Type: application/json" -d "{}" || true
+  sleep 2
+done' > "$out/local.log" &
 probe=$!
 if ((ARRIVALS)); then
   k6 run -q --address=127.0.0.1:0 --insecure-skip-tls-verify --summary-export "$out/firstvisit.json" -e RATE="$ARRIVALS" -e DURATION="${SECONDS_LOAD}s" -e DEMO_RUN=1 firstvisit.js > "$out/firstvisit.log" &
@@ -86,7 +97,13 @@ load=$!
 (while ps -p "$load" -o etimes=,pcpu=,rss=; do sleep 2; done) > "$out/generator.log" &
 generator=$!
 status=0
-if ! wait "$load"; then
+load_code=0
+wait "$load" || load_code=$?
+if [[ -n ${GRID_STAGE:-} ]]; then
+  if ((load_code != 0 && load_code != 99)); then exit "$load_code"; fi
+  finish_workers visitors
+  if ((load_code)); then status=99; fi
+elif ((load_code)); then
   status=1
   touch "$out/stop"
   if [[ -n ${arrivals:-} ]]; then kill "$arrivals" 2>/dev/null || true; fi
@@ -104,5 +121,10 @@ kill "$probe" 2>/dev/null || true
 wait "$probe" || true
 unset probe
 audit | tee "$out/after"
-node demo/report.mjs "$out" | tee "$out/report.md"
+if [[ -n ${GRID_STAGE:-} ]]; then
+  node demo/report.mjs "$out" > "$out/report.md" || { code=$?; if ((code != 99)); then exit "$code"; fi; status=99; }
+  cat "$out/report.md"
+else
+  node demo/report.mjs "$out" | tee "$out/report.md"
+fi
 exit "$status"

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 const read = (file) => readFileSync(process.argv[2] + '/' + file, 'utf8').trim();
+const grid = Boolean(process.env.GRID_STAGE || existsSync(process.argv[2] + '/visitors-1.json'));
 const { metrics } = JSON.parse(read('k6.json'));
 const { samples, failures } = JSON.parse(read('browser.json'));
 const [before, initial] = read('before').split('|').map(Number);
@@ -18,6 +19,7 @@ for (const name of [
   'update_refetch',
   'http_req_duration',
 ]) {
+  if (grid && !metrics[name]) continue;
   console.log('|', name, '|', metrics[name]?.['p(95)']?.toFixed(1) ?? '–', '|');
 }
 console.log('| Chromium |', p95 ?? '–', '|\n');
@@ -117,7 +119,9 @@ if (metrics.scan_total && metrics.sale_total) {
     console.log('|', phase, '|', p('scan'), '|', p('sale'), '|');
   }
   console.log('\nWiederholungen beim Verkauf', metrics.sale_retries?.count ?? 0);
-  const builds = metrics.catalog_builds?.count ?? 0;
+}
+if (!grid && metrics.catalog_builds) {
+  const builds = metrics.catalog_builds.count;
   console.log(
     'Katalogberechnungen',
     builds,
@@ -141,11 +145,13 @@ if (existsSync(process.argv[2] + '/backend.cpu')) {
   if (end >= start) console.log('\nBackend-CPU', ((end - start) / 1e6).toFixed(2), 's');
 }
 if (existsSync(process.argv[2] + '/local.log')) {
-  const probe = read('local.log')
-    .split('\n')
+  const calls = read('local.log').split('\n').filter(Boolean);
+  const probe = calls
     .filter((line) => line.startsWith('200 '))
     .map((line) => Number(line.split(' ')[1]) * 1000)
     .sort((a, b) => a - b);
+  if (calls.length > probe.length)
+    console.log('Fehlgeschlagene lokale Sonden', calls.length - probe.length);
   if (probe.length)
     console.log(
       'Lokale Sonde events.get',
@@ -154,4 +160,61 @@ if (existsSync(process.argv[2] + '/local.log')) {
       probe[Math.ceil(0.95 * probe.length) - 1].toFixed(1),
       'ms'
     );
+}
+
+if (grid) {
+  const invalid = !sold || after - before !== sold || errors || !p95 || failures;
+  process.exitCode = invalid ? 1 : p95 > 3000 ? 99 : 0;
+  for (const group of ['firstvisit-50', 'firstvisit-100', 'visitors']) {
+    if (
+      group !== 'visitors' &&
+      !process.env.GRID_STAGE?.endsWith('-75-1000') &&
+      !existsSync(process.argv[2] + '/' + group + '-1.json')
+    )
+      continue;
+    const visit = group === 'visitors';
+    console.log('\n### ' + group + '\n');
+    console.log(
+      '| Rechner | ' +
+        (visit ? 'Seite p95 | Nachladen p95 | Updates' : 'Erstaufruf p95 | Ausfälle | Aufrufe') +
+        ' | HTTP-Fehler | k6 CPU | RAM (MiB) | WS-Fehler |\n|---|---:|---:|---:|---:|---:|---:|---:|'
+    );
+    for (const i of [1, 2, 3]) {
+      const [user, system, elapsed, rss] = read(group + '-' + i + '.time')
+        .split('\n')
+        .at(-1)
+        .split(/\s+/)
+        .map(Number);
+      if (!(elapsed > 0 && rss > 0)) throw Error('Fehlende Prozessmessung');
+      const m = JSON.parse(read(group + '-' + i + '.json')).metrics;
+      const ms = (k) => Math.round(m[k]?.['p(95)'] ?? 0);
+      const failure = m.http_req_failed?.value;
+      const dropped = m.dropped_iterations?.count ?? 0;
+      const count = visit ? m.updates_received?.count : m.iterations?.count;
+      if (!count || !Number.isFinite(failure) || failure >= 0.02)
+        throw Error('Unvollständige Messung ' + group + '-' + i);
+      if (
+        !invalid &&
+        (dropped || failure >= 0.001 || m.checks?.value <= 0.999 || m.ws_errors?.count)
+      )
+        process.exitCode = 99;
+      console.log(
+        '|',
+        i,
+        '|',
+        visit ? ms('page_load') : ms('iteration_duration'),
+        '|',
+        visit ? ms('update_refetch') : dropped,
+        '|',
+        count,
+        '|',
+        (100 * failure).toFixed(3) + ' % |',
+        Math.round((100 * (user + system)) / elapsed) + ' % |',
+        Math.ceil(rss / 1024),
+        '|',
+        visit ? (m.ws_errors?.count ?? 0) : '–',
+        '|'
+      );
+    }
+  }
 }
