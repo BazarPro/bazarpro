@@ -26,13 +26,47 @@ const pageLoadSignedIn = new Trend('page_load_signed_in', true);
 const sale = new Trend('sale', true);
 const refetch = new Trend('update_refetch', true);
 const refetchSignedIn = new Trend('update_refetch_signed_in', true);
+const catalogUpdates = new Counter('catalog_updates');
+const catalogLoads = new Counter('catalog_loads');
 const updates = new Counter('updates_received');
 const wsErrors = new Counter('ws_errors');
 
+const demo = __ENV.DEMO_RUN === '1';
+const soldItems = new Counter('sold_items');
+const scan = new Trend('scan', true);
+const seconds = demo ? parseInt(DURATION, 10) + 20 : 0;
 export const options = {
+  ...(demo && {
+    thresholds: {
+      http_req_failed: [
+        { threshold: 'rate<0.02', abortOnFail: true, delayAbortEval: '15s' },
+        'rate<0.001',
+      ],
+      checks: ['rate>0.999'],
+      sold_items: ['count>0'],
+      sale: ['p(95)<500'],
+      scan: ['p(95)<300'],
+      ws_errors: ['count==0'],
+      updates_received: ['count>0'],
+    },
+  }),
   scenarios: {
+    ...(demo && {
+      sellers: {
+        executor: 'constant-vus',
+        exec: 'seller',
+        vus: Number(__ENV.SELLERS),
+        duration: seconds + 's',
+      },
+      organizer: { executor: 'constant-vus', exec: 'organizer', vus: 1, duration: seconds + 's' },
+    }),
     ...(CASHIERS > 0 && {
-      cashiers: { executor: 'constant-vus', exec: 'cashier', vus: CASHIERS, duration: DURATION },
+      cashiers: {
+        executor: 'constant-vus',
+        exec: 'cashier',
+        vus: CASHIERS,
+        duration: demo ? seconds + 's' : DURATION,
+      },
     }),
     ...(VISITORS > 0 && {
       visitors: {
@@ -51,9 +85,52 @@ export const options = {
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 
-// Scan, sell, and undo the sale so the item can be sold again. Each desk sells its own
-// items, like at a real bazaar.
+export function seller() {
+  const params = { headers: { Cookie: DATA.sellers[exec.vu.idInTest % DATA.sellers.length] } };
+  query('purchases.getMySales', {}, params);
+  query('eventProducts.getMyEventProductStatuses', { eventId: DATA.event }, params);
+  sleep(5 + Math.random() * 10);
+}
+
+export function organizer() {
+  query(
+    'eventProducts.getProductsForEventManagement',
+    { eventId: DATA.event },
+    { headers: { Cookie: DATA.organizer } }
+  );
+  sleep(8 + Math.random() * 5);
+}
+
+function cart() {
+  const index = exec.scenario.iterationInTest;
+  const params = { headers: { Cookie: DATA.cashiers[exec.vu.idInTest % CASHIERS] } };
+  const items = [];
+  for (let i = index * 2; i < Math.min(index * 2 + 2, DATA.products.length); i++) {
+    const product = DATA.products[i];
+    const start = Date.now();
+    const found = query(
+      'purchases.getCheckoutItem',
+      { eventId: DATA.event, productId: product.productId },
+      params
+    );
+    scan.add(Date.now() - start);
+    if (found?.value?.status === 'available')
+      items.push({ eventProductId: product.eventProductId });
+    sleep(0.5 + Math.random());
+  }
+  if (items.length) {
+    const start = Date.now();
+    const result = mutation('purchases.sellProducts', { items }, params);
+    sale.add(Date.now() - start);
+    if (result?.value?.purchaseIds) soldItems.add(result.value.purchaseIds.length);
+  }
+  sleep(Math.max(4, (seconds * CASHIERS * 2) / DATA.products.length) + Math.random() * 3);
+}
+
 export function cashier() {
+  if (demo) return cart();
+  // Scan, sell, and undo the sale so the item can be sold again. Each desk sells its own
+  // items, like at a real bazaar.
   const desk = (exec.vu.idInTest - 1) % CASHIERS;
   const perDesk = Math.max(1, Math.floor(DATA.products.length / CASHIERS));
   const item =
@@ -100,11 +177,21 @@ export function visitor() {
   }));
   const load = (entry) => {
     const res = http.post(`${BASE}/query/${entry.name}`, JSON.stringify(entry.args), {
-      headers: { 'content-type': 'application/json', 'accept-encoding': 'gzip', ...auth },
+      headers: {
+        'content-type': 'application/json',
+        'accept-encoding': 'gzip',
+        ...auth,
+        ...(entry.catalogVersion && { 'X-Catalog-Version': entry.catalogVersion }),
+      },
       tags: { fn: entry.name, signedIn: String(!!cookie) },
     });
     try {
-      entry.topics = JSON.parse(res.body).topics || [];
+      entry.topics = res.json('topics') || [];
+      if (entry.name === 'eventProducts.getProductsForEvent') {
+        entry.catalogVersion = res.json('catalogVersion');
+        if (res.json('soldIndices') !== undefined) catalogUpdates.add(1);
+        else catalogLoads.add(1);
+      }
     } catch (_) {
       wsErrors.add(1);
     }

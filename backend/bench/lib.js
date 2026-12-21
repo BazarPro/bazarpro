@@ -1,10 +1,22 @@
 // Shared by the k6 scenarios: calls a query or mutation like the app's API client.
 import http from 'k6/http';
+import { SharedArray } from 'k6/data';
 import { check } from 'k6';
 
 export const BASE = __ENV.BASE || 'http://127.0.0.1:3000/api';
 /** Written by prepare.mjs: event, products and cashier sessions. */
-export const DATA = JSON.parse(open('./.data.json'));
+const source = () => JSON.parse(open('./.data.json'));
+export const DATA =
+  __ENV.DEMO_RUN === '1'
+    ? {
+        event: new SharedArray('event', () => [source().event])[0],
+        organizer: new SharedArray('organizer', () => [source().organizer])[0],
+        products: new SharedArray('products', () => source().products),
+        visitors: new SharedArray('visitors', () => source().visitors),
+        cashiers: new SharedArray('cashiers', () => source().cashiers),
+        sellers: new SharedArray('sellers', () => source().sellers),
+      }
+    : source();
 
 /** `params.expected`: error codes that are a normal outcome, e.g. an item sold meanwhile. */
 export function call(type, name, args, params = {}) {

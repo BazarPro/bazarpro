@@ -709,19 +709,16 @@ async fn listed_products(
         "SELECT id, label FROM event_location_categories WHERE event_id = $1",
         event
     );
+    let mut products: HashMap<_, _> = products.into_iter().map(|p| (p.id, p)).collect();
+    let labels: HashMap<_, _> = labels.into_iter().collect();
     Ok(relations
         .into_iter()
         .filter_map(|relation| {
-            let product = products
-                .iter()
-                .find(|p| p.id == relation.product_id)?
-                .clone();
-            let label = relation.location_category_id.and_then(|id| {
-                labels
-                    .iter()
-                    .find(|(l, _)| *l == id)
-                    .map(|(_, label)| label.clone())
-            });
+            // (event_id, product_id) is unique. Preserve the order of the relations.
+            let product = products.remove(&relation.product_id)?;
+            let label = relation
+                .location_category_id
+                .and_then(|id| labels.get(&id).cloned());
             Some((relation, product, label))
         })
         .collect())
@@ -806,12 +803,18 @@ async fn get_products_for_event_management(
     ctx.read(Topic::Event(event_id));
     // What was actually paid: offers and negotiated prices differ from the label
     let purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
+    let mut by_product = HashMap::new();
+    for purchase in &purchases {
+        if let Some(id) = purchase.product_id {
+            by_product.entry(id).or_insert(purchase);
+        }
+    }
     Ok(listed_products(ctx, event_id)
         .await?
         .into_iter()
         .map(|(relation, product, label)| {
             let sale = (relation.status == "sold")
-                .then(|| purchases.iter().find(|p| p.product_id == Some(product.id)))
+                .then(|| by_product.get(&product.id).copied())
                 .flatten()
                 .map(sales::sale_info);
             ListedProduct {

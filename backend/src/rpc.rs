@@ -21,6 +21,7 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
@@ -332,15 +333,50 @@ fn find(name: &str, allowed: Kind) -> AppResult<Handler> {
 pub struct Answer {
     json: Bytes,
     gzip: Bytes,
+    catalog: Option<(String, Bytes)>,
+}
+
+/// The position of each item is valid only for this exact public catalog. Normalize
+/// just the two states a sale and its reversal exchange. All other changes (including
+/// ordering and visibility) change the digest and require a complete answer.
+fn catalog_state(items: &[Value]) -> anyhow::Result<(String, Vec<usize>)> {
+    let mut hash = Sha256::new();
+    let mut sold = Vec::new();
+    let mut buf = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        buf.clear();
+        if item["status"] == "sold" && item["sold"] == true {
+            sold.push(index);
+            let mut available = item.clone();
+            available["status"] = json!("available");
+            available["sold"] = json!(false);
+            serde_json::to_writer(&mut buf, &available)?;
+        } else {
+            serde_json::to_writer(&mut buf, item)?;
+        }
+        hash.update(&buf);
+    }
+    Ok((hex::encode(hash.finalize()), sold))
 }
 
 impl Answer {
-    fn new(json: Vec<u8>) -> anyhow::Result<Self> {
+    fn new(mut body: Value, catalog: bool) -> anyhow::Result<Self> {
+        let catalog = if catalog && let Some(items) = body["value"].as_array() {
+            let (version, sold) = catalog_state(items)?;
+            body["catalogVersion"] = json!(version);
+            let update =
+                json!({"catalogVersion": version, "soldIndices": sold, "topics": body["topics"]});
+            Some((version, Bytes::from(serde_json::to_vec(&update)?)))
+        } else {
+            None
+        };
+        let json = serde_json::to_vec(&body)?;
         let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(&json)?;
         Ok(Self {
             gzip: encoder.finish()?.into(),
             json: json.into(),
+            catalog,
         })
     }
 }
@@ -351,11 +387,17 @@ async fn run_query_body(
     user: Option<Uuid>,
     handler: Handler,
     args: Value,
-) -> AppResult<(Vec<u8>, Vec<String>)> {
+) -> AppResult<(Value, Vec<String>)> {
     let (value, topics) = run_query(state, user, handler, args).await?;
     let topics: Vec<String> = topics.iter().map(Topic::key).collect();
-    let body = serde_json::to_vec(&json!({ "value": value, "topics": topics }))
-        .map_err(anyhow::Error::from)?;
+    let body = Value::Object(
+        [
+            ("value".to_owned(), value),
+            ("topics".to_owned(), json!(topics)),
+        ]
+        .into_iter()
+        .collect(),
+    );
     Ok((body, topics))
 }
 
@@ -384,7 +426,7 @@ pub async fn query_handler(
             Audience::SignedIn => key.push_str("\nsigned-in"),
             Audience::Personal => {
                 let (body, _) = run_query_body(&state, user, handler, args).await?;
-                return Ok(json_response(Bytes::from(body)));
+                return Ok(Json(body).into_response());
             }
         }
     }
@@ -394,9 +436,22 @@ pub async fn query_handler(
         .cache
         .get_or_compute(key, || async {
             let (body, topics) = answer.await?;
-            Ok((Answer::new(body)?, topics))
+            Ok((
+                Answer::new(
+                    body,
+                    name == "eventProducts.getProductsForEvent" && user.is_none(),
+                )?,
+                topics,
+            ))
         })
         .await?;
+    if let Some((version, update)) = shared.catalog
+        && headers
+            .get("x-catalog-version")
+            .is_some_and(|v| v == version.as_str())
+    {
+        return Ok(json_response(update));
+    }
     let accepts_gzip = headers
         .get_all(header::ACCEPT_ENCODING)
         .iter()
@@ -545,5 +600,28 @@ mod tests {
         assert!(is_refusal(&AppError::not_found("notFound.product")));
         assert!(!is_refusal(&AppError::too_many_requests("rateLimited")));
         assert!(!is_refusal(&AppError::Database(sqlx::Error::PoolTimedOut)));
+    }
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+    #[test]
+    fn only_a_sale_or_reversal_keeps_the_same_catalog_version() {
+        let a = json!({"_id":"a","sold":false,"status":"available","price":3});
+        let b = json!({"_id":"b","sold":false,"status":"announced"});
+        let mut sold = a.clone();
+        sold["sold"] = json!(true);
+        sold["status"] = json!("sold");
+        let (version, indices) = catalog_state(&[a.clone(), b.clone()]).unwrap();
+        assert!(indices.is_empty());
+        assert_eq!(
+            catalog_state(&[sold.clone(), b.clone()]).unwrap(),
+            (version.clone(), vec![0])
+        );
+        assert_ne!(catalog_state(&[b.clone(), a.clone()]).unwrap().0, version);
+        assert_ne!(catalog_state(&[a]).unwrap().0, version);
+        sold["price"] = json!(5);
+        assert_ne!(catalog_state(&[sold, b]).unwrap().0, version);
     }
 }

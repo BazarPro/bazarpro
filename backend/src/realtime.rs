@@ -214,6 +214,8 @@ async fn serve_socket(
 ) {
     let (mut tx, mut rx) = socket.split();
     let mut topics: HashSet<String> = HashSet::new();
+    let mut pending = HashSet::new();
+    let mut deadline = tokio::time::Instant::now();
 
     loop {
         tokio::select! {
@@ -240,6 +242,7 @@ async fn serve_socket(
                     Ok(ClientMessage::Unsubscribe { topics: keys }) => {
                         for key in keys {
                             topics.remove(&key);
+                            pending.remove(&key);
                         }
                     }
                     Ok(ClientMessage::Ping) => {
@@ -258,14 +261,23 @@ async fn serve_socket(
                     Err(broadcast::error::RecvError::Lagged(_)) => RESYNC.to_owned(),
                     Err(broadcast::error::RecvError::Closed) => break,
                 };
-                let reply = if key == RESYNC {
-                    ServerMessage::Resync
+                if key == RESYNC {
+                    pending.clear();
+                    let text = serde_json::to_string(&ServerMessage::Resync).expect("serializable");
+                    if tx.send(Message::Text(text.into())).await.is_err() { break; }
                 } else if topics.contains(&key) {
-                    ServerMessage::Invalidate { topics: vec![key.as_str()] }
-                } else {
-                    continue;
+                    if pending.is_empty() {
+                        deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(250);
+                    }
+                    pending.insert(key);
+                }
+            }
+            _ = tokio::time::sleep_until(deadline), if !pending.is_empty() => {
+                let reply = ServerMessage::Invalidate {
+                    topics: pending.iter().map(String::as_str).collect(),
                 };
                 let text = serde_json::to_string(&reply).expect("serializable");
+                pending.clear();
                 if tx.send(Message::Text(text.into())).await.is_err() {
                     break;
                 }

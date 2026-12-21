@@ -1,0 +1,17 @@
+http:
+  routers:
+    api:
+      rule: PathPrefix(`/api`)
+      service: api
+      tls: {}
+    web:
+      rule: PathPrefix(`/`)
+      service: web
+      tls: {}
+  services:
+    api:
+      loadBalancer:
+        servers: [{ url: 'http://backend:3000' }]
+    web:
+      loadBalancer:
+        servers: [{ url: 'http://frontend:8080' }]

@@ -14,6 +14,67 @@ bis zu 300 ms und höchstens einmal pro Sekunde neu; ändert sich das im Client,
 Mail-Bestätigung ab und macht seine Accounts zu Admins, `bazaar.js` verkauft. Für Messungen
 auf dem Produktionsserver gibt es einen eigenen Stack, siehe „Auf dem Produktionsserver“.
 
+## Basartag auf dem Demo-Server
+
+Über GitHub Actions → **Demo-Lasttest** → **Run workflow**. Der Job verwendet das
+Environment `demo`, `DEMO_HOST` und `DEMO_SSH_PRIVATE_KEY` des Demo-Deployments.
+Der öffentliche SSH-Hostschlüssel ist im Workflow hinterlegt. Bei Serverwechsel
+den neuen Schlüssel über einen vertrauenswürdigen Zugang prüfen und aktualisieren.
+Der Workflow teilt die Concurrency-Gruppe mit dem Demo-Deployment.
+
+Für einen lokalen Lauf auf Linux braucht man Node 22, die npm-Abhängigkeiten,
+Chromium (`npx playwright install chromium`), k6 (getestet mit 1.4.2), OpenSSH,
+den bekannten SSH-Hostschlüssel und den Demo-Schlüssel unter
+`~/.ssh/bazarpro_demo` oder `DEMO_KEY`. Port 18443 muss lokal und auf dem Server frei sein.
+
+```sh
+export DEMO_HOST=$(gh variable get DEMO_HOST)
+backend/bench/demo/run.sh
+# Größerer Basar mit zusätzlichen Erstaufrufen
+ITEMS=5000 VISITORS=50 CASHIERS=5 SELLERS=5 BROWSERS=2 ARRIVALS=2 SECONDS_LOAD=30 \
+  backend/bench/demo/run.sh
+```
+
+Der Lauf nutzt die auf der Demo installierten Image-Tags und eine eigene
+Compose-Umgebung mit Traefik, Frontend, Backend, PostgreSQL und Dateispeicher.
+Nur der lokale SSH-Tunnel erreicht den Testport. Die Clients akzeptieren dort
+das von Traefik erzeugte Testzertifikat. Die öffentliche Demo bleibt online
+und teilt CPU und RAM mit dem Test. Kein Zugriff auf ihre Datenbank, kein
+Versand über SMTP und keine Zahlungsanbieter. Der Test verwendet eigene
+Konten mit Basarberechtigungen und lässt die Anmeldung unverändert.
+Beim Beenden löscht das Skript die Testumgebung samt Volumes und die lokale
+Sitzungsdatei. Bei Verbindungsverlust baut ein systemd-Timer den Stack nach
+der gewählten Laufzeit plus 15 Minuten ab.
+
+- Standardmäßig 200 Artikel, 10 Besucher (30 % angemeldet), 2 Kassen,
+  2 Verkäufer-Tabs, ein Veranstalter und ein Chromium-Tab. Besucher kommen
+  über 20 Sekunden hinzu, bleiben je 30 Sekunden und werden nachbesetzt.
+  Nach 30 Sekunden Volllast laufen die offenen Sitzungen aus.
+- Die Kassen scannen zwei unterschiedliche Artikel je Warenkorb und verkaufen
+  dauerhaft. Das Intervall steigt bei langen Läufen mit wenig Bestand.
+  Verkäufer lesen Verkäufe und Artikelstatus, der Veranstalter die Verwaltung.
+  Mehr Tabs als vorhandene Verkäufer teilen sich Konten. Der große Basar
+  übernimmt die Bilder der Seed-Artikel und variiert Titel und Beschreibung.
+- Chromium misst die Zeit bis zur ersten sichtbaren Artikelkarte, sucht,
+  scrollt, öffnet Details und kehrt zurück. Die Tabs nutzen ein schmales
+  Fenster, keine Mobilfunkdrosselung. ARRIVALS ergänzt ab Testbeginn
+  Erstaufrufe der Startseite samt JavaScript und CSS pro Sekunde.
+- Die Ergebnisse liegen unter `backend/bench/results/<Projekt>/` bzw. im
+  CI-Artefakt `demo-load`. Der Bericht enthält p95, Browserfehler, CPU und
+  die Anzahl verkaufter Artikel. Die Datenbankprüfung vergleicht den Zuwachs
+  mit bestätigten Verkäufen und prüft Doppelbuchungen, Verkaufsstatus sowie
+  Kaufbetrag gegen Provision plus Auszahlung.
+- Ein Lauf schlägt u. a. ab 0,1 % HTTP-Fehlern, bei WebSocket-Fehlern,
+  p95 ab 300 ms beim Scan bzw. 500 ms beim Verkauf oder über 3 s im Browser
+  fehl. Ab 2 % HTTP-Fehlern bricht k6 das jeweilige Szenario nach der Anlaufzeit
+  ab. Bei Abbruch können Messwerte fehlen. Auch fehlende Verkäufe oder
+  Live-Updates machen den Lauf ungültig.
+
+Für #293 erst die Auslastung des Lastrechners und des SSH-Tunnels prüfen.
+Ein einzelner Runner mit Tunnel misst keine belastbare Produktionsgrenze.
+Die Browserzeit enthält auch warme Aufrufe. Die k6-Metrik `update_refetch`
+misst das Nachladen ab Anfragebeginn, nicht die Zeit vom Kauf bis zur Anzeige.
+
 ## Ablauf
 
 Voraussetzungen: Docker (k6 läuft als Image `grafana/k6`), Node, ein Release-Build.
@@ -193,3 +254,144 @@ eine Kopie mit Brotli und gzip im Speicher (453 statt 518 KB für das Hauptskrip
 | ------------------------- | -------------------------------------------- | ----------------- |
 | 20                        | 1,3 / 10,1 s, 1,13 Kerne (Server bei 98 %)   | 73 / 120 ms, 0,16 |
 | 50                        | 4,4 / 30,7 s, 1,15 Kerne (schafft ~16/s)     | 83 / 130 ms, 0,34 |
+
+## Demo-Messung am 21.12.2026 mit v2.7.1
+
+Zwei vCPUs und 1,9 GiB RAM, öffentliche Demo parallel aktiv. 5.000 Artikel,
+50 Besucher, fünf Kassen, fünf Verkäufer-Tabs, eine Veranstalteransicht und
+zwei Chromium-Tabs. Über 30 Sekunden Volllast zusätzlich zwei Erstaufrufe
+pro Sekunde ab Beginn der Rampe. Ein Lastrechner über den SSH-Tunnel.
+
+Der Scan dauerte im p95 237 ms, der Verkauf 150 ms, das Nachladen nach
+Live-Updates 569 ms. Chromium zeigte die erste Artikelkarte im p95 nach
+978 ms (22 Aufrufe). Keine HTTP-, WebSocket- oder Browserfehler. Alle 70
+bestätigten Artikel waren gebucht, ohne Abweichung in den geprüften Summen.
+Die Server-CPU lag über den Lauf einschließlich Anlauf und Auslaufen im
+Mittel bei 32,5 %. Der kurze Lauf validiert den Testablauf. Er beantwortet
+die Kapazitätsfrage aus #293 noch nicht.
+
+### Stufenlauf vom 21.12.2026 auf demselben Demo-Server
+
+Gleiches Profil wie oben, pro Stufe ein neuer Stack mit 20 s Anlauf und
+30 s Soll-Volllast. Alle Zeiten in ms (p95). Die Browserzeiten berücksichtigen
+nur erreichte Artikelkarten, die letzte Spalte zählt bestätigte Artikel.
+
+| Besucher | Scan | Verkauf | Nachladen | Chromium | Browser-Timeouts | Artikel |
+| -------: | ---: | ------: | --------: | -------: | ---------------: | ------: |
+|       50 |  237 |     150 |       569 |      978 |                0 |      70 |
+|      100 |  357 |     330 |       935 |     1669 |                0 |      68 |
+|      200 |  547 |    1317 |      2199 |     2794 |                0 |      64 |
+|      500 | 4581 |    4002 |      6791 |     7379 |                0 |      52 |
+|     1000 | 8748 |   10276 |     39166 |     4515 |                4 |      36 |
+
+Bei 1000 Besuchern erreichten nur vier Aufrufe die erste Artikelkarte.
+Vier weitere Versuche liefen in das 12-s-Timeout. Die niedrigere Browserzeit
+gegenüber 500 Besuchern ist daher kein Hinweis auf eine Verbesserung.
+Bei 200, 500 und 1000 übersprang k6 jeweils 2, 9 bzw. 18 geplante Erstaufrufe.
+Die Zahl virtueller Besucher beschreibt die Lastvorgabe. Bei langen Ladezeiten
+hat nur ein Teil bereits die WebSocket-Verbindung geöffnet. In allen Läufen
+stimmten die neuen Buchungen mit der Zahl bestätigter Artikel überein.
+
+Der erste 500er-Lauf hatte drei WebSocket-Fehler und vier fehlgeschlagene
+HTTP-Anfragen beim Erstaufruf. Für die Wiederholung (oben) und 1000 wurde
+das weiche Dateilimit von sshd nur für die dedizierte Testverbindung von 1024
+auf 8192 gesetzt. Bei 1000 waren zeitweise 1544 Deskriptoren geöffnet. Ab
+500 lief k6 mit GOMEMLIMIT=8GiB. Die Server-CPU erreichte ab 200 kurzzeitig
+99 %. Der einzelne SSH-Tunnel und der Lastrechner beeinflussen die Zeiten.
+Für eine Produktionsprognose bleibt die verteilte Messung aus #293 offen.
+
+### Nachmessung am 21.12.2026 mit #229, #281 und #291
+
+Gleiches Stufenprofil, je ein Lauf. Im isolierten Compose-Projekt liefen der
+lokale Release-Build des Backends und der Vite-Build aus dem Arbeitsverzeichnis
+auf Basis von cc34da32 als schreibgeschützte Mounts über den Images von v2.7.1.
+Die öffentliche Demo behielt ihre Version. Ab 500 Besuchern galt für k6
+GOMEMLIMIT=8GiB und für den SSH-Prozess des Tunnels ein weiches Limit von
+8192 Deskriptoren. Das Demo-Skript hebt dieses Sitzungslimit ab 400 Besuchern an.
+
+Alle Zeiten in ms (p95). MB sind die von k6 im Basartag empfangenen Daten
+ohne den getrennten Erstaufruf-Test und Chromium. Die Gesamtmenge hängt auch
+von der Zahl abgeschlossener Besuche und Verkäufe ab.
+
+| Besucher | Scan | Verkauf | Nachladen | Chromium | MB vorher → jetzt | Volle Listen | Verkaufsstände |
+| -------: | ---: | ------: | --------: | -------: | ----------------: | -----------: | -------------: |
+|       50 |  278 |     166 |       383 |     1340 |          402 → 58 |           99 |           1059 |
+|      100 |  341 |     109 |       498 |     1459 |          899 → 99 |          198 |           2163 |
+|      200 |  321 |     141 |       675 |     1003 |        1603 → 180 |          397 |           4287 |
+|      500 | 1158 |    1185 |      1356 |     2876 |        1594 → 380 |          888 |           9150 |
+|     1000 | 2485 |    4904 |      5100 |     6791 |         857 → 613 |         1496 |           7534 |
+
+Bei jeder Besuchersitzung wurde die Liste einmal übertragen. Bei unveränderter
+Katalogversion erhält der Client die Positionen aller verkauften Artikel.
+Dadurch kann er auch nach verpassten Aktualisierungen Stornos erkennen.
+Die Messung des Nachladens beginnt erst beim HTTP-Aufruf. Die Bündelung im
+WebSocket (250 ms) und die Wartezeit des Clients kommen für die Anzeige hinzu.
+Der Server baut die Liste bei einem Cache-Miss weiterhin auf.
+
+Alle 326 bestätigten Artikel wurden verbucht. Keine HTTP-, WebSocket- oder
+Browserfehler. Nur 50 Besucher erfüllten alle Grenzwerte. Bei 100 und 200
+verfehlte der Scan das Ziel von 300 ms. Bei 500 und 1000 war die CPU zeitweise
+zu 99,8 % ausgelastet. Bei 1000 verpasste k6 sechs Erstaufrufe und Chromium
+erreichte 14 Artikelansichten ohne Timeout. Die alte Browsermessung bei 1000
+enthielt nur vier erfolgreiche Aufrufe. Die Werte taugen daher dort nicht für
+einen direkten Vergleich. Der gemeinsame Lauf isoliert den Effekt der einzelnen
+Änderungen nicht.
+
+### Traefik-Profil und Verbindungspool (#294), 21.12.2026
+
+Auf dem Demo-Server mit zwei vCPUs liefen isolierte Lesetests mit
+`browse.js`, 200 Artikeln und v2.7.1. Je Lauf 23 Sekunden, davon 20 Sekunden
+CPU-Profil über pprof. Dazu war die Debug-API von Traefik v3.6.11 nur für den
+jeweiligen Test im Netzwerk-Namensraum des Proxy-Containers an
+`127.0.0.1:8080` gebunden. Der produktive Proxy braucht diese API nicht.
+Gemessen wurden die Differenzen von `TcpActiveOpens` im selben Namensraum
+und der Prozess-CPU aus `/proc/<pid>/stat` (100 Ticks pro Sekunde).
+
+| Leser | Max. freie Verbindungen je Host | Anfragen | Neue TCP-Verbindungen | Anfragen/s | p95 HTTP | Proxy-CPU je Anfrage |
+| ----: | ------------------------------: | -------: | --------------------: | ---------: | -------: | -------------------: |
+|   200 |                             200 |   19.665 |                   194 |        824 |   493 ms |              1,09 ms |
+|   500 |                             200 |   14.840 |                 2.411 |        608 | 1.630 ms |              1,19 ms |
+|   500 |                             512 |   18.445 |                   412 |        751 | 1.220 ms |              1,10 ms |
+
+Traefik verwendete Verbindungen schon vorher wieder. Bei 500 Lesern
+hielt es am Ende 200 bzw. 416 Backend-Verbindungen offen. Mit 512 waren
+im Test auch Versionsprüfung und Dashboard aus. Die Messung erfasst die
+Änderungen gemeinsam. Im Profil mit 500 Lesern entfielen in beiden Läufen
+rund 19 % auf `compress/flate.(*decompressor).huffmanBlock` (kumulativ).
+Der Lesetest setzt im Gegensatz zum Besucher-Szenario keinen expliziten
+gzip-Header. Der Anteil ist deshalb nicht direkt auf Browser übertragbar.
+Die einmaligen Messungen ersetzen keinen Vergleich mit vier vCPUs.
+
+### Nachmessung mit #283 und #294 am 21.12.2026
+
+Wie in der vorigen Reihe, zusätzlich mit dem geänderten Query-Cache und
+Traefik-Konfiguration für 512 freie Verbindungen pro Host. Die Debug-API war
+für die Basartage aus. Die VM hatte unverändert zwei vCPUs. Bei der
+Cache-Berechnung werden bis zu 256 unterschiedliche Änderungen vorgemerkt.
+Wenn die gelesenen Themen feststehen, bleibt die Antwort nur bei unbetroffenen
+Daten erhalten. Bei Überlauf wird der Eintrag vorsorglich entfernt.
+
+Zeiten in ms (p95), erster Lauf je Stufe. Die Spalte „Ausfälle“ zählt geplante
+Erstaufrufe, die k6 nicht rechtzeitig starten konnte.
+
+| Besucher | Scan | Verkauf | Nachladen | Chromium | Ausfälle | Gebuchte Artikel |
+| -------: | ---: | ------: | --------: | -------: | -------: | ---------------: |
+|       50 |  213 |     163 |       466 |      968 |        0 |               70 |
+|      100 |  355 |     377 |       399 |     1468 |        0 |               68 |
+|      200 |  416 |     276 |       538 |      993 |        0 |               68 |
+|      500 |  588 |    1449 |      1305 |     2318 |        1 |               62 |
+|     1000 | 6006 |    1785 |      6334 |    10031 |        8 |               50 |
+
+Alle 318 bestätigten Artikel wurden gebucht. Keine HTTP-, WebSocket- oder
+Browserfehler im Basartag. Nur der erste Lauf mit 50 Besuchern bestand
+alle Grenzwerte. Bei 500 und 1000 Besuchern erreichte die CPU in einzelnen
+Messintervallen über 99 %. Der höhere Durchsatz im reinen
+Lesetest lässt keine allgemeine Beschleunigung der Kassen ableiten.
+Der Basartag verwendet einen Basar. Der Test für #283 prüft Änderungen
+an fremden und eigenen Themen separat mit zwei parallelen Anfragen.
+
+Die Wiederholung mit 100 Besuchern erreichte 295 ms beim Scan, 130 ms
+beim Verkauf und 1062 ms im Browser. Alle 68 Artikel waren korrekt verbucht
+und alle Grenzwerte eingehalten. Die Streuung der beiden kurzen Läufe ist
+groß. Aus der einzelnen Messung pro Stufe lässt sich keine verlässliche
+Produktionsgrenze ableiten.

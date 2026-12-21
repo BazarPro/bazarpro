@@ -119,6 +119,38 @@ describe('ApiClient', () => {
     vi.useRealTimers();
   });
 
+  test('a sale, reversal and replacement of a public catalog keep the right rows', async () => {
+    const client = new ApiClient();
+    client.start();
+    FakeSocket.last!.open();
+    const fn = api.eventProducts.getProductsForEvent;
+    const args = { eventId: 'e1' };
+    const a = { title: 'A', sold: false, status: 'available' };
+    const b = { title: 'B', sold: false, status: 'announced' };
+    const replies = [
+      { value: [a, b], catalogVersion: 'v1' },
+      { soldIndices: [0], catalogVersion: 'v1' },
+      { soldIndices: [], catalogVersion: 'v1' },
+      { value: [b], catalogVersion: 'v2' },
+    ];
+    const sent: string[] = [];
+    handlers['/api/query/eventProducts.getProductsForEvent'] = (_, headers) => {
+      sent.push(headers['X-Catalog-Version']);
+      return { body: { ...replies.shift(), topics: ['event:e1'] } };
+    };
+    client.watch(fn, args, () => {});
+    await settle();
+    const reload = async () => {
+      FakeSocket.last!.push({ type: 'resync' });
+      await settle();
+      return client.snapshot(fn, args).value;
+    };
+    expect(await reload()).toEqual([{ ...a, sold: true, status: 'sold' }, b]);
+    expect(await reload()).toEqual([a, b]);
+    expect(await reload()).toEqual([b]);
+    expect(sent).toEqual([undefined, 'v1', 'v1', 'v1']);
+  });
+
   test('changes of others are bundled: a query loads at most once a second', async () => {
     vi.useFakeTimers();
     let sold = 0;

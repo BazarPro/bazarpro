@@ -47,6 +47,7 @@ fn app_cors(config: &Config) -> CorsLayer {
         .allow_headers([
             header::AUTHORIZATION,
             header::CONTENT_TYPE,
+            header::HeaderName::from_static("x-catalog-version"),
             auth::session::CLIENT_HEADER,
         ])
         .max_age(std::time::Duration::from_secs(3600))
