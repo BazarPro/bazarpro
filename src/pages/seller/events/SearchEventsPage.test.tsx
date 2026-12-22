@@ -179,11 +179,12 @@ describe('find bazaars', () => {
     expect(card.className).not.toContain('opacity');
   });
 
-  it('opens the registration and then the confirmation', () => {
+  it('opens the registration and then the confirmation', async () => {
     mockQueries([MINE]);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
-    const dialog = screen.getByRole('dialog', { name: `Anmeldung ${LONG_TITLE}` });
+    // Its code loads with the click
+    const dialog = await screen.findByRole('dialog', { name: `Anmeldung ${LONG_TITLE}` });
     fireEvent.click(within(dialog).getByRole('button', { name: 'fertig' }));
     expect(screen.getByRole('dialog', { name: `Angemeldet ${LONG_TITLE}` })).toBeTruthy();
   });

@@ -1,21 +1,24 @@
 import { cn } from '../../lib/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  BarcodeDetector as ZXingBarcodeDetector,
-  prepareZXingModule,
-} from 'barcode-detector/ponyfill';
+import type { BarcodeDetector as ZXingBarcodeDetector } from 'barcode-detector/ponyfill';
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import { Camera, CameraOff, Flashlight, FlashlightOff, RefreshCw } from 'lucide-react';
 import { Button } from './button';
 import i18n from '../../i18n';
+import { preloadLater } from '../../lib/lazyPage';
 
 // The decoder ships with the app instead of loading from a CDN: works offline and in the app
-prepareZXingModule({
-  overrides: {
-    locateFile: (path: string, prefix: string) =>
-      path.endsWith('.wasm') ? zxingWasmUrl : prefix + path,
-  },
-});
+async function loadDecoder() {
+  const decoder = await import('barcode-detector/ponyfill');
+  decoder.prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith('.wasm') ? zxingWasmUrl : prefix + path,
+    },
+  });
+  return decoder;
+}
+preloadLater(loadDecoder);
 
 type Detector = Pick<ZXingBarcodeDetector, 'detect'>;
 
@@ -39,7 +42,8 @@ async function createDetector(): Promise<Detector> {
   } catch {
     // Some browsers have the API without a working implementation
   }
-  return new ZXingBarcodeDetector({ formats: ['qr_code'] });
+  const { BarcodeDetector } = await loadDecoder();
+  return new BarcodeDetector({ formats: ['qr_code'] });
 }
 
 type TorchCapabilities = MediaTrackCapabilities & { torch?: boolean };

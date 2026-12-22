@@ -14,7 +14,6 @@ import { OfflineNotice } from './OfflineNotice';
 
 export function OfflineBanner() {
   const { t } = useTranslation();
-  const { t: translate } = useTranslation('organizer');
   const disconnected = useDisconnected();
   const connected = useConnected();
   const client = useApiClient();
@@ -31,12 +30,12 @@ export function OfflineBanner() {
     if (!eventId) return;
     try {
       const { booked, conflicts } = await flushQueue(client, eventId);
-      if (conflicts) toast.warning(translate('checkout.offline.conflicts', { count: conflicts }));
-      else if (booked) toast.success(translate('checkout.offline.synced', { count: booked }));
+      if (conflicts) toast.warning(t('offlineChanges.conflicts', { count: conflicts }));
+      else if (booked) toast.success(t('offlineChanges.synced', { count: booked }));
     } catch {
       // The queue keeps the sales. Permanent refusals are resolved at checkout.
     }
-  }, [client, eventId, translate]);
+  }, [client, eventId, t]);
   useSendWhileWaiting({
     waiting:
       connected &&
@@ -47,7 +46,7 @@ export function OfflineBanner() {
     send: sync,
   });
   if (!isAuthenticated || !isOfflineAvailable() || (!disconnected && !changes.count)) return null;
-  const label = translate('offlineChanges.pending', { count: changes.count });
+  const label = t('offlineChanges.pending', { count: changes.count });
   return (
     <OfflineNotice
       title={disconnected ? t('offlineBanner') : label}

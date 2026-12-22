@@ -1,8 +1,8 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import i18n, { browserLocale, storedLocale, storeLocale } from '../../i18n';
+import i18n, { browserLocale, hasTexts, loadTexts, storedLocale, storeLocale } from '../../i18n';
 import { languageVersions } from '../../i18n/languageVersions';
 import { LOCALE_NAMES } from '../../shared/constants';
 import { localeOfPath } from '../../shared/localizedRoutes';
@@ -74,7 +74,18 @@ export function LanguageHint() {
   const target = languageVersions(pathname).find(
     (version) => version.locale === preferred && version.locale !== own
   );
-  if (!own || !target || dismissed || storedLocale() || isAutomated()) return null;
+  const locale =
+    own && target && !dismissed && !storedLocale() && !isAutomated() ? target.locale : null;
+  const [, setLoaded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!locale || hasTexts(locale)) return;
+    // Without its texts there is just no hint
+    void loadTexts(locale).then(
+      () => setLoaded(locale),
+      () => undefined
+    );
+  }, [locale]);
+  if (!locale || !target || !hasTexts(locale)) return null;
 
   // In the language the visitor reads
   const t = i18n.getFixedT(target.locale);
