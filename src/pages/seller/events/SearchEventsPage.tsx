@@ -15,11 +15,17 @@ import {
   BazaarSearchEmpty,
 } from '../../../components/events/BazaarSearch';
 import { useBazaarSearch } from '../../../hooks/useBazaarSearch';
-import { EventRegistrationDialog } from '../../../components/events/EventRegistrationDialog';
+import { lazyDialog } from '../../../lib/lazyPage';
 import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
 import { useTranslation } from 'react-i18next';
 import { describeRegistration } from '../../../components/participation/registrationText';
 import { isEventOver } from '../../../shared/eventPhase';
+
+// With the profile form and its validation: only for those who register
+const EventRegistrationDialog = lazyDialog(
+  () => import('../../../components/events/EventRegistrationDialog'),
+  'EventRegistrationDialog'
+);
 
 /**
  * "Basare finden" for signed-in sellers: the same search as for visitors (/bazaars), with

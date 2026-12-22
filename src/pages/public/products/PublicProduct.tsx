@@ -12,13 +12,12 @@ import { PublicProductImageGallery } from './components/PublicProductImageGaller
 import { PublicProductOwnerActions } from './components/PublicProductOwnerActions';
 import { PublicProductDetails, PublicProductSummary } from './components/PublicProductInfo';
 import { PublicProductVendorCard } from './components/PublicProductVendorCard';
-import { PublicProductOrganizerActions } from './components/PublicProductOrganizerActions';
-import { AdminModerationBox } from '../../../components/moderation/AdminModerationBox';
+import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { PublicProductOffer } from './components/PublicProductOffer';
 import { PublicProductOffersForSeller } from './components/PublicProductOffersForSeller';
-import { ProductNegotiationForStaff } from './components/ProductNegotiationForStaff';
+import { lazyPart } from '../../../lib/lazyPage';
 import { PublicProductQuestions } from './components/PublicProductQuestions';
 import { ProductRolePanel, ProductRoleSwitch } from './components/ProductRolePanel';
 import { getProductViewMode } from '../../../lib/productViewMode';
@@ -41,6 +40,16 @@ import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
 import { areQuestionsOpen } from '../../../shared/eventFeatures';
 
+// Only the team sees these
+const PublicProductOrganizerActions = lazyPart(
+  () => import('./components/PublicProductOrganizerActions'),
+  'PublicProductOrganizerActions'
+);
+const ProductNegotiationForStaff = lazyPart(
+  () => import('./components/ProductNegotiationForStaff'),
+  'ProductNegotiationForStaff'
+);
+
 /**
  * Public product detail page: loads product, images, and events; handles loading and
  * empty states; composes image gallery, info, vendor card, and owner actions.
@@ -52,7 +61,6 @@ export function PublicProduct() {
   const { brand } = useInstanceConfig();
 
   const disconnected = useDisconnected();
-  const { t: translate } = useTranslation('organizer');
   const { pathname: currentPage, state } = useLocation();
   const eventId = state?.eventId;
   const stored = usePublicQuery(
@@ -157,7 +165,7 @@ export function PublicProduct() {
         <BackButton variant="ghost" fallbackPath={fallbackPath} />
         {disconnected ? (
           <p role="status" className="rounded-xl border bg-card p-5 text-muted-foreground">
-            {translate('offlineChanges.missing')}
+            {t('offlineChanges.missing', { ns: 'common' })}
           </p>
         ) : (
           <PageSkeleton variant="detail" className="max-w-5xl" />
@@ -270,7 +278,7 @@ export function PublicProduct() {
             <BackButton variant="ghost" fallbackPath={fallbackPath} />
             {pendingSale && (
               <span className="text-sm text-warning-soft-foreground">
-                {translate('offlineChanges.local')}
+                {t('offlineChanges.local', { ns: 'common' })}
               </span>
             )}
             <ShareButtons url={currentPage} title={product.title} variant="ghost" />

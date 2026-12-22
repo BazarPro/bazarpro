@@ -1,4 +1,3 @@
-import { init } from '@plausible-analytics/tracker';
 import { api } from './api/functions';
 import { resolvePlausible, type StoredPlausibleSettings } from './analyticsConfig';
 import type { ApiClient } from './api/client';
@@ -56,6 +55,7 @@ export const initPlausible = async (client: ApiClient) => {
   if (!target || !isTrackedHost(window.location.hostname, target.domain, runtimeConfig.siteUrl))
     return;
 
+  const { init } = await import('@plausible-analytics/tracker');
   init({
     domain: target.domain,
     endpoint: `${target.apiHost}/api/event`,

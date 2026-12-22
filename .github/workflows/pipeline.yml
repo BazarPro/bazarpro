@@ -101,6 +101,9 @@ jobs:
         env:
           # Card payments with SumUp (plugins/sumup); without it the app has no SumUp
           VITE_SUMUP_AFFILIATE_KEY: ${{ vars.SUMUP_AFFILIATE_KEY }}
+      # How much script a visitor's first page loads (#295). The model is already here
+      - name: Check the script budget of the web app
+        run: npx vite build --outDir "$RUNNER_TEMP/web" && node scripts/bundle-budget.ts "$RUNNER_TEMP/web"
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

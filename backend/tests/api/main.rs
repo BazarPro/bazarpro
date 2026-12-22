@@ -32,6 +32,7 @@ mod products;
 mod promos;
 mod purchases;
 mod query_cache;
+mod query_counts;
 mod regional_sellers;
 mod reminders;
 mod retention;

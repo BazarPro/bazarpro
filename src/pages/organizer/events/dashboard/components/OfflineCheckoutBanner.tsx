@@ -89,7 +89,9 @@ export function OfflineCheckoutBanner({
       <Wifi className="h-4 w-4 shrink-0 text-success-soft-foreground" />
       <span className="min-w-0 flex-1 basis-40">
         {refreshFailed && (
-          <span className="block text-destructive">{t('offlineChanges.refreshFailed')}</span>
+          <span className="block text-destructive">
+            {t('offlineChanges.refreshFailed', { ns: 'common' })}
+          </span>
         )}
         {snapshot
           ? t('checkout.offline.ready', { time: time(snapshot.takenAt) })

@@ -18,16 +18,6 @@
     "synced": "Kaufnachweise nach dem Abgleich",
     "pending": "Der QR-Code ist nach dem Abgleich an dieser Kasse abrufbar."
   },
-  "offlineChanges": {
-    "back": "Zurück zur Artikelliste",
-    "pending": "Noch nicht synchronisiert ({{count}})",
-    "local": "Nur auf diesem Gerät",
-    "sale": "Verkauf",
-    "note": "Teamnotiz geändert",
-    "intake": "Sammelannahme",
-    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
-    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter."
-  },
   "form": {
     "titleShort": "Titel muss mindestens 3 Zeichen haben",
     "descriptionShort": "Beschreibung muss mindestens 10 Zeichen haben",
@@ -980,11 +970,7 @@
       "queued_one": "<b>{{count}} Artikel verkauft</b> für {{total}} € – offline gespeichert, wird nachgebucht.",
       "queued_other": "<b>{{count}} Artikel verkauft</b> für {{total}} € – offline gespeichert, wird nachgebucht.",
       "queuedDirect_one": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
-      "queuedDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
-      "synced_one": "{{count}} Offline-Verkauf nachgebucht",
-      "synced_other": "{{count}} Offline-Verkäufe nachgebucht",
-      "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
-      "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
+      "queuedDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht."
     },
     "received": "{{total}} € erhalten",
     "receivedCard": "{{total}} € mit Karte bezahlt",

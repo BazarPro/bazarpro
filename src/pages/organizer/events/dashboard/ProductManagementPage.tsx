@@ -600,7 +600,7 @@ export function ProductManagementPage() {
             >
               <summary className="cursor-pointer font-medium">
                 {changes.sales.length || intake.refusedWith
-                  ? t('offlineChanges.pending', { count: changes.count })
+                  ? t('offlineChanges.pending', { ns: 'common', count: changes.count })
                   : t('products.offline.pending', { count: intake.pending })}
               </summary>
               <PendingChanges changes={changes} />

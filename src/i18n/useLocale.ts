@@ -7,14 +7,22 @@ import type { Locale } from '../shared/constants';
 import { runtimeConfig } from '../lib/runtimeConfig';
 import { localizedPath, MARKETING_ROUTES } from '../shared/localizedRoutes';
 import { BAZARPRO_URL } from '../lib/links';
-import { currentLocale, detectLocale, pageLocale, rememberedSignIn, storeLocale } from '.';
+import {
+  currentLocale,
+  detectLocale,
+  pageLocale,
+  rememberedSignIn,
+  showLocale,
+  storeLocale,
+} from '.';
 
 /**
  * The current language and a setter that also saves it at the account. On a page with
  * an address per language the setter opens that language's address.
  */
 export function useLocale(): [Locale, (locale: Locale) => void] {
-  const { i18n } = useTranslation();
+  // Re-renders the caller when the language changes
+  useTranslation();
   const { isAuthenticated } = useAuthState();
   const save = useMutation(api.users.setMyLocale);
   const { pathname, search, hash } = useLocation();
@@ -22,14 +30,14 @@ export function useLocale(): [Locale, (locale: Locale) => void] {
   const setLocale = useCallback(
     (locale: Locale) => {
       storeLocale(locale);
-      void i18n.changeLanguage(locale);
+      void showLocale(locale);
       if (isAuthenticated) void save({ locale });
       if (pageLocale(pathname, isAuthenticated)) {
         const target = localizedPath(pathname, locale);
         if (target !== pathname) navigate(`${target}${search}${hash}`);
       }
     },
-    [i18n, isAuthenticated, save, pathname, search, hash, navigate]
+    [isAuthenticated, save, pathname, search, hash, navigate]
   );
   return [currentLocale(), setLocale];
 }
@@ -51,7 +59,7 @@ export function useSyncAccountLocale() {
       storeLocale(viewer.locale);
       // A page with an address per language keeps the language of its address
       const dictated = pageLocale(window.location.pathname, true);
-      if (!dictated && viewer.locale !== currentLocale()) void i18n.changeLanguage(viewer.locale);
+      if (!dictated && viewer.locale !== currentLocale()) void showLocale(viewer.locale);
     } else {
       void save({ locale: currentLocale() });
     }
@@ -70,7 +78,7 @@ export function useLocaleFromRoute() {
   useEffect(() => {
     const signedIn = isLoading ? rememberedSignIn() : isAuthenticated;
     const locale = detectLocale(pathname, signedIn);
-    if (locale !== currentLocale()) void i18n.changeLanguage(locale);
+    if (locale !== currentLocale()) void showLocale(locale);
   }, [pathname, isAuthenticated, isLoading, i18n]);
 }
 

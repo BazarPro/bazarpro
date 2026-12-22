@@ -5,6 +5,8 @@
 //! The user document leaves out the secrets (verification, check-in and unsubscribe
 //! tokens), which would otherwise reach organizers in seller lists.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Serialize;
@@ -606,6 +608,25 @@ pub async fn event_seller(
     .bind(user_id)
     .fetch_optional(conn)
     .await
+}
+
+/// The seller rows of an event, by user.
+pub async fn event_sellers(
+    conn: &mut PgConnection,
+    event_id: Uuid,
+) -> sqlx::Result<HashMap<Uuid, EventSeller>> {
+    let sellers: Vec<EventSeller> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_SELLER_COLUMNS} FROM event_sellers WHERE event_id = $1"
+        )),
+        event_id
+    );
+    Ok(sellers
+        .into_iter()
+        .map(|seller| (seller.user_id, seller))
+        .collect())
 }
 
 #[skip_serializing_none]

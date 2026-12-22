@@ -1,6 +1,7 @@
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { Skeleton } from '../../../components/ui/skeleton';
 import {
   ArrowRight,
   Ban,
@@ -18,10 +19,9 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { EventRegistrationDialog } from '../../../components/events/EventRegistrationDialog';
+import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
-import { SafeMarkdown } from '../../../components/markdown/SafeMarkdown';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
 import { ConditionFacts } from '../../../components/events/SellerConditions';
 import { Seo } from '../../../components/seo/Seo';
@@ -38,7 +38,7 @@ import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
-import { AdminModerationBox } from '../../../components/moderation/AdminModerationBox';
+import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { Footer } from '../../../components/layout/Footer';
@@ -58,6 +58,16 @@ import { whenLabel } from '../../../lib/eventWhen';
 import { describeRegistration } from '../../../components/participation/registrationText';
 import { eventPhase } from '../../../shared/eventPhase';
 import { RegionMapLink } from '../../../components/events/RegionMap';
+
+// The Markdown parser is a third of the page: it loads at once, but the page does not wait
+const loadMarkdown = () => import('../../../components/markdown/SafeMarkdown');
+const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
+
+// With the profile form and its validation: only for those who register
+const EventRegistrationDialog = lazyDialog(
+  () => import('../../../components/events/EventRegistrationDialog'),
+  'EventRegistrationDialog'
+);
 
 /**
  *  Main Landingpage for a Public Event
@@ -407,9 +417,10 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="md:col-span-2 space-y-6">
             <div className="bg-card rounded-xl border p-5 sm:p-6">
-              <SafeMarkdown
-                content={event.description}
-                className="text-foreground/90 leading-7 
+              <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+                <SafeMarkdown
+                  content={event.description}
+                  className="text-foreground/90 leading-7 
                     [&_p]:mb-5 [&_p:last-child]:mb-0 
                     [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:mb-5 [&_ol]:mb-5 [&_li]:ml-5 [&_li]:mb-2
                     [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-8 [&_h1]:mb-4 
@@ -417,7 +428,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     [&_h3]:text-lg [&_h3]:font-medium [&_h3]:mt-6 [&_h3]:mb-3 
                     [&_hr]:my-8 [&_hr]:border-border/60
                     [&_strong]:font-semibold [&_strong]:text-foreground"
-              />
+                />
+              </Suspense>
               {/* What is sold and what else there is, under the text that tells about it */}
               <dl className="mt-6 grid gap-4 border-t pt-5 sm:grid-cols-2">
                 <div>

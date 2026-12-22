@@ -40,7 +40,7 @@ import { LOCALES, LOCALE_NAMES } from '../../shared/constants';
 import { useUserRole } from '../../context/UserRoleContext';
 import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { useEventAccess } from '../../hooks/useEventAccess';
-import { TeamScanner } from '../scanner/TeamScanner';
+import { TeamScanner } from '../scanner/LazyTeamScanner';
 import type { Id } from '../../lib/api/types';
 import { splitLocalePrefix } from '../../shared/localizedRoutes';
 
