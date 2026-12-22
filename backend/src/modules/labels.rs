@@ -1,9 +1,12 @@
 //! Data for the label PDFs.
 
+use std::collections::HashMap;
+
 use chrono::Utc;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{self, Event};
@@ -193,6 +196,20 @@ pub async fn seller_sort_code(ctx: &mut Ctx, seller: Uuid) -> AppResult<Option<i
         seller
     );
     Ok(code.flatten())
+}
+
+/// `seller_sort_code` for many sellers at once; without an entry for those who have none.
+pub async fn seller_sort_codes(
+    conn: &mut PgConnection,
+    sellers: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, i32>> {
+    let codes: Vec<(Uuid, i32)> = sql_as!(
+        fetch_all,
+        conn,
+        "SELECT id, sort_code FROM users WHERE id = ANY($1) AND sort_code IS NOT NULL",
+        sellers
+    );
+    Ok(codes.into_iter().collect())
 }
 
 #[derive(Deserialize)]

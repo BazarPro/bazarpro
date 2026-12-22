@@ -87,6 +87,14 @@ impl Events {
         }
         Ok(self.0[&id].as_ref())
     }
+
+    /// Loads these events at once, so `get` does not ask for each of them.
+    pub async fn load(&mut self, conn: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<()> {
+        for event in docs::events_where(conn, "e.id = ANY($1)", ids).await? {
+            self.0.insert(event.id, Some(event));
+        }
+        Ok(())
+    }
 }
 
 pub async fn relations_of_product(
@@ -100,6 +108,29 @@ pub async fn relations_of_product(
     .bind(product)
     .fetch_all(conn)
     .await
+}
+
+/// `relations_of_product` for many items at once, by item; without an entry if there are none.
+pub async fn relations_of_products(
+    conn: &mut PgConnection,
+    products: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, Vec<EventProduct>>> {
+    let relations: Vec<EventProduct> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = ANY($1) ORDER BY ep.created_at, ep.id"
+        )),
+        products
+    );
+    let mut by_product: HashMap<Uuid, Vec<EventProduct>> = HashMap::new();
+    for relation in relations {
+        by_product
+            .entry(relation.product_id)
+            .or_default()
+            .push(relation);
+    }
+    Ok(by_product)
 }
 
 pub async fn relation(

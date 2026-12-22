@@ -15,7 +15,7 @@ use super::docs::{self, User};
 use super::event_exclusions::{Exclusion, exclusions_of_event};
 use super::features::label_mark;
 use super::fee_groups::{self, Membership};
-use super::labels::seller_sort_code;
+use super::labels::seller_sort_codes;
 use super::sales::{self, IntakeFee};
 use super::seller_records::{keeps_seller_record, with_snapshot};
 use crate::error::{AppError, AppResult};
@@ -549,7 +549,12 @@ pub async fn load_vendors_with_calculations(
         .collect();
     let over = event.end_date < Utc::now();
     let keeps_record = keeps_seller_record(&event);
-    let universal = label_mark(&event) == "universal";
+    let mut sellers = docs::event_sellers(ctx.conn(), event_id).await?;
+    let sort_codes = if label_mark(&event) == "universal" {
+        seller_sort_codes(ctx.conn(), &vendor_ids).await?
+    } else {
+        HashMap::new()
+    };
     for vendor in vendor_ids {
         let Some(mut user) = users.remove(&vendor) else {
             continue;
@@ -561,7 +566,7 @@ pub async fn load_vendors_with_calculations(
         let sales_payout: Decimal = purchases.iter().map(|p| p.payout_amount).sum();
         let gross_revenue: Decimal = purchases.iter().map(|p| sales::list_price(p)).sum();
         let received_directly: Decimal = purchases.iter().map(|p| p.received_directly()).sum();
-        let seller = docs::event_seller(ctx.conn(), event_id, vendor).await?;
+        let seller = sellers.remove(&vendor);
         if (over || user.status.as_deref() == Some("deleted"))
             && let Some(snapshot) = seller.as_ref().and_then(|s| s.seller_snapshot.as_ref())
         {
@@ -636,11 +641,6 @@ pub async fn load_vendors_with_calculations(
         } else {
             Settlement::NothingHandedIn
         };
-        let sort_code = if universal {
-            seller_sort_code(ctx, vendor).await?
-        } else {
-            None
-        };
         vendors.push(VendorWithCalculations {
             user,
             total_revenue,
@@ -662,7 +662,7 @@ pub async fn load_vendors_with_calculations(
                     .is_some_and(|seller| seller.seller_snapshot.is_some())
             }),
             seller_number: seller.and_then(|seller| seller.number),
-            sort_code,
+            sort_code: sort_codes.get(&vendor).copied(),
             excluded: exclusions.remove(&vendor),
             fee_group,
             commission_percent,
