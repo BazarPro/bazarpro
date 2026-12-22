@@ -480,6 +480,7 @@ jobs:
       - name: Lowercase REGISTRY_IMAGE
         run: echo "REGISTRY_IMAGE=$(echo ${{ env.REGISTRY_IMAGE }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
       - name: Enable ARM64 release builds
+        if: startsWith(github.ref, 'refs/tags/')
         uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
@@ -515,7 +516,7 @@ jobs:
         with:
           context: .
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ startsWith(github.ref, 'refs/tags/') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           tags: |
             ${{ env.REGISTRY_IMAGE }}:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.latest == 'true' && format('{0}:latest', env.REGISTRY_IMAGE) || '' }}
@@ -536,7 +537,7 @@ jobs:
           context: .
           file: backend/Dockerfile
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ startsWith(github.ref, 'refs/tags/') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           tags: |
             ${{ env.REGISTRY_IMAGE }}/backend:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.latest == 'true' && format('{0}/backend:latest', env.REGISTRY_IMAGE) || '' }}
