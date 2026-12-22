@@ -37,6 +37,18 @@ uvx --from ansible-core ansible-playbook -i ansible/inventory ansible/site.yml -
 uvx --from ansible-core ansible-playbook -i ansible/inventory ansible/site.yml --check --diff
 ```
 
+### Host keys of the servers
+
+The deploy jobs only connect to a server that shows the host key stored in the repository
+variables `SSH_HOST_KEY` (production and review apps) and `DEMO_SSH_HOST_KEY` (demo). After a
+server was reinstalled or replaced, read the new key **on the server itself**, not over the
+network with `ssh-keyscan`, and store it without the comment at the end:
+
+```bash
+cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
+gh variable set SSH_HOST_KEY --body 'ssh-ed25519 AAAA…'
+```
+
 ### Administrators and data from Convex
 
 ```bash
