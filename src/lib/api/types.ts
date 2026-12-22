@@ -1076,7 +1076,8 @@ export interface Api {
       'mutation',
       {
         locationCategoryId?: Id<'eventLocationCategories'> | undefined;
-        status: EventProductStatus;
+        /** Sold only by purchases.*; rejecting has its own functions */
+        status: 'announced' | 'available' | 'returned';
         eventProductId: Id<'eventProducts'>;
         /** The status the team saw; refused if the item has moved on since */
         fromStatus?: 'sold' | 'announced' | 'available' | 'returned' | undefined;

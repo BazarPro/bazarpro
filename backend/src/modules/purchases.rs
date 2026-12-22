@@ -130,6 +130,10 @@ async fn sellable(ctx: &mut Ctx, event: Uuid, event_product: Uuid) -> AppResult<
     if relation.status != "available" {
         return Err(AppError::bad_request("product.notForSale"));
     }
+    // Sold at another bazaar the item is still listed for
+    if product.sold {
+        return Err(AppError::bad_request("product.alreadySold"));
+    }
     Ok(Sellable {
         relation,
         event,
