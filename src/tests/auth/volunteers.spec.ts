@@ -59,6 +59,22 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   await expect(seller.getByTestId('my-fee-group')).not.toContainText('Schichtbonus');
   await expect(leave).toBeVisible();
 
+  // The same page appoints the volunteer for the checkout
+  await organizer.keyboard.press('Escape');
+  await organizer.getByRole('tab', { name: 'Helfer' }).click();
+  const team = organizer.getByRole('region', { name: 'Helfer' });
+  const volunteer = team.getByRole('listitem').filter({ hasText: 'Abbau' }).first();
+  await volunteer.getByRole('button', { name: /^App-Rechte von/ }).click();
+  await organizer.getByRole('button', { name: 'Als Helfer ernennen' }).click();
+  await expect(volunteer).toContainText('Alle Rechte');
+  await volunteer.getByRole('button', { name: /^App-Rechte von/ }).click();
+  await organizer.getByRole('button', { name: 'Helfer-Rechte entziehen' }).click();
+  await organizer
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Rechte entziehen', exact: true })
+    .click();
+  await expect(volunteer).not.toContainText('Alle Rechte');
+
   // The helpers in the seller list, filtered by what they do
   await organizer.goto(`/events/view/${eventId}/sellers`);
   await organizer.getByRole('tab', { name: 'Helfer' }).click();

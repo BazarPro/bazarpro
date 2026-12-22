@@ -164,6 +164,34 @@ describe('volunteer planning', () => {
     expect(screen.queryByRole('button', { name: /Abbau/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Kasse/ })).toBeVisible();
   });
+  it('lists everybody who helps with their rights and tasks, filters by right and appoints', () => {
+    const ben = { _id: 'ben', name: 'Ben Kurz', isHelper: true, helperPermissions: ['sale'] };
+    plan.entries = [entry, { ...entry, id: 'f', userId: null, guest: 'Eva' }];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[anna, ben as VendorWithCalculations]} />
+      </MemoryRouter>
+    );
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Helfer' }));
+    const rows = () =>
+      within(screen.getByRole('region', { name: 'Helfer' }))
+        .getAllByText(/Anna Beck|Ben Kurz|Eva/)
+        .map((el) => el.textContent);
+    expect(rows()).toEqual(['Ben Kurz', 'Anna Beck', 'Eva']);
+    // A guest has no account to give rights to
+    expect(screen.queryByRole('button', { name: 'App-Rechte von Eva' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Nach Aufgabe filtern'), {
+      target: { value: 'right:sale' },
+    });
+    expect(rows()).toEqual(['Ben Kurz']);
+    fireEvent.click(screen.getByRole('button', { name: 'App-Rechte von Ben Kurz' }));
+    expect(screen.getByText('Helfer-Rechte ändern')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.change(screen.getByLabelText('Nach Aufgabe filtern'), { target: { value: 'Kasse' } });
+    expect(rows()).toEqual(['Anna Beck', 'Eva']);
+    fireEvent.click(screen.getByRole('button', { name: 'App-Rechte von Anna Beck' }));
+    expect(screen.getByRole('button', { name: 'Als Helfer ernennen' })).toBeVisible();
+  });
   it('adds a seller or somebody without an account from the same field', () => {
     showPlan();
     fireEvent.click(screen.getByRole('button', { name: /Kasse/ }));

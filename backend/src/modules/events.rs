@@ -1959,6 +1959,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(args.region_map_image.map(|id| id.0))
     .execute(ctx.conn())
     .await?;
+    super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
     set_categories(ctx, event.id, &args.categories).await?;
     if making_public {
         notify_admins_about_pending_event(ctx, event.id, user).await?;

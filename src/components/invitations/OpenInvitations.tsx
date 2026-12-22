@@ -9,9 +9,17 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 
 /** Who was invited and has not answered yet. Shows nothing without open invitations. */
-export function OpenInvitations({ eventId }: { eventId: Id<'events'> }) {
+export function OpenInvitations({
+  eventId,
+  helpersOnly,
+}: {
+  eventId: Id<'events'>;
+  helpersOnly?: boolean;
+}) {
   const { t } = useTranslation('organizer');
-  const invitations = useQuery(api.eventInvitations.listOpen, { eventId });
+  const invitations = useQuery(api.eventInvitations.listOpen, { eventId })?.filter(
+    (invitation) => !helpersOnly || invitation.helper
+  );
   const revoke = useMutation(api.eventInvitations.revoke);
   if (!invitations?.length) return null;
 

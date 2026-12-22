@@ -113,7 +113,7 @@
     "bonusLevels_one": "Helferbonus mit {{count}} Stufe",
     "bonusLevels_other": "Helferbonus mit {{count}} Stufen",
     "signupTitle": "Mithelfen",
-    "signupText": "Trag dich ein, wo du helfen kannst. Bis zum Beginn kannst du dich wieder austragen.",
+    "signupText": "Trag dich ein, wo du helfen kannst. Am Vorabend erinnern wir dich per E-Mail. Bis zum Beginn kannst du dich wieder austragen.",
     "signupBonus": "Ab {{count}} × {{kind}}: {{group}} ({{commission}} % Provision), sobald das Team es bestätigt hat.",
     "mineTitle": "Deine Zusagen",
     "allStaffed": "Alle Plätze sind belegt. Danke!",
@@ -134,7 +134,16 @@
     "pdfTask": "Aufgabe",
     "pdfHelpers": "Helfer",
     "newShift": "Schicht hinzufügen",
-    "newList": "Mitbringliste hinzufügen"
+    "newList": "Mitbringliste hinzufügen",
+    "addRights": "App-Rechte vergeben",
+    "inviteHelper": "Helfer per E-Mail einladen",
+    "teamHint": "Zusagen und App-Rechte sind getrennt: Kassieren oder Artikel annehmen kann nur, wer die Rechte dafür hat.",
+    "noTeam": "Noch keine Helfer. Trage sie in eine Schicht ein, vergib App-Rechte oder lade sie per E-Mail ein.",
+    "owner": "Veranstalter",
+    "rightsFor": "App-Rechte von {{name}}",
+    "reminderHint": "Wer mit Konto eingetragen ist, bekommt am Vorabend um 18 Uhr automatisch eine Erinnerung per E-Mail.",
+    "changeRights": "Rechte ändern",
+    "giveRightsShort": "Rechte geben"
   },
   "search": {
     "mine": "Meine Basare",

@@ -1,6 +1,7 @@
 //! Event staffing and supplies. Only the organizer sees the roster. A seller sees
 //! aggregate availability and their own entries. Writes run in a serializable RPC.
 use super::{
+    berlin_time::evening_before,
     docs, event_exclusions,
     event_roles::{self, Role},
     features::FeeGroupAssignment,
@@ -13,7 +14,7 @@ use crate::{
     rpc::{Ctx, Registry},
     shape::Id,
 };
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -345,14 +346,20 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             if busy || total >= i64::from(task.capacity) || selected >= i64::from(limit) {
                 return Err(conflict());
             }
+            // Who signs up the evening before knows it already; who is put down by the
+            // organizer still gets the mail
+            let starts = DateTime::from_timestamp_millis(task.starts).ok_or_else(invalid)?;
+            let reminded_for =
+                (user == Some(uid) && Utc::now() >= evening_before(starts)).then_some(task.starts);
             sql_exec!(
                 ctx.conn(),
-                "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,variant) VALUES ($1,$2,$3,$4,$5)",
+                "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,variant,reminded_for) VALUES ($1,$2,$3,$4,$5,$6)",
                 event,
                 id,
                 user,
                 guest,
-                variant
+                variant,
+                reminded_for
             );
         }
         Action::Leave { id } => {
@@ -427,5 +434,33 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
         ctx.touch(Topic::User(seller));
     }
     ctx.touch(Topic::Event(event));
+    Ok(())
+}
+
+/// The plan follows a bazaar moved to another day, at the same times of day: sign-ups lock
+/// a shift's time, and nobody may be reminded of the old date.
+pub async fn move_with_event(
+    ctx: &mut Ctx,
+    event: Uuid,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    let day = |time: DateTime<Utc>| time.with_timezone(&chrono_tz::Europe::Berlin).date_naive();
+    let days = (day(to) - day(from)).num_days() as i32;
+    // A bazaar that has begun keeps its plan: it tells who helped when
+    if days == 0 || from <= Utc::now() {
+        return Ok(());
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE volunteer_tasks SET
+           starts = (extract(epoch FROM (to_timestamp(starts / 1000.0) AT TIME ZONE 'Europe/Berlin'
+                     + make_interval(days => $2)) AT TIME ZONE 'Europe/Berlin') * 1000)::bigint,
+           ends = (extract(epoch FROM (to_timestamp(ends / 1000.0) AT TIME ZONE 'Europe/Berlin'
+                   + make_interval(days => $2)) AT TIME ZONE 'Europe/Berlin') * 1000)::bigint
+         WHERE event_id = $1",
+        event,
+        days
+    );
     Ok(())
 }

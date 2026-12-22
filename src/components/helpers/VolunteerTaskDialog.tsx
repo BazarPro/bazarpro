@@ -54,6 +54,7 @@ export function VolunteerTaskDialog({
   task,
   entries,
   vendors,
+  now,
   save,
   busy,
   onClose,
@@ -63,6 +64,7 @@ export function VolunteerTaskDialog({
   task: VolunteerTask;
   entries: VolunteerEntry[];
   vendors: VendorWithCalculations[];
+  now: number;
   save: SaveVolunteerChange;
   busy: boolean;
   onClose: () => void;
@@ -210,6 +212,9 @@ export function VolunteerTaskDialog({
                   );
                 })}
               </ul>
+            )}
+            {entries.some((entry) => entry.userId) && task.starts > now && (
+              <p className="text-xs text-muted-foreground">{t('volunteers.reminderHint')}</p>
             )}
           </section>
 

@@ -1,9 +1,68 @@
 import type { VendorWithCalculations } from '../../lib/api/types';
-import type { VolunteerEntry } from '../../shared/volunteers';
+import { HELPER_PERMISSIONS, type HelperPermission } from '../../shared/constants';
+import type { VolunteerEntry, VolunteerTask } from '../../shared/volunteers';
 
 /** Who signed up: the seller's name, or the name typed for someone without an account */
 export function entryName(entry: VolunteerEntry, vendors: VendorWithCalculations[]): string {
   if (entry.guest) return entry.guest;
   const vendor = vendors.find((v) => v._id === entry.userId);
   return vendor?.name ?? vendor?.email ?? '–';
+}
+
+/** What a helper may do in the app; nothing for everybody else */
+export const rightsOf = (vendor: VendorWithCalculations): readonly HelperPermission[] =>
+  vendor.isHelper ? (vendor.helperPermissions ?? HELPER_PERMISSIONS) : [];
+
+export type Helper = {
+  key: string;
+  name: string;
+  /** Missing for guests without account */
+  vendor?: VendorWithCalculations;
+  owner: boolean;
+  tasks: string[];
+  rights: readonly HelperPermission[];
+};
+
+/** Everybody who helps: with rights in the app, in the plan, or both. Rights come first. */
+export function helpersOf({
+  entries,
+  tasks,
+  vendors,
+  ownerId,
+}: {
+  entries: VolunteerEntry[];
+  tasks: VolunteerTask[];
+  vendors: VendorWithCalculations[];
+  ownerId: string;
+}): Helper[] {
+  const helpers = new Map<string, Helper>();
+  const add = (key: string, name: string, vendor?: VendorWithCalculations) => {
+    const known = helpers.get(key);
+    if (known) return known;
+    const helper: Helper = {
+      key,
+      name,
+      vendor,
+      owner: key === ownerId,
+      tasks: [],
+      rights: vendor ? rightsOf(vendor) : [],
+    };
+    helpers.set(key, helper);
+    return helper;
+  };
+  for (const vendor of vendors) {
+    if (vendor.isHelper) add(vendor._id, vendor.name ?? vendor.email ?? '–', vendor);
+  }
+  for (const entry of entries) {
+    const title = tasks.find((task) => task.id === entry.taskId)?.title;
+    // The same guest in two shifts is one person
+    const key = entry.userId ?? `guest ${entry.guest?.toLowerCase()}`;
+    const vendor = vendors.find((v) => v._id === entry.userId);
+    const helper = add(key, entryName(entry, vendors), vendor);
+    if (title && !helper.tasks.includes(title)) helper.tasks.push(title);
+  }
+  return [...helpers.values()].sort(
+    (a, b) =>
+      Number(!!b.vendor?.isHelper) - Number(!!a.vendor?.isHelper) || a.name.localeCompare(b.name)
+  );
 }

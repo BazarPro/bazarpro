@@ -3,9 +3,11 @@ import {
   ChevronRight,
   Clock,
   Gift,
+  Mail,
   Megaphone,
   Plus,
   Printer,
+  ShieldCheck,
   ShoppingBasket,
   Users,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { VendorWithCalculations } from '../../lib/api/types';
+import { HELPER_PERMISSIONS } from '../../shared/constants';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import {
   byDay,
@@ -28,6 +31,7 @@ import {
   type VolunteerTask,
 } from '../../shared/volunteers';
 import { BroadcastDialog } from '../broadcasts/BroadcastDialog';
+import { InviteDialog } from '../invitations/InviteDialog';
 import { Meter } from '../participation/Meter';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -35,6 +39,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { PageSkeleton } from '../ui/loading';
@@ -42,11 +47,16 @@ import { NativeSelect } from '../ui/native-select';
 import { PageHeader } from '../ui/page-header';
 import { SearchInput } from '../ui/search-input';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
+import { HelperPickerDialog } from './HelperPickerDialog';
+import { HelperRoleDialog, type HelperAction } from './HelperRoleDialog';
+import { VolunteerTeam } from './VolunteerTeam';
 import { RewardsDialog, TaskEditorDialog, Templates } from './VolunteerSetup';
 import { VolunteerTaskDialog } from './VolunteerTaskDialog';
-import { entryName } from './volunteerNames';
+import { entryName, helpersOf } from './volunteerNames';
 
-type Filter = 'all' | 'open' | 'confirm';
+type Filter = 'all' | 'open' | 'confirm' | 'team';
+/** Marks a right in the app among the task titles of the filter */
+const RIGHT = 'right:';
 type Editor = { supplies: boolean; task?: VolunteerTask };
 
 /**
@@ -61,6 +71,7 @@ export function VolunteerPlanner({
   vendors: VendorWithCalculations[];
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const locale = sharedLocale();
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: true });
   const { save, busy } = useVolunteerChange(event._id);
@@ -71,6 +82,9 @@ export function VolunteerPlanner({
   const [editor, setEditor] = useState<Editor>();
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
   const now = useNowPassing(plan?.tasks.flatMap((task) => [task.starts, task.ends]) ?? []);
   if (!plan) return <PageSkeleton />;
 
@@ -84,7 +98,9 @@ export function VolunteerPlanner({
     ...new Set(tasks.filter((task) => task.supplies === supplies).map((task) => task.title)),
   ];
   // A task renamed or deleted meanwhile filters nothing
-  const shownRole = tasks.some((task) => task.title === role) ? role : '';
+  const team = filter === 'team';
+  const shownRole =
+    tasks.some((task) => task.title === role) || (team && role.startsWith(RIGHT)) ? role : '';
   const wanted = search.trim().toLowerCase();
   const visible = tasks.filter(
     (task) =>
@@ -108,6 +124,24 @@ export function VolunteerPlanner({
       tasks,
     })),
   ];
+
+  const helpers = helpersOf({ entries, tasks, vendors, ownerId: event.organizerId });
+  const shownHelpers = helpers.filter(
+    (helper) =>
+      (!shownRole ||
+        helper.tasks.includes(shownRole) ||
+        helper.rights.some((right) => shownRole === RIGHT + right)) &&
+      (!wanted || helper.name.toLowerCase().includes(wanted))
+  );
+  const teamList = (
+    <VolunteerTeam
+      eventId={event._id}
+      helpers={shownHelpers}
+      filtered={!!shownRole || !!wanted}
+      onRights={setHelperAction}
+    />
+  );
+  const over = event.endDate < now;
 
   const { taken, free, total } = staffing(tasks);
   const toConfirm = tasks.filter(unconfirmed).length;
@@ -161,6 +195,13 @@ export function VolunteerPlanner({
                 <DropdownMenuItem onSelect={() => setEditor({ supplies: true })}>
                   <ShoppingBasket className="mr-2 size-4" /> {t('addList')}
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
+                  <ShieldCheck className="mr-2 size-4" /> {t('addRights')}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={over} onSelect={() => setInviteOpen(true)}>
+                  <Mail className="mr-2 size-4" /> {t('inviteHelper')}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -168,7 +209,10 @@ export function VolunteerPlanner({
       />
 
       {tasks.length === 0 ? (
-        <Templates event={event} save={save} busy={busy} hasRewards={rewards.length > 0} />
+        <>
+          <Templates event={event} save={save} busy={busy} hasRewards={rewards.length > 0} />
+          {teamList}
+        </>
       ) : (
         <>
           <section
@@ -205,7 +249,7 @@ export function VolunteerPlanner({
               onValueChange={(value) => setFilter(value as Filter)}
               className="w-full sm:w-auto"
             >
-              <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-3">
+              <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-4">
                 <TabsTrigger value="all">{t('all')}</TabsTrigger>
                 <TabsTrigger value="open">{t('open')}</TabsTrigger>
                 <TabsTrigger value="confirm">
@@ -216,6 +260,7 @@ export function VolunteerPlanner({
                     </span>
                   )}
                 </TabsTrigger>
+                <TabsTrigger value="team">{t('helpers')}</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -236,6 +281,15 @@ export function VolunteerPlanner({
                       </optgroup>
                     )
                 )}
+                {team && (
+                  <optgroup label={tOrganizer('roleRights')}>
+                    {HELPER_PERMISSIONS.map((right) => (
+                      <option key={right} value={RIGHT + right}>
+                        {tOrganizer(`roleShort.${right}`)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </NativeSelect>
               <SearchInput
                 className="w-full sm:w-60"
@@ -247,7 +301,8 @@ export function VolunteerPlanner({
             </div>
           </div>
 
-          {groups.length === 0 && (
+          {team && teamList}
+          {!team && groups.length === 0 && (
             <div className="rounded-xl border bg-card p-12 text-center italic text-muted-foreground">
               {t(
                 shownRole || wanted
@@ -258,7 +313,7 @@ export function VolunteerPlanner({
               )}
             </div>
           )}
-          {groups.map(({ key, title, icon: Icon, tasks }) => (
+          {(team ? [] : groups).map(({ key, title, icon: Icon, tasks }) => (
             <section
               key={key}
               aria-label={title}
@@ -293,6 +348,7 @@ export function VolunteerPlanner({
           task={opened}
           entries={entriesOf(opened)}
           vendors={vendors}
+          now={now}
           save={save}
           busy={busy}
           onClose={() => setOpenId(undefined)}
@@ -320,6 +376,28 @@ export function VolunteerPlanner({
           onClose={() => setRewardsOpen(false)}
         />
       )}
+      <HelperPickerDialog
+        vendors={vendors}
+        ownerId={event.organizerId}
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onPick={(vendor) => {
+          setPickerOpen(false);
+          setHelperAction({ mode: 'add', vendor });
+        }}
+      />
+      <HelperRoleDialog
+        eventId={event._id}
+        action={helperAction}
+        onActionChange={setHelperAction}
+      />
+      <InviteDialog
+        eventId={event._id}
+        vendors={vendors}
+        initialRole="helper"
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+      />
       <BroadcastDialog
         eventId={event._id}
         initialAudience="volunteers"

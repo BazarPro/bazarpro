@@ -24,7 +24,6 @@ import {
   TableRow,
 } from '../../../../components/ui/table';
 import {
-  Calendar,
   CheckCircle2,
   Mail,
   Phone,
@@ -60,6 +59,8 @@ import {
   HelperRoleDialog,
   type HelperAction,
 } from '../../../../components/helpers/HelperRoleDialog';
+import { HelperRoles } from '../../../../components/helpers/HelperRoles';
+import { rightsOf } from '../../../../components/helpers/volunteerNames';
 import { InviteDialog } from '../../../../components/invitations/InviteDialog';
 import { OpenInvitations } from '../../../../components/invitations/OpenInvitations';
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
@@ -81,9 +82,6 @@ type GroupFilter = 'all' | 'none' | (string & {});
 
 /** All helpers, those with one right in the app, or those with one task of the volunteer plan */
 type RoleFilter = 'all' | `right:${HelperPermission}` | `task:${string}`;
-
-const rightsOf = (v: VendorWithCalculations): readonly HelperPermission[] =>
-  v.isHelper ? (v.helperPermissions ?? HELPER_PERMISSIONS) : [];
 
 export function SellerManagementPage() {
   const { t } = useTranslation('organizer');
@@ -527,7 +525,11 @@ export function SellerManagementPage() {
                             </Badge>
                           ) : null}
                           {activeFilter === 'helpers' && (
-                            <HelperRoles vendor={v} tasks={tasksBySeller.get(v._id)} />
+                            <HelperRoles
+                              vendor={v}
+                              tasks={tasksBySeller.get(v._id)}
+                              className="mt-1 @4xl:justify-center"
+                            />
                           )}
                         </TableCell>
                       )}
@@ -577,7 +579,11 @@ export function SellerManagementPage() {
                           {v.managedByEventId ? t('sellers.walkInCreated') : v.email}
                         </div>
                         {activeFilter === 'helpers' && (
-                          <HelperRoles vendor={v} tasks={tasksBySeller.get(v._id)} />
+                          <HelperRoles
+                            vendor={v}
+                            tasks={tasksBySeller.get(v._id)}
+                            className="mt-1"
+                          />
                         )}
                       </div>
                     </div>
@@ -652,37 +658,6 @@ export function SellerManagementPage() {
         action={helperAction}
         onActionChange={setHelperAction}
       />
-    </div>
-  );
-}
-
-/** What a helper does: their rights in the app, then their tasks in the volunteer plan */
-function HelperRoles({ vendor, tasks }: { vendor: VendorWithCalculations; tasks?: string[] }) {
-  const { t } = useTranslation('organizer');
-  const rights = rightsOf(vendor);
-  return (
-    <div className="mt-1 space-y-1 text-xs text-muted-foreground">
-      {rights.length > 0 && (
-        <div>
-          {rights.length === HELPER_PERMISSIONS.length
-            ? t('sellers.allRights')
-            : rights.map((right) => t(`sellers.roleShort.${right}`)).join(', ')}
-        </div>
-      )}
-      {!!tasks?.length && (
-        <ul
-          className="flex flex-wrap gap-1 @4xl:justify-center"
-          aria-label={t('sellers.roleTasks')}
-        >
-          {tasks.map((title) => (
-            <li key={title}>
-              <Badge variant="outline" title={t('sellers.roleTasks')}>
-                <Calendar /> {title}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

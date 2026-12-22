@@ -274,7 +274,14 @@
       "deadline": "Frist",
       "link": "Abrechnung exportieren"
     },
-    "previewTitle": "Dein Basar"
+    "previewTitle": "Dein Basar",
+    "shift": {
+      "subject": "Erinnerung: Du hilfst bei „{{event}}“ mit",
+      "heading": "Danke, dass du mithilfst!",
+      "text": "Bald ist es so weit. Das hast du für „{{event}}“ zugesagt:",
+      "cannot": "Dir ist etwas dazwischengekommen? Trag dich bis zum Beginn auf der Basar-Seite aus, dann kann jemand anderes einspringen.",
+      "link": "Meine Zusagen ansehen"
+    }
   },
   "invitation": {
     "subject": "Einladung zum Basar: {{event}}",
