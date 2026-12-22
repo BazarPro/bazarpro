@@ -10,10 +10,25 @@ const MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 /** Where the wizard creates the waiting draft after sign-up. */
 export const CREATE_DRAFT_PATH = '/events/new?draft=1';
 
+/** The bazaar a new one is copied from: its people, picture and times */
+export interface TakeOver {
+  eventId: string;
+  title: string;
+  team: boolean;
+  sellers: boolean;
+  /** Its picture, until another one is chosen */
+  coverImage?: string;
+  /** Its times as the inputs hold them: the dates around the new one keep their distance */
+  startDate: string;
+  endDate: string;
+}
+
 export interface EventDraft<Values> {
   values: Values;
   pendingLocationCategories: string[];
   eventType?: string;
+  /** The earlier bazaar it is copied from, and who comes along */
+  takeOver?: TakeOver;
   /** The wizard step to come back to; drafts without one go to the last step */
   step?: number;
   /** The same step by name (`basics`, `fees`, ...): numbers change when steps are merged */

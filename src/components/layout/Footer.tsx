@@ -7,7 +7,7 @@ import { LanguageSelect } from './LanguageSwitcher';
 import { LanguageVersionLinks } from './LanguageVersions';
 import { useLocalizedPath } from '../../i18n/useLocale';
 import { EVENT_TYPES } from '../../lib/eventTypes';
-import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '../../shared/localizedRoutes';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE, SWITCH_PAGE } from '../../shared/localizedRoutes';
 
 export function Footer() {
   const { t, i18n } = useTranslation();
@@ -115,6 +115,11 @@ export function Footer() {
                 <li>
                   <Link to={localized(COMPARISON_PAGE)} className="hover:text-primary">
                     {t('footer.comparison')}
+                  </Link>
+                </li>
+                <li>
+                  <Link to={localized(SWITCH_PAGE)} className="hover:text-primary">
+                    {t('footer.switching')}
                   </Link>
                 </li>
               </ul>

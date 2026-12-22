@@ -1,0 +1,948 @@
+//! The organizer's list of regular sellers: imported from another tool or a spreadsheet, or
+//! taken from an earlier bazaar. Each person is an invitation (`event_invitations`) with a
+//! name, the seller number they keep and their fee group.
+//!
+//! Nothing is sent by importing. The organizer plans when the mails go out, e.g. the
+//! regulars a week before the registration opens for everyone. They wait until the bazaar is
+//! approved, and each goes out once: the job marks a row and queues its mail in one
+//! transaction.
+
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
+
+use axum::http::StatusCode;
+use chrono::{DateTime, Duration, Utc};
+use futures::FutureExt;
+use futures::future::BoxFuture;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use serde_with::skip_serializing_none;
+use uuid::Uuid;
+
+use super::berlin_time::{format_date, format_range, format_time};
+use super::docs::{self, Event};
+use super::event_invitations::{new_token, token_hash};
+use super::event_roles::{self, Role};
+use super::events::is_live;
+use super::instance::EMAIL_PATTERN;
+use super::notifications::{Content, T};
+use super::seller_numbers::keep_numbers_up_to;
+use super::{text_limits, walk_in_sellers};
+use crate::AppState;
+use crate::auth::users::normalize_email;
+use crate::error::{AppError, AppResult};
+use crate::i18n::Locale;
+use crate::mail::{Detail, NOTIFICATION_JOB, NotificationMail};
+use crate::realtime::Topic;
+use crate::register;
+use crate::rpc::{Ctx, Registry};
+use crate::shape::{Id, from_ms, ms_opt};
+
+pub const DUE_JOB: &str = "invitationLists.sendDue";
+
+/// People on the list of one bazaar
+pub const MAX_LIST: i64 = 1000;
+/// People one organizer puts on lists in 24 hours, over all bazaars: the mails go to
+/// addresses nobody checked
+pub const MAX_PER_DAY: i64 = 2000;
+/// As in the preview of the import (src/lib/sellerImport.ts)
+pub const MAX_NUMBER: i32 = 99_999;
+/// A reminder this long after the invitation at the earliest
+pub const REMIND_AFTER_DAYS: i64 = 3;
+const SEND_BATCH: i64 = 200;
+/// Gap between two mails, so the SMTP server does not throttle
+const SEND_GAP_MS: i64 = 1000;
+
+pub fn register(registry: &mut Registry) {
+    register!(registry, Query "invitationLists.get" => get);
+    register!(registry, Query "invitationLists.getSource" => get_source);
+    register!(registry, Mutation "invitationLists.importPeople" => import_people);
+    register!(registry, Mutation "invitationLists.addFromEvent" => add_from_event);
+    register!(registry, Mutation "invitationLists.plan" => plan);
+    register!(registry, Mutation "invitationLists.remind" => remind);
+    register!(registry, Mutation "invitationLists.remove" => remove);
+    register!(registry, InternalMutation "invitationLists.findDue" => find_due);
+    register!(registry, InternalMutation "invitationLists.sendBatch" => send_batch);
+}
+
+/// Whom the bazaar has as sellers is the organizer's decision, not the helpers'.
+async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, Event)> {
+    let viewer = ctx.require_user()?;
+    if !event_roles::has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    let event = docs::event(ctx.conn(), event)
+        .await?
+        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    Ok((viewer, event))
+}
+
+async fn require_upcoming(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, Event)> {
+    let (viewer, event) = require_organizer(ctx, event).await?;
+    if event.moderation.is_some() {
+        return Err(AppError::forbidden("event.blocked"));
+    }
+    if event.end_date < Utc::now() {
+        return Err(AppError::bad_request("join.past"));
+    }
+    Ok((viewer, event))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct EventArgs {
+    event_id: Id,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Status {
+    /// Not sent yet
+    Waiting,
+    Invited,
+    Joined,
+    /// Joined, but no seller any more
+    Left,
+    Declined,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Regular {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    email: String,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    seller_number: Option<i32>,
+    fee_group: Option<String>,
+    status: Status,
+    #[serde(with = "ms_opt")]
+    send_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    sent_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    reminded_at: Option<DateTime<Utc>>,
+    /// The seller once joined, to open their items
+    user_id: Option<Uuid>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct List {
+    entries: Vec<Regular>,
+    /// Mails go out now; not while the bazaar waits for its approval
+    can_send: bool,
+    /// Invited long enough ago without an answer, and not reminded yet
+    remindable: usize,
+}
+
+#[derive(sqlx::FromRow)]
+struct EntryRow {
+    id: Uuid,
+    email: String,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    seller_number: Option<i32>,
+    fee_group_id: Option<String>,
+    send_at: Option<DateTime<Utc>>,
+    sent_at: Option<DateTime<Utc>>,
+    reminded_at: Option<DateTime<Utc>>,
+    declined_at: Option<DateTime<Utc>>,
+    joined_by: Option<Uuid>,
+    joined: bool,
+    sells: bool,
+    current_number: Option<i32>,
+}
+
+/// The list with where everyone stands, by seller number.
+async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
+    let (_, event) = require_organizer(ctx, args.event_id.0).await?;
+    ctx.read(Topic::Event(event.id));
+    let rows: Vec<EntryRow> = sqlx::query_as(
+        "SELECT i.id, i.email, i.first_name, i.last_name, i.seller_number, i.fee_group_id,
+                i.send_at, i.sent_at, i.reminded_at, i.declined_at, i.joined_by,
+                i.closed_at IS NOT NULL AS joined, s.number AS current_number,
+                EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = i.event_id
+                          AND r.user_id = i.joined_by AND r.role = 'seller') AS sells
+         FROM event_invitations i
+         LEFT JOIN event_sellers s ON s.event_id = i.event_id AND s.user_id = i.joined_by
+         WHERE i.event_id = $1 AND i.from_list
+         ORDER BY i.seller_number NULLS LAST, i.last_name, i.first_name, i.email",
+    )
+    .bind(event.id)
+    .fetch_all(ctx.conn())
+    .await?;
+    let groups: HashMap<String, String> = event
+        .resolved_features()
+        .fee_groups
+        .into_iter()
+        .map(|group| (group.id, group.label))
+        .collect();
+    let long_ago = Utc::now() - Duration::days(REMIND_AFTER_DAYS);
+    let entries: Vec<Regular> = rows
+        .into_iter()
+        .map(|row| Regular {
+            status: match () {
+                () if row.joined && row.sells => Status::Joined,
+                () if row.joined => Status::Left,
+                () if row.declined_at.is_some() => Status::Declined,
+                () if row.sent_at.is_some() => Status::Invited,
+                () => Status::Waiting,
+            },
+            id: row.id,
+            email: row.email,
+            first_name: row.first_name,
+            last_name: row.last_name,
+            seller_number: row.current_number.or(row.seller_number),
+            fee_group: row.fee_group_id.and_then(|id| groups.get(&id).cloned()),
+            send_at: row.send_at,
+            sent_at: row.sent_at,
+            reminded_at: row.reminded_at,
+            user_id: row.joined_by.filter(|_| row.sells),
+        })
+        .collect();
+    Ok(List {
+        remindable: entries
+            .iter()
+            .filter(|entry| {
+                entry.status == Status::Invited
+                    && entry.reminded_at.is_none()
+                    && entry.sent_at.is_some_and(|at| at < long_ago)
+            })
+            .count(),
+        can_send: is_live(&event),
+        entries,
+    })
+}
+
+/// Someone to put on the list.
+#[derive(Debug, Clone)]
+struct Person {
+    first_name: Option<String>,
+    last_name: Option<String>,
+    email: Option<String>,
+    phone: Option<String>,
+    number: Option<i32>,
+    fee_group: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Added {
+    /// Now on the list
+    invited: usize,
+    /// Created as sellers without an account
+    without_account: usize,
+    /// Sell here already, are on the list or came twice
+    known: usize,
+    /// Excluded by the organizer
+    excluded: usize,
+    /// Neither a usable address nor created without an account
+    without_email: usize,
+    /// Their number was taken: they get a new one when they join
+    renumbered: usize,
+}
+
+/// Puts people on the list. Whoever is there already stays as they are, so the same file can
+/// be imported again after a correction.
+async fn add_people(
+    ctx: &mut Ctx,
+    event: &Event,
+    viewer: Uuid,
+    people: Vec<Person>,
+    create_without_email: bool,
+) -> AppResult<Added> {
+    let mut added = Added::default();
+    // Two imports at once must not give one number twice
+    docs::lock_event(ctx.conn(), event.id).await?;
+    let mut known: HashSet<String> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT email FROM event_invitations WHERE event_id = $1 AND from_list
+         UNION SELECT lower(btrim(COALESCE(u.email, u.contact_email))) FROM users u
+           JOIN event_roles r ON r.user_id = u.id
+           WHERE r.event_id = $1 AND COALESCE(u.email, u.contact_email) IS NOT NULL",
+        event.id
+    )
+    .into_iter()
+    .collect();
+    let excluded: HashSet<String> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT lower(btrim(u.email)) FROM event_exclusions x JOIN users u ON u.id = x.user_id
+         WHERE x.event_id = $1 AND u.email IS NOT NULL",
+        event.id
+    )
+    .into_iter()
+    .collect();
+    let mut numbers: HashSet<i32> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT number FROM event_sellers WHERE event_id = $1 AND number IS NOT NULL
+         UNION SELECT seller_number FROM event_invitations
+           WHERE event_id = $1 AND from_list AND seller_number IS NOT NULL",
+        event.id
+    )
+    .into_iter()
+    .collect();
+    let groups: HashSet<String> = event
+        .resolved_features()
+        .fee_groups
+        .into_iter()
+        .map(|group| group.id)
+        .collect();
+
+    let mut listed: Vec<Person> = Vec::new();
+    let mut walk_ins: Vec<Person> = Vec::new();
+    let mut highest = 0;
+    for mut person in people {
+        for name in [&person.first_name, &person.last_name]
+            .into_iter()
+            .flatten()
+        {
+            text_limits::check("personName", name, None)?;
+        }
+        if let Some(email) = &person.email {
+            if excluded.contains(email) {
+                added.excluded += 1;
+                continue;
+            }
+            if !known.insert(email.clone()) {
+                added.known += 1;
+                continue;
+            }
+        } else if !create_without_email || person.first_name.is_none() || person.last_name.is_none()
+        {
+            added.without_email += 1;
+            continue;
+        }
+        if let Some(number) = person.number {
+            if !(1..=MAX_NUMBER).contains(&number) {
+                return Err(AppError::bad_request("invitation.number"));
+            }
+            if numbers.insert(number) {
+                highest = highest.max(number);
+            } else {
+                person.number = None;
+                added.renumbered += 1;
+            }
+        }
+        person.fee_group = person.fee_group.filter(|group| groups.contains(group));
+        if person.email.is_some() {
+            listed.push(person);
+        } else {
+            walk_ins.push(person);
+        }
+    }
+
+    let (on_list, today): (i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*) FILTER (WHERE event_id = $1),
+                count(*) FILTER (WHERE invited_by = $2 AND created_at > now() - interval '1 day')
+         FROM event_invitations WHERE from_list AND (event_id = $1 OR invited_by = $2)",
+        event.id,
+        viewer
+    );
+    if on_list + (listed.len() + walk_ins.len()) as i64 > MAX_LIST {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "invitation.listTooLong",
+            &[("max", &MAX_LIST.to_string())],
+        ));
+    }
+    if today + listed.len() as i64 > MAX_PER_DAY {
+        return Err(AppError::too_many_requests("invitation.limit"));
+    }
+
+    added.invited = listed.len();
+    added.without_account = walk_ins.len();
+    let mut columns = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for person in listed {
+        columns.0.push(person.email.unwrap_or_default());
+        columns.1.push(person.first_name);
+        columns.2.push(person.last_name);
+        columns.3.push(person.number);
+        columns.4.push(person.fee_group);
+    }
+    sql_exec!(
+        ctx.conn(),
+        "INSERT INTO event_invitations (event_id, email, helper, invited_by, from_list,
+           first_name, last_name, seller_number, fee_group_id, send_at)
+         SELECT $1, email, false, $2, true, first_name, last_name, number, fee_group,
+                -- Added while the others are planned: they go out together
+                (SELECT min(send_at) FROM event_invitations WHERE event_id = $1 AND from_list
+                   AND closed_at IS NULL AND sent_at IS NULL AND send_at > now())
+         FROM UNNEST($3::text[], $4::text[], $5::text[], $6::int4[], $7::text[])
+           AS t(email, first_name, last_name, number, fee_group)",
+        event.id,
+        viewer,
+        columns.0,
+        columns.1,
+        columns.2,
+        columns.3,
+        columns.4
+    );
+    keep_numbers_up_to(ctx, event.id, highest).await?;
+    for person in walk_ins {
+        walk_in_sellers::insert_seller(
+            ctx,
+            event,
+            person.first_name.as_deref().unwrap_or_default(),
+            person.last_name.as_deref().unwrap_or_default(),
+            None,
+            person.phone.as_deref(),
+            person.number,
+        )
+        .await?;
+    }
+    ctx.touch(Topic::Event(event.id));
+    Ok(added)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PersonArgs {
+    first_name: Option<String>,
+    last_name: Option<String>,
+    email: Option<String>,
+    phone: Option<String>,
+    number: Option<i32>,
+    fee_group_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImportArgs {
+    event_id: Id,
+    people: Vec<PersonArgs>,
+    /// People without an address become sellers without an account; else they are left out
+    create_without_email: bool,
+}
+
+fn text(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+async fn import_people(ctx: &mut Ctx, args: ImportArgs) -> AppResult<Added> {
+    let (viewer, event) = require_upcoming(ctx, args.event_id.0).await?;
+    if args.people.is_empty() {
+        return Err(AppError::bad_request("invitation.listEmpty"));
+    }
+    if args.people.len() as i64 > MAX_LIST {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "invitation.listTooLong",
+            &[("max", &MAX_LIST.to_string())],
+        ));
+    }
+    let people = args
+        .people
+        .into_iter()
+        .map(|person| {
+            let email = text(person.email).map(|email| normalize_email(&email));
+            if email
+                .as_ref()
+                .is_some_and(|email| !EMAIL_PATTERN.is_match(email))
+            {
+                return Err(AppError::bad_request("invitation.invalidEmail"));
+            }
+            Ok(Person {
+                first_name: text(person.first_name),
+                last_name: text(person.last_name),
+                email,
+                phone: text(person.phone),
+                number: person.number,
+                fee_group: person.fee_group_id,
+            })
+        })
+        .collect::<AppResult<Vec<_>>>()?;
+    add_people(ctx, &event, viewer, people, args.create_without_email).await
+}
+
+/// Sellers of an earlier bazaar (`$1`) who can be asked again: with an address, not excluded
+/// there, and not the organizer `$2` themselves.
+const SOURCE_SQL: &str = "FROM event_sellers s JOIN users u ON u.id = s.user_id
+     WHERE s.event_id = $1 AND s.user_id <> $2
+       AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
+       AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                       WHERE x.event_id = s.event_id AND x.user_id = s.user_id)";
+/// The seller of `SOURCE_SQL` handed something in there.
+const HANDED_IN: &str = "EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE ep.event_id = s.event_id AND p.vendor_id = s.user_id
+           AND ep.status NOT IN ('announced', 'rejected'))
+     OR EXISTS (SELECT 1 FROM purchases pu WHERE pu.event_id = s.event_id AND pu.seller_id = s.user_id)";
+const HELPS: &str = "EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = s.event_id
+         AND r.user_id = s.user_id AND r.role = 'coorganizer')";
+
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct Source {
+    /// Sellers with an address, without the helpers
+    sellers: i64,
+    /// Of them those who handed something in
+    active: i64,
+    without_email: i64,
+    helpers: i64,
+}
+
+/// What an earlier bazaar has to take over; nothing for helpers, who may copy its settings
+/// but not its people.
+async fn get_source(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<Source>> {
+    let viewer = ctx.require_user()?;
+    let event = args.event_id.0;
+    ctx.read(Topic::Event(event));
+    if !event_roles::has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
+        return Ok(None);
+    }
+    Ok(Some(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FILTER (WHERE NOT helps AND address) AS sellers,
+                count(*) FILTER (WHERE NOT helps AND address AND active) AS active,
+                count(*) FILTER (WHERE NOT helps AND NOT address) AS without_email,
+                count(*) FILTER (WHERE helps) AS helpers
+         FROM (SELECT ({HELPS}) AS helps, ({HANDED_IN}) AS active,
+                      COALESCE(u.email, u.contact_email) IS NOT NULL AS address {SOURCE_SQL}) t"
+        )))
+        .bind(event)
+        .bind(viewer)
+        .fetch_one(ctx.conn())
+        .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FromEventArgs {
+    event_id: Id,
+    from_event_id: Id,
+    /// Only who handed something in at the earlier bazaar
+    only_active: bool,
+}
+
+async fn add_from_event(ctx: &mut Ctx, args: FromEventArgs) -> AppResult<Added> {
+    let (viewer, event) = require_upcoming(ctx, args.event_id.0).await?;
+    take_sellers(ctx, &event, args.from_event_id.0, viewer, args.only_active).await
+}
+
+/// The sellers of an earlier bazaar of the same organizer go on the list, with the number and
+/// fee group they had there.
+pub async fn take_sellers(
+    ctx: &mut Ctx,
+    event: &Event,
+    from: Uuid,
+    viewer: Uuid,
+    only_active: bool,
+) -> AppResult<Added> {
+    require_organizer(ctx, from).await?;
+    let active = if only_active { HANDED_IN } else { "true" };
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        first_name: Option<String>,
+        last_name: Option<String>,
+        name: Option<String>,
+        email: Option<String>,
+        number: Option<i32>,
+        fee_group_id: Option<String>,
+    }
+    let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT u.first_name, u.last_name, u.name, COALESCE(u.email, u.contact_email) AS email,
+                s.number, s.fee_group_id
+         {SOURCE_SQL} AND NOT ({HELPS}) AND ({active})
+         ORDER BY s.number NULLS LAST, s.created_at"
+    )))
+    .bind(from)
+    .bind(viewer)
+    .fetch_all(ctx.conn())
+    .await?;
+    // Also of those who are not asked: their number stays theirs
+    let last: Option<i32> = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT GREATEST(last_seller_number,
+                (SELECT max(number) FROM event_sellers WHERE event_id = $1))
+         FROM events WHERE id = $1",
+        from
+    );
+    let people = rows
+        .into_iter()
+        .map(|row| {
+            let first = text(row.first_name);
+            let last = text(row.last_name);
+            // Accounts from before first and last name were asked apart
+            let first = if first.is_none() && last.is_none() {
+                text(row.name).map(|name| name.chars().take(50).collect())
+            } else {
+                first
+            };
+            Person {
+                first_name: first,
+                last_name: last,
+                email: text(row.email).map(|email| normalize_email(&email)),
+                phone: None,
+                number: row.number,
+                fee_group: row.fee_group_id,
+            }
+        })
+        .collect();
+    let added = add_people(ctx, event, viewer, people, false).await?;
+    keep_numbers_up_to(ctx, event.id, last.unwrap_or(0)).await?;
+    Ok(added)
+}
+
+/// The helpers of an earlier bazaar of the same organizer help here too, with the same
+/// rights. Like all helpers they are sellers as well, and keep their number.
+pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -> AppResult<()> {
+    require_organizer(ctx, from).await?;
+    let helpers: Vec<(Uuid, Option<Vec<String>>, Option<i32>)> = sqlx::query_as(
+        "SELECT r.user_id, r.permissions, s.number FROM event_roles r
+         JOIN users u ON u.id = r.user_id
+         LEFT JOIN event_sellers s ON s.event_id = r.event_id AND s.user_id = r.user_id
+         WHERE r.event_id = $1 AND r.role = 'coorganizer' AND r.user_id <> $2
+           AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
+           AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                           WHERE x.event_id = r.event_id AND x.user_id = r.user_id)
+         ORDER BY s.number NULLS LAST, r.created_at",
+    )
+    .bind(from)
+    .bind(viewer)
+    .fetch_all(ctx.conn())
+    .await?;
+    let highest = helpers.iter().filter_map(|(_, _, number)| *number).max();
+    keep_numbers_up_to(ctx, event.id, highest.unwrap_or(0)).await?;
+    for (user, permissions, number) in helpers {
+        let number = match number {
+            Some(number) => number,
+            None => super::seller_numbers::next_seller_number(ctx, event.id).await?,
+        };
+        sql_exec!(
+            ctx.conn(),
+            "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee,
+               payout_amount, payout_received, number)
+             VALUES ($1, $2, 0, 0, 0, false, $3)",
+            event.id,
+            user,
+            number
+        );
+        event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
+        event_roles::add_role(ctx, event.id, user, Role::Coorganizer).await?;
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE event_roles SET permissions = $3
+             WHERE event_id = $1 AND user_id = $2 AND role = 'coorganizer'",
+            event.id,
+            user,
+            permissions
+        );
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PlanArgs {
+    event_id: Id,
+    /// When the invitations not sent yet go out; a time gone by means now, none takes the
+    /// plan back
+    send_at: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct Count {
+    count: u64,
+}
+
+async fn plan(ctx: &mut Ctx, args: PlanArgs) -> AppResult<Count> {
+    let (_, event) = require_upcoming(ctx, args.event_id.0).await?;
+    let now = Utc::now();
+    let send_at = args
+        .send_at
+        .map(|ms| from_ms(ms).ok_or_else(|| AppError::bad_request("invitation.sendAt")))
+        .transpose()?
+        .map(|at| at.max(now));
+    if send_at.is_some_and(|at| at >= event.end_date) {
+        return Err(AppError::bad_request("invitation.sendAt"));
+    }
+    let result = sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET send_at = $2
+         WHERE event_id = $1 AND from_list AND closed_at IS NULL AND sent_at IS NULL
+           AND declined_at IS NULL",
+        event.id,
+        send_at
+    );
+    if send_at.is_some_and(|at| at <= now) {
+        // At once instead of with the next minute
+        crate::jobs::enqueue(ctx.conn(), DUE_JOB, &json!({}), now).await?;
+    }
+    ctx.touch(Topic::Event(event.id));
+    Ok(Count {
+        count: result.rows_affected(),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RemoveArgs {
+    event_id: Id,
+    invitation_ids: Vec<Id>,
+}
+
+/// Takes people off the list; the link of a mail already sent is void then. Who joined stays
+/// a seller, so they stay on the list too.
+async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<Count> {
+    let (_, event) = require_organizer(ctx, args.event_id.0).await?;
+    let ids: Vec<Uuid> = args.invitation_ids.iter().map(|id| id.0).collect();
+    let result = sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_invitations
+         WHERE event_id = $1 AND id = ANY($2) AND from_list AND closed_at IS NULL",
+        event.id,
+        ids
+    );
+    ctx.touch(Topic::Event(event.id));
+    Ok(Count {
+        count: result.rows_affected(),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+
+/// The bazaars with invitations to send now. One waiting for its approval is looked at again
+/// every minute, so its invitations go out once it is approved.
+async fn find_due(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Uuid>> {
+    let events = docs::events_where(
+        ctx.conn(),
+        "e.end_date > now() AND EXISTS (SELECT 1 FROM event_invitations i
+           WHERE i.event_id = e.id AND i.from_list AND i.closed_at IS NULL AND i.sent_at IS NULL
+             AND i.declined_at IS NULL AND i.send_at <= $1)",
+        Utc::now(),
+    )
+    .await?;
+    Ok(events.iter().filter(|e| is_live(e)).map(|e| e.id).collect())
+}
+
+/// One mail to someone on the list.
+#[derive(sqlx::FromRow)]
+struct Recipient {
+    id: Uuid,
+    email: String,
+    first_name: Option<String>,
+    seller_number: Option<i32>,
+    invited_by: Option<Uuid>,
+}
+
+/// Sends the next invitations of one bazaar. The rows are marked and the mails queued in this
+/// one transaction, so each goes out once, however often the job runs.
+async fn send_batch(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
+    let Some(event) = docs::event(ctx.conn(), args.event_id.0).await? else {
+        return Ok(Count { count: 0 });
+    };
+    if !is_live(&event) || event.end_date < Utc::now() {
+        return Ok(Count { count: 0 });
+    }
+    let recipients: Vec<Recipient> = sqlx::query_as(
+        "SELECT id, email, first_name, seller_number, invited_by FROM event_invitations
+         WHERE event_id = $1 AND from_list AND closed_at IS NULL AND sent_at IS NULL
+           AND declined_at IS NULL AND send_at <= now()
+         ORDER BY seller_number NULLS LAST, id LIMIT $2 FOR UPDATE",
+    )
+    .bind(event.id)
+    .bind(SEND_BATCH)
+    .fetch_all(ctx.conn())
+    .await?;
+    let count = recipients.len() as u64;
+    send(ctx, &event, recipients, false).await?;
+    Ok(Count { count })
+}
+
+/// Asks once more who has not answered. The link of the first mail stays valid.
+async fn remind(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
+    let (_, event) = require_upcoming(ctx, args.event_id.0).await?;
+    if !is_live(&event) {
+        return Err(AppError::bad_request("invitation.notApproved"));
+    }
+    let recipients: Vec<Recipient> = sqlx::query_as(
+        "SELECT id, email, first_name, seller_number, invited_by FROM event_invitations
+         WHERE event_id = $1 AND from_list AND closed_at IS NULL AND declined_at IS NULL
+           AND reminded_at IS NULL AND sent_at < now() - make_interval(days => $2)
+         ORDER BY seller_number NULLS LAST, id FOR UPDATE",
+    )
+    .bind(event.id)
+    .bind(REMIND_AFTER_DAYS as i32)
+    .fetch_all(ctx.conn())
+    .await?;
+    if recipients.is_empty() {
+        return Err(AppError::bad_request("invitation.nobodyToRemind"));
+    }
+    let count = recipients.len() as u64;
+    send(ctx, &event, recipients, true).await?;
+    Ok(Count { count })
+}
+
+async fn send(
+    ctx: &mut Ctx,
+    event: &Event,
+    recipients: Vec<Recipient>,
+    reminder: bool,
+) -> AppResult<()> {
+    if recipients.is_empty() {
+        return Ok(());
+    }
+    let now = Utc::now();
+    let mut inviters: HashMap<Option<Uuid>, (String, Locale)> = HashMap::new();
+    let mut ids = Vec::with_capacity(recipients.len());
+    let mut hashes = Vec::with_capacity(recipients.len());
+    let mut mails = Vec::with_capacity(recipients.len());
+    for (index, recipient) in recipients.into_iter().enumerate() {
+        if let Entry::Vacant(entry) = inviters.entry(recipient.invited_by) {
+            let inviter: Option<(Option<String>, Option<Locale>)> = sql_as!(
+                fetch_optional,
+                ctx.conn(),
+                "SELECT name, locale FROM users WHERE id = $1",
+                recipient.invited_by
+            );
+            let (name, locale) = inviter.unwrap_or_default();
+            entry.insert((
+                name.unwrap_or_else(|| event.title.clone()),
+                locale.unwrap_or_default(),
+            ));
+        }
+        let (inviter, locale) = &inviters[&recipient.invited_by];
+        let token = new_token();
+        let content = invitation_mail(event, &recipient, inviter, &token, reminder, T(*locale));
+        ids.push(recipient.id);
+        hashes.push(token_hash(&token));
+        mails.push((
+            NotificationMail {
+                user_id: None,
+                to: recipient.email,
+                subject: content.subject,
+                heading: content.heading,
+                paragraphs: content.paragraphs,
+                details: content.details,
+                link: content.link,
+                footnote: content.footnote,
+                locale: *locale,
+                unsubscribe: None,
+            },
+            now + Duration::milliseconds(index as i64 * SEND_GAP_MS),
+        ));
+    }
+    let sql = if reminder {
+        "UPDATE event_invitations i SET reminded_at = now(), reminder_token_hash = t.hash
+         FROM UNNEST($1::uuid[], $2::bytea[]) AS t(id, hash) WHERE i.id = t.id"
+    } else {
+        "UPDATE event_invitations i SET sent_at = now(), token_hash = t.hash
+         FROM UNNEST($1::uuid[], $2::bytea[]) AS t(id, hash) WHERE i.id = t.id"
+    };
+    sqlx::query(sql)
+        .bind(ids)
+        .bind(hashes)
+        .execute(ctx.conn())
+        .await?;
+    crate::jobs::enqueue_many(ctx.conn(), NOTIFICATION_JOB, &mails).await?;
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
+}
+
+fn invitation_mail(
+    event: &Event,
+    recipient: &Recipient,
+    inviter: &str,
+    token: &str,
+    reminder: bool,
+    t: T,
+) -> Content {
+    let number = recipient.seller_number.map(|number| number.to_string());
+    let name = recipient.first_name.clone().unwrap_or_default();
+    let values = [
+        ("event", event.title.as_str()),
+        ("name", inviter),
+        ("firstName", name.as_str()),
+    ];
+    let key = |key: &str| {
+        let kind = if reminder { "reminder" } else { "first" };
+        format!("invitationList.{kind}.{key}")
+    };
+    let mut paragraphs = vec![t.t(&key("text"), &values)];
+    if let Some(number) = &number {
+        paragraphs.push(t.t("invitationList.number", &[("number", number)]));
+    }
+    // What the invitation is worth: a place before everyone else
+    if let Some(opens) = event
+        .resolved_features()
+        .registration_starts_at
+        .filter(|opens| *opens > Utc::now())
+    {
+        let date = format!("{}, {}", format_date(opens, t.0), format_time(opens));
+        paragraphs.push(t.t("invitationList.early", &[("date", &date)]));
+    }
+    paragraphs.push(t.t("invitationList.next", &[]));
+    let mut details = vec![
+        Detail {
+            label: t.t("reminder.bazaar", &[]),
+            value: event.title.clone(),
+        },
+        Detail {
+            label: t.t("invitation.when", &[]),
+            value: format_range(event.start_date, Some(event.end_date), t.0),
+        },
+        Detail {
+            label: t.t("reminder.location", &[]),
+            value: event.place(),
+        },
+    ];
+    if let Some(number) = number {
+        details.push(Detail {
+            label: t.t("reminder.yourNumber", &[]),
+            value: number,
+        });
+    }
+    Content {
+        subject: t.t(&key("subject"), &values),
+        heading: if name.is_empty() {
+            t.t("invitationList.heading", &[])
+        } else {
+            t.t("invitationList.headingName", &values)
+        },
+        paragraphs,
+        details,
+        link: t.link("invitationList.link", format!("/invite/{token}")),
+        footnote: Some(t.t("invitationList.footnote", &values)),
+        category: None,
+    }
+}
+
+/// Minutely, and at once when the organizer sends now: each bazaar's mails in batches, each
+/// in its own transaction.
+pub fn due_job(state: AppState, _: Value) -> BoxFuture<'static, anyhow::Result<()>> {
+    async move {
+        let call = |name: &'static str, args: Value| {
+            let state = state.clone();
+            async move {
+                crate::rpc::call(&state, None, name, args)
+                    .await
+                    .map_err(|err| anyhow::anyhow!("{err}"))
+            }
+        };
+        let events: Vec<Uuid> =
+            serde_json::from_value(call("invitationLists.findDue", json!({})).await?)?;
+        for event in events {
+            loop {
+                let sent = call("invitationLists.sendBatch", json!({ "eventId": event })).await?;
+                if sent["count"].as_i64().unwrap_or(0) < SEND_BATCH {
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+    .boxed()
+}

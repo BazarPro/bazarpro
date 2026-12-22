@@ -293,6 +293,23 @@
     "link": "View invitation",
     "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email."
   },
+  "invitationList": {
+    "heading": "You are invited again",
+    "headingName": "Hello {{firstName}}, are you in again?",
+    "first": {
+      "subject": "Invitation to the bazaar: {{event}}",
+      "text": "{{name}} invites you to take part in “{{event}}” as a seller again."
+    },
+    "reminder": {
+      "subject": "Are you in? {{event}}",
+      "text": "{{name}} would like to know whether you take part in “{{event}}” as a seller. You have not answered yet."
+    },
+    "number": "Your seller number {{number}} is reserved for you.",
+    "early": "You can register right now. Registration opens for everyone else on {{date}}.",
+    "next": "Follow the link to accept with a free account or to decline with one click.",
+    "link": "Accept or decline",
+    "footnote": "{{name}} entered your address for this invitation. If you decline via the link, you will not get a reminder."
+  },
   "participation": {
     "openEvent": "Open bazaar",
     "contact": "Questions to the organizer",

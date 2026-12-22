@@ -293,6 +293,23 @@
     "link": "Einladung ansehen",
     "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach."
   },
+  "invitationList": {
+    "heading": "Du bist wieder eingeladen",
+    "headingName": "Hallo {{firstName}}, bist du wieder dabei?",
+    "first": {
+      "subject": "Einladung zum Basar: {{event}}",
+      "text": "{{name}} lädt dich ein, bei „{{event}}“ wieder als Verkäufer mitzumachen."
+    },
+    "reminder": {
+      "subject": "Noch dabei? {{event}}",
+      "text": "{{name}} wüsste gern, ob du bei „{{event}}“ als Verkäufer mitmachst. Du hast noch nicht geantwortet."
+    },
+    "number": "Deine Verkäufernummer {{number}} ist für dich reserviert.",
+    "early": "Du kannst dich ab sofort anmelden. Für alle anderen öffnet die Anmeldung erst am {{date}}.",
+    "next": "Über den Link sagst du mit einem kostenlosen Konto zu oder mit einem Klick ab.",
+    "link": "Zusagen oder absagen",
+    "footnote": "{{name}} hat deine Adresse für diese Einladung angegeben. Wenn du über den Link absagst, bekommst du keine Erinnerung."
+  },
   "participation": {
     "openEvent": "Basar öffnen",
     "contact": "Fragen an den Veranstalter",

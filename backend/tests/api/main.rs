@@ -21,6 +21,7 @@ mod helper_permissions;
 mod import;
 mod infrastructure;
 mod instance;
+mod invitation_lists;
 mod leftovers;
 mod moderation;
 mod notifications;

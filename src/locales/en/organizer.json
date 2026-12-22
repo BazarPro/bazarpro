@@ -37,15 +37,15 @@
     "noteMax": "At most 2000 characters",
     "endAfterStart": "The end date must be after the start date",
     "discountInEvent": "Discounts must start during the bazaar",
-    "templateApplied": "Data taken from the template. Please adjust it.",
+    "templateApplied": "Everything copied from “{{event}}”. Only the date is missing.",
     "updated": "Bazaar saved",
     "created": "Bazaar created",
     "saveFailed": "Could not save the bazaar",
     "notFound": "Bazaar not found",
     "newTitle": "Create a new bazaar",
-    "template": "Use previous data",
-    "templateHint": "Use one of your past bazaars as a template.",
-    "chooseTemplate": "Choose template…",
+    "template": "Same as last time?",
+    "templateHint": "Settings, picture, team and regular sellers come along.",
+    "chooseTemplate": "Choose a bazaar…",
     "creationDisabled": "Creating new bazaars is currently disabled.",
     "running": "The bazaar is running: date, commission and visibility are locked until it ends.",
     "locked": "Locked",
@@ -348,7 +348,12 @@
     "qrDownload": "Download the QR code of the bazaar page (PNG)",
     "qrShort": "QR code",
     "qrFailed": "The QR code could not be created.",
-    "volunteersTile": "Volunteer plan"
+    "volunteersTile": "Volunteer plan",
+    "again": {
+      "title": "Ready for the next one?",
+      "text": "Settings, team and regular sellers come along, you only pick the new date.",
+      "action": "Create next bazaar"
+    }
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -528,7 +533,8 @@
       "return": "Returns",
       "payout": "Payout",
       "cashSummary": "Cash summary"
-    }
+    },
+    "regulars": "Invite regular sellers"
   },
   "settle": {
     "seller": "Seller",
@@ -806,10 +812,10 @@
     "deleteText": "The item and its photos are deleted for good. A label that was already printed becomes invalid.",
     "deleted": "“{{title}}” deleted",
     "import": {
-      "button": "Import from a CSV file",
+      "button": "Import from Excel or CSV",
       "title": "Import items for {{name}}",
-      "text": "Upload a CSV file, e.g. the item list of a shop. The first line holds the column names. The items are created as “announced”.",
-      "file": "CSV file",
+      "text": "Choose an Excel or CSV file, e.g. the item list of a shop. The first row holds the column names. The items are created as “registered”.",
+      "file": "Excel or CSV file",
       "chooseFile": "Choose file",
       "otherFile": "Other file",
       "readFailed": "The file could not be read.",
@@ -857,7 +863,8 @@
       "importing": "Importing…",
       "done_one": "{{count}} item imported",
       "done_other": "{{count}} items imported",
-      "failed": "Import failed, nothing was created"
+      "failed": "Import failed, nothing was created",
+      "oldExcel": "BazarPro cannot read this Excel format (old .xls file or password protected). Save the file in Excel as .xlsx or CSV without a password."
     }
   },
   "broadcast": {
@@ -1384,7 +1391,8 @@
       "mapText": "Shows visitors where to find stalls, cash desk and entrance.",
       "locked": "You can upload your own cover and site plan after signing in – your bazaar is kept.",
       "login": "Log in and upload",
-      "noCover": "No cover picture"
+      "noCover": "No cover picture",
+      "coverCopied": "Picture of the last bazaar"
     },
     "advanced": "Advanced",
     "advancedHint": "Most bazaars do not need this.",
@@ -1399,6 +1407,15 @@
         "text": "What it costs and who may take part.",
         "short": "Fees & registration"
       }
+    },
+    "takeOver": {
+      "title": "Bring along from “{{event}}”",
+      "team_one": "{{count}} helper",
+      "team_other": "{{count}} helpers",
+      "teamHint": "In right away, with the same rights.",
+      "sellers_one": "{{count}} regular seller",
+      "sellers_other": "{{count}} regular sellers",
+      "sellersHint": "With their number. Nobody is invited until you say so."
     }
   },
   "eventTypes": {
@@ -1808,5 +1825,176 @@
     "required": "Please choose at least one postal code area or switch the region off.",
     "short": "Only from postal codes {{codes}}",
     "summaryRow": "Region"
+  },
+  "regulars": {
+    "title": "Regular sellers",
+    "text": "Those who took part before keep their number and can register before everyone else.",
+    "fromFile": "Import Excel or CSV list",
+    "fromPast": "Copy from an earlier bazaar",
+    "empty": "No regular sellers yet",
+    "emptyText": "Import the seller list you have or copy it from an earlier bazaar. Nothing is sent until you say so.",
+    "emptyOver": "This bazaar had no list of regular sellers.",
+    "nothingSent": "This does not send any invitation yet.",
+    "added_one": "{{count}} person added",
+    "added_other": "{{count}} people added",
+    "addedWithout_one": "{{count}} of them without email, as a seller without an account.",
+    "addedWithout_other": "{{count}} of them without email, as sellers without an account.",
+    "addedKnown_one": "{{count}} was in already.",
+    "addedKnown_other": "{{count}} were in already.",
+    "addedRenumbered_one": "{{count}} number was taken: that person gets a new one when registering.",
+    "addedRenumbered_other": "{{count}} numbers were taken: these people get a new one when registering.",
+    "addedExcluded_one": "{{count}} is excluded and left out.",
+    "addedExcluded_other": "{{count}} are excluded and left out.",
+    "addedNoEmail_one": "{{count}} has no email address and is left out.",
+    "addedNoEmail_other": "{{count}} have no email address and are left out.",
+    "remind_one": "Remind {{count}}",
+    "remind_other": "Remind {{count}}",
+    "remindTitle_one": "Remind {{count}} person?",
+    "remindTitle_other": "Remind {{count}} people?",
+    "remindText": "A short email to everyone who has not answered for at least three days. Each person is reminded only once.",
+    "remindConfirm": "Send reminder",
+    "reminded": "Reminder is being sent",
+    "remindedAt": "reminded {{date}}",
+    "sentAt": "on {{date}}",
+    "remove": "Remove",
+    "removeName": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeText": "They will not get an invitation. You can add them again later.",
+    "removeSentText": "The invitation already sent becomes void and the number is free again.",
+    "removed": "Removed",
+    "noneShown": "Nobody matches this selection.",
+    "filter": {
+      "all": "All",
+      "waiting": "Waiting",
+      "invited": "Invited",
+      "joined": "In",
+      "declined": "Declined"
+    },
+    "status": {
+      "waiting": "Waiting",
+      "invited": "Invited",
+      "joined": "In",
+      "left": "Left",
+      "declined": "Declined"
+    },
+    "bar": {
+      "waiting_one": "{{count}} person waits for the invitation",
+      "waiting_other": "{{count}} people wait for the invitation",
+      "planned_one": "{{count}} invitation goes out on {{time}}",
+      "planned_other": "{{count}} invitations go out on {{time}}",
+      "joined": "{{joined}} of {{total}} are in",
+      "plan": "Invite"
+    },
+    "plan": {
+      "title": "Who can register when",
+      "regulars": "Regular sellers",
+      "everyone": "Everyone else",
+      "allSent": "All invited.",
+      "notPlanned_one": "{{count}} person is waiting. No time chosen yet.",
+      "notPlanned_other": "{{count}} people are waiting. No time chosen yet.",
+      "afterApproval_one": "{{count}} invitation goes out once the bazaar is approved.",
+      "afterApproval_other": "{{count}} invitations go out once the bazaar is approved.",
+      "sending_one": "{{count}} invitation is being sent.",
+      "sending_other": "{{count}} invitations are being sent.",
+      "sendsAt_one": "{{count}} invitation goes out on {{time}}.",
+      "sendsAt_other": "{{count}} invitations go out on {{time}}.",
+      "openNow": "Registration open until {{time}}.",
+      "opensAt": "Registration opens on {{time}}.",
+      "invitationOnly": "By invitation only.",
+      "invite": "Invite",
+      "change": "Change",
+      "cancel": "Cancel plan",
+      "cancelled": "Plan cancelled",
+      "places_zero": "No places left, but {{people}} on the list.",
+      "places_one": "Only {{count}} place left for {{people}} on the list.",
+      "places_other": "Only {{count}} places left for {{people}} on the list.",
+      "placesAction": "Change the limit"
+    },
+    "schedule": {
+      "time": "Time",
+      "past": "This time has already passed.",
+      "tooLate": "That is too late for this bazaar."
+    },
+    "send": {
+      "title_one": "Invite {{count}} person",
+      "title_other": "Invite {{count}} people",
+      "text": "Everyone gets an email with their number and can accept or decline.",
+      "now": "Now",
+      "nowHint": "With many invitations it takes a few minutes until all are out.",
+      "approvalHint": "The emails go out once the bazaar is approved.",
+      "nowSubmit": "Invite now",
+      "later": "At a set time",
+      "laterHint": "BazarPro then sends them by itself.",
+      "laterSubmit": "Schedule",
+      "sentNow": "Invitations are being sent",
+      "sentAfterApproval": "Scheduled: the invitations wait for the approval",
+      "planned": "Invitations go out on {{time}}"
+    },
+    "open": {
+      "title": "Open registration for everyone",
+      "text": "People with an invitation can register before that.",
+      "now": "Now",
+      "nowHint": "Everyone can register right away.",
+      "nowSubmit": "Open now",
+      "later": "At a set time",
+      "laterHint": "Until then only invited people get in.",
+      "laterSubmit": "Save",
+      "openedNow": "Registration is open for everyone",
+      "planned": "Registration opens on {{time}}"
+    },
+    "fromEvent": {
+      "title": "Copy from an earlier bazaar",
+      "text": "With number and fee group. Helpers and excluded people are left out.",
+      "event": "Bazaar",
+      "who": "Whom to copy?",
+      "sellers": "All sellers",
+      "active": "Only those who handed something in",
+      "notYours": "Only the organizer of that bazaar can copy its sellers.",
+      "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
+      "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
+      "submit_one": "Copy {{count}} person",
+      "submit_other": "Copy {{count}} people"
+    },
+    "import": {
+      "title": "Import seller list",
+      "text": "From the program you used so far or your own spreadsheet. Numbers are kept.",
+      "file": "Excel or CSV file",
+      "fileHint": "Columns for number, name and email help. Their order does not matter.",
+      "noRows": "The file contains no sellers.",
+      "recognized": "Recognized: {{columns}}",
+      "columnsEdit": "Adjust",
+      "columnsDone": "Done",
+      "targets": {
+        "number": "Number",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "name": "Full name",
+        "email": "Email",
+        "phone": "Phone",
+        "feeGroup": "Fee group",
+        "ignore": "Leave out"
+      },
+      "ready_one": "{{count}} person ready",
+      "ready_other": "{{count}} people ready",
+      "noEmail_one": "Create {{count}} person without email anyway",
+      "noEmail_other": "Create {{count}} people without email anyway",
+      "noEmailHint": "They are in right away as sellers without an account. You enter their items for them.",
+      "repeated_one": "{{count}} number appears twice: the second person gets a new one.",
+      "repeated_other": "{{count}} numbers appear twice: the later person gets a new one each time.",
+      "problems": {
+        "emailInvalid": "“{{value}}” is not an email address",
+        "numberInvalid": "“{{value}}” is not a number between 1 and 99999",
+        "twice": "{{value}} appears twice",
+        "nameTooLong": "Name longer than {{max}} characters",
+        "nobody": "Neither email nor full name"
+      },
+      "tooMany": "{{max}} people at most. Split the file or leave out rows.",
+      "more_one": "… and {{count}} more",
+      "more_other": "… and {{count}} more",
+      "submit_one": "Add {{count}} person",
+      "submit_other": "Add {{count}} people",
+      "failed": "Import failed, nothing was created",
+      "submitNone": "Add"
+    }
   }
 }

@@ -271,7 +271,14 @@
     "otherAccount": "This invitation is for a different email address. Please sign in with the invited address.",
     "invalidEmail": "Please enter a valid email address.",
     "limit": "Enough invitations were sent today. Please try again tomorrow.",
-    "excluded": "This person is excluded from this bazaar. Take the exclusion back first."
+    "excluded": "This person is excluded from this bazaar. Take the exclusion back first.",
+    "onList": "This person is already on your invitation list and gets their invitation from there.",
+    "listEmpty": "There is nobody on the list we can take over.",
+    "listTooLong": "The invitation list of a bazaar holds {{max}} people at most.",
+    "number": "Seller numbers go from 1 to 99999.",
+    "sendAt": "Please choose a time before the end of the bazaar.",
+    "notApproved": "The bazaar is not approved yet. Invitations go out after that.",
+    "nobodyToRemind": "There is nobody to remind right now."
   },
   "helper": {
     "intake": "The organizer has not allowed you to do the intake.",

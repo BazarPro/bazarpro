@@ -7,6 +7,7 @@ import { FEATURE_LIST, MARKETING_PAGES, marketingFaq, marketingHead } from './ma
 const FAQ_PAGES = [
   '/pricing',
   '/vergleich',
+  '/umstieg',
   '/kinderbasar',
   '/kleiderbasar',
   '/skibasar',

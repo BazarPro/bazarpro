@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../../lib/utils';
 import { EmptyState } from '../../../components/ui/empty-state';
+import { ActionNotice } from '../../../components/ui/action-notice';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { useApiClient, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import type { Id } from '../../../lib/api/types';
 
 import { useOnboarding } from '../../../context/OnboardingContext';
@@ -39,8 +40,9 @@ import { ProductDiscountDialog } from './components/ProductDiscountDialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { findProductsToComplete, type ProductToComplete } from '../../../lib/productCompletion';
+import { leftFromLast } from '../../../lib/takeAlong';
 import { uploadImages } from '../../../lib/uploadImages';
-import { AlertTriangle, FileDown, Printer, Tag, Trash2 } from 'lucide-react';
+import { AlertTriangle, FileDown, Printer, ScanLine, Tag, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { Trans, useTranslation } from 'react-i18next';
@@ -121,6 +123,7 @@ export function MyProductsPage() {
 
   const products = useQuery(api.products.getMyProducts);
   const events = useQuery(api.events.getMyRegisteredEvents, {});
+  const allEvents = useQuery(api.events.getMyRegisteredEvents, { includePast: true });
   // Bazaars where another seller's labels differ from the own ones by the extra letter only
   const clashes = useQuery(
     api.labels.getSortMarkClashes,
@@ -489,6 +492,14 @@ export function MyProductsPage() {
         (effectiveFilterEvent === 'all' || p.eventIds?.includes(effectiveFilterEvent))
     )
     .map((p) => p._id);
+  // Left over from the last bazaar, and not at the next one yet (#377)
+  const takeAlong = (() => {
+    const target = (events ?? [])
+      .filter((event) => event.endDate >= now && itemsOpenAt(event))
+      .sort((a, b) => a.startDate - b.startDate)[0];
+    const left = target && leftFromLast(products ?? [], allEvents ?? [], target, categoryList, now);
+    return left ? { target, left } : undefined;
+  })();
   const filteredProducts = products
     ? filterAndSortProducts(visibleProducts, {
         searchTerm,
@@ -712,6 +723,29 @@ export function MyProductsPage() {
               showEventFilter={!isEventSelectionMode}
               showStatusFilter={!isEventSelectionMode}
             />
+
+            {takeAlong && !isBulkSelectionEnabled && !isEventSelectionMode && (
+              <ActionNotice
+                className="mb-4"
+                icon={ScanLine}
+                title={t('takeAlong.hint', {
+                  count: takeAlong.left.products.length,
+                  event: takeAlong.left.event.title,
+                })}
+                action={
+                  <Button asChild variant="outline">
+                    <Link to={`/my-products/take-along?event=${takeAlong.target._id}`}>
+                      {t('takeAlong.hintAction')}
+                    </Link>
+                  </Button>
+                }
+              >
+                {t('takeAlong.hintText', {
+                  count: takeAlong.left.products.length,
+                  event: takeAlong.target.title,
+                })}
+              </ActionNotice>
+            )}
 
             {isBulkSelectionEnabled && !isEventSelectionMode && (
               <SelectionBar

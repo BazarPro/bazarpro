@@ -17,6 +17,7 @@ const PAGES = [
   ['skibasar', '/skibasar'],
   ['fahrradboerse', '/fahrradboerse'],
   ['comparison', '/vergleich'],
+  ['switching', '/umstieg'],
   ['contact', '/contact'],
 ] as const;
 

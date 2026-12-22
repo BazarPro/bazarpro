@@ -37,15 +37,15 @@
     "noteMax": "Höchstens 2000 Zeichen",
     "endAfterStart": "Enddatum muss nach dem Startdatum liegen",
     "discountInEvent": "Der Rabattbeginn muss innerhalb des Basars liegen",
-    "templateApplied": "Daten von Vorlage übernommen. Bitte Daten anpassen.",
+    "templateApplied": "Alles aus „{{event}}“ übernommen. Wähle nur noch den Termin.",
     "updated": "Basar gespeichert",
     "created": "Basar angelegt",
     "saveFailed": "Basar konnte nicht gespeichert werden",
     "notFound": "Basar nicht gefunden",
     "newTitle": "Neuen Basar anlegen",
-    "template": "Daten übernehmen",
-    "templateHint": "Oder nimm einen deiner vergangenen Basare als Vorlage.",
-    "chooseTemplate": "Vorlage wählen…",
+    "template": "Wie beim letzten Mal?",
+    "templateHint": "Einstellungen, Bild, Team und Stammverkäufer kommen mit.",
+    "chooseTemplate": "Basar wählen…",
     "creationDisabled": "Die Erstellung neuer Basare ist derzeit deaktiviert.",
     "running": "Der Basar läuft: Datum, Provision und Sichtbarkeit sind bis zum Ende gesperrt.",
     "locked": "Gesperrt",
@@ -348,7 +348,12 @@
     "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
     "qrShort": "QR-Code",
     "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
-    "volunteersTile": "Helferplan"
+    "volunteersTile": "Helferplan",
+    "again": {
+      "title": "Bereit für den nächsten?",
+      "text": "Einstellungen, Team und Stammverkäufer kommen mit, du wählst nur den neuen Termin.",
+      "action": "Nächsten Basar anlegen"
+    }
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -528,7 +533,8 @@
       "return": "Rückgabe",
       "payout": "Auszahlung",
       "cashSummary": "Kassensturz"
-    }
+    },
+    "regulars": "Stammverkäufer einladen"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -806,10 +812,10 @@
     "deleteText": "Der Artikel und seine Fotos werden endgültig gelöscht. Ein schon gedrucktes Etikett ist danach ungültig.",
     "deleted": "„{{title}}“ gelöscht",
     "import": {
-      "button": "Aus CSV-Datei importieren",
+      "button": "Aus Excel oder CSV importieren",
       "title": "Artikel für {{name}} importieren",
-      "text": "Lade eine CSV-Datei hoch, z. B. die Artikelliste eines Geschäfts. Die erste Zeile enthält die Spaltennamen. Die Artikel werden als „angemeldet“ angelegt.",
-      "file": "CSV-Datei",
+      "text": "Wähle eine Excel- oder CSV-Datei, z. B. die Artikelliste eines Geschäfts. Die erste Zeile enthält die Spaltennamen. Die Artikel werden als „angemeldet“ angelegt.",
+      "file": "Excel- oder CSV-Datei",
       "chooseFile": "Datei auswählen",
       "otherFile": "Andere Datei",
       "readFailed": "Die Datei konnte nicht gelesen werden.",
@@ -857,7 +863,8 @@
       "importing": "Wird importiert…",
       "done_one": "{{count}} Artikel importiert",
       "done_other": "{{count}} Artikel importiert",
-      "failed": "Import fehlgeschlagen, es wurde nichts angelegt"
+      "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
+      "oldExcel": "Dieses Excel-Format kann BazarPro nicht lesen (alte .xls-Datei oder Passwortschutz). Speichere die Datei in Excel als .xlsx oder CSV ohne Passwort."
     }
   },
   "broadcast": {
@@ -1384,7 +1391,8 @@
       "mapText": "Zeigt Besuchern, wo sie Stände, Kasse und Eingang finden.",
       "locked": "Eigenes Titelbild und Lageplan kannst du nach dem Anmelden hochladen – dein Basar bleibt erhalten.",
       "login": "Anmelden und hochladen",
-      "noCover": "Kein Titelbild"
+      "noCover": "Kein Titelbild",
+      "coverCopied": "Bild vom letzten Basar"
     },
     "advanced": "Erweitert",
     "advancedHint": "Brauchen die meisten Basare nicht.",
@@ -1399,6 +1407,15 @@
         "text": "Was es kostet und wer mitmachen darf.",
         "short": "Gebühren & Anmeldung"
       }
+    },
+    "takeOver": {
+      "title": "Aus „{{event}}“ mitnehmen",
+      "team_one": "{{count}} Helfer",
+      "team_other": "{{count}} Helfer",
+      "teamHint": "Sofort dabei, mit denselben Rechten.",
+      "sellers_one": "{{count}} Stammverkäufer",
+      "sellers_other": "{{count}} Stammverkäufer",
+      "sellersHint": "Mit ihrer Nummer. Eingeladen wird erst, wenn du es auslöst."
     }
   },
   "eventTypes": {
@@ -1804,5 +1821,176 @@
     "required": "Bitte wähle mindestens ein Postleitzahlgebiet oder schalte die Region aus.",
     "short": "Nur aus PLZ {{codes}}",
     "summaryRow": "Region"
+  },
+  "regulars": {
+    "title": "Stammverkäufer",
+    "text": "Wer schon dabei war, behält seine Nummer und kann sich vor allen anderen anmelden.",
+    "fromFile": "Excel- oder CSV-Liste importieren",
+    "fromPast": "Aus früherem Basar übernehmen",
+    "empty": "Noch keine Stammverkäufer",
+    "emptyText": "Importiere deine bisherige Verkäuferliste oder übernimm sie aus einem früheren Basar. Verschickt wird erst, wenn du es auslöst.",
+    "emptyOver": "Für diesen Basar gab es keine Stammverkäufer-Liste.",
+    "nothingSent": "Damit wird noch keine Einladung verschickt.",
+    "added_one": "{{count}} Person übernommen",
+    "added_other": "{{count}} Personen übernommen",
+    "addedWithout_one": "{{count}} davon ohne E-Mail als Verkäufer ohne Konto.",
+    "addedWithout_other": "{{count}} davon ohne E-Mail als Verkäufer ohne Konto.",
+    "addedKnown_one": "{{count}} war schon dabei.",
+    "addedKnown_other": "{{count}} waren schon dabei.",
+    "addedRenumbered_one": "{{count}} Nummer war vergeben: Die Person bekommt bei der Anmeldung eine neue.",
+    "addedRenumbered_other": "{{count}} Nummern waren vergeben: Diese Personen bekommen bei der Anmeldung eine neue.",
+    "addedExcluded_one": "{{count}} ist ausgeschlossen und fehlt.",
+    "addedExcluded_other": "{{count}} sind ausgeschlossen und fehlen.",
+    "addedNoEmail_one": "{{count}} hat keine E-Mail-Adresse und fehlt.",
+    "addedNoEmail_other": "{{count}} haben keine E-Mail-Adresse und fehlen.",
+    "remind_one": "{{count}} erinnern",
+    "remind_other": "{{count}} erinnern",
+    "remindTitle_one": "{{count}} Person erinnern?",
+    "remindTitle_other": "{{count}} Personen erinnern?",
+    "remindText": "Eine kurze E-Mail an alle, die seit mindestens drei Tagen nicht geantwortet haben. Jede Person wird nur einmal erinnert.",
+    "remindConfirm": "Erinnerung senden",
+    "reminded": "Erinnerung wird verschickt",
+    "remindedAt": "erinnert {{date}}",
+    "sentAt": "am {{date}}",
+    "remove": "Entfernen",
+    "removeName": "{{name}} entfernen",
+    "removeTitle": "{{name}} entfernen?",
+    "removeText": "Die Person bekommt keine Einladung. Du kannst sie später wieder hinzufügen.",
+    "removeSentText": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei.",
+    "removed": "Entfernt",
+    "noneShown": "Niemand passt zu dieser Auswahl.",
+    "filter": {
+      "all": "Alle",
+      "waiting": "Wartet",
+      "invited": "Eingeladen",
+      "joined": "Dabei",
+      "declined": "Abgesagt"
+    },
+    "status": {
+      "waiting": "Wartet",
+      "invited": "Eingeladen",
+      "joined": "Dabei",
+      "left": "Abgemeldet",
+      "declined": "Abgesagt"
+    },
+    "bar": {
+      "waiting_one": "{{count}} Person wartet auf die Einladung",
+      "waiting_other": "{{count}} Personen warten auf die Einladung",
+      "planned_one": "{{count}} Einladung geht am {{time}} raus",
+      "planned_other": "{{count}} Einladungen gehen am {{time}} raus",
+      "joined": "{{joined}} von {{total}} dabei",
+      "plan": "Einladen"
+    },
+    "plan": {
+      "title": "Wer sich wann anmelden kann",
+      "regulars": "Stammverkäufer",
+      "everyone": "Alle anderen",
+      "allSent": "Alle eingeladen.",
+      "notPlanned_one": "{{count}} Person wartet. Noch kein Termin gewählt.",
+      "notPlanned_other": "{{count}} Personen warten. Noch kein Termin gewählt.",
+      "afterApproval_one": "{{count}} Einladung geht raus, sobald der Basar freigegeben ist.",
+      "afterApproval_other": "{{count}} Einladungen gehen raus, sobald der Basar freigegeben ist.",
+      "sending_one": "{{count}} Einladung wird gerade verschickt.",
+      "sending_other": "{{count}} Einladungen werden gerade verschickt.",
+      "sendsAt_one": "{{count}} Einladung geht am {{time}} raus.",
+      "sendsAt_other": "{{count}} Einladungen gehen am {{time}} raus.",
+      "openNow": "Anmeldung offen bis {{time}}.",
+      "opensAt": "Anmeldung öffnet am {{time}}.",
+      "invitationOnly": "Nur mit Einladung.",
+      "invite": "Einladen",
+      "change": "Ändern",
+      "cancel": "Planung aufheben",
+      "cancelled": "Planung aufgehoben",
+      "places_zero": "Kein Platz mehr frei, aber {{people}} auf der Liste.",
+      "places_one": "Nur noch {{count}} Platz frei für {{people}} auf der Liste.",
+      "places_other": "Nur noch {{count}} Plätze frei für {{people}} auf der Liste.",
+      "placesAction": "Platzzahl ändern"
+    },
+    "schedule": {
+      "time": "Uhrzeit",
+      "past": "Dieser Zeitpunkt ist schon vorbei.",
+      "tooLate": "Das ist zu spät für diesen Basar."
+    },
+    "send": {
+      "title_one": "{{count}} Person einladen",
+      "title_other": "{{count}} Personen einladen",
+      "text": "Jede Person bekommt eine E-Mail mit ihrer Nummer und kann zu- oder absagen.",
+      "now": "Jetzt",
+      "nowHint": "Bei vielen Einladungen dauert es einige Minuten, bis alle raus sind.",
+      "approvalHint": "Die E-Mails gehen raus, sobald der Basar freigegeben ist.",
+      "nowSubmit": "Jetzt einladen",
+      "later": "Zu einem Termin",
+      "laterHint": "BazarPro verschickt sie dann von selbst.",
+      "laterSubmit": "Einplanen",
+      "sentNow": "Einladungen werden verschickt",
+      "sentAfterApproval": "Eingeplant: Die Einladungen warten auf die Freigabe",
+      "planned": "Einladungen gehen am {{time}} raus"
+    },
+    "open": {
+      "title": "Anmeldung für alle öffnen",
+      "text": "Wer eine Einladung hat, kann sich auch vorher anmelden.",
+      "now": "Jetzt",
+      "nowHint": "Alle können sich sofort anmelden.",
+      "nowSubmit": "Jetzt öffnen",
+      "later": "Zu einem Termin",
+      "laterHint": "Bis dahin kommen nur eingeladene Personen hinein.",
+      "laterSubmit": "Speichern",
+      "openedNow": "Anmeldung ist für alle offen",
+      "planned": "Anmeldung öffnet am {{time}}"
+    },
+    "fromEvent": {
+      "title": "Aus früherem Basar übernehmen",
+      "text": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
+      "event": "Basar",
+      "who": "Wen übernehmen?",
+      "sellers": "Alle Verkäufer",
+      "active": "Nur wer etwas abgegeben hat",
+      "notYours": "Verkäufer kann nur der Veranstalter dieses Basars übernehmen.",
+      "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
+      "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
+      "submit_one": "{{count}} Person übernehmen",
+      "submit_other": "{{count}} Personen übernehmen"
+    },
+    "import": {
+      "title": "Verkäuferliste importieren",
+      "text": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle. Nummern bleiben erhalten.",
+      "file": "Excel- oder CSV-Datei",
+      "fileHint": "Hilfreich sind Spalten für Nummer, Name und E-Mail. Die Reihenfolge ist egal.",
+      "noRows": "Die Datei enthält keine Verkäufer.",
+      "recognized": "Erkannt: {{columns}}",
+      "columnsEdit": "Anpassen",
+      "columnsDone": "Fertig",
+      "targets": {
+        "number": "Nummer",
+        "firstName": "Vorname",
+        "lastName": "Nachname",
+        "name": "Vor- und Nachname",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "feeGroup": "Gebührengruppe",
+        "ignore": "Nicht übernehmen"
+      },
+      "ready_one": "{{count}} Person bereit",
+      "ready_other": "{{count}} Personen bereit",
+      "noEmail_one": "{{count}} Person ohne E-Mail trotzdem anlegen",
+      "noEmail_other": "{{count}} Personen ohne E-Mail trotzdem anlegen",
+      "noEmailHint": "Sie sind sofort als Verkäufer ohne Konto dabei. Ihre Artikel erfasst du für sie.",
+      "repeated_one": "{{count}} Nummer kommt doppelt vor: Die zweite Person bekommt eine neue.",
+      "repeated_other": "{{count}} Nummern kommen doppelt vor: Die jeweils spätere Person bekommt eine neue.",
+      "problems": {
+        "emailInvalid": "„{{value}}“ ist keine E-Mail-Adresse",
+        "numberInvalid": "„{{value}}“ ist keine Nummer zwischen 1 und 99999",
+        "twice": "{{value}} kommt doppelt vor",
+        "nameTooLong": "Name länger als {{max}} Zeichen",
+        "nobody": "Weder E-Mail noch vollständiger Name"
+      },
+      "tooMany": "Höchstens {{max}} Personen. Teile die Datei auf oder lass Zeilen weg.",
+      "more_one": "… und {{count}} weitere",
+      "more_other": "… und {{count}} weitere",
+      "submit_one": "{{count}} Person übernehmen",
+      "submit_other": "{{count}} Personen übernehmen",
+      "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
+      "submitNone": "Übernehmen"
+    }
   }
 }

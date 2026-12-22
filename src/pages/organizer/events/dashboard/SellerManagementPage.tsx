@@ -25,6 +25,7 @@ import {
 } from '../../../../components/ui/table';
 import {
   CheckCircle2,
+  History,
   Mail,
   Phone,
   ChevronRight,
@@ -66,6 +67,7 @@ import { OpenInvitations } from '../../../../components/invitations/OpenInvitati
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
+import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import {
   HELPER_PERMISSIONS,
@@ -314,6 +316,14 @@ export function SellerManagementPage() {
                     <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
                   </DropdownMenuItem>
                 )}
+                {canManageHelpers && (
+                  <DropdownMenuItem
+                    disabled={!!event && event.endDate < Date.now()}
+                    onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                  >
+                    <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -327,6 +337,8 @@ export function SellerManagementPage() {
           sellers={vendors?.filter((v) => !v.isHelper).length}
         />
       )}
+
+      {canBroadcast && <RegularsBar eventId={eventId as Id<'events'>} />}
 
       {clashingCodes.size > 0 && (
         <Alert variant="warning">

@@ -15,7 +15,7 @@ use super::fee_groups;
 use super::notifications::{self, Content, T};
 use super::offers::close_offers_for_event_product;
 use super::sales::{self, intake_fee_for_seller};
-use super::seller_numbers::next_seller_number;
+use super::seller_numbers::{next_seller_number, number_is_free};
 use super::seller_records::{missing_profile_fields, snapshot_seller};
 use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
@@ -243,10 +243,11 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     }
     // Excluded by the organizer: no code or invitation gets them back in
     assert_not_excluded(ctx.conn(), event.id, user).await?;
-    let invited_as_helper = match args.invitation.as_deref() {
+    let invitation = match args.invitation.as_deref() {
         Some(token) => Some(event_invitations::check(ctx, event.id, token, user).await?),
         None => None,
     };
+    let invited_as_helper = invitation.as_ref().map(|invitation| invitation.helper);
     // Organizer and helpers sell their own items at their bazaar whenever they like: the
     // registration window, the code and the seller limit are for the public. By role, not
     // for platform administrators: they manage every bazaar but are not on its team
@@ -269,8 +270,8 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     if event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await? {
         // Joining twice is fine; the seller row exists since the first time
         if let Some(seller) = docs::event_seller(ctx.conn(), event.id, user).await? {
-            if let (Some(token), Some(helper)) = (args.invitation.as_deref(), invited_as_helper) {
-                event_invitations::redeem(ctx, event.id, token, user, helper).await?;
+            if let Some(invitation) = &invitation {
+                event_invitations::redeem(ctx, invitation, user).await?;
             }
             return Ok(seller.id);
         }
@@ -328,24 +329,44 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     {
         return Err(AppError::bad_request("join.vendorLimit"));
     }
-    let number = next_seller_number(ctx, event.id).await?;
+    // A regular seller of the organizer's list keeps their number and fee group, with their
+    // link or without
+    let reserved = match &invitation {
+        Some(invitation) if invitation.seller_number.is_some() => Some(invitation.clone()),
+        _ => event_invitations::reserved_for(ctx, event.id, user).await?,
+    };
+    let number = match reserved.as_ref().and_then(|entry| entry.seller_number) {
+        Some(number) if number_is_free(ctx, event.id, number).await? => number,
+        _ => next_seller_number(ctx, event.id).await?,
+    };
+    let (assigned_group, assigned_by) = reserved
+        .as_ref()
+        .and_then(|entry| Some((entry.group_of(&event)?.id, entry.invited_by)))
+        .unzip();
     let id: Uuid = sql_scalar!(
         fetch_one,
         ctx.conn(),
         "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
-           payout_received, number, private_seller_confirmed_at, fee_group_id, admitted_by_region)
-         VALUES ($1, $2, 0, 0, 0, false, $3, CASE WHEN $4 THEN now() END, $5, $6)
+           payout_received, number, private_seller_confirmed_at, fee_group_id, admitted_by_region,
+           fee_group_decided_at, fee_group_decided_by)
+         VALUES ($1, $2, 0, 0, 0, false, $3, CASE WHEN $4 THEN now() END, $5, $6,
+           CASE WHEN $7 THEN now() END, $8)
          RETURNING id",
         event.id,
         user,
         number,
         features.private_sellers_only,
-        &args.fee_group_id,
-        region.is_some()
+        assigned_group.as_ref().or(args.fee_group_id.as_ref()),
+        region.is_some(),
+        assigned_group.is_some(),
+        assigned_by.flatten()
     );
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
-    if let (Some(token), Some(helper)) = (args.invitation.as_deref(), invited_as_helper) {
-        event_invitations::redeem(ctx, event.id, token, user, helper).await?;
+    if let Some(invitation) = &invitation {
+        event_invitations::redeem(ctx, invitation, user).await?;
+    }
+    if let Some(entry) = reserved.filter(|entry| Some(entry.id) != invitation.map(|i| i.id)) {
+        event_invitations::redeem(ctx, &entry, user).await?;
     }
     Ok(id)
 }

@@ -755,6 +755,40 @@ export interface FunctionReference<Kind extends 'query' | 'mutation', Args = any
   _returnType: Returns;
 }
 
+export type InvitationStatus = 'waiting' | 'invited' | 'joined' | 'left' | 'declined';
+
+/** Someone on the list of regular sellers (backend/src/modules/invitation_lists.rs) */
+export interface InvitationListEntry {
+  _id: Id<'eventInvitations'>;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  sellerNumber?: number;
+  feeGroup?: string;
+  status: InvitationStatus;
+  sendAt?: number;
+  sentAt?: number;
+  remindedAt?: number;
+  /** The seller once joined */
+  userId?: Id<'users'>;
+}
+
+export interface InvitationList {
+  entries: InvitationListEntry[];
+  /** Not while the bazaar waits for its approval */
+  canSend: boolean;
+  remindable: number;
+}
+
+export interface InvitationListAdded {
+  invited: number;
+  withoutAccount: number;
+  known: number;
+  excluded: number;
+  withoutEmail: number;
+  renumbered: number;
+}
+
 export interface Api {
   volunteers: {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
@@ -1193,6 +1227,48 @@ export interface Api {
       { success: boolean }
     >;
   };
+  invitationLists: {
+    get: FunctionReference<'query', { eventId: Id<'events'> }, InvitationList>;
+    /** What an earlier bazaar has to take over; null for its helpers */
+    getSource: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { sellers: number; active: number; withoutEmail: number; helpers: number } | null
+    >;
+    importPeople: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        people: {
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          number?: number;
+          feeGroupId?: string;
+        }[];
+        createWithoutEmail: boolean;
+      },
+      InvitationListAdded
+    >;
+    addFromEvent: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; fromEventId: Id<'events'>; onlyActive: boolean },
+      InvitationListAdded
+    >;
+    /** null takes the plan back */
+    plan: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sendAt: number | null },
+      { count: number }
+    >;
+    remind: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    remove: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; invitationIds: Id<'eventInvitations'>[] },
+      { count: number }
+    >;
+  };
   eventInvitations: {
     send: FunctionReference<
       'mutation',
@@ -1215,9 +1291,18 @@ export interface Api {
       {
         email: string;
         helper: boolean;
+        firstName?: string;
+        lastName?: string;
+        /** Kept for them from the bazaars before */
+        sellerNumber?: number;
+        /** Name of the fee group the organizer put them in */
+        feeGroup?: string;
+        /** They said no; the link still lets them change their mind */
+        declined: boolean;
         event: NonNullable<Api['events']['getPublicEventForViewer']['_returnType']>;
       } | null
     >;
+    decline: FunctionReference<'mutation', { token: string }, { success: boolean }>;
   };
   eventExclusions: {
     exclude: FunctionReference<
@@ -1910,6 +1995,8 @@ export interface Api {
     createEvent: FunctionReference<
       'mutation',
       {
+        /** People of an earlier bazaar: helpers join at once, sellers go on the list */
+        takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2040,6 +2127,12 @@ export interface Api {
         visibility: string;
         commission: number;
       },
+      null
+    >;
+    /** When the registration opens for everyone; null: right away */
+    setRegistrationStart: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; startsAt: number | null },
       null
     >;
     /** Organizer's quick switch: opening means now, closing keeps the window */

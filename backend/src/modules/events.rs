@@ -31,7 +31,7 @@ use super::features::{
 };
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
-use super::{retention, sales, seller_numbers};
+use super::{invitation_lists, retention, sales, seller_numbers};
 use crate::config::InstanceMode;
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
@@ -77,6 +77,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "events.deleteEventDraft" => delete_event_draft);
     register!(registry, Mutation "events.editEvent" => edit_event);
     register!(registry, Mutation "events.setRegistrationOpen" => set_registration_open);
+    register!(registry, Mutation "events.setRegistrationStart" => set_registration_start);
     register!(registry, Mutation "events.setItemRegistrationOpen" => set_item_registration_open);
     register!(registry, Mutation "events.deleteEvent" => delete_event);
     register!(registry, Query "events.getMyRegisteredEvents" => get_my_registered_events);
@@ -1627,6 +1628,18 @@ struct CreateArgs {
     commission: f64,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// People of an earlier bazaar to take along
+    take_over: Option<TakeOverArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TakeOverArgs {
+    event_id: Id,
+    /// The helpers with their rights
+    team: bool,
+    /// The sellers go on the list of invitations, which the organizer sends later
+    sellers: bool,
 }
 
 /// Creates an event with the creator as organizer. Public events on the platform wait for
@@ -1712,6 +1725,16 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
          RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
+    if let Some(from) = args.take_over {
+        let event = load(ctx, id).await?;
+        // The team first: who helps again is not invited as a seller as well
+        if from.team {
+            invitation_lists::take_team(ctx, &event, from.event_id.0, user).await?;
+        }
+        if from.sellers {
+            invitation_lists::take_sellers(ctx, &event, from.event_id.0, user, false).await?;
+        }
+    }
     if public {
         notify_admins_about_pending_event(ctx, id, user).await?;
     }
@@ -1995,6 +2018,46 @@ async fn set_registration_open(ctx: &mut Ctx, args: RegistrationArgs) -> AppResu
         }
         open_items(&mut features, &event, now);
     }
+    save_features(ctx, event.id, features).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RegistrationStartArgs {
+    event_id: Id,
+    /// None: open for everyone right away
+    starts_at: Option<f64>,
+}
+
+/// When the registration opens for everyone, e.g. a week after the regular sellers were
+/// invited (organizer only): they join before it with their invitation.
+async fn set_registration_start(ctx: &mut Ctx, args: RegistrationStartArgs) -> AppResult<()> {
+    let now = Utc::now();
+    let (event, mut features) = features_to_switch(ctx, args.event_id.0, now).await?;
+    features.insert("registrationOpen".to_owned(), json!(true));
+    match args.starts_at {
+        Some(at) => {
+            time_arg(at, "startsAt")?;
+            let ends = features.get("registrationEndsAt").and_then(Value::as_f64);
+            if ends.is_some_and(|end| at >= end) {
+                return Err(AppError::bad_request("event.registrationWindow"));
+            }
+            features.insert("registrationStartsAt".to_owned(), json!(at));
+        }
+        None => {
+            features.remove("registrationStartsAt");
+        }
+    }
+    let stored = Value::Object(features);
+    check_registration_start(
+        Some(&stored),
+        event.start_date,
+        event.end_date,
+        event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
+    )?;
+    let Value::Object(features) = stored else {
+        unreachable!("built as an object above");
+    };
     save_features(ctx, event.id, features).await
 }
 

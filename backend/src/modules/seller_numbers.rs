@@ -33,6 +33,30 @@ pub async fn next_seller_number(ctx: &mut Ctx, event: Uuid) -> AppResult<i32> {
     number.ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
+/// Whether no seller of the event has the number.
+pub async fn number_is_free(ctx: &mut Ctx, event: Uuid, number: i32) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT NOT EXISTS (SELECT 1 FROM event_sellers WHERE event_id = $1 AND number = $2)",
+        event,
+        number
+    ))
+}
+
+/// New sellers get numbers above `number` from now on: the ones up to it belong to regular
+/// sellers, also to those who sit this bazaar out.
+pub async fn keep_numbers_up_to(ctx: &mut Ctx, event: Uuid, number: i32) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET last_seller_number = GREATEST(COALESCE(last_seller_number, 0), $2)
+         WHERE id = $1",
+        event,
+        number
+    );
+    Ok(())
+}
+
 /// The seller's row of the event with a number; created or numbered if missing.
 pub async fn ensure_seller_row(ctx: &mut Ctx, event: &Event, user: Uuid) -> AppResult<EventSeller> {
     let row = docs::event_seller(ctx.conn(), event.id, user).await?;

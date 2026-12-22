@@ -45,6 +45,8 @@ interface EventRegistrationDialogProps {
   invitation?: string;
   /** The invitation makes a helper, who takes no seller's place */
   invitedAsHelper?: boolean;
+  /** The organizer chose their fee group: nothing to choose here */
+  assignedFeeGroup?: boolean;
   /**
    * Shown before the confirmation: sellers register with these fees and rules, until the
    * registration ends and while places are left
@@ -61,6 +63,7 @@ export function EventRegistrationDialog({
   hasAccessCode,
   invitation,
   invitedAsHelper,
+  assignedFeeGroup,
   conditions,
   onSuccess,
 }: EventRegistrationDialogProps) {
@@ -290,7 +293,7 @@ export function EventRegistrationDialog({
                   className="rounded-lg border bg-muted/30 p-4"
                 />
               )}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
+              {(!needsCode || accessCodeValid) && !hasMissingProfileData && !assignedFeeGroup && (
                 <FeeGroupChoice
                   event={conditions}
                   value={feeGroup}

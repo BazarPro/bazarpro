@@ -11,6 +11,7 @@ import { EventShareActions } from '../../../components/events/EventShareActions'
 import {
   Banknote,
   Calendar,
+  CalendarPlus,
   ChevronRight,
   Eye,
   MapPin,
@@ -21,6 +22,8 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { RegularsBar } from '../../../components/regulars/RegularsBar';
+import { ActionNotice } from '../../../components/ui/action-notice';
 import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -319,6 +322,20 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {canLead && event.endDate >= now && <RegularsBar eventId={eventId} openOnly />}
+          {canLead && event.endDate < now && (
+            <ActionNotice
+              icon={CalendarPlus}
+              title={t('dashboard.again.title')}
+              action={
+                <Button asChild variant={current ? 'outline' : 'default'}>
+                  <Link to={`/events/new?from=${eventId}`}>{t('dashboard.again.action')}</Link>
+                </Button>
+              }
+            >
+              {t('dashboard.again.text')}
+            </ActionNotice>
+          )}
           <StatStrip
             items={[
               {

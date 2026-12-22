@@ -54,6 +54,7 @@ export interface FollowingDates {
   dropoffEnd: string;
   pickupStart: string;
   pickupEnd: string;
+  registrationStartsAt: string;
   registrationEndsAt: string;
   itemRegistrationEndsAt: string;
   discountStartsAt: string;
@@ -61,7 +62,7 @@ export interface FollowingDates {
 
 /**
  * When the event's time changes, the dates that depend on it follow: set ones keep their
- * distance to the start (drop-off, end of registration) or the end (pickup, discounts); empty
+ * distance to the start (drop-off, registration) or the end (pickup, discounts); empty
  * drop-off and pickup times get a suggestion on the same day, so only the hours are left
  * to adjust. Registration and discount start stay empty: empty means "the whole time".
  * Returns only the values that change; undefined while the event's time is incomplete, so
@@ -99,6 +100,7 @@ export function followEventDates(
   follow('dropoffEnd', startDelta, Math.max(start - 30 * MINUTE, dayStart));
   follow('pickupStart', endDelta, Math.min(end + 60 * MINUTE, dayEnd));
   follow('pickupEnd', endDelta, Math.min(end + 120 * MINUTE, dayEnd));
+  follow('registrationStartsAt', startDelta);
   follow('registrationEndsAt', startDelta);
   follow('itemRegistrationEndsAt', startDelta);
   follow('discountStartsAt', endDelta);

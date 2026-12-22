@@ -271,7 +271,14 @@
     "otherAccount": "Diese Einladung gilt für eine andere E-Mail-Adresse. Bitte melde dich mit der eingeladenen Adresse an.",
     "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse an.",
     "limit": "Für heute wurden genug Einladungen verschickt. Bitte versuche es morgen wieder.",
-    "excluded": "Diese Person ist von diesem Basar ausgeschlossen. Hebe zuerst den Ausschluss auf."
+    "excluded": "Diese Person ist von diesem Basar ausgeschlossen. Hebe zuerst den Ausschluss auf.",
+    "onList": "Diese Person steht schon auf deiner Einladungsliste. Von dort bekommt sie ihre Einladung.",
+    "listEmpty": "Die Liste enthält niemanden, den wir übernehmen können.",
+    "listTooLong": "Auf die Einladungsliste eines Basars passen höchstens {{max}} Personen.",
+    "number": "Verkäufernummern gehen von 1 bis 99999.",
+    "sendAt": "Bitte wähle einen Zeitpunkt vor dem Ende des Basars.",
+    "notApproved": "Der Basar ist noch nicht freigegeben. Einladungen gehen erst danach raus.",
+    "nobodyToRemind": "Gerade gibt es niemanden zu erinnern."
   },
   "helper": {
     "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",

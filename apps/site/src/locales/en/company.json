@@ -598,15 +598,16 @@
           "text": "Pick your kind of bazaar – the template sets labels, discounts and fees to match."
         },
         {
-          "title": "Send sellers the link",
-          "text": "Sellers sign up in the browser and list their items. They don't need an app."
+          "title": "Import your seller list",
+          "text": "Upload an Excel or CSV file: names, email addresses and seller numbers come along."
         },
         {
-          "title": "Check out with a phone",
-          "text": "On the day, helpers scan the labels with their own phones. Payouts are ready right away."
+          "title": "Invite everyone",
+          "text": "Each person gets an email with their number. Regulars first, then everyone else – you set the dates."
         }
       ],
-      "note": "Items from other software are not imported – sellers list them again, which quick entry makes fast."
+      "note": "Items from other software are not imported – sellers list them again, which quick entry makes fast.",
+      "more": "Switching step by step"
     },
     "why": {
       "eyebrow": "Why BazarPro",
@@ -655,6 +656,115 @@
       "cards": {
         "question": "Can buyers pay by card with BazarPro?",
         "answer": "Yes. Switch on “Card payments at the cash desk” in the settings of the bazaar. With SumUp the desk sends the amount to the paired SumUp Solo. With any other card terminal you type the amount there and tick the payment in BazarPro. The settlement keeps cash and card apart."
+      }
+    }
+  },
+  "switching": {
+    "seoTitle": "Switch from basarlino or Excel to BazarPro | BazarPro",
+    "seoDescription": "Upload your seller list from basarlino or Excel, keep the seller numbers and invite everyone by email. How your bazaar team moves to BazarPro – free of charge.",
+    "eyebrow": "Switching",
+    "title": "From basarlino or Excel <highlight>to BazarPro</highlight>",
+    "intro": "Upload your seller list, keep your numbers and invite everyone at once. Nobody retypes names and addresses.",
+    "start": "Create a bazaar",
+    "toComparison": "See the comparison",
+    "example": {
+      "label": "Example: an Excel file becomes the list of regular sellers",
+      "file": "sellers.xlsx",
+      "recognized": "Recognized: number, name, email",
+      "number": "No. {{number}}",
+      "joined": "Joined",
+      "invited": "Invited"
+    },
+    "stepsEyebrow": "How it works",
+    "stepsTitle": "Moved in four steps",
+    "steps": {
+      "export": {
+        "title": "Download your list",
+        "text": "Save the sellers from your current program as an Excel or CSV file. Your own spreadsheet works just as well."
+      },
+      "create": {
+        "title": "Create your bazaar",
+        "text": "Pick a template and enter date, place and fees. You can try everything in the demo first."
+      },
+      "import": {
+        "title": "Import the list",
+        "text": "BazarPro recognizes the columns and shows you who comes along, and which row does not fit, before anything is saved."
+      },
+      "invite": {
+        "title": "Invite",
+        "text": "Right away or on a date you set. Each person gets their number by email and can accept or decline."
+      }
+    },
+    "dataEyebrow": "Your data",
+    "dataTitle": "What comes along and what starts anew",
+    "comesAlong": "Comes along",
+    "startsNew": "Starts anew",
+    "data": {
+      "numbers": {
+        "title": "Seller numbers",
+        "text": "Stay reserved for the person until they sign up."
+      },
+      "people": {
+        "title": "Names and email addresses",
+        "text": "From any Excel or CSV file, whatever the order of the columns."
+      },
+      "withoutEmail": {
+        "title": "Sellers without an email address",
+        "text": "You add them during the import and enter their items for them."
+      },
+      "feeGroups": {
+        "title": "Fee groups",
+        "text": "If your list has a column for them and the groups of the bazaar have the same names."
+      },
+      "items": {
+        "title": "Items",
+        "text": "Sellers enter them again for the first bazaar. After that they stay in their account."
+      },
+      "accounts": {
+        "title": "Accounts and passwords",
+        "text": "Each person creates their own account from the invitation."
+      },
+      "settlements": {
+        "title": "Old settlements",
+        "text": "Stay in your current program. Save them before you cancel it."
+      }
+    },
+    "nextEyebrow": "From the second bazaar on",
+    "nextTitle": "After that it gets even easier",
+    "next": {
+      "copy": {
+        "title": "A new bazaar from the last one",
+        "text": "Settings, picture, team and regular sellers come along. You only pick the new date."
+      },
+      "regulars": {
+        "title": "Regulars first",
+        "text": "Invite them early and open registration to everyone else later – both on dates you set."
+      },
+      "labels": {
+        "title": "Bring leftover items again",
+        "text": "Sellers scan the old label and the item is registered for the next bazaar."
+      }
+    },
+    "faq": {
+      "basarlino": {
+        "question": "How do we get our sellers out of basarlino?",
+        "answer": "According to its own website, basarlino offers the seller list as an Excel download. You can upload that file to BazarPro. If a column does not fit, you assign it by hand."
+      },
+      "numbers": {
+        "question": "Do sellers keep their numbers?",
+        "answer": "Yes, as long as the number is still free at the new bazaar. If a number appears twice, the import tells you and the second person gets a new one when signing up."
+      },
+      "accounts": {
+        "question": "Does everyone have to sign up again?",
+        "answer": "Yes, once. With the invitation each person creates a free account and joins with their number. Sellers without an email address are added without an account; the team then enters their items."
+      },
+      "time": {
+        "question": "How long does switching take?",
+        "answer": "That mostly depends on your list. BazarPro reads it for you; you need time to check the list and the settings. A list can hold up to 1,000 people."
+      },
+      "privacy": {
+        "question": "May we upload our seller list?",
+        "answer": "As the organizer you are responsible for the list: only add people you may invite to your bazaar. BazarPro uses the addresses only for the invitation and at most one reminder, and deletes the list after the bazaar. Anyone who does not want to take part declines in the email."
       }
     }
   }

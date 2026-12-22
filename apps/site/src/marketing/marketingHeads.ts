@@ -1,7 +1,7 @@
 import type { i18n as I18n } from 'i18next';
 import type { EventTypeId } from '@app/lib/eventTypes';
 import { faqPage, organization, softwareApplication } from './structuredData';
-import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '@app/shared/localizedRoutes';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE, SWITCH_PAGE } from '@app/shared/localizedRoutes';
 
 /**
  * Title, description and schema.org data of the marketing pages, for
@@ -20,6 +20,7 @@ export const MARKETING_PAGES = [
   '/contact',
   ...Object.values(BAZAAR_TYPE_PAGES),
   COMPARISON_PAGE,
+  SWITCH_PAGE,
 ] as const;
 
 export type MarketingPage = (typeof MARKETING_PAGES)[number];
@@ -88,6 +89,10 @@ const FAQ_KEYS: Partial<Record<MarketingPage, { prefix: string; ids: readonly st
     prefix: 'comparison.faq',
     ids: ['alternative', 'app', 'devices', 'catch', 'cards'],
   },
+  [SWITCH_PAGE]: {
+    prefix: 'switching.faq',
+    ids: ['basarlino', 'numbers', 'accounts', 'time', 'privacy'],
+  },
   ...Object.fromEntries(
     (Object.entries(BAZAAR_TYPE_PAGES) as [EventTypeId, MarketingPage][]).map(([type, path]) => [
       path,
@@ -155,6 +160,12 @@ export function marketingHead(page: MarketingPage, context: HeadContext): Market
       return {
         title: t('comparison.seoTitle'),
         description: t('comparison.seoDescription'),
+        jsonLd: [app(), faq()],
+      };
+    case SWITCH_PAGE:
+      return {
+        title: t('switching.seoTitle'),
+        description: t('switching.seoDescription'),
         jsonLd: [app(), faq()],
       };
     default: {

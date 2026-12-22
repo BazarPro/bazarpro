@@ -4,6 +4,7 @@ import { BazaarTypeContent } from '../marketing/company/BazaarTypePage';
 import { ComparisonContent } from '../marketing/company/ComparisonPage';
 import { FeaturesContent } from '../marketing/company/FeaturesPage';
 import { PricingContent } from '../marketing/company/PricingPage';
+import { SwitchContent } from '../marketing/company/SwitchPage';
 import { LandingContent } from '../marketing/landing/LandingPage';
 import type { EventTypeId } from '@app/lib/eventTypes';
 import type { Locale } from '@app/shared/constants';
@@ -77,6 +78,14 @@ export function Comparison({ locale }: PageProps) {
   return (
     <SiteRoot locale={locale}>
       <ComparisonContent />
+    </SiteRoot>
+  );
+}
+
+export function Switch({ locale }: PageProps) {
+  return (
+    <SiteRoot locale={locale}>
+      <SwitchContent />
     </SiteRoot>
   );
 }

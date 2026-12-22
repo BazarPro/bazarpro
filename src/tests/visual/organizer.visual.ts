@@ -106,6 +106,25 @@ test('sellers', async ({ page, isPhone }) => {
   }
 });
 
+test('regular sellers', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/regulars`);
+  await expect(page.getByText('Noch keine Stammverkäufer')).toBeVisible();
+  await snap(page, 'organizer-regulars');
+
+  await page.getByRole('button', { name: 'Excel- oder CSV-Liste importieren' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'verkaeufer.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'Nr.;Vorname;Nachname;E-Mail\n101;Anna;Bauer;anna.bauer@example.org\n102;Ben;Schulz;\n103;Carla;Hoffmann;keine-adresse'
+    ),
+  });
+  await expect(dialog.getByRole('button', { name: '2 Personen übernehmen' })).toBeEnabled();
+  await snap(page, 'organizer-regulars-import', { viewport: true });
+});
+
 test('items', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/products`);
@@ -269,6 +288,15 @@ test('new bazaar', async ({ page }) => {
   await expect(page.locator('#startDay')).toHaveAccessibleDescription(/Ungültiges Startdatum/);
   await expect(page.locator('#endTime')).not.toHaveAttribute('aria-invalid', 'true');
   await snap(page, 'organizer-new-when-where-errors');
+});
+
+test('new bazaar from the last one', async ({ page }) => {
+  await login(page, USERS.pastOrganizer, 'organizer');
+  await bazaarPath(page, YARD_SALE);
+  await page.getByRole('link', { name: 'Nächsten Basar anlegen' }).click();
+  await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
+  await page.getByLabel('Datum', { exact: true }).fill('2027-10-09');
+  await snap(page, 'organizer-new-from-last');
 });
 
 test('helper at the cash desk', async ({ page }) => {

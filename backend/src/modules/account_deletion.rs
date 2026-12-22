@@ -236,6 +236,14 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         "UPDATE reports SET reporter_email = NULL WHERE reporter_id = $1",
         user
     );
+    // Name, number and address on organizers' lists of regular sellers
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM event_invitations
+         WHERE joined_by = $1 OR ($2::text IS NOT NULL AND email = $2)",
+        user,
+        &email
+    );
     // Mails and other work still waiting for the user, e.g. starter items
     sql_exec!(
         ctx.conn(),

@@ -99,6 +99,10 @@ const MyProductsPage = lazyPage(
   () => import('./pages/seller/products/MyProductsPage'),
   'MyProductsPage'
 );
+const TakeAlongPage = lazyPage(
+  () => import('./pages/seller/products/TakeAlongPage'),
+  'TakeAlongPage'
+);
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
@@ -177,6 +181,10 @@ const AdminLegalPagesPage = lazyPage(
 const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
   'VolunteerPage'
+);
+const RegularSellersPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/RegularSellersPage'),
+  'RegularSellersPage'
 );
 const SellerManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SellerManagementPage'),
@@ -461,6 +469,7 @@ function App() {
                           />
                           <Route element={<PrivateMainAppContent />}>
                             <Route path="/my-products" element={<MyProductsPage />} />
+                            <Route path="/my-products/take-along" element={<TakeAlongPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
                             <Route path="/products/new" element={<ProductForm />} />
                             <Route path="/products/edit/:productId" element={<ProductForm />} />
@@ -477,6 +486,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/volunteers"
                               element={<VolunteerPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/regulars"
+                              element={<RegularSellersPage />}
                             />
                             <Route
                               path="/events/view/:eventId/sellers"
