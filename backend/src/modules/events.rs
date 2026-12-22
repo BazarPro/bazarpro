@@ -14,7 +14,7 @@ use rust_decimal::prelude::FromPrimitive;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use serde_with::skip_serializing_none;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
 use super::access::{active_admins, is_platform_admin, require_admin};
@@ -38,7 +38,7 @@ use crate::i18n::{Locale, mail_text};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
-use crate::rpc::{Audience, Ctx, Registry};
+use crate::rpc::{Audience, Ctx, Registry, check_id_count};
 use crate::shape::{Id, from_ms};
 use crate::{AppState, flags, mail, storage};
 
@@ -710,10 +710,18 @@ async fn get_events(ctx: &mut Ctx, args: IdsArgs) -> AppResult<Vec<EventView>> {
     if let Some(user) = ctx.user {
         ctx.read(Topic::User(user));
     }
+    check_id_count(args.ids.len())?;
+    let ids: Vec<Uuid> = args.ids.iter().map(|id| id.0).collect();
+    let mut events: HashMap<Uuid, Event> = docs::events_where(ctx.conn(), "e.id = ANY($1)", &ids)
+        .await?
+        .into_iter()
+        .map(|event| (event.id, event))
+        .collect();
     let mut result = Vec::new();
-    for id in args.ids {
-        ctx.read(Topic::Event(id.0));
-        if let Some(event) = docs::event(ctx.conn(), id.0).await? {
+    for id in ids {
+        ctx.read(Topic::Event(id));
+        // Each event once, also when asked for twice
+        if let Some(event) = events.remove(&id) {
             let viewer = ctx.user;
             if !admitted_by_visibility(ctx.conn(), &event, viewer).await? {
                 continue;

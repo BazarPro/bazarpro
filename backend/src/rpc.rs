@@ -181,6 +181,22 @@ macro_rules! register {
     }};
 }
 
+/// Ids a query takes at once; the pages ask for the events or photos of one item.
+pub const MAX_IDS: usize = 200;
+
+/// Refuses a list of ids that would make one request, also without login, do the work of
+/// thousands.
+pub fn check_id_count(count: usize) -> AppResult<()> {
+    if count > MAX_IDS {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "INVALID_ARGUMENTS",
+            &[("details", &format!("at most {MAX_IDS} ids"))],
+        ));
+    }
+    Ok(())
+}
+
 pub fn invalid_args(err: serde_json::Error) -> AppError {
     AppError::coded(
         StatusCode::BAD_REQUEST,

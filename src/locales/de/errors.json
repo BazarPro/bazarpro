@@ -188,6 +188,7 @@
     "photoRequired": "„{{event}}“ verlangt ein Foto. Melde den Artikel dort ab oder behalte ein Foto.",
     "priceNegative": "Preis darf nicht negativ sein",
     "priceTooHigh": "Der Preis darf höchstens 999,99 € betragen, in ganzen Euro bis 9999 €.",
+    "sellAtCheckout": "Artikel werden nur an der Kasse verkauft.",
     "sizeTooLong": "Die Größe darf höchstens {{max}} Zeichen lang sein.",
     "statusChanged": "Der Artikel wurde inzwischen anders bearbeitet, z. B. an einem anderen Gerät angenommen, zurückgegeben oder verkauft.",
     "soldNoDelete": "Verkaufte Artikel können nicht gelöscht werden.",

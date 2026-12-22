@@ -1,4 +1,4 @@
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -53,11 +53,17 @@ fn app_cors(config: &Config) -> CorsLayer {
         .max_age(std::time::Duration::from_secs(3600))
 }
 
+/// Arguments of a query are a few ids; the longest list is 500 labels (~20 KB).
+const MAX_QUERY_BYTES: usize = 64 * 1024;
+
 /// Answers can be large (all items of an event, ~70 KB) and are refetched on every
 /// change: gzip makes them about a third. The fastest level, so the cache stays cheap.
 fn rpc_routes() -> Router<AppState> {
     Router::new()
-        .route("/query/{name}", post(rpc::query_handler))
+        .route(
+            "/query/{name}",
+            post(rpc::query_handler).layer(DefaultBodyLimit::max(MAX_QUERY_BYTES)),
+        )
         .route("/mutation/{name}", post(rpc::mutation_handler))
         .route("/batch-query", post(rpc::batch_query_handler))
         .layer(CompressionLayer::new().quality(CompressionLevel::Fastest))

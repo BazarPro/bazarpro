@@ -1038,6 +1038,10 @@ async fn check_location(ctx: &mut Ctx, event: Uuid, location: Uuid) -> AppResult
 
 /// The event team moves an item on: intake (with location), return, back in.
 async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uuid> {
+    // Only the cash desk sells (purchases.*): it books the purchase with the status
+    if args.status == Status::Sold {
+        return Err(AppError::bad_request("product.sellAtCheckout"));
+    }
     let relation = team_relation(ctx, args.event_product_id.0).await?;
     // First whether the step still fits: a stale offline replay is told the item changed,
     // not that a permission for some other step is missing
@@ -1056,6 +1060,11 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     // Rejected is final for the intake; only undoRejection brings the item back
     if relation.status == "rejected" {
         return Err(AppError::bad_request("product.rejected"));
+    }
+    // Only purchases.undoSale takes a sale back: it also deletes the purchase, otherwise
+    // the item could be sold and paid out twice
+    if relation.status == "sold" {
+        return Err(AppError::bad_request("product.alreadySold"));
     }
     let event = event_of(ctx, relation.event_id).await?;
     sales::assert_settlement_open(&event)?;

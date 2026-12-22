@@ -28,7 +28,7 @@ use crate::error::{AppError, AppResult};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
-use crate::rpc::{Ctx, Registry};
+use crate::rpc::{Ctx, Registry, check_id_count};
 use crate::shape::{Id, ms_opt};
 use crate::storage;
 
@@ -45,7 +45,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "products.getProduct" => get_product);
     register!(registry, Query "products.getImageUrls" => get_image_urls);
     register!(registry, Query "products.getMyProducts" => get_my_products);
-    register!(registry, Query "products.getProductsWithEvents" => get_products_with_events);
 }
 
 const CONDITIONS: [&str; 4] = ["new", "very-good", "good", "ok"];
@@ -868,6 +867,7 @@ struct ImageUrlsArgs {
 }
 
 async fn get_image_urls(ctx: &mut Ctx, args: ImageUrlsArgs) -> AppResult<Vec<String>> {
+    check_id_count(args.storage_ids.len())?;
     let ids: Vec<Uuid> = args.storage_ids.iter().map(|id| id.0).collect();
     let existing: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -969,38 +969,6 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         });
     }
     Ok(result)
-}
-
-/// All visible items with their events, for the public overview.
-async fn get_products_with_events(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithEvents>> {
-    ctx.read(Topic::Table("products"));
-    let products = docs::products_where(ctx.conn(), "p.hidden_at IS NULL AND $1", true).await?;
-    let relations: Vec<(Uuid, Uuid)> = sql_as!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT product_id, event_id FROM event_products WHERE status <> 'rejected'
-             ORDER BY created_at, id"
-    );
-    Ok(products
-        .into_iter()
-        .map(|product| ProductWithEvents {
-            event_ids: relations
-                .iter()
-                .filter(|(p, _)| *p == product.id)
-                .map(|(_, e)| *e)
-                .collect(),
-            discount_percent: None,
-            discount_rules: None,
-            pending_offer_count: None,
-            unanswered_question_count: None,
-            is_locked: false,
-            can_delete: None,
-            event_status: None,
-            is_available: None,
-            sale: None,
-            product: product.without_private_fields(),
-        })
-        .collect())
 }
 
 #[cfg(test)]
