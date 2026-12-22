@@ -60,7 +60,7 @@ Packages the application for deployment.
 - **`build-image`** (pull requests and release tags only):
   - Reads the build-time sitemap from the live backend (`BACKEND_URL=https://app.<DOMAIN>` build arg).
   - Also builds the backend image (`<image>/backend`, `backend/Dockerfile`), used by production, review apps and self-hosters.
-  - Builds both images for linux/amd64, adding linux/arm64 on release tags via QEMU.
+  - Builds both images for linux/amd64, adding linux/arm64 on release tags. The compilers run natively: the app is built once for both, the backend is cross-compiled. QEMU only runs the `apt-get` of the backend's final stage.
   - Tags the image with the commit SHA (PRs) or the Git tag plus `latest` (releases).
   - Builds the app and the marketing site (`apps/site`).
 
