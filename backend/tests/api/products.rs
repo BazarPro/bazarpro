@@ -1613,6 +1613,24 @@ async fn upload_url_and_image_urls(db: PgPool) {
             image.as_str().unwrap()
         )])
     );
+    let refused = app
+        .query(
+            "products.getImageUrls",
+            json!({ "storageIds": vec![image; 201] }),
+            None,
+        )
+        .await;
+    assert_eq!(refused.body["code"], "INVALID_ARGUMENTS");
+}
+
+/// It listed every item to anyone, also drafts and those of closed bazaars.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn there_is_no_list_of_all_items(db: PgPool) {
+    let app = TestApp::new(db);
+    let reply = app
+        .query("products.getProductsWithEvents", json!({}), None)
+        .await;
+    assert_eq!(reply.body["code"], "FUNCTION_NOT_FOUND");
 }
 
 /// A category below another one, as an admin arranges them.

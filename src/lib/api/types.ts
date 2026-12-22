@@ -2836,7 +2836,6 @@ export interface Api {
     >;
     getImageUrls: FunctionReference<'query', { storageIds: Id<'_storage'>[] }, string[]>;
     getMyProducts: FunctionReference<'query', EmptyObject, ProductWithEvents[]>;
-    getProductsWithEvents: FunctionReference<'query', EmptyObject, ProductWithEvents[]>;
   };
   promos: {
     /** Texts and choices of the promo page; the app owns their shape (lib/promo) */
