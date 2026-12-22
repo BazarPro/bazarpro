@@ -10,7 +10,7 @@ import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { Switch } from '../../../../components/ui/switch';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
-import { useApiClient, useMutation, useQuery } from '../../../../lib/api/react';
+import { useMutation, useQuery } from '../../../../lib/api/react';
 import { isNetworkError } from '../../../../lib/offlineMode';
 import { toast } from 'sonner';
 import {
@@ -19,7 +19,6 @@ import {
   CameraOff,
   CheckCircle2,
   CreditCard,
-  Download,
   ArrowLeft,
   ArrowRight,
   SlidersHorizontal,
@@ -83,8 +82,10 @@ import { SumUpSoloPanel } from './components/SumUpSoloPanel';
 import { SUMUP_MIN_AMOUNT, useSumUp, type SumUpOutcome } from '../../../../native/sumup';
 import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
-import { downloadPrivateInvoicesForSale } from '../../../../lib/privateInvoice';
-import { provisionalSale } from '../../../../lib/saleBreakdown';
+import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
+import { ProofAccess, ProofPicker, SyncedProofs } from './components/ProofPicker';
+import { selectProofs, type Choices } from './components/proofSelection';
+
 import { commissionOf, leastCommissionApplies } from '../../../../shared/commission';
 import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 
@@ -106,13 +107,7 @@ export type ResolvedLine =
       /** For the offline queue: what the desk sold and why at this price */
       productId: Id<'products'>;
       title: string;
-      /** For the invoice right after the sale */
-      invoice: {
-        description: string;
-        image?: Id<'_storage'>;
-        price: number;
-        discountPercent?: number;
-      };
+      categoryId?: string;
       source: OfflineSale['items'][number]['priceSource'];
       request: {
         eventProductId: Id<'eventProducts'>;
@@ -203,7 +198,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     typeof fromProducts === 'string' &&
     fromProducts.split('?')[0] === `/events/view/${eventId}/products`;
   const sellProducts = useMutation(api.purchases.sellProducts);
-  const client = useApiClient();
+  const [choices, setChoices] = useState<Choices>({});
   const [cart, setCart] = useState<CartEntry[]>(() => (eventId ? loadCachedCart(eventId) : []));
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getCheckoutSoundEnabled());
   const [handScanner, setHandScanner] = useState(getHandScannerEnabled);
@@ -236,7 +231,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     /** What went back to the buyer, if "Gegeben" was filled in */
     change: number | null;
     card: boolean;
-    lines: Extract<ResolvedLine, { ok: true }>[];
+    proofToken?: string;
   } | null>(null);
   // Product pages and seller IDs too, for a look at an item without internet
   const event = useQuery(api.events.getEvent, eventId ? { id: eventId as Id<'events'> } : 'skip');
@@ -253,7 +248,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   });
   // The cart and the sum it was ticked for: anything else needs a new look at the money
   const [paidFor, setPaidFor] = useState<string | null>(null);
-  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+
   const lastScan = useRef<{ code: string; at: number } | null>(null);
   // A hand scanner types into this field, so it keeps the focus between buyers
   const codeInput = useRef<HTMLInputElement>(null);
@@ -262,6 +257,10 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   useEffect(() => {
     if (activeEventIdRef.current !== eventId) {
       activeEventIdRef.current = eventId;
+      setLastSale(null);
+      setChoices({});
+      setBuyerEmail('');
+      setEmailOpen(false);
       setPaying(false);
       setCart(eventId ? loadCachedCart(eventId) : []);
       setResolved({});
@@ -331,12 +330,16 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     );
 
   const removeEntry = (productId: Id<'products'>) => {
+    setChoices((current) => ({ ...current, [productId]: undefined }));
     setCart((current) => current.filter((entry) => entry.productId !== productId));
     setResolved((current) => ({ ...current, [productId]: undefined }));
   };
 
   const clearCart = () => {
     setPaying(false);
+    setChoices({});
+    setBuyerEmail('');
+    setEmailOpen(false);
     setCart([]);
     setResolved({});
     setGiven('');
@@ -358,6 +361,12 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const allReady = cart.length > 0 && lines.every((line) => line?.ok);
   const total = lines.reduce((sum, line) => sum + (line?.ok ? line.price : 0), 0);
   const ready = lines.flatMap((line) => (line?.ok ? [line] : []));
+  const policy = event?.features?.purchaseProofs;
+  const categories = useQuery(
+    api.categories.getAllCategories,
+    policy?.mode === 'suggest' && policy.categories.length ? {} : 'skip'
+  );
+  const proofs = selectProofs(policy, ready, choices, categories);
   // Direct sale: the commission of each item, items of one seller share their fee cap
   const commissions = deskCommissions(ready, commissionPercent);
   const commissionOfLine = new Map(
@@ -370,7 +379,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         false,
         commissionPercent
       );
-  const emailValid = buyerEmail.trim() === '' || EMAIL_PATTERN.test(buyerEmail.trim());
+  const emailValid = !buyerEmail.trim() || EMAIL_PATTERN.test(buyerEmail.trim());
+  const [confirmOffline, setConfirmOffline] = useState(false);
   // Card payments run over the organizer's terminal; the desk records how it was paid
   const cardPayments = !!event && resolveEventFeatures(event).cardPayments;
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('cash');
@@ -437,10 +447,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   const nextBuyer = () => {
     setPaying(false);
-    setCart([]);
-    setResolved({});
+    setChoices({});
     setBuyerEmail('');
     setEmailOpen(false);
+    setCart([]);
+    setResolved({});
     setGiven('');
     setChosenMethod('cash');
     if (eventId) clearCachedCart(eventId);
@@ -474,6 +485,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         deskSaleId,
         soldAt: Date.now(),
         buyerEmail: buyerEmail.trim() || undefined,
+        proofs: proofs.length ? proofs : undefined,
         paymentMethod: card ? 'card' : undefined,
         cardTransactionCode: sumUp?.transactionCode,
         // The desk took the money this way; it is booked so even if the event changes
@@ -489,11 +501,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       },
       feeCapSpent
     );
+    if (proofs.length && !buyerEmail.trim()) toast.info(t('purchaseProof.pending'));
     setLastSale({
       count: ready.length,
       total: taken,
       queued: true,
-      lines: ready,
       change: !card && change !== null && change >= 0 ? change : null,
       card,
     });
@@ -513,6 +525,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       const result = await sellProducts({
         items: ready.map((line) => line.request),
         buyerEmail: buyerEmail.trim() || undefined,
+        proofs: proofs.length ? proofs : undefined,
         deskSaleId,
         // Left out for cash, which is what a backend from before card payments books
         paymentMethod: byCard ? 'card' : undefined,
@@ -522,7 +535,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         // Older backends do not send what the desk took
         total: result.taken ?? result.total,
         queued: false,
-        lines: ready,
+        proofToken: result.proofToken,
         change: !byCard && change !== null && change >= 0 ? change : null,
         card: byCard,
       });
@@ -560,6 +573,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       const result = await sellProducts({
         items: ready.map((line) => line.request),
         buyerEmail: buyerEmail.trim() || undefined,
+        proofs: proofs.length ? proofs : undefined,
         deskSaleId,
         paymentMethod: 'card',
         cardTransactionCode,
@@ -568,7 +582,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         count: result.purchaseIds.length,
         total: result.taken ?? result.total,
         queued: false,
-        lines: ready,
+        proofToken: result.proofToken,
         change: null,
         card: true,
       });
@@ -626,33 +640,6 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       toast.error(getUserFacingErrorMessage(error));
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const createInvoice = async () => {
-    if (!lastSale) return;
-    setIsCreatingInvoice(true);
-    try {
-      await downloadPrivateInvoicesForSale(
-        client,
-        lastSale.lines.map((line) => ({
-          product: {
-            title: line.title,
-            description: line.invoice.description,
-            images: line.invoice.image ? [line.invoice.image] : [],
-          },
-          sale: provisionalSale(
-            line.invoice.price,
-            line.invoice.discountPercent,
-            line.price,
-            line.source === 'offer'
-          ),
-        }))
-      );
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsCreatingInvoice(false);
     }
   };
 
@@ -852,7 +839,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             size="lg"
             className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
             disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
-            onClick={submit}
+            onClick={() =>
+              offline.offline && proofs.length && !buyerEmail.trim()
+                ? setConfirmOffline(true)
+                : void submit()
+            }
           >
             {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
             {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
@@ -888,6 +879,15 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
   const desk = (
     <>
+      <ConfirmDialog
+        open={confirmOffline}
+        onOpenChange={setConfirmOffline}
+        title={t('purchaseProof.noEmail')}
+        description={t('purchaseProof.offline')}
+        confirmLabel={t('checkout.complete')}
+        disabled={!canCollect || !moneyReceived || isSubmitting}
+        onConfirm={() => void submit()}
+      />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
       {offline.refusedWith && offline.pending > 0 && (
         <OfflineQueueRefused
@@ -1037,6 +1037,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
 
         {/* A column of flex items: on phones the receipt button moves above the sum bar */}
         <section className="flex min-w-0 flex-col gap-2 lg:gap-4">
+          {eventId && cart.length === 0 && !!offline.proofHistory?.length && (
+            <SyncedProofs key={eventId} eventId={eventId} sales={offline.proofHistory} />
+          )}
           {lastSale && cart.length === 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-success/30 bg-success-soft p-4 text-success-soft-foreground">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -1064,15 +1067,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                   </span>
                 )}
               </p>
-              <Button
-                variant="outline"
-                className="gap-2 max-sm:w-full"
-                loading={isCreatingInvoice}
-                disabled={isCreatingInvoice}
-                onClick={() => void createInvoice()}
-              >
-                <Download className="h-4 w-4" /> {t('checkout.invoice')}
-              </Button>
+              {lastSale.proofToken && <ProofAccess token={lastSale.proofToken} />}
             </div>
           )}
 
@@ -1173,7 +1168,18 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                   {payment}
                 </StickyActionBar>
               )}
-              {emailOpen || buyerEmail ? (
+              {policy && policy.mode !== 'off' && (
+                <ProofPicker
+                  selected={proofs}
+                  policy={policy}
+                  lines={ready}
+                  choices={choices}
+                  onChange={setChoices}
+                  offline={offline.offline}
+                  disabled={isSubmitting}
+                />
+              )}
+              {emailOpen || buyerEmail || proofs.length ? (
                 <div className="space-y-1 rounded-xl border bg-card p-4">
                   <Label htmlFor="checkout-email">{t('checkout.email')}</Label>
                   <Input
@@ -1415,14 +1421,7 @@ function CartLine({
       feeCapLeft: item.feeCapLeft,
       commissionPercent: item.commissionPercent,
       minCommission: item.minCommission,
-      invoice: {
-        description: item.attributes
-          .map((a) => `${categoryFieldText(a, 'label') ?? a.label}: ${a.value}`)
-          .join(', '),
-        image: item.image ?? undefined,
-        price: item.price,
-        discountPercent: item.discountPercent ?? undefined,
-      },
+      categoryId: item.categoryId,
     };
     if (entry.choice === 'negotiated') {
       // At a direct sale any price up to the label counts, seller and buyer agreed on it

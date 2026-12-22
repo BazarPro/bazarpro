@@ -2,7 +2,6 @@ import { formatItemPrice } from '../../../../../lib/productDisplay';
 import { EmptyState } from '../../../../../components/ui/empty-state';
 import {
   CheckCircle2,
-  Download,
   HandHelping,
   Ban,
   ShoppingCart,
@@ -64,7 +63,6 @@ interface ProductManagementListProps {
     price: number,
     discountPercent?: number
   ) => void;
-  onDownloadPrivateInvoice: (product: ProductWithStatus) => void;
   /** Sold at the cash desk, with the buyer's other items */
   onAddToCheckout: (product: ProductWithStatus) => void;
   onNavigateToProduct: (productId: Id<'products'>) => void;
@@ -118,7 +116,6 @@ export function ProductManagementList({
   onTabChange,
   onTriggerConfirm,
   onAddToCheckout,
-  onDownloadPrivateInvoice,
   onNavigateToProduct,
   onSelectVendor,
   onEditWalkInProduct,
@@ -227,7 +224,6 @@ export function ProductManagementList({
                     can={can}
                     onTriggerConfirm={onTriggerConfirm}
                     onAddToCheckout={onAddToCheckout}
-                    onDownloadPrivateInvoice={onDownloadPrivateInvoice}
                     onNavigateToProduct={onNavigateToProduct}
                     onSelectVendor={onSelectVendor}
                     onEditWalkInProduct={onEditWalkInProduct}
@@ -261,7 +257,6 @@ function ProductRow({
   can,
   onTriggerConfirm,
   onAddToCheckout,
-  onDownloadPrivateInvoice,
   onNavigateToProduct,
   onSelectVendor,
   onEditWalkInProduct,
@@ -277,7 +272,6 @@ function ProductRow({
   can: ProductManagementListProps['can'];
   onTriggerConfirm: ProductManagementListProps['onTriggerConfirm'];
   onAddToCheckout: ProductManagementListProps['onAddToCheckout'];
-  onDownloadPrivateInvoice: (product: ProductWithStatus) => void;
   onNavigateToProduct: (productId: Id<'products'>) => void;
   onSelectVendor: (vendorId: Id<'users'>) => void;
   onEditWalkInProduct: (product: ProductWithStatus) => void;
@@ -482,13 +476,6 @@ function ProductRow({
 
           {product.status === 'sold' && product.pendingPaid === undefined && (
             <>
-              <Button
-                variant="outline"
-                className="flex-1 gap-2"
-                onClick={() => onDownloadPrivateInvoice(product)}
-              >
-                <Download className="h-4 w-4" /> {t('list.receipt')}
-              </Button>
               {isUndoInventoryActionsEnabled && !isVendorPaid && can('sale') && (
                 <Button
                   variant="ghost"

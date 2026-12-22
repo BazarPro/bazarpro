@@ -1522,3 +1522,159 @@ async fn a_direct_sale_takes_the_least_commission_up_to_the_cap(db: PgPool) {
     assert_eq!(desk.purchase(first).await.unwrap().1, 5.0);
     assert_eq!(desk.purchase(second).await.unwrap().1, 3.0);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn proofs_are_scoped_to_the_purchase_and_consent(db: PgPool) {
+    let desk = Desk::new(
+        db.clone(),
+        json!({"directSale":true,"purchaseProofs":{"mode":"suggest","contact":true}}),
+    )
+    .await;
+    let (bike, ep) = desk.item("Rad", 800.).await;
+    let (_, bell) = desk.item("Klingel", 3.).await;
+    let args = json!({"deskSaleId":Uuid::new_v4(),"buyerEmail":"receipt@example.com","items":[{"eventProductId":ep},{"eventProductId":bell}],"proofs":[{"productId":bike,"coding":"EIN-123"}]});
+    let result = desk
+        .app
+        .mutation("purchases.sellProducts", args.clone(), Some(&desk.team))
+        .await;
+    let result = result.ok();
+    let token = &result.body["value"]["proofToken"];
+    assert!(token.is_string(), "{:?}", result.body);
+    let recover = json!({"eventId":desk.event,"deskSaleId":args["deskSaleId"]});
+    let recovered = desk
+        .app
+        .mutation("purchases.deskProofToken", recover, Some(&desk.team))
+        .await
+        .ok();
+    assert_eq!(&recovered.body["value"], token);
+    let again = desk
+        .app
+        .mutation("purchases.sellProducts", args, Some(&desk.team))
+        .await;
+    assert_eq!(&again.body["value"]["proofToken"], token);
+    desk.mails().await;
+    assert!(desk.app.sent.lock().unwrap().iter().any(|m| {
+        m.to == "receipt@example.com"
+            && m.html
+                .contains(&format!("/proof#{}", token.as_str().unwrap()))
+    }));
+    let open = json!({"token":token});
+    let view = desk
+        .app
+        .mutation("purchases.openProofs", open.clone(), None)
+        .await;
+    let view = view.ok();
+    assert_eq!(view.body["value"].as_array().unwrap().len(), 1);
+    let proof = &view.body["value"][0];
+    assert_eq!(proof["seller"], "Seller");
+    assert_eq!(proof["price"], 800.);
+    assert_eq!(proof["coding"], "EIN-123");
+    assert!(!proof.to_string().contains("@"));
+    let own = json!({"purchaseId":proof["id"]});
+    let seller = fixtures::session(&db, desk.seller).await;
+    let other = desk
+        .app
+        .mutation("purchases.openProofs", own.clone(), Some(&desk.team))
+        .await;
+    assert_eq!(other.body["value"], json!([]));
+    let mut share = json!({"token":token,"purchaseId":proof["id"],"consent":true,"name":"Ada","email":"ada@example.com"});
+    for expected in [true, false] {
+        let result = desk
+            .app
+            .mutation("purchases.shareContact", share.clone(), None)
+            .await;
+        assert_eq!(result.body["value"], expected, "{:?}", result.body);
+    }
+    let seller_view = desk
+        .app
+        .mutation("purchases.openProofs", own.clone(), Some(&seller))
+        .await;
+    assert_eq!(
+        seller_view.body["value"][0]["buyer"]["email"],
+        "ada@example.com"
+    );
+    let buyer = desk
+        .app
+        .mutation("purchases.openProofs", open.clone(), None)
+        .await;
+    assert!(!buyer.body.to_string().contains("ada@"));
+    share["consent"] = json!(false);
+    desk.app
+        .mutation("purchases.shareContact", share, None)
+        .await
+        .ok();
+    let after = desk
+        .app
+        .mutation("purchases.openProofs", own, Some(&seller))
+        .await;
+    assert!(after.body["value"][0]["buyer"].is_null());
+    exec!(&db, "DELETE FROM purchases WHERE product_id=$1", bike);
+    assert_eq!(
+        desk.app
+            .mutation("purchases.openProofs", open, None)
+            .await
+            .body["value"],
+        json!([])
+    );
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn offline_proof_uses_payment_time_and_expires(db: PgPool) {
+    let desk = Desk::new(
+        db.clone(),
+        json!({"purchaseProofs":{"mode":"all","contact":false,"address":true}}),
+    )
+    .await;
+    let (product, ep) = desk.item("Rad", 75.).await;
+    fixtures::event_seller(&db, desk.event, desk.seller, 1, false).await;
+    exec!(
+        &db,
+        "UPDATE users SET street='Weg 1' WHERE id=$1",
+        desk.seller
+    );
+    let sale_id = Uuid::new_v4();
+    let recover = json!({"eventId":desk.event,"deskSaleId":sale_id});
+    let mut sale = offline_sale(sale_id, &[(ep, product, 75.)]);
+    sale["buyerEmail"] = json!("buyer@example.com");
+    desk.sync(json!([sale])).await.ok();
+    let (id, token, doc): (Uuid, Uuid, Value) = row!(
+        &db,
+        "SELECT purchase_id,access_token,document FROM purchase_proofs"
+    );
+    assert_eq!(doc["soldAt"], 1_700_000_000_000_i64);
+    assert_eq!(doc["address"], "Weg 1");
+    let recovered = desk
+        .app
+        .mutation(
+            "purchases.deskProofToken",
+            recover.clone(),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    assert_eq!(recovered.body["value"], json!(token));
+    let other = fixtures::user(&db, "Other").await;
+    fixtures::role(&db, desk.event, other, "organizer").await;
+    let session = fixtures::session(&db, other).await;
+    let hidden = desk
+        .app
+        .mutation("purchases.deskProofToken", recover.clone(), Some(&session))
+        .await
+        .ok();
+    assert!(hidden.body["value"].is_null());
+    let refused=desk.app.mutation("purchases.shareContact",json!({"token":token,"purchaseId":id,"consent":true,"email":"buyer@example.com","name":"Buyer"}),None).await.ok();
+    assert_eq!(refused.body["value"], false);
+    exec!(&db, "UPDATE purchase_proofs SET expires_at=now()");
+    let expired = desk
+        .app
+        .mutation("purchases.deskProofToken", recover, Some(&desk.team))
+        .await
+        .ok();
+    assert!(expired.body["value"].is_null());
+    let view = desk
+        .app
+        .mutation("purchases.openProofs", json!({"token":token}), None)
+        .await
+        .ok();
+    assert_eq!(view.body["value"], json!([]));
+}

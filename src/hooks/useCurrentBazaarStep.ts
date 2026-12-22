@@ -1,7 +1,12 @@
 import { api } from '../lib/api/functions';
 import { useOptionalQuery as useQuery } from '../lib/api/react';
 import type { Id } from '../lib/api/types';
-import { ORGANIZER_STEPS, organizerStepStates, type OrganizerStep } from '../lib/nextSteps';
+import {
+  ORGANIZER_STEPS,
+  organizerStepStates,
+  settlementProgress,
+  type OrganizerStep,
+} from '../lib/nextSteps';
 
 /**
  * The step of the bazaar that is due now (#332), for the dot in the menu. The same queries
@@ -24,7 +29,7 @@ export function useCurrentBazaarStep(eventId: Id<'events'> | undefined): Organiz
     endDate: event.endDate,
     promoted: !!promo,
     sellers: vendors.length,
-    settled: vendors.filter((vendor) => vendor.paid).length,
+    ...settlementProgress(vendors),
     products: products.length,
     waiting: products.filter((product) => product.status === 'announced').length,
   });

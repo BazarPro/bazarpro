@@ -30,6 +30,10 @@ Stand: [[Datum]]
 
 (9) Veranstalter, die vor Ort Verkäufer ohne eigenes Konto anlegen, sind dafür verantwortlich, dass sie deren Daten erfassen dürfen und die Personen über die Verarbeitung informieren.
 
+(10) Veranstalter können je Artikel einen Kaufnachweis anbieten. Sie informieren Verkäufer vorab darüber, welche Daten der Käufer erhält, und stellen sicher, dass sie den Nachweis im Auftrag des Verkäufers ausstellen dürfen. Das gilt auch bei Änderungen während der Veranstaltung und für Verkäufer ohne Konto. Eine Vertragsvorlage dokumentiert für sich allein keine Unterschriften oder zusätzlichen Vereinbarungen.
+
+(11) Verkäufer dürfen freiwillig freigegebene Käuferdaten nur zur Dokumentation des jeweiligen Kaufs und zur Kontaktaufnahme bei einem Fund verwenden. Sie schützen diese Daten vor unbefugtem Zugriff. Bei Widerruf oder Wegfall des Zwecks löschen sie die Daten, soweit keine eigenständige Rechtsgrundlage eine weitere Verarbeitung erlaubt.
+
 ## § 2a Kartenzahlung an der Kasse
 
 (1) Veranstalter können für ihre Veranstaltung die Kartenzahlung an der Kasse einschalten. Die Zahlung wickelt allein der Kartenanbieter des Veranstalters ab, z. B. SumUp, auf Grundlage eines eigenen Vertrags zwischen Veranstalter und Kartenanbieter. der Anbieter ist kein Zahlungsdienstleister, nimmt keine Zahlungen entgegen und ist nicht Partei dieses Vertrags.

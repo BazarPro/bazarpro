@@ -32,6 +32,8 @@ static HTTPS_PATTERN: LazyLock<Regex> =
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "instance.getConfig" => get_config);
     register!(registry, Mutation "instance.updateSettings" => update_settings);
+    register!(registry, Mutation "instance.checkSystem" => check_system);
+    register!(registry, Mutation "instance.testMail" => test_mail);
     register!(registry, Query "instance.getCurrentEvent" => get_current_event);
     register!(registry, Query "instance.getMyAccess" => get_my_access);
 }
@@ -358,4 +360,66 @@ async fn get_my_access(ctx: &mut Ctx, _: NoArgs) -> AppResult<Access> {
         can_organize: in_team,
         can_create_events: false,
     })
+}
+
+#[derive(Serialize)]
+struct SystemReport {
+    database: bool,
+    storage: bool,
+    smtp: bool,
+    sumup: bool,
+    oidc: bool,
+}
+
+// A mutation because the check writes a temporary object. Never expose connection strings.
+async fn check_system(ctx: &mut Ctx, _: NoArgs) -> AppResult<SystemReport> {
+    use object_store::{ObjectStoreExt, PutPayload, path::Path};
+    require_admin(ctx).await?;
+    let database: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM categories) AND NOT EXISTS (SELECT 1 FROM _sqlx_migrations WHERE NOT success)"
+    );
+    let store = &ctx.state.storage;
+    let key = Path::from(format!("probe-{}", Uuid::new_v4()));
+    let storage = store
+        .put(&key, PutPayload::from_static(b"test"))
+        .await
+        .is_ok()
+        && store.delete(&key).await.is_ok();
+    let config = &ctx.state.config;
+    Ok(SystemReport {
+        database,
+        storage,
+        smtp: config.smtp.is_some(),
+        sumup: config.sumup.is_some(),
+        oidc: config.oidc.is_some(),
+    })
+}
+
+async fn test_mail(ctx: &mut Ctx, _: NoArgs) -> AppResult<bool> {
+    use crate::mail::{Mail, Mailer};
+    let admin = require_admin(ctx).await?;
+    let email: Option<String> = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT email FROM users WHERE id = $1 AND email_verified_at IS NOT NULL",
+        admin
+    );
+    let Some(to) = email else { return Ok(false) };
+    if matches!(ctx.state.mailer, Mailer::Disabled) {
+        return Ok(false);
+    }
+    Ok(ctx
+        .state
+        .mailer
+        .send(Mail {
+            to,
+            subject: "BazarPro SMTP test".into(),
+            html: "<p>BazarPro SMTP test ✓</p>".into(),
+            sender_name: None,
+            list_unsubscribe: None,
+        })
+        .await
+        .is_ok())
 }

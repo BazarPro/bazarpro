@@ -479,6 +479,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Lowercase REGISTRY_IMAGE
         run: echo "REGISTRY_IMAGE=$(echo ${{ env.REGISTRY_IMAGE }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+      - name: Enable ARM64 release builds
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Login to GHCR
@@ -511,6 +516,7 @@ jobs:
         with:
           context: .
           push: true
+          platforms: ${{ startsWith(github.ref, 'refs/tags/') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           tags: |
             ${{ env.REGISTRY_IMAGE }}:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.latest == 'true' && format('{0}:latest', env.REGISTRY_IMAGE) || '' }}
@@ -531,15 +537,26 @@ jobs:
           context: .
           file: backend/Dockerfile
           push: true
+          platforms: ${{ startsWith(github.ref, 'refs/tags/') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           tags: |
             ${{ env.REGISTRY_IMAGE }}/backend:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.latest == 'true' && format('{0}/backend:latest', env.REGISTRY_IMAGE) || '' }}
           cache-from: type=registry,ref=${{ env.REGISTRY_IMAGE }}/backend:buildcache
           cache-to: type=registry,ref=${{ env.REGISTRY_IMAGE }}/backend:buildcache,mode=max
 
+  selfhost:
+    needs: build-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test release installation
+        run: |
+          scripts/package-selfhost.sh "${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || github.sha }}"
+          scripts/test-selfhost.sh
+
   deploy:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build-image
+    needs: selfhost
     runs-on: ubuntu-latest
     concurrency:
       group: production
@@ -774,7 +791,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - run: scripts/package-selfhost.sh "$GITHUB_REF_NAME"
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF#refs/tags/}" --repo "${{ github.repository }}" --verify-tag --generate-notes
+        run: gh release create "${GITHUB_REF#refs/tags/}" --repo "${{ github.repository }}" --verify-tag --generate-notes bazarpro-selfhost.tar.gz

@@ -41,7 +41,8 @@ npm run check -w apps/site    # type check of the .astro files and the app files
   schema.org data in `marketing/marketingHeads.ts`. Shared with the app (`@app/…`): the UI
   library, the bazaar list and the contact form.
 - **Links:** the pages get their links from `MarketingEnv` (`src/components/marketing/`). Start
-  buttons lead to `/start/organizer` and `/start/seller` of the app, which decides on arrival.
+  buttons lead to `/start/organizer` and `/start/seller`. The header uses `/start/app` to open
+  the overview for members and the sign-in page for guests without changing the active role.
 - **Islands:** pages are plain HTML. Interactive parts (process carousel, feature tabs, sorting
   game) are React islands in `apps/site/src/islands/`; the pages take them as props (`features`,
   `game`), the `.astro` page passes them as named slots. An island loads only the translation files
@@ -170,3 +171,7 @@ branch and a link to open the pull request by hand.
 - `public/og-image.png` (1200 × 630): Open Graph image of bazarpro.de
 - `docs/social-preview.png` (1280 × 640): upload it in the repository settings under
   "Social preview"; GitHub offers no API for it.
+
+To regenerate only the GitHub image, run `node scripts/social-preview/render.mjs --github-only`.
+
+Run `node scripts/social-preview/render.mjs --markets` for `docs/social-preview-markets.png`, the GitHub variant with all four illustrations and a QR code linking to bazarpro.de.

@@ -2,6 +2,10 @@
 //   VUS (50), DURATION (30s)
 import { query, EVENT_PAGE } from './lib.js';
 
+// Read all bytes, but skip decoding bodies on CPU-bound generators. The
+// usual scenario still parses responses like the application.
+const params = __ENV.READ_CAPACITY === '1' ? { responseType: 'none' } : {};
+
 export const options = {
   vus: Number(__ENV.VUS || 50),
   duration: __ENV.DURATION || '30s',
@@ -13,5 +17,5 @@ export const options = {
 };
 
 export default function () {
-  for (const [name, args] of EVENT_PAGE) query(name, args);
+  for (const [name, args] of EVENT_PAGE) query(name, args, params);
 }

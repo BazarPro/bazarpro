@@ -29,6 +29,7 @@ use super::event_roles::{
 };
 use super::events::{admitted_by_visibility, is_event_approved, is_live};
 use super::features::discount_unavailable;
+use super::features::item_registration_is_open;
 use super::fee_groups;
 use super::notifications::{self, Area, Content, T};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
@@ -92,6 +93,7 @@ pub async fn relations_of_product(
     conn: &mut PgConnection,
     product: Uuid,
 ) -> sqlx::Result<Vec<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = $1 ORDER BY ep.created_at, ep.id"
     )))
@@ -105,6 +107,7 @@ pub async fn relation(
     event: Uuid,
     product: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.event_id = $1 AND ep.product_id = $2"
     )))
@@ -118,6 +121,7 @@ pub async fn relation_by_id(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.id = $1"
     )))
@@ -341,11 +345,18 @@ pub fn touch_listing(ctx: &mut Ctx, event: Uuid, product: Uuid, vendor: Uuid) {
 }
 
 /// Only sellers of the bazaar announce items: joining is where the access code, the
-/// registration window and the seller limit are checked.
+/// registration window and the seller limit are checked. Items have a deadline of their own.
 async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) -> AppResult<Uuid> {
     assert_not_excluded(ctx.conn(), event.id, product.vendor_id).await?;
     if !has_role(ctx.conn(), event.id, product.vendor_id, Role::Seller).await? {
         return Err(AppError::bad_request("product.notRegistered"));
+    }
+    if !item_registration_is_open(event, Utc::now()) {
+        return Err(AppError::coded(
+            axum::http::StatusCode::BAD_REQUEST,
+            "product.registrationClosed",
+            &[("event", &event.title)],
+        ));
     }
     assert_ready_for_event(ctx.conn(), product, event).await?;
     assert_item_limit(ctx, event, product.vendor_id, 1).await?;
@@ -701,19 +712,16 @@ async fn listed_products(
         "SELECT id, label FROM event_location_categories WHERE event_id = $1",
         event
     );
+    let mut products: HashMap<_, _> = products.into_iter().map(|p| (p.id, p)).collect();
+    let labels: HashMap<_, _> = labels.into_iter().collect();
     Ok(relations
         .into_iter()
         .filter_map(|relation| {
-            let product = products
-                .iter()
-                .find(|p| p.id == relation.product_id)?
-                .clone();
-            let label = relation.location_category_id.and_then(|id| {
-                labels
-                    .iter()
-                    .find(|(l, _)| *l == id)
-                    .map(|(_, label)| label.clone())
-            });
+            // (event_id, product_id) is unique. Preserve the order of the relations.
+            let product = products.remove(&relation.product_id)?;
+            let label = relation
+                .location_category_id
+                .and_then(|id| labels.get(&id).cloned());
             Some((relation, product, label))
         })
         .collect())
@@ -745,6 +753,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(Vec::new());
     };
+    ctx.catalog_end = Some(event.end_date);
     let viewer = ctx.user;
     let team = match viewer {
         Some(user) => has_any_role_or_admin(ctx.conn(), event_id, user, &TEAM).await?,
@@ -798,12 +807,18 @@ async fn get_products_for_event_management(
     ctx.read(Topic::Event(event_id));
     // What was actually paid: offers and negotiated prices differ from the label
     let purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
+    let mut by_product = HashMap::new();
+    for purchase in &purchases {
+        if let Some(id) = purchase.product_id {
+            by_product.entry(id).or_insert(purchase);
+        }
+    }
     Ok(listed_products(ctx, event_id)
         .await?
         .into_iter()
         .map(|(relation, product, label)| {
             let sale = (relation.status == "sold")
-                .then(|| purchases.iter().find(|p| p.product_id == Some(product.id)))
+                .then(|| by_product.get(&product.id).copied())
                 .flatten()
                 .map(sales::sale_info);
             ListedProduct {
@@ -1023,6 +1038,10 @@ async fn check_location(ctx: &mut Ctx, event: Uuid, location: Uuid) -> AppResult
 
 /// The event team moves an item on: intake (with location), return, back in.
 async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uuid> {
+    // Only the cash desk sells (purchases.*): it books the purchase with the status
+    if args.status == Status::Sold {
+        return Err(AppError::bad_request("product.sellAtCheckout"));
+    }
     let relation = team_relation(ctx, args.event_product_id.0).await?;
     // First whether the step still fits: a stale offline replay is told the item changed,
     // not that a permission for some other step is missing
@@ -1041,6 +1060,11 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     // Rejected is final for the intake; only undoRejection brings the item back
     if relation.status == "rejected" {
         return Err(AppError::bad_request("product.rejected"));
+    }
+    // Only purchases.undoSale takes a sale back: it also deletes the purchase, otherwise
+    // the item could be sold and paid out twice
+    if relation.status == "sold" {
+        return Err(AppError::bad_request("product.alreadySold"));
     }
     let event = event_of(ctx, relation.event_id).await?;
     sales::assert_settlement_open(&event)?;

@@ -60,6 +60,7 @@ interface SummaryValues {
     minCommission?: number;
     feeGroups?: FeeGroup[];
     registrationOpen?: boolean;
+    itemRegistrationOpen?: boolean;
     regionOnly?: boolean;
     allowedPostalCodes?: PostalCodesByCountry;
   };
@@ -190,7 +191,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
 
   const joining = [
     values.visibility ? VISIBILITY_OPTIONS[values.visibility].title : undefined,
-    features.registrationOpen === false
+    features.registrationOpen === false || features.itemRegistrationOpen === false
       ? t('wizard.summary.registrationClosed')
       : t('wizard.summary.registrationOpen'),
     region ? t('region.short', { codes: formatRegion(region, 4) }) : undefined,

@@ -3,6 +3,7 @@
 
 pub mod banned_identities;
 pub mod oauth;
+mod oidc;
 pub mod password;
 pub mod password_flows;
 pub mod rate_limit;
@@ -73,6 +74,7 @@ async fn providers(State(state): State<AppState>) -> Json<Value> {
     Json(json!({
         "google": state.config.google.is_some(),
         "github": state.config.github.is_some(),
+        "oidc": state.config.oidc.is_some(),
     }))
 }
 

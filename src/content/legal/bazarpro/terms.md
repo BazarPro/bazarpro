@@ -1,4 +1,4 @@
-Stand: 15.12.2026
+Stand: 16.12.2026
 
 ## § 1 Anbieter, Geltungsbereich, Begriffsbestimmungen
 
@@ -27,6 +27,10 @@ Stand: 15.12.2026
 (8) Mit der Angabe eines Mindestpreises ermächtigt der Verkäufer das Kassenteam des Veranstalters, den Artikel zu einem Preis zwischen Mindestpreis und angegebenem Preis zu verkaufen.
 
 (9) Veranstalter, die vor Ort Verkäufer ohne eigenes Konto anlegen, sind dafür verantwortlich, dass sie deren Daten erfassen dürfen und die Personen über die Verarbeitung informieren.
+
+(10) Veranstalter können je Artikel einen Kaufnachweis anbieten. Sie informieren Verkäufer vorab darüber, welche Daten der Käufer erhält, und stellen sicher, dass sie den Nachweis im Auftrag des Verkäufers ausstellen dürfen. Das gilt auch bei Änderungen während der Veranstaltung und für Verkäufer ohne Konto. Eine Vertragsvorlage dokumentiert für sich allein keine Unterschriften oder zusätzlichen Vereinbarungen.
+
+(11) Verkäufer dürfen freiwillig freigegebene Käuferdaten nur zur Dokumentation des jeweiligen Kaufs und zur Kontaktaufnahme bei einem Fund verwenden. Sie schützen diese Daten vor unbefugtem Zugriff. Bei Widerruf oder Wegfall des Zwecks löschen sie die Daten, soweit keine eigenständige Rechtsgrundlage eine weitere Verarbeitung erlaubt.
 
 ## § 2a Kartenzahlung an der Kasse
 
@@ -166,13 +170,13 @@ Diese Vereinbarung gilt zwischen dem Veranstalter (Verantwortlicher) und BazarPr
 
 ### 1. Gegenstand, Dauer und Zweck
 
-(1) BazarPro speichert und verarbeitet für den Veranstalter personenbezogene Daten, damit dieser seine Veranstaltung auf der Plattform vorbereiten, durchführen und abrechnen kann. Dazu gehören Anmeldung und Einladung von Verkäufern und Helfern, Annahme, Verkauf, Rückgabe und Auszahlung sowie die dazugehörigen E-Mails.
+(1) BazarPro speichert und verarbeitet für den Veranstalter personenbezogene Daten, damit dieser seine Veranstaltung auf der Plattform vorbereiten, durchführen und abrechnen kann. Dazu gehören Anmeldung und Einladung von Verkäufern und Helfern, Annahme, Verkauf, Rückgabe und Auszahlung sowie die dazugehörigen E-Mails. Auf Weisung des Veranstalters werden Kaufnachweise erstellt, befristet bereitgestellt und freigegebene Käuferdaten an den jeweiligen Verkäufer übermittelt.
 
 (2) Die Vereinbarung gilt, solange BazarPro solche Daten für den Veranstalter speichert.
 
-(3) **Betroffene Personen:** Verkäufer, Helfer, eingeladene Personen und Käufer, die eine E-Mail-Adresse für den Kaufbeleg angeben.
+(3) **Betroffene Personen:** Verkäufer, Helfer, eingeladene Personen und Käufer, die einen Beleg oder Kaufnachweis erhalten oder Kontaktdaten freigeben.
 
-(4) **Arten von Daten:** Name, Anschrift, E-Mail-Adresse, Telefonnummer, Verkäufernummer, Teilnahme und Rolle, Artikel, Verkäufe, Zahlungsart, Transaktionscode, Abrechnung, Notizen und Begründungen des Veranstalter-Teams. Besondere Kategorien personenbezogener Daten (Art. 9 DSGVO) sind nicht vorgesehen und dürfen nicht eingegeben werden.
+(4) **Arten von Daten:** Name, Anschrift, E-Mail-Adresse, Telefonnummer, Verkäufernummer, Teilnahme und Rolle, Artikel, Verkäufe, Zahlungsart, Transaktionscode, Kaufnachweise, Rahmennummer, Fahrradcodierung, Einwilligungs- und Widerrufsdaten, Abrechnung, Notizen und Begründungen des Veranstalter-Teams. Besondere Kategorien personenbezogener Daten (Art. 9 DSGVO) sind nicht vorgesehen und dürfen nicht eingegeben werden.
 
 (5) Nicht unter diese Vereinbarung fallen Nutzerkonten, Anmeldung, Sicherheit der Plattform sowie Meldungen und Moderation. Dafür ist BazarPro selbst verantwortlich.
 

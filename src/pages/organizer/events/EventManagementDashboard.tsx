@@ -2,7 +2,7 @@ import type { ProductWithStatus } from './dashboard/components/inventoryTypes';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { type NextStep } from '../../../components/ui/next-steps';
-import { organizerStepStates } from '../../../lib/nextSteps';
+import { organizerStepStates, settlementProgress } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
 import { StatStrip } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
@@ -89,7 +89,7 @@ export function EventManagementDashboard() {
   const now = Date.now();
   const waiting = products.filter((p) => p.status === 'announced').length;
   const sold = products.filter((p) => p.status === 'sold').length;
-  const settled = vendors.filter((v) => v.paid).length;
+  const { toSettle, settled } = settlementProgress(vendors);
   const base = `/events/view/${eventId}`;
   const promoted = !!promo;
   const state = organizerStepStates({
@@ -98,6 +98,7 @@ export function EventManagementDashboard() {
     endDate: event.endDate,
     promoted,
     sellers: vendors.length,
+    toSettle,
     settled,
     products: products.length,
     waiting,
@@ -144,8 +145,11 @@ export function EventManagementDashboard() {
       id: 'settle',
       icon: Banknote,
       title: t('dashboard.steps.settle'),
-      text: t('dashboard.steps.settleText', { settled, total: vendors.length }),
-      progress: vendors.length > 0 ? settled / vendors.length : undefined,
+      text:
+        toSettle > 0
+          ? t('dashboard.steps.settleText', { settled, total: toSettle })
+          : t('dashboard.steps.settleNothing'),
+      progress: toSettle > 0 ? settled / toSettle : undefined,
       to: `${base}/cash`,
       ...state.settle,
     },

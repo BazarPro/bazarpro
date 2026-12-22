@@ -27,6 +27,8 @@ pub const CHANNEL: &str = "bazarpro_invalidate";
 pub enum Topic {
     /// Everything shown on an event page (details, products, sellers, sales)
     Event(uuid::Uuid),
+    /// A sale or undo changes only the sold flags in this event.
+    Sale(uuid::Uuid),
     Product(uuid::Uuid),
     /// Texts of the promo page of an event: only its team reads them, so saving does not
     /// reload the event page of every visitor
@@ -44,7 +46,7 @@ pub enum Topic {
 impl Topic {
     pub fn key(&self) -> String {
         match self {
-            Self::Event(id) => format!("event:{id}"),
+            Self::Event(id) | Self::Sale(id) => format!("event:{id}"),
             Self::Product(id) => format!("product:{id}"),
             Self::Promo(id) => format!("promo:{id}"),
             Self::User(id) => format!("user:{id}"),
@@ -63,7 +65,13 @@ pub async fn touch(conn: &mut PgConnection, topics: &[Topic]) -> sqlx::Result<()
     }
     // Postgres limits a payload to 8000 bytes; a big change is sent in parts
     let mut payloads = vec![String::new()];
-    for key in topics.iter().map(Topic::key) {
+    for topic in topics {
+        // Keep the marker and event together across payload splits. Older
+        // listeners still receive the ordinary event and invalidate everything.
+        let key = match topic {
+            Topic::Sale(_) => format!("sale,{}", topic.key()),
+            _ => topic.key(),
+        };
         let current = payloads.last_mut().expect("one payload");
         if !current.is_empty() && current.len() + 1 + key.len() > MAX_PAYLOAD {
             payloads.push(key);
@@ -86,6 +94,7 @@ const MAX_PAYLOAD: usize = 7900;
 #[derive(Clone)]
 pub struct Hub {
     sender: broadcast::Sender<String>,
+    pub(crate) catalogs: QueryCache<std::sync::Arc<crate::rpc::Catalog>>,
     pub cache: QueryCache<crate::rpc::Answer>,
 }
 
@@ -95,7 +104,15 @@ impl Hub {
         Self {
             sender,
             cache: QueryCache::default(),
+            catalogs: QueryCache::default(),
         }
+    }
+
+    pub(crate) fn invalidate(&self, key: &str, sale: bool) {
+        if !sale && key.starts_with("event:") {
+            self.catalogs.invalidate(key);
+        }
+        self.cache.invalidate(key);
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<String> {
@@ -110,19 +127,27 @@ impl Hub {
         loop {
             let mut listener = PgListener::connect_with(&pool).await?;
             listener.listen(CHANNEL).await?;
+            self.catalogs.start();
             self.cache.start();
             if reconnected {
                 let _ = self.sender.send(RESYNC.to_owned());
             }
             while let Some(notification) = listener.try_recv().await? {
+                let mut sale = false;
                 for key in notification.payload().split(',') {
                     // Before the clients hear of it, so their refetch misses the cache
-                    self.cache.invalidate(key);
+                    if key == "sale" {
+                        sale = true;
+                        continue;
+                    }
+                    self.invalidate(key, sale);
+                    sale = false;
                     let _ = self.sender.send(key.to_owned());
                 }
             }
             tracing::warn!("lost the connection for live updates, reconnecting");
             self.cache.stop();
+            self.catalogs.stop();
             reconnected = true;
         }
     }
@@ -214,6 +239,8 @@ async fn serve_socket(
 ) {
     let (mut tx, mut rx) = socket.split();
     let mut topics: HashSet<String> = HashSet::new();
+    let mut pending = HashSet::new();
+    let mut deadline = tokio::time::Instant::now();
 
     loop {
         tokio::select! {
@@ -240,6 +267,7 @@ async fn serve_socket(
                     Ok(ClientMessage::Unsubscribe { topics: keys }) => {
                         for key in keys {
                             topics.remove(&key);
+                            pending.remove(&key);
                         }
                     }
                     Ok(ClientMessage::Ping) => {
@@ -258,14 +286,23 @@ async fn serve_socket(
                     Err(broadcast::error::RecvError::Lagged(_)) => RESYNC.to_owned(),
                     Err(broadcast::error::RecvError::Closed) => break,
                 };
-                let reply = if key == RESYNC {
-                    ServerMessage::Resync
+                if key == RESYNC {
+                    pending.clear();
+                    let text = serde_json::to_string(&ServerMessage::Resync).expect("serializable");
+                    if tx.send(Message::Text(text.into())).await.is_err() { break; }
                 } else if topics.contains(&key) {
-                    ServerMessage::Invalidate { topics: vec![key.as_str()] }
-                } else {
-                    continue;
+                    if pending.is_empty() {
+                        deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(250);
+                    }
+                    pending.insert(key);
+                }
+            }
+            _ = tokio::time::sleep_until(deadline), if !pending.is_empty() => {
+                let reply = ServerMessage::Invalidate {
+                    topics: pending.iter().map(String::as_str).collect(),
                 };
                 let text = serde_json::to_string(&reply).expect("serializable");
+                pending.clear();
                 if tx.send(Message::Text(text.into())).await.is_err() {
                     break;
                 }

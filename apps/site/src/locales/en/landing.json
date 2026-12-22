@@ -126,7 +126,7 @@
           },
           "receipt": {
             "title": "Get a receipt",
-            "text": "One receipt for the whole purchase by email, or a private invoice as PDF."
+            "text": "One email receipt for the whole purchase. Some bazaars also offer a PDF proof of purchase."
           }
         },
         "short": "Visitors"
@@ -228,6 +228,7 @@
     "organize": "Organize a bazaar",
     "joinAsSeller": "Join as a seller"
   },
+  "openApp": "Open app",
   "hero": {
     "eyebrow": "Consignment sales",
     "titleStart": "Your bazaar.",

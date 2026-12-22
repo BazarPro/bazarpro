@@ -1,12 +1,6 @@
 import type { Id } from '../../../../lib/api/types';
 import { useRef, type PointerEvent, type ReactNode } from 'react';
-import { Download, Percent, QrCode } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../../components/ui/dropdown-menu';
+import { Percent, QrCode } from 'lucide-react';
 import { getDiscountButtonState } from '../../../../lib/discountRules';
 import { Button } from '../../../../components/ui/button';
 import { Checkbox } from '../../../../components/ui/checkbox';
@@ -304,27 +298,6 @@ export function MyProductCard({
               <Percent className="h-4 w-4" />
               {discount.label}
             </Button>
-          ) : product.sold && product.sale ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="flex-1">
-                  <Download className="h-4 w-4" />
-                  {t('card.privateInvoice')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem
-                  onSelect={() => handlers.onDownloadPrivateInvoice(product, 'buyer')}
-                >
-                  {t('card.forBuyer')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => handlers.onDownloadPrivateInvoice(product, 'seller')}
-                >
-                  {t('card.forMe')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           ) : (
             <div className="flex-1" />
           )}

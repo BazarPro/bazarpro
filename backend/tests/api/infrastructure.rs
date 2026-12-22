@@ -327,22 +327,29 @@ async fn a_worker_that_lost_its_lock_stops_and_leaves_the_job(db: PgPool) {
         .unwrap();
 
     let run = jobs::run_next_with(&state, &registry, SHORT_LEASE);
-    // Meanwhile another worker takes the job over, e.g. after a long database outage
+    // Meanwhile another worker takes the job over, e.g. after a long database outage. Not
+    // before the first one has claimed it, which may take a while on a busy machine.
     let take_over = async {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        exec!(
-            &db,
-            "UPDATE jobs SET locked_by = $2 WHERE id = $1",
-            id,
-            Uuid::new_v4()
-        );
+        while sqlx::query("UPDATE jobs SET locked_by = $2 WHERE id = $1 AND locked_by IS NOT NULL")
+            .bind(id)
+            .bind(Uuid::new_v4())
+            .execute(&db)
+            .await
+            .unwrap()
+            .rows_affected()
+            == 0
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        std::time::Instant::now()
     };
-    let started = std::time::Instant::now();
-    let (ran, ()) = tokio::join!(run, take_over);
+    let take_over = tokio::time::timeout(Duration::from_secs(30), take_over);
+    let (ran, taken_over) = tokio::join!(run, take_over);
+    let taken_over = taken_over.expect("the job was never claimed");
 
     assert!(ran.unwrap());
     assert!(
-        started.elapsed() < Duration::from_millis(1000),
+        taken_over.elapsed() < Duration::from_millis(1000),
         "handler was not stopped"
     );
     assert_eq!(SLOW_RUNS_LOST.load(Ordering::SeqCst), 1);

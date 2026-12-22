@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bazarpro
+      POSTGRES_PASSWORD: bench
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'bazarpro']
+      interval: 2s
+      retries: 30
+  backend:
+    image: ${BACKEND_IMAGE:?}
+    environment: &env
+      DATABASE_URL: postgres://bazarpro:bench@postgres/bazarpro
+      SITE_URL: https://127.0.0.1:18443
+      BAZARPRO_MODE: platform
+      RUST_LOG: warn
+      BENCH_TIMING: '1'
+    volumes: ['files:/data/files']
+    ulimits:
+      nofile: 65536
+    depends_on:
+      postgres:
+        condition: service_healthy
+  seed:
+    image: ${BACKEND_IMAGE:?}
+    command: ['bazarpro-backend', 'seed']
+    environment: *env
+    volumes: ['files:/data/files']
+    depends_on:
+      backend:
+        condition: service_healthy
+  frontend:
+    image: ${FRONTEND_IMAGE:?}
+    environment:
+      BACKEND_URL: http://backend:3000
+      SITE_URL: https://127.0.0.1:18443
+      BAZARPRO_MODE: platform
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+  proxy:
+    image: traefik:v3.6.11
+    command:
+      - --entrypoints.websecure.address=:443
+      - --providers.file.filename=/routes.yml
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --serverstransport.maxidleconnsperhost=512
+    volumes: ['./routes.yml:/routes.yml:ro']
+    ports: ['127.0.0.1:18443:443']
+    depends_on: [frontend]
+volumes:
+  files:

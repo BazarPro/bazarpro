@@ -1,0 +1,83 @@
+name: Demo-Lasttest
+on:
+  workflow_dispatch:
+    inputs:
+      visitors:
+        description: Gleichzeitige Besucher (1–2000)
+        default: '10'
+        required: true
+      cashiers:
+        description: Kassen (1–40)
+        default: '2'
+        required: true
+      sellers:
+        description: Verkäufer-Sitzungen (1–100)
+        default: '2'
+        required: true
+      items:
+        description: Artikel (75–10000)
+        default: '200'
+        required: true
+      duration:
+        description: Sekunden unter Volllast (1–14400)
+        default: '30'
+        required: true
+      arrivals:
+        description: Zusätzliche Erstaufrufe pro Sekunde (0–100)
+        default: '0'
+        required: true
+      browsers:
+        description: Chromium-Tabs (1–20)
+        default: '1'
+        required: true
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    environment: demo
+    concurrency:
+      group: demo
+      cancel-in-progress: false
+    timeout-minutes: 270
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install Chromium and k6
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          curl -fsSL https://github.com/grafana/k6/releases/download/v1.4.2/k6-v1.4.2-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          echo 'c827501f510265db9c3313e4164d2585a97c7a3485ed440b93f7b1cfe6facd28  /tmp/k6.tar.gz' | sha256sum -c
+          tar xzf /tmp/k6.tar.gz -C /tmp
+          echo /tmp/k6-v1.4.2-linux-amd64 >> "$GITHUB_PATH"
+      - name: Basartag
+        env:
+          DEMO_HOST: ${{ vars.DEMO_HOST }}
+          PRIVATE_KEY: ${{ secrets.DEMO_SSH_PRIVATE_KEY }}
+          VISITORS: ${{ inputs.visitors }}
+          CASHIERS: ${{ inputs.cashiers }}
+          SELLERS: ${{ inputs.sellers }}
+          ITEMS: ${{ inputs.items }}
+          SECONDS_LOAD: ${{ inputs.duration }}
+          ARRIVALS: ${{ inputs.arrivals }}
+          BROWSERS: ${{ inputs.browsers }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$PRIVATE_KEY" | base64 -d > ~/.ssh/bazarpro_demo
+          unset PRIVATE_KEY
+          echo "$DEMO_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDWW570Fc8dn3BO0F//ieyoQW9x1pA6hZKsKH4tEiEiP" >> ~/.ssh/known_hosts
+          backend/bench/demo/run.sh
+      - if: always()
+        run: cat backend/bench/results/*/report.md >> "$GITHUB_STEP_SUMMARY" || echo 'Kein vollständiger Bericht'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: demo-load
+          path: backend/bench/results/
+          retention-days: 14

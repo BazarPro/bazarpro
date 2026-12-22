@@ -79,6 +79,7 @@
   "registered": {
     "title": "Anmeldung erfolgreich!",
     "text": "Du bist nun für <strong>{{event}}</strong> angemeldet. Möchtest du direkt Artikel für diesen Basar anmelden?",
+    "textItemsClosed": "Du bist nun für <strong>{{event}}</strong> angemeldet. Die Artikel-Anmeldung ist schon geschlossen: Frag den Veranstalter, wenn du noch Artikel mitbringen möchtest.",
     "addExisting": "Vorhandene Artikel hinzufügen",
     "noProducts": "Du hast noch keine Artikel erstellt. Erstelle deinen ersten Artikel, um ihn für diesen Basar anzumelden!",
     "createNew": "Neuen Artikel erstellen",
@@ -91,6 +92,8 @@
     "comingSoon": "Die Angebote erscheinen hier, sobald Artikel abgegeben sind."
   },
   "conditions": {
+    "proof": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen mitzuteilen.",
+    "proofAddress": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen und deine Anschrift mitzuteilen.",
     "title": "Bedingungen für Verkäufer",
     "fees": "Gebühren",
     "noFees": "Keine Gebühren: Du bekommst den vollen Verkaufspreis.",
@@ -205,7 +208,6 @@
     "taken": "{{count}} von {{limit}} belegt",
     "registration": "Anmeldung",
     "registrationUntil": "bis {{time}}",
-    "registrationFrom": "ab {{time}}",
     "registrationWindow": "{{from}} bis {{until}}",
     "registrationClosed": "geschlossen, nur mit Einladung"
   },
@@ -277,6 +279,11 @@
     "regionMapTitle": "Region des Basars",
     "showRegionMap": "Karte ansehen",
     "regionMapCaption": "Die markierten Postleitzahlgebiete gehören zur Region; gestreift nur zum Teil."
+  },
+  "itemRegistration": {
+    "until": "Artikel anmelden bis {{time}}",
+    "closedSince": "Artikel-Anmeldung seit {{time}} geschlossen",
+    "closed": "Artikel-Anmeldung geschlossen"
   },
   "rejections": {
     "title_one": "Ein Artikel nicht abgegeben",

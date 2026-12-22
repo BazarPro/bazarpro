@@ -77,6 +77,7 @@ export function ValidateProfileInformation({
   const {
     register,
     reset,
+    resetField,
     getValues,
     setError,
     clearErrors,
@@ -98,6 +99,14 @@ export function ValidateProfileInformation({
       country: user.country || 'DE',
     });
   }, [user, isDirty, reset]);
+
+  // Only the saved fields: the live update may have opened the next step before the answer
+  // to this one arrived, and what is typed there must stay
+  const markSaved = (saved: Partial<ProfileFormData>) => {
+    for (const [name, value] of Object.entries(saved)) {
+      resetField(name as keyof ProfileFormData, { defaultValue: value });
+    }
+  };
 
   const applyZodErrors = (
     result: z.ZodSafeParseError<BasicProfileFormData | AddressProfileFormData>
@@ -133,7 +142,7 @@ export function ValidateProfileInformation({
 
         await updateProfile(result.data);
         toast.success(t('profile.basicSaved'));
-        reset({ ...getValues(), ...result.data });
+        markSaved(result.data);
         return;
       }
 
@@ -154,7 +163,7 @@ export function ValidateProfileInformation({
 
         await updateProfile(result.data);
         toast.success(t('profile.addressSaved'));
-        reset({ ...getValues(), ...result.data });
+        markSaved(result.data);
       }
     } catch (error: unknown) {
       console.error('Failed to update profile:', error);

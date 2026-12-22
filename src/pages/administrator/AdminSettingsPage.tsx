@@ -1,3 +1,4 @@
+import { SystemCheck } from './SystemCheck';
 import { PageHeader } from '../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApiClient, useMutation, useQuery } from '../../lib/api/react';
@@ -138,6 +139,7 @@ export function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('settings.title')} />
+      <SystemCheck mode={config.mode} configured={!!config.name && !!config.contactEmail} />
 
       <div className="max-w-4xl space-y-6 rounded-xl border bg-card p-6">
         <div className="space-y-2">

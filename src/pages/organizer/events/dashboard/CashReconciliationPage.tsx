@@ -232,6 +232,7 @@ export function CashReconciliationPage() {
           <CardTitle className="flex items-center gap-2 text-lg">
             <Users className="h-5 w-5 text-muted-foreground" />
             {t('cash.settlements')}
+            <InfoTip>{t('cash.settlementsInfo')}</InfoTip>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -240,6 +241,8 @@ export function CashReconciliationPage() {
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               {t('cash.directNoPayout')}
             </p>
+          ) : summary.vendorsTotalCount === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('cash.noneToSettle')}</p>
           ) : (
             <div className="space-y-2">
               <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm tabular-nums">

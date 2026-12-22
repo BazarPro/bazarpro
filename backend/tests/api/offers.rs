@@ -414,7 +414,8 @@ async fn visibility_of_the_event_decides_who_offers(db: PgPool) {
     let offer = json!({ "productId": market.product, "amount": 30.0 });
     exec!(
         &db,
-        "UPDATE events SET visibility = 'approved', access_code = 'geheim' WHERE id = $1",
+        "UPDATE events SET visibility = 'approved', access_code = 'geheim',
+           features = features || jsonb_build_object('itemRegistrationEndsAt', 4102444800000) WHERE id = $1",
         market.event
     );
     assert_eq!(

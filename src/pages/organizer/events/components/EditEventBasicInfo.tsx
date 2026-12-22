@@ -76,7 +76,11 @@ export function EditEventBasicInfo({
   const addressErrors = errors.address as
     | Partial<Record<'street' | 'postalCode' | 'city' | 'country', { message?: string }>>
     | undefined;
-  const initialImageUrls = initialCoverImageUrl ? [initialCoverImageUrl] : [];
+  const pendingImage = watch('coverImageFile') as File | undefined;
+  const initialImageUrls =
+    initialCoverImageUrl && !pendingImage && !watch('removeCoverImage')
+      ? [initialCoverImageUrl]
+      : [];
 
   const handleFilesChange = (files: File[]) => {
     const nextFile = files[0];
@@ -289,6 +293,8 @@ export function EditEventBasicInfo({
           {/* A thumbnail, not the whole width: the form stays in view */}
           <div className="max-w-sm">
             <ImageUpload
+              key={pendingImage ? 'pending' : 'saved'}
+              initialFiles={pendingImage ? [pendingImage] : []}
               onFilesChange={handleFilesChange}
               initialImageUrls={initialImageUrls}
               onRemoveExistingImage={handleRemoveExistingImage}

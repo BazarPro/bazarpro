@@ -7,6 +7,7 @@ const empty = {
   pickupStart: '',
   pickupEnd: '',
   registrationEndsAt: '',
+  itemRegistrationEndsAt: '',
   discountStartsAt: '',
 };
 
@@ -49,6 +50,7 @@ describe('event dates', () => {
         pickupStart: '2099-04-18T15:00',
         pickupEnd: '2099-04-18T16:00',
         registrationEndsAt: '2099-04-15T20:00',
+        itemRegistrationEndsAt: '2099-04-16T20:00',
       }
     );
     expect(changes).toEqual({
@@ -57,6 +59,7 @@ describe('event dates', () => {
       pickupStart: '2099-04-25T16:00',
       pickupEnd: '2099-04-25T17:00',
       registrationEndsAt: '2099-04-22T20:00',
+      itemRegistrationEndsAt: '2099-04-23T20:00',
     });
   });
 

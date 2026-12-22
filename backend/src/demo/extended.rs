@@ -293,6 +293,9 @@ impl Demo<'_> {
             "commission": plan.commission,
             "features": plan.features,
         });
+        // Items are announced below although the bazaar runs; `finish` takes it back
+        args["features"]["itemRegistrationOpen"] = json!(true);
+        args["features"]["itemRegistrationEndsAt"] = json!(millis(now + Duration::hours(8)));
         if let Some(venue) = &plan.address {
             args["address"] = json!({
                 "street": self.text(venue.street),
@@ -604,7 +607,7 @@ impl Demo<'_> {
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
                    to_jsonb((extract(epoch FROM least($2 + ($3 - $2) / 2, $9::timestamptz - interval '30 minutes')) * 1000)::bigint))
-                 ELSE features END,
+                 ELSE features END - 'itemRegistrationEndsAt',
                created_at = least($2, $9::timestamptz) - interval '45 days',
                approved_at = CASE WHEN approved_at IS NULL THEN NULL ELSE least($2, $9::timestamptz) - interval '44 days' END
              WHERE id = $1", event, start, end, dropoff_start, dropoff_end, pickup_start, pickup_end, note, now);

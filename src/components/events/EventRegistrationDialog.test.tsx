@@ -35,7 +35,13 @@ function renderDialog(
       hasAccessCode={false}
       invitation={invitation}
       invitedAsHelper={invitedAsHelper}
-      conditions={{ commission: 10, features, ...places }}
+      conditions={{
+        commission: 10,
+        features,
+        startDate: Date.now() + 86_400_000,
+        endDate: Date.now() + 2 * 86_400_000,
+        ...places,
+      }}
       onSuccess={() => {}}
     />
   );
@@ -57,7 +63,8 @@ describe('EventRegistrationDialog', () => {
   });
 
   it('names the time the registration opens', () => {
-    const opensAt = Date.now() + 86_400_000;
+    // Before the bazaar starts: from then on nobody registers items, so it would never open
+    const opensAt = Date.now() + 3_600_000;
     renderDialog({ registrationStartsAt: opensAt });
     expect(screen.getByText(/^Anmeldung ab /)).toBeVisible();
   });

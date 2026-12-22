@@ -75,7 +75,7 @@ const store = createDeviceQueue<QueuedAction[], QueuedAction, ReplayResult>({
       if (action.error) result.refused += 1;
       else result.done += 1;
     }
-    return new Set(replayed.map((action) => action.id));
+    return { done: new Set(replayed.map((action) => action.id)) };
   },
 });
 

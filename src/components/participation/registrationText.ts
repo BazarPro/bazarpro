@@ -5,12 +5,11 @@ import { formatRegion, postalRegion } from '../../shared/postalCodes';
 import {
   getRegistrationState,
   type RegistrationState,
-  type StoredEventFeatures,
+  type ItemRegistrationEvent,
 } from '../../shared/eventFeatures';
 
 /** What a bazaar tells people who think about selling there. */
-export type RegistrationEvent = {
-  features?: StoredEventFeatures;
+export type RegistrationEvent = ItemRegistrationEvent & {
   vendorLimit?: number;
   /** Places taken; the backend sends it with a `vendorLimit` */
   sellerCount?: number;
@@ -19,7 +18,9 @@ export type RegistrationEvent = {
 };
 
 /** Places left for sellers; undefined without a limit. */
-export function spotsLeft(event: RegistrationEvent): number | undefined {
+export function spotsLeft(
+  event: Pick<RegistrationEvent, 'vendorLimit' | 'sellerCount'>
+): number | undefined {
   const { vendorLimit, sellerCount } = event;
   if (!vendorLimit || vendorLimit <= 0 || sellerCount === undefined) return undefined;
   return Math.max(0, vendorLimit - sellerCount);
@@ -38,7 +39,7 @@ export interface RegistrationInfo {
   blocked?: string;
   /** Only an invitation helps (closed or not open yet), not with all places taken */
   invitationHelps?: boolean;
-  /** While open with an end: "Anmeldung bis 14.03.2026, 18:00" */
+  /** While open: "Anmeldung bis 14.03.2026, 18:00" */
   until?: string;
   /** While open with a seller limit: "Noch 12 von 50 Plätzen frei" */
   spots?: string;
@@ -56,7 +57,7 @@ export interface RegistrationInfo {
  * map of the region the codes go into its caption, as the map tells more than a list.
  */
 export function regionText(
-  event: RegistrationEvent
+  event: Pick<RegistrationEvent, 'features' | 'regionMapImage'>
 ): Pick<RegistrationInfo, 'region' | 'regionCodes'> {
   const region = postalRegion(event.features);
   if (!region) return {};
@@ -91,7 +92,7 @@ export function describeRegistration(
   if (left === 0) return { blocked: i18n.t('registration.full', { ns: 'events' }) };
   return {
     until:
-      admission !== 'invitation' && state.open && state.closesAt !== undefined
+      admission !== 'invitation' && state.open
         ? i18n.t('registration.until', { ns: 'events', time: formatDateTimeDE(state.closesAt) })
         : undefined,
     spots:

@@ -62,3 +62,6 @@ backend/bench/results/
 
 # Photo suggestion model, fetched by scripts/fetch-photo-model.ts
 /models/
+
+# Generated release bundle
+/bazarpro-selfhost.tar.gz

@@ -190,9 +190,24 @@ pub async fn require_permission_or(
     permission: Permission,
     outside_team: &'static str,
 ) -> AppResult<Uuid> {
-    let user = ctx.require_user()?;
     // The answer of a query depends on the choice, which is stored on the role
     ctx.read(Topic::Event(event));
+    check_permission(ctx, event, permission, outside_team).await
+}
+
+/// Sale mutations report their own changes. Registering a read on the whole
+/// event here would also publish it as changed and discard the stable catalog.
+pub(super) async fn check_sale_permission(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
+    check_permission(ctx, event, Permission::Sale, "auth.forbidden").await
+}
+
+async fn check_permission(
+    ctx: &mut Ctx,
+    event: Uuid,
+    permission: Permission,
+    outside_team: &'static str,
+) -> AppResult<Uuid> {
+    let user = ctx.require_user()?;
     match team_permissions(ctx.conn(), event, user).await? {
         None => Err(AppError::forbidden(outside_team)),
         Some(permissions) if !permissions.contains(&permission) => Err(permission.missing()),
@@ -206,6 +221,7 @@ pub async fn has_role(
     user: Uuid,
     role: Role,
 ) -> sqlx::Result<bool> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM event_roles
                         WHERE event_id = $1 AND user_id = $2 AND role = $3::event_role_kind)",
@@ -224,6 +240,7 @@ pub async fn has_any_role(
     roles: &[Role],
 ) -> sqlx::Result<bool> {
     let roles: Vec<&str> = roles.iter().map(|role| role.as_str()).collect();
+    let _sql = crate::bench_timing::sql();
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM event_roles
                         WHERE event_id = $1 AND user_id = $2 AND role::text = ANY($3))",
@@ -405,6 +422,22 @@ async fn is_organizer_of_any_product_event(
     Ok(find_organizer_event(ctx.conn(), &events, user.0).await?)
 }
 
+/// Where a seller stands in the settlement (#330). Only `Due` waits for the team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Settlement {
+    /// Marked as settled
+    Settled,
+    /// Money is still to change hands: sales to pay out or fees to collect
+    Due,
+    /// No money either way, but unsold items are still at the bazaar
+    ItemsLeft,
+    /// No money either way and nothing left at the bazaar: as good as settled
+    Clear,
+    /// Never handed anything in: cannot be settled
+    NothingHandedIn,
+}
+
 /// A seller of the event with their sales totals and payout state.
 #[skip_serializing_none]
 #[derive(Debug, Serialize)]
@@ -424,6 +457,10 @@ pub struct VendorWithCalculations {
     /// Direct sales: what the seller got from the buyers and keeps, so it is not in the payout
     pub received_directly: Decimal,
     pub paid: bool,
+    pub settlement: Settlement,
+    /// Sales to pay out or fees to collect, settled already or not: these sellers count in
+    /// the progress of the settlement
+    pub has_money: bool,
     pub gross_revenue: Decimal,
     pub total_discount: Decimal,
     pub is_helper: bool,
@@ -486,13 +523,7 @@ pub async fn load_vendors_with_calculations(
          ORDER BY min(source), min(created_at) FILTER (WHERE source = 0), min(created_at), user_id", event_id);
     let features = event.resolved_features();
     let groups = !features.fee_groups.is_empty();
-    let accepted = if features.intake_fee.is_some()
-        || features.fee_groups.iter().any(|g| g.intake_fee.is_some())
-    {
-        sales::accepted_items_by_seller(ctx.conn(), event_id).await?
-    } else {
-        Default::default()
-    };
+    let handed_in = sales::handed_in_by_seller(ctx.conn(), event_id).await?;
     let helpers: Vec<(Uuid, Option<Vec<String>>)> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -585,13 +616,26 @@ pub async fn load_vendors_with_calculations(
             }),
             (None, _) => None,
         };
-        let intake_fee = sales::intake_fee_of(
-            &fees,
-            seller.as_ref(),
-            accepted.get(&vendor).copied().unwrap_or(0),
-        );
+        let items = handed_in.get(&vendor).copied().unwrap_or_default();
+        let intake_fee = sales::intake_fee_of(&fees, seller.as_ref(), items.accepted);
         let fee_cap_credit =
             sales::fee_cap_credit_of(&fees, seller.as_ref(), commission, &intake_fee);
+        let payout = sales_payout - intake_fee.total + fee_cap_credit;
+        // Direct sales were paid to the seller at the item: no money of the bazaar's
+        let has_money = payout.abs() >= Decimal::new(5, 3)
+            || !intake_fee.total.is_zero()
+            || purchases.iter().any(|p| !p.direct_sale);
+        let settlement = if paid {
+            Settlement::Settled
+        } else if has_money {
+            Settlement::Due
+        } else if items.left > 0 {
+            Settlement::ItemsLeft
+        } else if items.accepted > 0 || !purchases.is_empty() {
+            Settlement::Clear
+        } else {
+            Settlement::NothingHandedIn
+        };
         let sort_code = if universal {
             seller_sort_code(ctx, vendor).await?
         } else {
@@ -603,9 +647,11 @@ pub async fn load_vendors_with_calculations(
             commission,
             intake_fee,
             fee_cap_credit,
-            payout: sales_payout - intake_fee.total + fee_cap_credit,
+            payout,
             received_directly,
             paid,
+            settlement,
+            has_money,
             gross_revenue,
             total_discount: gross_revenue - total_revenue,
             is_helper: helper_permissions.is_some(),

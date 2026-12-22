@@ -49,7 +49,7 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
             <p className="text-sm text-muted-foreground">{t('footer.tagline')}</p>
           </div>
           <div>
-            <h4 className="mb-4">{t('footer.product')}</h4>
+            <h2 className="mb-4 text-base">{t('footer.product')}</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <MarketingLink to={page('/features')} className={linkClass}>
@@ -89,7 +89,7 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4">{t('footer.kinds')}</h4>
+            <h2 className="mb-4 text-base">{t('footer.kinds')}</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
               {EVENT_TYPES.map((kind) => (
                 <li key={kind.id}>
@@ -106,7 +106,7 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4">{t('footer.company')}</h4>
+            <h2 className="mb-4 text-base">{t('footer.company')}</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <MarketingLink to={page('/about')} className={linkClass}>
@@ -131,7 +131,7 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4">{t('footer.legal')}</h4>
+            <h2 className="mb-4 text-base">{t('footer.legal')}</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <MarketingLink to={app('/privacy')} className={linkClass}>

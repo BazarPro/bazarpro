@@ -79,6 +79,7 @@
   "registered": {
     "title": "Registration successful!",
     "text": "You are now registered for <strong>{{event}}</strong>. Do you want to register items for this bazaar right away?",
+    "textItemsClosed": "You are now registered for <strong>{{event}}</strong>. Item registration is already closed: ask the organizer if you would like to bring items.",
     "addExisting": "Add existing items",
     "noProducts": "You have not created any items yet. Create your first item to register it for this bazaar!",
     "createNew": "Create new item",
@@ -91,6 +92,8 @@
     "comingSoon": "The offers appear here once items are handed in."
   },
   "conditions": {
+    "proof": "You authorise the checkout team to include your name in the buyer’s proof of purchase.",
+    "proofAddress": "You authorise the checkout team to include your name and postal address in the buyer’s proof of purchase.",
     "title": "Conditions for sellers",
     "fees": "Fees",
     "noFees": "No fees: you get the full sale price.",
@@ -205,7 +208,6 @@
     "taken": "{{count}} of {{limit}} taken",
     "registration": "Registration",
     "registrationUntil": "until {{time}}",
-    "registrationFrom": "from {{time}}",
     "registrationWindow": "{{from}} to {{until}}",
     "registrationClosed": "closed, invitation only"
   },
@@ -277,6 +279,11 @@
     "regionMapTitle": "The bazaar's region",
     "showRegionMap": "View map",
     "regionMapCaption": "The marked postal code areas belong to the region; striped ones only in part."
+  },
+  "itemRegistration": {
+    "until": "Register items until {{time}}",
+    "closedSince": "Item registration closed since {{time}}",
+    "closed": "Item registration closed"
   },
   "rejections": {
     "title_one": "One item not handed in",

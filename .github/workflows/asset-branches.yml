@@ -1,0 +1,51 @@
+# Deletes the branch assets/pr-N with the screenshots of a pull request description (or
+# of an issue) as soon as pull request or issue N is closed, merged or not. Run by hand
+# (Actions → Asset branches → Run workflow), it deletes every assets/pr-N whose pull
+# request or issue is already closed.
+name: Asset branches
+
+# pull_request_target: also for pull requests from forks, with a token that may delete
+# branches. Safe here, because the workflow checks out and runs no code of the pull request
+on:
+  pull_request_target:
+    types: [closed]
+  issues:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: read
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the asset branches of closed pull requests and issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          if [ -n "$NUMBER" ]; then
+            branches="assets/pr-$NUMBER"
+          else
+            branches=$(gh api --paginate "repos/$REPO/git/matching-refs/heads/assets/pr-" \
+              --jq '.[].ref | sub("^refs/heads/"; "")')
+          fi
+          for branch in $branches; do
+            number=${branch#assets/pr-}
+            case "$number" in ''|*[!0-9]*) continue ;; esac
+            # The issues endpoint answers for pull requests too
+            state=$(gh api "repos/$REPO/issues/$number" --jq .state 2>/dev/null || echo unknown)
+            if [ "$state" != closed ]; then
+              echo "$branch: #$number is $state, kept."
+              continue
+            fi
+            if gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" >/dev/null 2>&1; then
+              echo "$branch: deleted."
+            else
+              echo "$branch: does not exist."
+            fi
+          done

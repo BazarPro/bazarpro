@@ -193,6 +193,7 @@ pub async fn insert_default_fields(conn: &mut sqlx::PgConnection) -> sqlx::Resul
 }
 
 pub async fn load_definitions(conn: &mut sqlx::PgConnection) -> sqlx::Result<Vec<CategoryField>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(
         "SELECT id, key, label, label_en, placeholder, placeholder_en, hint, hint_en, short,
                 not_found_button

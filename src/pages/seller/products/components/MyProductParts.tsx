@@ -1,7 +1,7 @@
+import type { MyProductCardProduct } from './MyProductCard';
 import { useState } from 'react';
 import {
   Copy,
-  Download,
   EyeOff,
   HandCoins,
   MessageCircle,
@@ -18,7 +18,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
@@ -26,8 +25,6 @@ import { getDiscountButtonState } from '../../../../lib/discountRules';
 import { cn, formatPrice } from '../../../../lib/utils';
 import { STATUS_OPTIONS } from '../../../../constants/records';
 import type { EventProductStatus } from '../../../../shared/constants';
-import type { InvoiceCopy } from '../../../../lib/saleBreakdown';
-import type { MyProductCardProduct } from './MyProductCard';
 import { labelMissing } from '../../../../hooks/useMyProductsFilters';
 
 /** What a card or row of "My items" can do; missing callbacks hide their entry. */
@@ -35,7 +32,6 @@ export interface MyProductHandlers {
   onEdit: (id: Id<'products'>) => void;
   onDuplicate?: (id: Id<'products'>) => void;
   onDelete?: (id: Id<'products'>) => void;
-  onDownloadPrivateInvoice: (product: MyProductCardProduct, copy: InvoiceCopy) => void;
   onViewQR: (id: Id<'products'>, title: string) => void;
   onCardClick: (id: Id<'products'>) => void;
   onUpdateDiscount?: (id: Id<'products'>) => void;
@@ -220,26 +216,6 @@ export function MyProductMenu({
               <Percent className="h-4 w-4" />
               {discountButton.label}
             </DropdownMenuItem>
-          )}
-          {product.sold && product.sale && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                {t('card.privateInvoice')}
-              </DropdownMenuLabel>
-              <DropdownMenuItem
-                onSelect={() => handlers.onDownloadPrivateInvoice(product, 'buyer')}
-              >
-                <Download className="h-4 w-4" />
-                {t('card.forBuyer')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => handlers.onDownloadPrivateInvoice(product, 'seller')}
-              >
-                <Download className="h-4 w-4" />
-                {t('card.forMe')}
-              </DropdownMenuItem>
-            </>
           )}
           {deletable && (
             <>

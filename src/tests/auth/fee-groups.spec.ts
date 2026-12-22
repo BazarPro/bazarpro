@@ -43,12 +43,13 @@ test('a self-declared fee group is chosen at registration and checked at the int
   // The demo buyer has neither phone nor address; nobody else registers them in parallel
   const confirm = dialog.getByRole('button', { name: 'Anmelden bestätigen' });
   const phone = dialog.getByRole('textbox', { name: 'Telefonnummer' });
-  await expect(confirm.or(phone)).toBeVisible();
+  const street = dialog.getByRole('textbox', { name: 'Straße und Hausnummer' });
+  // A retry may find the phone saved already and only the address missing
+  await expect(confirm.or(phone).or(street)).toBeVisible();
   if (await phone.isVisible()) {
     await phone.fill('0123456789');
     await dialog.getByRole('button', { name: 'Weiter' }).click();
   }
-  const street = dialog.getByRole('textbox', { name: 'Straße und Hausnummer' });
   await expect(confirm.or(street)).toBeVisible();
   if (await street.isVisible()) {
     await street.fill('Musterstraße 1');

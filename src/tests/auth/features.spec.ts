@@ -56,6 +56,9 @@ test.describe('event settings', () => {
     await page.getByRole('button', { name: 'Speichern' }).click();
 
     await expectToast(page, 'Basar gespeichert');
+    // Saving stays on the same tab
+    await expect(page.getByTestId('form-saved')).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\?tab=sale$/);
     await page.goto(`/events/view/${showcase.eventId}/settings`);
     await expect(page.locator('#discountStartsAt')).toHaveValue(local);
     await expect(page.locator('#maxDiscountPercent')).toHaveValue('25');

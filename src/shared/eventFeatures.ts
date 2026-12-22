@@ -11,7 +11,16 @@ import type { FeeGroup } from './feeGroups';
 /** Highest discount a seller may ever grant, regardless of the event setting. */
 export const MAX_DISCOUNT_PERCENT = 50;
 
+export interface ProofSettings {
+  mode: 'off' | 'suggest' | 'request' | 'all';
+  minimum?: number | null;
+  categories: string[];
+  contact: boolean;
+  address: boolean;
+}
+
 export interface EventFeatures {
+  purchaseProofs?: ProofSettings;
   /** Sellers may discount their own items during the event. */
   discounts: boolean;
   /** Discounts may only be set from this timestamp on (e.g. 15:00 on bazaar day). */
@@ -95,6 +104,13 @@ export interface EventFeatures {
   registrationStartsAt?: number;
   /** Joining ends at this time; unset: with the bazaar. */
   registrationEndsAt?: number;
+  /** Sellers may announce items (#331). Off: only the team adds some on site. */
+  itemRegistrationOpen: boolean;
+  /**
+   * Items can be announced until this time; unset: until the drop-off ends, without
+   * drop-off times until the bazaar starts.
+   */
+  itemRegistrationEndsAt?: number;
   /**
    * The kind of bazaar chosen in the creation wizard (`EVENT_TYPES` in src/lib/eventTypes.ts),
    * e.g. "bikeExchange"; the conditions pick their worked example by it (#303). Unset: none.
@@ -131,6 +147,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   cardPayments: false,
   directSale: false,
   registrationOpen: true,
+  itemRegistrationOpen: true,
 };
 
 export function resolveEventFeatures(event: { features?: StoredEventFeatures }): EventFeatures {
@@ -253,29 +270,66 @@ export function showsPriceOnLabel(event: { features?: StoredEventFeatures }): bo
   return resolveEventFeatures(event).priceOnLabel;
 }
 
+/** What decides until when sellers can announce items for a bazaar. */
+export interface ItemRegistrationEvent {
+  startDate: number;
+  endDate: number;
+  features?: StoredEventFeatures;
+  sellerLogistics?: { dropoffEnd?: number };
+}
+
 /**
- * Whether sellers can join on their own right now; an invitation lets them in anyway.
- * Whether the bazaar is over is up to the caller: nobody joins a past bazaar.
+ * Until when sellers announce items (#331): the organizer's time, else the end of the
+ * drop-off, else the start of the bazaar; never after it. Same rule as
+ * `item_registration_closes_at` in the backend.
+ */
+export function itemRegistrationClosesAt(event: ItemRegistrationEvent): number {
+  const { itemRegistrationEndsAt } = resolveEventFeatures(event);
+  return Math.min(
+    itemRegistrationEndsAt ?? event.sellerLogistics?.dropoffEnd ?? event.startDate,
+    event.endDate
+  );
+}
+
+/** Whether sellers can announce items right now; items announced before stay. */
+export function getItemRegistrationState(
+  event: ItemRegistrationEvent,
+  now: number
+): { open: boolean; closesAt: number } {
+  const closesAt = itemRegistrationClosesAt(event);
+  return { open: resolveEventFeatures(event).itemRegistrationOpen && now < closesAt, closesAt };
+}
+
+/**
+ * Whether sellers can join on their own right now; an invitation lets them in anyway. Once
+ * no items can be announced (`items`), joining makes no sense either: it ends with them.
+ * Whether the bazaar is over is up to the caller: nobody joins a past bazaar. Same rule as
+ * `registration_unavailable` in the backend.
  */
 export type RegistrationState =
-  | { open: true; closesAt?: number }
-  | { open: false; reason: 'closed' }
+  | { open: true; closesAt: number }
+  | { open: false; reason: 'closed' | 'items' }
   | { open: false; reason: 'notYet'; opensAt: number };
 
-export function getRegistrationState(
-  event: { features?: StoredEventFeatures },
-  now: number
-): RegistrationState {
+export function getRegistrationState(event: ItemRegistrationEvent, now: number): RegistrationState {
   const features = resolveEventFeatures(event);
   if (!features.registrationOpen) return { open: false, reason: 'closed' };
-  const { registrationStartsAt: opensAt, registrationEndsAt: closesAt } = features;
+  if (!getItemRegistrationState(event, now).open) return { open: false, reason: 'items' };
+  const { registrationStartsAt: opensAt } = features;
+  const closesAt = registrationClosesAt(event);
+  if (opensAt !== undefined && opensAt >= closesAt) return { open: false, reason: 'closed' };
   if (opensAt !== undefined && now < opensAt) return { open: false, reason: 'notYet', opensAt };
-  if (closesAt !== undefined && now >= closesAt) return { open: false, reason: 'closed' };
-  return closesAt === undefined ? { open: true } : { open: true, closesAt };
+  return now >= closesAt ? { open: false, reason: 'closed' } : { open: true, closesAt };
+}
+
+/** Until when sellers join: the organizer's time, at the latest when the items close. */
+export function registrationClosesAt(event: ItemRegistrationEvent): number {
+  const { registrationEndsAt } = resolveEventFeatures(event);
+  return Math.min(registrationEndsAt ?? Infinity, itemRegistrationClosesAt(event));
 }
 
 /** The times at which the registration opens or closes, e.g. for `useNowPassing`. */
-export function registrationTimes(event: { features?: StoredEventFeatures }): number[] {
-  const { registrationStartsAt, registrationEndsAt } = resolveEventFeatures(event);
-  return [registrationStartsAt, registrationEndsAt].filter((time) => time !== undefined);
+export function registrationTimes(event: ItemRegistrationEvent): number[] {
+  const { registrationStartsAt } = resolveEventFeatures(event);
+  return [registrationStartsAt, registrationClosesAt(event)].filter((time) => time !== undefined);
 }

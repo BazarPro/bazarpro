@@ -94,6 +94,7 @@ pub async fn insert_feature_showcase(
 ) -> AppResult<Showcase> {
     const COMMISSION: i64 = 10;
     let now = seeder.now;
+    let ends_at = now + Duration::hours(SHOWCASE_DURATION_HOURS);
     let [seller, user3, user4] = users.sellers;
     let [buyer_a, buyer_b] = users.buyers;
     let tr = |de: &'static str, en: &'static str| seeder.text(t(de, en));
@@ -117,7 +118,7 @@ pub async fn insert_feature_showcase(
             "Community hall, car park by the turning circle",
         ),
         ms(-2 * HOUR, now),
-        now + Duration::hours(SHOWCASE_DURATION_HOURS),
+        ends_at,
         "fahrradboerse@bazarpro.de",
         Decimal::from(COMMISSION),
         users.organizer,
@@ -129,6 +130,8 @@ pub async fn insert_feature_showcase(
             "priceOffers": true,
             "minimumPrice": true,
             "questions": true,
+            // Sellers and items still come in while it runs (#331)
+            "itemRegistrationEndsAt": ends_at.timestamp_millis(),
         })
     );
     sql_exec!(

@@ -680,10 +680,13 @@ async fn providers_lists_configured_oauth_only(db: PgPool) {
     let query = app.query("authProviders.configured", json!({}), None).await;
     assert_eq!(
         query.body["value"],
-        json!({ "google": false, "github": true })
+        json!({ "google": false, "github": true, "oidc": false })
     );
     let reply = app.get("/api/auth/providers", None).await;
-    assert_eq!(reply.body, json!({ "google": false, "github": true }));
+    assert_eq!(
+        reply.body,
+        json!({ "google": false, "github": true, "oidc": false })
+    );
 
     let start = app
         .get("/api/auth/oauth/github?redirectTo=/events", None)

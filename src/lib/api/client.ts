@@ -47,6 +47,7 @@ interface Entry {
   view: QueryState;
   /** JSON of the last answer: unchanged answers keep their object identity */
   json?: string;
+  catalogVersion?: string;
   topics: string[];
   listeners: Set<Listener>;
   fetching: boolean;
@@ -238,11 +239,19 @@ export class ApiClient {
 
   // --- calls
 
-  private async post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  private async post(
+    path: string,
+    body: unknown,
+    signal?: AbortSignal,
+    catalogVersion?: string
+  ): Promise<Response> {
     // A cookie left after an offline logout must never populate the anonymous cache.
     if (!this.app && signOutPending()) await this.sendPendingSignOut();
     const response = await fetch(`${this.baseUrl}${path}`, {
-      ...this.authInit({ 'Content-Type': 'application/json' }),
+      ...this.authInit({
+        'Content-Type': 'application/json',
+        ...(catalogVersion && { 'X-Catalog-Version': catalogVersion }),
+      }),
       method: 'POST',
       body: JSON.stringify(body ?? {}),
       signal,
@@ -262,12 +271,17 @@ export class ApiClient {
     return ((await response.json()) as { storageId: Id<'_storage'> }).storageId;
   }
 
-  private async callQuery(name: string, args: Record<string, unknown>) {
+  private async callQuery(name: string, args: Record<string, unknown>, catalogVersion?: string) {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), QUERY_TIMEOUT_MS);
     try {
-      const response = await this.post(`/api/query/${name}`, args, timeout.signal);
-      return (await response.json()) as { value: unknown; topics: string[] };
+      const response = await this.post(`/api/query/${name}`, args, timeout.signal, catalogVersion);
+      return (await response.json()) as {
+        value: unknown;
+        topics: string[];
+        catalogVersion?: string;
+        soldIndices?: number[];
+      };
     } finally {
       clearTimeout(timer);
     }
@@ -366,6 +380,7 @@ export class ApiClient {
     const entry = this.entries.get(key);
     if (entry) {
       entry.state = { loaded: true, value };
+      entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
       this.emit(entry);
     }
@@ -378,6 +393,7 @@ export class ApiClient {
     const entry = this.entries.get(key);
     if (entry && (!entry.state.loaded || entry.fromDevice)) {
       entry.state = { loaded: true, value };
+      entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
       entry.fromDevice = false;
       this.emit(entry);
@@ -524,6 +540,7 @@ export class ApiClient {
       entry.topics = [];
       entry.retries = 0;
       entry.fromDevice = false;
+      entry.catalogVersion = undefined;
       entry.json = undefined;
       entry.state = EMPTY;
       this.emit(entry);
@@ -566,8 +583,33 @@ export class ApiClient {
         const served = entry.waiting;
         entry.waiting = [];
         try {
-          const { value, topics } = await this.callQuery(entry.name, entry.args);
+          const base = entry.catalogVersion;
+          const reply = await this.callQuery(entry.name, entry.args, base);
           if (version !== this.accountVersion) continue;
+          const { topics, soldIndices, catalogVersion } = reply;
+          let value = reply.value;
+          if (soldIndices) {
+            // An offline edit may have replaced the base while this request was running.
+            if (
+              !base ||
+              base !== entry.catalogVersion ||
+              base !== catalogVersion ||
+              !Array.isArray(entry.state.value)
+            ) {
+              entry.catalogVersion = undefined;
+              entry.again = true;
+              continue;
+            }
+            const sold = new Set(soldIndices);
+            value = entry.state.value.map((item, index) => {
+              if (sold.has(index))
+                return item.sold ? item : { ...item, status: 'sold', sold: true };
+              if (item.status === 'sold' && item.sold)
+                return { ...item, status: 'available', sold: false };
+              return item;
+            });
+          }
+          entry.catalogVersion = catalogVersion;
           const json = JSON.stringify(value);
           if (json !== entry.json || entry.fromDevice) {
             this.persisted?.put(keyOf(entry.name, entry.args), value);
@@ -591,6 +633,7 @@ export class ApiClient {
           } else if (transient && entry.retries < MAX_RETRIES) {
             this.retryLater(entry);
           } else if (!entry.again && (!transient || !entry.state.loaded)) {
+            entry.catalogVersion = undefined;
             entry.json = undefined;
             entry.state = { loaded: true, error };
           }

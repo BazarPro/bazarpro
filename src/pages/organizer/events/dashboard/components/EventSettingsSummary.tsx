@@ -3,7 +3,11 @@ import { countryName } from '../../../../../i18n/countries';
 import type { ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react';
 import type { Doc } from '../../../../../lib/api/types';
-import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
+import {
+  itemRegistrationClosesAt,
+  registrationClosesAt,
+  resolveEventFeatures,
+} from '../../../../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import { formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { Badge } from '../../../../../components/ui/badge';
@@ -149,6 +153,11 @@ export function EventSettingsSummary({
           ? event.services.map(serviceLabel).join(', ')
           : t('summary.none')}
       </Row>,
+      <Row key="itemRegistration" label={t('summary.itemRegistration')}>
+        {features.itemRegistrationOpen
+          ? t('summary.untilTime', { time: timeFormat.format(itemRegistrationClosesAt(event)) })
+          : t('summary.itemRegistrationClosed')}
+      </Row>,
       <Features key="features" label={t('summary.features')}>
         {feature(features.photosOptional, t('summary.photosOptional'))}
         {(features.requiredFields?.length ?? 0) > 0 &&
@@ -215,18 +224,18 @@ export function EventSettingsSummary({
           : t('summary.unlimited')}
       </Row>,
       <Row key="registration" label={t('summary.registration')}>
-        {!features.registrationOpen
+        {!features.registrationOpen ||
+        !features.itemRegistrationOpen ||
+        (features.registrationStartsAt !== undefined &&
+          features.registrationStartsAt >= registrationClosesAt(event))
           ? t('summary.registrationClosed')
-          : features.registrationStartsAt !== undefined || features.registrationEndsAt !== undefined
-            ? [
-                features.registrationStartsAt !== undefined &&
-                  t('summary.fromTime', { time: timeFormat.format(features.registrationStartsAt) }),
-                features.registrationEndsAt !== undefined &&
-                  t('summary.untilTime', { time: timeFormat.format(features.registrationEndsAt) }),
-              ]
-                .filter(Boolean)
-                .join(' ')
-            : t('summary.registrationOpen')}
+          : [
+              features.registrationStartsAt !== undefined &&
+                t('summary.fromTime', { time: timeFormat.format(features.registrationStartsAt) }),
+              t('summary.untilTime', { time: timeFormat.format(registrationClosesAt(event)) }),
+            ]
+              .filter(Boolean)
+              .join(' ')}
       </Row>,
       <Features key="features" label={t('summary.features')}>
         {region &&

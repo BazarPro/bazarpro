@@ -14,6 +14,7 @@ import { getCategoryFields } from '../../../../shared/categoryFields';
 import { expandCategories } from '../../../../shared/categoryTree';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
+import { categoryName } from '../../../../i18n/categories';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '../../../../lib/api/types';
@@ -27,6 +28,7 @@ import {
   ImageOff,
   Lock,
   MessageCircleQuestion,
+  PackagePlus,
   Percent,
   Printer,
   ShieldCheck,
@@ -50,6 +52,7 @@ type FeatureKey =
   | 'fixedSellerData'
   | 'directSale'
   | 'registrationOpen'
+  | 'itemRegistrationOpen'
   | 'cardPayments';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
@@ -64,6 +67,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
   registrationOpen: UserPlus,
+  itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
 };
 
@@ -279,8 +283,7 @@ function DiscountStartField() {
 }
 
 /**
- * When sellers may join on their own: from and until, both optional. Unlike the discount
- * start it does not depend on the event's dates, so the wizard asks for it right here.
+ * Both fields are optional. The item deadline also limits this window.
  */
 function RegistrationWindowFields() {
   const { t } = useTranslation('organizer');
@@ -288,8 +291,10 @@ function RegistrationWindowFields() {
     register,
     formState: { errors },
   } = useFormContext();
-  const error = (errors.features as { registrationEndsAt?: { message?: string } } | undefined)
-    ?.registrationEndsAt;
+  const windowErrors = errors.features as
+    | Partial<Record<'registrationStartsAt' | 'registrationEndsAt', { message?: string }>>
+    | undefined;
+  const error = windowErrors?.registrationStartsAt ?? windowErrors?.registrationEndsAt;
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -300,6 +305,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationStartsAt"
             type="datetime-local"
+            aria-invalid={!!windowErrors?.registrationStartsAt}
             {...register('features.registrationStartsAt')}
           />
         </div>
@@ -310,7 +316,7 @@ function RegistrationWindowFields() {
           <Input
             id="registrationEndsAt"
             type="datetime-local"
-            aria-invalid={!!error}
+            aria-invalid={!!windowErrors?.registrationEndsAt}
             {...register('features.registrationEndsAt')}
           />
         </div>
@@ -379,6 +385,80 @@ function EuroField({
 export type FeaturePart = 'sale' | 'items' | 'registration' | 'fees';
 const ALL_PARTS: FeaturePart[] = ['sale', 'items', 'registration', 'fees'];
 
+function ProofSettingsEditor() {
+  const { t } = useTranslation('organizer');
+  const { watch, register, control } = useFormContext();
+  const list = useQuery(api.categories.getAllCategories);
+  const mode = watch('features.purchaseProofs.mode');
+  const categories = expandCategories(watch('categories') ?? [], list);
+  return (
+    <fieldset className="space-y-3 rounded-xl border p-4">
+      <legend className="px-1 font-semibold">{t('purchaseProof.title')}</legend>
+      <NativeSelect
+        aria-label={t('purchaseProof.title')}
+        {...register('features.purchaseProofs.mode')}
+      >
+        {(['off', 'request', 'suggest', 'all'] as const).map((m) => (
+          <option key={m} value={m}>
+            {t(`purchaseProof.${m}`)}
+          </option>
+        ))}
+      </NativeSelect>
+      {mode && mode !== 'off' && (
+        <>
+          <p className="text-sm text-muted-foreground">{t('purchaseProof.notice')}</p>
+          {mode === 'suggest' && (
+            <>
+              <label className="block text-sm">
+                {t('purchaseProof.minimum')}
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  {...register('features.purchaseProofs.minimum', {
+                    setValueAs: (v) => (v === '' ? null : Number(v)),
+                  })}
+                />
+              </label>
+              <Controller
+                control={control}
+                name="features.purchaseProofs.categories"
+                render={({ field }) => (
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    {list
+                      ?.filter((c) => categories.includes(c._id))
+                      .map((c) => (
+                        <label key={c._id} className="flex items-center gap-2">
+                          <Checkbox
+                            checked={field.value?.includes(c._id) ?? false}
+                            onCheckedChange={(on) =>
+                              field.onChange(
+                                on
+                                  ? [...field.value, c._id]
+                                  : field.value.filter((id: string) => id !== c._id)
+                              )
+                            }
+                          />
+                          {categoryName(c)}
+                        </label>
+                      ))}
+                  </div>
+                )}
+              />
+            </>
+          )}
+          {(['address', 'contact'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register(`features.purchaseProofs.${k}`)} />
+              {t(`purchaseProof.${k}`)}
+            </label>
+          ))}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 /** Organizer chooses which buyer and seller features this event offers. */
 export function EditEventFeatures({
   feeLock = null,
@@ -415,6 +495,7 @@ export function EditEventFeatures({
   const labelMark = watch('features.labelMark') as string;
   const publicCatalog = watch('features.publicCatalog') as boolean;
   const registrationOpen = watch('features.registrationOpen') as boolean;
+  const itemRegistrationOpen = watch('features.itemRegistrationOpen') as boolean;
   const needsCatalog = publicCatalog === false ? t('features.needsCatalog') : undefined;
   const featureErrors = errors.features as
     | Partial<
@@ -444,6 +525,7 @@ export function EditEventFeatures({
             description={t('features.directSaleText')}
           />
 
+          <ProofSettingsEditor />
           <FeatureToggle
             name="publicCatalog"
             title={t('features.publicCatalog')}
@@ -521,6 +603,33 @@ export function EditEventFeatures({
             title={t('features.photosOptional')}
             description={t('features.photosOptionalText')}
           />
+
+          <div className="space-y-2">
+            <FeatureToggle
+              name="itemRegistrationOpen"
+              title={t('features.itemRegistrationOpen')}
+              description={t('features.itemRegistrationOpenText')}
+            >
+              <div className="max-w-xs space-y-2">
+                <LabelWithInfo
+                  htmlFor="itemRegistrationEndsAt"
+                  info={t('features.itemRegistrationUntilHint')}
+                >
+                  {t('features.itemRegistrationUntil')}
+                </LabelWithInfo>
+                <Input
+                  id="itemRegistrationEndsAt"
+                  type="datetime-local"
+                  {...register('features.itemRegistrationEndsAt')}
+                />
+              </div>
+            </FeatureToggle>
+            {!itemRegistrationOpen && (
+              <p className="pl-11 text-xs text-muted-foreground">
+                {t('features.itemRegistrationClosedHint')}
+              </p>
+            )}
+          </div>
 
           <RequiredFieldsPicker />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -611,9 +720,13 @@ export function EditEventFeatures({
               >
                 <RegistrationWindowFields />
               </FeatureToggle>
-              {!registrationOpen && (
+              {!(registrationOpen && itemRegistrationOpen) && (
                 <p className="pl-11 text-xs text-muted-foreground">
-                  {t('features.registrationClosedHint')}
+                  {t(
+                    registrationOpen
+                      ? 'features.registrationItemsClosedHint'
+                      : 'features.registrationClosedHint'
+                  )}
                 </p>
               )}
             </div>

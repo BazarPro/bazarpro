@@ -577,7 +577,7 @@ async fn handed_in_items_are_locked_until_returned_or_the_bazaar_ends(db: PgPool
         EventSpec {
             start_hours: -1,
             end_hours: 5,
-            features: json!({ "photosOptional": true }),
+            features: json!({ "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END, "photosOptional": true }),
             ..EventSpec::new("Läuft", organizer)
         },
     )
@@ -1035,7 +1035,7 @@ async fn discounts_during_the_running_event(db: PgPool) {
         EventSpec {
             start_hours: -1,
             end_hours: 5,
-            features: json!({ "photosOptional": true, "maxDiscountPercent": 30 }),
+            features: json!({ "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END, "photosOptional": true, "maxDiscountPercent": 30 }),
             ..EventSpec::new("Läuft", organizer)
         },
     )
@@ -1516,7 +1516,7 @@ async fn the_proof_lists_accepted_items_also_after_the_seller_deleted_them(db: P
         EventSpec {
             start_hours: -1,
             end_hours: 5,
-            features: json!({ "photosOptional": true, "fixedSellerData": true }),
+            features: json!({ "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END, "photosOptional": true, "fixedSellerData": true }),
             ..EventSpec::new("Nachweis", organizer)
         },
     )
@@ -1613,6 +1613,24 @@ async fn upload_url_and_image_urls(db: PgPool) {
             image.as_str().unwrap()
         )])
     );
+    let refused = app
+        .query(
+            "products.getImageUrls",
+            json!({ "storageIds": vec![image; 201] }),
+            None,
+        )
+        .await;
+    assert_eq!(refused.body["code"], "INVALID_ARGUMENTS");
+}
+
+/// It listed every item to anyone, also drafts and those of closed bazaars.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn there_is_no_list_of_all_items(db: PgPool) {
+    let app = TestApp::new(db);
+    let reply = app
+        .query("products.getProductsWithEvents", json!({}), None)
+        .await;
+    assert_eq!(reply.body["code"], "FUNCTION_NOT_FOUND");
 }
 
 /// A category below another one, as an admin arranges them.

@@ -19,11 +19,13 @@ struct NoArgs {}
 struct Providers {
     google: bool,
     github: bool,
+    oidc: bool,
 }
 
 async fn configured(ctx: &mut Ctx, _: NoArgs) -> AppResult<Providers> {
     Ok(Providers {
         google: ctx.state.config.google.is_some(),
+        oidc: ctx.state.config.oidc.is_some(),
         github: ctx.state.config.github.is_some(),
     })
 }

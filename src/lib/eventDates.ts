@@ -55,6 +55,7 @@ export interface FollowingDates {
   pickupStart: string;
   pickupEnd: string;
   registrationEndsAt: string;
+  itemRegistrationEndsAt: string;
   discountStartsAt: string;
 }
 
@@ -99,6 +100,7 @@ export function followEventDates(
   follow('pickupStart', endDelta, Math.min(end + 60 * MINUTE, dayEnd));
   follow('pickupEnd', endDelta, Math.min(end + 120 * MINUTE, dayEnd));
   follow('registrationEndsAt', startDelta);
+  follow('itemRegistrationEndsAt', startDelta);
   follow('discountStartsAt', endDelta);
   return changes;
 }

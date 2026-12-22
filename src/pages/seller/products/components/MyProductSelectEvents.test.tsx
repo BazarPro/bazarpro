@@ -1,0 +1,39 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MyProductSelectEvents } from './MyProductSelectEvents';
+
+const HOUR = 3_600_000;
+const events = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock('../../../../lib/api/react', () => ({ useQuery: () => events }));
+
+const bazaar = (id: string, startsIn: number) => ({
+  _id: id,
+  title: id,
+  location: 'Ulm',
+  startDate: Date.now() + startsIn * HOUR,
+  endDate: Date.now() + (startsIn + 8) * HOUR,
+});
+events.push(bazaar('Bald', 24), bazaar('Läuft', -1));
+
+describe('bazaars of an item', () => {
+  it('offers no bazaar whose registration of items is closed, and says so', () => {
+    const onEventsChange = vi.fn();
+    render(<MyProductSelectEvents selectedEvents={[]} onEventsChange={onEventsChange} />);
+    expect(screen.getByRole('checkbox', { name: /Läuft/ })).toBeDisabled();
+    expect(screen.getByText(/Artikel-Anmeldung seit .* geschlossen/)).toBeVisible();
+    expect(screen.getByText(/Artikel anmelden bis/)).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bald/ }));
+    expect(onEventsChange).toHaveBeenCalledWith(['Bald']);
+  });
+
+  it('lets an announced item be taken off and put back before saving', () => {
+    const onEventsChange = vi.fn();
+    const props = { onEventsChange, announcedEvents: ['Läuft'] };
+    const { rerender } = render(<MyProductSelectEvents selectedEvents={['Läuft']} {...props} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Läuft/ }));
+    expect(onEventsChange).toHaveBeenLastCalledWith([]);
+    rerender(<MyProductSelectEvents selectedEvents={[]} {...props} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Läuft/ }));
+    expect(onEventsChange).toHaveBeenLastCalledWith(['Läuft']);
+  });
+});

@@ -71,6 +71,10 @@ impl<'a> EventSpec<'a> {
     }
 }
 
+/// `features.itemRegistrationEndsAt` for tests whose sellers announce items while the bazaar
+/// already runs: far away, so until the bazaar ends.
+pub const ITEMS_UNTIL_THE_END: i64 = 4_102_444_800_000;
+
 pub async fn event(db: &PgPool, spec: EventSpec<'_>) -> Uuid {
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO events (title, description, location, start_date, end_date, contact_info,

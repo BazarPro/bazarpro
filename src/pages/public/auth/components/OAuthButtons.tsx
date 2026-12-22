@@ -19,7 +19,7 @@ export function OAuthButtons({
   const { t } = useTranslation('auth');
   const { signIn } = useAuthActions();
   const providers = useQuery(api.authProviders.configured, {});
-  if (!providers?.google && !providers?.github) return null;
+  if (!providers?.google && !providers?.github && !providers?.oidc) return null;
 
   // The providers come back to /login, which then forwards to the target
   const redirectTo = returnTo
@@ -28,6 +28,18 @@ export function OAuthButtons({
 
   return (
     <div className="space-y-2 sm:space-y-3" data-testid="login-div-oauth">
+      {providers.oidc && (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="w-full"
+          onClick={() => signIn('oidc', { redirectTo })}
+          disabled={disabled}
+        >
+          Single Sign-On (OpenID Connect)
+        </Button>
+      )}
       {providers.google && (
         <Button
           type="button"

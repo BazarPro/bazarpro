@@ -92,6 +92,7 @@
     "sellerNoteTooLong": "The note for sellers may have at most {{max}} characters.",
     "settlementClosed": "The settlement of this bazaar is closed. Sales and returns can no longer be changed.",
     "startMissing": "Please also give the start of the {{label}}.",
+    "registrationAfterItems": "Seller registration must start before item registration ends.",
     "registrationWindow": "Registration must end after it begins.",
     "feeGroupsTooMany": "A bazaar can have at most 4 fee groups.",
     "feeGroupLabel": "Every fee group needs a name of at most 60 characters.",
@@ -187,6 +188,7 @@
     "photoRequired": "“{{event}}” requires a photo. Remove the item from it or keep a photo.",
     "priceNegative": "The price must not be negative.",
     "priceTooHigh": "The price must be at most 999.99 €, or up to 9999 € in whole euros.",
+    "sellAtCheckout": "Items are only sold at the checkout.",
     "sizeTooLong": "The size must be at most {{max}} characters long.",
     "statusChanged": "The item was changed in the meantime, e.g. accepted, returned or sold on another device.",
     "soldNoDelete": "Sold items cannot be deleted.",
@@ -207,7 +209,8 @@
     "notRegistered": "Register as a seller for this bazaar first.",
     "rejectedHere": "“{{title}}” was rejected at “{{event}}” and cannot be registered there again.",
     "chooseSubcategory": "Please choose a sub-category, for example the kind of bike under “Bikes”.",
-    "categoryNotAllowed": "This category is not allowed at “{{event}}”."
+    "categoryNotAllowed": "This category is not allowed at “{{event}}”.",
+    "registrationClosed": "Item registration for “{{event}}” is closed. Ask the organizer if you would like to bring more items."
   },
   "profile": {
     "nameRequired": "Please enter your first and last name.",
@@ -240,6 +243,7 @@
     "itemLimit": "At “{{event}}” at most {{limit}} items per seller are allowed. You can register {{left}} more.",
     "notHelper": "Only a helper of this bazaar can take it over.",
     "notParticipant": "This user is not a participant of the bazaar.",
+    "nothingHandedIn": "This seller has not handed in anything, so there is nothing to settle.",
     "notSeller": "This user is not a seller at this bazaar.",
     "organizerHasAll": "The organizer already has all permissions.",
     "organizerRoleFixed": "The organizer role cannot be removed.",

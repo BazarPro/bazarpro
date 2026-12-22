@@ -84,6 +84,7 @@ pub const USER_COLUMNS: &str = "id, created_at, name, image, email, email_verifi
     NULLIF(notification_prefs, '{}'::jsonb) AS notification_prefs, locale::text AS locale";
 
 pub async fn user(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<User>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users WHERE id = $1"
     )))
@@ -93,6 +94,7 @@ pub async fn user(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<User
 }
 
 pub async fn users(conn: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<User>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users WHERE id = ANY($1) ORDER BY created_at"
     )))
@@ -596,6 +598,7 @@ pub async fn event_seller(
     event_id: Uuid,
     user_id: Uuid,
 ) -> sqlx::Result<Option<EventSeller>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_SELLER_COLUMNS} FROM event_sellers WHERE event_id = $1 AND user_id = $2"
     )))

@@ -10,7 +10,7 @@
 //! cache drops the entry that was asked for longest ago: the pages many visitors have open
 //! are asked for all the time and stay, made-up arguments push out each other.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -42,10 +42,17 @@ struct Inner<T> {
 
 type Cell<T> = Arc<OnceCell<T>>;
 
+// Bound the history of slow or cancelled queries. On overflow, discard the entry.
+const MAX_PENDING_CHANGES: usize = 256;
+
+enum Dependencies {
+    Computing(HashSet<Arc<str>>),
+    Ready(Vec<String>),
+}
+
 struct Entry<T> {
     cell: Cell<T>,
-    /// Empty until the answer is computed
-    topics: Vec<String>,
+    dependencies: Dependencies,
     created: Instant,
     /// When it was last asked for
     used: Instant,
@@ -77,23 +84,43 @@ impl<T: Clone> QueryCache<T> {
         F: FnOnce() -> Fut,
         Fut: Future<Output = AppResult<(T, Vec<String>)>>,
     {
-        let Some(cell) = self.cell(&key) else {
-            return Ok(compute().await?.0);
-        };
-        let answer = cell
-            .get_or_try_init(|| async {
-                let (answer, topics) = compute().await?;
-                self.set_topics(&key, &cell, topics);
-                AppResult::Ok(answer)
-            })
-            .await;
-        match answer {
-            Ok(answer) => Ok(answer.clone()),
-            Err(err) => {
-                self.forget_failed(&key, &cell);
-                Err(err)
+        let mut compute = Some(compute);
+        loop {
+            let Some((cell, recheck)) = self.cell(&key) else {
+                return Ok(compute.take().expect("unused computation")().await?.0);
+            };
+            let answer = cell
+                .get_or_try_init(|| async {
+                    let run = compute.take().expect("one computation per caller");
+                    let (answer, topics) = run().await?;
+                    self.set_topics(&key, &cell, topics);
+                    AppResult::Ok(answer)
+                })
+                .await;
+            match answer {
+                Ok(answer) => {
+                    // A caller joining after an invalidation must wait for the dependencies
+                    // to be known. If the change mattered, join the replacement instead.
+                    if recheck && compute.is_some() && !self.is_current(&key, &cell) {
+                        continue;
+                    }
+                    return Ok(answer.clone());
+                }
+                Err(err) => {
+                    self.forget_failed(&key, &cell);
+                    return Err(err);
+                }
             }
         }
+    }
+
+    fn is_current(&self, key: &str, cell: &Cell<T>) -> bool {
+        self.inner
+            .entries
+            .lock()
+            .unwrap()
+            .get(key)
+            .is_some_and(|entry| Arc::ptr_eq(&entry.cell, cell))
     }
 
     /// A query that failed (e.g. for an ID that does not exist) keeps no place.
@@ -107,7 +134,7 @@ impl<T: Clone> QueryCache<T> {
         }
     }
 
-    fn cell(&self, key: &str) -> Option<Cell<T>> {
+    fn cell(&self, key: &str) -> Option<(Cell<T>, bool)> {
         if !self.inner.live.load(Ordering::Acquire) {
             return None;
         }
@@ -120,7 +147,8 @@ impl<T: Clone> QueryCache<T> {
             && entry.created.elapsed() < MAX_AGE
         {
             entry.used = now;
-            return Some(entry.cell.clone());
+            let recheck = matches!(&entry.dependencies, Dependencies::Computing(changes) if !changes.is_empty());
+            return Some((entry.cell.clone(), recheck));
         }
         if entries.len() >= MAX_ENTRIES && !entries.contains_key(key) {
             entries.retain(|_, entry| entry.created.elapsed() < MAX_AGE);
@@ -140,12 +168,12 @@ impl<T: Clone> QueryCache<T> {
             key.to_owned(),
             Entry {
                 cell: cell.clone(),
-                topics: Vec::new(),
+                dependencies: Dependencies::Computing(HashSet::new()),
                 created: now,
                 used: now,
             },
         );
-        Some(cell)
+        Some((cell, false))
     }
 
     fn set_topics(&self, key: &str, cell: &Cell<T>, topics: Vec<String>) {
@@ -153,16 +181,31 @@ impl<T: Clone> QueryCache<T> {
         if let Some(entry) = entries.get_mut(key)
             && Arc::ptr_eq(&entry.cell, cell)
         {
-            entry.topics = topics;
+            if let Dependencies::Computing(changes) = &entry.dependencies
+                && topics.iter().any(|topic| changes.contains(topic.as_str()))
+            {
+                entries.remove(key);
+            } else {
+                entry.dependencies = Dependencies::Ready(topics);
+            }
         }
     }
 
-    /// A mutation changed `topic`. Answers still being computed go too: they may have read
-    /// the data before the change. Their callers get them, later requests compute anew.
+    /// The read set of a running query is unknown until it finishes. Remember
+    /// invalidations until then, sharing the topic allocation across pending entries.
     pub fn invalidate(&self, topic: &str) {
-        self.inner.entries.lock().unwrap().retain(|_, entry| {
-            entry.cell.initialized() && !entry.topics.iter().any(|t| t == topic)
-        });
+        let mut shared = None;
+        self.inner
+            .entries
+            .lock()
+            .unwrap()
+            .retain(|_, entry| match &mut entry.dependencies {
+                Dependencies::Ready(topics) => !topics.iter().any(|t| t == topic),
+                Dependencies::Computing(changes) => {
+                    changes.insert(Arc::clone(shared.get_or_insert_with(|| Arc::from(topic))));
+                    changes.len() <= MAX_PENDING_CHANGES
+                }
+            });
     }
 
     /// The hub listens (again): everything cached before may have missed changes.

@@ -1,4 +1,4 @@
-import { Ban, Check, Clock, LogOut, Megaphone, Printer } from 'lucide-react';
+import { Ban, Check, Clock, LogOut, Megaphone, PackagePlus, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -8,11 +8,14 @@ import type { Doc, Exclusion } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { describeSellerSchedule } from '../../lib/sellerFees';
 import { cn, formatDateDE } from '../../lib/utils';
+import { useNowPassing } from '../../hooks/useNowPassing';
+import { itemRegistrationClosesAt } from '../../shared/eventFeatures';
 import { isEventOver } from '../../shared/eventPhase';
 import { BazaarResultCard } from '../events/BazaarSearch';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
+import { itemRegistrationText } from './itemRegistrationText';
 
 /**
  * A bazaar the seller joined, in the same card as the search results: below the date and
@@ -46,7 +49,8 @@ export function OwnBazaarCard({
     exclusion ? 'skip' : { eventId: event._id }
   );
   const leaveEvent = useMutation(api.events.leaveEvent);
-  const over = isEventOver(event, Date.now());
+  const now = useNowPassing([itemRegistrationClosesAt(event), event.endDate]);
+  const over = isEventOver(event, now);
 
   const handleLeave = async () => {
     try {
@@ -89,7 +93,7 @@ export function OwnBazaarCard({
         }
         status={
           // Only what is news; the items are counted on the button
-          (exclusion || unreadMessages > 0 || schedule.length > 0) && (
+          (exclusion || unreadMessages > 0 || schedule.length > 0 || !over) && (
             <ul className="space-y-1.5 text-sm">
               {exclusion && (
                 <li className={cn(line, 'text-destructive')}>
@@ -103,6 +107,12 @@ export function OwnBazaarCard({
                   <Link to={page} state={{ from }} className={cn(link, 'text-primary')}>
                     {t('search.newMessages', { count: unreadMessages })}
                   </Link>
+                </li>
+              )}
+              {!over && !exclusion && (
+                <li className={cn(line, 'text-muted-foreground')}>
+                  <PackagePlus className="mt-0.5 size-4 shrink-0" />
+                  {itemRegistrationText(event, now)}
                 </li>
               )}
               {schedule.map((row) => (
