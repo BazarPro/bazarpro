@@ -8,13 +8,23 @@ import { BASE } from './lib.js';
 const SITE = __ENV.SITE || BASE.replace(/\/api$/, '');
 
 export const options = {
+  ...(__ENV.DEMO_RUN === '1' && {
+    thresholds: {
+      http_req_failed: [
+        { threshold: 'rate<0.02', abortOnFail: true, delayAbortEval: '10s' },
+        'rate<0.001',
+      ],
+      checks: ['rate>0.999'],
+      dropped_iterations: ['count==0'],
+    },
+  }),
   scenarios: {
     arrivals: {
       executor: 'constant-arrival-rate',
       rate: Number(__ENV.RATE || 20),
       timeUnit: '1s',
       duration: __ENV.DURATION || '30s',
-      preAllocatedVUs: 200,
+      preAllocatedVUs: __ENV.DEMO_RUN ? Number(__ENV.RATE) * 2 : 200,
       maxVUs: 2000,
     },
   },

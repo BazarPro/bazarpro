@@ -10,7 +10,7 @@ export function PendingChanges({ changes }: { changes: ReturnType<typeof usePend
     ...changes.sales.map((sale) => ({
       id: sale.deskSaleId,
       time: sale.soldAt,
-      label: t('offlineChanges.sale'),
+      label: t('offlineChanges.sale', { ns: 'common' }),
       detail: sale.items
         .map((item) => item.title + ' · ' + formatPrice(item.paid) + ' €')
         .join(', '),
@@ -23,8 +23,8 @@ export function PendingChanges({ changes }: { changes: ReturnType<typeof usePend
         action.name === 'eventProducts.updateProductStatus'
           ? getEventProductStatusTitle(action.args.status)
           : action.name === 'eventProducts.setEventProductNote'
-            ? t('offlineChanges.note')
-            : t('offlineChanges.intake'),
+            ? t('offlineChanges.note', { ns: 'common' })
+            : t('offlineChanges.intake', { ns: 'common' }),
     })),
   ].sort((a, b) => b.time - a.time);
   return (

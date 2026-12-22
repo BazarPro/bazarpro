@@ -221,6 +221,30 @@ impl TestApp {
     }
 }
 
+/// The number of SQL statements sqlx runs until `work` is done, from its log events. Only
+/// those of this thread: `sqlx::test` runs each test on a thread of its own.
+pub async fn count_statements<T>(work: impl Future<Output = T>) -> (T, usize) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tracing_subscriber::filter::{LevelFilter, Targets};
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+    struct Counter(Arc<AtomicUsize>);
+    impl<S: tracing::Subscriber> Layer<S> for Counter {
+        fn on_event(&self, _: &tracing::Event<'_>, _: Context<'_, S>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    let count = Arc::new(AtomicUsize::new(0));
+    let only_sql = Targets::new().with_target("sqlx::query", LevelFilter::TRACE);
+    let subscriber =
+        tracing_subscriber::registry().with(Counter(count.clone()).with_filter(only_sql));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let result = work.await;
+    drop(guard);
+    (result, count.load(Ordering::Relaxed))
+}
+
 /// Excludes the jobs a sign-up schedules besides mails (starter products, not ported yet).
 pub async fn disable_starter_products(db: &PgPool) {
     let mut conn = db.acquire().await.unwrap();

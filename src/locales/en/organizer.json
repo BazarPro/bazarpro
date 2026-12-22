@@ -18,16 +18,6 @@
     "synced": "Synced proofs of purchase",
     "pending": "The QR code will be available at this desk after sync."
   },
-  "offlineChanges": {
-    "back": "Back to inventory",
-    "pending": "Not yet synced ({{count}})",
-    "local": "Only on this device",
-    "sale": "Sale",
-    "note": "Team note changed",
-    "intake": "Bulk intake",
-    "refreshFailed": "The offline checkout copy could not be updated.",
-    "missing": "These item details are not stored on this device. Download the bazaar again when online."
-  },
   "form": {
     "titleShort": "The title needs at least 3 characters",
     "descriptionShort": "The description needs at least 10 characters",
@@ -980,11 +970,7 @@
       "queued_one": "<b>{{count}} item sold</b> for {{total}} € – stored offline, will be booked.",
       "queued_other": "<b>{{count}} items sold</b> for {{total}} € – stored offline, will be booked.",
       "queuedDirect_one": "<b>{{count}} item sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
-      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
-      "synced_one": "{{count}} offline sale booked",
-      "synced_other": "{{count}} offline sales booked",
-      "conflicts_one": "{{count}} item could not be booked – see settlement.",
-      "conflicts_other": "{{count}} items could not be booked – see settlement."
+      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later."
     },
     "received": "{{total}} € received",
     "receivedCard": "{{total}} € paid by card",

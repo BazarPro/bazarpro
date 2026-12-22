@@ -87,12 +87,21 @@ impl Events {
         }
         Ok(self.0[&id].as_ref())
     }
+
+    /// Loads these events at once, so `get` does not ask for each of them.
+    pub async fn load(&mut self, conn: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<()> {
+        for event in docs::events_where(conn, "e.id = ANY($1)", ids).await? {
+            self.0.insert(event.id, Some(event));
+        }
+        Ok(())
+    }
 }
 
 pub async fn relations_of_product(
     conn: &mut PgConnection,
     product: Uuid,
 ) -> sqlx::Result<Vec<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = $1 ORDER BY ep.created_at, ep.id"
     )))
@@ -101,11 +110,35 @@ pub async fn relations_of_product(
     .await
 }
 
+/// `relations_of_product` for many items at once, by item; without an entry if there are none.
+pub async fn relations_of_products(
+    conn: &mut PgConnection,
+    products: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, Vec<EventProduct>>> {
+    let relations: Vec<EventProduct> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = ANY($1) ORDER BY ep.created_at, ep.id"
+        )),
+        products
+    );
+    let mut by_product: HashMap<Uuid, Vec<EventProduct>> = HashMap::new();
+    for relation in relations {
+        by_product
+            .entry(relation.product_id)
+            .or_default()
+            .push(relation);
+    }
+    Ok(by_product)
+}
+
 pub async fn relation(
     conn: &mut PgConnection,
     event: Uuid,
     product: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.event_id = $1 AND ep.product_id = $2"
     )))
@@ -119,6 +152,7 @@ pub async fn relation_by_id(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> sqlx::Result<Option<EventProduct>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.id = $1"
     )))
@@ -709,19 +743,16 @@ async fn listed_products(
         "SELECT id, label FROM event_location_categories WHERE event_id = $1",
         event
     );
+    let mut products: HashMap<_, _> = products.into_iter().map(|p| (p.id, p)).collect();
+    let labels: HashMap<_, _> = labels.into_iter().collect();
     Ok(relations
         .into_iter()
         .filter_map(|relation| {
-            let product = products
-                .iter()
-                .find(|p| p.id == relation.product_id)?
-                .clone();
-            let label = relation.location_category_id.and_then(|id| {
-                labels
-                    .iter()
-                    .find(|(l, _)| *l == id)
-                    .map(|(_, label)| label.clone())
-            });
+            // (event_id, product_id) is unique. Preserve the order of the relations.
+            let product = products.remove(&relation.product_id)?;
+            let label = relation
+                .location_category_id
+                .and_then(|id| labels.get(&id).cloned());
             Some((relation, product, label))
         })
         .collect())
@@ -753,6 +784,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(Vec::new());
     };
+    ctx.catalog_end = Some(event.end_date);
     let viewer = ctx.user;
     let team = match viewer {
         Some(user) => has_any_role_or_admin(ctx.conn(), event_id, user, &TEAM).await?,
@@ -806,12 +838,18 @@ async fn get_products_for_event_management(
     ctx.read(Topic::Event(event_id));
     // What was actually paid: offers and negotiated prices differ from the label
     let purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
+    let mut by_product = HashMap::new();
+    for purchase in &purchases {
+        if let Some(id) = purchase.product_id {
+            by_product.entry(id).or_insert(purchase);
+        }
+    }
     Ok(listed_products(ctx, event_id)
         .await?
         .into_iter()
         .map(|(relation, product, label)| {
             let sale = (relation.status == "sold")
-                .then(|| purchases.iter().find(|p| p.product_id == Some(product.id)))
+                .then(|| by_product.get(&product.id).copied())
                 .flatten()
                 .map(sales::sale_info);
             ListedProduct {
@@ -1031,6 +1069,10 @@ async fn check_location(ctx: &mut Ctx, event: Uuid, location: Uuid) -> AppResult
 
 /// The event team moves an item on: intake (with location), return, back in.
 async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uuid> {
+    // Only the cash desk sells (purchases.*): it books the purchase with the status
+    if args.status == Status::Sold {
+        return Err(AppError::bad_request("product.sellAtCheckout"));
+    }
     let relation = team_relation(ctx, args.event_product_id.0).await?;
     // First whether the step still fits: a stale offline replay is told the item changed,
     // not that a permission for some other step is missing
@@ -1049,6 +1091,11 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     // Rejected is final for the intake; only undoRejection brings the item back
     if relation.status == "rejected" {
         return Err(AppError::bad_request("product.rejected"));
+    }
+    // Only purchases.undoSale takes a sale back: it also deletes the purchase, otherwise
+    // the item could be sold and paid out twice
+    if relation.status == "sold" {
+        return Err(AppError::bad_request("product.alreadySold"));
     }
     let event = event_of(ctx, relation.event_id).await?;
     sales::assert_settlement_open(&event)?;

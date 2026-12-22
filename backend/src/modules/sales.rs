@@ -230,6 +230,7 @@ pub async fn direct_commission_paid(
     event_id: Uuid,
     seller_id: Uuid,
 ) -> sqlx::Result<Decimal> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_scalar(
         "SELECT COALESCE(sum(commission_amount), 0) FROM purchases
          WHERE event_id = $1 AND seller_id = $2 AND direct_sale",

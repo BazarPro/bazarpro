@@ -521,6 +521,21 @@ async fn visibility_of_events(db: PgPool) {
         )
         .await;
     assert_eq!(ids(&many), vec![public, past]);
+
+    // In the asked order, each once, and only as many as a page needs
+    let by_ids = |ids: Vec<Uuid>| app.query("events.getEvents", json!({ "ids": ids }), None);
+    assert_eq!(
+        ids(&by_ids(vec![past, public, past]).await),
+        vec![past, public]
+    );
+    assert_eq!(by_ids(vec![public; 200]).await.status, StatusCode::OK);
+    let refused = by_ids(vec![public; 201]).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    assert_eq!(refused.body["code"], "INVALID_ARGUMENTS");
+    assert_eq!(
+        by_ids(vec![public; 45_000]).await.status,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

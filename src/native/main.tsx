@@ -1,5 +1,5 @@
 import '../styles/index.css';
-import '../i18n';
+import { textsReady } from '../i18n';
 import { startNative } from './start';
 
-void startNative(document.getElementById('root')!);
+void textsReady().then(() => startNative(document.getElementById('root')!));

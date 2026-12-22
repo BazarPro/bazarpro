@@ -1,6 +1,6 @@
 //! Items of sellers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
@@ -18,6 +18,7 @@ use super::docs::{self, Event, EventProduct, Product};
 use super::event_products::{
     Events, are_relations_locked, assert_category_allowed, fields_of, is_product_locked,
     missing_for_event, missing_label, pick_active_listing, relations_of_product,
+    relations_of_products,
 };
 use super::event_roles::find_organizer_event;
 use super::events::{admitted_by_visibility, is_live};
@@ -28,7 +29,7 @@ use crate::error::{AppError, AppResult};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
-use crate::rpc::{Ctx, Registry};
+use crate::rpc::{Ctx, Registry, check_id_count};
 use crate::shape::{Id, ms_opt};
 use crate::storage;
 
@@ -45,7 +46,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "products.getProduct" => get_product);
     register!(registry, Query "products.getImageUrls" => get_image_urls);
     register!(registry, Query "products.getMyProducts" => get_my_products);
-    register!(registry, Query "products.getProductsWithEvents" => get_products_with_events);
 }
 
 const CONDITIONS: [&str; 4] = ["new", "very-good", "good", "ok"];
@@ -868,6 +868,7 @@ struct ImageUrlsArgs {
 }
 
 async fn get_image_urls(ctx: &mut Ctx, args: ImageUrlsArgs) -> AppResult<Vec<String>> {
+    check_id_count(args.storage_ids.len())?;
     let ids: Vec<Uuid> = args.storage_ids.iter().map(|id| id.0).collect();
     let existing: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -908,21 +909,55 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
     ctx.read(Topic::User(user));
     let products = docs::products_where(ctx.conn(), "p.vendor_id = $1", user).await?;
     let now = Utc::now();
+    // Everything for all items at once: the number of queries does not grow with the items
+    let ids: Vec<Uuid> = products.iter().map(|p| p.id).collect();
+    let mut relations_by_product = relations_of_products(ctx.conn(), &ids).await?;
+    let mut event_ids: Vec<Uuid> = relations_by_product
+        .values()
+        .flatten()
+        .map(|r| r.event_id)
+        .collect();
+    event_ids.sort_unstable();
+    event_ids.dedup();
     let mut events = Events::default();
-    let mut result = Vec::new();
+    events.load(ctx.conn(), &event_ids).await?;
+    let sold: Vec<Uuid> = products.iter().filter(|p| p.sold).map(|p| p.id).collect();
+    let mut purchases: HashMap<Uuid, docs::Purchase> = HashMap::new();
+    for purchase in docs::purchases_where(ctx.conn(), "product_id = ANY($1)", sold).await? {
+        if let Some(product) = purchase.product_id {
+            // Oldest first, as sorted
+            purchases.entry(product).or_insert(purchase);
+        }
+    }
+    // Offers belong to an event of the item; only running or upcoming ones count
+    let pending_offers: Vec<(Uuid, i64)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT o.product_id, count(*) FROM product_offers o JOIN events e ON e.id = o.event_id
+         WHERE o.product_id = ANY($1) AND o.status = 'pending' AND e.end_date >= now()
+         GROUP BY o.product_id",
+        &ids
+    );
+    let pending_offers: HashMap<Uuid, i64> = pending_offers.into_iter().collect();
+    let unanswered: Vec<(Uuid, i64)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT product_id, count(*) FROM product_questions
+         WHERE product_id = ANY($1) AND answer IS NULL GROUP BY product_id",
+        &ids
+    );
+    let unanswered: HashMap<Uuid, i64> = unanswered.into_iter().collect();
+    let mut result = Vec::with_capacity(products.len());
     for product in products {
         ctx.read(Topic::Product(product.id));
-        let relations = relations_of_product(ctx.conn(), product.id).await?;
+        let relations = relations_by_product.remove(&product.id).unwrap_or_default();
         for relation in &relations {
             ctx.read(Topic::Event(relation.event_id));
         }
         let event_ids = relations.iter().map(|r| r.event_id).collect();
         let can_delete = can_delete(ctx.conn(), &relations, &mut events).await?;
         if product.sold {
-            let purchase = docs::purchases_where(ctx.conn(), "product_id = $1", product.id)
-                .await?
-                .into_iter()
-                .next();
+            let purchase = purchases.remove(&product.id);
             result.push(ProductWithEvents {
                 event_ids,
                 discount_percent: purchase.as_ref().and_then(|p| p.discount_percent),
@@ -940,26 +975,12 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         }
         let is_locked = are_relations_locked(ctx.conn(), &relations, &mut events, now).await?;
         let running = running_event_info(ctx.conn(), &relations, &mut events, now).await?;
-        // Offers belong to an event of the item; only running or upcoming ones count
-        let pending_offers: i64 = sql_scalar!(
-            fetch_one,
-            ctx.conn(),
-            "SELECT count(*) FROM product_offers o JOIN events e ON e.id = o.event_id
-             WHERE o.product_id = $1 AND o.status = 'pending' AND e.end_date >= now()",
-            product.id
-        );
-        let unanswered: i64 = sql_scalar!(
-            fetch_one,
-            ctx.conn(),
-            "SELECT count(*) FROM product_questions WHERE product_id = $1 AND answer IS NULL",
-            product.id
-        );
         result.push(ProductWithEvents {
             event_ids,
             discount_percent: running.discount_percent,
             discount_rules: running.discount_rules,
-            pending_offer_count: Some(pending_offers),
-            unanswered_question_count: Some(unanswered),
+            pending_offer_count: Some(pending_offers.get(&product.id).copied().unwrap_or(0)),
+            unanswered_question_count: Some(unanswered.get(&product.id).copied().unwrap_or(0)),
             is_locked,
             can_delete: Some(can_delete),
             event_status: running.event_status,
@@ -969,38 +990,6 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         });
     }
     Ok(result)
-}
-
-/// All visible items with their events, for the public overview.
-async fn get_products_with_events(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithEvents>> {
-    ctx.read(Topic::Table("products"));
-    let products = docs::products_where(ctx.conn(), "p.hidden_at IS NULL AND $1", true).await?;
-    let relations: Vec<(Uuid, Uuid)> = sql_as!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT product_id, event_id FROM event_products WHERE status <> 'rejected'
-             ORDER BY created_at, id"
-    );
-    Ok(products
-        .into_iter()
-        .map(|product| ProductWithEvents {
-            event_ids: relations
-                .iter()
-                .filter(|(p, _)| *p == product.id)
-                .map(|(_, e)| *e)
-                .collect(),
-            discount_percent: None,
-            discount_rules: None,
-            pending_offer_count: None,
-            unanswered_question_count: None,
-            is_locked: false,
-            can_delete: None,
-            event_status: None,
-            is_available: None,
-            sale: None,
-            product: product.without_private_fields(),
-        })
-        .collect())
 }
 
 #[cfg(test)]

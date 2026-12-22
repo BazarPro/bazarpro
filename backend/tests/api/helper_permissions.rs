@@ -279,6 +279,88 @@ async fn taking_a_returned_item_back_belongs_to_the_return(db: PgPool) {
     assert_eq!(back(returned).await.status, StatusCode::OK);
 }
 
+/// Sold items stay sold: put back to available without undoing the purchase, they could be
+/// sold and paid out twice.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_status_change_neither_takes_a_sale_back_nor_makes_one(db: PgPool) {
+    let team = Team::new(db.clone()).await;
+    team.allow(&["intake", "return"]).await;
+    let relation = team.item("available").await;
+    let sell = || {
+        team.app.mutation(
+            "purchases.sellProduct",
+            json!({ "eventProductId": relation }),
+            Some(&team.as_organizer),
+        )
+    };
+    sell().await.ok();
+    for session in [&team.as_helper, &team.as_organizer] {
+        for status in ["announced", "available", "returned"] {
+            let reply = team
+                .app
+                .mutation(
+                    "eventProducts.updateProductStatus",
+                    json!({ "eventProductId": relation, "status": status }),
+                    Some(session),
+                )
+                .await;
+            assert_eq!(reply.body["code"], "product.alreadySold", "{status}");
+        }
+    }
+    // Nor as an offline action
+    let replayed = team
+        .app
+        .mutation(
+            "offline.replay",
+            json!({ "eventId": team.event, "actions": [{
+                "id": Uuid::new_v4(),
+                "name": "eventProducts.updateProductStatus",
+                "args": { "eventProductId": relation, "status": "available" },
+                "label": "Ski",
+                "doneAt": 1_700_000_000_000_i64,
+            }] }),
+            Some(&team.as_helper),
+        )
+        .await
+        .ok();
+    assert_eq!(replayed.body["value"][0]["error"], "product.alreadySold");
+    assert_eq!(sell().await.body["code"], "product.notForSale");
+    let purchases: i64 = scalar!(&db, "SELECT count(*) FROM purchases");
+    assert_eq!(purchases, 1);
+
+    // Sold without a purchase
+    let unsold = team.item("available").await;
+    let reply = team
+        .app
+        .mutation(
+            "eventProducts.updateProductStatus",
+            json!({ "eventProductId": unsold, "status": "sold" }),
+            Some(&team.as_organizer),
+        )
+        .await;
+    assert_eq!(reply.body["code"], "product.sellAtCheckout");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_item_sold_at_another_bazaar_is_not_sold_again(db: PgPool) {
+    let team = Team::new(db.clone()).await;
+    let relation = team.item("available").await;
+    exec!(
+        &db,
+        "UPDATE products SET sold = true WHERE id = (SELECT product_id FROM event_products WHERE id = $1)",
+        relation
+    );
+    let reply = team
+        .app
+        .mutation(
+            "purchases.sellProduct",
+            json!({ "eventProductId": relation }),
+            Some(&team.as_organizer),
+        )
+        .await;
+    assert_eq!(reply.body["code"], "product.alreadySold");
+}
+
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn offline_intake_of_a_helper_without_the_right_is_refused(db: PgPool) {
     let team = Team::new(db.clone()).await;

@@ -3,7 +3,7 @@ import { CalendarDays, MailX, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { EventRegistrationDialog } from '../../../components/events/EventRegistrationDialog';
+import { lazyDialog } from '../../../lib/lazyPage';
 import { SellerConditions } from '../../../components/events/SellerConditions';
 import { Button } from '../../../components/ui/button';
 import { PageSkeleton } from '../../../components/ui/loading';
@@ -14,6 +14,12 @@ import { useAuthActions, useAuthState, useQuery } from '../../../lib/api/react';
 import { loginPath } from '../../../lib/loginRedirect';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
+
+// With the profile form and its validation: only for those who register
+const EventRegistrationDialog = lazyDialog(
+  () => import('../../../components/events/EventRegistrationDialog'),
+  'EventRegistrationDialog'
+);
 
 /** Where the link of an invitation mail leads: the bazaar, then signing in and accepting. */
 export function InvitePage() {

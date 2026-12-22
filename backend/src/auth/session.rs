@@ -163,7 +163,25 @@ impl OptionalFromRequestParts<AppState> for AuthUser {
         let Some(token) = request_token(&parts.headers) else {
             return Ok(None);
         };
+        // A sale wakes all subscribed tabs at once. Queue their session
+        // checks before acquiring a pool connection, leaving room for checkout.
+        let _visitor = if matches!(
+            parts.uri.path().rsplit('/').next(),
+            Some(
+                "eventProducts.getProductsForEvent"
+                    | "events.getPublicEventForViewer"
+                    | "users.viewer"
+                    | "events.get"
+                    | "categories.getAllCategories"
+            )
+        ) {
+            Some(state.visitor_queries.acquire().await.expect("never closed"))
+        } else {
+            None
+        };
+        let pool = crate::bench_timing::start(crate::bench_timing::Phase::Pool);
         let mut conn = state.db.acquire().await?;
+        drop(pool);
         Ok(Self::from_token(&mut conn, &token).await?)
     }
 }

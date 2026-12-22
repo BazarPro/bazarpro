@@ -241,9 +241,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const commissionPercent = event?.commission ?? 0;
   const offline = useOfflineCheckout(eventId, ({ booked, conflicts }) => {
     if (conflicts > 0) {
-      toast.warning(t('checkout.offline.conflicts', { count: conflicts }));
+      toast.warning(t('offlineChanges.conflicts', { ns: 'common', count: conflicts }));
     } else {
-      toast.success(t('checkout.offline.synced', { count: booked }));
+      toast.success(t('offlineChanges.synced', { ns: 'common', count: booked }));
     }
   });
   // The cart and the sum it was ticked for: anything else needs a new look at the money
@@ -1245,7 +1245,11 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           <span className="flex items-center gap-2">
             {showBack && (
               <Button asChild size="icon" variant="ghost">
-                <Link to={fromProducts} replace aria-label={t('offlineChanges.back')}>
+                <Link
+                  to={fromProducts}
+                  replace
+                  aria-label={t('offlineChanges.back', { ns: 'common' })}
+                >
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
               </Button>

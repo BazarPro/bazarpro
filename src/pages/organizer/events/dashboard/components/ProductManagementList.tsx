@@ -328,7 +328,7 @@ function ProductRow({
             </Badge>
             {product.pendingChange && (
               <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground">
-                {t('offlineChanges.local')}
+                {t('offlineChanges.local', { ns: 'common' })}
               </Badge>
             )}
             {product.status === 'returned' && product.autoReturnedAt !== undefined && (

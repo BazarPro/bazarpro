@@ -1,6 +1,10 @@
 global:
-  checkNewVersion: true
+  checkNewVersion: false
   sendAnonymousUsage: false
+
+# Reuse backend connections between bursts of catalog updates (#294).
+serversTransport:
+  maxIdleConnsPerHost: 512
 
 entryPoints:
   web:
@@ -22,9 +26,6 @@ entryPoints:
 
 log:
   level: INFO
-
-api:
-  dashboard: true
 
 ping:
   manualRouting: true

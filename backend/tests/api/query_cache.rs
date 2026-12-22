@@ -302,3 +302,191 @@ async fn signed_in_users_do_not_get_the_visitors_answer_for_events_that_are_not_
         .await;
     assert_eq!(titles(&listed.body), ["Inliner"]);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn catalog_updates_follow_sales_and_fall_back_on_content_changes(db: PgPool) {
+    disable_starter_products(&db).await;
+    let app = TestApp::new(db.clone());
+    let owner = fixtures::user(&db, "Orga").await;
+    let event = fixtures::event(&db, EventSpec::new("Basar", owner)).await;
+    let seller = fixtures::user(&db, "Erika").await;
+    let item = fixtures::product(&db, seller, "Inliner", 20.0).await;
+    fixtures::event_product(&db, event, item, "available").await;
+    let args = json!({"eventId": event});
+    let first = app
+        .query("eventProducts.getProductsForEvent", args.clone(), None)
+        .await;
+    let version = first.body["catalogVersion"].as_str().unwrap();
+    let request = || {
+        Request::post("/api/query/eventProducts.getProductsForEvent")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-catalog-version", version)
+            .body(Body::from(args.to_string()))
+            .unwrap()
+    };
+    exec!(&db, "UPDATE products SET sold = true WHERE id = $1", item);
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'sold' WHERE product_id = $1",
+        item
+    );
+    let update = app.request(request()).await;
+    assert_eq!(update.body["soldIndices"], json!([0]));
+    assert_eq!(update.body["topics"], first.body["topics"]);
+    assert!(update.body.get("value").is_none());
+    exec!(&db, "UPDATE products SET sold = false WHERE id = $1", item);
+    exec!(
+        &db,
+        "UPDATE event_products SET status = 'available' WHERE product_id = $1",
+        item
+    );
+    assert_eq!(app.request(request()).await.body["soldIndices"], json!([]));
+    exec!(
+        &db,
+        "UPDATE products SET title = 'Skates' WHERE id = $1",
+        item
+    );
+    let replacement = app.request(request()).await;
+    assert_eq!(titles(&replacement.body), ["Skates"]);
+    assert_ne!(replacement.body["catalogVersion"], version);
+}
+
+#[tokio::test]
+async fn unrelated_changes_keep_a_running_query_shared() {
+    use bazarpro_backend::query_cache::QueryCache;
+    use tokio::sync::oneshot;
+    for (changed, expected) in [("event:2", "original"), ("event:1", "fresh")] {
+        let cache = QueryCache::default();
+        cache.start();
+        let other = cache.clone();
+        let (ready, started) = oneshot::channel();
+        let (finish, wait) = oneshot::channel();
+        let task = tokio::spawn(async move {
+            other
+                .get_or_compute("catalog".into(), || async {
+                    ready.send(()).unwrap();
+                    wait.await.unwrap();
+                    Ok(("original", vec!["event:1".to_string()]))
+                })
+                .await
+                .unwrap()
+        });
+        started.await.unwrap();
+        cache.invalidate(changed);
+        cache.invalidate("user:1");
+        // Poll the second request while the first still holds its database snapshot.
+        let joined = cache.get_or_compute("catalog".into(), || async {
+            Ok(("fresh", vec!["event:1".to_string()]))
+        });
+        tokio::pin!(joined);
+        assert!(futures::poll!(&mut joined).is_pending());
+        finish.send(()).unwrap();
+        assert_eq!(task.await.unwrap(), "original");
+        assert_eq!(joined.await.unwrap(), expected);
+        let hit = cache
+            .get_or_compute("catalog".into(), || async {
+                panic!("the valid result should still be cached")
+            })
+            .await
+            .unwrap();
+        assert_eq!(hit, expected);
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn catalog_recovers_missed_parallel_sales_and_role_change(db: PgPool) {
+    disable_starter_products(&db).await;
+    let desk = common::desk::Desk::new(db.clone(), json!({})).await;
+    let (product, a) = desk.item("A", 10.).await;
+    let (_, b) = desk.item("B", 12.).await;
+    let app = live_app(&db).await;
+    let name = "eventProducts.getProductsForEvent";
+    let args = json!({"eventId":desk.event});
+    let first = app.query(name, args.clone(), None).await;
+    let version = first.body["catalogVersion"].as_str().unwrap();
+    let request = || {
+        Request::post(format!("/api/query/{name}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-catalog-version", version)
+            .body(Body::from(args.to_string()))
+            .unwrap()
+    };
+    let mut changes = app.state.hub.subscribe();
+    let event_key = format!("event:{}", desk.event);
+    async fn wait(rx: &mut tokio::sync::broadcast::Receiver<String>, key: &str) {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while rx.recv().await.unwrap() != key {}
+        })
+        .await
+        .unwrap();
+    }
+    // This unannounced edit is a sentinel: rebuilding the base on a
+    // permission read during sale or undo would change the version.
+    exec!(
+        &db,
+        "UPDATE products SET title='Unannounced' WHERE id=$1",
+        product
+    );
+    let (one, two) = tokio::join!(
+        desk.sell(json!({"eventProductId":a})),
+        desk.sell(json!({"eventProductId":b}))
+    );
+    one.ok();
+    two.ok();
+    wait(&mut changes, &event_key).await;
+    wait(&mut changes, &event_key).await;
+    assert_eq!(
+        app.request(request()).await.body["soldIndices"],
+        json!([0, 1])
+    );
+    exec!(
+        &db,
+        "INSERT INTO feature_flags (key,value) VALUES ('allow_undo_inventory_actions', true)"
+    );
+    desk.app
+        .mutation(
+            "purchases.undoSale",
+            json!({"eventProductId":a}),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    wait(&mut changes, &event_key).await;
+    let update = app.request(request()).await;
+    let mut rebuilt = first.body["value"].clone();
+    for index in update.body["soldIndices"].as_array().unwrap() {
+        let row = &mut rebuilt[index.as_u64().unwrap() as usize];
+        row["sold"] = json!(true);
+        row["status"] = json!("sold");
+    }
+    exec!(&db, "UPDATE products SET title='A' WHERE id=$1", product);
+    let fresh = desk.app.query(name, args.clone(), None).await;
+    assert_eq!(rebuilt, fresh.body["value"]);
+    assert_eq!(app.query(name, args.clone(), None).await.body, fresh.body);
+    let user = fixtures::user(&db, "Visitor").await;
+    let token = fixtures::session(&db, user).await;
+    assert_eq!(
+        app.query(name, args.clone(), Some(&token)).await.body["catalogVersion"],
+        version
+    );
+    fixtures::role(&db, desk.event, user, "seller").await;
+    let _ = desk.item_of(user, "C", 11.).await;
+    let personal = app.query(name, args.clone(), Some(&token)).await;
+    assert!(personal.body.get("catalogVersion").is_none());
+    assert!(titles(&personal.body).contains(&"C".to_string()));
+
+    // An ordinary event invalidation must discard both layers, including
+    // when it comes from an older backend that knows nothing of sales.
+    exec!(
+        &db,
+        "UPDATE events SET visibility='logged-in' WHERE id=$1",
+        desk.event
+    );
+    exec!(
+        &db,
+        "SELECT pg_notify('bazarpro_invalidate', $1)",
+        &event_key
+    );
+    wait(&mut changes, &event_key).await;
+    assert_eq!(app.request(request()).await.body["value"], json!([]));
+}

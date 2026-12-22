@@ -5,6 +5,8 @@
 //! The user document leaves out the secrets (verification, check-in and unsubscribe
 //! tokens), which would otherwise reach organizers in seller lists.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Serialize;
@@ -84,6 +86,7 @@ pub const USER_COLUMNS: &str = "id, created_at, name, image, email, email_verifi
     NULLIF(notification_prefs, '{}'::jsonb) AS notification_prefs, locale::text AS locale";
 
 pub async fn user(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<User>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users WHERE id = $1"
     )))
@@ -93,6 +96,7 @@ pub async fn user(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<User
 }
 
 pub async fn users(conn: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<User>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users WHERE id = ANY($1) ORDER BY created_at"
     )))
@@ -600,6 +604,7 @@ pub async fn event_seller(
     event_id: Uuid,
     user_id: Uuid,
 ) -> sqlx::Result<Option<EventSeller>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {EVENT_SELLER_COLUMNS} FROM event_sellers WHERE event_id = $1 AND user_id = $2"
     )))
@@ -607,6 +612,25 @@ pub async fn event_seller(
     .bind(user_id)
     .fetch_optional(conn)
     .await
+}
+
+/// The seller rows of an event, by user.
+pub async fn event_sellers(
+    conn: &mut PgConnection,
+    event_id: Uuid,
+) -> sqlx::Result<HashMap<Uuid, EventSeller>> {
+    let sellers: Vec<EventSeller> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_SELLER_COLUMNS} FROM event_sellers WHERE event_id = $1"
+        )),
+        event_id
+    );
+    Ok(sellers
+        .into_iter()
+        .map(|seller| (seller.user_id, seller))
+        .collect())
 }
 
 #[skip_serializing_none]

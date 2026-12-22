@@ -1,4 +1,3 @@
-import { InvitePage } from './pages/public/invite/InvitePage';
 import { useAuthState, useQuery, useAuthActions } from './lib/api/react';
 import { Suspense, useEffect, useState } from 'react';
 import {
@@ -13,23 +12,13 @@ import {
 } from 'react-router-dom';
 import { isOfflineAvailable, useDisconnected } from './lib/offlineMode';
 import { ReconnectButton } from './components/layout/ReconnectButton';
-import { LoginPage } from './pages/public/auth/LoginPage';
 import { ThemeProvider } from './components/ui/theme-provider';
 import { Toaster } from 'sonner';
 import { applyColorTheme } from './lib/colorTheme';
 import { useInstanceConfig } from './hooks/useInstanceConfig';
-import { RegisterPage } from './pages/public/auth/RegisterPage';
-import { PublicProduct } from './pages/public/products/PublicProduct';
-import { ShortProductLink } from './pages/public/products/ShortProductLink';
 import { UserRoleProvider } from './context/UserRoleProvider';
 import { NavigationHistoryProvider } from './context/NavigationHistoryProvider';
 import { HomePage } from './pages/dashboard/HomePage';
-import { CurrentBazaarRedirect, InstanceHomePage } from './pages/public/instance/InstanceHomePage';
-import { PublicEventLanding } from './pages/public/events/PublicEventPage';
-import { PublicEventProductsPage } from './pages/public/events/PublicEventProductsPage';
-import { ContactPage } from './pages/public/contact/ContactPage';
-import { LegalPage } from './pages/public/legal/LegalPage';
-import { UnsubscribePage } from './pages/public/notifications/UnsubscribePage';
 import { useTheme } from './components/ui/theme-context';
 import { ResponsiveSidebar } from './components/layout/ResponsiveSidebar';
 import { RouteErrorBoundary } from './components/layout/PageErrorBoundary';
@@ -40,7 +29,7 @@ import { Header } from './components/layout/Header';
 import { scrollToHash } from './lib/scrollToHash';
 import { SidebarProvider } from './context/SidebarProvider';
 import { OnboardingProvider } from './context/OnboardingContext';
-import { OnboardingOverlay } from './components/onboarding/OnboardingOverlay';
+import { useOnboarding } from './context/OnboardingContext';
 import { api } from './lib/api/functions';
 import { loginPath } from './lib/loginRedirect';
 import { runtimeConfig } from './lib/runtimeConfig';
@@ -53,9 +42,58 @@ import { PageSkeleton } from './components/ui/loading';
 import { AppMarketingProvider } from './components/marketing/AppMarketingProvider';
 import { ToMarketingSite } from './pages/public/start/ToMarketingSite';
 import { StartRedirect } from './pages/public/start/StartRedirect';
-import { lazyPage, preloadPages } from './lib/lazyPage';
-import { AdminGuard } from './pages/administrator/components/AdminShared';
+import { lazyPage, lazyPart, preloadPages, visitorPage } from './lib/lazyPage';
 
+// Each page its own chunk: visitors of a public page load only that one, and not
+// the texts of the team's pages (lib/visitorTexts.test.ts)
+const InvitePage = visitorPage(() => import('./pages/public/invite/InvitePage'), 'InvitePage');
+const LoginPage = visitorPage(
+  () => import('./pages/public/auth/LoginPage'),
+  'LoginPage',
+  /^\/login$/
+);
+const RegisterPage = visitorPage(
+  () => import('./pages/public/auth/RegisterPage'),
+  'RegisterPage',
+  /^\/register$/
+);
+const PublicProduct = visitorPage(
+  () => import('./pages/public/products/PublicProduct'),
+  'PublicProduct',
+  /^\/products\/view\//
+);
+const ShortProductLink = visitorPage(
+  () => import('./pages/public/products/ShortProductLink'),
+  'ShortProductLink'
+);
+const InstanceHomePage = visitorPage(
+  () => import('./pages/public/instance/InstanceHomePage'),
+  'InstanceHomePage'
+);
+const CurrentBazaarRedirect = visitorPage(
+  () => import('./pages/public/instance/InstanceHomePage'),
+  'CurrentBazaarRedirect'
+);
+const PublicEventLanding = visitorPage(
+  () => import('./pages/public/events/PublicEventPage'),
+  'PublicEventLanding',
+  /^\/public-events\/[^/]+$/
+);
+const PublicEventProductsPage = visitorPage(
+  () => import('./pages/public/events/PublicEventProductsPage'),
+  'PublicEventProductsPage',
+  /^\/public-events\/[^/]+\/products$/
+);
+const ContactPage = visitorPage(() => import('./pages/public/contact/ContactPage'), 'ContactPage');
+const LegalPage = visitorPage(() => import('./pages/public/legal/LegalPage'), 'LegalPage');
+const UnsubscribePage = visitorPage(
+  () => import('./pages/public/notifications/UnsubscribePage'),
+  'UnsubscribePage'
+);
+const AdminGuard = lazyPage(
+  () => import('./pages/administrator/components/AdminShared'),
+  'AdminGuard'
+);
 // Pages behind the sign-in: own chunks, so the public pages load faster
 const MyProductsPage = lazyPage(
   () => import('./pages/seller/products/MyProductsPage'),
@@ -81,8 +119,11 @@ const EditEventForm = lazyPage(
   () => import('./pages/organizer/events/EditEventForm'),
   'EditEventForm'
 );
-const NotFoundPage = lazyPage(() => import('./pages/public/notFound/NotFoundPage'), 'NotFoundPage');
-const BazaarSearchPage = lazyPage(
+const NotFoundPage = visitorPage(
+  () => import('./pages/public/notFound/NotFoundPage'),
+  'NotFoundPage'
+);
+const BazaarSearchPage = visitorPage(
   () => import('./pages/public/events/BazaarSearchPage'),
   'BazaarSearchPage'
 );
@@ -157,6 +198,17 @@ const FullscreenCheckoutPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CheckoutPage'),
   'FullscreenCheckoutPage'
 );
+
+const LazyOnboardingOverlay = lazyPart(
+  () => import('./components/onboarding/OnboardingOverlay'),
+  'OnboardingOverlay'
+);
+
+/** The tour's code loads when someone starts it. */
+function OnboardingOverlay() {
+  const { isActive } = useOnboarding();
+  return isActive ? <LazyOnboardingOverlay /> : null;
+}
 
 function PublicEventWrapper() {
   const { eventId } = useParams();
@@ -312,153 +364,165 @@ function App() {
                 <ResponsiveSidebar>
                   <RouteErrorBoundary>
                     <AppMarketingProvider>
-                      <Routes>
-                        <Route path="/proof" element={<PurchaseProofPage />} />
-                        <Route path="/login" element={<LoginRoute />} />
-                        <Route path="/" element={<HomePage landing={visitorStart()} />} />
-                        {Capacitor.isNativePlatform() && (
-                          <Route path={WELCOME_PATH} element={<AppWelcome />} />
-                        )}
-                        <Route path="/register" element={<RegisterPage />} />
-                        {/* The start buttons of the marketing pages; lib/startTargets.ts */}
-                        <Route
-                          path="/start/organizer"
-                          element={<StartRedirect role="organizer" />}
-                        />
-                        <Route path="/start/app" element={<StartRedirect role="app" />} />
-                        <Route path="/start/seller" element={<StartRedirect role="seller" />} />
-                        {/* Old address: the login opens its "forgot password" form */}
-                        <Route
-                          path="/password-reset-request"
-                          element={<Navigate to="/login?mode=reset" replace />}
-                        />
-                        <Route path="/invite/:token" element={<InvitePage />} />
-                        <Route path="/contact" element={<ContactPage />} />
-                        <Route path="/privacy" element={<LegalPage slug="privacy" />} />
-                        <Route path="/terms" element={<LegalPage slug="terms" />} />
-                        <Route path="/imprint" element={<LegalPage slug="imprint" />} />
-                        <Route
-                          path="/benachrichtigungen/abbestellen"
-                          element={<UnsubscribePage />}
-                        />
-                        {/* The start and the contact page in the other languages: /en, /en/contact */}
-                        {PREFIXED_LOCALES.flatMap((locale) => [
+                      <Suspense fallback={<PageSkeleton />}>
+                        <Routes>
+                          <Route path="/proof" element={<PurchaseProofPage />} />
+                          <Route path="/login" element={<LoginRoute />} />
+                          <Route path="/" element={<HomePage landing={visitorStart()} />} />
+                          {Capacitor.isNativePlatform() && (
+                            <Route path={WELCOME_PATH} element={<AppWelcome />} />
+                          )}
+                          <Route path="/register" element={<RegisterPage />} />
+                          {/* The start buttons of the marketing pages; lib/startTargets.ts */}
                           <Route
-                            key={locale}
-                            path={localizedPath('/', locale)}
-                            element={<HomePage landing={visitorStart()} />}
-                          />,
+                            path="/start/organizer"
+                            element={<StartRedirect role="organizer" />}
+                          />
+                          <Route path="/start/app" element={<StartRedirect role="app" />} />
+                          <Route path="/start/seller" element={<StartRedirect role="seller" />} />
+                          {/* Old address: the login opens its "forgot password" form */}
                           <Route
-                            key={`${locale}/contact`}
-                            path={localizedPath('/contact', locale)}
-                            element={<ContactPage />}
-                          />,
-                        ])}
+                            path="/password-reset-request"
+                            element={<Navigate to="/login?mode=reset" replace />}
+                          />
+                          <Route path="/invite/:token" element={<InvitePage />} />
+                          <Route path="/contact" element={<ContactPage />} />
+                          <Route path="/privacy" element={<LegalPage slug="privacy" />} />
+                          <Route path="/terms" element={<LegalPage slug="terms" />} />
+                          <Route path="/imprint" element={<LegalPage slug="imprint" />} />
+                          <Route
+                            path="/benachrichtigungen/abbestellen"
+                            element={<UnsubscribePage />}
+                          />
+                          {/* The start and the contact page in the other languages: /en, /en/contact */}
+                          {PREFIXED_LOCALES.flatMap((locale) => [
+                            <Route
+                              key={locale}
+                              path={localizedPath('/', locale)}
+                              element={<HomePage landing={visitorStart()} />}
+                            />,
+                            <Route
+                              key={`${locale}/contact`}
+                              path={localizedPath('/contact', locale)}
+                              element={<ContactPage />}
+                            />,
+                          ])}
 
-                        {/* Öffentliche Route für Produktansicht */}
-                        <Route path="/products/view/:productId" element={<PublicProduct />} />
-                        <Route path="/p/:productId" element={<ShortProductLink />} />
-                        <Route path="/public-events/:eventId" element={<PublicEventWrapper />} />
-                        <Route
-                          path="/public-events/:eventId/products"
-                          element={<PublicEventProductsPage />}
-                        />
+                          {/* Öffentliche Route für Produktansicht */}
+                          <Route path="/products/view/:productId" element={<PublicProduct />} />
+                          <Route path="/p/:productId" element={<ShortProductLink />} />
+                          <Route path="/public-events/:eventId" element={<PublicEventWrapper />} />
+                          <Route
+                            path="/public-events/:eventId/products"
+                            element={<PublicEventProductsPage />}
+                          />
 
-                        {/* Visitors try the creation wizard before signing up (platform only) */}
-                        <Route
-                          path="/events/new"
-                          element={
-                            isSingleInstance ? (
-                              <RequireSignIn>
-                                <EditEventForm />
-                              </RequireSignIn>
-                            ) : (
-                              <Suspense fallback={<PageSkeleton />}>
-                                <EditEventForm />
-                              </Suspense>
-                            )
-                          }
-                        />
+                          {/* Visitors try the creation wizard before signing up (platform only) */}
+                          <Route
+                            path="/events/new"
+                            element={
+                              isSingleInstance ? (
+                                <RequireSignIn>
+                                  <EditEventForm />
+                                </RequireSignIn>
+                              ) : (
+                                <Suspense fallback={<PageSkeleton />}>
+                                  <EditEventForm />
+                                </Suspense>
+                              )
+                            }
+                          />
 
-                        {/* One search, signed in with joining: each goes to their own */}
-                        <Route
-                          path="/bazaars"
-                          element={
-                            isSingleInstance ? (
-                              <Navigate to="/" replace />
-                            ) : (
-                              <SignedInToBrowseEvents>
-                                <BazaarSearchPage />
-                              </SignedInToBrowseEvents>
-                            )
-                          }
-                        />
-                        {/* Visitors find the bazaars on the public search instead of a login */}
-                        <Route
-                          path="/browse-events"
-                          element={
-                            <VisitorsToLandingEvents>
-                              {isSingleInstance ? <CurrentBazaarRedirect /> : <SearchEventsPage />}
-                            </VisitorsToLandingEvents>
-                          }
-                        />
-                        <Route element={<PrivateMainAppContent />}>
-                          <Route path="/my-products" element={<MyProductsPage />} />
-                          <Route path="/my-sales" element={<MySalesPage />} />
-                          <Route path="/products/new" element={<ProductForm />} />
-                          <Route path="/products/edit/:productId" element={<ProductForm />} />
-                          <Route path="/account" element={<AccountPage />} />
+                          {/* One search, signed in with joining: each goes to their own */}
+                          <Route
+                            path="/bazaars"
+                            element={
+                              isSingleInstance ? (
+                                <Navigate to="/" replace />
+                              ) : (
+                                <SignedInToBrowseEvents>
+                                  <BazaarSearchPage />
+                                </SignedInToBrowseEvents>
+                              )
+                            }
+                          />
+                          {/* Visitors find the bazaars on the public search instead of a login */}
+                          <Route
+                            path="/browse-events"
+                            element={
+                              <VisitorsToLandingEvents>
+                                {isSingleInstance ? (
+                                  <CurrentBazaarRedirect />
+                                ) : (
+                                  <SearchEventsPage />
+                                )}
+                              </VisitorsToLandingEvents>
+                            }
+                          />
+                          <Route element={<PrivateMainAppContent />}>
+                            <Route path="/my-products" element={<MyProductsPage />} />
+                            <Route path="/my-sales" element={<MySalesPage />} />
+                            <Route path="/products/new" element={<ProductForm />} />
+                            <Route path="/products/edit/:productId" element={<ProductForm />} />
+                            <Route path="/account" element={<AccountPage />} />
 
-                          {/* All bazaars of an organizer; `/` opens the chosen one directly */}
-                          <Route path="/my-events" element={<AllBazaarsPage />} />
-                          {/* Old address: editing is part of the settings now */}
-                          <Route path="/events/edit/:eventId" element={<EditEventRedirect />} />
-                          <Route
-                            path="/events/view/:eventId"
-                            element={<EventManagementDashboard />}
-                          />
-                          <Route
-                            path="/events/view/:eventId/volunteers"
-                            element={<VolunteerPage />}
-                          />
-                          <Route
-                            path="/events/view/:eventId/sellers"
-                            element={<SellerManagementPage />}
-                          />
-                          <Route
-                            path="/events/view/:eventId/products"
-                            element={<ProductManagementPage />}
-                          />
-                          <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
-                          <Route
-                            path="/events/view/:eventId/checkout/fullscreen"
-                            element={<FullscreenCheckoutPage />}
-                          />
-                          <Route
-                            path="/events/view/:eventId/cash"
-                            element={<CashReconciliationPage />}
-                          />
-                          <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
-                          <Route path="/events/view/:eventId/settings" element={<SettingsPage />} />
+                            {/* All bazaars of an organizer; `/` opens the chosen one directly */}
+                            <Route path="/my-events" element={<AllBazaarsPage />} />
+                            {/* Old address: editing is part of the settings now */}
+                            <Route path="/events/edit/:eventId" element={<EditEventRedirect />} />
+                            <Route
+                              path="/events/view/:eventId"
+                              element={<EventManagementDashboard />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/volunteers"
+                              element={<VolunteerPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/sellers"
+                              element={<SellerManagementPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/products"
+                              element={<ProductManagementPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/checkout"
+                              element={<CheckoutPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/checkout/fullscreen"
+                              element={<FullscreenCheckoutPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/cash"
+                              element={<CashReconciliationPage />}
+                            />
+                            <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
+                            <Route
+                              path="/events/view/:eventId/settings"
+                              element={<SettingsPage />}
+                            />
 
-                          <Route element={<AdminGuard />}>
-                            <Route path="/admin-panel" element={<AdminPage />} />
-                            <Route path="/admin/users" element={<AdminUsersPage />} />
-                            <Route path="/admin/events" element={<AdminEventsPage />} />
-                            <Route path="/admin" element={<AdminOverviewPage />} />
-                            <Route path="/admin/reports" element={<AdminReportsPage />} />
-                            <Route path="/admin/content" element={<AdminContentPage />} />
-                            <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-                            <Route path="/admin/messages" element={<AdminMessagesPage />} />
-                            <Route path="/admin/log" element={<AdminLogPage />} />
-                            <Route path="/admin/settings" element={<AdminSettingsPage />} />
-                            <Route path="/admin/features" element={<AdminFeaturesPage />} />
-                            <Route path="/admin/pages" element={<AdminLegalPagesPage />} />
+                            <Route element={<AdminGuard />}>
+                              <Route path="/admin-panel" element={<AdminPage />} />
+                              <Route path="/admin/users" element={<AdminUsersPage />} />
+                              <Route path="/admin/events" element={<AdminEventsPage />} />
+                              <Route path="/admin" element={<AdminOverviewPage />} />
+                              <Route path="/admin/reports" element={<AdminReportsPage />} />
+                              <Route path="/admin/content" element={<AdminContentPage />} />
+                              <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+                              <Route path="/admin/messages" element={<AdminMessagesPage />} />
+                              <Route path="/admin/log" element={<AdminLogPage />} />
+                              <Route path="/admin/settings" element={<AdminSettingsPage />} />
+                              <Route path="/admin/features" element={<AdminFeaturesPage />} />
+                              <Route path="/admin/pages" element={<AdminLegalPagesPage />} />
+                            </Route>
                           </Route>
-                        </Route>
-                        {/* An address that leads nowhere says so (not silently the start page) */}
-                        <Route path="*" element={<NotFoundPage />} />
-                      </Routes>
+                          {/* An address that leads nowhere says so (not silently the start page) */}
+                          <Route path="*" element={<NotFoundPage />} />
+                        </Routes>
+                      </Suspense>
                     </AppMarketingProvider>
                   </RouteErrorBoundary>
                 </ResponsiveSidebar>

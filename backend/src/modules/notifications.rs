@@ -172,6 +172,7 @@ struct Recipient {
 }
 
 async fn recipient(ctx: &mut Ctx, user: Uuid) -> sqlx::Result<Option<Recipient>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(
         "SELECT status::text AS status, email, contact_email, managed_by_event_id, locale,
                 notification_prefs, unsubscribe_token

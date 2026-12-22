@@ -1081,7 +1081,8 @@ export interface Api {
       'mutation',
       {
         locationCategoryId?: Id<'eventLocationCategories'> | undefined;
-        status: EventProductStatus;
+        /** Sold only by purchases.*; rejecting has its own functions */
+        status: 'announced' | 'available' | 'returned';
         eventProductId: Id<'eventProducts'>;
         /** The status the team saw; refused if the item has moved on since */
         fromStatus?: 'sold' | 'announced' | 'available' | 'returned' | undefined;
@@ -2840,7 +2841,6 @@ export interface Api {
     >;
     getImageUrls: FunctionReference<'query', { storageIds: Id<'_storage'>[] }, string[]>;
     getMyProducts: FunctionReference<'query', EmptyObject, ProductWithEvents[]>;
-    getProductsWithEvents: FunctionReference<'query', EmptyObject, ProductWithEvents[]>;
   };
   promos: {
     /** Texts and choices of the promo page; the app owns their shape (lib/promo) */

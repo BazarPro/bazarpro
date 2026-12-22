@@ -1,6 +1,16 @@
 import i18next, { type i18n as I18n } from 'i18next';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@app/shared/constants';
+import appI18n from '@app/i18n';
 import { resources } from './texts';
+
+// The app's own instance loads its texts later, in the browser; the build renders right away
+// with helpers that use it (appLanguage.ts)
+for (const [language, namespaces] of Object.entries(resources)) {
+  for (const [namespace, texts] of Object.entries(namespaces)) {
+    appI18n.addResourceBundle(language, namespace, texts);
+  }
+}
+void appI18n.changeLanguage(appI18n.language);
 
 const instances = new Map<Locale, I18n>();
 

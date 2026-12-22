@@ -271,5 +271,19 @@
     "discardText": "Was du seit dem letzten Speichern geändert hast, geht verloren.",
     "discardConfirm": "Verwerfen"
   },
-  "textLength": "{{length}} von {{max}} Zeichen"
+  "textLength": "{{length}} von {{max}} Zeichen",
+  "offlineChanges": {
+    "back": "Zurück zur Artikelliste",
+    "pending": "Noch nicht synchronisiert ({{count}})",
+    "local": "Nur auf diesem Gerät",
+    "sale": "Verkauf",
+    "note": "Teamnotiz geändert",
+    "intake": "Sammelannahme",
+    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
+    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter.",
+    "synced_one": "{{count}} Offline-Verkauf nachgebucht",
+    "synced_other": "{{count}} Offline-Verkäufe nachgebucht",
+    "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
+    "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
+  }
 }

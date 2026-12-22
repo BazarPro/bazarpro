@@ -244,6 +244,7 @@ struct OfferRow {
 const OFFER_COLUMNS: &str = "id, event_id, product_id, event_product_id, buyer_id, amount, message, status::text AS status, created_at";
 
 async fn offer(ctx: &mut Ctx, id: Uuid) -> sqlx::Result<Option<OfferRow>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {OFFER_COLUMNS} FROM product_offers WHERE id = $1"
     )))
@@ -253,6 +254,7 @@ async fn offer(ctx: &mut Ctx, id: Uuid) -> sqlx::Result<Option<OfferRow>> {
 }
 
 async fn offers_for(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<Vec<OfferRow>> {
+    let _sql = crate::bench_timing::sql();
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {OFFER_COLUMNS} FROM product_offers WHERE event_product_id = $1 ORDER BY created_at"
     )))
