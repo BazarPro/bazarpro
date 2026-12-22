@@ -109,9 +109,11 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
   await dialog.getByLabel('Sorte', { exact: true }).selectOption('Apfel');
   await dialog.getByLabel('Name oder Verkäufernummer').fill('Externer Gast');
   await dialog.getByRole('button', { name: '„Externer Gast“ ohne Konto eintragen' }).click();
-  await expect(dialog.getByRole('listitem').filter({ hasText: 'Externer Gast' })).toContainText(
-    'Apfel'
-  );
+  // By its button: the suggestion with the same name stays until the save is through
+  const guest = dialog
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: 'Externer Gast bestätigen' }) });
+  await expect(guest).toContainText('Apfel');
 
   const seller = await loginAs(page, SELLER);
   await seller.setViewportSize({ width: 375, height: 812 });
