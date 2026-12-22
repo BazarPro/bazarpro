@@ -347,7 +347,8 @@
     "sellersTile": "Sellers",
     "qrDownload": "Download the QR code of the bazaar page (PNG)",
     "qrShort": "QR code",
-    "qrFailed": "The QR code could not be created."
+    "qrFailed": "The QR code could not be created.",
+    "volunteersTile": "Volunteer plan"
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -456,7 +457,7 @@
     "appoint": "Make helper",
     "noAccess": "No permission",
     "addHelper": "Add helper",
-    "noHelpers": "No helpers yet. Use “Add helper” to make participants helpers.",
+    "noHelpers": "No helpers yet. Appoint participants via “Add” or put them on the volunteer plan.",
     "sortClash_one": "{{count}} basket has the same pattern as another one and differs by the extra letter only.",
     "sortClash_other": "{{count}} baskets have the same pattern as another one and differ by the extra letter only. The sorting sheets point this out.",
     "sortClashNote": "Note: another basket has the same pattern. Check the dark box with the extra letter: labels without the box belong in the basket without the box.",
@@ -515,7 +516,19 @@
     "unregisterConfirm_other": "Unregister {{count}} sellers",
     "unregistered_one": "{{count}} seller unregistered",
     "unregistered_other": "{{count}} sellers unregistered",
-    "unregisteredNone": "Meanwhile everyone has registered items – nobody was unregistered."
+    "unregisteredNone": "Meanwhile everyone has registered items – nobody was unregistered.",
+    "allRoles": "All roles",
+    "filterRole": "Filter by role",
+    "roleRights": "App permissions",
+    "roleTasks": "Volunteer plan",
+    "allRights": "All permissions",
+    "roleShort": {
+      "intake": "Intake",
+      "sale": "Checkout",
+      "return": "Returns",
+      "payout": "Payout",
+      "cashSummary": "Cash summary"
+    }
   },
   "settle": {
     "seller": "Seller",
@@ -868,7 +881,8 @@
     "sendTo": "Send to {{count}} sellers",
     "send": "Send",
     "pickup": "Only sellers with items still to pick up",
-    "withoutItems": "Only sellers without registered items"
+    "withoutItems": "Only sellers without registered items",
+    "volunteers": "Only signed-up volunteers (with an account)"
   },
   "staff": {
     "negotiate": "Negotiating",

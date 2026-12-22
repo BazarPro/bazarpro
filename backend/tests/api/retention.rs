@@ -268,6 +268,15 @@ async fn after_the_settlement_sold_items_go_and_the_settlement_stays(db: PgPool)
 async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: PgPool) {
     let Bazaar { desk, cover, .. } = bazaar(&db).await;
     end_event(&db, desk.event, "13 months").await;
+    exec(
+        &db,
+        "WITH task AS (
+           INSERT INTO volunteer_tasks (event_id, title, starts, ends, capacity, supplies, variants, instructions)
+           VALUES ($1, 'Kasse', 1, 2, 1, false, '{}', '') RETURNING id, event_id)
+         INSERT INTO volunteer_entries (event_id, task_id, guest) SELECT event_id, id, 'Eva' FROM task",
+        desk.event,
+    )
+    .await;
     run(&desk, None).await;
 
     let id = json!({ "id": desk.event });
@@ -297,6 +306,7 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
         0
     );
     for sql in [
+        "SELECT count(*) FROM volunteer_entries WHERE event_id = $1 AND guest IS NOT NULL",
         "SELECT count(*) FROM event_broadcasts WHERE event_id = $1",
         "SELECT count(*) FROM event_location_categories WHERE event_id = $1",
         "SELECT count(*) FROM event_products WHERE event_id = $1 AND internal_note IS NOT NULL",

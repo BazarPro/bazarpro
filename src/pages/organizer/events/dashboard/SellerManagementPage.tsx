@@ -1,4 +1,3 @@
-import { CalendarDays } from 'lucide-react';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -12,7 +11,7 @@ import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBa
 import { FeeGroupBadge } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
 import { useQuery } from '../../../../lib/api/react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { Badge } from '../../../../components/ui/badge';
@@ -25,6 +24,7 @@ import {
   TableRow,
 } from '../../../../components/ui/table';
 import {
+  Calendar,
   CheckCircle2,
   Mail,
   Phone,
@@ -66,7 +66,11 @@ import { ExcludedBadge } from '../../../../components/participation/ExcludedBadg
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
-import type { BroadcastAudience } from '../../../../shared/constants';
+import {
+  HELPER_PERMISSIONS,
+  type BroadcastAudience,
+  type HelperPermission,
+} from '../../../../shared/constants';
 
 const NO_LABELS: Id<'products'>[] = [];
 
@@ -75,8 +79,14 @@ type SellerFilter = 'all' | 'open' | 'paid' | 'helpers' | 'withoutItems';
 /** All sellers, those without a group, or the id of one fee group */
 type GroupFilter = 'all' | 'none' | (string & {});
 
+/** All helpers, those with one right in the app, or those with one task of the volunteer plan */
+type RoleFilter = 'all' | `right:${HelperPermission}` | `task:${string}`;
+
+const rightsOf = (v: VendorWithCalculations): readonly HelperPermission[] =>
+  v.isHelper ? (v.helperPermissions ?? HELPER_PERMISSIONS) : [];
+
 export function SellerManagementPage() {
-  const { t } = useTranslation(['organizer', 'events']);
+  const { t } = useTranslation('organizer');
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -86,6 +96,7 @@ export function SellerManagementPage() {
     () => (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all'
   );
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [walkInDialogOpen, setWalkInDialogOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastAudience, setBroadcastAudience] = useState<BroadcastAudience>('all');
@@ -134,6 +145,31 @@ export function SellerManagementPage() {
       ? groupFilter
       : 'all';
 
+  // Who helps at what: rights in the app and tasks of the volunteer plan
+  const plan = useQuery(
+    api.volunteers.plan,
+    canBroadcast ? { eventId: eventId as Id<'events'>, roster: true } : 'skip'
+  );
+  const tasksBySeller = useMemo(() => {
+    const titles = new Map(plan?.tasks.map((task) => [task.id, task.title]));
+    const sellers = new Map<string, string[]>();
+    for (const { userId, taskId } of plan?.entries ?? []) {
+      const title = titles.get(taskId);
+      if (!userId || !title) continue;
+      const own = sellers.get(userId) ?? [];
+      if (!own.includes(title)) sellers.set(userId, [...own, title]);
+    }
+    return sellers;
+  }, [plan]);
+  const taskTitles = [...new Set([...tasksBySeller.values()].flat())].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  // A task nobody does any more filters nothing
+  const shownRoleFilter =
+    roleFilter.startsWith('task:') && !taskTitles.includes(roleFilter.slice(5))
+      ? 'all'
+      : roleFilter;
+
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
 
@@ -144,9 +180,19 @@ export function SellerManagementPage() {
     if (activeFilter === 'paid') {
       result = result.filter((v) => v.settlement === 'settled' || v.settlement === 'clear');
     }
-    if (activeFilter === 'helpers') result = result.filter((v) => v.isHelper);
+    if (activeFilter === 'helpers') {
+      result = result.filter((v) => {
+        const tasks = tasksBySeller.get(v._id) ?? [];
+        if (shownRoleFilter === 'all') return v.isHelper || tasks.length > 0;
+        return shownRoleFilter.startsWith('task:')
+          ? tasks.includes(shownRoleFilter.slice(5))
+          : rightsOf(v).some((right) => shownRoleFilter === `right:${right}`);
+      });
+    }
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
-    if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    // The helpers are filtered by role instead
+    if (activeFilter === 'helpers') result = [...result];
+    else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -167,7 +213,7 @@ export function SellerManagementPage() {
     }
 
     return result;
-  }, [vendors, searchTerm, activeFilter, shownGroupFilter]);
+  }, [vendors, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const withoutItems = (vendors ?? []).filter((v) => v.withoutItems).length;
   const openBroadcast = (audience: BroadcastAudience) => {
@@ -180,9 +226,11 @@ export function SellerManagementPage() {
   };
 
   const pendingGroups =
-    shownGroupFilter === 'all' || shownGroupFilter === 'none' ? 0 : pendingIn(shownGroupFilter);
+    activeFilter === 'helpers' || shownGroupFilter === 'all' || shownGroupFilter === 'none'
+      ? 0
+      : pendingIn(shownGroupFilter);
   const emptyText =
-    activeFilter === 'helpers' && !searchTerm && shownGroupFilter === 'all'
+    activeFilter === 'helpers' && !searchTerm && shownRoleFilter === 'all'
       ? t('sellers.noHelpers')
       : undefined;
 
@@ -190,7 +238,9 @@ export function SellerManagementPage() {
   if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
 
   // The role column only when someone in the list has one: else it stays empty
-  const showRoles = filteredVendors.some((v) => v.isHelper || event?.organizerId === v._id);
+  const showRoles = filteredVendors.some(
+    (v) => v.isHelper || event?.organizerId === v._id || activeFilter === 'helpers'
+  );
 
   return (
     <div className="page-wide space-y-6 pb-20">
@@ -280,14 +330,6 @@ export function SellerManagementPage() {
         />
       )}
 
-      {canManageHelpers && (
-        <Button asChild variant="outline">
-          <Link to={`/events/view/${eventId}/volunteers`}>
-            <CalendarDays />
-            {t('events:volunteers.title')}
-          </Link>
-        </Button>
-      )}
       {clashingCodes.size > 0 && (
         <Alert variant="warning">
           <AlertTriangle />
@@ -321,7 +363,33 @@ export function SellerManagementPage() {
         </Tabs>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          {feeGroups.length > 0 && (
+          {activeFilter === 'helpers' && (
+            <NativeSelect
+              aria-label={t('sellers.filterRole')}
+              className="w-full sm:w-52"
+              value={shownRoleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
+            >
+              <option value="all">{t('sellers.allRoles')}</option>
+              <optgroup label={t('sellers.roleRights')}>
+                {HELPER_PERMISSIONS.map((right) => (
+                  <option key={right} value={`right:${right}`}>
+                    {t(`sellers.roleShort.${right}`)}
+                  </option>
+                ))}
+              </optgroup>
+              {taskTitles.length > 0 && (
+                <optgroup label={t('sellers.roleTasks')}>
+                  {taskTitles.map((title) => (
+                    <option key={title} value={`task:${title}`}>
+                      {title}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </NativeSelect>
+          )}
+          {activeFilter !== 'helpers' && feeGroups.length > 0 && (
             <NativeSelect
               aria-label={t('sellerFeeGroup.filter')}
               className="w-full sm:w-52"
@@ -448,7 +516,7 @@ export function SellerManagementPage() {
                         <SettlementBadge vendor={v} />
                       </TableCell>
                       {showRoles && (
-                        <TableCell className="text-center">
+                        <TableCell className="min-w-40 whitespace-normal text-center">
                           {isOwner ? (
                             <Badge variant="default" className="bg-primary hover:bg-primary gap-1">
                               <Crown className="h-3 w-3" /> {t('sellers.owner')}
@@ -458,6 +526,9 @@ export function SellerManagementPage() {
                               <ShieldCheck className="h-3 w-3" /> {t('sellers.helpers')}
                             </Badge>
                           ) : null}
+                          {activeFilter === 'helpers' && (
+                            <HelperRoles vendor={v} tasks={tasksBySeller.get(v._id)} />
+                          )}
                         </TableCell>
                       )}
                       <TableCell>
@@ -505,6 +576,9 @@ export function SellerManagementPage() {
                         <div className="break-all text-xs text-muted-foreground">
                           {v.managedByEventId ? t('sellers.walkInCreated') : v.email}
                         </div>
+                        {activeFilter === 'helpers' && (
+                          <HelperRoles vendor={v} tasks={tasksBySeller.get(v._id)} />
+                        )}
                       </div>
                     </div>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -578,6 +652,37 @@ export function SellerManagementPage() {
         action={helperAction}
         onActionChange={setHelperAction}
       />
+    </div>
+  );
+}
+
+/** What a helper does: their rights in the app, then their tasks in the volunteer plan */
+function HelperRoles({ vendor, tasks }: { vendor: VendorWithCalculations; tasks?: string[] }) {
+  const { t } = useTranslation('organizer');
+  const rights = rightsOf(vendor);
+  return (
+    <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+      {rights.length > 0 && (
+        <div>
+          {rights.length === HELPER_PERMISSIONS.length
+            ? t('sellers.allRights')
+            : rights.map((right) => t(`sellers.roleShort.${right}`)).join(', ')}
+        </div>
+      )}
+      {!!tasks?.length && (
+        <ul
+          className="flex flex-wrap gap-1 @4xl:justify-center"
+          aria-label={t('sellers.roleTasks')}
+        >
+          {tasks.map((title) => (
+            <li key={title}>
+              <Badge variant="outline" title={t('sellers.roleTasks')}>
+                <Calendar /> {title}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

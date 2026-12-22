@@ -1,7 +1,16 @@
 import type { Doc, Id } from '../lib/api/types';
+import type { Locale } from './constants';
+import { formatBerlinDate, formatBerlinRange, formatBerlinTime } from './berlinTime';
 export type PlanningEvent = Pick<
   Doc<'events'>,
-  '_id' | 'organizerId' | 'startDate' | 'endDate' | 'sellerLogistics' | 'features'
+  | '_id'
+  | 'title'
+  | 'location'
+  | 'organizerId'
+  | 'startDate'
+  | 'endDate'
+  | 'sellerLogistics'
+  | 'features'
 >;
 export type TaskDetails = {
   title: string;
@@ -38,6 +47,48 @@ export type VolunteerAction =
   | { type: 'join'; id: string; seller?: string; guest?: string; variant?: string }
   | { type: 'confirm'; id: string; confirmed: boolean }
   | { type: 'rewards'; rules: Reward[] };
+
+/** How many of a variety are promised already */
+export function takenOf(task: VolunteerTask, variant: string): number {
+  return Object.hasOwn(task.counts, variant) ? task.counts[variant] : 0;
+}
+
+/** Places left: the total, or less when the varieties together allow less */
+export function freePlaces(task: VolunteerTask): number {
+  const total = task.capacity - task.taken;
+  const variants = Object.entries(task.variants);
+  if (!variants.length) return total;
+  return Math.min(
+    total,
+    variants.reduce((sum, [name, limit]) => sum + limit - takenOf(task, name), 0)
+  );
+}
+
+/** Places taken and in total over several tasks */
+export function staffing(tasks: VolunteerTask[]) {
+  const taken = tasks.reduce((sum, task) => sum + task.taken, 0);
+  const free = tasks.reduce((sum, task) => sum + freePlaces(task), 0);
+  return { taken, free, total: taken + free };
+}
+
+/** "9:00–11:00", with the days when it goes past midnight */
+export function taskTime(task: Pick<TaskDetails, 'starts' | 'ends'>, locale: Locale): string {
+  return formatBerlinDate(task.starts) === formatBerlinDate(task.ends)
+    ? `${formatBerlinTime(task.starts)}–${formatBerlinTime(task.ends)}`
+    : formatBerlinRange(task.starts, task.ends, locale);
+}
+
+/** The tasks in order, one group per day */
+export function byDay<T extends TaskDetails>(tasks: T[], locale: Locale) {
+  const days: { day: string; tasks: T[] }[] = [];
+  for (const task of tasks) {
+    const day = formatBerlinDate(task.starts, locale);
+    const last = days.at(-1);
+    if (last?.day === day) last.tasks.push(task);
+    else days.push({ day, tasks: [task] });
+  }
+  return days;
+}
 
 const hour = 3600000;
 export function suggestedTasks(

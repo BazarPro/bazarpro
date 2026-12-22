@@ -347,7 +347,8 @@
     "sellersTile": "Verkäufer",
     "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
     "qrShort": "QR-Code",
-    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
+    "volunteersTile": "Helferplan"
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -456,7 +457,7 @@
     "appoint": "Als Helfer ernennen",
     "noAccess": "Keine Berechtigung",
     "addHelper": "Helfer hinzufügen",
-    "noHelpers": "Noch keine Helfer. Über „Helfer hinzufügen“ ernennst du Teilnehmer zu Helfern.",
+    "noHelpers": "Noch keine Helfer. Ernenne Teilnehmer über „Hinzufügen“ oder trage sie im Helferplan ein.",
     "sortClash_one": "{{count}} Korb hat dasselbe Muster wie ein anderer und unterscheidet sich nur im Zusatzbuchstaben.",
     "sortClash_other": "{{count}} Körbe haben dasselbe Muster wie ein anderer und unterscheiden sich nur im Zusatzbuchstaben. Die Sortierblätter weisen darauf hin.",
     "sortClashNote": "Achtung: Ein anderer Korb hat dasselbe Muster. Achte auf das dunkle Kästchen mit dem Zusatzbuchstaben: Etiketten ohne Kästchen gehören in den Korb ohne Kästchen.",
@@ -515,7 +516,19 @@
     "unregisterConfirm_other": "{{count}} Verkäufer abmelden",
     "unregistered_one": "{{count}} Verkäufer abgemeldet",
     "unregistered_other": "{{count}} Verkäufer abgemeldet",
-    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet."
+    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet.",
+    "allRoles": "Alle Rollen",
+    "filterRole": "Nach Rolle filtern",
+    "roleRights": "Rechte in der App",
+    "roleTasks": "Helferplan",
+    "allRights": "Alle Rechte",
+    "roleShort": {
+      "intake": "Warenannahme",
+      "sale": "Kasse",
+      "return": "Rückgabe",
+      "payout": "Auszahlung",
+      "cashSummary": "Kassensturz"
+    }
   },
   "settle": {
     "seller": "Verkäufer",
@@ -868,7 +881,8 @@
     "sendTo": "An {{count}} Verkäufer senden",
     "send": "Senden",
     "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln",
-    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel"
+    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel",
+    "volunteers": "Nur eingetragene Helfer (mit Konto)"
   },
   "staff": {
     "negotiate": "Verhandeln",

@@ -1,212 +1,278 @@
-import { CalendarDays, ChevronDown, Plus } from 'lucide-react';
+import { useId, useState } from 'react';
+import { CakeSlice, GlassWater, ListPlus, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import type { SaveVolunteerChange } from '../../hooks/useVolunteerChange';
+import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
-import { toLocalValue, localTime } from '../../lib/eventDates';
-import { formatBerlinRange, formatBerlinDate, formatBerlinTime } from '../../shared/berlinTime';
+import { localTime, toLocalValue } from '../../lib/eventDates';
+import { formatBerlinDate, formatBerlinRange } from '../../shared/berlinTime';
 import {
   copyTasks,
   splitTask,
   suggestedTasks,
-  type VolunteerAction,
-  type TaskDetails,
+  taskTime,
   type PlanningEvent,
-  type VolunteerTask,
   type Reward,
+  type TaskDetails,
+  type VolunteerTask,
 } from '../../shared/volunteers';
-import { Card } from '../ui/card';
-import { Input } from '../ui/input';
 import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import { Input } from '../ui/input';
 import { NativeSelect } from '../ui/native-select';
 
-type Save = (action: VolunteerAction) => Promise<boolean>;
-type Props = { event: PlanningEvent; save: Save };
+type Props = { event: PlanningEvent; save: SaveVolunteerChange; busy: boolean };
 
-export function TaskEditor({
+/** Label above its field */
+const field = 'grid gap-1.5 text-sm font-medium';
+
+const PRESETS = {
+  cake: {
+    icon: CakeSlice,
+    variants: [
+      ['fruit', 3],
+      ['chocolate', 3],
+    ],
+  },
+  drinks: {
+    icon: GlassWater,
+    variants: [
+      ['water', 6],
+      ['juice', 6],
+    ],
+  },
+  custom: { icon: ListPlus, variants: [] },
+} as const;
+type Preset = keyof typeof PRESETS;
+
+/** Creates or changes a shift or a supply list. */
+export function TaskEditorDialog({
   event,
   save,
+  busy,
   task,
   supplies,
-  preset,
-  cancel,
-}: Props & {
-  task?: VolunteerTask;
-  preset?: { title: string; variants: [string, number][] };
-  supplies: boolean;
-  cancel: () => void;
-}) {
+  onClose,
+}: Props & { task?: VolunteerTask; supplies: boolean; onClose: () => void }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const [variants, setVariants] = useState(
-    () => preset?.variants ?? Object.entries(task?.variants ?? {})
+  const [preset, setPreset] = useState<Preset>('custom');
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [variants, setVariants] = useState<[string, number][]>(() =>
+    Object.entries(task?.variants ?? {})
   );
   const [capacity, setCapacity] = useState<number | undefined>(task?.capacity);
+  const [minutes, setMinutes] = useState(0);
   const sum = variants.reduce((total, [, limit]) => total + limit, 0);
   const places = capacity ?? (variants.length ? Math.min(999, sum) : 4);
   const locked = !!task?.taken;
-  const [minutes, setMinutes] = useState(0);
+
+  const choosePreset = (next: Preset) => {
+    setPreset(next);
+    setTitle(next === 'custom' ? '' : t(next));
+    setVariants(PRESETS[next].variants.map(([name, limit]) => [t(name), limit]));
+    setCapacity(undefined);
+  };
+
   return (
-    <form
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2 sm:p-5 [&_label]:grid [&_label]:gap-1.5"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const form = new FormData(e.currentTarget);
-        const read = (key: string) => String(form.get(key) ?? '').trim();
-        const data: TaskDetails = {
-          title: read('title'),
-          instructions: read('instructions'),
-          capacity: Number(read('capacity')),
-          starts: locked ? task.starts : localTime(read('starts')),
-          ends: locked ? task.ends : localTime(read('ends')),
-          supplies,
-          variants: Object.fromEntries(variants.map(([v, n]) => [v.trim(), n])),
-        };
-        const tasks = minutes ? splitTask(data, minutes) : [data];
-        if (
-          !tasks.length ||
-          !data.title ||
-          data.ends <= data.starts ||
-          variants.some(([v]) => !v.trim()) ||
-          Object.keys(data.variants).length !== variants.length
-        ) {
-          toast.error(t('invalid'));
-          return;
-        }
-        if (await save(task ? { type: 'edit', id: task.id, task: data } : { type: 'add', tasks }))
-          cancel();
-      }}
-    >
-      <label>
-        {t(supplies ? 'listTitle' : 'name')}
-        <Input
-          required
-          name="title"
-          placeholder={t(supplies ? 'listExample' : 'shiftExample')}
-          maxLength={100}
-          defaultValue={task?.title ?? preset?.title}
-        />
-      </label>
-      <label>
-        {t(supplies ? 'quantity' : minutes ? 'perShift' : 'capacity')}
-        <Input
-          type="number"
-          name="capacity"
-          required
-          min={task?.taken || 1}
-          max={999}
-          value={places || ''}
-          onChange={(e) => setCapacity(Number(e.target.value))}
-        />
-      </label>
-      <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-        <label className="min-w-0">
-          {t(supplies ? 'deliveryFrom' : 'from')}
-          <Input
-            type="datetime-local"
-            name="starts"
-            required
-            disabled={locked}
-            defaultValue={toLocalValue(task?.starts ?? event.startDate)}
-          />
-        </label>
-        <label className="min-w-0">
-          {t(supplies ? 'deliveryUntil' : 'until')}
-          <Input
-            type="datetime-local"
-            name="ends"
-            required
-            disabled={locked}
-            defaultValue={toLocalValue(task?.ends ?? event.endDate)}
-          />
-        </label>
-      </div>
-      {locked && <p className="text-muted-foreground sm:col-span-2">{t('locked')}</p>}
-      {supplies && (
-        <fieldset disabled={locked} className="space-y-2 sm:col-span-2">
-          {variants.map(([name, limit], i) => (
-            <div key={i} className="flex items-end gap-2">
-              <label className="min-w-0 flex-1">
-                {t('variety')}
-                <Input
-                  value={name}
-                  required
-                  maxLength={100}
-                  onChange={(e) =>
-                    setVariants(variants.map((v, j) => (i === j ? [e.target.value, limit] : v)))
-                  }
-                />
-              </label>
-              <label className="w-24">
-                {t('limit')}
-                <Input
-                  value={limit || ''}
-                  required
-                  type="number"
-                  min={1}
-                  max={999}
-                  onChange={(e) =>
-                    setVariants(
-                      variants.map((v, j) => (i === j ? [name, Number(e.target.value)] : v))
-                    )
-                  }
-                />
-              </label>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>
+            {t(task ? (supplies ? 'editList' : 'editShift') : supplies ? 'newList' : 'newShift')}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          className="grid gap-4 sm:grid-cols-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            const read = (key: string) => String(form.get(key) ?? '').trim();
+            const data: TaskDetails = {
+              title: title.trim(),
+              instructions: read('instructions'),
+              capacity: places,
+              starts: locked ? task.starts : localTime(read('starts')),
+              ends: locked ? task.ends : localTime(read('ends')),
+              supplies,
+              variants: Object.fromEntries(variants.map(([v, n]) => [v.trim(), n])),
+            };
+            const tasks = minutes ? splitTask(data, minutes) : [data];
+            if (
+              !tasks.length ||
+              !data.title ||
+              data.ends <= data.starts ||
+              variants.some(([v]) => !v.trim()) ||
+              Object.keys(data.variants).length !== variants.length
+            ) {
+              toast.error(t('invalid'));
+              return;
+            }
+            const saved = await save(
+              task ? { type: 'edit', id: task.id, task: data } : { type: 'add', tasks }
+            );
+            if (saved) onClose();
+          }}
+        >
+          {supplies && !task && (
+            <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+              {(Object.keys(PRESETS) as Preset[]).map((key) => {
+                const Icon = PRESETS[key].icon;
+                return (
+                  <Button
+                    key={key}
+                    type="button"
+                    size="sm"
+                    variant={preset === key ? 'soft' : 'outline'}
+                    aria-pressed={preset === key}
+                    onClick={() => choosePreset(key)}
+                  >
+                    <Icon className="max-sm:hidden" /> {t(key)}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          <label className={field}>
+            {t(supplies ? 'listTitle' : 'name')}
+            <Input
+              required
+              placeholder={t(supplies ? 'listExample' : 'shiftExample')}
+              maxLength={100}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <label className={field}>
+            {t(supplies ? 'quantity' : minutes ? 'perShift' : 'capacity')}
+            <Input
+              type="number"
+              required
+              min={task?.taken || 1}
+              max={999}
+              value={places || ''}
+              onChange={(e) => setCapacity(Number(e.target.value))}
+            />
+          </label>
+          <label className={field}>
+            {t(supplies ? 'deliveryFrom' : 'from')}
+            <Input
+              type="datetime-local"
+              name="starts"
+              required
+              disabled={locked}
+              defaultValue={toLocalValue(task?.starts ?? event.startDate)}
+            />
+          </label>
+          <label className={field}>
+            {t(supplies ? 'deliveryUntil' : 'until')}
+            <Input
+              type="datetime-local"
+              name="ends"
+              required
+              disabled={locked}
+              defaultValue={toLocalValue(task?.ends ?? event.endDate)}
+            />
+          </label>
+          {locked && <p className="text-sm text-muted-foreground sm:col-span-2">{t('locked')}</p>}
+          {supplies && (
+            <fieldset disabled={locked} className="min-w-0 space-y-2 sm:col-span-2">
+              {variants.map(([name, limit], i) => (
+                <div key={i} className="flex items-end gap-2">
+                  <label className={`${field} min-w-0 flex-1`}>
+                    {t('variety')}
+                    <Input
+                      value={name}
+                      required
+                      maxLength={100}
+                      onChange={(e) =>
+                        setVariants(variants.map((v, j) => (i === j ? [e.target.value, limit] : v)))
+                      }
+                    />
+                  </label>
+                  <label className={`${field} w-24`}>
+                    {t('limit')}
+                    <Input
+                      value={limit || ''}
+                      required
+                      type="number"
+                      min={1}
+                      max={999}
+                      onChange={(e) =>
+                        setVariants(
+                          variants.map((v, j) => (i === j ? [name, Number(e.target.value)] : v))
+                        )
+                      }
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('removeVariety', { name })}
+                    onClick={() => setVariants(variants.filter((_, j) => i !== j))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              ))}
               <Button
                 type="button"
                 variant="outline"
-                aria-label={t('remove')}
-                onClick={() => setVariants(variants.filter((_, j) => i !== j))}
+                size="sm"
+                disabled={variants.length >= 50}
+                onClick={() => setVariants([...variants, ['', 5]])}
               >
-                ×
+                <Plus /> {t('more')}
               </Button>
+              {variants.length > 0 && !task && (
+                <p className="text-xs text-muted-foreground">{t('totalHint')}</p>
+              )}
+            </fieldset>
+          )}
+          {!supplies && !task && (
+            <div className="sm:col-span-2">
+              <Duration minutes={minutes} onChange={setMinutes} />
             </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={variants.length >= 50}
-            onClick={() => setVariants([...variants, ['', 5]])}
-          >
-            <Plus /> {t('more')}
-          </Button>
-        </fieldset>
-      )}
-      {!supplies && !task && <Duration minutes={minutes} onChange={setMinutes} />}
-      {!!variants.length && !task && (
-        <p className="text-xs text-muted-foreground sm:col-span-2">{t('totalHint')}</p>
-      )}
-      <label className={supplies || task ? 'sm:col-span-2' : undefined}>
-        {t(supplies ? 'listNote' : 'note')}
-        <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
-      </label>
-
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <Button type="submit">{t('save')}</Button>
-        <Button type="button" variant="outline" onClick={cancel}>
-          {t('cancel')}
-        </Button>
-      </div>
-    </form>
+          )}
+          <label className={`${field} sm:col-span-2`}>
+            {t(supplies ? 'listNote' : 'note')}
+            <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
+          </label>
+          <DialogFooter className="sm:col-span-2">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t('save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-export function Templates({
-  event,
-  save,
-  existing,
-  hasRewards,
-  onAdd,
-}: Props & { existing: number; hasRewards: boolean; onAdd: () => void }) {
-  const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
+/** The start of an empty plan: a proposal from the bazaar's times or an earlier bazaar. */
+export function Templates({ event, save, busy, hasRewards }: Props & { hasRewards: boolean }) {
+  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
+  const id = useId();
   const [source, setSource] = useState('');
   const [excluded, setExcluded] = useState<number[]>([]);
   const [capacities, setCapacities] = useState<Record<number, number>>({});
-  const sources = existing
-    ? []
-    : (events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? []);
+  const sources =
+    events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? [];
   const previous = sources.find((e) => e._id === source);
   const plan = useQuery(api.volunteers.plan, previous ? { eventId: previous._id } : 'skip');
   const [minutes, setMinutes] = useState(0);
@@ -231,13 +297,13 @@ export function Templates({
   const invalid = tasks.some(
     ({ capacity }) => !Number.isInteger(capacity) || capacity < 1 || capacity > 999
   );
-  const locale = i18n.language.startsWith('en') ? 'en' : 'de';
+  const locale = sharedLocale();
   const date = formatBerlinDate(event.startDate, locale);
   const sameDay = base.every(
     (row) =>
       formatBerlinDate(row.starts, locale) === date && formatBerlinDate(row.ends, locale) === date
   );
-  const tooMany = selected.some((batch) => !batch.length) || tasks.length + existing > 250;
+  const tooMany = selected.some((batch) => !batch.length) || tasks.length > 250;
   const rules = plan?.rewards.flatMap((rule) => {
     const old = previous?.features?.feeGroups?.find((g) => g.id === rule.groupId);
     const match = event.features?.feeGroups?.find(
@@ -246,251 +312,256 @@ export function Templates({
     );
     return match ? [{ ...rule, groupId: match.id }] : [];
   });
+  const count = tasks.reduce((sum, row) => sum + row.capacity, 0);
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:px-5">
-        <details className="group/options min-w-0 flex-1 open:max-sm:basis-full">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-medium">
-            <span className="min-w-0 break-words">
-              {previous?.title ?? t(sources.length ? 'options' : 'duration')}
-              {!!minutes && ' · ' + t('durationLabel', { minutes })}
-            </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open/options:rotate-180" />
-          </summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 [&_label]:grid [&_label]:gap-1">
-            {!!sources.length && (
-              <label className="min-w-0">
-                {t('template')}
-                <NativeSelect
-                  value={source}
-                  onChange={(e) => {
-                    setSource(e.target.value);
-                    setCapacities({});
-                    setExcluded([]);
-                  }}
-                >
-                  <option value="">{t('suggested')}</option>
-                  {sources.map((e) => (
-                    <option key={e._id} value={e._id}>
-                      {e.title} · {new Date(e.startDate).getFullYear()}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-            )}
-            <Duration minutes={minutes} onChange={setMinutes} />
-          </div>
-        </details>
-        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
-          <Plus />
-          {t('add')}
-        </Button>
+    <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+        <div>
+          <h2 className="text-lg font-semibold">{t('proposal')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {previous ? t('proposalCopied', { event: previous.title }) : t('proposalText')}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
+          {sources.length > 0 && (
+            <label className={`${field} sm:w-52`}>
+              {t('template')}
+              <NativeSelect
+                value={source}
+                onChange={(e) => {
+                  setSource(e.target.value);
+                  setCapacities({});
+                  setExcluded([]);
+                }}
+              >
+                <option value="">{t('suggested')}</option>
+                {sources.map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.title} · {new Date(e.startDate).getFullYear()}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
+          <Duration minutes={minutes} onChange={setMinutes} />
+        </div>
       </div>
-      {!!base.length && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-y bg-muted/50 px-4 py-2 text-xs font-medium sm:px-5">
-          <span className="flex items-center gap-2 max-sm:w-full">
-            <CalendarDays className="size-4 text-primary" />
-            {sameDay ? date : t('preview')}
-          </span>
-          <button
-            type="button"
-            className="text-primary hover:underline sm:ml-auto sm:mr-4"
-            onClick={() => setExcluded(selected.length ? base.map((_, i) => i) : [])}
-          >
-            {t(selected.length ? 'clearAll' : 'selectAll')}
-          </button>
-          <span className="min-w-16 text-center">{t(minutes ? 'perShift' : 'spots')}</span>
+      {base.length > 0 && (
+        <div className="flex items-center gap-3 border-y bg-muted/50 px-4 py-2.5 text-sm font-semibold sm:px-5">
+          <Checkbox
+            aria-label={t('selectAll')}
+            checked={
+              selected.length === base.length ? true : selected.length ? 'indeterminate' : false
+            }
+            onCheckedChange={() =>
+              setExcluded(selected.length === base.length ? base.map((_, i) => i) : [])
+            }
+          />
+          <span className="min-w-0 flex-1">{sameDay ? date : t('shifts')}</span>
+          <span className="w-20 text-center">{t('spots')}</span>
         </div>
       )}
-      <div className="divide-y px-4 sm:px-5">
+      <ul className="divide-y">
         {base.map((row, i) => {
           const checked = !excluded.includes(i);
           return (
-            <div key={i} className="flex items-center gap-2 py-2">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 accent-primary"
-                  checked={checked}
-                  onChange={(e) =>
-                    setExcluded(
-                      e.target.checked ? excluded.filter((n) => n !== i) : [...excluded, i]
-                    )
+            <li key={i} className="flex items-center gap-3 px-4 py-2 text-sm sm:px-5">
+              <Checkbox
+                id={`${id}-${i}`}
+                checked={checked}
+                onCheckedChange={(on) =>
+                  setExcluded(on ? excluded.filter((n) => n !== i) : [...excluded, i])
+                }
+              />
+              <label
+                htmlFor={`${id}-${i}`}
+                className="grid min-w-0 flex-1 cursor-pointer items-center sm:grid-cols-2 sm:gap-4"
+              >
+                <span
+                  className={
+                    checked ? 'break-words font-medium' : 'break-words text-muted-foreground'
                   }
-                />
-                <span className="grid min-w-0 flex-1 items-center sm:grid-cols-2">
-                  <span
-                    className={
-                      checked ? 'break-words font-medium' : 'break-words text-muted-foreground'
-                    }
-                  >
-                    {row.title}
-                  </span>
-                  <span className="text-xs tabular-nums text-muted-foreground sm:text-sm">
-                    {sameDay
-                      ? formatBerlinTime(row.starts) + '–' + formatBerlinTime(row.ends)
-                      : formatBerlinRange(row.starts, row.ends, locale)}
-                  </span>
+                >
+                  {row.title}
+                </span>
+                <span className="tabular-nums text-muted-foreground max-sm:text-xs">
+                  {sameDay
+                    ? taskTime(row, locale)
+                    : formatBerlinRange(row.starts, row.ends, locale)}
+                  {batches[i].length > 1 && ` · ${t('shiftCount', { count: batches[i].length })}`}
                 </span>
               </label>
-              {batches[i].length > 1 && (
-                <span className="text-xs text-muted-foreground">{batches[i].length} ×</span>
-              )}
               <Input
                 type="number"
                 min={1}
                 max={999}
                 disabled={!checked}
-                aria-label={row.title + ' · ' + t(minutes && !row.supplies ? 'perShift' : 'spots')}
-                className="h-8 w-16 px-2 text-center"
+                aria-label={`${row.title} · ${t(minutes && !row.supplies ? 'perShift' : 'spots')}`}
+                className="w-20 text-center"
                 value={(capacities[i] ?? row.capacity) || ''}
                 onChange={(e) => setCapacities({ ...capacities, [i]: Number(e.target.value) })}
               />
-            </div>
+            </li>
           );
         })}
-      </div>
-      <div className="space-y-2 border-t bg-muted/30 p-4 sm:px-5">
+      </ul>
+      <div className="space-y-2 border-t p-4 text-sm sm:px-5">
         {previous && plan && !base.length && <p>{t('empty')}</p>}
         {hasRewards && previous && <p>{t('keepBonus')}</p>}
-        {!hasRewards && !!rules?.length && (
-          <p>
-            {t('bonus')} · {rules.length}
-          </p>
-        )}
+        {!hasRewards && !!rules?.length && <p>{t('bonusLevels', { count: rules.length })}</p>}
         {!hasRewards && rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <strong aria-live="polite">
-            {t('summary', {
-              count: tasks.length,
-              places: t('places', { count: tasks.reduce((sum, row) => sum + row.capacity, 0) }),
-            })}
-          </strong>
-          <Button
-            disabled={!tasks.length || tooMany || invalid}
-            className="h-auto whitespace-normal max-sm:w-full"
-            onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
-          >
-            {previous ? t('copy') : t('generate')}
-          </Button>
-        </div>
         {invalid && <p role="alert">{t('invalidCapacity')}</p>}
         {tooMany && <p role="alert">{t('tooMany')}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span aria-live="polite" className="text-muted-foreground">
+            {t('summary', { count: tasks.length, places: t('places', { count }) })}
+          </span>
+          <Button
+            disabled={busy || !tasks.length || tooMany || invalid}
+            className="max-sm:w-full"
+            onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
+          >
+            {t('create')}
+          </Button>
+        </div>
       </div>
-    </Card>
+    </section>
   );
 }
 
-export function Rewards({ event, save, rules }: Props & { rules: Reward[] }) {
+/** Cheaper fees for sellers who help: from how many shifts on which fee group applies. */
+export function RewardsDialog({
+  event,
+  save,
+  busy,
+  rules,
+  onClose,
+}: Props & { rules: Reward[]; onClose: () => void }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   const groups = event.features?.feeGroups?.filter((g) => g.assignment !== 'selfDeclared') ?? [];
   const [rows, setRows] = useState(rules);
-  function patch(index: number, value: Partial<Reward>) {
-    setRows(rows.map((r, j) => (index === j ? { ...r, ...value } : r)));
-  }
+  const patch = (index: number, value: Partial<Reward>) =>
+    setRows(rows.map((row, i) => (index === i ? { ...row, ...value } : row)));
+
   return (
-    <form
-      className="space-y-3 rounded-xl border bg-card p-4 shadow-xs"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save({ type: 'rewards', rules: rows });
-      }}
-    >
-      <p>{t('bonusHint')}</p>
-      {!groups.length && (
-        <p>
-          {t('groupHint')}{' '}
-          <Link
-            className="text-primary underline"
-            to={`/events/view/${event._id}/settings?tab=fees`}
-          >
-            {t('fees')}
-          </Link>
-        </p>
-      )}
-      {rows.map((r, i) => (
-        <div className="flex flex-wrap items-end gap-2" key={i}>
-          <label>
-            {t('kind')}
-            <NativeSelect
-              value={String(r.supplies)}
-              onChange={(e) => patch(i, { supplies: e.target.value === 'true' })}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('bonus')}</DialogTitle>
+          <DialogDescription>{t('bonusHint')}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4 text-sm"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await save({ type: 'rewards', rules: rows })) onClose();
+          }}
+        >
+          {!groups.length && (
+            <div className="space-y-3 rounded-xl border border-dashed p-5 text-center">
+              <p>{t('groupHint')}</p>
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/events/view/${event._id}/settings?tab=fees`}>{t('fees')}</Link>
+              </Button>
+            </div>
+          )}
+          {rows.map((row, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
+              <label className={`${field} w-20`}>
+                {t('threshold')}
+                <Input
+                  type="number"
+                  required
+                  min={1}
+                  max={250}
+                  value={row.minimum || ''}
+                  onChange={(e) => patch(i, { minimum: Number(e.target.value) })}
+                />
+              </label>
+              <label className={`${field} min-w-32 flex-1`}>
+                {t('kind')}
+                <NativeSelect
+                  value={String(row.supplies)}
+                  onChange={(e) => patch(i, { supplies: e.target.value === 'true' })}
+                >
+                  <option value="false">{t('shifts')}</option>
+                  <option value="true">{t('lists')}</option>
+                </NativeSelect>
+              </label>
+              <label className={`${field} min-w-40 flex-1`}>
+                {t('group')}
+                <NativeSelect
+                  required
+                  value={groups.some((g) => g.id === row.groupId) ? row.groupId : ''}
+                  onChange={(e) => patch(i, { groupId: e.target.value })}
+                >
+                  <option value="">—</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.label} · {g.commission} %
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('removeRule')}
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+          {groups.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={rows.length >= 16}
+              onClick={() =>
+                setRows([
+                  ...rows,
+                  {
+                    supplies: false,
+                    minimum:
+                      1 + Math.max(0, ...rows.filter((r) => !r.supplies).map((r) => r.minimum)),
+                    groupId: groups[0].id,
+                  },
+                ])
+              }
             >
-              <option value="false">{t('shifts')}</option>
-              <option value="true">{t('lists')}</option>
-            </NativeSelect>
-          </label>
-          <label className="w-24">
-            {t('threshold')}
-            <Input
-              type="number"
-              required
-              min={1}
-              max={250}
-              value={r.minimum || ''}
-              onChange={(e) => patch(i, { minimum: Number(e.target.value) })}
-            />
-          </label>
-          <label className="min-w-40 flex-1">
-            {t('group')}
-            <NativeSelect
-              required
-              value={groups.some((g) => g.id === r.groupId) ? r.groupId : ''}
-              onChange={(e) => patch(i, { groupId: e.target.value })}
-            >
-              <option value="">—</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.label} · {g.commission}%
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setRows(rows.filter((_, j) => j !== i))}
-          >
-            {t('remove')}
-          </Button>
-        </div>
-      ))}
-      <div className="flex flex-wrap gap-2">
-        {!!groups.length && (
-          <Button
-            type="button"
-            disabled={rows.length >= 16}
-            variant="outline"
-            onClick={() =>
-              setRows([
-                ...rows,
-                {
-                  supplies: false,
-                  minimum:
-                    1 + Math.max(0, ...rows.filter((r) => !r.supplies).map((r) => r.minimum)),
-                  groupId: groups[0].id,
-                },
-              ])
-            }
-          >
-            + {t('rule')}
-          </Button>
-        )}
-        {(!!rules.length || !!rows.length) && <Button>{t('save')}</Button>}
-      </div>
-    </form>
+              <Plus /> {t('rule')}
+            </Button>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('cancel')}
+            </Button>
+            {(rules.length > 0 || rows.length > 0) && (
+              <Button type="submit" disabled={busy}>
+                {t('save')}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function Duration({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   return (
-    <label>
+    <label className={`${field} sm:w-52`}>
       {t('minutes')}
       <NativeSelect value={minutes} onChange={(e) => onChange(Number(e.target.value))}>
         <option value={0}>{t('keep')}</option>
         {[30, 60, 90, 120, 180].map((n) => (
-          <option key={n}>{n}</option>
+          <option key={n} value={n}>
+            {t('minutesEach', { minutes: n })}
+          </option>
         ))}
       </NativeSelect>
     </label>

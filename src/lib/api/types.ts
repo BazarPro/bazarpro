@@ -321,7 +321,7 @@ export interface Docs {
     senderId: Id<'users'>;
     subject: string;
     body: string;
-    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
+    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
     important: boolean;
     recipientIds: Id<'users'>[];
     createdAt: number;
@@ -369,7 +369,7 @@ export interface Docs {
 }
 
 export type BroadcastView = {
-  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | undefined;
+  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers' | undefined;
   recipientCount?: number | undefined;
   subject: string;
   body: string;
@@ -773,7 +773,10 @@ export interface Api {
   broadcasts: {
     getBroadcastPreview: FunctionReference<
       'query',
-      { eventId: Id<'events'>; audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' },
+      {
+        eventId: Id<'events'>;
+        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+      },
       { recipients: number; left: number; importantLeft: number }
     >;
     sendSellerBroadcast: FunctionReference<
@@ -782,7 +785,7 @@ export interface Api {
         eventId: Id<'events'>;
         subject: string;
         body: string;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
+        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
         important: boolean;
       },
       number

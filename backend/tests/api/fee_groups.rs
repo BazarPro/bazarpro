@@ -862,6 +862,18 @@ async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
             .len(),
         3
     );
+    // A message to the volunteers reaches Anna; Ben did not sign up, the guest has no account
+    let preview = json!({"eventId":m.event,"audience":"volunteers"});
+    let preview = m
+        .app
+        .query(
+            "broadcasts.getBroadcastPreview",
+            preview,
+            Some(&m.organizer),
+        )
+        .await
+        .ok();
+    assert_eq!(preview.body["value"]["recipients"], 1);
     let rules = json!({"type":"rewards","rules":[{"supplies":true,"minimum":1,"groupId":"bakers"},{"supplies":false,"minimum":1,"groupId":"helpers"}]});
     m.volunteer(&m.organizer, rules).await.ok();
     let (product, relation) = m.announced(seller, "Rad", 100.).await;

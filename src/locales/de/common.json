@@ -151,7 +151,8 @@
       "accepted": "mit abgegebenen Artikeln",
       "pickup": "mit abzuholenden Artikeln",
       "unsettled": "noch nicht abgerechnet",
-      "withoutItems": "ohne angemeldete Artikel"
+      "withoutItems": "ohne angemeldete Artikel",
+      "volunteers": "eingetragene Helfer"
     },
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",

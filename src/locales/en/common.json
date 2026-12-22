@@ -151,7 +151,8 @@
       "accepted": "with handed-in items",
       "pickup": "with items to pick up",
       "unsettled": "not yet settled",
-      "withoutItems": "without registered items"
+      "withoutItems": "without registered items",
+      "volunteers": "signed-up volunteers"
     },
     "recipients": " · to {{count}} sellers ({{audience}})",
     "important": "Important",

@@ -1,563 +1,386 @@
-import { Fragment, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  CakeSlice,
-  GlassWater,
-  Plus,
-  CalendarDays,
-  ChevronDown,
-  Check,
-  Gift,
-  ShoppingBasket,
+  ChevronRight,
   Clock,
+  Gift,
+  Megaphone,
+  Plus,
+  Printer,
+  ShoppingBasket,
+  Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
+import { useVolunteerChange } from '../../hooks/useVolunteerChange';
+import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
-import { useMutation, useQuery } from '../../lib/api/react';
+import { useQuery } from '../../lib/api/react';
 import type { VendorWithCalculations } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
-import { formatBerlinRange, formatBerlinDate, formatBerlinTime } from '../../shared/berlinTime';
-import type {
-  PlanningEvent,
-  VolunteerAction,
-  VolunteerEntry,
-  VolunteerTask,
+import {
+  byDay,
+  freePlaces,
+  staffing,
+  taskTime,
+  type PlanningEvent,
+  type VolunteerEntry,
+  type VolunteerTask,
 } from '../../shared/volunteers';
-import { Card } from '../ui/card';
+import { BroadcastDialog } from '../broadcasts/BroadcastDialog';
+import { Meter } from '../participation/Meter';
+import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import { PageSkeleton } from '../ui/loading';
 import { NativeSelect } from '../ui/native-select';
-import { Input } from '../ui/input';
-import { ConfirmDialog } from '../ui/confirm-dialog';
-import { Rewards, TaskEditor, Templates } from './VolunteerSetup';
+import { PageHeader } from '../ui/page-header';
+import { SearchInput } from '../ui/search-input';
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
+import { RewardsDialog, TaskEditorDialog, Templates } from './VolunteerSetup';
+import { VolunteerTaskDialog } from './VolunteerTaskDialog';
+import { entryName } from './volunteerNames';
 
-type Props = { event: PlanningEvent; vendors?: VendorWithCalculations[] };
-export function VolunteerPlanner({ event, vendors }: Props) {
-  const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: vendors !== undefined });
-  const change = useMutation(api.volunteers.change);
-  const [expanded, setExpanded] = useState(false);
-  const [section, setSection] = useState<'shifts' | 'lists' | 'bonus'>('shifts');
-  const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'open' | 'mine'>('all');
-  const [preset, setPreset] = useState<'cake' | 'drinks'>();
-  const root = useRef<HTMLFieldSetElement>(null);
-  const day = (time: number) =>
-    formatBerlinDate(time, i18n.language.startsWith('en') ? 'en' : 'de');
-  const presets = {
-    cake: [
-      [t('fruit'), 3],
-      [t('chocolate'), 3],
-    ],
-    drinks: [
-      [t('water'), 6],
-      [t('juice'), 6],
-    ],
-  } satisfies Record<string, [string, number][]>;
-  const [editors, setEditors] = useState<{ shifts?: string; lists?: string }>({});
-  const now = useNowPassing(plan?.tasks.map((task) => task.starts) ?? []);
-  const manager = vendors !== undefined;
-  if (!plan || (!manager && !plan.tasks.length)) return null;
-  async function save(action: VolunteerAction) {
-    if (busy) return false;
-    setBusy(true);
+type Filter = 'all' | 'open' | 'confirm';
+type Editor = { supplies: boolean; task?: VolunteerTask };
+
+/**
+ * The organizer's volunteer plan, built like the seller list: actions on top, one slim bar
+ * with the state, filters, and the list. A row opens the shift with its helpers.
+ */
+export function VolunteerPlanner({
+  event,
+  vendors,
+}: {
+  event: PlanningEvent;
+  vendors: VendorWithCalculations[];
+}) {
+  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const locale = sharedLocale();
+  const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: true });
+  const { save, busy } = useVolunteerChange(event._id);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [role, setRole] = useState('');
+  const [search, setSearch] = useState('');
+  const [openId, setOpenId] = useState<string>();
+  const [editor, setEditor] = useState<Editor>();
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const now = useNowPassing(plan?.tasks.flatMap((task) => [task.starts, task.ends]) ?? []);
+  if (!plan) return <PageSkeleton />;
+
+  const { tasks, entries, rewards } = plan;
+  const entriesOf = (task: VolunteerTask) => entries.filter((entry) => entry.taskId === task.id);
+  const nameOf = (entry: VolunteerEntry) => entryName(entry, vendors);
+  const unconfirmed = (task: VolunteerTask) =>
+    task.starts <= now && entriesOf(task).some((entry) => !entry.confirmed);
+
+  const titles = (supplies: boolean) => [
+    ...new Set(tasks.filter((task) => task.supplies === supplies).map((task) => task.title)),
+  ];
+  // A task renamed or deleted meanwhile filters nothing
+  const shownRole = tasks.some((task) => task.title === role) ? role : '';
+  const wanted = search.trim().toLowerCase();
+  const visible = tasks.filter(
+    (task) =>
+      (filter !== 'open' || (freePlaces(task) > 0 && task.ends > now)) &&
+      (filter !== 'confirm' || unconfirmed(task)) &&
+      (!shownRole || task.title === shownRole) &&
+      (!wanted || entriesOf(task).some((entry) => nameOf(entry).toLowerCase().includes(wanted)))
+  );
+  const groups = [
+    ...byDay(
+      visible.filter((task) => !task.supplies),
+      locale
+    ).map(({ day, tasks }) => ({ key: day, title: day, icon: Clock, tasks })),
+    ...byDay(
+      visible.filter((task) => task.supplies),
+      locale
+    ).map(({ day, tasks }) => ({
+      key: `lists ${day}`,
+      title: `${t('lists')} · ${day}`,
+      icon: ShoppingBasket,
+      tasks,
+    })),
+  ];
+
+  const { taken, free, total } = staffing(tasks);
+  const toConfirm = tasks.filter(unconfirmed).length;
+  const opened = tasks.find((task) => task.id === openId);
+
+  const print = async () => {
     try {
-      await change({ eventId: event._id, action });
-      if (action.type === 'add' && action.tasks.every((task) => task.supplies)) setSection('lists');
-      if (action.type === 'add') {
-        setFilter('all');
-        root.current?.scrollIntoView?.({ block: 'start' });
-      }
-      toast.success(t('saved'));
-      return true;
+      const { downloadVolunteerPlan } = await import('../../lib/volunteerPlanPdf');
+      await downloadVolunteerPlan({ event, plan, nameOf });
     } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
-      return false;
-    } finally {
-      setBusy(false);
     }
-  }
-  const mine = plan.tasks.filter((task) => plan.entries.some((e) => e.taskId === task.id));
-  const content = (
-    <fieldset
-      ref={root}
-      aria-label={t('title')}
-      disabled={busy}
-      className={manager ? 'min-w-0 scroll-mt-24 space-y-4 text-sm' : 'min-w-0 space-y-4 px-4 pb-4'}
-    >
-      {manager && (
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-          {(['shifts', 'lists', 'bonus'] as const).map((key) => {
-            const Icon = key === 'shifts' ? Clock : key === 'lists' ? ShoppingBasket : Gift;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={section === key}
-                className="flex flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm sm:flex-row sm:gap-2 sm:text-sm"
-                onClick={() => {
-                  setSection(key);
-                  setFilter('all');
-                }}
+  };
+
+  return (
+    <div className="page-wide space-y-6 pb-20">
+      <PageHeader
+        title={t('title')}
+        actions={
+          <div className="flex gap-2 sm:flex-wrap">
+            {entries.length > 0 && (
+              <Button
+                variant="outline"
+                aria-label={t('message')}
+                onClick={() => setBroadcastOpen(true)}
               >
-                <Icon className="size-4" />
-                {t(key)}
-                {key === 'bonus' && !!plan.rewards.length && ' · ' + plan.rewards.length}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {!manager && !!plan.rewards.length && (
-        <div className="rounded-lg bg-muted/50 p-3">
-          <strong>{t('bonus')}</strong>
-          {plan.rewards.map((r) => {
-            const group = event.features?.feeGroups?.find((g) => g.id === r.groupId);
-            return (
-              group && (
-                <p key={String(r.supplies) + r.minimum}>
-                  {t(r.supplies ? 'lists' : 'shifts')} ≥ {r.minimum} · {group.label} (
-                  {group.commission} %)
-                </p>
-              )
-            );
-          })}
-          <p className="text-xs text-muted-foreground">{t('bonusHint')}</p>
-        </div>
-      )}
-      {!manager && (
-        <div className="flex flex-wrap gap-3">
-          {(['open', 'mine'] as const).map((f) => (
-            <label key={f} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={filter === f}
-                onChange={() => setFilter(filter === f ? 'all' : f)}
-              />
-              {t(f)}
-            </label>
-          ))}
-        </div>
-      )}
-      {[false, true].map((supplies) => {
-        const key = supplies ? 'lists' : 'shifts';
-        const editing = editors[key];
-        const setEditing = (value?: string) =>
-          setEditors((current) => ({ ...current, [key]: value }));
-        const tasks = plan.tasks.filter((task) => task.supplies === supplies);
-        if (!manager && !tasks.length) return null;
-        const taken = tasks.reduce((n, row) => n + row.taken, 0);
-        const total = taken + tasks.reduce((n, row) => n + freePlaces(row), 0);
-        const visible = tasks.filter((task) =>
-          filter === 'mine'
-            ? mine.includes(task)
-            : filter === 'all' || (available(task) && (manager || task.starts > now))
-        );
-        return (
-          <section key={key} hidden={manager && section !== key} className="space-y-3">
-            {!manager && (
-              <h4 className="font-semibold">
-                {t(key)} · {taken}/{total}
-              </h4>
+                <Megaphone />
+                <span className="max-sm:sr-only">{t('message')}</span>
+              </Button>
             )}
-            {manager && (!!tasks.length || editing === key) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">
-                  {editing === key ? t(supplies ? 'list' : 'add') : t(key)}
-                </h2>
-                {editing !== key && (
-                  <Button
-                    variant={editing === 'presets' ? 'outline' : 'default'}
-                    size="sm"
-                    onClick={() => {
-                      setEditing(supplies ? (editing === 'presets' ? undefined : 'presets') : key);
-                    }}
-                  >
-                    {editing !== 'presets' && <Plus />}
-                    {t(editing === 'presets' ? 'cancel' : supplies ? 'list' : 'add')}
-                  </Button>
-                )}
-              </div>
+            {tasks.length > 0 && (
+              <Button variant="outline" aria-label={t('print')} onClick={() => void print()}>
+                <Printer />
+                <span className="max-sm:sr-only">{t('print')}</span>
+              </Button>
             )}
-            {manager && !!tasks.length && (
-              <Card className="space-y-3 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>{t('staffed', { taken, total })}</strong>
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <input
-                      className="size-4 accent-primary"
-                      type="checkbox"
-                      checked={filter === 'open'}
-                      onChange={(e) => setFilter(e.target.checked ? 'open' : 'all')}
-                    />
-                    {t('open')}
-                  </label>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: (total ? (taken / total) * 100 : 0) + '%' }}
-                  />
-                </div>
-              </Card>
-            )}
-            {manager && editing === key && (
-              <TaskEditor
-                event={event}
-                preset={
-                  supplies && preset ? { title: t(preset), variants: presets[preset] } : undefined
-                }
-                supplies={supplies}
-                save={save}
-                cancel={() => setEditing(undefined)}
-              />
-            )}
-            {manager && supplies && (!tasks.length || editing === 'presets') && editing !== key && (
-              <div className="grid gap-3 sm:grid-cols-3">
-                {(['cake', 'drinks', 'custom'] as const).map((kind) => {
-                  const Icon = kind === 'cake' ? CakeSlice : kind === 'drinks' ? GlassWater : Plus;
-                  return (
-                    <button
-                      key={kind}
-                      type="button"
-                      className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left font-semibold hover:border-primary hover:bg-muted/50"
-                      onClick={() => {
-                        setPreset(kind === 'custom' ? undefined : kind);
-                        setEditing(key);
-                      }}
-                    >
-                      <Icon className="size-5 shrink-0 text-primary" />
-                      <span>
-                        {t(kind)}
-                        <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                          {kind === 'custom'
-                            ? t('blank')
-                            : presets[kind].map(([name, n]) => n + ' × ' + name).join(' · ')}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {manager && !supplies && !tasks.length && (
-              <div hidden={editing === key}>
-                <Templates
-                  key={plan.tasks.length ? 'append' : 'empty'}
-                  event={event}
-                  save={save}
-                  onAdd={() => setEditing(key)}
-                  existing={plan.tasks.length}
-                  hasRewards={!!plan.rewards.length}
-                />
-              </div>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  // An empty plan starts with the proposal below: that is the main action then
+                  variant={tasks.length ? 'default' : 'outline'}
+                  className="max-sm:flex-1"
+                >
+                  <Plus /> {t('add')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setEditor({ supplies: false })}>
+                  <Clock className="mr-2 size-4" /> {t('addShift')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setEditor({ supplies: true })}>
+                  <ShoppingBasket className="mr-2 size-4" /> {t('addList')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        }
+      />
 
-            {visible.map((task, index) => (
-              <Fragment key={task.id}>
-                {(!index || day(visible[index - 1].starts) !== day(task.starts)) && (
-                  <h4 className="flex items-center gap-2 pt-1 text-sm font-semibold">
-                    <CalendarDays className="size-4 text-primary" />
-                    {day(task.starts)}
-                  </h4>
-                )}
-                {editing === task.id ? (
-                  <TaskEditor
-                    key={task.id}
-                    event={event}
-                    save={save}
-                    task={task}
-                    supplies={supplies}
-                    cancel={() => setEditing(undefined)}
-                  />
-                ) : (
-                  <TaskRow
-                    key={task.id}
-                    event={event}
-                    vendors={vendors}
-                    task={task}
-                    entries={plan.entries.filter((e) => e.taskId === task.id)}
-                    save={save}
-                    edit={() => setEditing(task.id)}
-                    started={task.starts <= now}
-                    overlap={
-                      !manager &&
-                      !supplies &&
-                      mine.some(
-                        (other) =>
-                          !other.supplies && other.starts < task.ends && task.starts < other.ends
-                      )
-                    }
-                  />
-                )}
-              </Fragment>
-            ))}
-            {!visible.length && !!tasks.length && (
-              <p>{t(filter === 'open' ? 'noFree' : 'empty')}</p>
+      {tasks.length === 0 ? (
+        <Templates event={event} save={save} busy={busy} hasRewards={rewards.length > 0} />
+      ) : (
+        <>
+          <section
+            aria-label={t('state')}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border bg-card px-4 py-3 text-sm shadow-xs sm:px-5"
+          >
+            <Meter
+              icon={<Users className="size-4" />}
+              taken={taken}
+              limit={total}
+              unit={t('spots')}
+              label={t('state')}
+              leftText={t('free', { count: free })}
+              fullText={t('full')}
+            />
+            {rewards.length > 0 && (
+              <span className="text-muted-foreground">
+                {t('bonusLevels', { count: rewards.length })}
+              </span>
             )}
-          </section>
-        );
-      })}
-      {manager && (
-        <section hidden={section !== 'bonus'}>
-          <Rewards
-            key={JSON.stringify(plan.rewards)}
-            rules={plan.rewards}
-            event={event}
-            save={save}
-          />
-        </section>
-      )}
-      {manager && section === 'shifts' && (
-        <p className="text-xs text-muted-foreground">{t('help')}</p>
-      )}
-    </fieldset>
-  );
-  if (manager) return content;
-  return (
-    <details className="group/plan my-3 rounded-xl border bg-card text-sm">
-      <summary
-        onClick={() => setExpanded(true)}
-        className="flex cursor-pointer list-none items-center gap-2 p-4 font-semibold"
-      >
-        <CalendarDays className="size-5 shrink-0 text-primary" />
-        {t('title')}
-        <span className="ml-auto text-xs font-normal text-muted-foreground">
-          {t('mine')} · {mine.length}
-        </span>
-        <ChevronDown className="size-4 group-open/plan:rotate-180" />
-      </summary>
-      {expanded && content}
-    </details>
-  );
-}
-
-function freePlaces(task: VolunteerTask) {
-  const variants = Object.keys(task.variants);
-  const total = task.capacity - task.taken;
-  return variants.length
-    ? Math.min(
-        total,
-        variants.reduce(
-          (n, v) => n + task.variants[v] - (Object.hasOwn(task.counts, v) ? task.counts[v] : 0),
-          0
-        )
-      )
-    : total;
-}
-
-function available(task: VolunteerTask) {
-  return freePlaces(task) > 0;
-}
-
-function TaskRow({
-  vendors,
-  task,
-  entries,
-  save,
-  edit,
-  started,
-  overlap,
-}: Props & {
-  task: VolunteerTask;
-  entries: VolunteerEntry[];
-  save: (a: VolunteerAction) => Promise<boolean>;
-  edit: () => void;
-  started: boolean;
-  overlap: boolean;
-}) {
-  const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const [search, setSearch] = useState('');
-  const [external, setExternal] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const matches = (expanded ? vendors : undefined)?.filter(
-    (v) =>
-      !v.excluded &&
-      !entries.some((e) => e.userId === v._id) &&
-      (!search ||
-        v.name?.toLowerCase().includes(search.toLowerCase()) ||
-        String(v.sellerNumber) === search)
-  );
-  const variants = Object.entries(task.variants);
-  const taken = (v: string) => (Object.hasOwn(task.counts, v) ? task.counts[v] : 0);
-  const date =
-    formatBerlinDate(task.starts) === formatBerlinDate(task.ends)
-      ? formatBerlinTime(task.starts) + '–' + formatBerlinTime(task.ends)
-      : formatBerlinRange(task.starts, task.ends, i18n.language.startsWith('en') ? 'en' : 'de');
-  const joined = !vendors && entries.length > 0;
-  const open = available(task);
-  return (
-    <details className="group/task rounded-xl border bg-card shadow-xs">
-      <summary
-        onClick={() => setExpanded(true)}
-        className="flex cursor-pointer list-none items-center gap-2 p-4"
-      >
-        <span className="min-w-0 flex-1 break-words">
-          <span className="font-medium">{task.title}</span>
-          <span className="block text-xs text-muted-foreground">{date}</span>
-        </span>
-        <span
-          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium tabular-nums ${open && !joined ? 'bg-primary/10 text-primary' : 'bg-muted'}`}
-        >
-          {joined ? (
-            <>
-              <Check className="inline size-3" /> {t(entries[0].confirmed ? 'done' : 'signed')}
-            </>
-          ) : (
-            task.taken +
-            '/' +
-            (task.taken + freePlaces(task)) +
-            ' · ' +
-            (open ? t('free', { n: freePlaces(task) }) : t('full'))
-          )}
-        </span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open/task:rotate-180" />
-      </summary>
-      {expanded && (
-        <div className="space-y-3 px-3 pb-3">
-          {task.instructions && <p className="break-words">{task.instructions}</p>}
-          {variants.map(([v, n]) => (
-            <p key={v}>
-              {v} · {taken(v)}/{n}
-            </p>
-          ))}
-          {entries.map((e) => {
-            const vendor = vendors?.find((v) => v._id === e.userId);
-            return (
-              <div key={e.id} className="flex flex-wrap items-center gap-2 border-t pt-2">
-                <span className="mr-auto break-words">
-                  {vendors
-                    ? (e.guest ?? [vendor?.sellerNumber, vendor?.name ?? vendor?.email].join(' '))
-                    : t(e.confirmed ? 'done' : 'signed')}{' '}
-                  {e.variant}
-                </span>
-                {vendors && (
-                  <Button
-                    size="sm"
-                    variant={e.confirmed ? 'secondary' : 'outline'}
-                    onClick={() =>
-                      void save({ type: 'confirm', id: e.id, confirmed: !e.confirmed })
-                    }
-                  >
-                    {t(e.confirmed ? 'undo' : task.supplies ? 'delivered' : 'confirm')}
-                  </Button>
-                )}
-                {!e.confirmed && (vendors || !started) && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void save({ type: 'leave', id: e.id })}
-                  >
-                    {t('leave')}
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-          {!vendors && !joined && (started || overlap) && (
-            <p>{t(started ? 'started' : 'overlap')}</p>
-          )}
-          {open && (vendors || (!started && !joined && !overlap)) && (
-            <form
-              className="space-y-2 border-t pt-3"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const data = new FormData(form);
-                const value = (key: string) => String(data.get(key) ?? '').trim() || undefined;
-                const guest = value('guest');
-                if (external && !guest) return;
-                if (
-                  await save({
-                    type: 'join',
-                    id: task.id,
-                    seller: value('seller'),
-                    guest,
-                    variant: value('variant'),
-                  })
-                ) {
-                  form.reset();
-                  setSearch('');
-                  setExternal(false);
-                }
-              }}
+            <Button
+              variant="outline"
+              size="sm"
+              className="sm:ml-auto"
+              onClick={() => setRewardsOpen(true)}
             >
-              {vendors && (
-                <>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={external}
-                      onChange={(e) => setExternal(e.target.checked)}
-                    />
-                    {t('guest')}
-                  </label>
-                  {external ? (
-                    <Input
-                      name="guest"
-                      aria-label={t('guestName')}
-                      placeholder={t('guestName')}
-                      required
-                      maxLength={100}
-                    />
-                  ) : (
-                    <>
-                      <Input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label={t('search')}
-                        placeholder={t('search')}
-                      />
-                      <NativeSelect name="seller" required aria-label={t('seller')} defaultValue="">
-                        <option value="">{t(matches?.length ? 'seller' : 'noMatches')}</option>
-                        {matches?.map((v) => (
-                          <option key={v._id} value={v._id}>
-                            {v.sellerNumber} {v.name ?? v.email}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </>
+              <Gift /> {t('bonus')}
+            </Button>
+          </section>
+
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <Tabs
+              value={filter}
+              onValueChange={(value) => setFilter(value as Filter)}
+              className="w-full sm:w-auto"
+            >
+              <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-3">
+                <TabsTrigger value="all">{t('all')}</TabsTrigger>
+                <TabsTrigger value="open">{t('open')}</TabsTrigger>
+                <TabsTrigger value="confirm">
+                  {t('toConfirm')}
+                  {toConfirm > 0 && (
+                    <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold tabular-nums text-warning-soft-foreground">
+                      {toConfirm}
+                    </span>
                   )}
-                </>
-              )}
-              {!!variants.length && (
-                <NativeSelect name="variant" required aria-label={t('variety')} defaultValue="">
-                  <option value="">{t('variety')}</option>
-                  {variants.map(([v, n]) => (
-                    <option key={v} disabled={taken(v) >= n}>
-                      {v}
-                    </option>
-                  ))}
-                </NativeSelect>
-              )}
-              <Button size="sm" type="submit">
-                {t(vendors ? 'assign' : 'join')}
-              </Button>
-            </form>
-          )}
-          {vendors && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={edit}>
-                {t('edit')}
-              </Button>
-              {!entries.length && (
-                <ConfirmDialog
-                  trigger={
-                    <Button variant="ghost" size="sm">
-                      {t('delete')}
-                    </Button>
-                  }
-                  title={task.title}
-                  description={date}
-                  confirmLabel={t('delete')}
-                  destructive
-                  onConfirm={() => void save({ type: 'delete', id: task.id })}
-                />
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <NativeSelect
+                aria-label={t('filterRole')}
+                className="w-full sm:w-52"
+                value={shownRole}
+                onChange={(e) => setRole(e.target.value)}
+              >
+                <option value="">{t('allRoles')}</option>
+                {[false, true].map(
+                  (supplies) =>
+                    titles(supplies).length > 0 && (
+                      <optgroup key={String(supplies)} label={t(supplies ? 'lists' : 'shifts')}>
+                        {titles(supplies).map((title) => (
+                          <option key={title}>{title}</option>
+                        ))}
+                      </optgroup>
+                    )
+                )}
+              </NativeSelect>
+              <SearchInput
+                className="w-full sm:w-60"
+                placeholder={t('findHelper')}
+                aria-label={t('findHelper')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {groups.length === 0 && (
+            <div className="rounded-xl border bg-card p-12 text-center italic text-muted-foreground">
+              {t(
+                shownRole || wanted
+                  ? 'noneForFilter'
+                  : filter === 'open'
+                    ? 'noFree'
+                    : 'nothingToConfirm'
               )}
             </div>
           )}
-        </div>
+          {groups.map(({ key, title, icon: Icon, tasks }) => (
+            <section
+              key={key}
+              aria-label={title}
+              className="overflow-hidden rounded-xl border bg-card shadow-xs"
+            >
+              <h2 className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2.5 font-sans text-sm font-semibold sm:px-5">
+                <Icon className="size-4 text-muted-foreground" />
+                {title}
+              </h2>
+              <ul className="divide-y">
+                {tasks.map((task) => (
+                  <li key={task.id}>
+                    <TaskRow
+                      task={task}
+                      time={taskTime(task, locale)}
+                      over={task.ends <= now}
+                      names={entriesOf(task).map(nameOf)}
+                      toConfirm={unconfirmed(task)}
+                      onOpen={() => setOpenId(task.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
       )}
-    </details>
+
+      {opened && (
+        <VolunteerTaskDialog
+          event={event}
+          task={opened}
+          entries={entriesOf(opened)}
+          vendors={vendors}
+          save={save}
+          busy={busy}
+          onClose={() => setOpenId(undefined)}
+          onEdit={() => {
+            setOpenId(undefined);
+            setEditor({ supplies: opened.supplies, task: opened });
+          }}
+        />
+      )}
+      {editor && (
+        <TaskEditorDialog
+          event={event}
+          save={save}
+          busy={busy}
+          {...editor}
+          onClose={() => setEditor(undefined)}
+        />
+      )}
+      {rewardsOpen && (
+        <RewardsDialog
+          event={event}
+          rules={rewards}
+          save={save}
+          busy={busy}
+          onClose={() => setRewardsOpen(false)}
+        />
+      )}
+      <BroadcastDialog
+        eventId={event._id}
+        initialAudience="volunteers"
+        open={broadcastOpen}
+        onOpenChange={setBroadcastOpen}
+      />
+    </div>
+  );
+}
+
+function TaskRow({
+  task,
+  time,
+  over,
+  names,
+  toConfirm,
+  onOpen,
+}: {
+  task: VolunteerTask;
+  time: string;
+  /** Free places of a shift that is over are no news */
+  over: boolean;
+  names: string[];
+  toConfirm: boolean;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const free = freePlaces(task);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-5"
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-4">
+        <span className="shrink-0 tabular-nums text-muted-foreground max-sm:order-2 max-sm:text-xs sm:w-28">
+          {time}
+        </span>
+        <span className="min-w-0 max-sm:contents">
+          <span className="block break-words font-medium max-sm:order-1">{task.title}</span>
+          <span className="block break-words text-xs text-muted-foreground max-sm:order-3">
+            {names.length ? names.join(', ') : t('nobody')}
+          </span>
+        </span>
+      </span>
+      {toConfirm && (
+        <Badge variant="warning" className="max-sm:hidden">
+          {t('toConfirm')}
+        </Badge>
+      )}
+      <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <span className="tabular-nums text-muted-foreground">
+          {task.taken} / {task.taken + free}
+        </span>
+        {(!over || !free) && (
+          <Badge variant={free ? 'info' : 'success'} className="sm:min-w-16">
+            {free ? t('free', { count: free }) : t('full')}
+          </Badge>
+        )}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+    </button>
   );
 }
