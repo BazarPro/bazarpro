@@ -1,3 +1,4 @@
+import { CalendarDays, ChevronDown, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,7 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import { toLocalValue, localTime } from '../../lib/eventDates';
-import { formatBerlinRange } from '../../shared/berlinTime';
+import { formatBerlinRange, formatBerlinDate, formatBerlinTime } from '../../shared/berlinTime';
 import {
   copyTasks,
   splitTask,
@@ -16,6 +17,7 @@ import {
   type VolunteerTask,
   type Reward,
 } from '../../shared/volunteers';
+import { Card } from '../ui/card';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
@@ -28,15 +30,26 @@ export function TaskEditor({
   save,
   task,
   supplies,
+  preset,
   cancel,
-}: Props & { task?: VolunteerTask; supplies: boolean; cancel: () => void }) {
+}: Props & {
+  task?: VolunteerTask;
+  preset?: { title: string; variants: [string, number][] };
+  supplies: boolean;
+  cancel: () => void;
+}) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const [variants, setVariants] = useState(Object.entries(task?.variants ?? {}));
+  const [variants, setVariants] = useState(
+    () => preset?.variants ?? Object.entries(task?.variants ?? {})
+  );
+  const [capacity, setCapacity] = useState<number | undefined>(task?.capacity);
+  const sum = variants.reduce((total, [, limit]) => total + limit, 0);
+  const places = capacity ?? (variants.length ? Math.min(999, sum) : 4);
   const locked = !!task?.taken;
   const [minutes, setMinutes] = useState(0);
   return (
     <form
-      className="space-y-3 rounded-lg border p-3"
+      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2 sm:p-5 [&_label]:grid [&_label]:gap-1.5"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
@@ -66,12 +79,30 @@ export function TaskEditor({
       }}
     >
       <label>
-        {t('name')}
-        <Input required name="title" maxLength={100} defaultValue={task?.title} />
+        {t(supplies ? 'listTitle' : 'name')}
+        <Input
+          required
+          name="title"
+          placeholder={t(supplies ? 'listExample' : 'shiftExample')}
+          maxLength={100}
+          defaultValue={task?.title ?? preset?.title}
+        />
       </label>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <label>
+        {t(supplies ? 'quantity' : minutes ? 'perShift' : 'capacity')}
+        <Input
+          type="number"
+          name="capacity"
+          required
+          min={task?.taken || 1}
+          max={999}
+          value={places || ''}
+          onChange={(e) => setCapacity(Number(e.target.value))}
+        />
+      </label>
+      <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
         <label className="min-w-0">
-          {t('from')}
+          {t(supplies ? 'deliveryFrom' : 'from')}
           <Input
             type="datetime-local"
             name="starts"
@@ -81,7 +112,7 @@ export function TaskEditor({
           />
         </label>
         <label className="min-w-0">
-          {t('until')}
+          {t(supplies ? 'deliveryUntil' : 'until')}
           <Input
             type="datetime-local"
             name="ends"
@@ -91,25 +122,9 @@ export function TaskEditor({
           />
         </label>
       </div>
-      {locked && <p className="text-muted-foreground">{t('locked')}</p>}
-      <label>
-        {t('capacity')}
-        <Input
-          type="number"
-          name="capacity"
-          required
-          min={task?.taken || 1}
-          max={999}
-          defaultValue={task?.capacity ?? 4}
-        />
-      </label>
-      <label>
-        {t('note')}
-        <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
-      </label>
-      {!supplies && !task && <Duration minutes={minutes} onChange={setMinutes} />}
+      {locked && <p className="text-muted-foreground sm:col-span-2">{t('locked')}</p>}
       {supplies && (
-        <fieldset disabled={locked} className="space-y-2">
+        <fieldset disabled={locked} className="space-y-2 sm:col-span-2">
           {variants.map(([name, limit], i) => (
             <div key={i} className="flex items-end gap-2">
               <label className="min-w-0 flex-1">
@@ -154,11 +169,20 @@ export function TaskEditor({
             disabled={variants.length >= 50}
             onClick={() => setVariants([...variants, ['', 5]])}
           >
-            + {t('more')}
+            <Plus /> {t('more')}
           </Button>
         </fieldset>
       )}
-      <div className="flex flex-wrap gap-2">
+      {!supplies && !task && <Duration minutes={minutes} onChange={setMinutes} />}
+      {!!variants.length && !task && (
+        <p className="text-xs text-muted-foreground sm:col-span-2">{t('totalHint')}</p>
+      )}
+      <label className={supplies || task ? 'sm:col-span-2' : undefined}>
+        {t(supplies ? 'listNote' : 'note')}
+        <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
+      </label>
+
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
         <Button type="submit">{t('save')}</Button>
         <Button type="button" variant="outline" onClick={cancel}>
           {t('cancel')}
@@ -173,12 +197,17 @@ export function Templates({
   save,
   existing,
   hasRewards,
-}: Props & { existing: number; hasRewards: boolean }) {
+  onAdd,
+}: Props & { existing: number; hasRewards: boolean; onAdd: () => void }) {
   const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
   const [source, setSource] = useState('');
   const [excluded, setExcluded] = useState<number[]>([]);
-  const previous = events?.find((e) => e._id === source);
+  const [capacities, setCapacities] = useState<Record<number, number>>({});
+  const sources = existing
+    ? []
+    : (events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? []);
+  const previous = sources.find((e) => e._id === source);
   const plan = useQuery(api.volunteers.plan, previous ? { eventId: previous._id } : 'skip');
   const [minutes, setMinutes] = useState(0);
   const base = previous
@@ -193,9 +222,21 @@ export function Templates({
         cafe: t('cafe'),
         cleanup: t('cleanup'),
       });
-  const batches = base.map((row) => (minutes && !row.supplies ? splitTask(row, minutes) : [row]));
+  const batches = base.map((original, i) => {
+    const row = { ...original, capacity: capacities[i] ?? original.capacity };
+    return minutes && !row.supplies ? splitTask(row, minutes) : [row];
+  });
   const selected = batches.filter((_, i) => !excluded.includes(i));
   const tasks = selected.flat();
+  const invalid = tasks.some(
+    ({ capacity }) => !Number.isInteger(capacity) || capacity < 1 || capacity > 999
+  );
+  const locale = i18n.language.startsWith('en') ? 'en' : 'de';
+  const date = formatBerlinDate(event.startDate, locale);
+  const sameDay = base.every(
+    (row) =>
+      formatBerlinDate(row.starts, locale) === date && formatBerlinDate(row.ends, locale) === date
+  );
   const tooMany = selected.some((batch) => !batch.length) || tasks.length + existing > 250;
   const rules = plan?.rewards.flatMap((rule) => {
     const old = previous?.features?.feeGroups?.find((g) => g.id === rule.groupId);
@@ -206,85 +247,137 @@ export function Templates({
     return match ? [{ ...rule, groupId: match.id }] : [];
   });
   return (
-    <div className="space-y-4 rounded-xl border bg-card p-4">
-      <p className="text-muted-foreground">{t('previewHint')}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {!existing && (
-          <label className="min-w-0">
-            {t('template')}
-            <NativeSelect
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                setExcluded([]);
-              }}
-            >
-              <option value="">{t('suggested')}</option>
-              {events
-                ?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId)
-                .map((e) => (
-                  <option key={e._id} value={e._id}>
-                    {e.title} · {new Date(e.startDate).getFullYear()}
-                  </option>
-                ))}
-            </NativeSelect>
-          </label>
-        )}
-        <Duration minutes={minutes} onChange={setMinutes} />
-      </div>
-      <div className="divide-y">
-        {base.map((row, i) => (
-          <label key={i} className="flex cursor-pointer items-center gap-3 py-2">
-            <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-primary"
-              checked={!excluded.includes(i)}
-              onChange={(e) =>
-                setExcluded(e.target.checked ? excluded.filter((n) => n !== i) : [...excluded, i])
-              }
-            />
-            <span className="min-w-0 flex-1 break-words font-medium">
-              {row.title}
-              <span className="block text-xs font-normal text-muted-foreground">
-                {formatBerlinRange(
-                  row.starts,
-                  row.ends,
-                  i18n.language.startsWith('en') ? 'en' : 'de'
-                )}
-              </span>
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:px-5">
+        <details className="group/options min-w-0 flex-1 open:max-sm:basis-full">
+          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-medium">
+            <span className="min-w-0 break-words">
+              {previous?.title ?? t(sources.length ? 'options' : 'duration')}
+              {!!minutes && ' · ' + t('durationLabel', { minutes })}
             </span>
-            <span className="text-muted-foreground">
-              {minutes && !row.supplies ? batches[i].length + ' × ' : ''}
-              {t('places', { count: row.capacity })}
-            </span>
-          </label>
-        ))}
-      </div>
-      {previous && plan && !base.length && <p>{t('empty')}</p>}
-      {hasRewards && previous && <p>{t('keepBonus')}</p>}
-      {!hasRewards && !!rules?.length && (
-        <p>
-          {t('bonus')} · {rules.length}
-        </p>
-      )}
-      {!hasRewards && rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <strong>
-          {t('summary', {
-            count: tasks.length,
-            places: t('places', { count: tasks.reduce((sum, row) => sum + row.capacity, 0) }),
-          })}
-        </strong>
-        <Button
-          disabled={!tasks.length || tooMany}
-          className="h-auto whitespace-normal"
-          onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
-        >
-          {previous ? t('copy') : t('generate')}
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open/options:rotate-180" />
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 [&_label]:grid [&_label]:gap-1">
+            {!!sources.length && (
+              <label className="min-w-0">
+                {t('template')}
+                <NativeSelect
+                  value={source}
+                  onChange={(e) => {
+                    setSource(e.target.value);
+                    setCapacities({});
+                    setExcluded([]);
+                  }}
+                >
+                  <option value="">{t('suggested')}</option>
+                  {sources.map((e) => (
+                    <option key={e._id} value={e._id}>
+                      {e.title} · {new Date(e.startDate).getFullYear()}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+            <Duration minutes={minutes} onChange={setMinutes} />
+          </div>
+        </details>
+        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
+          <Plus />
+          {t('add')}
         </Button>
       </div>
-      {tooMany && <p role="alert">{t('tooMany')}</p>}
-    </div>
+      {!!base.length && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-y bg-muted/50 px-4 py-2 text-xs font-medium sm:px-5">
+          <span className="flex items-center gap-2 max-sm:w-full">
+            <CalendarDays className="size-4 text-primary" />
+            {sameDay ? date : t('preview')}
+          </span>
+          <button
+            type="button"
+            className="text-primary hover:underline sm:ml-auto sm:mr-4"
+            onClick={() => setExcluded(selected.length ? base.map((_, i) => i) : [])}
+          >
+            {t(selected.length ? 'clearAll' : 'selectAll')}
+          </button>
+          <span className="min-w-16 text-center">{t(minutes ? 'perShift' : 'spots')}</span>
+        </div>
+      )}
+      <div className="divide-y px-4 sm:px-5">
+        {base.map((row, i) => {
+          const checked = !excluded.includes(i);
+          return (
+            <div key={i} className="flex items-center gap-2 py-2">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-primary"
+                  checked={checked}
+                  onChange={(e) =>
+                    setExcluded(
+                      e.target.checked ? excluded.filter((n) => n !== i) : [...excluded, i]
+                    )
+                  }
+                />
+                <span className="grid min-w-0 flex-1 items-center sm:grid-cols-2">
+                  <span
+                    className={
+                      checked ? 'break-words font-medium' : 'break-words text-muted-foreground'
+                    }
+                  >
+                    {row.title}
+                  </span>
+                  <span className="text-xs tabular-nums text-muted-foreground sm:text-sm">
+                    {sameDay
+                      ? formatBerlinTime(row.starts) + '–' + formatBerlinTime(row.ends)
+                      : formatBerlinRange(row.starts, row.ends, locale)}
+                  </span>
+                </span>
+              </label>
+              {batches[i].length > 1 && (
+                <span className="text-xs text-muted-foreground">{batches[i].length} ×</span>
+              )}
+              <Input
+                type="number"
+                min={1}
+                max={999}
+                disabled={!checked}
+                aria-label={row.title + ' · ' + t(minutes && !row.supplies ? 'perShift' : 'spots')}
+                className="h-8 w-16 px-2 text-center"
+                value={(capacities[i] ?? row.capacity) || ''}
+                onChange={(e) => setCapacities({ ...capacities, [i]: Number(e.target.value) })}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="space-y-2 border-t bg-muted/30 p-4 sm:px-5">
+        {previous && plan && !base.length && <p>{t('empty')}</p>}
+        {hasRewards && previous && <p>{t('keepBonus')}</p>}
+        {!hasRewards && !!rules?.length && (
+          <p>
+            {t('bonus')} · {rules.length}
+          </p>
+        )}
+        {!hasRewards && rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <strong aria-live="polite">
+            {t('summary', {
+              count: tasks.length,
+              places: t('places', { count: tasks.reduce((sum, row) => sum + row.capacity, 0) }),
+            })}
+          </strong>
+          <Button
+            disabled={!tasks.length || tooMany || invalid}
+            className="h-auto whitespace-normal max-sm:w-full"
+            onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
+          >
+            {previous ? t('copy') : t('generate')}
+          </Button>
+        </div>
+        {invalid && <p role="alert">{t('invalidCapacity')}</p>}
+        {tooMany && <p role="alert">{t('tooMany')}</p>}
+      </div>
+    </Card>
   );
 }
 
@@ -297,7 +390,7 @@ export function Rewards({ event, save, rules }: Props & { rules: Reward[] }) {
   }
   return (
     <form
-      className="space-y-3"
+      className="space-y-3 rounded-xl border bg-card p-4 shadow-xs"
       onSubmit={(e) => {
         e.preventDefault();
         void save({ type: 'rewards', rules: rows });

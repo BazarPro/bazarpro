@@ -87,6 +87,7 @@ describe('volunteer planning', () => {
       </MemoryRouter>
     );
     fireEvent.click(screen.getByRole('checkbox', { name: /Kuchentheke/ }));
+    fireEvent.click(screen.getByText('Schichtdauer'));
     fireEvent.change(screen.getByLabelText(/Minuten pro Schicht/), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Helferbonus' }));
     expect(screen.getByRole('link')).toHaveAttribute(
@@ -108,7 +109,7 @@ describe('volunteer planning', () => {
     fireEvent.click(screen.getByRole('button', { name: /Schicht anlegen/ }));
     fireEvent.change(screen.getByLabelText('Aufgabe'), { target: { value: 'Einlass' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mitbringlisten' }));
-    fireEvent.click(screen.getByRole('button', { name: /Mitbringliste anlegen/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Eigene Liste/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Schichten' }));
     expect(screen.getByDisplayValue('Einlass')).toBeVisible();
   });
@@ -122,9 +123,55 @@ describe('volunteer planning', () => {
         />
       </MemoryRouter>
     );
+    fireEvent.click(screen.getByText('Schichtdauer'));
     fireEvent.change(screen.getByLabelText(/Minuten pro Schicht/), { target: { value: '60' } });
     expect(screen.getByRole('alert')).toHaveTextContent('250');
     expect(screen.getByRole('button', { name: 'Aus Basarzeiten erstellen' })).toBeDisabled();
+  });
+  it('applies the edited capacity to every selected shift and validates before saving', () => {
+    plan.tasks = [];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Kasse/ }));
+    fireEvent.click(screen.getByText('Schichtdauer'));
+    fireEvent.change(screen.getByLabelText(/Minuten pro Schicht/), { target: { value: '60' } });
+    const places = screen.getByRole('spinbutton', { name: /Kasse/ });
+    const create = screen.getByRole('button', { name: 'Aus Basarzeiten erstellen' });
+    fireEvent.change(places, { target: { value: '0' } });
+    expect(create).toBeDisabled();
+    fireEvent.change(places, { target: { value: '2' } });
+    expect(screen.getByText('4 Einträge · 8 Plätze')).toBeVisible();
+    fireEvent.click(create);
+    expect(change.mock.calls[0][0].action.tasks.map((row: typeof task) => row.capacity)).toEqual([
+      2, 2, 2, 2,
+    ]);
+  });
+  it('totals the quantities in a cake list until a custom limit is entered', () => {
+    plan.tasks = [];
+    render(
+      <MemoryRouter>
+        <VolunteerPlanner event={event} vendors={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mitbringlisten' }));
+    fireEvent.click(screen.getByRole('button', { name: /Kuchen/ }));
+    const total = screen.getByLabelText('Gesamtmenge');
+    expect(total).toHaveValue(6);
+    fireEvent.change(screen.getAllByLabelText('Höchstmenge')[0], { target: { value: '5' } });
+    expect(total).toHaveValue(8);
+    fireEvent.change(total, { target: { value: '7' } });
+    fireEvent.change(screen.getAllByLabelText('Höchstmenge')[1], { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(change.mock.calls[0][0].action.tasks[0]).toMatchObject({
+      title: 'Kuchen',
+      capacity: 7,
+      variants: { Obstkuchen: 5, Schokokuchen: 4 },
+      supplies: true,
+    });
   });
   it('lets a seller join without assigning a role or another user', () => {
     render(<VolunteerPlanner event={event} />);

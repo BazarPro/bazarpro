@@ -20,7 +20,7 @@ export function VolunteerPage() {
   if (event === null) return <EventNotFound />;
   if (!event || !vendors) return <PageSkeleton />;
   return (
-    <div className="page-narrow space-y-5 pb-20">
+    <div className="page-wide space-y-6 pb-20">
       <PageHeader title={t('volunteers.title')} description={event.title} />
       <VolunteerPlanner key={eventId} event={event} vendors={vendors} />
     </div>

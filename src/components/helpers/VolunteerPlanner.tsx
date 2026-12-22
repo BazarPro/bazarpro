@@ -1,5 +1,15 @@
-import { useState } from 'react';
-import { CalendarDays, ChevronDown, Check, Gift, ShoppingBasket, Clock } from 'lucide-react';
+import { Fragment, useRef, useState } from 'react';
+import {
+  CakeSlice,
+  GlassWater,
+  Plus,
+  CalendarDays,
+  ChevronDown,
+  Check,
+  Gift,
+  ShoppingBasket,
+  Clock,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
@@ -7,13 +17,14 @@ import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
 import type { VendorWithCalculations } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
-import { formatBerlinRange } from '../../shared/berlinTime';
+import { formatBerlinRange, formatBerlinDate, formatBerlinTime } from '../../shared/berlinTime';
 import type {
   PlanningEvent,
   VolunteerAction,
   VolunteerEntry,
   VolunteerTask,
 } from '../../shared/volunteers';
+import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
 import { Input } from '../ui/input';
@@ -22,13 +33,27 @@ import { Rewards, TaskEditor, Templates } from './VolunteerSetup';
 
 type Props = { event: PlanningEvent; vendors?: VendorWithCalculations[] };
 export function VolunteerPlanner({ event, vendors }: Props) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t, i18n } = useTranslation('events', { keyPrefix: 'volunteers' });
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: vendors !== undefined });
   const change = useMutation(api.volunteers.change);
   const [expanded, setExpanded] = useState(false);
   const [section, setSection] = useState<'shifts' | 'lists' | 'bonus'>('shifts');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | 'open' | 'mine'>('all');
+  const [preset, setPreset] = useState<'cake' | 'drinks'>();
+  const root = useRef<HTMLFieldSetElement>(null);
+  const day = (time: number) =>
+    formatBerlinDate(time, i18n.language.startsWith('en') ? 'en' : 'de');
+  const presets = {
+    cake: [
+      [t('fruit'), 3],
+      [t('chocolate'), 3],
+    ],
+    drinks: [
+      [t('water'), 6],
+      [t('juice'), 6],
+    ],
+  } satisfies Record<string, [string, number][]>;
   const [editors, setEditors] = useState<{ shifts?: string; lists?: string }>({});
   const now = useNowPassing(plan?.tasks.map((task) => task.starts) ?? []);
   const manager = vendors !== undefined;
@@ -39,6 +64,10 @@ export function VolunteerPlanner({ event, vendors }: Props) {
     try {
       await change({ eventId: event._id, action });
       if (action.type === 'add' && action.tasks.every((task) => task.supplies)) setSection('lists');
+      if (action.type === 'add') {
+        setFilter('all');
+        root.current?.scrollIntoView?.({ block: 'start' });
+      }
       toast.success(t('saved'));
       return true;
     } catch (error) {
@@ -51,9 +80,10 @@ export function VolunteerPlanner({ event, vendors }: Props) {
   const mine = plan.tasks.filter((task) => plan.entries.some((e) => e.taskId === task.id));
   const content = (
     <fieldset
+      ref={root}
       aria-label={t('title')}
       disabled={busy}
-      className={manager ? 'min-w-0 space-y-4 text-sm' : 'min-w-0 space-y-4 px-4 pb-4'}
+      className={manager ? 'min-w-0 scroll-mt-24 space-y-4 text-sm' : 'min-w-0 space-y-4 px-4 pb-4'}
     >
       {manager && (
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
@@ -95,23 +125,18 @@ export function VolunteerPlanner({ event, vendors }: Props) {
           <p className="text-xs text-muted-foreground">{t('bonusHint')}</p>
         </div>
       )}
-      {(!manager
-        ? !!plan.tasks.length
-        : section !== 'bonus' &&
-          plan.tasks.some((task) => task.supplies === (section === 'lists'))) && (
+      {!manager && (
         <div className="flex flex-wrap gap-3">
-          {(['open', 'mine'] as const).map((f) =>
-            manager && f === 'mine' ? null : (
-              <label key={f} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={filter === f}
-                  onChange={() => setFilter(filter === f ? 'all' : f)}
-                />
-                {t(f)}
-              </label>
-            )
-          )}
+          {(['open', 'mine'] as const).map((f) => (
+            <label key={f} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={filter === f}
+                onChange={() => setFilter(filter === f ? 'all' : f)}
+              />
+              {t(f)}
+            </label>
+          ))}
         </div>
       )}
       {[false, true].map((supplies) => {
@@ -121,6 +146,8 @@ export function VolunteerPlanner({ event, vendors }: Props) {
           setEditors((current) => ({ ...current, [key]: value }));
         const tasks = plan.tasks.filter((task) => task.supplies === supplies);
         if (!manager && !tasks.length) return null;
+        const taken = tasks.reduce((n, row) => n + row.taken, 0);
+        const total = taken + tasks.reduce((n, row) => n + freePlaces(row), 0);
         const visible = tasks.filter((task) =>
           filter === 'mine'
             ? mine.includes(task)
@@ -128,77 +155,146 @@ export function VolunteerPlanner({ event, vendors }: Props) {
         );
         return (
           <section key={key} hidden={manager && section !== key} className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {(!manager || !!tasks.length) && (
-                <h4 className="font-semibold">
-                  {t(key)} · {tasks.reduce((n, s) => n + s.taken, 0)}/
-                  {tasks.reduce((n, s) => n + s.capacity, 0)}
-                </h4>
-              )}
-              {manager && !tasks.length && (
-                <h2 className="text-lg font-semibold">{t(supplies ? 'lists' : 'start')}</h2>
-              )}
-              {manager && editing !== key && (
-                <Button variant="outline" size="sm" onClick={() => setEditing(key)}>
-                  + {t(supplies ? 'list' : 'add')}
-                </Button>
-              )}
-            </div>
+            {!manager && (
+              <h4 className="font-semibold">
+                {t(key)} · {taken}/{total}
+              </h4>
+            )}
+            {manager && (!!tasks.length || editing === key) && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">
+                  {editing === key ? t(supplies ? 'list' : 'add') : t(key)}
+                </h2>
+                {editing !== key && (
+                  <Button
+                    variant={editing === 'presets' ? 'outline' : 'default'}
+                    size="sm"
+                    onClick={() => {
+                      setEditing(supplies ? (editing === 'presets' ? undefined : 'presets') : key);
+                    }}
+                  >
+                    {editing !== 'presets' && <Plus />}
+                    {t(editing === 'presets' ? 'cancel' : supplies ? 'list' : 'add')}
+                  </Button>
+                )}
+              </div>
+            )}
+            {manager && !!tasks.length && (
+              <Card className="space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{t('staffed', { taken, total })}</strong>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      className="size-4 accent-primary"
+                      type="checkbox"
+                      checked={filter === 'open'}
+                      onChange={(e) => setFilter(e.target.checked ? 'open' : 'all')}
+                    />
+                    {t('open')}
+                  </label>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: (total ? (taken / total) * 100 : 0) + '%' }}
+                  />
+                </div>
+              </Card>
+            )}
             {manager && editing === key && (
               <TaskEditor
                 event={event}
+                preset={
+                  supplies && preset ? { title: t(preset), variants: presets[preset] } : undefined
+                }
                 supplies={supplies}
                 save={save}
                 cancel={() => setEditing(undefined)}
               />
             )}
-            {manager &&
-              !tasks.length &&
-              editing !== key &&
-              (supplies ? (
-                <p className="text-muted-foreground">{t('listHint')}</p>
-              ) : (
+            {manager && supplies && (!tasks.length || editing === 'presets') && editing !== key && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(['cake', 'drinks', 'custom'] as const).map((kind) => {
+                  const Icon = kind === 'cake' ? CakeSlice : kind === 'drinks' ? GlassWater : Plus;
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left font-semibold hover:border-primary hover:bg-muted/50"
+                      onClick={() => {
+                        setPreset(kind === 'custom' ? undefined : kind);
+                        setEditing(key);
+                      }}
+                    >
+                      <Icon className="size-5 shrink-0 text-primary" />
+                      <span>
+                        {t(kind)}
+                        <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                          {kind === 'custom'
+                            ? t('blank')
+                            : presets[kind].map(([name, n]) => n + ' × ' + name).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {manager && !supplies && !tasks.length && (
+              <div hidden={editing === key}>
                 <Templates
                   key={plan.tasks.length ? 'append' : 'empty'}
                   event={event}
                   save={save}
+                  onAdd={() => setEditing(key)}
                   existing={plan.tasks.length}
                   hasRewards={!!plan.rewards.length}
                 />
-              ))}
-
-            {visible.map((task) =>
-              editing === task.id ? (
-                <TaskEditor
-                  key={task.id}
-                  event={event}
-                  save={save}
-                  task={task}
-                  supplies={supplies}
-                  cancel={() => setEditing(undefined)}
-                />
-              ) : (
-                <TaskRow
-                  key={task.id}
-                  event={event}
-                  vendors={vendors}
-                  task={task}
-                  entries={plan.entries.filter((e) => e.taskId === task.id)}
-                  save={save}
-                  edit={() => setEditing(task.id)}
-                  started={task.starts <= now}
-                  overlap={
-                    !manager &&
-                    !supplies &&
-                    mine.some(
-                      (other) =>
-                        !other.supplies && other.starts < task.ends && task.starts < other.ends
-                    )
-                  }
-                />
-              )
+              </div>
             )}
-            {!visible.length && !!tasks.length && <p>{t('empty')}</p>}
+
+            {visible.map((task, index) => (
+              <Fragment key={task.id}>
+                {(!index || day(visible[index - 1].starts) !== day(task.starts)) && (
+                  <h4 className="flex items-center gap-2 pt-1 text-sm font-semibold">
+                    <CalendarDays className="size-4 text-primary" />
+                    {day(task.starts)}
+                  </h4>
+                )}
+                {editing === task.id ? (
+                  <TaskEditor
+                    key={task.id}
+                    event={event}
+                    save={save}
+                    task={task}
+                    supplies={supplies}
+                    cancel={() => setEditing(undefined)}
+                  />
+                ) : (
+                  <TaskRow
+                    key={task.id}
+                    event={event}
+                    vendors={vendors}
+                    task={task}
+                    entries={plan.entries.filter((e) => e.taskId === task.id)}
+                    save={save}
+                    edit={() => setEditing(task.id)}
+                    started={task.starts <= now}
+                    overlap={
+                      !manager &&
+                      !supplies &&
+                      mine.some(
+                        (other) =>
+                          !other.supplies && other.starts < task.ends && task.starts < other.ends
+                      )
+                    }
+                  />
+                )}
+              </Fragment>
+            ))}
+            {!visible.length && !!tasks.length && (
+              <p>{t(filter === 'open' ? 'noFree' : 'empty')}</p>
+            )}
           </section>
         );
       })}
@@ -212,7 +308,9 @@ export function VolunteerPlanner({ event, vendors }: Props) {
           />
         </section>
       )}
-      {manager && <p className="border-t pt-3 text-xs text-muted-foreground">{t('help')}</p>}
+      {manager && section === 'shifts' && (
+        <p className="text-xs text-muted-foreground">{t('help')}</p>
+      )}
     </fieldset>
   );
   if (manager) return content;
@@ -282,24 +380,25 @@ function TaskRow({
   );
   const variants = Object.entries(task.variants);
   const taken = (v: string) => (Object.hasOwn(task.counts, v) ? task.counts[v] : 0);
-  const date = formatBerlinRange(
-    task.starts,
-    task.ends,
-    i18n.language.startsWith('en') ? 'en' : 'de'
-  );
+  const date =
+    formatBerlinDate(task.starts) === formatBerlinDate(task.ends)
+      ? formatBerlinTime(task.starts) + '–' + formatBerlinTime(task.ends)
+      : formatBerlinRange(task.starts, task.ends, i18n.language.startsWith('en') ? 'en' : 'de');
   const joined = !vendors && entries.length > 0;
   const open = available(task);
   return (
-    <details className="rounded-lg border">
+    <details className="group/task rounded-xl border bg-card shadow-xs">
       <summary
         onClick={() => setExpanded(true)}
-        className="flex cursor-pointer list-none items-center justify-between gap-2 p-3"
+        className="flex cursor-pointer list-none items-center gap-2 p-4"
       >
-        <span className="min-w-0 break-words">
+        <span className="min-w-0 flex-1 break-words">
           <span className="font-medium">{task.title}</span>
           <span className="block text-xs text-muted-foreground">{date}</span>
         </span>
-        <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs">
+        <span
+          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium tabular-nums ${open && !joined ? 'bg-primary/10 text-primary' : 'bg-muted'}`}
+        >
           {joined ? (
             <>
               <Check className="inline size-3" /> {t(entries[0].confirmed ? 'done' : 'signed')}
@@ -307,11 +406,12 @@ function TaskRow({
           ) : (
             task.taken +
             '/' +
-            task.capacity +
+            (task.taken + freePlaces(task)) +
             ' · ' +
             (open ? t('free', { n: freePlaces(task) }) : t('full'))
           )}
         </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open/task:rotate-180" />
       </summary>
       {expanded && (
         <div className="space-y-3 px-3 pb-3">

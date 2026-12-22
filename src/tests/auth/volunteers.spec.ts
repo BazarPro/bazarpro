@@ -76,10 +76,10 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
   await page.goto(`/events/view/${eventId}/volunteers`);
   const plan = page.getByRole('group', { name: 'Helferplan' });
   await plan.getByRole('button', { name: 'Mitbringlisten' }).click();
-  await plan.getByRole('button', { name: /Mitbringliste anlegen/ }).click();
-  await plan.getByLabel('Aufgabe').fill('Kuchenspende');
-  await plan.getByLabel('Beginn').fill('2099-09-10T08:00');
-  await plan.getByLabel('Ende', { exact: true }).fill('2099-09-10T09:00');
+  await plan.getByRole('button', { name: /Eigene Liste/ }).click();
+  await plan.getByLabel('Was wird gebraucht?').fill('Kuchenspende');
+  await plan.getByLabel('Abgabe ab').fill('2099-09-10T08:00');
+  await plan.getByLabel('Abgabe bis', { exact: true }).fill('2099-09-10T09:00');
   for (const name of ['Apfel', 'Birne']) {
     await plan.getByRole('button', { name: /Sorte ergänzen/ }).click();
     await plan.getByLabel('Sorte', { exact: true }).last().fill(name);
