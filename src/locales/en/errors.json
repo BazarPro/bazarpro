@@ -349,5 +349,9 @@
       "personName": "First and last name must be at most {{max}} characters long each.",
       "other": "The text must be at most {{max}} characters long."
     }
+  },
+  "demoTools": {
+    "unavailable": "This demo tool is not available here.",
+    "tooFar": "A bazaar cannot be moved further than {{days}} days from today."
   }
 }

@@ -349,5 +349,9 @@
       "personName": "Vor- und Nachname dürfen je höchstens {{max}} Zeichen lang sein.",
       "other": "Der Text darf höchstens {{max}} Zeichen lang sein."
     }
+  },
+  "demoTools": {
+    "unavailable": "Dieses Demo-Werkzeug steht hier nicht zur Verfügung.",
+    "tooFar": "Weiter als {{days}} Tage von heute lässt sich ein Basar nicht verschieben."
   }
 }

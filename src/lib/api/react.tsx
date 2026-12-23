@@ -174,6 +174,10 @@ export function useAuthActions() {
         clearEventDraft();
         return client.signOut();
       },
+      switchDemoAccount: (userId: string) => {
+        clearEventDraft();
+        return client.switchDemoAccount(userId);
+      },
       changePassword: (oldPassword: string, newPassword: string) =>
         client.changePassword(oldPassword, newPassword),
     }),

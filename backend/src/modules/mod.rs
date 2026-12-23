@@ -7,6 +7,7 @@ pub mod berlin_time;
 pub mod broadcasts;
 pub mod categories;
 pub mod category_fields;
+pub mod demo_tools;
 pub mod docs;
 pub mod event_exclusions;
 pub mod event_invitations;
@@ -53,6 +54,7 @@ pub fn register_all() -> Registry {
     auth_providers::register(&mut registry);
     broadcasts::register(&mut registry);
     categories::register(&mut registry);
+    demo_tools::register(&mut registry);
     event_exclusions::register(&mut registry);
     event_invitations::register(&mut registry);
     event_location_categories::register(&mut registry);

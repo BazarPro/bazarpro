@@ -19,6 +19,8 @@
     "anonymous": "Anonymous",
     "profileImage": "Profile picture of {{name}}",
     "openMenu": "Open menu",
+    "demoTools": "Demo tools",
+    "demoToolsShortcut": "Demo tools (Ctrl+K or ⌘K)",
     "demoMode": "Demo mode: this is a demonstration site. No real bazaars take place.",
     "scan": "Scan QR code"
   },

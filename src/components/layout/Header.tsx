@@ -40,6 +40,7 @@ import { LOCALES, LOCALE_NAMES } from '../../shared/constants';
 import { useUserRole } from '../../context/UserRoleContext';
 import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { useEventAccess } from '../../hooks/useEventAccess';
+import { DemoToolsButton } from '../demo/DemoTools';
 import { TeamScanner } from '../scanner/LazyTeamScanner';
 import type { Id } from '../../lib/api/types';
 import { splitLocalePrefix } from '../../shared/localizedRoutes';
@@ -205,6 +206,7 @@ export function Header() {
                     <div className="ml-4 flex gap-2">
                       {/* The offline note sits here (OfflineNotice) */}
                       <div id={HEADER_STATUS_ID} className="flex items-center empty:hidden" />
+                      <DemoToolsButton />
                       {role === 'organizer' && eventId && fixedSidebarOpen && (
                         <ScanButton eventId={eventId} />
                       )}
@@ -302,6 +304,7 @@ export function Header() {
           ) : (
             <>
               <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                <DemoToolsButton />
                 {!hideAuthButtons && (
                   <>
                     <Button

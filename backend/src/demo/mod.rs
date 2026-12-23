@@ -30,7 +30,7 @@ use crate::{mail, storage};
 use catalog::{CATEGORIES, Cat, IMAGES, Text};
 
 /// Lucia scrypt hash of "123456", the password of every demo account.
-const PASSWORD_HASH: &str = "65100a5141a9667926e801573731697a:6061b961e66b635a66ae6a46a35894399203d79c0b65a8518d0ff78c6e2f80630ecc8aff6da48628cb309029ca645b0756e0f8cd56bfce5c6fe2884bc1c6f323";
+pub(crate) const PASSWORD_HASH: &str = "65100a5141a9667926e801573731697a:6061b961e66b635a66ae6a46a35894399203d79c0b65a8518d0ff78c6e2f80630ecc8aff6da48628cb309029ca645b0756e0f8cd56bfce5c6fe2884bc1c6f323";
 
 /// The photos of the end-to-end items, in the order the showcase hands them out.
 const PRODUCT_IMAGE_KEYS: [&str; 7] = [

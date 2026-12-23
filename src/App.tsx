@@ -39,6 +39,7 @@ import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { WELCOME_PATH } from './native/settings';
 import { PageSkeleton } from './components/ui/loading';
+import { DemoTools } from './components/demo/DemoTools';
 import { AppMarketingProvider } from './components/marketing/AppMarketingProvider';
 import { ToMarketingSite } from './pages/public/start/ToMarketingSite';
 import { StartRedirect } from './pages/public/start/StartRedirect';
@@ -527,6 +528,7 @@ function App() {
                   </RouteErrorBoundary>
                 </ResponsiveSidebar>
                 <OnboardingOverlay />
+                <DemoTools />
               </SidebarProvider>
             </OnboardingProvider>
           </NavigationHistoryProvider>

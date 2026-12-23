@@ -36,6 +36,7 @@ const backendPort = process.env.E2E_BACKEND_PORT ?? '3100';
 // The backend CLI and server of the tests use the same settings
 process.env.DATABASE_URL = databaseUrl;
 process.env.ALLOW_REMOVE_ALL_DATA = 'true';
+process.env.DEMO_TOOLS = 'true';
 process.env.SITE_URL = 'http://127.0.0.1:5173';
 process.env.STORAGE_DIR ??= 'test-results/e2e-files';
 process.env.LISTEN_ADDR = `127.0.0.1:${backendPort}`;

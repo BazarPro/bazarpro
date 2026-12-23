@@ -105,21 +105,27 @@ pub async fn handler(
     };
     Ok(match outcome {
         Outcome::CodeSent | Outcome::Reactivated => (jar, Json(waiting)),
-        Outcome::SignedIn { token } if session::is_app(&headers) => (
-            jar,
-            Json(SignInResult {
-                signing_in: true,
-                token: Some(token),
-            }),
-        ),
-        Outcome::SignedIn { token } => (
-            jar.add(session::cookie(&state.config, token)),
-            Json(SignInResult {
-                signing_in: true,
-                token: None,
-            }),
-        ),
+        Outcome::SignedIn { token } => signed_in(&state, &headers, jar, token),
     })
+}
+
+/// The new session as cookie, or for the mobile app as token in the answer.
+pub fn signed_in(
+    state: &AppState,
+    headers: &HeaderMap,
+    jar: CookieJar,
+    token: String,
+) -> (CookieJar, Json<SignInResult>) {
+    let app = session::is_app(headers);
+    let result = SignInResult {
+        signing_in: true,
+        token: app.then(|| token.clone()),
+    };
+    if app {
+        (jar, Json(result))
+    } else {
+        (jar.add(session::cookie(&state.config, token)), Json(result))
+    }
 }
 
 fn invalid_credentials() -> AppError {

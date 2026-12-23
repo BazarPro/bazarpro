@@ -472,5 +472,92 @@
         "action": "Switch on"
       }
     }
+  },
+  "demoTools": {
+    "title": "Demo tools",
+    "close": "Close demo tools",
+    "event": "Bazaar",
+    "noEvent": "No bazaar chosen",
+    "chooseEvent": "Choose a bazaar above.",
+    "failed": "That did not work.",
+    "tabs": {
+      "account": "Account",
+      "time": "Time",
+      "data": "Data",
+      "switches": "Switches"
+    },
+    "account": {
+      "admin": "Admin",
+      "organizer": "Organizer",
+      "helper": "Team helper",
+      "seller": "Seller",
+      "none": "Not registered yet",
+      "visitor": "Visitor",
+      "signedOut": "Signed out",
+      "withPassword": "Sign in with password",
+      "current": "Signed in as {{name}}",
+      "currentNone": "You are signed out.",
+      "search": "Find another account",
+      "empty": "No account found.",
+      "switched": "Signed in as {{name}}"
+    },
+    "time": {
+      "hint": "Moves all dates of this bazaar together. The clock itself keeps running as usual.",
+      "back": "Back in time",
+      "forward": "Forward in time",
+      "hour": "1 hr",
+      "day": "1 day",
+      "week": "1 week",
+      "jump": "Jump to",
+      "start": "Bazaar starts on",
+      "move": "Move",
+      "jobs": "Send due emails now",
+      "jobsDone": "Reminders and expired offers are being processed now."
+    },
+    "phases": {
+      "beforeRegistration": "Before registration",
+      "registration": "Registration open",
+      "registrationClosed": "Registration closed",
+      "itemsClosed": "Item registration closed",
+      "dropoff": "Drop-off",
+      "soon": "2 hours before the start",
+      "running": "Bazaar running",
+      "discounts": "Discount phase",
+      "ended": "Just ended",
+      "pickup": "Pickup",
+      "weekLater": "One week later"
+    },
+    "data": {
+      "sellers": "Sellers",
+      "announced": "Announced",
+      "handedIn": "Handed in",
+      "sold": "Sold",
+      "addTitle": "Register sellers with items",
+      "sellerCount": "Sellers",
+      "itemCount": "Items per seller",
+      "add": "Add",
+      "added_one": "{{count}} seller added",
+      "added_other": "{{count}} sellers added",
+      "addedNone": "No places left: the seller limit is reached.",
+      "handIn": "Take in announced items",
+      "handedInDone_one": "{{count}} item taken in",
+      "handedInDone_other": "{{count}} items taken in",
+      "sell": "Sell half of the items",
+      "soldDone_one": "{{count}} item sold",
+      "soldDone_other": "{{count}} items sold",
+      "shifts": "Fill the volunteer plan ({{taken}} of {{places}})",
+      "noShifts": "Fill the volunteer plan (no plan yet)",
+      "shiftsDone_one": "{{count}} place filled",
+      "shiftsDone_other": "{{count}} places filled",
+      "shiftsNone": "No seller is free for the open places."
+    },
+    "switches": {
+      "event": "This bazaar",
+      "instance": "Whole instance",
+      "registrationOpen": "Seller registration",
+      "itemRegistrationOpen": "Item registration",
+      "approved": "Approved",
+      "allSettings": "All settings of the bazaar"
+    }
   }
 }

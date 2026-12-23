@@ -2185,6 +2185,72 @@ export interface Api {
     >;
     update: FunctionReference<'mutation', { key: string; value: boolean }, null>;
   };
+  /** Only on demo and review instances (backend modules::demo_tools) */
+  demoTools: {
+    isAvailable: FunctionReference<'query', EmptyObject, boolean>;
+    get: FunctionReference<
+      'query',
+      { eventId?: Id<'events'> },
+      {
+        /** More than switching accounts */
+        control: boolean;
+        accounts: {
+          _id: Id<'users'>;
+          name: string;
+          email: string;
+          /** At the chosen bazaar; administrators everywhere */
+          role: 'admin' | 'organizer' | 'helper' | 'seller' | 'none';
+          organizes: boolean;
+        }[];
+        events: { _id: Id<'events'>; title: string; startDate: number; endDate: number }[];
+        event: {
+          _id: Id<'events'>;
+          startDate: number;
+          endDate: number;
+          dropoffStart: number | null;
+          dropoffEnd: number | null;
+          pickupStart: number | null;
+          pickupEnd: number | null;
+          registrationStartsAt: number | null;
+          registrationEndsAt: number | null;
+          itemRegistrationEndsAt: number | null;
+          discountStartsAt: number | null;
+          registrationOpen: boolean;
+          itemRegistrationOpen: boolean;
+          approved: boolean;
+          sellers: number;
+          announced: number;
+          handedIn: number;
+          sold: number;
+          shiftPlaces: number;
+          shiftEntries: number;
+        } | null;
+        flags: { key: string; value: boolean }[];
+      } | null
+    >;
+    /** Positive minutes move the bazaar into the future */
+    shiftEvent: FunctionReference<'mutation', { eventId: Id<'events'>; minutes: number }, null>;
+    addSellers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellers: number; items: number; locale?: string },
+      { count: number }
+    >;
+    handInItems: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    sellItems: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    fillShifts: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    setEvent: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        registrationOpen?: boolean;
+        itemRegistrationOpen?: boolean;
+        approved?: boolean;
+      },
+      null
+    >;
+    setFlag: FunctionReference<'mutation', { key: string; value: boolean }, null>;
+    runDueJobs: FunctionReference<'mutation', EmptyObject, null>;
+  };
   services: {
     /** The services organizers pick from, in the admins' order */
     list: FunctionReference<'query', EmptyObject, EventService[]>;
