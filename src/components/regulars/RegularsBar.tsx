@@ -28,7 +28,9 @@ export function RegularsBar({
   const text = unplanned
     ? t('regulars.bar.waiting', { count: waiting.length })
     : waiting.length > 0
-      ? t('regulars.bar.planned', { count: waiting.length, time: formatDateTimeDE(sendAt!) })
+      ? !list.canSend && sendAt! <= Date.now()
+        ? t('regulars.plan.afterPublication', { count: waiting.length })
+        : t('regulars.bar.planned', { count: waiting.length, time: formatDateTimeDE(sendAt!) })
       : t('regulars.bar.joined', { joined: count('joined'), total: list.entries.length });
   return (
     <Link

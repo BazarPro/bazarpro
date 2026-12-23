@@ -27,7 +27,7 @@ use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
     is_bystander, require_permission, require_team,
 };
-use super::events::{admitted_by_visibility, is_event_approved, is_live};
+use super::events::{admitted_by_visibility, is_live};
 use super::features::discount_unavailable;
 use super::features::item_registration_is_open;
 use super::fee_groups;
@@ -177,10 +177,7 @@ pub async fn pick_active_listing(
         let Some(event) = events.get(&mut *conn, relation.event_id).await? else {
             continue;
         };
-        if event.end_date < now || event.moderation.is_some() {
-            continue;
-        }
-        if event.visibility == "public" && !is_event_approved(event) {
+        if event.end_date < now || !is_live(event) {
             continue;
         }
         if best

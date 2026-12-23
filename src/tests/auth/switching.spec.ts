@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { runBackend } from '../utils';
+import { approveEventByTitle } from '../helpers/eventApproval';
 import {
+  ADMIN,
   BUYER,
   ORGANIZER,
   SELLER,
@@ -123,4 +125,63 @@ test('an old label takes the item along to the next bazaar', async ({ page }, te
   await code.fill('00000000-0000-4000-8000-000000000000');
   await code.press('Enter');
   await expect(page.getByText('Kein Artikel aus deinem Konto')).toBeVisible();
+});
+
+test('a bazaar is published at a time, and its invitations wait for it (#376)', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'Publish');
+  runBackend('seed.endEvent', { eventId: showcase.eventId, hoursAgo: 2 });
+
+  await login(page, ORGANIZER);
+  await page.goto(`/events/new?from=${showcase.eventId}`);
+  await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
+  const nextYear = new Date().getFullYear() + 1;
+  await page.getByLabel('Datum', { exact: true }).fill(`${nextYear}-10-09`);
+  const title = `${showcase.title} Neu`;
+  await page.getByLabel(/^Titel des Basars/).fill(title);
+  for (let step = 0; step < 4; step++) {
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  }
+  const choice = page.getByTestId('publication-choice');
+  await expect(choice.getByRole('radio', { name: /^Sofort/ })).toBeChecked();
+  await choice.getByRole('radio', { name: /^Zu einem Termin/ }).click();
+  await expect(choice).toContainText('Zeitzone:');
+  // Not after the bazaar has begun
+  await choice.getByLabel('Datum').fill(`${nextYear}-10-10`);
+  await expect(choice.getByRole('alert')).toContainText('zu spät');
+  await choice.getByLabel('Datum').fill(`${nextYear}-09-01`);
+  await page.getByRole('button', { name: 'Basar anlegen' }).click();
+
+  await expect(page).toHaveURL(/\/events\/view\/(?!new)[0-9a-f-]{36}/);
+  const next = page.url().match(/[0-9a-f-]{36}/)![0];
+  // The check of the platform is a matter of its own
+  await approveEventByTitle(await loginAs(page, ADMIN), title);
+  const notice = page.getByTestId('publication-notice');
+  await expect(notice).toContainText(/Wird am .* veröffentlicht/);
+
+  await page.getByTestId('regulars-bar').click();
+  const plan = page.getByTestId('invitation-plan');
+  await plan.getByRole('button', { name: 'Einladen' }).click();
+  await page.getByRole('radio', { name: /^Jetzt/ }).click();
+  await page.getByRole('button', { name: 'Jetzt einladen' }).click();
+  await expectToast(page, 'Die Einladungen warten auf die Veröffentlichung');
+  await expect(page.getByRole('listitem').filter({ hasText: SELLER })).toContainText('Wartet');
+
+  const visitor = await loginAs(page, BUYER);
+  await visitor.goto(`/public-events/${next}`);
+  await expect(visitor.getByText('Basar nicht gefunden')).toBeVisible();
+
+  await page.goto(`/events/view/${next}`);
+  await notice.getByRole('button', { name: 'Planung aufheben' }).click();
+  await expect(notice).toContainText('Noch nicht veröffentlicht.');
+  await notice.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await page.getByRole('radio', { name: /^Sofort/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(notice).toBeHidden();
+
+  // Open for others, and the invitation goes out by itself
+  await expect(visitor.getByRole('heading', { name: title })).toBeVisible();
+  await page.goto(`/events/view/${next}/regulars`);
+  await expect(page.getByRole('listitem').filter({ hasText: SELLER })).toContainText('Eingeladen');
 });

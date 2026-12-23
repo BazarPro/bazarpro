@@ -94,7 +94,9 @@ import {
   PlacePreview,
   SalePreview,
 } from './components/wizard/WizardPreviews';
+import { PublicationChoice } from './components/wizard/PublicationChoice';
 import { TakeOverChoice } from './components/wizard/TakeOverChoice';
+import { scheduledTime, scheduleError, type ScheduleValue } from '../../../lib/schedule';
 import { WizardSummary } from './components/wizard/WizardSummary';
 import { EditEventFeeGroups } from './components/EditEventFeeGroups';
 import { MAX_FEE_GROUPS, extraHelperGroups, type FeeGroup } from '../../../shared/feeGroups';
@@ -797,6 +799,8 @@ function draftStep(draft: { step?: number; stepId?: string }) {
 /** Steps with a name of their own */
 const MERGED_STEPS = new Set<WizardStepId>(['items', 'fees']);
 
+const PUBLISH_NOW: ScheduleValue = { when: 'now', day: '', time: '' };
+
 /** The step that shows a group of settings, e.g. for "edit" in the summary */
 function stepOfSection(section: string) {
   return WIZARD_STEPS.findIndex(
@@ -1481,6 +1485,7 @@ export function EditEventForm({
   };
 
   // Creating goes through a wizard that explains each group of settings
+  const [publish, setPublish] = useState<ScheduleValue>(PUBLISH_NOW);
   const [step, setStep] = useState(0);
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -1551,6 +1556,7 @@ export function EditEventForm({
       pendingLocationCategories,
       eventType,
       takeOver: takeOverRef.current,
+      publish,
       step: draftStep,
       stepId: WIZARD_STEPS[draftStep]?.id,
       submitted,
@@ -1575,6 +1581,7 @@ export function EditEventForm({
           pendingLocationCategories,
           eventType,
           takeOver,
+          publish,
           step,
           savedAt: Date.now(),
         }),
@@ -1653,6 +1660,7 @@ export function EditEventForm({
     setPendingLocationCategories([]);
     setEventType(undefined);
     setTakeOver(undefined);
+    setPublish(PUBLISH_NOW);
     setDraftRestored(undefined);
     setConfirmDiscard(false);
     setContinuedDraftAt(undefined);
@@ -1705,6 +1713,7 @@ export function EditEventForm({
       return;
     }
     setTakeOver(draft.takeOver);
+    setPublish(draft.publish ?? PUBLISH_NOW);
     // Switches added after the draft was saved keep their default
     const current = methods.getValues();
     reset({
@@ -1748,6 +1757,11 @@ export function EditEventForm({
       subscription.unsubscribe();
     };
   }, [isEditing, methods]);
+  // The choice of when to publish is no field of the form: kept with it all the same
+  useEffect(() => {
+    if (isEditing || !draftHandled.current || stepRef.current === 0) return;
+    keepDraftRef.current(stepRef.current, guestSubmitted.current);
+  }, [isEditing, publish]);
   // Next render: onSubmit then sees the restored storage locations
   useEffect(() => {
     if (!creatingDraft) return;
@@ -1757,6 +1771,17 @@ export function EditEventForm({
 
   const onSubmit = async (data: EventFormData) => {
     if (!isEventCreationEnabled && !isEditing) return;
+    const publishAt = isEditing ? null : scheduledTime(publish);
+    if (publishAt !== null) {
+      // Before the pictures are uploaded; the field itself shows the same
+      const problem = Number.isNaN(publishAt)
+        ? t('publication.incomplete')
+        : scheduleError(publish, new Date(data.startDate).getTime(), t);
+      if (problem) {
+        toast.error(t('publication.dialogTitle'), { description: problem });
+        return;
+      }
+    }
 
     try {
       let coverImage: Id<'_storage'> | undefined = undefined;
@@ -1912,6 +1937,7 @@ export function EditEventForm({
                   sellers: takeOver.sellers,
                 }
               : undefined,
+          ...(publishAt !== null && { heldBack: true, publishAt }),
         });
         for (const label of pendingLocationCategories) {
           const trimmed = label.trim();
@@ -2197,6 +2223,9 @@ export function EditEventForm({
                       )}
                       {stepId === 'preview' && takeOver && (
                         <TakeOverChoice value={takeOver} onChange={setTakeOver} />
+                      )}
+                      {stepId === 'preview' && (
+                        <PublicationChoice value={publish} onChange={setPublish} />
                       )}
                       {stepId === 'preview' && (
                         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">

@@ -300,14 +300,14 @@
     "resubmitted": "Prüfungsanfrage wurde erneut gesendet",
     "resubmitFailed": "Fehler beim Senden der Anfrage",
     "rejectedTitle": "Basar wurde abgelehnt",
-    "reviewTitle": "Basar wird geprüft",
+    "reviewTitle": "Basar wird geprüft.",
     "rejectedText": "Dein Basar wurde leider abgelehnt. Grund: <strong>{{reason}}</strong>",
     "resubmit": "Erneut einreichen",
     "resubmitTitle": "Basar erneut zur Prüfung einreichen?",
     "resubmitText": "Bitte stelle sicher, dass du die oben genannten Ablehnungsgründe behoben hast, bevor du den Basar erneut einreichst.",
     "sending": "Wird gesendet…",
     "resubmitConfirm": "Ja, erneut einreichen",
-    "reviewText": "Dieser öffentliche Basar wird derzeit von einem Administrator geprüft. Sobald er freigegeben wurde, ist er für alle sichtbar.",
+    "reviewText": "Sobald wir ihn freigegeben haben, ist er für alle sichtbar.",
     "publicView": "Öffentliche Ansicht",
     "products": "Artikel",
     "participants": "Teilnehmer",
@@ -1499,7 +1499,8 @@
     "consent": "Lade nur Personen ein, die damit rechnen.",
     "alreadyIn": "Diese Person ist schon dabei.",
     "send": "Einladung senden",
-    "sent": "Einladung an {{email}} verschickt"
+    "sent": "Einladung an {{email}} verschickt",
+    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist"
   },
   "promo": {
     "title": "Werbung",
@@ -1904,12 +1905,16 @@
       "places_zero": "Kein Platz mehr frei, aber {{people}} auf der Liste.",
       "places_one": "Nur noch {{count}} Platz frei für {{people}} auf der Liste.",
       "places_other": "Nur noch {{count}} Plätze frei für {{people}} auf der Liste.",
-      "placesAction": "Platzzahl ändern"
+      "placesAction": "Platzzahl ändern",
+      "afterPublication_one": "{{count}} Einladung geht raus, sobald der Basar veröffentlicht ist.",
+      "afterPublication_other": "{{count}} Einladungen gehen raus, sobald der Basar veröffentlicht ist.",
+      "withPublication": "Anmeldung öffnet, sobald der Basar veröffentlicht ist."
     },
     "schedule": {
       "time": "Uhrzeit",
       "past": "Dieser Zeitpunkt ist schon vorbei.",
-      "tooLate": "Das ist zu spät für diesen Basar."
+      "tooLate": "Das ist zu spät für diesen Basar.",
+      "zone": "Zeitzone: {{zone}}"
     },
     "send": {
       "title_one": "{{count}} Person einladen",
@@ -1924,7 +1929,9 @@
       "laterSubmit": "Einplanen",
       "sentNow": "Einladungen werden verschickt",
       "sentAfterApproval": "Eingeplant: Die Einladungen warten auf die Freigabe",
-      "planned": "Einladungen gehen am {{time}} raus"
+      "planned": "Einladungen gehen am {{time}} raus",
+      "publicationHint": "Die E-Mails gehen raus, sobald der Basar veröffentlicht ist.",
+      "sentAfterPublication": "Eingeplant: Die Einladungen warten auf die Veröffentlichung"
     },
     "open": {
       "title": "Anmeldung für alle öffnen",
@@ -1992,5 +1999,32 @@
       "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
       "submitNone": "Übernehmen"
     }
+  },
+  "publication": {
+    "badge": {
+      "planned": "Geplant",
+      "held": "Noch nicht veröffentlicht"
+    },
+    "planned": "Wird am {{time}} veröffentlicht.",
+    "held": "Noch nicht veröffentlicht.",
+    "teamOnly": "Bis dahin sieht ihn nur dein Team, und Einladungen an Verkäufer warten.",
+    "pending": "Er wird gerade noch geprüft und erst sichtbar, wenn er freigegeben ist.",
+    "cancel": "Planung aufheben",
+    "cancelled": "Planung aufgehoben. Der Basar bleibt unveröffentlicht.",
+    "publish": "Veröffentlichen",
+    "change": "Ändern",
+    "schedule": "Termin wählen",
+    "dialogTitle": "Wann veröffentlichen?",
+    "dialogText": "Ab dann finden Verkäufer und Besucher den Basar.",
+    "now": "Sofort",
+    "nowHint": "Einladungen, die schon warten, gehen gleich mit raus.",
+    "nowApproval": "Sobald wir den Basar geprüft und freigegeben haben.",
+    "nowCreate": "Sobald der Basar angelegt ist.",
+    "later": "Zu einem Termin",
+    "laterHint": "Bis dahin sieht ihn nur dein Team. Einladungen an Verkäufer gehen erst danach raus.",
+    "laterSubmit": "Einplanen",
+    "done": "Basar veröffentlicht",
+    "doneApproval": "Der Basar wird nach der Freigabe veröffentlicht",
+    "incomplete": "Bitte wähle Tag und Uhrzeit."
   }
 }

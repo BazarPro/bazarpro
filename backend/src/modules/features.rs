@@ -536,6 +536,8 @@ pub fn tests_event(features: Value) -> Event {
         moderation: None,
         organizer_id: uuid::Uuid::nil(),
         leftovers_returned_at: None,
+        held_back: false,
+        publish_at: None,
     }
 }
 

@@ -14,9 +14,10 @@ use uuid::Uuid;
 use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
-use super::events::{EventDetails, details};
+use super::events::{EventDetails, details, is_published};
 use super::features::FeeGroup;
 use super::instance::EMAIL_PATTERN;
+use super::invitation_lists;
 use super::notifications::{self, Content, T};
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
@@ -60,7 +61,14 @@ struct Success {
     success: bool,
 }
 
-async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
+#[derive(Serialize)]
+struct Sent {
+    success: bool,
+    /// The mail goes out once the bazaar is published
+    waits: bool,
+}
+
+async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     let event_id = args.event_id.0;
     let viewer = ctx.require_user()?;
     if !event_roles::has_role_or_admin(ctx.conn(), event_id, viewer, Role::Organizer).await? {
@@ -113,6 +121,14 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
     );
     if on_list && !args.helper {
         return Err(AppError::bad_request("invitation.onList"));
+    }
+    // Sellers hear of the bazaar once it is published (#376); helpers prepare it
+    if !args.helper && !is_published(&event) {
+        invitation_lists::add_single(ctx, &event, viewer, email).await?;
+        return Ok(Sent {
+            success: true,
+            waits: true,
+        });
     }
 
     sql_exec!(
@@ -192,7 +208,10 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
         }
     })
     .await?;
-    Ok(Success { success: true })
+    Ok(Sent {
+        success: true,
+        waits: false,
+    })
 }
 
 #[derive(Deserialize)]

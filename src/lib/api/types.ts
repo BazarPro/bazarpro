@@ -94,6 +94,9 @@ export interface Docs {
     regionMapImage?: Id<'_storage'> | undefined;
     isApproved?: boolean | undefined;
     approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+    /** Not published before publishAt, without one until the organizer does it (#376) */
+    heldBack?: boolean | undefined;
+    publishAt?: number | undefined;
     approvedAt?: number | undefined;
     approvedBy?: Id<'users'> | undefined;
     rejectedAt?: number | undefined;
@@ -1273,7 +1276,8 @@ export interface Api {
     send: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; email: string; helper: boolean },
-      { success: boolean }
+      /** waits: the mail goes out once the bazaar is published */
+      { success: boolean; waits: boolean }
     >;
     revoke: FunctionReference<
       'mutation',
@@ -1424,6 +1428,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1504,6 +1511,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1586,6 +1596,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1659,6 +1672,9 @@ export interface Api {
       {
         isApproved: boolean;
         approvalStatus: 'approved' | 'pending' | 'rejected';
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         organizerName: string | undefined;
         organizerEmail: string | undefined;
         _id: Id<'events'>;
@@ -1760,6 +1776,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1845,6 +1864,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1925,6 +1947,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1997,6 +2022,9 @@ export interface Api {
       {
         /** People of an earlier bazaar: helpers join at once, sellers go on the list */
         takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
+        /** Published later, at publishAt */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2129,6 +2157,12 @@ export interface Api {
       },
       null
     >;
+    /** heldBack false: published now; without publishAt it waits for the organizer */
+    setPublication: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; heldBack: boolean; publishAt: number | null },
+      null
+    >;
     /** When the registration opens for everyone; null: right away */
     setRegistrationStart: FunctionReference<
       'mutation',
@@ -2161,6 +2195,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;

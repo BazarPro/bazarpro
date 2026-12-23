@@ -300,14 +300,14 @@
     "resubmitted": "Review request sent again",
     "resubmitFailed": "Sending the request failed",
     "rejectedTitle": "Bazaar was rejected",
-    "reviewTitle": "Bazaar is being reviewed",
+    "reviewTitle": "Bazaar is being reviewed.",
     "rejectedText": "Unfortunately your bazaar was rejected. Reason: <strong>{{reason}}</strong>",
     "resubmit": "Submit again",
     "resubmitTitle": "Submit the bazaar for review again?",
     "resubmitText": "Please make sure you have fixed the reasons for rejection above before submitting the bazaar again.",
     "sending": "Sending…",
     "resubmitConfirm": "Yes, submit again",
-    "reviewText": "An administrator is currently reviewing this public bazaar. Once it is approved, it is visible to everyone.",
+    "reviewText": "Once we have approved it, it is visible to everyone.",
     "publicView": "Public view",
     "products": "Items",
     "participants": "Participants",
@@ -1503,7 +1503,8 @@
     "consent": "Only invite people who expect it.",
     "alreadyIn": "This person is already taking part.",
     "send": "Send invitation",
-    "sent": "Invitation sent to {{email}}"
+    "sent": "Invitation sent to {{email}}",
+    "waits": "{{email}} gets the invitation once the bazaar is published"
   },
   "promo": {
     "title": "Promotion",
@@ -1908,12 +1909,16 @@
       "places_zero": "No places left, but {{people}} on the list.",
       "places_one": "Only {{count}} place left for {{people}} on the list.",
       "places_other": "Only {{count}} places left for {{people}} on the list.",
-      "placesAction": "Change the limit"
+      "placesAction": "Change the limit",
+      "afterPublication_one": "{{count}} invitation goes out once the bazaar is published.",
+      "afterPublication_other": "{{count}} invitations go out once the bazaar is published.",
+      "withPublication": "Registration opens once the bazaar is published."
     },
     "schedule": {
       "time": "Time",
       "past": "This time has already passed.",
-      "tooLate": "That is too late for this bazaar."
+      "tooLate": "That is too late for this bazaar.",
+      "zone": "Time zone: {{zone}}"
     },
     "send": {
       "title_one": "Invite {{count}} person",
@@ -1928,7 +1933,9 @@
       "laterSubmit": "Schedule",
       "sentNow": "Invitations are being sent",
       "sentAfterApproval": "Scheduled: the invitations wait for the approval",
-      "planned": "Invitations go out on {{time}}"
+      "planned": "Invitations go out on {{time}}",
+      "publicationHint": "The emails go out once the bazaar is published.",
+      "sentAfterPublication": "Scheduled: the invitations wait for the publication"
     },
     "open": {
       "title": "Open registration for everyone",
@@ -1996,5 +2003,32 @@
       "failed": "Import failed, nothing was created",
       "submitNone": "Add"
     }
+  },
+  "publication": {
+    "badge": {
+      "planned": "Scheduled",
+      "held": "Not published yet"
+    },
+    "planned": "Will be published on {{time}}.",
+    "held": "Not published yet.",
+    "teamOnly": "Until then only your team sees it, and invitations to sellers wait.",
+    "pending": "It is still being reviewed and only becomes visible once approved.",
+    "cancel": "Cancel plan",
+    "cancelled": "Plan cancelled. The bazaar stays unpublished.",
+    "publish": "Publish",
+    "change": "Change",
+    "schedule": "Choose a time",
+    "dialogTitle": "When to publish?",
+    "dialogText": "From then on sellers and visitors find the bazaar.",
+    "now": "Right away",
+    "nowHint": "Invitations already waiting go out with it.",
+    "nowApproval": "As soon as we have reviewed and approved the bazaar.",
+    "nowCreate": "As soon as the bazaar is created.",
+    "later": "At a set time",
+    "laterHint": "Until then only your team sees it. Invitations to sellers go out after that.",
+    "laterSubmit": "Schedule",
+    "done": "Bazaar published",
+    "doneApproval": "The bazaar will be published once approved",
+    "incomplete": "Please choose a day and time."
   }
 }

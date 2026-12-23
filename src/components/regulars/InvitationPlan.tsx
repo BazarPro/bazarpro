@@ -8,6 +8,8 @@ import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Doc, InvitationList } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
+import { eventApproval } from '../../lib/eventApproval';
+import { publication } from '../../lib/publication';
 import { cn, formatDateTimeDE } from '../../lib/utils';
 import {
   getRegistrationState,
@@ -36,7 +38,7 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
   const [open, setOpen] = useState<'regulars' | 'everyone' | null>(null);
   const waiting = list.entries.filter((entry) => entry.status === 'waiting');
   const sendAt = waiting.find((entry) => entry.sendAt !== undefined)?.sendAt;
-  const now = useNowPassing([...registrationTimes(event), ...(sendAt ? [sendAt] : [])]);
+  const now = useNowPassing([...registrationTimes(event), sendAt, event.publishAt]);
   const state = getRegistrationState(event, now);
   const pending = list.entries.filter(
     (entry) => entry.status === 'waiting' || entry.status === 'invited'
@@ -56,27 +58,45 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
   };
 
   const due = sendAt !== undefined && sendAt <= now;
+  const published = publication(event, now) === 'published';
+  // Planned and approved already: the mails have a time, the later one of the two
+  const opens =
+    event.publishAt !== undefined && [null, 'approved'].includes(eventApproval(event))
+      ? event.publishAt
+      : undefined;
   const regularsText =
     waiting.length === 0
       ? t('regulars.plan.allSent')
       : sendAt === undefined
         ? t('regulars.plan.notPlanned', { count: waiting.length })
-        : !list.canSend
-          ? t('regulars.plan.afterApproval', { count: waiting.length })
-          : due
-            ? t('regulars.plan.sending', { count: waiting.length })
-            : t('regulars.plan.sendsAt', {
+        : !published && opens !== undefined
+          ? t('regulars.plan.sendsAt', {
+              count: waiting.length,
+              time: formatDateTimeDE(Math.max(sendAt, opens)),
+            })
+          : !list.canSend
+            ? t(`regulars.plan.${published ? 'afterApproval' : 'afterPublication'}`, {
                 count: waiting.length,
-                time: formatDateTimeDE(sendAt),
-              });
+              })
+            : due
+              ? t('regulars.plan.sending', { count: waiting.length })
+              : t('regulars.plan.sendsAt', {
+                  count: waiting.length,
+                  time: formatDateTimeDE(sendAt),
+                });
   const opensAt = !state.open && state.reason === 'notYet' ? state.opensAt : undefined;
-  const everyoneText = state.open
-    ? t('regulars.plan.openNow', { time: formatDateTimeDE(state.closesAt) })
-    : opensAt !== undefined
-      ? t('regulars.plan.opensAt', { time: formatDateTimeDE(opensAt) })
-      : state.reason === 'items'
-        ? t('registrationPanel.itemsClosed')
-        : t('regulars.plan.invitationOnly');
+  const everyoneText =
+    !published && (state.open || opensAt !== undefined)
+      ? opensAt !== undefined && opensAt > (event.publishAt ?? Infinity)
+        ? t('regulars.plan.opensAt', { time: formatDateTimeDE(opensAt) })
+        : t('regulars.plan.withPublication')
+      : state.open
+        ? t('regulars.plan.openNow', { time: formatDateTimeDE(state.closesAt) })
+        : opensAt !== undefined
+          ? t('regulars.plan.opensAt', { time: formatDateTimeDE(opensAt) })
+          : state.reason === 'items'
+            ? t('registrationPanel.itemsClosed')
+            : t('regulars.plan.invitationOnly');
 
   return (
     <section
@@ -123,7 +143,7 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
         />
         <Step
           number={2}
-          done={state.open}
+          done={state.open && published}
           title={t('regulars.plan.everyone')}
           text={everyoneText}
           action={
@@ -161,7 +181,13 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
         text={t('regulars.send.text')}
         now={{
           title: t('regulars.send.now'),
-          hint: t(list.canSend ? 'regulars.send.nowHint' : 'regulars.send.approvalHint'),
+          hint: t(
+            list.canSend
+              ? 'regulars.send.nowHint'
+              : published
+                ? 'regulars.send.approvalHint'
+                : 'regulars.send.publicationHint'
+          ),
           submit: t('regulars.send.nowSubmit'),
         }}
         later={{
@@ -176,7 +202,13 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
           attempt(
             () => plan({ eventId: event._id, sendAt: time ?? Date.now() }),
             time === null || !list.canSend
-              ? t(list.canSend ? 'regulars.send.sentNow' : 'regulars.send.sentAfterApproval')
+              ? t(
+                  list.canSend
+                    ? 'regulars.send.sentNow'
+                    : published
+                      ? 'regulars.send.sentAfterApproval'
+                      : 'regulars.send.sentAfterPublication'
+                )
               : t('regulars.send.planned', { time: formatDateTimeDE(time) })
           )
         }

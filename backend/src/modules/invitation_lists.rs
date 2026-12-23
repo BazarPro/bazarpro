@@ -4,7 +4,7 @@
 //!
 //! Nothing is sent by importing. The organizer plans when the mails go out, e.g. the
 //! regulars a week before the registration opens for everyone. They wait until the bazaar is
-//! approved, and each goes out once: the job marks a row and queues its mail in one
+//! published and approved, and each goes out once: the job marks a row and queues its mail in one
 //! transaction.
 
 use std::collections::hash_map::Entry;
@@ -23,7 +23,7 @@ use super::berlin_time::{format_date, format_range, format_time};
 use super::docs::{self, Event};
 use super::event_invitations::{new_token, token_hash};
 use super::event_roles::{self, Role};
-use super::events::is_live;
+use super::events::{is_live, is_published};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{Content, T};
 use super::seller_numbers::keep_numbers_up_to;
@@ -132,7 +132,7 @@ struct Regular {
 #[serde(rename_all = "camelCase")]
 struct List {
     entries: Vec<Regular>,
-    /// Mails go out now; not while the bazaar waits for its approval
+    /// Mails go out now; not while the bazaar waits for its approval or publication
     can_send: bool,
     /// Invited long enough ago without an answer, and not reminded yet
     remindable: usize,
@@ -676,13 +676,48 @@ async fn plan(ctx: &mut Ctx, args: PlanArgs) -> AppResult<Count> {
         send_at
     );
     if send_at.is_some_and(|at| at <= now) {
-        // At once instead of with the next minute
-        crate::jobs::enqueue(ctx.conn(), DUE_JOB, &json!({}), now).await?;
+        send_due_now(ctx).await?;
     }
     ctx.touch(Topic::Event(event.id));
     Ok(Count {
         count: result.rows_affected(),
     })
+}
+
+/// Runs the job at once instead of with the next minute.
+pub async fn send_due_now(ctx: &mut Ctx) -> sqlx::Result<()> {
+    crate::jobs::enqueue(ctx.conn(), DUE_JOB, &json!({}), Utc::now()).await?;
+    Ok(())
+}
+
+/// A single seller invited before the bazaar is published: goes on the list and gets the
+/// mail once it is, unlike the others there without waiting for their plan.
+pub async fn add_single(
+    ctx: &mut Ctx,
+    event: &Event,
+    viewer: Uuid,
+    email: String,
+) -> AppResult<()> {
+    let person = Person {
+        first_name: None,
+        last_name: None,
+        email: Some(email.clone()),
+        phone: None,
+        number: None,
+        fee_group: None,
+    };
+    let added = add_people(ctx, event, viewer, vec![person], false).await?;
+    if added.invited == 0 {
+        return Err(AppError::bad_request("invitation.sellsAlready"));
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET send_at = now()
+         WHERE event_id = $1 AND email = $2 AND from_list AND sent_at IS NULL",
+        event.id,
+        email
+    );
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -714,8 +749,8 @@ async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<Count> {
 #[serde(deny_unknown_fields)]
 struct NoArgs {}
 
-/// The bazaars with invitations to send now. One waiting for its approval is looked at again
-/// every minute, so its invitations go out once it is approved.
+/// The bazaars with invitations to send now. One waiting for its approval or publication is
+/// looked at again every minute, so its invitations go out once it is open to others.
 async fn find_due(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Uuid>> {
     let events = docs::events_where(
         ctx.conn(),
@@ -766,7 +801,11 @@ async fn send_batch(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
 async fn remind(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
     let (_, event) = require_upcoming(ctx, args.event_id.0).await?;
     if !is_live(&event) {
-        return Err(AppError::bad_request("invitation.notApproved"));
+        return Err(AppError::bad_request(if is_published(&event) {
+            "invitation.notApproved"
+        } else {
+            "invitation.notPublished"
+        }));
     }
     let recipients: Vec<Recipient> = sqlx::query_as(
         "SELECT id, email, first_name, seller_number, invited_by FROM event_invitations

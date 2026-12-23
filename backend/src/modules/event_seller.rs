@@ -10,6 +10,7 @@ use super::docs;
 use super::event_exclusions::assert_not_excluded;
 use super::event_invitations;
 use super::event_roles::{self, Permission, Role};
+use super::events;
 use super::features::{postal_code_refused, registration_unavailable};
 use super::fee_groups;
 use super::notifications::{self, Content, T};
@@ -252,6 +253,14 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     // registration window, the code and the seller limit are for the public. By role, not
     // for platform administrators: they manage every bazaar but are not on its team
     let team = event_roles::has_any_role(ctx.conn(), event.id, user, &event_roles::TEAM).await?;
+    // Nobody knows of it yet but who was invited to help or sells there already
+    if !events::is_published(&event)
+        && invitation.is_none()
+        && !team
+        && !event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await?
+    {
+        return Err(AppError::bad_request("join.notPublished"));
+    }
     // Closed or outside its window: only an invitation lets new sellers in. Asked before
     // the code, so a code typed in vain does not count against the user.
     if invited_as_helper.is_none()

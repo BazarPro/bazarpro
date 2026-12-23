@@ -31,6 +31,7 @@ mod participation;
 mod product_questions;
 mod products;
 mod promos;
+mod publication;
 mod purchases;
 mod query_cache;
 mod query_counts;

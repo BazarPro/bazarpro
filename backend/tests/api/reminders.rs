@@ -287,6 +287,8 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         moderation: None,
         organizer_id: Uuid::nil(),
         leftovers_returned_at: None,
+        held_back: false,
+        publish_at: None,
     };
     let unsold: Vec<String> = (1..=12).map(|i| format!("Teil {i}")).collect();
     let content = pickup_reminder(

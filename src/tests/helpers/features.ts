@@ -3,6 +3,7 @@ import { runBackend, isOverview } from '../utils';
 
 export const PASSWORD = '123456';
 export const ORGANIZER = 'user1@bazarpro.de';
+export const ADMIN = 'admin@bazarpro.de';
 export const SELLER = 'seller@bazarpro.de';
 // Showcase-only accounts; profile.spec changes user4/user5 in parallel
 export const BUYER = 'kaeufer1@bazarpro.de';

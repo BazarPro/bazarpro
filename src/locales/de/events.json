@@ -376,7 +376,9 @@
     "map": "Lageplan",
     "mapAlt": "Lageplan für {{title}}",
     "report": "Basar melden",
-    "excluded": "Ausgeschlossen"
+    "excluded": "Ausgeschlossen",
+    "previewTitle": "Noch nicht veröffentlicht.",
+    "previewText": "So sieht die Seite später aus. Im Moment sieht sie nur dein Team."
   },
   "offers": {
     "loadingTitle": "Angebote werden geladen | {{brand}}",

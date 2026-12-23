@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { joinLocal, localTime, splitLocal, toLocalValue } from '../../lib/eventDates';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -10,19 +9,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
-import { TimeInput } from '../ui/time-input';
+import { scheduleAt, scheduledTime, scheduleError } from '../../lib/schedule';
+import { ScheduleFields, type ScheduleText } from './ScheduleFields';
 
-export interface ScheduleOption {
-  title: string;
-  hint: string;
+export interface ScheduleOption extends ScheduleText {
   /** The button while it is chosen */
   submit: string;
 }
 
-/** Now or at a time: when the invitations go out, and when the registration opens for all. */
+/**
+ * Now or at a time: when the bazaar is published, the invitations go out, and the
+ * registration opens for all.
+ */
 export function ScheduleDialog({
   open,
   onOpenChange,
@@ -51,37 +49,23 @@ export function ScheduleDialog({
   onSave: (time: number | null) => Promise<boolean>;
 }) {
   const { t } = useTranslation(['organizer', 'common']);
-  const [when, setWhen] = useState<'now' | 'later'>('later');
-  const [day, setDay] = useState('');
-  const [time, setTime] = useState('');
+  const [schedule, setSchedule] = useState(() => scheduleAt(value ?? suggestion));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    const initial = splitLocal(toLocalValue(value ?? suggestion));
-    setDay(initial.date);
-    setTime(initial.time);
-    setWhen('later');
+    if (open) setSchedule(scheduleAt(value ?? suggestion));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens, not while typing
   }, [open]);
 
-  const chosen = localTime(joinLocal(day, time));
-  const error =
-    when === 'now' || Number.isNaN(chosen)
-      ? undefined
-      : chosen <= Date.now()
-        ? t('regulars.schedule.past')
-        : chosen >= max
-          ? t('regulars.schedule.tooLate')
-          : undefined;
-  const ready = when === 'now' || (!Number.isNaN(chosen) && !error);
+  const chosen = scheduledTime(schedule);
+  const ready = !Number.isNaN(chosen) && !scheduleError(schedule, max, t);
   const options = { now, later };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
     setSaving(true);
-    const saved = await onSave(when === 'now' ? null : chosen);
+    const saved = await onSave(chosen);
     setSaving(false);
     if (saved) onOpenChange(false);
   };
@@ -94,52 +78,13 @@ export function ScheduleDialog({
           <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          <RadioGroup value={when} onValueChange={(next) => setWhen(next as 'now' | 'later')}>
-            {(['later', 'now'] as const).map((option) => (
-              <div key={option} className="rounded-lg border">
-                <Label
-                  htmlFor={`schedule-${option}`}
-                  className="flex cursor-pointer items-start gap-3 p-3 font-normal"
-                >
-                  <RadioGroupItem id={`schedule-${option}`} value={option} className="mt-0.5" />
-                  <span>
-                    <span className="block font-medium">{options[option].title}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {options[option].hint}
-                    </span>
-                  </span>
-                </Label>
-                {option === 'later' && when === 'later' && (
-                  <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3 px-3 pb-3 sm:pl-10">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="schedule-day">{t('basic.day')}</Label>
-                      <Input
-                        id="schedule-day"
-                        type="date"
-                        value={day}
-                        onChange={(event) => setDay(event.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="schedule-time">{t('regulars.schedule.time')}</Label>
-                      <TimeInput id="schedule-time" value={time} onChange={setTime} />
-                    </div>
-                    {error && (
-                      <p role="alert" className="col-span-2 text-xs text-destructive">
-                        {error}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </RadioGroup>
+          <ScheduleFields value={schedule} onChange={setSchedule} options={options} max={max} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common:actions.cancel')}
             </Button>
             <Button type="submit" loading={saving} disabled={!ready || saving}>
-              {options[when].submit}
+              {options[schedule.when].submit}
             </Button>
           </DialogFooter>
         </form>

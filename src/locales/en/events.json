@@ -376,7 +376,9 @@
     "map": "Site map",
     "mapAlt": "Site map for {{title}}",
     "report": "Report bazaar",
-    "excluded": "Excluded"
+    "excluded": "Excluded",
+    "previewTitle": "Not published yet.",
+    "previewText": "This is how the page will look. Right now only your team sees it."
   },
   "offers": {
     "loadingTitle": "Loading offers | {{brand}}",

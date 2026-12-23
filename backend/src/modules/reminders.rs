@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::berlin_time::{evening_before, format_date, format_range};
 use super::docs::{self, Event};
 use super::event_roles::load_vendors_with_calculations;
-use super::events::is_event_approved;
+use super::events::{is_event_approved, is_published};
 use super::notifications::{self, Category, Content, T};
 use super::sales::SETTLEMENT_DAYS;
 use crate::AppState;
@@ -59,9 +59,9 @@ pub fn pickup_reminder_due(event: &Event) -> DateTime<Utc> {
     }
 }
 
-/// Blocked or not (yet) approved bazaars send nothing.
+/// Blocked bazaars and those not (yet) approved or published send nothing.
 fn sends_reminders(event: &Event) -> bool {
-    event.moderation.is_none() && is_event_approved(event)
+    event.moderation.is_none() && is_event_approved(event) && is_published(event)
 }
 
 /// The deadline the organizers are reminded of now to export the settlement: the end of

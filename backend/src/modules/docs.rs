@@ -187,6 +187,12 @@ pub struct Event {
     /// The cron returned the items left over after the bazaar (#305)
     #[serde(with = "ms_opt")]
     pub leftovers_returned_at: Option<DateTime<Utc>>,
+    /// Not published before `publish_at`, without one until the organizer does it (#376);
+    /// see `events::is_published`
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub held_back: bool,
+    #[serde(with = "ms_opt")]
+    pub publish_at: Option<DateTime<Utc>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -236,6 +242,8 @@ struct EventRow {
     hidden_reason: Option<String>,
     organizer_id: Uuid,
     leftovers_returned_at: Option<DateTime<Utc>>,
+    held_back: bool,
+    publish_at: Option<DateTime<Utc>>,
 }
 
 impl From<EventRow> for Event {
@@ -301,6 +309,8 @@ impl From<EventRow> for Event {
             moderation: moderation(row.hidden_at, row.hidden_by, row.hidden_reason),
             organizer_id: row.organizer_id,
             leftovers_returned_at: row.leftovers_returned_at,
+            held_back: row.held_back,
+            publish_at: row.publish_at,
         }
     }
 }
@@ -344,7 +354,7 @@ pub const EVENT_COLUMNS: &str = concat!(
     e.commission, e.sale_fee_fixed, e.sale_fee_percentage, e.features, e.dropoff_start,
     e.dropoff_end, e.pickup_start, e.pickup_end, e.logistics_note, e.reminder_day_before_sent_for,
     e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id,
-    e.leftovers_returned_at"
+    e.leftovers_returned_at, e.held_back, e.publish_at"
 );
 
 pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Event>> {

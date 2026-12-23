@@ -65,6 +65,7 @@ pub fn register(registry: &mut Registry) {
     registry.share("events.get", list_audience);
     register!(registry, Query "events.getPublicEventsForAdmin" => get_public_events_for_admin);
     register!(registry, Query "events.getEventsForAdmin" => get_events_for_admin);
+    register!(registry, Mutation "events.setPublication" => set_publication);
     register!(registry, Mutation "events.approveEventForAdmin" => approve_event_for_admin);
     register!(registry, Mutation "events.rejectEventForAdmin" => reject_event_for_admin);
     register!(registry, Mutation "events.requestEventReviewForOrganizer" => request_event_review_for_organizer);
@@ -122,10 +123,20 @@ pub async fn admitted_by_visibility(
     }
 }
 
-/// Neither blocked nor waiting for approval; only public events need an approval, whatever
+/// Whether the organizer has published the event: at once, or its time has come (#376).
+pub fn is_published(event: &Event) -> bool {
+    !event.held_back || event.publish_at.is_some_and(|at| at <= Utc::now())
+}
+
+/// Published and not waiting for approval; only public events need an approval, whatever
 /// status an event still carries from when it was public.
+pub fn is_open(event: &Event) -> bool {
+    is_published(event) && (event.visibility != "public" || is_event_approved(event))
+}
+
+/// Open and not blocked: what everybody outside the bazaar depends on.
 pub fn is_live(event: &Event) -> bool {
-    event.moderation.is_none() && (event.visibility != "public" || is_event_approved(event))
+    event.moderation.is_none() && is_open(event)
 }
 
 /// An event as sent to the app; `hasAccessCode` is added, the code hidden from others.
@@ -342,10 +353,10 @@ async fn get(ctx: &mut Ctx, args: ListArgs) -> AppResult<Vec<EventView>> {
         .into_iter()
         .filter(|event| {
             admin
-                || (event.moderation.is_none()
+                || (is_live(event)
                     && !retention::is_archived(&config, event)
                     && match event.visibility.as_str() {
-                        "public" => is_event_approved(event),
+                        "public" => true,
                         "logged-in" => signed_in,
                         // Only by link; sellers and team find it among their own events
                         _ => false,
@@ -604,7 +615,7 @@ struct IdArgs {
 
 /// One event with image URLs and category labels, if the viewer may see it: public
 /// approved events everybody; others as their visibility says; blocked and archived ones
-/// only the team; unapproved public ones the team and its sellers.
+/// only the team; unapproved and unpublished ones the team and its sellers.
 async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails>> {
     ctx.read(Topic::Event(args.id.0));
     let Some(event) = docs::event(ctx.conn(), args.id.0).await? else {
@@ -612,11 +623,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
     };
     let archived = retention::is_archived(&ctx.state.config.retention, &event);
     let Some(user) = ctx.user else {
-        if event.visibility != "public"
-            || !is_event_approved(&event)
-            || event.moderation.is_some()
-            || archived
-        {
+        if event.visibility != "public" || !is_live(&event) || archived {
             return Ok(None);
         }
         return Ok(Some(details(ctx, event, false).await?));
@@ -631,8 +638,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
     }
     let admin = is_platform_admin(ctx.conn(), Some(user)).await?;
     if !admin
-        && event.visibility == "public"
-        && !is_event_approved(&event)
+        && !is_open(&event)
         && !team
         && !event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await?
     {
@@ -641,8 +647,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
     Ok(Some(details(ctx, event, team).await?))
 }
 
-/// The team sees the access code and archived events, organizer and administrators the
-/// unapproved ones; everybody else what visitors see, on public events (`is_bystander`).
+/// The team sees the access code, archived events and those not approved or published yet; everybody else what visitors see, on public events (`is_bystander`).
 fn public_event_audience<'a>(
     conn: &'a mut sqlx::PgConnection,
     user: Uuid,
@@ -691,7 +696,7 @@ async fn get_public_event_for_viewer(
         let Some(user) = ctx.user else {
             return Ok(None);
         };
-        if event.organizer_id != user && !is_platform_admin(ctx.conn(), Some(user)).await? {
+        if !has_any_role_or_admin(ctx.conn(), event.id, user, &TEAM).await? {
             return Ok(None);
         }
     }
@@ -705,8 +710,8 @@ struct IdsArgs {
     ids: Vec<Id>,
 }
 
-/// The events among the ids the viewer may see; blocked and unapproved ones only their team
-/// and sellers.
+/// The events among the ids the viewer may see; blocked, unapproved and unpublished ones only
+/// their team and sellers.
 async fn get_events(ctx: &mut Ctx, args: IdsArgs) -> AppResult<Vec<EventView>> {
     if let Some(user) = ctx.user {
         ctx.read(Topic::User(user));
@@ -1630,6 +1635,10 @@ struct CreateArgs {
     seller_logistics: Option<LogisticsArgs>,
     /// People of an earlier bazaar to take along
     take_over: Option<TakeOverArgs>,
+    /// Published later (#376); absent: at once
+    #[serde(default)]
+    held_back: bool,
+    publish_at: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -1714,15 +1723,17 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         end,
         logistics.and_then(|l| l.dropoff_end),
     )?;
+    let publish_at = publication(args.held_back, args.publish_at, start)?;
     let address = sanitize_address(args.address)?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
-           logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id)
+           logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id,
+           held_back, publish_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-           $26, $27)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0));
+           $26, $27, $28, $29)
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at);
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     if let Some(from) = args.take_over {
@@ -1740,6 +1751,73 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     }
     touch_event(ctx, id);
     Ok(id)
+}
+
+/// The time an event is published at, checked: only one held back has it, ahead of now and
+/// before the bazaar begins.
+fn publication(
+    held_back: bool,
+    at: Option<f64>,
+    start: DateTime<Utc>,
+) -> AppResult<Option<DateTime<Utc>>> {
+    let Some(at) = at else { return Ok(None) };
+    if !held_back {
+        return Err(invalid("publishAt"));
+    }
+    let at = time_arg(at, "publishAt")?;
+    if at <= Utc::now() {
+        return Err(AppError::bad_request("event.publishPast"));
+    }
+    if at >= start {
+        return Err(AppError::bad_request("event.publishAfterStart"));
+    }
+    Ok(Some(at))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PublicationArgs {
+    event_id: Id,
+    /// false: published now
+    held_back: bool,
+    /// None while held back: until the organizer publishes it
+    publish_at: Option<f64>,
+}
+
+/// Publishes a bazaar now, at a time, or takes the time back (organizer only, #376). What
+/// others have seen stays published. The approval is a matter of its own: whichever comes
+/// last opens the bazaar.
+async fn set_publication(ctx: &mut Ctx, args: PublicationArgs) -> AppResult<()> {
+    let user = ctx.require_user()?;
+    // Asked and changed in one go: its time may come right now
+    docs::lock_event(ctx.conn(), args.event_id.0).await?;
+    let event = load(ctx, args.event_id.0).await?;
+    if !has_role_or_admin(ctx.conn(), event.id, user, Role::Organizer).await? {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    if event.end_date < Utc::now() {
+        return Err(AppError::bad_request("event.pastNoEdit"));
+    }
+    if event.moderation.is_some() {
+        return Err(AppError::forbidden("event.blocked"));
+    }
+    if args.held_back && is_open(&event) {
+        return Err(AppError::bad_request("event.alreadyPublished"));
+    }
+    let publish_at = publication(args.held_back, args.publish_at, event.start_date)?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET held_back = $2, publish_at = $3 WHERE id = $1",
+        event.id,
+        args.held_back,
+        publish_at
+    );
+    if !args.held_back {
+        // The invitations waiting for it, at once instead of with the next minute
+        invitation_lists::send_due_now(ctx).await?;
+    }
+    touch_event(ctx, event.id);
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -1824,6 +1902,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         }
         start = event.start_date;
         end = event.end_date;
+    }
+    if !is_published(&event) && event.publish_at.is_some_and(|at| at >= start) {
+        return Err(AppError::bad_request("event.publishAfterStart"));
     }
     let known = requirable_keys(ctx).await?;
     let features = match args.features {
@@ -2374,8 +2455,8 @@ async fn count_pending_approvals(ctx: &mut Ctx, _: NoArgs) -> AppResult<i64> {
     ))
 }
 
-/// The events whose start, end, end of the drop-off (the items close then), discount start
-/// or registration window of sellers and items (opening or closing) lies in `(from, to]`.
+/// The events whose publication, start, end, end of the drop-off (the items close then),
+/// discount start or registration window of sellers and items (opening or closing) lies in `(from, to]`.
 pub async fn events_crossing_time_boundaries(
     conn: &mut sqlx::PgConnection,
     from: DateTime<Utc>,
@@ -2393,6 +2474,7 @@ pub async fn events_crossing_time_boundaries(
          WHERE (start_date > $1 AND start_date <= $2)
             OR (end_date > $1 AND end_date <= $2)
             OR (dropoff_end > $1 AND dropoff_end <= $2)
+            OR (publish_at > $1 AND publish_at <= $2)
             OR EXISTS (SELECT 1 FROM unnest(f.times) t WHERE t > $1 AND t <= $2)",
     )
     .bind(from)

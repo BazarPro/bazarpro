@@ -29,6 +29,8 @@ export interface EventDraft<Values> {
   eventType?: string;
   /** The earlier bazaar it is copied from, and who comes along */
   takeOver?: TakeOver;
+  /** When it is published, as the wizard's inputs hold it; absent: at once */
+  publish?: { when: 'now' | 'later'; day: string; time: string };
   /** The wizard step to come back to; drafts without one go to the last step */
   step?: number;
   /** The same step by name (`basics`, `fees`, ...): numbers change when steps are merged */

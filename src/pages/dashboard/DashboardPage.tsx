@@ -36,6 +36,7 @@ import { cn, formatDateRangeDE, formatDateTimeDE, formatPrice } from '../../lib/
 import { AdminOverviewPage } from '../administrator/AdminOverviewPage';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { EventApprovalBadge } from '../../components/events/EventApprovalBadge';
+import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
@@ -310,6 +311,7 @@ function OrganizerOverview({ canCreate }: { canCreate: boolean }) {
         badges={
           <>
             <EventApprovalBadge event={selected} onlyOpen />
+            <EventPublicationBadge event={selected} />
             {isHelper(selected) && (
               <Badge variant="outline">{t('myEvents.helper', { ns: 'organizer' })}</Badge>
             )}
@@ -425,6 +427,7 @@ function EventList({
                   <span>{formatDateRangeDE(event.startDate, event.endDate)}</span>
                   <EventPhaseBadge event={event} />
                   <EventApprovalBadge event={event} onlyOpen />
+                  <EventPublicationBadge event={event} />
                   {isHelper(event) && (
                     <Badge variant="outline">{t('myEvents.helper', { ns: 'organizer' })}</Badge>
                   )}
