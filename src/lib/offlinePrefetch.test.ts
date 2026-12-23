@@ -76,6 +76,7 @@ describe('preparing a bazaar for offline use', () => {
     expect(result.products).toBe(2);
     expect(lastPrepared(client, EVENT)).toEqual(result);
     // Offers only for the item that takes them
+    expect(asked).toContain('volunteers.plan');
     expect(asked.filter((name) => name === 'offers.getOffersForStaff')).toHaveLength(1);
     // Photos of the item that has some; the same list of events once
     expect(asked.filter((name) => name === 'products.getImageUrls')).toHaveLength(1);

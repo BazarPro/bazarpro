@@ -60,7 +60,11 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   await expect(leave).toBeVisible();
 
   // The same page appoints the volunteer for the checkout
-  await organizer.keyboard.press('Escape');
+  await expect(async () => {
+    // The first one may still go to the closing menu
+    await organizer.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
   await organizer.getByRole('tab', { name: 'Helfer' }).click();
   const team = organizer.getByRole('region', { name: 'Helfer' });
   const volunteer = team.getByRole('listitem').filter({ hasText: 'Abbau' }).first();
