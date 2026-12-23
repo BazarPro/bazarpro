@@ -65,9 +65,9 @@ const showPlan = (shown = event) =>
       <VolunteerPlanner event={shown} vendors={[anna]} />
     </MemoryRouter>
   );
-const showSignup = () =>
+const showSignup = (hash = '#mithelfen') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/public-events/basar${hash}`]}>
       <VolunteerSignup event={event} />
     </MemoryRouter>
   );
@@ -224,6 +224,21 @@ describe('volunteer planning', () => {
       eventId: 'basar',
       action: { type: 'join', id: 'a', guest: 'Eva', variant: 'Birne' },
     });
+  });
+  it('stays folded up until it is opened, and says what is inside', () => {
+    plan.entries = [entry];
+    plan.tasks = [
+      task,
+      { ...task, id: 'b', title: 'Abbau', starts: task.ends, ends: task.ends + 1 },
+    ];
+    showSignup('');
+    const heading = screen.getByRole('button', {
+      name: /Mithelfen.*1 Zusage von dir · .* freie Plätze/,
+    });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Bei Abbau zusagen' })).toBeNull();
+    fireEvent.click(heading);
+    expect(screen.getByRole('button', { name: 'Bei Abbau zusagen' })).toBeVisible();
   });
   it('lets a seller join with one tap, without a role or another user', () => {
     showSignup();

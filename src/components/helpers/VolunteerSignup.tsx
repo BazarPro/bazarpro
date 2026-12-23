@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarPlus, Check, Gift, HandHeart, ShoppingBasket } from 'lucide-react';
+import { CalendarPlus, Check, ChevronDown, Gift, HandHeart, ShoppingBasket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useNowPassing } from '../../hooks/useNowPassing';
@@ -19,6 +19,7 @@ import {
   type VolunteerEntry,
   type VolunteerTask,
 } from '../../shared/volunteers';
+import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
@@ -43,13 +44,17 @@ function useMyVolunteering(eventId: Id<'events'>) {
   return { plan, now, mine, open };
 }
 
-/** Sellers sign up to help on the page of the bazaar: one tap per shift. */
+/**
+ * Sellers sign up to help on the page of the bazaar: one tap per shift. Folded up, as most
+ * come for the bazaar itself; links to it open it.
+ */
 export function VolunteerSignup({ event }: { event: PlanningEvent }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   const locale = sharedLocale();
   const { plan, now, mine, open } = useMyVolunteering(event._id);
   const { save, busy } = useVolunteerChange(event._id);
   const [showAll, setShowAll] = useState(false);
+  const [toggled, setToggled] = useState<boolean>();
   const section = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   const shown = !!plan && plan.tasks.length > 0 && (mine.length > 0 || event.endDate > now);
@@ -60,6 +65,8 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
   }, [shown, hash]);
   if (!shown) return null;
 
+  const isOpen = toggled ?? hash === HASH;
+  const free = open.reduce((sum, task) => sum + freePlaces(task), 0);
   const visible = showAll ? open : open.slice(0, SHOWN);
   const days = byDay(visible, locale);
   const overlaps = (task: VolunteerTask) =>
@@ -72,107 +79,138 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
       aria-labelledby="volunteer-signup"
       className="scroll-mt-24 overflow-hidden rounded-xl border bg-card text-sm shadow-xs"
     >
-      <div className="space-y-1 p-4 sm:p-5">
-        <h2 id="volunteer-signup" className="flex items-center gap-2 text-lg font-semibold">
-          <HandHeart className="size-5 text-primary" /> {t('signupTitle')}
-        </h2>
-        <p className="text-muted-foreground">{t(open.length ? 'signupText' : 'allStaffed')}</p>
-        {plan.rewards.map((reward) => {
-          const group = event.features?.feeGroups?.find((g) => g.id === reward.groupId);
-          return (
-            group && (
-              <p key={`${reward.supplies}${reward.minimum}`} className="flex items-start gap-2">
-                <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
-                {t('signupBonus', {
-                  count: reward.minimum,
-                  kind: t(reward.supplies ? 'lists' : 'shifts'),
-                  group: group.label,
-                  commission: group.commission,
-                })}
-              </p>
-            )
-          );
-        })}
-      </div>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls="volunteer-signup-panel"
+          onClick={() => setToggled(!isOpen)}
+          className="flex w-full cursor-pointer items-center gap-3 p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+        >
+          <HandHeart className="size-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span id="volunteer-signup" className="block text-lg font-semibold">
+              {t('signupTitle')}
+            </span>
+            <span className="block font-sans text-sm font-normal text-muted-foreground">
+              {[
+                mine.length > 0 && t('signupMine', { count: mine.length }),
+                free > 0 ? t('signupFree', { count: free }) : !mine.length && t('noFree'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </span>
+          <ChevronDown
+            className={cn(
+              'size-5 shrink-0 text-muted-foreground transition-transform',
+              isOpen && 'rotate-180'
+            )}
+          />
+        </button>
+      </h2>
+      <div id="volunteer-signup-panel" hidden={!isOpen}>
+        <div className="space-y-1 px-4 pb-4 sm:px-5">
+          <p className="text-muted-foreground">{t(open.length ? 'signupText' : 'allStaffed')}</p>
+          {plan.rewards.map((reward) => {
+            const group = event.features?.feeGroups?.find((g) => g.id === reward.groupId);
+            return (
+              group && (
+                <p key={`${reward.supplies}${reward.minimum}`} className="flex items-start gap-2">
+                  <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {t('signupBonus', {
+                    count: reward.minimum,
+                    kind: t(reward.supplies ? 'lists' : 'shifts'),
+                    group: group.label,
+                    commission: group.commission,
+                  })}
+                </p>
+              )
+            );
+          })}
+        </div>
 
-      {mine.length > 0 && (
-        <>
-          <h3 className="border-y bg-muted/50 px-4 py-2 font-sans text-sm font-semibold sm:px-5">
-            {t('mineTitle')}
-          </h3>
-          <ul className="divide-y">
-            {mine.map(({ entry, task }) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
-                <TaskText
+        {mine.length > 0 && (
+          <>
+            <h3 className="border-y bg-muted/50 px-4 py-2 font-sans text-sm font-semibold sm:px-5">
+              {t('mineTitle')}
+            </h3>
+            <ul className="divide-y">
+              {mine.map(({ entry, task }) => (
+                <li key={entry.id} className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
+                  <TaskText
+                    task={task}
+                    time={formatBerlinRange(task.starts, task.ends, locale)}
+                    entry={entry}
+                  />
+                  <Badge variant="success">
+                    <Check /> {t(entry.confirmed ? 'done' : 'signed')}
+                  </Badge>
+                  {task.starts > now && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8"
+                      aria-label={t('calendar')}
+                      title={t('calendar')}
+                      onClick={() =>
+                        downloadIcsEvent({
+                          title: t('calendarTitle', { task: task.title, event: event.title }),
+                          description: task.instructions,
+                          location: event.location,
+                          startDate: task.starts,
+                          endDate: task.ends,
+                        })
+                      }
+                    >
+                      <CalendarPlus />
+                    </Button>
+                  )}
+                  {!entry.confirmed && task.starts > now && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label={t('leaveFor', { title: task.title })}
+                      onClick={() => void save({ type: 'leave', id: entry.id }, t('left'))}
+                    >
+                      {t('leave')}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {days.map(({ day, tasks }) => (
+          <div key={day}>
+            <h3 className="border-y bg-muted/50 px-4 py-2 font-sans text-sm font-semibold sm:px-5">
+              {day}
+            </h3>
+            <ul className="divide-y">
+              {tasks.map((task) => (
+                <OpenTask
+                  key={task.id}
                   task={task}
-                  time={formatBerlinRange(task.starts, task.ends, locale)}
-                  entry={entry}
+                  overlap={overlaps(task)}
+                  busy={busy}
+                  onJoin={(variant) =>
+                    void save({ type: 'join', id: task.id, variant }, t('joined'))
+                  }
                 />
-                <Badge variant="success">
-                  <Check /> {t(entry.confirmed ? 'done' : 'signed')}
-                </Badge>
-                {task.starts > now && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={t('calendar')}
-                    title={t('calendar')}
-                    onClick={() =>
-                      downloadIcsEvent({
-                        title: t('calendarTitle', { task: task.title, event: event.title }),
-                        description: task.instructions,
-                        location: event.location,
-                        startDate: task.starts,
-                        endDate: task.ends,
-                      })
-                    }
-                  >
-                    <CalendarPlus />
-                  </Button>
-                )}
-                {!entry.confirmed && task.starts > now && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    aria-label={t('leaveFor', { title: task.title })}
-                    onClick={() => void save({ type: 'leave', id: entry.id }, t('left'))}
-                  >
-                    {t('leave')}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {days.map(({ day, tasks }) => (
-        <div key={day}>
-          <h3 className="border-y bg-muted/50 px-4 py-2 font-sans text-sm font-semibold sm:px-5">
-            {day}
-          </h3>
-          <ul className="divide-y">
-            {tasks.map((task) => (
-              <OpenTask
-                key={task.id}
-                task={task}
-                overlap={overlaps(task)}
-                busy={busy}
-                onJoin={(variant) => void save({ type: 'join', id: task.id, variant }, t('joined'))}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
-      {open.length > visible.length && (
-        <div className="border-t p-2 text-center">
-          <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-            {t('showAll', { count: open.length - visible.length })}
-          </Button>
-        </div>
-      )}
+              ))}
+            </ul>
+          </div>
+        ))}
+        {open.length > visible.length && (
+          <div className="border-t p-2 text-center">
+            <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
+              {t('showAll', { count: open.length - visible.length })}
+            </Button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

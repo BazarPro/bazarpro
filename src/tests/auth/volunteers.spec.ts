@@ -37,6 +37,7 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   const seller = await loginAs(page, SELLER);
   await seller.goto(`/public-events/${eventId}`);
   const mine = seller.getByRole('region', { name: 'Mithelfen' });
+  await mine.getByRole('button', { name: /^Mithelfen/ }).click();
   const join = mine.getByRole('button', { name: 'Bei Abbau zusagen' });
   const leave = mine.getByRole('button', { name: 'Bei Abbau austragen' });
   await organizer.getByRole('button', { name: /Abbau/ }).click();
@@ -123,6 +124,7 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
   await seller.setViewportSize({ width: 375, height: 812 });
   await seller.goto(`/public-events/${eventId}`);
   const mine = seller.getByRole('region', { name: 'Mithelfen' });
+  await mine.getByRole('button', { name: /^Mithelfen/ }).click();
   await expect(mine.getByText('Kuchenspende')).toBeVisible();
   await expect(mine).not.toContainText('Externer Gast');
   expect(await mine.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
