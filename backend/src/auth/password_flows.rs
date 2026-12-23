@@ -18,6 +18,7 @@ use super::users::{
     normalize_email,
 };
 use crate::AppState;
+use crate::demo;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
 use crate::mail::{self, VerificationMail};
@@ -424,11 +425,14 @@ async fn run_flow(
             let Some(secret) = account.secret.clone() else {
                 return Err(invalid_credentials());
             };
+            // The demo tools know the demo accounts by this hash, so there it stays or returns
+            let demo_account = state.config.demo_tools && password == demo::PASSWORD;
             let verified = password::verify(password.clone(), secret).await?;
             if !verified.matches {
                 return Err(invalid_credentials());
             }
             let rehashed = match verified.needs_rehash {
+                _ if demo_account => Some(demo::PASSWORD_HASH.to_owned()),
                 true => Some(password::hash(password).await?),
                 false => None,
             };

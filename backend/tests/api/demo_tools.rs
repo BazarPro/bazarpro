@@ -538,3 +538,30 @@ async fn the_switches_of_a_bazaar_and_the_jobs(db: PgPool) {
     let sent = dates(&db, event).await;
     assert_eq!(sent.5, Some(sent.0));
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn signing_in_with_the_password_keeps_a_demo_account_switchable(db: PgPool) {
+    let app = review(&db).await;
+    // Rehashed by a sign-in before, as on a review app that was already running
+    let rehashed = bazarpro_backend::auth::password::hash("123456".to_owned())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE auth_accounts SET secret = $1 WHERE provider_account_id = $2")
+        .bind(rehashed)
+        .bind("user1@bazarpro.de")
+        .execute(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        switch(&app, user_id(&db, "user1@bazarpro.de").await, None)
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    for email in ["admin@bazarpro.de", "user1@bazarpro.de"] {
+        let sign_in = json!({ "flow": "signIn", "email": email, "password": "123456" });
+        app.post("/api/auth/password", sign_in, None).await.ok();
+        switch(&app, user_id(&db, email).await, None).await.ok();
+    }
+    assert_eq!(overview(&app, None, None).await["control"], true);
+}
