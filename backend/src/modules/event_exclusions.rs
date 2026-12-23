@@ -182,6 +182,7 @@ async fn exclude(ctx: &mut Ctx, args: ExcludeArgs) -> AppResult<Success> {
         return Ok(Success { success: true });
     }
 
+    event_roles::withdraw_shift_rights(ctx, event.id, user).await?;
     let was_helper = event_roles::has_role(ctx.conn(), event.id, user, Role::Coorganizer).await?;
     if was_helper {
         event_roles::remove_role(ctx, event.id, user, Role::Coorganizer).await?;

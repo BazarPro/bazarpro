@@ -6,6 +6,7 @@ import {
   Pencil,
   Phone,
   ShieldCheck,
+  ShieldOff,
   Trash2,
   Undo2,
   UserMinus,
@@ -44,7 +45,7 @@ import {
 import { NativeSelect } from '../ui/native-select';
 import { SearchInput } from '../ui/search-input';
 import { HelperRoleDialog, type HelperAction } from './HelperRoleDialog';
-import { entryName } from './volunteerNames';
+import { entryName, needsRelease } from './volunteerNames';
 
 const MAX_SHOWN = 6;
 
@@ -85,6 +86,16 @@ export function VolunteerTaskDialog({
             </DialogDescription>
           </DialogHeader>
           {task.instructions && <p className="text-sm">{task.instructions}</p>}
+          {task.permissions.length > 0 && (
+            <p className="flex items-start gap-2 text-sm">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              {t('volunteers.givesRights', {
+                rights: task.permissions
+                  .map((right) => t(`organizer:sellers.roleShort.${right}`))
+                  .join(', '),
+              })}
+            </p>
+          )}
           {variants.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
               {variants.map(([name, limit]) => (
@@ -112,6 +123,13 @@ export function VolunteerTaskDialog({
                   // Rights need an account; the owner has them all
                   const canHaveRights =
                     vendor && !vendor.managedByEventId && vendor._id !== event.organizerId;
+                  const unreleased = needsRelease(entry, task, vendors, event.organizerId);
+                  // During the shift both may be open; the rights are needed first
+                  const releaseFirst = unreleased && task.ends > now;
+                  const confirm = () =>
+                    void save({ type: 'confirm', id: entry.id, confirmed: true });
+                  const release = (released: boolean) =>
+                    void save({ type: 'release', id: entry.id, released });
                   return (
                     <li key={entry.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                       <div className="min-w-0 flex-1">
@@ -148,6 +166,17 @@ export function VolunteerTaskDialog({
                         <Badge variant="success">
                           <Check /> {t('volunteers.done')}
                         </Badge>
+                      ) : releaseFirst ? (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          disabled={busy}
+                          title={t('volunteers.releaseHint')}
+                          aria-label={t('volunteers.releaseFor', { name })}
+                          onClick={() => release(true)}
+                        >
+                          <ShieldCheck /> {t('volunteers.release')}
+                        </Button>
                       ) : (
                         <Button
                           size="sm"
@@ -157,9 +186,7 @@ export function VolunteerTaskDialog({
                             task.supplies ? 'volunteers.deliveredHint' : 'volunteers.confirmHint'
                           )}
                           aria-label={t('volunteers.confirmFor', { name })}
-                          onClick={() =>
-                            void save({ type: 'confirm', id: entry.id, confirmed: true })
-                          }
+                          onClick={confirm}
                         >
                           <Check /> {t('volunteers.confirm')}
                         </Button>
@@ -177,15 +204,33 @@ export function VolunteerTaskDialog({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          {releaseFirst && !entry.confirmed && (
+                            <DropdownMenuItem onSelect={confirm}>
+                              <Check className="mr-2 size-4" /> {t('volunteers.confirm')}
+                            </DropdownMenuItem>
+                          )}
+                          {unreleased && (!releaseFirst || entry.confirmed) && (
+                            <DropdownMenuItem onSelect={() => release(true)}>
+                              <ShieldCheck className="mr-2 size-4" /> {t('volunteers.release')}
+                            </DropdownMenuItem>
+                          )}
+                          {canHaveRights && entry.released && task.permissions.length > 0 && (
+                            <DropdownMenuItem onSelect={() => release(false)}>
+                              <ShieldOff className="mr-2 size-4" /> {t('volunteers.unrelease')}
+                            </DropdownMenuItem>
+                          )}
                           {canHaveRights && (
                             <DropdownMenuItem
                               onSelect={() =>
-                                setHelperAction({ mode: vendor.isHelper ? 'edit' : 'add', vendor })
+                                setHelperAction({
+                                  mode: vendor.ownPermissions ? 'edit' : 'add',
+                                  vendor,
+                                })
                               }
                             >
                               <ShieldCheck className="mr-2 size-4" />
                               {t(
-                                vendor.isHelper
+                                vendor.ownPermissions
                                   ? 'organizer:sellers.editPermissions'
                                   : 'volunteers.giveRights'
                               )}

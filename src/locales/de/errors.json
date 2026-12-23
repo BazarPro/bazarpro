@@ -1,7 +1,9 @@
 {
   "volunteers": {
     "invalid": "Bitte prüfe die Angaben im Helferplan.",
-    "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt."
+    "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt.",
+    "off": "Der Helferplan ist für diesen Basar ausgeschaltet.",
+    "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind."
   },
   "account": {
     "cannotReactivate": "Account kann nicht reaktiviert werden.",
@@ -98,7 +100,10 @@
     "startMissing": "Bitte auch den Beginn der {{label}} angeben.",
     "registrationAfterItems": "Die Verkäuferanmeldung muss vor dem Ende der Artikel-Anmeldung beginnen.",
     "registrationWindow": "Das Ende der Anmeldung muss nach ihrem Beginn liegen.",
-    "feeGroupsTooMany": "Ein Basar kann höchstens 4 Gebührengruppen haben.",
+    "feeGroupsTooMany": "Ein Basar kann höchstens 8 Gebührengruppen und 8 Stufen für Helfer haben.",
+    "helperFeesTwice": "Helfer zahlen entweder durch ihre App-Rechte oder durch geleistete Schichten weniger, nicht durch beides.",
+    "shiftFeesNeedPlan": "Gebühren nach geleisteten Schichten brauchen den Helferplan.",
+    "shiftStep": "Jede Stufe für Helfer braucht eine eigene Anzahl von 1 bis 250.",
     "feeGroupLabel": "Jede Gebührengruppe braucht einen Namen mit höchstens 60 Zeichen.",
     "feeGroupLabelTwice": "Zwei Gebührengruppen haben denselben Namen.",
     "feeGroupHelpersTwice": "Nur eine Gebührengruppe kann für die Helfer des Basars gelten.",

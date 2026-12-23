@@ -10,17 +10,15 @@ import {
 
 test.describe.configure({ timeout: 60_000 });
 
-test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group after confirmation', async ({
+test('volunteer shifts: plan, sign up, get the rights of the shift and pay less once confirmed', async ({
   page,
 }, info) => {
   const { eventId } = createShowcase(info, 'VolunteerShifts');
-  // Only an admin may add a new fee group to a running showcase.
+  // Only an admin may change the fees of a running showcase.
   await login(page, 'admin@bazarpro.de');
   await page.goto(`/events/view/${eventId}/settings?tab=fees`);
-  await page.getByRole('button', { name: 'Gebührengruppe hinzufügen' }).click();
-  await page.getByLabel('Name der Gruppe').fill('Schichtbonus');
-  await page.getByLabel('Provision', { exact: true }).last().fill('5');
-  await page.getByLabel('Wer gehört dazu?').selectOption('manual');
+  await page.getByLabel('Zahlen Helfer weniger Gebühren?').selectOption('shifts');
+  await expect(page.getByLabel('Ab', { exact: true })).toHaveValue('1');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expectToast(page, 'Basar gespeichert');
 
@@ -29,10 +27,13 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   await organizer.getByRole('button', { name: 'Helferplan', exact: true }).click();
   await organizer.getByRole('button', { name: 'Helferplan erstellen' }).click();
   await expect(organizer.getByRole('button', { name: /Abbau/ })).toBeVisible();
-  await organizer.getByRole('button', { name: 'Helferbonus' }).click();
-  await organizer.getByRole('button', { name: 'Bonusstufe hinzufügen' }).click();
+  await expect(organizer.getByRole('link', { name: 'Helferbonus mit 1 Stufe' })).toBeVisible();
+  // Who does this shift may use the checkout
+  await organizer.getByRole('button', { name: /Abbau/ }).click();
+  await organizer.getByRole('button', { name: 'Bearbeiten' }).click();
+  await organizer.getByRole('checkbox', { name: 'Kasse', exact: true }).click();
   await organizer.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
-  await expect(organizer.getByText('Helferbonus mit 1 Stufe')).toBeVisible();
+  await expect(organizer.getByRole('dialog')).toHaveCount(0);
 
   const seller = await loginAs(page, SELLER);
   await seller.goto(`/public-events/${eventId}`);
@@ -42,22 +43,35 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   const leave = mine.getByRole('button', { name: 'Bei Abbau austragen' });
   await organizer.getByRole('button', { name: /Abbau/ }).click();
   const dialog = organizer.getByRole('dialog');
+  const release = dialog.getByRole('button', { name: /freigeben$/ });
   const confirm = dialog.getByRole('button', { name: /bestätigen$/ });
   await join.click();
   // Let both browsers observe the withdrawal before a new signup gets a new ID.
-  await expect(confirm).toBeVisible();
+  await expect(release).toBeVisible();
   await leave.click();
-  await expect(confirm).toHaveCount(0);
+  await expect(release).toHaveCount(0);
   await join.click();
   await expect(mine.getByText('Zugesagt')).toBeVisible();
-  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Schichtbonus');
+  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Helferbonus');
+  // Signed up alone: no rights until the organizer releases them
+  const management = `/events/view/${eventId}/products?tab=sold`;
+  await expect(seller.getByText('Zugesagt')).toBeVisible();
+  await release.click();
+  await expect(release).toHaveCount(0);
+  const helper = await seller.context().newPage();
+  await helper.goto(management);
+  await expect(helper.getByRole('button', { name: /^Kasse/ }).first()).toBeVisible();
+  await expect(helper.getByRole('button', { name: 'Helferplan' })).toHaveCount(0);
+  await helper.close();
   await confirm.click();
   await expect(dialog.getByText('Bestätigt', { exact: true })).toBeVisible();
-  await expect(seller.getByTestId('my-fee-group')).toContainText('Deine Gruppe: Schichtbonus');
+  await expect(seller.getByTestId('my-fee-group')).toContainText(
+    'Deine Gruppe: Helferbonus ab 1 Schicht'
+  );
   await expect(leave).toHaveCount(0);
   await dialog.getByRole('button', { name: /Weitere Aktionen/ }).click();
   await organizer.getByRole('menuitem', { name: 'Bestätigung aufheben' }).click();
-  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Schichtbonus');
+  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Helferbonus');
   await expect(leave).toBeVisible();
 
   // The same page appoints the volunteer for the checkout
@@ -69,6 +83,7 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   await organizer.getByRole('tab', { name: 'Helfer' }).click();
   const team = organizer.getByRole('region', { name: 'Helfer' });
   const volunteer = team.getByRole('listitem').filter({ hasText: 'Abbau' }).first();
+  await expect(volunteer).toContainText('Kasse (Schicht)');
   await volunteer.getByRole('button', { name: /^App-Rechte von/ }).click();
   await organizer.getByRole('button', { name: 'Als Helfer ernennen' }).click();
   await expect(volunteer).toContainText('Alle Rechte');
@@ -78,7 +93,9 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Rechte entziehen', exact: true })
     .click();
+  // Those of the shift stay
   await expect(volunteer).not.toContainText('Alle Rechte');
+  await expect(volunteer).toContainText('Kasse (Schicht)');
 
   // The helpers in the seller list, filtered by what they do
   await organizer.goto(`/events/view/${eventId}/sellers`);
@@ -89,6 +106,8 @@ test('volunteer shifts: generate a plan, sign up, withdraw and earn a fee group 
   await role.selectOption({ label: 'Abbau' });
   await expect(rows).toHaveCount(1);
   await role.selectOption('right:sale');
+  await expect(rows).toHaveCount(1);
+  await role.selectOption('right:payout');
   await expect(rows).toHaveCount(0);
 });
 

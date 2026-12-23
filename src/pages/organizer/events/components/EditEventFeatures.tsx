@@ -25,6 +25,7 @@ import {
   CreditCard,
   Globe,
   HandCoins,
+  HandHeart,
   Handshake,
   ImageOff,
   Lock,
@@ -47,6 +48,7 @@ type FeatureKey =
   | 'minimumPrice'
   | 'questions'
   | 'photosOptional'
+  | 'volunteerPlan'
   | 'publicCatalog'
   | 'priceOnLabel'
   | 'privateSellersOnly'
@@ -62,6 +64,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   minimumPrice: Handshake,
   questions: MessageCircleQuestion,
   photosOptional: ImageOff,
+  volunteerPlan: HandHeart,
   publicCatalog: Globe,
   priceOnLabel: Printer,
   privateSellersOnly: UserCheck,
@@ -731,6 +734,13 @@ export function EditEventFeatures({
                 </p>
               )}
             </div>
+          )}
+          {basic && (
+            <FeatureToggle
+              name="volunteerPlan"
+              title={t('features.volunteerPlan')}
+              description={t('features.volunteerPlanText')}
+            />
           )}
 
           {expert && (

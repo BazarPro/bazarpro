@@ -1,7 +1,9 @@
 {
   "volunteers": {
     "invalid": "Check the volunteer plan details.",
-    "conflict": "This place is taken, the times overlap or the signup is locked."
+    "conflict": "This place is taken, the times overlap or the signup is locked.",
+    "off": "The volunteer plan is switched off for this bazaar.",
+    "inUse": "The volunteer plan cannot be switched off while people are signed up."
   },
   "account": {
     "cannotReactivate": "The account cannot be reactivated.",
@@ -98,7 +100,10 @@
     "startMissing": "Please also give the start of the {{label}}.",
     "registrationAfterItems": "Seller registration must start before item registration ends.",
     "registrationWindow": "Registration must end after it begins.",
-    "feeGroupsTooMany": "A bazaar can have at most 4 fee groups.",
+    "feeGroupsTooMany": "A bazaar can have at most 8 fee groups and 8 levels for helpers.",
+    "helperFeesTwice": "Helpers pay less either because of their app rights or for finished shifts, not both.",
+    "shiftFeesNeedPlan": "Fees for finished shifts need the volunteer plan.",
+    "shiftStep": "Every level for helpers needs its own number from 1 to 250.",
     "feeGroupLabel": "Every fee group needs a name of at most 60 characters.",
     "feeGroupLabelTwice": "Two fee groups have the same name.",
     "feeGroupHelpersTwice": "Only one fee group can apply to the helpers of the bazaar.",

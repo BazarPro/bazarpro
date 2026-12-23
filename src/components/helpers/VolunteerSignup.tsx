@@ -19,6 +19,7 @@ import {
   type VolunteerEntry,
   type VolunteerTask,
 } from '../../shared/volunteers';
+import { feeGroupAdvantages } from '../../lib/sellerFees';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -67,6 +68,9 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
 
   const isOpen = toggled ?? hash === HASH;
   const free = open.reduce((sum, task) => sum + freePlaces(task), 0);
+  const steps = (event.features?.feeGroups ?? []).filter(
+    (group) => group.assignment === 'shifts' && group.commission < event.commission
+  );
   const visible = showAll ? open : open.slice(0, SHOWN);
   const days = byDay(visible, locale);
   const overlaps = (task: VolunteerTask) =>
@@ -112,22 +116,15 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
       <div id="volunteer-signup-panel" hidden={!isOpen}>
         <div className="space-y-1 px-4 pb-4 sm:px-5">
           <p className="text-muted-foreground">{t(open.length ? 'signupText' : 'allStaffed')}</p>
-          {plan.rewards.map((reward) => {
-            const group = event.features?.feeGroups?.find((g) => g.id === reward.groupId);
-            return (
-              group && (
-                <p key={`${reward.supplies}${reward.minimum}`} className="flex items-start gap-2">
-                  <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
-                  {t('signupBonus', {
-                    count: reward.minimum,
-                    kind: t(reward.supplies ? 'lists' : 'shifts'),
-                    group: group.label,
-                    commission: group.commission,
-                  })}
-                </p>
-              )
-            );
-          })}
+          {steps.map((step) => (
+            <p key={step.id} className="flex items-start gap-2">
+              <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
+              {t('signupBonus', {
+                what: t(step.supplies ? 'listCount' : 'shiftCount', { count: step.minimum ?? 1 }),
+                fees: feeGroupAdvantages(event, step).join(' · '),
+              })}
+            </p>
+          ))}
         </div>
 
         {mine.length > 0 && (

@@ -116,6 +116,7 @@ export interface Docs {
           priceOffers?: boolean | undefined;
           questionsDuringEventOnly?: boolean | undefined;
           photosOptional?: boolean | undefined;
+          volunteerPlan?: boolean | undefined;
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
@@ -474,6 +475,7 @@ export type EventFeatures = {
   questions: boolean;
   questionsDuringEventOnly: boolean;
   photosOptional: boolean;
+  volunteerPlan: boolean;
   publicCatalog: boolean;
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
@@ -694,8 +696,12 @@ export type VendorWithCalculations = {
   grossRevenue: number;
   totalDiscount: number;
   isHelper: boolean;
-  /** What the helper may do; only for helpers */
+  /** What the helper may do, in person and by shifts; only for helpers */
   helperPermissions?: HelperPermission[] | undefined;
+  /** The rights the organizer gave the helper in person; missing when not appointed */
+  ownPermissions?: HelperPermission[] | undefined;
+  /** The rights that go with the helper's shifts in the volunteer plan */
+  shiftPermissions?: HelperPermission[] | undefined;
   sellerNumber?: number | undefined;
   /** The seller's lasting code, on bazaars with universal labels */
   sortCode?: number | undefined;
@@ -1361,6 +1367,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1441,6 +1448,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1523,6 +1531,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1605,6 +1614,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1697,6 +1707,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1782,6 +1793,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1862,6 +1874,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1928,6 +1941,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1993,6 +2007,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2090,6 +2105,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;

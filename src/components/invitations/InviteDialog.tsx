@@ -35,7 +35,7 @@ export function InviteDialog({
   const address = email.trim().toLowerCase();
   const participant = vendors.find((vendor) => vendor.email?.toLowerCase() === address);
   // A seller can still be asked to help, which the mail then offers
-  const alreadyIn = !!participant && (role === 'seller' || !!participant.isHelper);
+  const alreadyIn = !!participant && (role === 'seller' || !!participant.ownPermissions);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

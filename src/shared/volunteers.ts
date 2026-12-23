@@ -1,5 +1,5 @@
 import type { Doc, Id } from '../lib/api/types';
-import type { Locale } from './constants';
+import type { HelperPermission, Locale } from './constants';
 import { formatBerlinDate, formatBerlinRange, formatBerlinTime } from './berlinTime';
 export type PlanningEvent = Pick<
   Doc<'events'>,
@@ -11,6 +11,7 @@ export type PlanningEvent = Pick<
   | 'endDate'
   | 'sellerLogistics'
   | 'features'
+  | 'commission'
 >;
 export type TaskDetails = {
   title: string;
@@ -20,6 +21,8 @@ export type TaskDetails = {
   supplies: boolean;
   instructions: string;
   variants: Record<string, number>;
+  /** What who does the shift may do in the app */
+  permissions: HelperPermission[];
 };
 export type VolunteerTask = TaskDetails & {
   id: string;
@@ -33,20 +36,20 @@ export type VolunteerEntry = {
   guest: string | null;
   variant: string | null;
   confirmed: boolean;
+  /** The rights of the shift apply: put down by the organizer, or released by them */
+  released: boolean;
 };
-export type Reward = { supplies: boolean; minimum: number; groupId: string };
 export type VolunteerPlan = {
   tasks: VolunteerTask[];
   entries: VolunteerEntry[];
-  rewards: Reward[];
 };
 export type VolunteerAction =
-  | { type: 'add'; tasks: TaskDetails[]; rules?: Reward[] }
+  | { type: 'add'; tasks: TaskDetails[] }
   | { type: 'edit'; id: string; task: TaskDetails }
   | { type: 'delete' | 'leave'; id: string }
   | { type: 'join'; id: string; seller?: string; guest?: string; variant?: string }
   | { type: 'confirm'; id: string; confirmed: boolean }
-  | { type: 'rewards'; rules: Reward[] };
+  | { type: 'release'; id: string; released: boolean };
 
 /** How many of a variety are promised already */
 export function takenOf(task: VolunteerTask, variant: string): number {
@@ -109,6 +112,7 @@ export function suggestedTasks(
         capacity,
         instructions: '',
         variants: {},
+        permissions: [],
         supplies: false,
       });
   }
@@ -147,13 +151,14 @@ export function copyTasks(plan: VolunteerPlan, source: number, target: number): 
       new Date(target).getTimezoneOffset() +
       new Date(source).getTimezoneOffset()) *
       60000;
-  return plan.tasks.map(({ title, starts, ends, supplies, variants, instructions, capacity }) => ({
-    title,
+  return plan.tasks.map(({ starts, ends, ...task }) => ({
+    title: task.title,
     starts: move(starts),
     ends: move(ends),
-    supplies,
-    variants,
-    instructions,
-    capacity,
+    supplies: task.supplies,
+    variants: task.variants,
+    instructions: task.instructions,
+    capacity: task.capacity,
+    permissions: task.permissions,
   }));
 }

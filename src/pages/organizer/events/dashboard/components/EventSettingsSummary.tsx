@@ -246,6 +246,7 @@ export function EventSettingsSummary({
           )}
         {feature(features.privateSellersOnly, t('summary.privateSellers'))}
         {feature(features.fixedSellerData, t('summary.fixedData'))}
+        {feature(features.volunteerPlan, t('features.volunteerPlan'))}
       </Features>,
     ],
     logistics: [

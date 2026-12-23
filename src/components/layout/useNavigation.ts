@@ -203,7 +203,7 @@ export function useNavigation({
           page: `/events/view/${eventId}/sellers`,
           current: at('sellers'),
         },
-        ...(isAdmin || roles?.includes('organizer')
+        ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
           ? [
               {
                 icon: Calendar,

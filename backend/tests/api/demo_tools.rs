@@ -414,6 +414,13 @@ async fn a_bazaar_fills_up_and_sells(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
+    sqlx::query(
+        "UPDATE events SET features = features || '{\"volunteerPlan\": true}' WHERE id = $1",
+    )
+    .bind(event)
+    .execute(&db)
+    .await
+    .unwrap();
     let reply = app
         .mutation("demoTools.fillShifts", this.clone(), None)
         .await

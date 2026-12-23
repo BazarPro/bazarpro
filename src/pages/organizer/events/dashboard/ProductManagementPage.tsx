@@ -281,7 +281,7 @@ export function ProductManagementPage() {
     canLead &&
     !!selectedVendor &&
     !selectedVendor.paid &&
-    (event?.features?.feeGroups?.length ?? 0) > 0;
+    !!event?.features?.feeGroups?.some((group) => group.assignment !== 'shifts');
 
   const stats = useMemo(() => {
     const announced = vendorProducts.filter((p) => p.status === 'announced').length;
@@ -830,20 +830,22 @@ export function ProductManagementPage() {
                         groups={event?.features?.feeGroups ?? []}
                       />
                     )}
-                    {canManageHelper && selectedVendor.isHelper && (
+                    {canManageHelper && selectedVendor.ownPermissions && (
                       <DropdownMenuItem
                         onSelect={() => setHelperAction({ mode: 'edit', vendor: selectedVendor })}
                       >
                         <SlidersHorizontal /> {t('sellers.editPermissions')}
                       </DropdownMenuItem>
                     )}
-                    {canManageHelper && !selectedVendor.isHelper && !selectedVendor.excluded && (
-                      <DropdownMenuItem
-                        onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
-                      >
-                        <ShieldCheck /> {t('sellers.appointHelper')}
-                      </DropdownMenuItem>
-                    )}
+                    {canManageHelper &&
+                      !selectedVendor.ownPermissions &&
+                      !selectedVendor.excluded && (
+                        <DropdownMenuItem
+                          onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
+                        >
+                          <ShieldCheck /> {t('sellers.appointHelper')}
+                        </DropdownMenuItem>
+                      )}
                     {canExclude && !selectedVendor.excluded && (
                       <>
                         {(canManageHelper || canChooseFeeGroup) && <DropdownMenuSeparator />}

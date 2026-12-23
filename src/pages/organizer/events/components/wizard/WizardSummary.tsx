@@ -23,7 +23,12 @@ import {
   postalRegion,
   type PostalCodesByCountry,
 } from '../../../../../shared/postalCodes';
-import { commissionFact, feesFromForm, formGroupAdvantages } from '../../../../../lib/sellerFees';
+import {
+  commissionFact,
+  feesFromForm,
+  feeGroupLabel,
+  formGroupAdvantages,
+} from '../../../../../lib/sellerFees';
 
 /** The steps a fact of the summary leads back to. */
 export type SummaryStep =
@@ -59,6 +64,7 @@ interface SummaryValues {
     intakeFee?: number;
     minCommission?: number;
     feeGroups?: FeeGroup[];
+    volunteerPlan?: boolean;
     registrationOpen?: boolean;
     itemRegistrationOpen?: boolean;
     regionOnly?: boolean;
@@ -179,14 +185,12 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
       .join(' '),
     maxFees !== undefined ? t('wizard.summary.maxFees', { fee: formatPrice(maxFees) }) : undefined,
     // "Vereinsmitglieder: 5 %"
-    ...(features.feeGroups ?? [])
-      .filter((group) => group.label.trim())
-      .map((group) =>
-        t('wizard.summary.feeGroup', {
-          label: group.label.trim(),
-          advantages: formGroupAdvantages(values, group),
-        })
-      ),
+    ...(features.feeGroups ?? []).filter(feeGroupLabel).map((group) =>
+      t('wizard.summary.feeGroup', {
+        label: feeGroupLabel(group),
+        advantages: formGroupAdvantages(values, group),
+      })
+    ),
   ].filter(Boolean);
 
   const joining = [
@@ -194,6 +198,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
     features.registrationOpen === false || features.itemRegistrationOpen === false
       ? t('wizard.summary.registrationClosed')
       : t('wizard.summary.registrationOpen'),
+    features.volunteerPlan ? t('features.volunteerPlan') : undefined,
     region ? t('region.short', { codes: formatRegion(region, 4) }) : undefined,
   ].filter(Boolean);
 

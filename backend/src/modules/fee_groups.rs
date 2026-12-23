@@ -65,6 +65,15 @@ impl SellerFees {
     /// The fees of a group: cap and item limit fall back to the bazaar's
     pub fn of_group(event: &Event, group: &FeeGroup) -> Self {
         let base = Self::of_event(event);
+        // Finished shifts lower only the commission; 0 % means no least commission either
+        if group.assignment == FeeGroupAssignment::Shifts {
+            return Self {
+                group: Some(group.clone()),
+                commission: group.commission,
+                min_commission: base.min_commission.filter(|_| !group.commission.is_zero()),
+                ..base
+            };
+        }
         Self {
             group: Some(group.clone()),
             commission: group.commission,
@@ -205,7 +214,7 @@ impl Membership {
 }
 
 async fn is_helper(conn: &mut PgConnection, event: Uuid, seller: Uuid) -> sqlx::Result<bool> {
-    event_roles::has_role(conn, event, seller, Role::Coorganizer).await
+    event_roles::is_appointed(conn, event, seller).await
 }
 
 /// The group of one seller.
@@ -263,7 +272,7 @@ impl FeeBook {
                    SELECT user_id, false AS helper FROM event_sellers
                    WHERE event_id = $1
                    UNION ALL SELECT user_id, true FROM event_roles
-                   WHERE event_id = $1 AND role = 'coorganizer'
+                   WHERE event_id = $1 AND role = 'coorganizer' AND appointed
                  ) u
                  LEFT JOIN event_sellers s ON s.event_id = $1 AND s.user_id = u.user_id
                  LEFT JOIN volunteer_bonuses b ON b.event_id=$1 AND b.user_id=u.user_id
@@ -624,7 +633,8 @@ async fn assign_fee_group(ctx: &mut Ctx, args: AssignArgs) -> AppResult<()> {
             .resolved_features()
             .fee_groups
             .iter()
-            .any(|g| &g.id == group)
+            // Shifts are earned, not assigned
+            .any(|g| &g.id == group && g.assignment != FeeGroupAssignment::Shifts)
     {
         return Err(AppError::bad_request("feeGroup.unknown"));
     }

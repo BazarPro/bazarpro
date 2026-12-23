@@ -13,6 +13,23 @@ export function entryName(entry: VolunteerEntry, vendors: VendorWithCalculations
 export const rightsOf = (vendor: VendorWithCalculations): readonly HelperPermission[] =>
   vendor.isHelper ? (vendor.helperPermissions ?? HELPER_PERMISSIONS) : [];
 
+/** Rights the helper only has through a shift of the volunteer plan */
+export const isShiftRight = (vendor: VendorWithCalculations, right: HelperPermission) =>
+  !!vendor.shiftPermissions?.includes(right) && !vendor.ownPermissions?.includes(right);
+
+/** The shift gives rights in the app, and the organizer has not released them yet */
+export function needsRelease(
+  entry: VolunteerEntry,
+  task: VolunteerTask,
+  vendors: VendorWithCalculations[],
+  ownerId: string
+): boolean {
+  if (!task.permissions.length || entry.released || !entry.userId) return false;
+  const vendor = vendors.find((v) => v._id === entry.userId);
+  // Rights need an account; the owner has them all
+  return !!vendor && !vendor.managedByEventId && !vendor.excluded && vendor._id !== ownerId;
+}
+
 export type Helper = {
   key: string;
   name: string;

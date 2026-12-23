@@ -1,10 +1,15 @@
 //! Event staffing and supplies. Only the organizer sees the roster. A seller sees
 //! aggregate availability and their own entries. Writes run in a serializable RPC.
+//!
+//! A shift may bring rights in the app. Who is put down by the organizer has them at once,
+//! who signs up alone once the organizer releases them (`event_roles::sync_shift_rights`).
+//! Fee groups with the assignment `Shifts` lower the fees by confirmed entries
+//! (`volunteer_bonuses`).
 use super::{
     berlin_time::evening_before,
     docs, event_exclusions,
-    event_roles::{self, Role},
-    features::FeeGroupAssignment,
+    event_roles::{self, Permission, Role},
+    features::{EventFeatures, FeeGroupAssignment},
     fee_groups, sales,
 };
 use crate::{
@@ -42,6 +47,9 @@ struct Details {
     supplies: bool,
     variants: BTreeMap<String, i32>,
     instructions: String,
+    /// What who does the shift may do in the app
+    #[serde(default)]
+    permissions: Vec<Permission>,
 }
 #[derive(sqlx::FromRow, Serialize)]
 struct Task {
@@ -53,6 +61,7 @@ struct Task {
     supplies: bool,
     variants: Json<BTreeMap<String, i32>>,
     instructions: String,
+    permissions: Vec<String>,
 }
 #[derive(sqlx::FromRow, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,13 +72,8 @@ struct Entry {
     guest: Option<String>,
     variant: Option<String>,
     confirmed: bool,
-}
-#[derive(sqlx::FromRow, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Reward {
-    supplies: bool,
-    minimum: i32,
-    group_id: String,
+    /// The rights of the shift apply
+    released: bool,
 }
 #[derive(Serialize)]
 struct Slot {
@@ -78,11 +82,10 @@ struct Slot {
     taken: usize,
     counts: BTreeMap<String, usize>,
 }
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 struct Plan {
     tasks: Vec<Slot>,
     entries: Vec<Entry>,
-    rewards: Vec<Reward>,
 }
 
 async fn access(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, bool)> {
@@ -108,6 +111,12 @@ async fn plan(ctx: &mut Ctx, args: Args) -> AppResult<Plan> {
     let (uid, manager) = access(ctx, event).await?;
     ctx.read(Topic::Event(event));
     ctx.read(Topic::User(uid));
+    let on = docs::event(ctx.conn(), event)
+        .await?
+        .is_some_and(|event| event.resolved_features().volunteer_plan);
+    if !on {
+        return Ok(Plan::default());
+    }
     let tasks: Vec<Task> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -131,12 +140,6 @@ async fn plan(ctx: &mut Ctx, args: Args) -> AppResult<Plan> {
          WHERE event_id=$1 GROUP BY task_id, variant",
         event
     );
-    let rewards = sql_as!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT * FROM volunteer_rewards WHERE event_id=$1 ORDER BY supplies,minimum",
-        event
-    );
     let mut slots: Vec<_> = tasks
         .into_iter()
         .map(|task| Slot {
@@ -157,7 +160,6 @@ async fn plan(ctx: &mut Ctx, args: Args) -> AppResult<Plan> {
     Ok(Plan {
         tasks: slots,
         entries,
-        rewards,
     })
 }
 
@@ -172,7 +174,6 @@ struct Change {
 enum Action {
     Add {
         tasks: Vec<Details>,
-        rules: Option<Vec<Reward>>,
     },
     Edit {
         id: Uuid,
@@ -194,8 +195,9 @@ enum Action {
         id: Uuid,
         confirmed: bool,
     },
-    Rewards {
-        rules: Vec<Reward>,
+    Release {
+        id: Uuid,
+        released: bool,
     },
 }
 
@@ -210,6 +212,7 @@ fn validate(t: &Details) -> AppResult<()> {
         || t.starts < 0
         || t.ends > 253402300799999
         || (!t.supplies && !t.variants.is_empty())
+        || (t.supplies && !t.permissions.is_empty())
         || t.variants.len() > 50
         || t.variants
             .iter()
@@ -238,25 +241,28 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
     {
         return Err(denied());
     }
+    if !bazaar.resolved_features().volunteer_plan {
+        return Err(AppError::bad_request("volunteers.off"));
+    }
+    // Whose fees and whose rights in the app may be others now
     let mut affected = BTreeSet::new();
-    let mut rewards = None;
+    let mut rights = BTreeSet::new();
     match args.action {
-        Action::Add { tasks, rules } => {
-            rewards = rules;
+        Action::Add { tasks } => {
             let n: i64 = sql_scalar!(
                 fetch_one,
                 ctx.conn(),
                 "SELECT count(*) FROM volunteer_tasks WHERE event_id=$1",
                 event
             );
-            if (rewards.is_some() && n != 0) || tasks.is_empty() || tasks.len() + n as usize > 250 {
+            if tasks.is_empty() || tasks.len() + n as usize > 250 {
                 return Err(invalid());
             }
             for t in tasks {
                 validate(&t)?;
                 sql_exec!(
                     ctx.conn(),
-                    "INSERT INTO volunteer_tasks(event_id,title,starts,ends,capacity,supplies,variants,instructions) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+                    "INSERT INTO volunteer_tasks(event_id,title,starts,ends,capacity,supplies,variants,instructions,permissions) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
                     event,
                     t.title,
                     t.starts,
@@ -264,7 +270,8 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                     t.capacity,
                     t.supplies,
                     Json(t.variants),
-                    t.instructions
+                    t.instructions,
+                    event_roles::permission_names(&t.permissions)
                 );
             }
         }
@@ -274,15 +281,26 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             let updated: Option<Uuid> = sql_scalar!(
                 fetch_optional, ctx.conn(),
                 "UPDATE volunteer_tasks
-                 SET title=$3, starts=$4, ends=$5, capacity=$6, supplies=$7, variants=$8, instructions=$9
+                 SET title=$3, starts=$4, ends=$5, capacity=$6, supplies=$7, variants=$8, instructions=$9,
+                   permissions=$10
                  WHERE event_id=$1 AND id=$2
                    AND $6::integer >= (SELECT count(*) FROM volunteer_entries WHERE task_id=$2)
                    AND ((starts=$4 AND ends=$5 AND supplies=$7 AND variants=$8)
                         OR NOT EXISTS(SELECT FROM volunteer_entries WHERE task_id=$2))
                  RETURNING id",
-                event,id,t.title,t.starts,t.ends,t.capacity,t.supplies,Json(t.variants),t.instructions
+                event,id,t.title,t.starts,t.ends,t.capacity,t.supplies,Json(t.variants),t.instructions,
+                event_roles::permission_names(&t.permissions)
             );
             updated.ok_or_else(conflict)?;
+            // Who is released for the shift has its new rights at once
+            let released: Vec<Uuid> = sql_scalar!(
+                fetch_all,
+                ctx.conn(),
+                "SELECT user_id FROM volunteer_entries
+                 WHERE task_id=$1 AND released AND user_id IS NOT NULL",
+                id
+            );
+            rights.extend(released);
         }
         Action::Delete { id } => {
             let removed: Option<Uuid> = sql_scalar!(
@@ -353,27 +371,29 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                 (user == Some(uid) && Utc::now() >= evening_before(starts)).then_some(task.starts);
             sql_exec!(
                 ctx.conn(),
-                "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,variant,reminded_for) VALUES ($1,$2,$3,$4,$5,$6)",
+                "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,variant,reminded_for,released) VALUES ($1,$2,$3,$4,$5,$6,$7)",
                 event,
                 id,
                 user,
                 guest,
                 variant,
-                reminded_for
+                reminded_for,
+                manager
             );
+            rights.extend(user);
         }
         Action::Leave { id } => {
-            let removed: Option<Uuid> = sql_scalar!(
+            let removed: Option<Option<Uuid>> = sql_scalar!(
                 fetch_optional,
                 ctx.conn(),
-                "DELETE FROM volunteer_entries e USING volunteer_tasks t WHERE e.event_id=$1 AND e.id=$2 AND t.id=e.task_id AND NOT e.confirmed AND ($3 OR (e.user_id=$4 AND t.starts>$5)) RETURNING e.id",
+                "DELETE FROM volunteer_entries e USING volunteer_tasks t WHERE e.event_id=$1 AND e.id=$2 AND t.id=e.task_id AND NOT e.confirmed AND ($3 OR (e.user_id=$4 AND t.starts>$5)) RETURNING e.user_id",
                 event,
                 id,
                 manager,
                 uid,
                 Utc::now().timestamp_millis()
             );
-            removed.ok_or_else(conflict)?;
+            rights.extend(removed.ok_or_else(conflict)?);
         }
         Action::Confirm { id, confirmed } => {
             let row: Option<(Option<Uuid>,)> = sql_as!(
@@ -388,44 +408,23 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                 affected.insert(user);
             }
         }
-        Action::Rewards { rules } => rewards = Some(rules),
-    }
-    if let Some(rules) = rewards {
-        let groups = bazaar.resolved_features().fee_groups;
-        let mut seen = BTreeSet::new();
-        if rules.len() > 16 {
-            return Err(invalid());
-        }
-        sql_exec!(
-            ctx.conn(),
-            "DELETE FROM volunteer_rewards WHERE event_id=$1",
-            event
-        );
-        for rule in rules {
-            if !(1..=250).contains(&rule.minimum)
-                || !seen.insert((rule.supplies, rule.minimum))
-                || !groups.iter().any(|g| {
-                    g.id == rule.group_id && g.assignment != FeeGroupAssignment::SelfDeclared
-                })
-            {
-                return Err(invalid());
-            }
-            sql_exec!(
+        Action::Release { id, released } => {
+            let user: Option<Uuid> = sql_scalar!(
+                fetch_optional,
                 ctx.conn(),
-                "INSERT INTO volunteer_rewards(event_id,supplies,minimum,group_id) VALUES($1,$2,$3,$4)",
+                "UPDATE volunteer_entries SET released=$3
+                 WHERE event_id=$1 AND id=$2 AND user_id IS NOT NULL RETURNING user_id",
                 event,
-                rule.supplies,
-                rule.minimum,
-                rule.group_id
+                id,
+                released
             );
+            let user = user.ok_or_else(invalid)?;
+            event_exclusions::assert_not_excluded(ctx.conn(), event, user).await?;
+            rights.insert(user);
         }
-        let users: Vec<Uuid> = sql_scalar!(
-            fetch_all,
-            ctx.conn(),
-            "SELECT DISTINCT user_id FROM volunteer_entries WHERE event_id=$1 AND confirmed AND user_id IS NOT NULL",
-            event
-        );
-        affected.extend(users);
+    }
+    for user in rights {
+        event_roles::sync_shift_rights(ctx, event, user).await?;
     }
     for seller in affected {
         sales::lock_seller_fees(ctx.conn(), event, seller).await?;
@@ -434,6 +433,52 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
         ctx.touch(Topic::User(seller));
     }
     ctx.touch(Topic::Event(event));
+    Ok(())
+}
+
+/// The plan cannot be switched off while somebody is signed up: their rights and fees
+/// depend on it, and they would no longer see where they help.
+pub async fn assert_unused(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
+    let used: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS(SELECT FROM volunteer_entries WHERE event_id=$1)",
+        event
+    );
+    if used {
+        return Err(AppError::bad_request("volunteers.inUse"));
+    }
+    Ok(())
+}
+
+/// Books the sales of the volunteers anew when the steps by finished shifts changed after
+/// some were confirmed, e.g. a bonus decided after the bazaar.
+pub async fn fees_changed(ctx: &mut Ctx, old: &docs::Event, new: &EventFeatures) -> AppResult<()> {
+    let steps = |features: &EventFeatures| -> Vec<_> {
+        let groups = features.fee_groups.iter().cloned();
+        groups
+            .filter(|group| group.assignment == FeeGroupAssignment::Shifts)
+            .collect()
+    };
+    if steps(&old.resolved_features()) == steps(new) {
+        return Ok(());
+    }
+    let Some(event) = docs::event(ctx.conn(), old.id).await? else {
+        return Ok(());
+    };
+    let sellers: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT n.user_id FROM volunteer_entries n
+         JOIN event_sellers s ON s.event_id=n.event_id AND s.user_id=n.user_id
+         WHERE n.event_id=$1 AND n.confirmed AND NOT s.payout_received",
+        event.id
+    );
+    for seller in sellers {
+        sales::lock_seller_fees(ctx.conn(), event.id, seller).await?;
+        fee_groups::reprice_seller_sales(ctx.conn(), &event, seller).await?;
+        ctx.touch(Topic::User(seller));
+    }
     Ok(())
 }
 

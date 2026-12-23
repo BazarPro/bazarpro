@@ -164,9 +164,9 @@ export function describeSellerFees(event: SellerConditionsEvent): {
     const own = exampleFees(groupFees(event, group), kind).total;
     // A group dearer than the bazaar pays the bazaar's fees (appliedGroup)
     const dearer = compareFees(eventFees(event), groupFees(event, group)) < 0;
-    return own === total || dearer || !group.label.trim()
+    return own === total || dearer || !feeGroupLabel(group)
       ? []
-      : [text('exampleGroup', { label: group.label.trim(), amount: euro(own) })];
+      : [text('exampleGroup', { label: feeGroupLabel(group), amount: euro(own) })];
   });
   return { lines, example: { text: exampleText, total, least: leastExample(fees), groups } };
 }
@@ -177,6 +177,14 @@ export interface FeeGroupTerms {
   fees: string;
   /** How one gets in: the proof to bring, or "for helpers" */
   how: string;
+}
+
+/** The group's name; the steps for finished shifts are called by what they need. */
+export function feeGroupLabel(group: FeeGroup): string {
+  if (group.assignment !== 'shifts') return group.label.trim();
+  return text(group.supplies ? 'stepLists' : 'stepShifts', {
+    count: givenNumber(group.minimum) ?? 1,
+  });
 }
 
 /**
@@ -286,11 +294,13 @@ export function describeFeeGroups(event: SellerConditionsEvent): FeeGroupTerms[]
     how:
       group.assignment === 'helpers'
         ? text('groupHelpers')
-        : group.assignment === 'manual'
-          ? text('groupManual')
-          : group.proofHint
-            ? text('groupProof', { hint: group.proofHint })
-            : text('groupChecked'),
+        : group.assignment === 'shifts'
+          ? text('groupShifts')
+          : group.assignment === 'manual'
+            ? text('groupManual')
+            : group.proofHint
+              ? text('groupProof', { hint: group.proofHint })
+              : text('groupChecked'),
   }));
 }
 

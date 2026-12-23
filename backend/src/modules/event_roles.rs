@@ -122,8 +122,17 @@ fn permissions_of(stored: Option<Vec<String>>) -> Vec<Permission> {
     }
 }
 
+/// The own rights of a helper and those of their shifts in the volunteer plan together.
+fn with_shifts(own: &[Permission], shifts: Vec<String>) -> Vec<Permission> {
+    let shifts = permissions_of(Some(shifts));
+    Permission::ALL
+        .into_iter()
+        .filter(|p| own.contains(p) || shifts.contains(p))
+        .collect()
+}
+
 /// For storing: in the order of `Permission::ALL`, each once.
-fn permission_names(permissions: &[Permission]) -> Vec<&'static str> {
+pub fn permission_names(permissions: &[Permission]) -> Vec<&'static str> {
     Permission::ALL
         .into_iter()
         .filter(|p| permissions.contains(p))
@@ -142,24 +151,24 @@ pub async fn team_permissions(
     if is_platform_admin(conn, Some(user)).await? {
         return Ok(Some(Permission::ALL.to_vec()));
     }
-    let roles: Vec<(String, Option<Vec<String>>)> = sql_as!(
+    let roles: Vec<(String, Option<Vec<String>>, Vec<String>)> = sql_as!(
         fetch_all,
         conn,
-        "SELECT role::text, permissions FROM event_roles
+        "SELECT role::text, permissions, shift_permissions FROM event_roles
          WHERE event_id = $1 AND user_id = $2 AND role IN ('organizer', 'coorganizer')",
         event,
         user
     );
     if roles
         .iter()
-        .any(|(role, _)| role == Role::Organizer.as_str())
+        .any(|(role, _, _)| role == Role::Organizer.as_str())
     {
         return Ok(Some(Permission::ALL.to_vec()));
     }
     Ok(roles
         .into_iter()
         .next()
-        .map(|(_, stored)| permissions_of(stored)))
+        .map(|(_, stored, shifts)| with_shifts(&permissions_of(stored), shifts)))
 }
 
 /// What the user may do at the event; nothing outside the team.
@@ -330,10 +339,13 @@ async fn touch_roles(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<()>
 }
 
 pub async fn add_role(ctx: &mut Ctx, event: Uuid, user: Uuid, role: Role) -> sqlx::Result<()> {
+    // Who so far only had the rights of their shifts is appointed now, with all rights
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO event_roles (event_id, user_id, role) VALUES ($1, $2, $3::event_role_kind)
-         ON CONFLICT DO NOTHING",
+        "INSERT INTO event_roles AS r (event_id, user_id, role)
+         VALUES ($1, $2, $3::event_role_kind)
+         ON CONFLICT (event_id, user_id, role) DO UPDATE SET appointed = true, permissions = NULL
+         WHERE NOT r.appointed",
         event,
         user,
         role.as_str()
@@ -350,6 +362,87 @@ pub async fn remove_role(ctx: &mut Ctx, event: Uuid, user: Uuid, role: Role) -> 
         role.as_str()
     );
     touch_roles(ctx, event, user).await
+}
+
+/// Whether the organizer appointed the user as helper. Rights that only go with a shift
+/// make no such helper: they do not lower the fees (#302).
+pub async fn is_appointed(conn: &mut PgConnection, event: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM event_roles WHERE event_id = $1 AND user_id = $2
+                        AND role = 'coorganizer' AND appointed)",
+        event,
+        user
+    ))
+}
+
+/// Gives the user the rights of the shifts the organizer released them for, besides those
+/// given to them in person, and takes them back when the shift is gone. After every change
+/// of the sign-ups or of the rights of a shift.
+pub async fn sync_shift_rights(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<()> {
+    // Excluded sellers, walk-in sellers and deleted accounts get none
+    let names: Vec<String> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT unnest(t.permissions)
+         FROM volunteer_entries n
+         JOIN volunteer_tasks t ON t.id = n.task_id
+         JOIN users u ON u.id = n.user_id
+         WHERE n.event_id = $1 AND n.user_id = $2 AND n.released
+           AND u.managed_by_event_id IS NULL AND u.anonymized_at IS NULL
+           AND EXISTS (SELECT 1 FROM event_roles r
+                       WHERE r.event_id = $1 AND r.user_id = $2 AND r.role = 'seller')
+           AND NOT EXISTS (SELECT 1 FROM event_roles r
+                           WHERE r.event_id = $1 AND r.user_id = $2 AND r.role = 'organizer')
+           AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                           WHERE x.event_id = $1 AND x.user_id = $2)",
+        event,
+        user
+    );
+    let names = permission_names(&permissions_of(Some(names)));
+    let stored: Option<(bool, Vec<String>)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT appointed, shift_permissions FROM event_roles
+         WHERE event_id = $1 AND user_id = $2 AND role = 'coorganizer'",
+        event,
+        user
+    );
+    match stored {
+        None if names.is_empty() => return Ok(()),
+        Some((false, _)) if names.is_empty() => {
+            remove_role(ctx, event, user, Role::Coorganizer).await?;
+            // Their devices may keep the keys of the sellers' ID codes
+            return super::offline::renew_check_in_keys(ctx, event).await;
+        }
+        Some((_, before)) if before == names => return Ok(()),
+        _ => {}
+    }
+    sql_exec!(
+        ctx.conn(),
+        "INSERT INTO event_roles
+           (event_id, user_id, role, appointed, permissions, shift_permissions)
+         VALUES ($1, $2, 'coorganizer', false, '{}', $3)
+         ON CONFLICT (event_id, user_id, role)
+         DO UPDATE SET shift_permissions = EXCLUDED.shift_permissions",
+        event,
+        user,
+        names
+    );
+    touch_roles(ctx, event, user).await
+}
+
+/// The user leaves the team for good: their shifts give no rights any more, also not when
+/// they change later.
+pub async fn withdraw_shift_rights(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE volunteer_entries SET released = false WHERE event_id = $1 AND user_id = $2",
+        event,
+        user
+    );
+    Ok(())
 }
 
 /// Once a seller is paid out, the settlement is final: no more sales, returns or undos
@@ -464,8 +557,12 @@ pub struct VendorWithCalculations {
     pub gross_revenue: Decimal,
     pub total_discount: Decimal,
     pub is_helper: bool,
-    /// What the helper may do; only for helpers
+    /// What the helper may do, by appointment and by shifts; only for helpers
     pub helper_permissions: Option<Vec<Permission>>,
+    /// The rights the organizer gave the helper in person; missing when not appointed
+    pub own_permissions: Option<Vec<Permission>>,
+    /// The rights that go with the helper's shifts in the volunteer plan
+    pub shift_permissions: Option<Vec<Permission>>,
     /// Seller number of this event; missing for sellers from before numbers existed
     pub seller_number: Option<i32>,
     /// The seller's lasting code, on bazaars with universal labels
@@ -501,6 +598,9 @@ pub struct VendorFeeGroup {
     pub chosen: Option<String>,
 }
 
+/// Helper, whether appointed, the rights given in person, the rights by shifts
+type HelperRow = (Uuid, bool, Option<Vec<String>>, Vec<String>);
+
 /// Sellers of an event with their sales totals and payout state. No permission check.
 ///
 /// Sellers are found by role, seller row and sales, so one whose role is gone (account
@@ -524,10 +624,11 @@ pub async fn load_vendors_with_calculations(
     let features = event.resolved_features();
     let groups = !features.fee_groups.is_empty();
     let handed_in = sales::handed_in_by_seller(ctx.conn(), event_id).await?;
-    let helpers: Vec<(Uuid, Option<Vec<String>>)> = sql_as!(
+    let helpers: Vec<HelperRow> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT user_id, permissions FROM event_roles WHERE event_id = $1 AND role = 'coorganizer'",
+        "SELECT user_id, appointed, permissions, shift_permissions FROM event_roles
+         WHERE event_id = $1 AND role = 'coorganizer'",
         event_id
     );
 
@@ -540,7 +641,10 @@ pub async fn load_vendors_with_calculations(
             .or_default()
             .push(purchase);
     }
-    let helpers: HashMap<Uuid, Option<Vec<String>>> = helpers.into_iter().collect();
+    let mut helpers: HashMap<Uuid, _> = helpers
+        .into_iter()
+        .map(|(user, appointed, stored, shifts)| (user, (appointed, stored, shifts)))
+        .collect();
     let mut vendors = Vec::with_capacity(vendor_ids.len());
     let mut users: HashMap<Uuid, docs::User> = docs::users(ctx.conn(), &vendor_ids)
         .await?
@@ -572,9 +676,16 @@ pub async fn load_vendors_with_calculations(
         {
             user = with_snapshot(user, snapshot);
         }
-        let helper_permissions = helpers
-            .get(&vendor)
-            .map(|stored| permissions_of(stored.clone()));
+        let (own_permissions, shift_permissions, helper_permissions) = match helpers.remove(&vendor)
+        {
+            None => (None, None, None),
+            Some((appointed, stored, shifts)) => {
+                let own = appointed.then(|| permissions_of(stored));
+                let all = with_shifts(own.as_deref().unwrap_or_default(), shifts.clone());
+                let shifts = (!shifts.is_empty()).then(|| permissions_of(Some(shifts)));
+                (own, shifts, Some(all))
+            }
+        };
         let member = if groups {
             Membership {
                 bonuses: seller
@@ -583,7 +694,7 @@ pub async fn load_vendors_with_calculations(
                     .unwrap_or_default(),
                 stored: seller.as_ref().and_then(|s| s.fee_group_id.clone()),
                 decided_at: seller.as_ref().and_then(|s| s.fee_group_decided_at),
-                helper: helper_permissions.is_some(),
+                helper: own_permissions.is_some(),
             }
         } else {
             Membership::default()
@@ -660,6 +771,8 @@ pub async fn load_vendors_with_calculations(
             total_discount: gross_revenue - total_revenue,
             is_helper: helper_permissions.is_some(),
             helper_permissions,
+            own_permissions,
+            shift_permissions,
             details_recorded: keeps_record.then(|| {
                 seller
                     .as_ref()
@@ -861,11 +974,11 @@ struct PermissionsArgs {
     permissions: Vec<Permission>,
 }
 
-/// The organizer changes what a helper may do.
+/// The organizer changes what a helper may do in person; the rights of shifts stay.
 async fn set_helper_permissions(ctx: &mut Ctx, args: PermissionsArgs) -> AppResult<Success> {
     let (event, user) = (args.event_id.0, args.user_id.0);
     organizer_of(ctx, event).await?;
-    if !has_role(ctx.conn(), event, user, Role::Coorganizer).await? {
+    if !is_appointed(ctx.conn(), event, user).await? {
         return Err(AppError::bad_request("seller.notHelper"));
     }
     store_permissions(ctx, event, user, Some(&args.permissions)).await?;
@@ -898,6 +1011,8 @@ async fn remove_co_organizer_for_event(ctx: &mut Ctx, args: EventUserArgs) -> Ap
         return Err(AppError::bad_request("seller.organizerRoleFixed"));
     }
     remove_role(ctx, event, user, Role::Coorganizer).await?;
+    // The rights of their shifts stay until they are taken off them
+    sync_shift_rights(ctx, event, user).await?;
     fee_groups::after_role_change(ctx, event, user).await?;
     // Their devices may keep the keys of the sellers' ID codes
     super::offline::renew_check_in_keys(ctx, event).await?;
@@ -925,6 +1040,7 @@ async fn transfer_organizer(ctx: &mut Ctx, args: EventUserArgs) -> AppResult<Suc
     add_role(ctx, event, user, Role::Organizer).await?;
     remove_role(ctx, event, organizer, Role::Organizer).await?;
     add_role(ctx, event, organizer, Role::Coorganizer).await?;
+    sync_shift_rights(ctx, event, organizer).await?;
     fee_groups::after_role_change(ctx, event, user).await?;
     fee_groups::after_role_change(ctx, event, organizer).await?;
     ctx.touch(Topic::Events);
