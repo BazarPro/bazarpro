@@ -42,7 +42,8 @@ export default defineConfig({
             // compresses better
             {
               name: 'shared',
-              test: /node_modules\/(lucide-react|@radix-ui|clsx|class-variance)|\/src\/(components\/ui|lib|shared|hooks|i18n)\//,
+              // Not the select list: many pages of the team have it, but no public one (#295)
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib|shared|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },
