@@ -1,6 +1,6 @@
 //! Messages of an organizer to the sellers of their bazaar.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 use regex::Regex;
@@ -10,8 +10,11 @@ use std::sync::LazyLock;
 use uuid::Uuid;
 
 use super::docs::{self, Event};
+use super::documents::{self, DocumentArgs, DocumentView};
 use super::event_roles::{Role, TEAM, has_any_role_or_admin, has_role, has_role_or_admin};
 use super::notifications::{self, Area, Category, Content, T};
+use super::retention;
+use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -32,6 +35,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "broadcasts.sendSellerBroadcast" => send_seller_broadcast);
     register!(registry, Query "broadcasts.getMyUnreadMessages" => get_my_unread_messages);
     register!(registry, Query "broadcasts.listEventBroadcasts" => list_event_broadcasts);
+    register!(registry, Query "broadcasts.getMessage" => get_message);
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -125,6 +129,8 @@ struct PreviewArgs {
 #[serde(rename_all = "camelCase")]
 struct Preview {
     recipients: usize,
+    /// Of these, sellers without an account: they get the mail, but cannot open files
+    without_account: usize,
     left: i64,
     important_left: i64,
 }
@@ -134,8 +140,10 @@ async fn get_broadcast_preview(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Pr
     require_organizer(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
     let (all, important) = sent_today(ctx, args.event_id.0).await?;
+    let recipients = recipients(ctx, args.event_id.0, args.audience).await?;
     Ok(Preview {
-        recipients: recipients(ctx, args.event_id.0, args.audience).await?.len(),
+        recipients: recipients.len(),
+        without_account: without_account(ctx, &recipients).await?.len(),
         left: (MAX_BROADCASTS_PER_DAY - all).max(0),
         important_left: (MAX_IMPORTANT_PER_DAY - important).max(0),
     })
@@ -149,6 +157,20 @@ struct SendArgs {
     body: String,
     audience: Audience,
     important: bool,
+    /// Uploads; the mail only names them, they open after signing in (#425)
+    #[serde(default)]
+    attachments: Vec<DocumentArgs>,
+}
+
+/// The walk-in sellers among the users, who cannot sign in.
+async fn without_account(ctx: &mut Ctx, users: &[Uuid]) -> sqlx::Result<HashSet<Uuid>> {
+    let walk_ins: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM users WHERE id = ANY($1) AND managed_by_event_id IS NOT NULL",
+    )
+    .bind(users)
+    .fetch_all(ctx.conn())
+    .await?;
+    Ok(walk_ins.into_iter().collect())
 }
 
 /// Emails the organizer's message to the sellers, text only. "Important" messages ignore
@@ -204,6 +226,14 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
         broadcast,
         &recipients
     );
+    let files = documents::attach(ctx, user, event.id, broadcast, args.attachments)
+        .await?
+        .join(", ");
+    let no_account = if files.is_empty() {
+        HashSet::new()
+    } else {
+        without_account(ctx, &recipients).await?
+    };
     ctx.touch(Topic::Event(event.id));
 
     let paragraphs: Vec<String> = PARAGRAPHS
@@ -217,12 +247,26 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
     );
     for (index, recipient) in recipients.iter().enumerate() {
         add_message_notice(ctx, *recipient, event.id).await?;
+        let can_open = !no_account.contains(recipient);
         notifications::notify_user(
             ctx,
             *recipient,
             |t: T| {
                 let mut all = vec![t.t("broadcast.intro", &[("event", &title)])];
                 all.extend(paragraphs.iter().cloned());
+                let to_event = t.link("broadcast.link", path.clone());
+                let (link, more) = match (files.is_empty(), can_open) {
+                    (true, _) => (to_event, None),
+                    (false, true) => {
+                        all.push(t.t("broadcast.files", &[("files", &files)]));
+                        let message = format!("/messages/{broadcast}");
+                        (t.link("broadcast.openFiles", message), to_event)
+                    }
+                    (false, false) => {
+                        all.push(t.t("broadcast.filesNoAccount", &[("files", &files)]));
+                        (to_event, None)
+                    }
+                };
                 Content {
                     subject: if important {
                         t.t(
@@ -241,7 +285,8 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
                         subject.clone()
                     },
                     paragraphs: all,
-                    link: t.link("broadcast.link", path.clone()),
+                    link,
+                    more,
                     category: (!important).then_some(Category::Organizer),
                     ..Content::default()
                 }
@@ -316,6 +361,21 @@ struct BroadcastView {
     /// Only for the organizer team
     audience: Option<String>,
     recipient_count: Option<i64>,
+    #[sqlx(skip)]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<DocumentView>,
+}
+
+async fn with_attachments(
+    ctx: &mut Ctx,
+    mut messages: Vec<BroadcastView>,
+) -> AppResult<Vec<BroadcastView>> {
+    let ids: Vec<Uuid> = messages.iter().map(|message| message.id).collect();
+    let mut attachments = documents::of_broadcasts(ctx.conn(), &ids).await?;
+    for message in &mut messages {
+        message.attachments = attachments.remove(&message.id).unwrap_or_default();
+    }
+    Ok(messages)
 }
 
 #[derive(Deserialize)]
@@ -333,18 +393,100 @@ async fn list_event_broadcasts(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<
     let event = args.event_id.0;
     ctx.read(Topic::Event(event));
     if has_any_role_or_admin(ctx.conn(), event, user, &TEAM).await? {
-        return Ok(sql_as!(fetch_all, ctx.conn(), "SELECT b.id, b.subject, b.body, b.important, b.created_at, b.audience::text AS audience,
+        let all = sql_as!(fetch_all, ctx.conn(), "SELECT b.id, b.subject, b.body, b.important, b.created_at, b.audience::text AS audience,
                     (SELECT count(*) FROM event_broadcast_recipients r WHERE r.broadcast_id = b.id) AS recipient_count
-             FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50", event));
+             FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50", event);
+        return with_attachments(ctx, all).await;
     }
     if !has_role(ctx.conn(), event, user, Role::Seller).await? {
         return Ok(Vec::new());
     }
-    Ok(sql_as!(fetch_all, ctx.conn(), "SELECT * FROM (
+    let own = sql_as!(fetch_all, ctx.conn(), "SELECT * FROM (
            SELECT b.id, b.subject, b.body, b.important, b.created_at, NULL::text AS audience,
                   NULL::bigint AS recipient_count
            FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50
          ) latest
          WHERE EXISTS (SELECT 1 FROM event_broadcast_recipients r WHERE r.broadcast_id = latest.id AND r.user_id = $2)
-         ORDER BY created_at DESC", event, user))
+         ORDER BY created_at DESC", event, user);
+    with_attachments(ctx, own).await
+}
+
+/// Whether the user may read a message of the event and open its files: the team, and the
+/// sellers it was sent to while they take part and the page is open to them.
+pub async fn may_read(
+    conn: &mut sqlx::PgConnection,
+    config: &Config,
+    event: &Event,
+    broadcast: Uuid,
+    user: Uuid,
+) -> sqlx::Result<bool> {
+    if has_any_role_or_admin(&mut *conn, event.id, user, &TEAM).await? {
+        return Ok(true);
+    }
+    if event.moderation.is_some() || retention::is_archived(&config.retention, event) {
+        return Ok(false);
+    }
+    Ok(has_role(&mut *conn, event.id, user, Role::Seller).await?
+        && sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM event_broadcast_recipients
+                            WHERE broadcast_id = $1 AND user_id = $2)",
+        )
+        .bind(broadcast)
+        .bind(user)
+        .fetch_one(conn)
+        .await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageArgs {
+    id: Id,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Message {
+    #[serde(flatten)]
+    message: BroadcastView,
+    event_id: Uuid,
+    event_title: String,
+}
+
+/// One message with its files, where the mail leads. None for everybody who may not read it.
+async fn get_message(ctx: &mut Ctx, args: MessageArgs) -> AppResult<Option<Message>> {
+    let Some(user) = ctx.user else {
+        return Ok(None);
+    };
+    ctx.read(Topic::User(user));
+    let event: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT event_id FROM event_broadcasts WHERE id = $1",
+        args.id.0
+    );
+    let Some(event) = event else {
+        return Ok(None);
+    };
+    ctx.read(Topic::Event(event));
+    let Some(event) = docs::event(ctx.conn(), event).await? else {
+        return Ok(None);
+    };
+    let config = ctx.state.config.clone();
+    if !may_read(ctx.conn(), &config, &event, args.id.0, user).await? {
+        return Ok(None);
+    }
+    let messages = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id, subject, body, important, created_at, NULL::text AS audience,
+                NULL::bigint AS recipient_count
+         FROM event_broadcasts WHERE id = $1",
+        args.id.0
+    );
+    let message = with_attachments(ctx, messages).await?.pop();
+    Ok(message.map(|message| Message {
+        message,
+        event_id: event.id,
+        event_title: event.title,
+    }))
 }

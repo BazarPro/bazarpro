@@ -206,7 +206,7 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 type EventFiles = (Uuid, Option<Uuid>, Option<Uuid>, Option<Uuid>);
 
 /// Public archive over: the bazaar keeps title, dates, place and fees for the settlement;
-/// cover, map, picture of the region, description, logistics note, messages, promo texts, storage locations and
+/// cover, map, picture of the region, description, logistics note, messages, documents, promo texts, storage locations and
 /// internal notes go. From now on only the team sees it (`is_archived`).
 async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<EventFiles> = sql_as!(
@@ -223,6 +223,7 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         args.size()
     );
     let ids: Vec<Uuid> = events.iter().map(|(id, ..)| *id).collect();
+    let documents = super::documents::delete_of_events(ctx, &ids).await?;
     for table in [
         "event_broadcasts",
         "event_location_categories",
@@ -250,6 +251,7 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         .iter()
         .flat_map(|(_, cover, map, region)| [*cover, *map, *region])
         .flatten()
+        .chain(documents)
         .collect();
     delete_files(ctx, files).await?;
     for id in &ids {

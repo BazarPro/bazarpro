@@ -26,6 +26,15 @@
     "perDay": "At most {{max}} messages per day. Try again tomorrow.",
     "subjectLength": "The subject needs 3 to {{max}} characters."
   },
+  "document": {
+    "gone": "The file “{{title}}” is no longer there. Please remove it and upload it again.",
+    "notFound": "This file no longer exists or you are not allowed to open it.",
+    "titleLength": "Every file needs a title of at most {{max}} characters.",
+    "tooLarge": "The file is too large. At most {{max}} MB are allowed.",
+    "tooMany": "At most {{max}} files are allowed.",
+    "unsupportedType": "Only images (JPG, PNG, WEBP) and PDF files are allowed.",
+    "uploadFailed": "The file could not be uploaded. Please try again."
+  },
   "checkout": {
     "duplicate": "An item is in the cart twice.",
     "empty": "The cart is empty.",
@@ -313,8 +322,8 @@
     "sellerLeft": "The seller no longer takes part in this bazaar."
   },
   "upload": {
-    "quotaExceeded": "You have uploaded too many images that are not saved yet. Please save first or try again later.",
-    "tooMany": "You have uploaded a lot of images. Please try again later."
+    "quotaExceeded": "You have uploaded too many files that are not saved yet. Please save first or try again later.",
+    "tooMany": "You have uploaded a lot of files. Please try again later."
   },
   "categoryField": {
     "inUse": "Categories still use this extra field. Remove it there first."

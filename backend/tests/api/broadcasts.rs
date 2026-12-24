@@ -125,7 +125,7 @@ async fn audiences_accepted_items_or_items_to_pick_up(db: PgPool) {
     };
     assert_eq!(
         preview("accepted").await,
-        json!({ "recipients": 2, "left": 5, "importantLeft": 1 })
+        json!({ "recipients": 2, "withoutAccount": 1, "left": 5, "importantLeft": 1 })
     );
     assert_eq!(preview("pickup").await["recipients"], 1);
     s.send(json!({ "audience": "pickup" })).await;

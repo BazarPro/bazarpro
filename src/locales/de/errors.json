@@ -26,6 +26,15 @@
     "perDay": "Höchstens {{max}} Nachrichten pro Tag. Versuche es morgen wieder.",
     "subjectLength": "Der Betreff braucht 3 bis {{max}} Zeichen."
   },
+  "document": {
+    "gone": "Die Datei „{{title}}“ ist nicht mehr da. Bitte entferne sie und lade sie noch einmal hoch.",
+    "notFound": "Diese Datei gibt es nicht mehr oder du darfst sie nicht öffnen.",
+    "titleLength": "Jede Datei braucht einen Titel mit höchstens {{max}} Zeichen.",
+    "tooLarge": "Die Datei ist zu groß. Erlaubt sind höchstens {{max}} MB.",
+    "tooMany": "Erlaubt sind höchstens {{max}} Dateien.",
+    "unsupportedType": "Erlaubt sind nur Bilder (JPG, PNG, WEBP) und PDF-Dateien.",
+    "uploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es noch einmal."
+  },
   "checkout": {
     "duplicate": "Ein Artikel liegt doppelt im Warenkorb.",
     "empty": "Der Warenkorb ist leer.",
@@ -313,8 +322,8 @@
     "sellerLeft": "Der Verkäufer nimmt nicht mehr an diesem Basar teil."
   },
   "upload": {
-    "quotaExceeded": "Du hast zu viele Bilder hochgeladen, die noch nicht gespeichert sind. Bitte speichere zuerst oder versuche es später noch einmal.",
-    "tooMany": "Du hast sehr viele Bilder hochgeladen. Bitte versuche es später noch einmal."
+    "quotaExceeded": "Du hast zu viele Dateien hochgeladen, die noch nicht gespeichert sind. Bitte speichere zuerst oder versuche es später noch einmal.",
+    "tooMany": "Du hast sehr viele Dateien hochgeladen. Bitte versuche es später noch einmal."
   },
   "categoryField": {
     "inUse": "Dieses Zusatzfeld wird noch von Kategorien verwendet. Entferne es dort zuerst."
