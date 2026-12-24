@@ -263,9 +263,66 @@ async fn single_invitations_of_sellers_wait_those_of_helpers_do_not(db: PgPool) 
     s.run_due().await;
     assert_eq!(s.mails("anna@test.example"), 0);
     assert_eq!(s.mails("bea@test.example"), 1);
+
+    // Among the open invitations, not on the list of regulars: she was never here before
+    let query = async |name: &str| {
+        s.app
+            .query(name, json!({ "eventId": s.event }), Some(&s.organizer))
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    };
+    assert_eq!(
+        query("invitationLists.get").await["entries"],
+        json!([]),
+        "no regular"
+    );
+    let open = query("eventInvitations.listOpen").await;
+    let waits = |email: &str| {
+        let found = open
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["email"] == email);
+        found.unwrap()["waits"].clone()
+    };
+    assert_eq!(waits("anna@test.example"), json!(true));
+    assert_eq!(waits("bea@test.example"), json!(false));
+
     s.publication(false, None).await.ok();
     s.run_due().await;
+    s.run_due().await;
     assert_eq!(s.mails("anna@test.example"), 1);
+    let sent = s.app.sent.lock().unwrap();
+    let mail = sent.iter().find(|m| m.to == "anna@test.example").unwrap();
+    assert!(!mail.html.contains("wieder"), "{}", mail.html);
+    assert!(mail.html.contains("/invite/"), "{}", mail.html);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_waiting_single_invitation_can_be_taken_back(db: PgPool) {
+    let s = setup(db).await;
+    let args = json!({ "email": "anna@test.example", "helper": false });
+    // Written twice, still one mail
+    for _ in 0..2 {
+        s.call("eventInvitations.send", args.clone()).await.ok();
+    }
+    let open: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM event_invitations WHERE closed_at IS NULL")
+            .fetch_all(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(open.len(), 1);
+    s.call(
+        "eventInvitations.revoke",
+        json!({ "invitationId": open[0] }),
+    )
+    .await
+    .ok();
+    s.publication(false, None).await.ok();
+    s.run_due().await;
+    assert_eq!(s.mails("anna@test.example"), 0);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

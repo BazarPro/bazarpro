@@ -1297,7 +1297,14 @@ export interface Api {
     listOpen: FunctionReference<
       'query',
       { eventId: Id<'events'> },
-      { _id: Id<'eventInvitations'>; email: string; helper: boolean; sentAt: number }[]
+      {
+        _id: Id<'eventInvitations'>;
+        email: string;
+        helper: boolean;
+        /** The mail goes out once the bazaar is published */
+        waits: boolean;
+        sentAt: number;
+      }[]
     >;
     getByToken: FunctionReference<
       'query',

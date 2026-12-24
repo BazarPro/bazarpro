@@ -17,7 +17,6 @@ use super::event_roles::{self, Role};
 use super::events::{EventDetails, details, is_published};
 use super::features::{FeeGroup, keeps_seller_numbers};
 use super::instance::EMAIL_PATTERN;
-use super::invitation_lists;
 use super::notifications::{self, Content, T};
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
@@ -123,12 +122,20 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
         return Err(AppError::bad_request("invitation.onList"));
     }
     // Sellers hear of the bazaar once it is published (#376); helpers prepare it
-    if !args.helper && !is_published(&event) {
-        invitation_lists::add_single(ctx, &event, viewer, email).await?;
-        return Ok(Sent {
-            success: true,
-            waits: true,
-        });
+    let waits = !args.helper && !is_published(&event);
+    if waits {
+        let sells: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM users u JOIN event_roles r ON r.user_id = u.id
+                            WHERE r.event_id = $1
+                              AND lower(btrim(COALESCE(u.email, u.contact_email))) = $2)",
+            event_id,
+            &email
+        );
+        if sells {
+            return Err(AppError::bad_request("invitation.sellsAlready"));
+        }
     }
 
     sql_exec!(
@@ -138,6 +145,22 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
         event_id,
         &email
     );
+    if waits {
+        // No link yet: `invitationLists.sendDue` makes it with the mail
+        sql_exec!(
+            ctx.conn(),
+            "INSERT INTO event_invitations (event_id, email, helper, invited_by, send_at)
+             VALUES ($1, $2, false, $3, now())",
+            event_id,
+            &email,
+            viewer
+        );
+        ctx.touch(Topic::Event(event_id));
+        return Ok(Sent {
+            success: true,
+            waits: true,
+        });
+    }
     let token = new_token();
     sql_exec!(
         ctx.conn(),
@@ -164,54 +187,49 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     )
     .flatten()
     .unwrap_or_default();
-    let path = format!("/invite/{token}");
-    let when = format_range(event.start_date, Some(event.end_date), locale);
-    let place = [
-        Some(event.location.clone()).filter(|text| !text.is_empty()),
-        event.city.clone(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(", ");
-    let title = event.title.clone();
     notifications::notify_address(ctx, email, locale, |t: T| {
-        let values = [("event", title.as_str()), ("name", inviter_name.as_str())];
-        let mut rows = vec![
-            Detail {
-                label: t.t("reminder.bazaar", &[]),
-                value: title.clone(),
-            },
-            Detail {
-                label: t.t("invitation.when", &[]),
-                value: when.clone(),
-            },
-        ];
-        if !place.is_empty() {
-            rows.push(Detail {
-                label: t.t("reminder.location", &[]),
-                value: place.clone(),
-            });
-        }
-        let role = if args.helper { "helper" } else { "seller" };
-        Content {
-            subject: t.t("invitation.subject", &values),
-            heading: t.t("invitation.heading", &values),
-            paragraphs: vec![
-                t.t(&format!("invitation.{role}"), &values),
-                t.t("invitation.next", &[]),
-            ],
-            details: rows,
-            link: t.link("invitation.link", path.clone()),
-            footnote: Some(t.t("invitation.footnote", &[])),
-            ..Content::default()
-        }
+        mail(&event, args.helper, &inviter_name, &token, t)
     })
     .await?;
     Ok(Sent {
         success: true,
         waits: false,
     })
+}
+
+/// The mail to a single person, now or once the bazaar is published.
+pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T) -> Content {
+    let values = [("event", event.title.as_str()), ("name", inviter)];
+    let mut details = vec![
+        Detail {
+            label: t.t("reminder.bazaar", &[]),
+            value: event.title.clone(),
+        },
+        Detail {
+            label: t.t("invitation.when", &[]),
+            value: format_range(event.start_date, Some(event.end_date), t.0),
+        },
+    ];
+    let place = event.place();
+    if !place.is_empty() {
+        details.push(Detail {
+            label: t.t("reminder.location", &[]),
+            value: place,
+        });
+    }
+    let role = if helper { "helper" } else { "seller" };
+    Content {
+        subject: t.t("invitation.subject", &values),
+        heading: t.t("invitation.heading", &values),
+        paragraphs: vec![
+            t.t(&format!("invitation.{role}"), &values),
+            t.t("invitation.next", &[]),
+        ],
+        details,
+        link: t.link("invitation.link", format!("/invite/{token}")),
+        footnote: Some(t.t("invitation.footnote", &[])),
+        ..Content::default()
+    }
 }
 
 #[derive(Deserialize)]
@@ -251,6 +269,8 @@ struct OpenInvitation {
     id: Uuid,
     email: String,
     helper: bool,
+    /// Written, but the mail goes out once the bazaar is published
+    waits: bool,
     #[serde(with = "ms")]
     sent_at: chrono::DateTime<chrono::Utc>,
 }
@@ -262,19 +282,20 @@ async fn list_open(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<OpenInvitati
         return Err(AppError::forbidden("auth.forbidden"));
     }
     ctx.read(Topic::Event(args.event_id.0));
-    let rows: Vec<(Uuid, String, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
+    let rows: Vec<(Uuid, String, bool, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT id, email, helper, created_at FROM event_invitations
+        "SELECT id, email, helper, sent_at IS NULL, created_at FROM event_invitations
          WHERE event_id = $1 AND closed_at IS NULL AND NOT from_list ORDER BY created_at DESC",
         args.event_id.0
     );
     Ok(rows
         .into_iter()
-        .map(|(id, email, helper, sent_at)| OpenInvitation {
+        .map(|(id, email, helper, waits, sent_at)| OpenInvitation {
             id,
             email,
             helper,
+            waits,
             sent_at,
         })
         .collect())

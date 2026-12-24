@@ -490,6 +490,7 @@
     "invitations": "Open invitations",
     "invitationHelper": "Helper",
     "invitationSeller": "Seller",
+    "invitationWaits": "The email goes out once the bazaar is published",
     "revokeInvitation": "Withdraw invitation",
     "invitationRevoked": "Invitation withdrawn",
     "editPermissions": "Change helper rights",
@@ -1914,8 +1915,8 @@
     "addedWithout_other": "{{count}} of them without email, as sellers without an account.",
     "addedKnown_one": "{{count}} was in already.",
     "addedKnown_other": "{{count}} were in already.",
-    "addedRenumbered_one": "{{count}} number was taken: that person gets a new one when registering.",
-    "addedRenumbered_other": "{{count}} numbers were taken: these people get a new one when registering.",
+    "addedRenumbered_one": "{{count}} number was taken: that person gets a new one.",
+    "addedRenumbered_other": "{{count}} numbers were taken: these people get a new one.",
     "addedExcluded_one": "{{count}} is excluded and left out.",
     "addedExcluded_other": "{{count}} are excluded and left out.",
     "addedNoEmail_one": "{{count}} has no email address and is left out.",
@@ -1956,7 +1957,10 @@
       "planned_one": "{{count}} invitation goes out on {{time}}",
       "planned_other": "{{count}} invitations go out on {{time}}",
       "joined": "{{joined}} of {{total}} are in",
-      "plan": "Invite"
+      "plan": "Invite",
+      "offer": "Got a seller list?",
+      "offerText": "From Excel or the program you used so far",
+      "import": "Import"
     },
     "plan": {
       "title": "Who can register when",
@@ -2080,6 +2084,8 @@
       "numbersLeftOut": "The old seller numbers are left out because the labels of this bazaar do not show them. To change that, go to Settings → “Seller on the label” before importing."
     },
     "textNumbered": "Those who took part before keep their number and can register before everyone else.",
+    "textTogether": "Invite those who took part before. To give them a head start, open registration for everyone else later.",
+    "textTogetherNumbered": "Those who took part before keep their number. To give them a head start, open registration for everyone else later.",
     "removeSentTextNumbered": "The invitation already sent becomes void and the number is free again."
   },
   "publication": {

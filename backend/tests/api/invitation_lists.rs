@@ -543,3 +543,146 @@ async fn the_list_is_limited(db: PgPool) {
         .await;
     assert_eq!(one_more.status, StatusCode::BAD_REQUEST);
 }
+
+impl Setup {
+    async fn remove_all(&self) {
+        let list = self.list().await;
+        let ids: Vec<Value> = list["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["_id"].clone())
+            .collect();
+        self.call("invitationLists.remove", json!({ "invitationIds": ids }))
+            .await
+            .ok();
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn removed_and_added_again_nobody_gets_a_second_mail(db: PgPool) {
+    let s = setup(db).await;
+    let anna = json!([{ "firstName": "Anna", "email": "anna@test.example", "number": 17 }]);
+    s.import(anna.clone()).await;
+    s.send_now().await;
+    let token = s.tokens("anna@test.example")[0].clone();
+    let view = async || {
+        s.app
+            .query(
+                "eventInvitations.getByToken",
+                json!({ "token": token }),
+                None,
+            )
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    };
+
+    s.remove_all().await;
+    assert_eq!(s.list().await["entries"], json!([]));
+    assert_eq!(view().await, Value::Null);
+    let kept: (Option<String>, Option<i32>) =
+        sqlx::query_as("SELECT first_name, seller_number FROM event_invitations")
+            .fetch_one(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(kept, (None, None), "only the address stays");
+
+    let added = s.import(anna).await;
+    assert_eq!(added["invited"], json!(1));
+    assert_eq!(added["renumbered"], json!(0));
+    s.send_now().await;
+    assert_eq!(s.tokens("anna@test.example").len(), 1);
+    let list = s.list().await;
+    assert_eq!(list["entries"][0]["status"], json!("invited"));
+    assert_eq!(list["entries"][0]["sellerNumber"], json!(17));
+    assert_eq!(view().await["firstName"], json!("Anna"));
+}
+
+/// Neither taking people off the list nor deleting the bazaar makes room for more mails.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sent_mails_count_for_the_day_even_if_the_list_is_gone(db: PgPool) {
+    let s = setup(db).await;
+    let import = async |event: Uuid, from: usize, count: usize| {
+        let people: Vec<Value> = (from..from + count)
+            .map(|n| json!({ "email": format!("p{n}@test.example") }))
+            .collect();
+        s.app
+            .mutation(
+                "invitationLists.importPeople",
+                json!({ "eventId": event, "people": people, "createWithoutEmail": false }),
+                Some(&s.organizer),
+            )
+            .await
+    };
+    import(s.event, 0, 900).await.ok();
+    // Not sent yet: taken off again they cost nothing
+    s.remove_all().await;
+    import(s.event, 0, 900).await.ok();
+    s.send_now().await;
+    s.remove_all().await;
+    import(s.event, 1000, 1000).await.ok();
+    s.send_now().await;
+    exec!(&s.db, "DELETE FROM events WHERE id = $1", s.event);
+
+    let next = fixtures::event(&s.db, EventSpec::new("Nächster", s.organizer_id)).await;
+    assert_eq!(
+        import(next, 3000, 101).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    import(next, 3000, 100).await.ok();
+    exec!(
+        &s.db,
+        "UPDATE invitation_mails SET sent_at = now() - interval '25 hours'"
+    );
+    import(next, 4000, 900).await.ok();
+}
+
+/// A corrected file is imported again: whoever has no address is known by name.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn people_without_an_address_are_not_created_twice(db: PgPool) {
+    let s = setup(db).await;
+    let file = json!([
+        { "firstName": "Franziska", "lastName": "Lang", "phone": "0731 555", "number": 1 },
+        { "firstName": "Eva", "lastName": "Roth", "number": 5 },
+        { "firstName": "Eva", "lastName": "Roth", "number": 7 },
+        { "firstName": "Jan", "lastName": "Kurz", "phone": "0731 1" },
+    ]);
+    let first = s.import(file.clone()).await;
+    assert_eq!(first["withoutAccount"], json!(4));
+    let again = s.import(file).await;
+    assert_eq!(
+        (
+            &again["withoutAccount"],
+            &again["known"],
+            &again["renumbered"]
+        ),
+        (&json!(0), &json!(4), &json!(0))
+    );
+
+    let other = s
+        .import(json!([
+            // Known: written differently, a new phone with the old number, no phone any more
+            { "firstName": " franziska ", "lastName": "LANG", "phone": "+49 731/555" },
+            { "firstName": "Jan", "lastName": "Kurz" },
+            // A third one and a namesake with another phone are new
+            { "firstName": "Eva", "lastName": "Roth", "number": 9 },
+            { "firstName": "Eva", "lastName": "Roth", "number": 5 },
+            { "firstName": "Eva", "lastName": "Roth", "number": 7 },
+            { "firstName": "Jan", "lastName": "Kurz", "phone": "0731 2" },
+        ]))
+        .await;
+    assert_eq!(
+        (&other["withoutAccount"], &other["known"]),
+        (&json!(2), &json!(4))
+    );
+    let numbers: Vec<i32> = sqlx::query_scalar(
+        "SELECT number FROM event_sellers s JOIN users u ON u.id = s.user_id
+         WHERE u.last_name = 'Roth' ORDER BY number",
+    )
+    .fetch_all(&s.db)
+    .await
+    .unwrap();
+    assert_eq!(numbers, [5, 7, 9]);
+}

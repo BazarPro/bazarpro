@@ -490,6 +490,7 @@
     "invitations": "Offene Einladungen",
     "invitationHelper": "Helfer",
     "invitationSeller": "Verkäufer",
+    "invitationWaits": "E-Mail geht raus, sobald der Basar veröffentlicht ist",
     "revokeInvitation": "Einladung zurückziehen",
     "invitationRevoked": "Einladung zurückgezogen",
     "editPermissions": "Helfer-Rechte ändern",
@@ -1910,8 +1911,8 @@
     "addedWithout_other": "{{count}} davon ohne E-Mail als Verkäufer ohne Konto.",
     "addedKnown_one": "{{count}} war schon dabei.",
     "addedKnown_other": "{{count}} waren schon dabei.",
-    "addedRenumbered_one": "{{count}} Nummer war vergeben: Die Person bekommt bei der Anmeldung eine neue.",
-    "addedRenumbered_other": "{{count}} Nummern waren vergeben: Diese Personen bekommen bei der Anmeldung eine neue.",
+    "addedRenumbered_one": "{{count}} Nummer war vergeben: Die Person bekommt eine neue.",
+    "addedRenumbered_other": "{{count}} Nummern waren vergeben: Diese Personen bekommen eine neue.",
     "addedExcluded_one": "{{count}} ist ausgeschlossen und fehlt.",
     "addedExcluded_other": "{{count}} sind ausgeschlossen und fehlen.",
     "addedNoEmail_one": "{{count}} hat keine E-Mail-Adresse und fehlt.",
@@ -1952,7 +1953,10 @@
       "planned_one": "{{count}} Einladung geht am {{time}} raus",
       "planned_other": "{{count}} Einladungen gehen am {{time}} raus",
       "joined": "{{joined}} von {{total}} dabei",
-      "plan": "Einladen"
+      "plan": "Einladen",
+      "offer": "Schon eine Verkäuferliste?",
+      "offerText": "Aus Excel oder deinem bisherigen Programm",
+      "import": "Übernehmen"
     },
     "plan": {
       "title": "Wer sich wann anmelden kann",
@@ -2076,6 +2080,8 @@
       "numbersLeftOut": "Die alten Verkäufernummern kommen nicht mit, weil sie bei diesem Basar nicht auf den Etiketten stehen. Das änderst du vor dem Import unter Einstellungen → „Verkäufer auf dem Etikett“."
     },
     "textNumbered": "Wer schon dabei war, behält seine Nummer und kann sich vor allen anderen anmelden.",
+    "textTogether": "Lade ein, wer schon dabei war. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
+    "textTogetherNumbered": "Wer schon dabei war, behält seine Nummer. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
     "removeSentTextNumbered": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei."
   },
   "publication": {

@@ -5,7 +5,10 @@
 //! Nothing is sent by importing. The organizer plans when the mails go out, e.g. the
 //! regulars a week before the registration opens for everyone. They wait until the bazaar is
 //! published and approved, and each goes out once: the job marks a row and queues its mail in one
-//! transaction.
+//! transaction. Also for who was taken off the list and put back on it.
+//!
+//! The job also sends single invitations written before the bazaar was published
+//! (`event_invitations::send`): not on the list, but waiting for the same moment.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -21,7 +24,7 @@ use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
 use super::docs::{self, Event};
-use super::event_invitations::{new_token, token_hash};
+use super::event_invitations::{self, new_token, token_hash};
 use super::event_roles::{self, Role};
 use super::events::{is_live, is_published};
 use super::features::keeps_seller_numbers;
@@ -43,8 +46,8 @@ pub const DUE_JOB: &str = "invitationLists.sendDue";
 
 /// People on the list of one bazaar
 pub const MAX_LIST: i64 = 1000;
-/// People one organizer puts on lists in 24 hours, over all bazaars: the mails go to
-/// addresses nobody checked
+/// Mails one organizer causes in 24 hours, over all bazaars: sent ones and people just put on
+/// a list. The mails go to addresses nobody checked
 pub const MAX_PER_DAY: i64 = 2000;
 /// As in the preview of the import (src/lib/sellerImport.ts)
 pub const MAX_NUMBER: i32 = 99_999;
@@ -169,7 +172,7 @@ async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
                           AND r.user_id = i.joined_by AND r.role = 'seller') AS sells
          FROM event_invitations i
          LEFT JOIN event_sellers s ON s.event_id = i.event_id AND s.user_id = i.joined_by
-         WHERE i.event_id = $1 AND i.from_list
+         WHERE i.event_id = $1 AND i.from_list AND i.removed_at IS NULL
          ORDER BY i.seller_number NULLS LAST, i.last_name, i.first_name, i.email",
     )
     .bind(event.id)
@@ -246,8 +249,75 @@ pub struct Added {
     excluded: usize,
     /// Neither a usable address nor created without an account
     without_email: usize,
-    /// Their number was taken: they get a new one when they join
+    /// Their number was taken: they get a new one
     renumbered: usize,
+}
+
+/// A seller without an account at the bazaar, to recognize them in the next import.
+#[derive(sqlx::FromRow)]
+struct WalkIn {
+    first_name: Option<String>,
+    last_name: Option<String>,
+    phone: Option<String>,
+    number: Option<i32>,
+}
+
+fn same_name(person: &Person, walk_in: &WalkIn) -> bool {
+    let words = |first: &Option<String>, last: &Option<String>| -> Vec<String> {
+        [first, last]
+            .into_iter()
+            .flatten()
+            .flat_map(|name| name.split_whitespace())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    words(&person.first_name, &person.last_name) == words(&walk_in.first_name, &walk_in.last_name)
+}
+
+/// The digits of a phone number, however it is written: "+49 731 555" is "0731/555".
+fn digits(phone: Option<&str>) -> Option<String> {
+    let mut digits: String = phone?
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
+    for prefix in ["+49", "0049"] {
+        if let Some(rest) = digits.strip_prefix(prefix) {
+            digits = format!("0{}", rest.trim_start_matches('0'));
+            break;
+        }
+    }
+    Some(digits).filter(|digits| !digits.is_empty())
+}
+
+/// Which people without an address the bazaar has already, created by an import before. They
+/// are known by name with their phone or number; by the name alone if one side has no phone.
+/// Each seller stands for one person: two of the same name in the file stay two.
+fn known_walk_ins(people: &[Person], mut walk_ins: Vec<WalkIn>) -> HashSet<usize> {
+    let mut known = HashSet::new();
+    let same: [fn(&Person, &WalkIn) -> bool; 3] = [
+        |person, walk_in| {
+            person.phone.is_some()
+                && digits(person.phone.as_deref()) == digits(walk_in.phone.as_deref())
+        },
+        |person, walk_in| person.number.is_some() && person.number == walk_in.number,
+        |person, walk_in| person.phone.is_none() || walk_in.phone.is_none(),
+    ];
+    // The surest first, so nobody takes the place of someone who fits better
+    for same in same {
+        for (index, person) in people.iter().enumerate() {
+            if person.email.is_some() || known.contains(&index) {
+                continue;
+            }
+            let found = walk_ins
+                .iter()
+                .position(|walk_in| same_name(person, walk_in) && same(person, walk_in));
+            if let Some(found) = found {
+                walk_ins.swap_remove(found);
+                known.insert(index);
+            }
+        }
+    }
+    known
 }
 
 /// Puts people on the list. Whoever is there already stays as they are, so the same file can
@@ -265,7 +335,8 @@ async fn add_people(
     let mut known: HashSet<String> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT email FROM event_invitations WHERE event_id = $1 AND from_list
+        "SELECT email FROM event_invitations
+           WHERE event_id = $1 AND from_list AND removed_at IS NULL
          UNION SELECT lower(btrim(COALESCE(u.email, u.contact_email))) FROM users u
            JOIN event_roles r ON r.user_id = u.id
            WHERE r.event_id = $1 AND COALESCE(u.email, u.contact_email) IS NOT NULL",
@@ -299,11 +370,21 @@ async fn add_people(
         .map(|group| group.id)
         .collect();
 
+    let sellers: Vec<WalkIn> = sqlx::query_as(
+        "SELECT u.first_name, u.last_name, u.phone, s.number
+         FROM event_sellers s JOIN users u ON u.id = s.user_id
+         WHERE s.event_id = $1 AND u.managed_by_event_id = $1 ORDER BY s.number",
+    )
+    .bind(event.id)
+    .fetch_all(ctx.conn())
+    .await?;
+    let known_walk_ins = known_walk_ins(&people, sellers);
+
     let mut listed: Vec<Person> = Vec::new();
     let mut walk_ins: Vec<Person> = Vec::new();
     let mut highest = 0;
     let numbered = keeps_seller_numbers(event);
-    for mut person in people {
+    for (index, mut person) in people.into_iter().enumerate() {
         person.number = person.number.filter(|_| numbered);
         for name in [&person.first_name, &person.last_name]
             .into_iter()
@@ -323,6 +404,9 @@ async fn add_people(
         } else if !create_without_email || person.first_name.is_none() || person.last_name.is_none()
         {
             added.without_email += 1;
+            continue;
+        } else if known_walk_ins.contains(&index) {
+            added.known += 1;
             continue;
         }
         if let Some(number) = person.number {
@@ -348,8 +432,12 @@ async fn add_people(
         fetch_one,
         ctx.conn(),
         "SELECT count(*) FILTER (WHERE event_id = $1),
-                count(*) FILTER (WHERE invited_by = $2 AND created_at > now() - interval '1 day')
-         FROM event_invitations WHERE from_list AND (event_id = $1 OR invited_by = $2)",
+                count(*) FILTER (WHERE invited_by = $2 AND sent_at IS NULL AND closed_at IS NULL
+                                   AND created_at > now() - interval '1 day')
+                + (SELECT COALESCE(sum(mails), 0) FROM invitation_mails
+                   WHERE user_id = $2 AND sent_at > now() - interval '1 day')
+         FROM event_invitations
+         WHERE from_list AND removed_at IS NULL AND (event_id = $1 OR invited_by = $2)",
         event.id,
         viewer
     );
@@ -374,6 +462,22 @@ async fn add_people(
         columns.3.push(person.number);
         columns.4.push(person.fee_group);
     }
+    // Back on the list after the mail went out: the link in it works again, no second mail
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations i SET removed_at = NULL, closed_at = NULL,
+           first_name = t.first_name, last_name = t.last_name, seller_number = t.number,
+           fee_group_id = t.fee_group
+         FROM UNNEST($2::text[], $3::text[], $4::text[], $5::int4[], $6::text[])
+           AS t(email, first_name, last_name, number, fee_group)
+         WHERE i.event_id = $1 AND i.from_list AND i.removed_at IS NOT NULL AND i.email = t.email",
+        event.id,
+        &columns.0,
+        &columns.1,
+        &columns.2,
+        &columns.3,
+        &columns.4
+    );
     sql_exec!(
         ctx.conn(),
         "INSERT INTO event_invitations (event_id, email, helper, invited_by, from_list,
@@ -383,7 +487,9 @@ async fn add_people(
                 (SELECT min(send_at) FROM event_invitations WHERE event_id = $1 AND from_list
                    AND closed_at IS NULL AND sent_at IS NULL AND send_at > now())
          FROM UNNEST($3::text[], $4::text[], $5::text[], $6::int4[], $7::text[])
-           AS t(email, first_name, last_name, number, fee_group)",
+           AS t(email, first_name, last_name, number, fee_group)
+         WHERE NOT EXISTS (SELECT 1 FROM event_invitations i WHERE i.event_id = $1
+                             AND i.from_list AND i.closed_at IS NULL AND i.email = t.email)",
         event.id,
         viewer,
         columns.0,
@@ -704,36 +810,6 @@ pub async fn send_due_now(ctx: &mut Ctx) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// A single seller invited before the bazaar is published: goes on the list and gets the
-/// mail once it is, unlike the others there without waiting for their plan.
-pub async fn add_single(
-    ctx: &mut Ctx,
-    event: &Event,
-    viewer: Uuid,
-    email: String,
-) -> AppResult<()> {
-    let person = Person {
-        first_name: None,
-        last_name: None,
-        email: Some(email.clone()),
-        phone: None,
-        number: None,
-        fee_group: None,
-    };
-    let added = add_people(ctx, event, viewer, vec![person], false).await?;
-    if added.invited == 0 {
-        return Err(AppError::bad_request("invitation.sellsAlready"));
-    }
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE event_invitations SET send_at = now()
-         WHERE event_id = $1 AND email = $2 AND from_list AND sent_at IS NULL",
-        event.id,
-        email
-    );
-    Ok(())
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RemoveArgs {
@@ -741,12 +817,22 @@ struct RemoveArgs {
     invitation_ids: Vec<Id>,
 }
 
-/// Takes people off the list; the link of a mail already sent is void then. Who joined stays
-/// a seller, so they stay on the list too.
+/// Takes people off the list; the link of a mail already sent is void then, and their address
+/// stays so that no second one goes out. Who joined stays a seller, so they stay on the list
+/// too.
 async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<Count> {
     let (_, event) = require_organizer(ctx, args.event_id.0).await?;
     let ids: Vec<Uuid> = args.invitation_ids.iter().map(|id| id.0).collect();
-    let result = sql_exec!(
+    let sent = sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET removed_at = now(), closed_at = now(), first_name = NULL,
+           last_name = NULL, seller_number = NULL, fee_group_id = NULL
+         WHERE event_id = $1 AND id = ANY($2) AND from_list AND closed_at IS NULL
+           AND sent_at IS NOT NULL",
+        event.id,
+        &ids
+    );
+    let waiting = sql_exec!(
         ctx.conn(),
         "DELETE FROM event_invitations
          WHERE event_id = $1 AND id = ANY($2) AND from_list AND closed_at IS NULL",
@@ -755,7 +841,7 @@ async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<Count> {
     );
     ctx.touch(Topic::Event(event.id));
     Ok(Count {
-        count: result.rows_affected(),
+        count: sent.rows_affected() + waiting.rows_affected(),
     })
 }
 
@@ -769,7 +855,7 @@ async fn find_due(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Uuid>> {
     let events = docs::events_where(
         ctx.conn(),
         "e.end_date > now() AND EXISTS (SELECT 1 FROM event_invitations i
-           WHERE i.event_id = e.id AND i.from_list AND i.closed_at IS NULL AND i.sent_at IS NULL
+           WHERE i.event_id = e.id AND i.closed_at IS NULL AND i.sent_at IS NULL
              AND i.declined_at IS NULL AND i.send_at <= $1)",
         Utc::now(),
     )
@@ -777,11 +863,12 @@ async fn find_due(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Uuid>> {
     Ok(events.iter().filter(|e| is_live(e)).map(|e| e.id).collect())
 }
 
-/// One mail to someone on the list.
+/// One mail to someone on the list, or to a single person who had to wait.
 #[derive(sqlx::FromRow)]
 struct Recipient {
     id: Uuid,
     email: String,
+    from_list: bool,
     first_name: Option<String>,
     seller_number: Option<i32>,
     invited_by: Option<Uuid>,
@@ -797,8 +884,8 @@ async fn send_batch(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
         return Ok(Count { count: 0 });
     }
     let recipients: Vec<Recipient> = sqlx::query_as(
-        "SELECT id, email, first_name, seller_number, invited_by FROM event_invitations
-         WHERE event_id = $1 AND from_list AND closed_at IS NULL AND sent_at IS NULL
+        "SELECT id, email, from_list, first_name, seller_number, invited_by FROM event_invitations
+         WHERE event_id = $1 AND closed_at IS NULL AND sent_at IS NULL
            AND declined_at IS NULL AND send_at <= now()
          ORDER BY seller_number NULLS LAST, id LIMIT $2 FOR UPDATE",
     )
@@ -822,7 +909,7 @@ async fn remind(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
         }));
     }
     let recipients: Vec<Recipient> = sqlx::query_as(
-        "SELECT id, email, first_name, seller_number, invited_by FROM event_invitations
+        "SELECT id, email, from_list, first_name, seller_number, invited_by FROM event_invitations
          WHERE event_id = $1 AND from_list AND closed_at IS NULL AND declined_at IS NULL
            AND reminded_at IS NULL AND sent_at < now() - make_interval(days => $2)
          ORDER BY seller_number NULLS LAST, id FOR UPDATE",
@@ -853,6 +940,7 @@ async fn send(
     let mut ids = Vec::with_capacity(recipients.len());
     let mut hashes = Vec::with_capacity(recipients.len());
     let mut mails = Vec::with_capacity(recipients.len());
+    let mut causes: HashMap<Uuid, i32> = HashMap::new();
     for (index, recipient) in recipients.into_iter().enumerate() {
         if let Entry::Vacant(entry) = inviters.entry(recipient.invited_by) {
             let inviter: Option<(Option<String>, Option<Locale>)> = sql_as!(
@@ -869,7 +957,14 @@ async fn send(
         }
         let (inviter, locale) = &inviters[&recipient.invited_by];
         let token = new_token();
-        let content = invitation_mail(event, &recipient, inviter, &token, reminder, T(*locale));
+        let content = if recipient.from_list {
+            invitation_mail(event, &recipient, inviter, &token, reminder, T(*locale))
+        } else {
+            event_invitations::mail(event, false, inviter, &token, T(*locale))
+        };
+        if let Some(inviter) = recipient.invited_by.filter(|_| recipient.from_list) {
+            *causes.entry(inviter).or_default() += 1;
+        }
         ids.push(recipient.id);
         hashes.push(token_hash(&token));
         mails.push((
@@ -902,6 +997,17 @@ async fn send(
         .bind(hashes)
         .execute(ctx.conn())
         .await?;
+    // A reminder does not count: one at most, to people counted before
+    if !reminder {
+        let (users, counts): (Vec<Uuid>, Vec<i32>) = causes.into_iter().unzip();
+        sql_exec!(
+            ctx.conn(),
+            "INSERT INTO invitation_mails (user_id, mails)
+             SELECT * FROM UNNEST($1::uuid[], $2::int4[])",
+            users,
+            counts
+        );
+    }
     crate::jobs::enqueue_many(ctx.conn(), NOTIFICATION_JOB, &mails).await?;
     ctx.touch(Topic::Event(event.id));
     Ok(())

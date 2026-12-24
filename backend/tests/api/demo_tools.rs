@@ -316,6 +316,38 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
+    // Published and inviting its regulars ahead of the registration; one was asked already
+    exec!(
+        &db,
+        "UPDATE events SET held_back = true, publish_at = start_date - interval '2 days'
+         WHERE id = $1",
+        event
+    );
+    exec!(
+        &db,
+        "INSERT INTO event_invitations (event_id, email, helper, from_list, send_at, sent_at)
+         SELECT $1, email, false, from_list, start_date - before,
+                CASE WHEN sent THEN now() END
+         FROM events, (VALUES ('waits@test.example', true, interval '1 day', false),
+                              ('sent@test.example', true, interval '9 days', true),
+                              ('single@test.example', false, interval '1 day', false))
+                        AS t(email, from_list, before, sent) WHERE id = $1",
+        event
+    );
+    let published = async || -> DateTime<Utc> {
+        sqlx::query_scalar("SELECT publish_at FROM events WHERE id = $1")
+            .bind(event)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+    };
+    let mail = async |email: &str| -> (DateTime<Utc>, Option<DateTime<Utc>>) {
+        sqlx::query_as("SELECT send_at, sent_at FROM event_invitations WHERE email = $1")
+            .bind(email)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+    };
     let before = dates(&db, event).await;
     let shift = |minutes: i64| json!({ "eventId": event, "minutes": minutes });
 
@@ -334,6 +366,19 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         ms(start - Duration::days(6))
     );
     assert_eq!(after.5, Some(after.0), "the reminder still counts as sent");
+    assert_eq!(published().await, start + by - Duration::days(2));
+    assert_eq!(
+        mail("waits@test.example").await.0,
+        start + by - Duration::days(1)
+    );
+    let (planned, sent) = mail("sent@test.example").await;
+    assert_eq!(planned, start - Duration::days(9));
+    assert!(sent.unwrap() < Utc::now() - Duration::days(4));
+    // Has no plan, waits for the publication only
+    assert_eq!(
+        mail("single@test.example").await.0,
+        start - Duration::days(1)
+    );
     let shifts = "SELECT t.starts, e.reminded_for FROM volunteer_tasks t
                   JOIN volunteer_entries e ON e.task_id = t.id";
     let row: (i64, Option<i64>) = sqlx::query_as(shifts).fetch_one(&db).await.unwrap();
@@ -353,6 +398,7 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         .ok();
     let after = dates(&db, event).await;
     assert_eq!((after.0, after.1, after.5), (before.0, before.1, None));
+    assert_eq!(published().await, start - Duration::days(2));
     let row: (i64, Option<i64>) = sqlx::query_as(shifts).fetch_one(&db).await.unwrap();
     assert_eq!(row, (ms(start), None));
 

@@ -420,6 +420,7 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         "UPDATE events SET start_date = start_date + m.by, end_date = end_date + m.by,
            dropoff_start = dropoff_start + m.by, dropoff_end = dropoff_end + m.by,
            pickup_start = pickup_start + m.by, pickup_end = pickup_end + m.by,
+           publish_at = publish_at + m.by,
            features = CASE WHEN features IS NULL THEN NULL ELSE $3 END,
            reminder_day_before_sent_for =
              CASE WHEN $4 THEN NULL ELSE reminder_day_before_sent_for + m.by END,
@@ -448,6 +449,17 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         event.id,
         shift_ms,
         forgets
+    );
+    // Single invitations have no plan, they only wait for the publication. Mails already sent
+    // get older with the bazaar, so the reminder comes due
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET sent_at = LEAST(now(), sent_at + m.by),
+           reminded_at = LEAST(now(), reminded_at + m.by),
+           send_at = CASE WHEN sent_at IS NULL THEN send_at + m.by ELSE send_at END
+         FROM (SELECT make_interval(mins => $2) AS by) m WHERE event_id = $1 AND from_list",
+        event.id,
+        args.minutes as i32
     );
     touch_event(ctx, event.id);
     Ok(())
