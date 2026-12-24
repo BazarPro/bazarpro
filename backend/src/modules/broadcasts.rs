@@ -46,6 +46,8 @@ enum Audience {
     Pickup,
     /// Sellers who have not announced any item yet (#304), e.g. "Bitte bis Freitag anmelden"
     WithoutItems,
+    /// Sellers signed up for a shift or a supply list
+    Volunteers,
 }
 
 impl Audience {
@@ -55,6 +57,7 @@ impl Audience {
             Self::Accepted => "accepted",
             Self::Pickup => "pickup",
             Self::WithoutItems => "withoutItems",
+            Self::Volunteers => "volunteers",
         }
     }
 }
@@ -74,6 +77,10 @@ async fn recipients(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Res
                             OR (ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL)))"
         }
         Audience::WithoutItems => super::event_seller::WITHOUT_ITEMS,
+        Audience::Volunteers => {
+            "EXISTS (SELECT 1 FROM volunteer_entries v
+                     WHERE v.event_id = r.event_id AND v.user_id = r.user_id)"
+        }
     };
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT r.user_id FROM event_roles r WHERE r.event_id = $1 AND r.role = 'seller' AND {items}

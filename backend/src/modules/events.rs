@@ -769,6 +769,8 @@ struct FeaturesArgs {
     questions: Option<bool>,
     questions_during_event_only: Option<bool>,
     photos_optional: Option<bool>,
+    /// Absent (older apps): stays as stored
+    volunteer_plan: Option<bool>,
     public_catalog: Option<bool>,
     #[serde(default, with = "serde_with::rust::double_option")]
     required_fields: Option<Option<Vec<String>>>,
@@ -886,24 +888,35 @@ struct FeeGroupArgs {
     max_items_per_seller: Option<f64>,
     assignment: FeeGroupAssignment,
     proof_hint: Option<String>,
+    /// Shifts only: from so many on, of supply lists instead with `supplies`
+    minimum: Option<f64>,
+    supplies: Option<bool>,
 }
 
-/// At most this many fee groups per bazaar
-const MAX_FEE_GROUPS: usize = 4;
+/// At most this many fee groups per bazaar, the lower fees for helpers not counted
+const MAX_FEE_GROUPS: usize = 8;
+/// At most this many steps of lower fees by finished shifts
+const MAX_SHIFT_STEPS: usize = 8;
 
 /// Checks the fee groups and stores them like the bazaar's own fees: cents, trimmed text.
 fn sanitize_fee_groups(groups: Vec<FeeGroupArgs>) -> AppResult<Value> {
-    if groups.len() > MAX_FEE_GROUPS {
+    let count = |assignment| groups.iter().filter(|g| g.assignment == assignment).count();
+    let (helper_groups, steps) = (
+        count(FeeGroupAssignment::Helpers),
+        count(FeeGroupAssignment::Shifts),
+    );
+    if groups.len() - helper_groups - steps > MAX_FEE_GROUPS || steps > MAX_SHIFT_STEPS {
         return Err(AppError::bad_request("event.feeGroupsTooMany"));
     }
     // Helpers are in their group by role: two such groups would put them in both
-    let helper_groups = groups
-        .iter()
-        .filter(|group| group.assignment == FeeGroupAssignment::Helpers)
-        .count();
     if helper_groups > 1 {
         return Err(AppError::bad_request("event.feeGroupHelpersTwice"));
     }
+    // Helpers pay less by role or by what they did, never by both
+    if helper_groups > 0 && steps > 0 {
+        return Err(AppError::bad_request("event.helperFeesTwice"));
+    }
+    let mut reached: Vec<(bool, f64)> = Vec::new();
     let mut ids: Vec<String> = Vec::new();
     let mut labels: Vec<String> = Vec::new();
     let mut stored = Vec::new();
@@ -962,6 +975,17 @@ fn sanitize_fee_groups(groups: Vec<FeeGroupArgs>) -> AppResult<Value> {
         entry.insert("assignment".into(), json!(group.assignment));
         if let Some(hint) = proof_hint {
             entry.insert("proofHint".into(), json!(hint));
+        }
+        if group.assignment == FeeGroupAssignment::Shifts {
+            let supplies = group.supplies.unwrap_or(false);
+            let minimum = group
+                .minimum
+                .filter(|n| n.fract() == 0.0 && (1.0..=250.0).contains(n))
+                .filter(|n| !reached.contains(&(supplies, *n)))
+                .ok_or_else(|| AppError::bad_request("event.shiftStep"))?;
+            reached.push((supplies, minimum));
+            entry.insert("minimum".into(), json!(minimum as u32));
+            entry.insert("supplies".into(), json!(supplies));
         }
         ids.push(id);
         labels.push(label);
@@ -1298,16 +1322,25 @@ fn sanitize_features(
     put("registrationEndsAt", json!(ends));
     put("itemRegistrationOpen", json!(items_open));
     put("itemRegistrationEndsAt", json!(items_end));
-    put(
-        "feeGroups",
-        match features.fee_groups {
-            Some(groups) => sanitize_fee_groups(groups)?,
-            None => previous
-                .and_then(|p| p.get("feeGroups"))
-                .cloned()
-                .unwrap_or(Value::Null),
-        },
-    );
+    let fee_groups = match features.fee_groups {
+        Some(groups) => sanitize_fee_groups(groups)?,
+        None => previous
+            .and_then(|p| p.get("feeGroups"))
+            .cloned()
+            .unwrap_or(Value::Null),
+    };
+    let volunteer_plan = features
+        .volunteer_plan
+        .or(previous_bool("volunteerPlan"))
+        .unwrap_or(false);
+    let by_shifts = fee_groups
+        .as_array()
+        .is_some_and(|groups| groups.iter().any(|g| g["assignment"] == "shifts"));
+    if by_shifts && !volunteer_plan {
+        return Err(AppError::bad_request("event.shiftFeesNeedPlan"));
+    }
+    put("feeGroups", fee_groups);
+    put("volunteerPlan", json!(volunteer_plan));
     let previous_postal = |key: &str| previous.and_then(|p| p.get(key)).cloned();
     let postal_codes = match features.allowed_postal_codes {
         Some(region) => sanitize_postal_region(region.unwrap_or_default())?,
@@ -1469,8 +1502,8 @@ fn time_arg(ms: f64, field: &str) -> AppResult<DateTime<Utc>> {
 
 /// Fee groups once sellers registered: none may go and none may get dearer, like the fees
 /// of the bazaar; while it runs they stay as they are. Name and hint may change. A new
-/// helper group applies to the registered helpers at once, so it may not ask more of them
-/// than the bazaar (`commission` is the bazaar's new one).
+/// group for helpers, by role or by shifts, applies on its own, so it may not ask more of
+/// them than the bazaar (`commission` is the bazaar's new one).
 fn check_fee_groups_lock(
     old: &features::EventFeatures,
     new: &features::EventFeatures,
@@ -1479,8 +1512,10 @@ fn check_fee_groups_lock(
 ) -> AppResult<()> {
     let infinite = |value: Option<Decimal>| value.unwrap_or(Decimal::MAX);
     let added_helper_groups = new.fee_groups.iter().filter(|group| {
-        group.assignment == features::FeeGroupAssignment::Helpers
-            && !old.fee_groups.iter().any(|old| old.id == group.id)
+        matches!(
+            group.assignment,
+            features::FeeGroupAssignment::Helpers | features::FeeGroupAssignment::Shifts
+        ) && !old.fee_groups.iter().any(|old| old.id == group.id)
     });
     for group in added_helper_groups {
         if group.commission > commission
@@ -1523,7 +1558,10 @@ fn check_fee_groups_lock(
                 .unwrap_or(u32::MAX)
         };
         if running {
-            if before != after || group.assignment != next.assignment {
+            if before != after
+                || group.assignment != next.assignment
+                || (group.minimum, group.supplies) != (next.minimum, next.supplies)
+            {
                 return Err(AppError::bad_request("event.runningNoFees"));
             }
         } else if after.0 > before.0
@@ -1531,6 +1569,8 @@ fn check_fee_groups_lock(
             || after.2 > before.2
             || after.3 > before.3
             || group.assignment != next.assignment
+            || group.supplies != next.supplies
+            || group.minimum < next.minimum
         {
             return Err(AppError::bad_request("event.feeGroupsOnlyLower"));
         }
@@ -1807,6 +1847,10 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         Some(features) => sanitize_features(features, event.features.as_ref(), &known)?,
         None => event.features.clone().unwrap_or_else(|| json!({})),
     };
+    let resolved = features::resolve(Some(&features));
+    if !resolved.volunteer_plan {
+        super::volunteers::assert_unused(ctx, event.id).await?;
+    }
     // A sale is booked the way the event was set when it was made. Switching afterwards
     // would leave one cash summary with both kinds, and desks selling the old way
     let direct = |features: Option<&Value>| {
@@ -1869,12 +1913,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         if limit(Some(&features)) < limit(event.features.as_ref()) {
             return Err(AppError::bad_request("event.limitOnlyHigher"));
         }
-        check_fee_groups_lock(
-            &event.resolved_features(),
-            &features::resolve(Some(&features)),
-            commission,
-            running,
-        )?;
+        check_fee_groups_lock(&event.resolved_features(), &resolved, commission, running)?;
     }
     // The admin approves anyway: no request to themselves
     let making_public = !admin
@@ -1959,6 +1998,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(args.region_map_image.map(|id| id.0))
     .execute(ctx.conn())
     .await?;
+    super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
+    super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;
     if making_public {
         notify_admins_about_pending_event(ctx, event.id, user).await?;
@@ -2153,6 +2194,8 @@ async fn leave_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
         );
     }
     event_roles::remove_role(ctx, event.id, user, Role::Seller).await?;
+    // Their sign-ups went with the seller row
+    event_roles::sync_shift_rights(ctx, event.id, user).await?;
     Ok(())
 }
 

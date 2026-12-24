@@ -16,24 +16,26 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 export function InviteDialog({
   eventId,
   vendors,
+  initialRole = 'seller',
   open,
   onOpenChange,
 }: {
   eventId: Id<'events'>;
   vendors: VendorWithCalculations[];
+  initialRole?: 'seller' | 'helper';
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation('organizer');
   const send = useMutation(api.eventInvitations.send);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'seller' | 'helper'>('seller');
+  const [role, setRole] = useState(initialRole);
   const [isSending, setIsSending] = useState(false);
 
   const address = email.trim().toLowerCase();
   const participant = vendors.find((vendor) => vendor.email?.toLowerCase() === address);
   // A seller can still be asked to help, which the mail then offers
-  const alreadyIn = !!participant && (role === 'seller' || !!participant.isHelper);
+  const alreadyIn = !!participant && (role === 'seller' || !!participant.ownPermissions);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

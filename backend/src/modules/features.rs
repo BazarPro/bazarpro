@@ -49,6 +49,7 @@ struct Stored {
     item_registration_open: Option<bool>,
     item_registration_ends_at: Option<f64>,
     fee_groups: Option<Vec<StoredFeeGroup>>,
+    volunteer_plan: Option<bool>,
     /// `{"DE": ["89"], "AT": ["6"]}`
     allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
 }
@@ -66,6 +67,8 @@ struct StoredFeeGroup {
     max_items_per_seller: Option<f64>,
     assignment: FeeGroupAssignment,
     proof_hint: Option<String>,
+    minimum: Option<f64>,
+    supplies: Option<bool>,
 }
 
 /// How a seller gets into a fee group.
@@ -74,11 +77,14 @@ struct StoredFeeGroup {
 pub enum FeeGroupAssignment {
     /// The seller says so when joining; the team checks it at the intake
     SelfDeclared,
-    /// Everyone with a helper role at the bazaar, and whom the team puts in by hand.
-    /// At most one group per bazaar.
+    /// Everyone the organizer appointed as helper of the bazaar, and whom the team puts in
+    /// by hand. At most one group per bazaar.
     Helpers,
     /// Only whom the team puts in by hand; sellers can neither choose nor see it as choice
     Manual,
+    /// Who finished at least `minimum` shifts of the volunteer plan; not together
+    /// with `Helpers`.
+    Shifts,
 }
 
 /// Sellers with own fees instead of the bazaar's, e.g. club members or helpers (#302).
@@ -102,6 +108,9 @@ pub struct FeeGroup {
     pub assignment: FeeGroupAssignment,
     /// Shown to sellers, e.g. "Mitgliedsausweis bei der Abgabe zeigen"
     pub proof_hint: Option<String>,
+    /// `Shifts`: so many confirmed shifts, or supplies brought with `supplies`
+    pub minimum: Option<u32>,
+    pub supplies: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +158,8 @@ pub struct EventFeatures {
     pub item_registration_ends_at: Option<DateTime<Utc>>,
     /// Sellers with own fees (#302); see `fee_groups`
     pub fee_groups: Vec<FeeGroup>,
+    /// Sellers sign up for shifts and supplies (volunteers.rs)
+    pub volunteer_plan: bool,
     /// Only sellers from these postal codes join on their own (#304); none: everyone
     pub postal_codes: Option<PostalCodes>,
 }
@@ -304,8 +315,11 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
                 max_items_per_seller: group.max_items_per_seller.map(|n| n.max(0.0) as u32),
                 assignment: group.assignment,
                 proof_hint: group.proof_hint,
+                minimum: group.minimum.map(|n| n.max(1.0) as u32),
+                supplies: group.supplies.unwrap_or(false),
             })
             .collect(),
+        volunteer_plan: stored.volunteer_plan.unwrap_or(false),
         postal_codes: stored.allowed_postal_codes.and_then(|stored| {
             let countries: Vec<(String, Vec<String>)> = COUNTRIES
                 .iter()

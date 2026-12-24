@@ -7,6 +7,7 @@ pub mod berlin_time;
 pub mod broadcasts;
 pub mod categories;
 pub mod category_fields;
+pub mod demo_tools;
 pub mod docs;
 pub mod event_exclusions;
 pub mod event_invitations;
@@ -42,6 +43,7 @@ pub mod sumup;
 pub mod sumup_solo;
 pub mod text_limits;
 pub mod users;
+pub mod volunteers;
 pub mod walk_in_sellers;
 
 use crate::rpc::Registry;
@@ -52,6 +54,7 @@ pub fn register_all() -> Registry {
     auth_providers::register(&mut registry);
     broadcasts::register(&mut registry);
     categories::register(&mut registry);
+    demo_tools::register(&mut registry);
     event_exclusions::register(&mut registry);
     event_invitations::register(&mut registry);
     event_location_categories::register(&mut registry);
@@ -61,6 +64,7 @@ pub fn register_all() -> Registry {
     events::register(&mut registry);
     feature_flags::register(&mut registry);
     fee_groups::register(&mut registry);
+    volunteers::register(&mut registry);
     instance::register(&mut registry);
     labels::register(&mut registry);
     messages::register(&mut registry);

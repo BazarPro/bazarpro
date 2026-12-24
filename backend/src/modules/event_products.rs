@@ -25,7 +25,7 @@ use super::docs::{self, EVENT_PRODUCT_COLUMNS, Event, EventProduct, Product, Use
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
-    is_bystander, require_permission, require_team,
+    is_bystander, require_permission, require_seller_view, require_team,
 };
 use super::events::{admitted_by_visibility, is_event_approved, is_live};
 use super::features::discount_unavailable;
@@ -882,8 +882,7 @@ async fn get_event_product(
     ctx: &mut Ctx,
     args: EventProductArgs,
 ) -> AppResult<Option<EventProductDetails>> {
-    require_team(ctx, args.event_id.0).await?;
-    ctx.read(Topic::Event(args.event_id.0));
+    let view = require_seller_view(ctx, args.event_id.0).await?;
     ctx.read(Topic::Product(args.product_id.0));
     let Some(relation) = relation(ctx.conn(), args.event_id.0, args.product_id.0).await? else {
         return Ok(None);
@@ -892,7 +891,9 @@ async fn get_event_product(
         return Ok(None);
     };
     ctx.read(Topic::User(product.vendor_id));
-    let vendor = docs::user(ctx.conn(), product.vendor_id).await?;
+    let vendor = docs::user(ctx.conn(), product.vendor_id)
+        .await?
+        .map(|vendor| view.user(vendor));
     let location_label: Option<String> = match relation.location_category_id {
         Some(id) => {
             sql_scalar!(

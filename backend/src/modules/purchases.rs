@@ -1423,8 +1423,7 @@ struct EventArgs {
 }
 
 async fn get_purchases_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<docs::Purchase>> {
-    require_team(ctx, args.event_id.0).await?;
-    ctx.read(Topic::Event(args.event_id.0));
+    require_permission(ctx, args.event_id.0, Permission::SellerData).await?;
     Ok(docs::purchases_where(ctx.conn(), "event_id = $1", args.event_id.0).await?)
 }
 

@@ -314,7 +314,7 @@ pub(super) async fn edge_cases(demo: &mut Demo<'_>, people: &People) -> anyhow::
                 commission: 0.0,
                 categories: &[Cat::Clothing, Cat::Toys, Cat::Bikes],
                 cover: "",
-                features: json!({ "discounts": true, "priceOffers": true, "questions": true }),
+                features: json!({ "discounts": true, "priceOffers": true, "questions": true, "volunteerPlan": true }),
             },
             true,
         )

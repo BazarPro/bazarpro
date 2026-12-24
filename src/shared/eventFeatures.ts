@@ -80,6 +80,8 @@ export interface EventFeatures {
    * unset means none.
    */
   feeGroups?: FeeGroup[];
+  /** Sellers sign up for shifts and supply lists (src/shared/volunteers.ts). */
+  volunteerPlan: boolean;
   /** Sellers confirm when joining that they sell as private persons, not as traders. */
   privateSellersOnly: boolean;
   /**
@@ -138,6 +140,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   questions: false,
   questionsDuringEventOnly: false,
   photosOptional: false,
+  volunteerPlan: false,
   publicCatalog: true,
   labelFormat: 'standard',
   priceOnLabel: false,

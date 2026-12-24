@@ -72,7 +72,14 @@ export type EventRoles = (typeof EVENT_ROLES)[number];
  * What a helper may do at a bazaar; the organizer chooses per helper. Organizers and
  * admins may always do everything (backend: event_roles::Permission).
  */
-export const HELPER_PERMISSIONS = ['intake', 'sale', 'return', 'payout', 'cashSummary'] as const;
+export const HELPER_PERMISSIONS = [
+  'intake',
+  'sale',
+  'return',
+  'payout',
+  'cashSummary',
+  'sellerData',
+] as const;
 export type HelperPermission = (typeof HELPER_PERMISSIONS)[number];
 
 /**
@@ -189,7 +196,13 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
  * Who gets a message from the organizer: everyone, sellers with accepted items, sellers
  * with unsold items still to pick up, or sellers who have not announced an item (#304).
  */
-export const BROADCAST_AUDIENCES = ['all', 'accepted', 'pickup', 'withoutItems'] as const;
+export const BROADCAST_AUDIENCES = [
+  'all',
+  'accepted',
+  'pickup',
+  'withoutItems',
+  'volunteers',
+] as const;
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
 
 /** Languages of the app. German is the source language; more can be added here. */

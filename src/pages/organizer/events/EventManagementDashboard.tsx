@@ -4,7 +4,7 @@ import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { type NextStep } from '../../../components/ui/next-steps';
 import { organizerStepStates, settlementProgress } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
-import { StatStrip } from '../../../components/ui/stat-tile';
+import { StatStrip, StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
 import { EventShareActions } from '../../../components/events/EventShareActions';
@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Eye,
   MapPin,
+  HandHeart,
   Megaphone,
   PackageCheck,
   ShoppingCart,
@@ -36,10 +37,11 @@ import { ModerationNotice } from '../../../components/moderation/ModerationNotic
 import { Trans, useTranslation } from 'react-i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { EventNotFound } from '../../../components/events/EventNotFound';
+import { staffing } from '../../../shared/volunteers';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
 
 export function EventManagementDashboard() {
-  const { t } = useTranslation('organizer');
+  const { t } = useTranslation(['organizer', 'events']);
   // Hooks
   const params = useParams();
   const eventId = params.eventId as Id<'events'>;
@@ -58,6 +60,7 @@ export function EventManagementDashboard() {
   );
   const event = useQuery(api.events.getEvent, { id: eventId });
   const promo = useQuery(api.promos.getPromo, canManage ? { eventId } : 'skip');
+  const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
   const requestReview = useMutation(api.events.requestEventReviewForOrganizer);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [isResubmitting, setIsResubmitting] = useState(false);
@@ -171,6 +174,10 @@ export function EventManagementDashboard() {
     sale: t('dashboard.next.sale'),
     settle: t('dashboard.next.settle'),
   };
+
+  const helpers = staffing(plan?.tasks ?? []);
+  // Free places of shifts that are over are no news
+  const helpWanted = staffing(plan?.tasks.filter((task) => task.ends > now) ?? []).free;
 
   const approval = eventApproval(event);
   const isPendingApproval = approval === 'pending';
@@ -344,6 +351,16 @@ export function EventManagementDashboard() {
               },
             ]}
           />
+          {helpers.total > 0 && (
+            <StatTile
+              icon={HandHeart}
+              label={t('dashboard.volunteersTile')}
+              value={`${helpers.taken} / ${helpers.total}`}
+              hint={helpWanted ? t('events:volunteers.free', { count: helpWanted }) : undefined}
+              urgent={helpWanted > 0}
+              to={`${base}/volunteers`}
+            />
+          )}
         </div>
       </div>
     </div>

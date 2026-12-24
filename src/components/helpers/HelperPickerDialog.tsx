@@ -31,7 +31,7 @@ export function HelperPickerDialog({
     const lower = search.trim().toLowerCase();
     return vendors.filter(
       (v) =>
-        !v.isHelper &&
+        !v.ownPermissions &&
         !v.managedByEventId &&
         v._id !== ownerId &&
         (!lower ||

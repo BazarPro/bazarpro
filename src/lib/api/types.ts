@@ -1,3 +1,4 @@
+import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 /**
  * Types of the backend functions and documents, the contract between app and backend
  * (backend/src/modules). Generated once from the former Convex definitions; keep it in
@@ -115,6 +116,7 @@ export interface Docs {
           priceOffers?: boolean | undefined;
           questionsDuringEventOnly?: boolean | undefined;
           photosOptional?: boolean | undefined;
+          volunteerPlan?: boolean | undefined;
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
@@ -320,7 +322,7 @@ export interface Docs {
     senderId: Id<'users'>;
     subject: string;
     body: string;
-    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
+    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
     important: boolean;
     recipientIds: Id<'users'>[];
     createdAt: number;
@@ -368,7 +370,7 @@ export interface Docs {
 }
 
 export type BroadcastView = {
-  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | undefined;
+  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers' | undefined;
   recipientCount?: number | undefined;
   subject: string;
   body: string;
@@ -473,6 +475,7 @@ export type EventFeatures = {
   questions: boolean;
   questionsDuringEventOnly: boolean;
   photosOptional: boolean;
+  volunteerPlan: boolean;
   publicCatalog: boolean;
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
@@ -692,9 +695,15 @@ export type VendorWithCalculations = {
   hasMoney: boolean;
   grossRevenue: number;
   totalDiscount: number;
+  /** The viewer may not see the seller's amounts (right `sellerData`): they are 0 */
+  amountsHidden?: boolean | undefined;
   isHelper: boolean;
-  /** What the helper may do; only for helpers */
+  /** What the helper may do, in person and by shifts; only for helpers */
   helperPermissions?: HelperPermission[] | undefined;
+  /** The rights the organizer gave the helper in person; missing when not appointed */
+  ownPermissions?: HelperPermission[] | undefined;
+  /** The rights that go with the helper's shifts in the volunteer plan */
+  shiftPermissions?: HelperPermission[] | undefined;
   sellerNumber?: number | undefined;
   /** The seller's lasting code, on bazaars with universal labels */
   sortCode?: number | undefined;
@@ -755,6 +764,10 @@ export interface FunctionReference<Kind extends 'query' | 'mutation', Args = any
 }
 
 export interface Api {
+  volunteers: {
+    plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
+    change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
+  };
   auth: {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
   };
@@ -768,7 +781,10 @@ export interface Api {
   broadcasts: {
     getBroadcastPreview: FunctionReference<
       'query',
-      { eventId: Id<'events'>; audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' },
+      {
+        eventId: Id<'events'>;
+        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+      },
       { recipients: number; left: number; importantLeft: number }
     >;
     sendSellerBroadcast: FunctionReference<
@@ -777,7 +793,7 @@ export interface Api {
         eventId: Id<'events'>;
         subject: string;
         body: string;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems';
+        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
         important: boolean;
       },
       number
@@ -1353,6 +1369,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1433,6 +1450,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1515,6 +1533,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1597,6 +1616,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1689,6 +1709,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1774,6 +1795,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1854,6 +1876,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1920,6 +1943,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1985,6 +2009,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2082,6 +2107,7 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              volunteerPlan?: boolean | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2176,6 +2202,72 @@ export interface Api {
       }[]
     >;
     update: FunctionReference<'mutation', { key: string; value: boolean }, null>;
+  };
+  /** Only on demo and review instances (backend modules::demo_tools) */
+  demoTools: {
+    isAvailable: FunctionReference<'query', EmptyObject, boolean>;
+    get: FunctionReference<
+      'query',
+      { eventId?: Id<'events'> },
+      {
+        /** More than switching accounts */
+        control: boolean;
+        accounts: {
+          _id: Id<'users'>;
+          name: string;
+          email: string;
+          /** At the chosen bazaar; administrators everywhere */
+          role: 'admin' | 'organizer' | 'helper' | 'seller' | 'none';
+          organizes: boolean;
+        }[];
+        events: { _id: Id<'events'>; title: string; startDate: number; endDate: number }[];
+        event: {
+          _id: Id<'events'>;
+          startDate: number;
+          endDate: number;
+          dropoffStart: number | null;
+          dropoffEnd: number | null;
+          pickupStart: number | null;
+          pickupEnd: number | null;
+          registrationStartsAt: number | null;
+          registrationEndsAt: number | null;
+          itemRegistrationEndsAt: number | null;
+          discountStartsAt: number | null;
+          registrationOpen: boolean;
+          itemRegistrationOpen: boolean;
+          approved: boolean;
+          sellers: number;
+          announced: number;
+          handedIn: number;
+          sold: number;
+          shiftPlaces: number;
+          shiftEntries: number;
+        } | null;
+        flags: { key: string; value: boolean }[];
+      } | null
+    >;
+    /** Positive minutes move the bazaar into the future */
+    shiftEvent: FunctionReference<'mutation', { eventId: Id<'events'>; minutes: number }, null>;
+    addSellers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellers: number; items: number; locale?: string },
+      { count: number }
+    >;
+    handInItems: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    sellItems: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    fillShifts: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    setEvent: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        registrationOpen?: boolean;
+        itemRegistrationOpen?: boolean;
+        approved?: boolean;
+      },
+      null
+    >;
+    setFlag: FunctionReference<'mutation', { key: string; value: boolean }, null>;
+    runDueJobs: FunctionReference<'mutation', EmptyObject, null>;
   };
   services: {
     /** The services organizers pick from, in the admins' order */

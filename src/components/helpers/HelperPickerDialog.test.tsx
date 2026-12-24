@@ -7,7 +7,13 @@ const vendor = (fields: Partial<VendorWithCalculations>) => fields as VendorWith
 const VENDORS = [
   vendor({ _id: 'owner' as never, name: 'Olga Orga', email: 'olga@test.de' }),
   vendor({ _id: 'anna' as never, name: 'Anna', email: 'anna@test.de', sellerNumber: 3 }),
-  vendor({ _id: 'ben' as never, name: 'Ben', email: 'ben@test.de', isHelper: true }),
+  vendor({
+    _id: 'ben' as never,
+    name: 'Ben',
+    email: 'ben@test.de',
+    isHelper: true,
+    ownPermissions: [],
+  }),
   vendor({ _id: 'erika' as never, name: 'Erika', managedByEventId: 'evt' as never }),
   vendor({ _id: 'cleo' as never, name: 'Cleo', email: 'cleo@test.de', sellerNumber: 12 }),
 ];

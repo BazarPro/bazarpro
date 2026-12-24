@@ -171,6 +171,10 @@
     "questions": "Fragen an den Verkäufer",
     "questionsText": "Käufer stellen öffentlich Fragen zu einem Artikel, der Verkäufer antwortet. Die Antworten sehen alle, das spart doppelte Fragen.",
     "photosOptional": "Artikel ohne Foto erlauben",
+    "volunteerPlan": "Helferplan",
+    "volunteerPlanText": "Plane Schichten und Mitbringlisten. Verkäufer tragen sich auf der Basarseite selbst ein. Der Helferplan steht danach im Menü des Basars. Ausschalten geht nur, solange niemand eingetragen ist.",
+    "volunteerPlanOff": "Der Helferplan ist für diesen Basar ausgeschaltet. Mit ihm planst du Schichten und Mitbringlisten, für die sich Verkäufer selbst eintragen.",
+    "volunteerPlanOpen": "In den Einstellungen einschalten",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
     "publicCatalog": "Artikel online zeigen",
     "publicCatalogText": "Besucher sehen die Artikel online mit Preis und Fotos, sobald sie abgegeben sind; verkaufte verschwinden. Ausgeschaltet gibt es keine Online-Liste – vor Ort zeigt das QR-Etikett trotzdem den Preis. Preisvorschläge und Fragen gibt es nur mit Online-Liste.",
@@ -347,7 +351,8 @@
     "sellersTile": "Verkäufer",
     "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
     "qrShort": "QR-Code",
-    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
+    "volunteersTile": "Helferplan"
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -431,6 +436,7 @@
     "broadcast": "Nachricht an Verkäufer",
     "walkIn": "Verkäufer ohne Konto",
     "search": "Name, E-Mail oder Nummer",
+    "searchName": "Name oder Nummer",
     "all": "Alle",
     "open": "Offen",
     "paid": "Bezahlt",
@@ -452,11 +458,11 @@
     "appointHelper": "Helfer ernennen",
     "revoke": "Rechte entziehen",
     "appointText": "Was darf <b>{{name}}</b> bei diesem Basar tun?",
-    "revokeText": "Möchtest du <b>{{name}}</b> die Helfer-Rechte wirklich entziehen? Der Nutzer hat danach nur noch Zugriff auf seine eigenen Verkäufer-Funktionen.",
+    "revokeText": "Möchtest du <b>{{name}}</b> die Helfer-Rechte wirklich entziehen? Danach bleiben nur die eigenen Verkäufer-Funktionen und Rechte aus Schichten im Helferplan.",
     "appoint": "Als Helfer ernennen",
     "noAccess": "Keine Berechtigung",
     "addHelper": "Helfer hinzufügen",
-    "noHelpers": "Noch keine Helfer. Über „Helfer hinzufügen“ ernennst du Teilnehmer zu Helfern.",
+    "noHelpers": "Noch keine Helfer. Ernenne Teilnehmer über „Hinzufügen“ oder trage sie im Helferplan ein.",
     "sortClash_one": "{{count}} Korb hat dasselbe Muster wie ein anderer und unterscheidet sich nur im Zusatzbuchstaben.",
     "sortClash_other": "{{count}} Körbe haben dasselbe Muster wie ein anderer und unterscheiden sich nur im Zusatzbuchstaben. Die Sortierblätter weisen darauf hin.",
     "sortClashNote": "Achtung: Ein anderer Korb hat dasselbe Muster. Achte auf das dunkle Kästchen mit dem Zusatzbuchstaben: Etiketten ohne Kästchen gehören in den Korb ohne Kästchen.",
@@ -475,13 +481,14 @@
     "savePermissions": "Speichern",
     "permissionsSaved": "Rechte von {{name}} gespeichert",
     "permissionsLegend": "Helfer-Rechte",
-    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer.",
+    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer. Von den Teilnehmern sehen sie Name, Nummer und Stand der Abrechnung.",
     "permissions": {
       "intake": "Warenannahme: Artikel annehmen, Verkäufer vor Ort anlegen",
       "sale": "Kasse: Verkäufe erfassen und stornieren",
       "return": "Rückgabe: Artikel an Verkäufer zurückgeben",
       "payout": "Abrechnung und Auszahlung an Verkäufer",
-      "cashSummary": "Kassensturz und Abrechnungs-Export einsehen"
+      "cashSummary": "Kassensturz einsehen, mit Verkäuferdaten auch den Abrechnungs-Export",
+      "sellerData": "Verkäuferdaten: Kontakt, Adresse und Umsatz der Verkäufer sehen"
     },
     "exclude": "Vom Basar ausschließen",
     "excludeTitle": "{{name}} vom Basar ausschließen?",
@@ -515,7 +522,22 @@
     "unregisterConfirm_other": "{{count}} Verkäufer abmelden",
     "unregistered_one": "{{count}} Verkäufer abgemeldet",
     "unregistered_other": "{{count}} Verkäufer abgemeldet",
-    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet."
+    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet.",
+    "allRoles": "Alle Rollen",
+    "filterRole": "Nach Rolle filtern",
+    "roleRights": "Rechte in der App",
+    "roleTasks": "Helferplan",
+    "allRights": "Alle Rechte",
+    "byShift": "{{right}} (Schicht)",
+    "shiftRightsStay": "Durch den Helferplan zusätzlich: {{rights}}. Das ändert sich nur über die Schicht.",
+    "roleShort": {
+      "intake": "Warenannahme",
+      "sale": "Kasse",
+      "return": "Rückgabe",
+      "payout": "Auszahlung",
+      "cashSummary": "Kassensturz",
+      "sellerData": "Verkäuferdaten"
+    }
   },
   "settle": {
     "seller": "Verkäufer",
@@ -868,7 +890,8 @@
     "sendTo": "An {{count}} Verkäufer senden",
     "send": "Senden",
     "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln",
-    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel"
+    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel",
+    "volunteers": "Nur eingetragene Helfer (mit Konto)"
   },
   "staff": {
     "negotiate": "Verhandeln",
@@ -1687,10 +1710,29 @@
     "limit_one": "Höchstens ein Artikel",
     "limit_other": "Höchstens {{count}} Artikel"
   },
+  "helperFees": {
+    "label": "Zahlen Helfer weniger Gebühren?",
+    "info": "Helfer zahlen entweder durch ihre App-Rechte weniger oder durch geleistete Schichten, nie durch beides. Rechte, die jemand nur durch eine Schicht hat, senken die Gebühren nicht.",
+    "none": "Nein, wie alle",
+    "helpers": "Ja, alle mit App-Rechten",
+    "shifts": "Ja, nach geleisteten Schichten",
+    "groupName": "Helfer",
+    "fixed": "Verkäufer haben sich mit dieser Regelung angemeldet: Sie bleibt und kann nur günstiger werden.",
+    "from": "Ab",
+    "kind": "Was zählt",
+    "kindShifts": "Schichten",
+    "kindSupplies": "Mitbringlisten",
+    "addStep": "Stufe hinzufügen",
+    "removeStep": "Stufe entfernen",
+    "stepName": "Name der Stufe (optional)",
+    "stepsHint": "Es zählen nur Einsätze, die du im Helferplan bestätigt hast. Erreicht jemand mehrere Stufen, gilt die mit der niedrigsten Provision.",
+    "stepNumber": "Gib eine ganze Zahl von 1 bis 250 ein.",
+    "stepTwice": "Diese Stufe gibt es schon."
+  },
   "feeGroups": {
-    "title": "Gebührengruppen (optional)",
-    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 % oder Helfer ohne Provision. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu 4 Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
-    "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder oder Helfer weniger.",
+    "title": "Weitere Gebührengruppen (optional)",
+    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 %. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu {{max}} Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
+    "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder weniger.",
     "unnamed": "Neue Gruppe",
     "hasError": "Bitte prüfen",
     "label": "Name der Gruppe",
@@ -1698,11 +1740,10 @@
     "assignmentLabel": "Wer gehört dazu?",
     "assignment": {
       "selfDeclared": "Angabe bei der Anmeldung",
-      "helpers": "Helfer des Basars",
       "selfDeclaredShort": "Angabe bei der Anmeldung",
       "helpersShort": "Helfer",
+      "shiftsShort": "nach geleisteten Schichten",
       "selfDeclaredHint": "Verkäufer wählen die Gruppe bei der Anmeldung selbst. Bei der Abgabe prüft das Team den Nachweis und bestätigt die Gruppe oder entfernt sie. Vorher kann kein Artikel angenommen werden. Bis dahin gelten die normalen Gebühren und das normale Artikellimit.",
-      "helpersHint": "Gilt automatisch für alle mit einer Helferrolle, solange sie sie haben. Du kannst auch Helfer ohne Rechte zuordnen. Nur eine Gruppe kann für die Helfer gelten.",
       "manual": "Nur vom Veranstalter",
       "manualShort": "vom Veranstalter vergeben",
       "manualHint": "Verkäufer können die Gruppe nicht selbst wählen. Du ordnest sie in der Verkäuferliste oder beim Verkäufer zu, z. B. Kuchenspender oder Vorstand."

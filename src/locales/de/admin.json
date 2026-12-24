@@ -472,5 +472,92 @@
         "action": "Einschalten"
       }
     }
+  },
+  "demoTools": {
+    "title": "Demo-Werkzeuge",
+    "close": "Demo-Werkzeuge schließen",
+    "event": "Basar",
+    "noEvent": "Kein Basar gewählt",
+    "chooseEvent": "Wähle oben einen Basar.",
+    "failed": "Das hat nicht geklappt.",
+    "tabs": {
+      "account": "Konto",
+      "time": "Zeit",
+      "data": "Daten",
+      "switches": "Schalter"
+    },
+    "account": {
+      "admin": "Admin",
+      "organizer": "Veranstalter",
+      "helper": "Helfer im Team",
+      "seller": "Verkäufer",
+      "none": "Noch nicht dabei",
+      "visitor": "Besucher",
+      "signedOut": "Abgemeldet",
+      "withPassword": "Mit Passwort anmelden",
+      "current": "Angemeldet als {{name}}",
+      "currentNone": "Du bist abgemeldet.",
+      "search": "Anderes Konto suchen",
+      "empty": "Kein Konto gefunden.",
+      "switched": "Angemeldet als {{name}}"
+    },
+    "time": {
+      "hint": "Verschiebt alle Termine dieses Basars gemeinsam. Die Uhr selbst läuft normal weiter.",
+      "back": "Zeit zurück",
+      "forward": "Zeit vor",
+      "hour": "1 Std.",
+      "day": "1 Tag",
+      "week": "1 Woche",
+      "jump": "Springen zu",
+      "start": "Basar beginnt am",
+      "move": "Verschieben",
+      "jobs": "Fällige E-Mails jetzt senden",
+      "jobsDone": "Erinnerungen und abgelaufene Angebote werden jetzt verarbeitet."
+    },
+    "phases": {
+      "beforeRegistration": "Vor der Anmeldung",
+      "registration": "Anmeldung läuft",
+      "registrationClosed": "Anmeldung beendet",
+      "itemsClosed": "Artikelanmeldung beendet",
+      "dropoff": "Abgabe läuft",
+      "soon": "2 Stunden vor Beginn",
+      "running": "Basar läuft",
+      "discounts": "Rabattphase",
+      "ended": "Gerade vorbei",
+      "pickup": "Abholung läuft",
+      "weekLater": "Eine Woche danach"
+    },
+    "data": {
+      "sellers": "Verkäufer",
+      "announced": "Angemeldet",
+      "handedIn": "Abgegeben",
+      "sold": "Verkauft",
+      "addTitle": "Verkäufer mit Artikeln anmelden",
+      "sellerCount": "Verkäufer",
+      "itemCount": "Artikel je Verkäufer",
+      "add": "Hinzufügen",
+      "added_one": "{{count}} Verkäufer hinzugefügt",
+      "added_other": "{{count}} Verkäufer hinzugefügt",
+      "addedNone": "Kein Platz mehr: Das Verkäuferlimit ist erreicht.",
+      "handIn": "Angemeldete Artikel annehmen",
+      "handedInDone_one": "{{count}} Artikel angenommen",
+      "handedInDone_other": "{{count}} Artikel angenommen",
+      "sell": "Hälfte der Artikel verkaufen",
+      "soldDone_one": "{{count}} Artikel verkauft",
+      "soldDone_other": "{{count}} Artikel verkauft",
+      "shifts": "Helferplan besetzen ({{taken}} von {{places}})",
+      "noShifts": "Helferplan besetzen (noch kein Plan)",
+      "shiftsDone_one": "{{count}} Platz besetzt",
+      "shiftsDone_other": "{{count}} Plätze besetzt",
+      "shiftsNone": "Es gibt keinen freien Verkäufer für die offenen Plätze."
+    },
+    "switches": {
+      "event": "Dieser Basar",
+      "instance": "Ganze Instanz",
+      "registrationOpen": "Verkäufer-Anmeldung",
+      "itemRegistrationOpen": "Artikel-Anmeldung",
+      "approved": "Freigegeben",
+      "allSettings": "Alle Einstellungen des Basars"
+    }
   }
 }

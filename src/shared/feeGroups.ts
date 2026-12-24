@@ -5,7 +5,7 @@
  */
 
 /** How a seller gets into a group */
-export type FeeGroupAssignment = 'selfDeclared' | 'helpers' | 'manual';
+export type FeeGroupAssignment = 'selfDeclared' | 'helpers' | 'manual' | 'shifts';
 
 export interface FeeGroup {
   id: string;
@@ -23,16 +23,35 @@ export interface FeeGroup {
   maxItemsPerSeller?: number;
   /**
    * `selfDeclared`: the seller says so when joining, the team checks it at the intake.
-   * `helpers`: everyone with a helper role, and whom the organizer puts in by hand. At
-   * most one such group per bazaar.
+   * `helpers`: everyone the organizer appointed as helper, and whom they put in by hand.
+   * At most one such group per bazaar.
    * `manual`: only whom the organizer puts in by hand.
+   * `shifts`: who finished `minimum` shifts of the volunteer plan; not together with
+   * `helpers`.
    */
   assignment: FeeGroupAssignment;
   /** Shown to sellers, e.g. "Mitgliedsausweis bei der Abgabe zeigen" */
   proofHint?: string;
+  /** `shifts`: from so many confirmed shifts on */
+  minimum?: number;
+  /** `shifts`: supplies brought count instead of shifts */
+  supplies?: boolean;
 }
 
-export const MAX_FEE_GROUPS = 4;
+/** Fee groups of a bazaar, the lower fees for helpers not counted */
+export const MAX_FEE_GROUPS = 8;
+/** Steps of lower fees by finished shifts */
+export const MAX_SHIFT_STEPS = 8;
+
+/** The name a step has while the organizer gives it none (`stepShifts` in events.json) */
+export const isStepName = (label: string) =>
+  /^(Helferbonus ab \d+ (Schicht(en)?|Mitbringlisten?)|Helper bonus from \d+ (shifts?|supply lists?))$/.test(
+    label.trim()
+  );
+
+/** Lower fees for helpers: by role or by what they did, set apart from the other groups */
+export const isForHelpers = (group: Pick<FeeGroup, 'assignment'>) =>
+  group.assignment === 'helpers' || group.assignment === 'shifts';
 
 /** The fees one seller pays: the bazaar's or those of their group. */
 export interface GroupFees {

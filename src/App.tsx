@@ -39,6 +39,7 @@ import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { WELCOME_PATH } from './native/settings';
 import { PageSkeleton } from './components/ui/loading';
+import { DemoTools } from './components/demo/DemoTools';
 import { AppMarketingProvider } from './components/marketing/AppMarketingProvider';
 import { ToMarketingSite } from './pages/public/start/ToMarketingSite';
 import { StartRedirect } from './pages/public/start/StartRedirect';
@@ -173,6 +174,10 @@ const AdminSettingsPage = lazyPage(
 const AdminLegalPagesPage = lazyPage(
   () => import('./pages/administrator/AdminLegalPagesPage'),
   'AdminLegalPagesPage'
+);
+const VolunteerPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/VolunteerPage'),
+  'VolunteerPage'
 );
 const SellerManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SellerManagementPage'),
@@ -471,6 +476,10 @@ function App() {
                               element={<EventManagementDashboard />}
                             />
                             <Route
+                              path="/events/view/:eventId/volunteers"
+                              element={<VolunteerPage />}
+                            />
+                            <Route
                               path="/events/view/:eventId/sellers"
                               element={<SellerManagementPage />}
                             />
@@ -519,6 +528,7 @@ function App() {
                   </RouteErrorBoundary>
                 </ResponsiveSidebar>
                 <OnboardingOverlay />
+                <DemoTools />
               </SidebarProvider>
             </OnboardingProvider>
           </NavigationHistoryProvider>

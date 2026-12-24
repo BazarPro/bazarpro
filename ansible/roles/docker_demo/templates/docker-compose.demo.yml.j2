@@ -50,6 +50,9 @@ services:
       - SITE_URL=https://{{ demo_domain }}
       - BAZARPRO_MODE=platform
       - RUST_LOG=warn
+      # Visitors switch between the demo accounts. Everything else needs the admin, whose
+      # password is DEMO_ADMIN_PASSWORD (backend modules::demo_tools)
+      - DEMO_TOOLS=true
 {% if sumup_client_id and sumup_client_secret and sumup_demo_merchant %}
       - {{ ('SUMUP_ALLOWED_MERCHANT=' ~ sumup_demo_merchant) | to_json }}
       - {{ ('SUMUP_CLIENT_ID=' ~ sumup_client_id) | replace('$', '$$') | to_json }}

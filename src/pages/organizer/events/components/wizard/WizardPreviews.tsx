@@ -47,6 +47,7 @@ import {
   describeSellerFees,
   feesFromForm,
   type SellerConditionsEvent,
+  feeGroupLabel,
   formGroupAdvantages,
 } from '../../../../../lib/sellerFees';
 import { commissionOf } from '../../../../../shared/commission';
@@ -572,20 +573,18 @@ export function FeesPreview({ type }: { type?: EventType }) {
           <p className="text-xs text-success-soft-foreground">{t('wizard.preview.free')}</p>
         )}
         {/* Own fees for groups of sellers (#302) */}
-        {(values.features?.feeGroups ?? [])
-          .filter((group) => group.label.trim())
-          .map((group) => (
-            <p
-              key={group.id}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground animate-in fade-in duration-300"
-            >
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              {t('wizard.preview.feeGroup', {
-                label: group.label.trim(),
-                advantages: formGroupAdvantages(values, group),
-              })}
-            </p>
-          ))}
+        {(values.features?.feeGroups ?? []).filter(feeGroupLabel).map((group) => (
+          <p
+            key={group.id}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground animate-in fade-in duration-300"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            {t('wizard.preview.feeGroup', {
+              label: feeGroupLabel(group),
+              advantages: formGroupAdvantages(values, group),
+            })}
+          </p>
+        ))}
       </div>
       {example && (
         <div className="mt-4 space-y-1 rounded-xl border bg-card p-4 text-xs shadow-sm animate-in fade-in duration-300">

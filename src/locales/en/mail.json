@@ -274,7 +274,14 @@
       "deadline": "Deadline",
       "link": "Export settlement"
     },
-    "previewTitle": "Your bazaar"
+    "previewTitle": "Your bazaar",
+    "shift": {
+      "subject": "Reminder: you are helping at “{{event}}”",
+      "heading": "Thank you for helping!",
+      "text": "It is almost time. This is what you signed up for at “{{event}}”:",
+      "cannot": "Something came up? Withdraw on the bazaar page before it starts, so someone else can step in.",
+      "link": "View my sign-ups"
+    }
   },
   "invitation": {
     "subject": "Invitation to the bazaar: {{event}}",

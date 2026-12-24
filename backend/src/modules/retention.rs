@@ -240,6 +240,12 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         "UPDATE event_products SET internal_note = NULL WHERE event_id = ANY($1)",
         &ids
     );
+    // Names of helpers without an account; sellers' entries stay, their fees hang on them
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM volunteer_entries WHERE guest IS NOT NULL AND event_id = ANY($1)",
+        &ids
+    );
     let files = events
         .iter()
         .flat_map(|(_, cover, map, region)| [*cover, *map, *region])

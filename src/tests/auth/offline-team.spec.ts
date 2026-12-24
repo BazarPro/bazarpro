@@ -32,11 +32,17 @@ test('the team accepts items and reads product pages offline, the intake is repl
   await page.goto(`/events/view/${showcase.eventId}`);
   await expect(page.getByText(/Offline bereit · \d+ Artikel/)).toBeVisible({ timeout: 30_000 });
   await page.goto(`/events/view/${showcase.eventId}/products?tab=all`);
+  // Load the lazy route with another item before disconnecting on the development server.
+  await openInApp(page, `/products/view/${showcase.products.folding}`);
+  await expect(page.getByRole('heading', { name: 'Faltrad Brompton M6L' })).toBeVisible({
+    timeout: 15_000,
+  });
+  await openInApp(page, `/events/view/${showcase.eventId}/products?tab=all`);
   const youthBike = page
     .getByRole('tabpanel')
     .getByRole('listitem')
     .filter({ hasText: 'Jugendrad Cube Acid 240' });
-  await expect(youthBike).toBeVisible();
+  await expect(youthBike).toBeVisible({ timeout: 15_000 });
 
   await page.context().setOffline(true);
   await expect(page.getByText(/Offline – zuletzt geladener Stand/)).toBeVisible({
@@ -139,7 +145,7 @@ test('offline logout hides account data and preserves sales for the returning ca
   await login(page, ORGANIZER);
   const desk = `/events/view/${showcase.eventId}/checkout`;
   await page.goto(desk);
-  await expect(page.getByText(/Offline bereit/)).toBeVisible();
+  await expect(page.getByText(/Offline bereit/)).toBeVisible({ timeout: 30_000 });
   await page.context().setOffline(true);
   await expect(page.getByText('Offline', { exact: true })).toBeVisible();
   const code = page.getByLabel('Artikel-Code');

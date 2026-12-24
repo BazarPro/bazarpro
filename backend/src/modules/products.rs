@@ -684,6 +684,7 @@ fn features_json(event: &Event) -> Value {
         "questions": f.questions,
         "questionsDuringEventOnly": f.questions_during_event_only,
         "photosOptional": f.photos_optional,
+        "volunteerPlan": f.volunteer_plan,
         "publicCatalog": f.public_catalog,
         "labelFormat": f.label_format,
         "priceOnLabel": f.price_on_label,

@@ -25,7 +25,7 @@ import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
 import { followEventDates, type EventTimes } from '../../../lib/eventDates';
 import { EditEventSellerInfo } from './components/EditEventSellerInfo';
 import { logisticsFromForm } from '../../../lib/sellerLogistics';
-import type { FeeLock } from '../../../lib/sellerFees';
+import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
   itemRegistrationClosesAt,
@@ -94,7 +94,13 @@ import {
 } from './components/wizard/WizardPreviews';
 import { WizardSummary } from './components/wizard/WizardSummary';
 import { EditEventFeeGroups } from './components/EditEventFeeGroups';
-import { MAX_FEE_GROUPS, extraHelperGroups, type FeeGroup } from '../../../shared/feeGroups';
+import {
+  MAX_FEE_GROUPS,
+  MAX_SHIFT_STEPS,
+  extraHelperGroups,
+  isStepName,
+  type FeeGroup,
+} from '../../../shared/feeGroups';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { isEventRunning } from '../../../shared/eventPhase';
 import { compactRegion, regionSize } from '../../../shared/postalCodes';
@@ -182,6 +188,7 @@ const buildEventSchema = (
         questions: z.boolean(),
         questionsDuringEventOnly: z.boolean(),
         photosOptional: z.boolean(),
+        volunteerPlan: z.boolean(),
         publicCatalog: z.boolean(),
         requiredFields: z.array(z.string()),
         maxItemsPerSeller: z
@@ -243,11 +250,8 @@ const buildEventSchema = (
           .array(
             z.object({
               id: z.string(),
-              label: z
-                .string()
-                .trim()
-                .min(1, zodMessage('feeGroups.labelRequired', 'organizer'))
-                .max(60),
+              /** Required below, except for the steps by shifts: without one they are called by what they need */
+              label: z.string().trim().max(60),
               commission: z
                 .number(zodMessage('form.minPercent', 'organizer'))
                 .min(0, zodMessage('form.feeNegative', 'organizer'))
@@ -276,19 +280,39 @@ const buildEventSchema = (
                 .min(1, zodMessage('form.minOne', 'organizer'))
                 .optional()
                 .or(z.nan()),
-              assignment: z.enum(['selfDeclared', 'helpers', 'manual']),
+              assignment: z.enum(['selfDeclared', 'helpers', 'manual', 'shifts']),
               proofHint: z.string().max(200),
+              minimum: z.number().optional().or(z.nan()),
+              supplies: z.boolean().optional(),
             })
           )
-          .max(MAX_FEE_GROUPS)
+          .max(MAX_FEE_GROUPS + MAX_SHIFT_STEPS)
           .superRefine((groups, ctx) => {
             const seen = new Set<string>();
             groups.forEach((group, index) => {
+              if (group.assignment === 'shifts') {
+                const minimum = group.minimum ?? NaN;
+                const step = `${!!group.supplies} ${minimum}`;
+                const whole = Number.isInteger(minimum) && minimum >= 1 && minimum <= 250;
+                if (!whole || seen.has(step)) {
+                  ctx.addIssue({
+                    code: 'custom',
+                    message: i18n.t(whole ? 'helperFees.stepTwice' : 'helperFees.stepNumber', {
+                      ns: 'organizer',
+                    }),
+                    path: [index, 'minimum'],
+                  });
+                }
+                seen.add(step);
+                if (!group.label.trim()) return;
+              }
               const label = group.label.trim().toLowerCase();
-              if (label && seen.has(label)) {
+              if (!label || seen.has(label)) {
                 ctx.addIssue({
                   code: 'custom',
-                  message: i18n.t('feeGroups.labelTwice', { ns: 'organizer' }),
+                  message: i18n.t(label ? 'feeGroups.labelTwice' : 'feeGroups.labelRequired', {
+                    ns: 'organizer',
+                  }),
                   path: [index, 'label'],
                 });
               }
@@ -453,6 +477,9 @@ const buildEventSchema = (
             });
           }
         };
+        if (before.assignment === 'shifts') {
+          tooHigh('minimum', given(now.minimum) ?? 0, before.minimum ?? 0, `${before.minimum}`);
+        }
         tooHigh('commission', now.commission, before.commission, `${before.commission} %`);
         tooHigh(
           'minCommission',
@@ -521,6 +548,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     questions: features.questions,
     questionsDuringEventOnly: features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    volunteerPlan: features.volunteerPlan,
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields ?? [],
     maxItemsPerSeller: features.maxItemsPerSeller,
@@ -533,6 +561,8 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     maxFeesPerSeller: features.maxFeesPerSeller,
     feeGroups: (stored?.feeGroups ?? []).map((group) => ({
       ...group,
+      // Its own name shows as placeholder and follows the number of shifts
+      label: group.assignment === 'shifts' && isStepName(group.label) ? '' : group.label,
       minCommission: group.minCommission ?? NaN,
       intakeFee: group.intakeFee ?? NaN,
       maxFeesPerSeller: group.maxFeesPerSeller ?? NaN,
@@ -587,6 +617,10 @@ type FeaturesArgs = Omit<
   eventType: string | null;
 };
 
+/** Finished shifts lower no fees while the volunteer plan is off. */
+const usedFeeGroups = ({ feeGroups, volunteerPlan }: FeatureFormData) =>
+  feeGroups.filter((group) => volunteerPlan || group.assignment !== 'shifts');
+
 function featuresFromForm(features: FeatureFormData): FeaturesArgs {
   return {
     discounts: features.discounts,
@@ -602,6 +636,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     questionsDuringEventOnly:
       features.publicCatalog && features.questions && features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    volunteerPlan: features.volunteerPlan,
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields,
     maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
@@ -617,9 +652,9 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     // 0 is a cap as well: no fees at all
     maxFeesPerSeller: givenNumber(features.maxFeesPerSeller) ?? null,
     // Always sent: an empty list removes the groups
-    feeGroups: features.feeGroups.map((group) => ({
+    feeGroups: usedFeeGroups(features).map((group) => ({
       id: group.id,
-      label: group.label.trim(),
+      label: feeGroupLabel(group),
       commission: group.commission,
       minCommission: givenNumber(group.minCommission) || undefined,
       intakeFee: (givenNumber(group.intakeFee) ?? 0) > 0 ? group.intakeFee : undefined,
@@ -627,6 +662,10 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
       maxItemsPerSeller: givenNumber(group.maxItemsPerSeller),
       assignment: group.assignment,
       proofHint: group.proofHint.trim() || undefined,
+      ...(group.assignment === 'shifts' && {
+        minimum: group.minimum,
+        supplies: !!group.supplies,
+      }),
     })),
     privateSellersOnly: features.privateSellersOnly,
     fixedSellerData: features.fixedSellerData,

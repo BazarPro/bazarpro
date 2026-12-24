@@ -23,3 +23,7 @@ WHERE product_title = 'Hollandrad Gazelle';
 UPDATE events SET features = coalesce(features, '{}'::jsonb)
   || jsonb_build_object('itemRegistrationEndsAt', (extract(epoch FROM end_date) * 1000)::bigint)
 WHERE title IN ('Kinderbasar Kita Sonnenschein', 'Laufender Test-Bazar (AKTUELL)');
+
+-- The volunteer plan is a switch, off by default
+UPDATE events SET features = coalesce(features, '{}'::jsonb) || '{"volunteerPlan": true}'
+WHERE title = 'Kinderbasar Kita Sonnenschein';
