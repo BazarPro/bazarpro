@@ -42,9 +42,7 @@ describe('EditEventSellerInfo', () => {
     fireEvent.click(screen.getByText('Vorschau der Mail am Vorabend'));
     expect(screen.getByText('Betreff: Bald ist es so weit: Kinderbasar')).toBeInTheDocument();
     expect(screen.getByText('Eingang über den Hof')).toBeInTheDocument();
-    expect(
-      screen.getByText(/^Bring deine Artikel zur Abgabe: Freitag, 16\. Oktober 2026/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Freitag, 16\. Oktober 2026/)).toBeInTheDocument();
     expect(
       screen.getByText('Fragen? Der Veranstalter ist erreichbar unter: basar@verein.de')
     ).toBeInTheDocument();

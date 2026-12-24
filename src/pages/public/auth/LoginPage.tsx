@@ -25,7 +25,10 @@ export function LoginPage() {
   const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState('');
+  // Coming from the registration with an address that has an account
+  const [email, setEmail] = useState(
+    () => (location.state as { email?: string } | null)?.email ?? ''
+  );
   const [password, setPassword] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
@@ -174,7 +177,7 @@ export function LoginPage() {
       flow: 'email-verification',
     })
       .then(() => {
-        toast.success(t('verify.confirmed'));
+        // "Erfolgreich angemeldet" follows on its own (useRedirectAfterLogin)
       })
       .catch((err) => {
         const code = apiErrorCode(err);

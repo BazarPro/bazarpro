@@ -599,7 +599,13 @@
     "done": "Done, finish",
     "feeCap": "Fee cap",
     "commissionGroup": "Commission ({{percent}} %, {{group}})",
-    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})"
+    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})",
+    "running": "The bazaar is still open until {{time}}",
+    "stillOnSale_one": "{{count}} item is still on sale and counts as returned afterwards.",
+    "stillOnSale_other": "{{count}} items are still on sale and count as returned afterwards.",
+    "undoAgain": "After that you can correct sales and returns again and settle once more at the end.",
+    "restoreItems_one": "Put the {{count}} item back on sale too",
+    "restoreItems_other": "Put the {{count}} items back on sale too"
   },
   "cash": {
     "title": "Settlement",
@@ -638,11 +644,17 @@
     "openCount": "{{count}} open",
     "sellersToCollectInfo": "These sellers sold less than their intake fee costs and pay the difference at settlement.",
     "keepsInfo": "Commission and intake fees stay with the organizer.",
-    "breakdown": "How it adds up"
+    "breakdown": "How it adds up",
+    "waiting_one": "+ {{amount}} € in cash from {{count}} sale not transferred yet.",
+    "waiting_other": "+ {{amount}} € in cash from {{count}} sales not transferred yet.",
+    "waitingCard": "Plus {{amount}} € by card.",
+    "withWaiting": "{{amount}} € in the cash box in total",
+    "waitingFirst": "Settling and exporting work once the sales of this device are transferred. That happens on its own as soon as there is internet.",
+    "showWaiting": "View sales",
+    "allDesksOnline": "Offline sales of other devices are missing here. Before settling, open every cash desk once while online."
   },
   "products": {
     "sellerFound": "Participant {{name}} found",
-    "productFound": "Item “{{title}}” found",
     "scanUnknown": "The scan could not be matched",
     "idUnknownOffline": "ID unknown on this device. Scan it with internet or tap “Load now” on the bazaar’s overview.",
     "allAccepted": "All items marked as available",
@@ -724,7 +736,9 @@
     "returnLeftoversUndo": "You can undo single returns in the “Returned” tab.",
     "returnLeftoversConfirm": "Return",
     "leftoversReturned_one": "{{count}} item returned",
-    "leftoversReturned_other": "{{count}} items returned"
+    "leftoversReturned_other": "{{count}} items returned",
+    "unsettledRestored_one": "Settlement taken back, {{count}} item is on sale again",
+    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again"
   },
   "list": {
     "all": "All",
@@ -780,14 +794,24 @@
   "scanner": {
     "title": "QR code scanner",
     "manual": "Manual",
-    "placeholder": "QR code content or token…",
+    "placeholder": "Enter code",
     "process": "Process",
-    "cameraFailed": "The camera could not be started. Please check the permissions.",
     "cameraStarting": "Starting camera…",
     "retry": "Try again",
     "hint": "Place the QR code in the middle of the square. It is detected automatically.",
     "torchOn": "Turn on flashlight",
-    "torchOff": "Turn off flashlight"
+    "torchOff": "Turn off flashlight",
+    "cameraFailed": {
+      "none": "No camera was found on this device. You can type the code instead.",
+      "denied": "This page may not use the camera. Allow it in the settings of your browser.",
+      "busy": "Another app is using the camera. Close it and try again.",
+      "other": "The camera could not be started."
+    },
+    "itemUnknownOffline": "This item is unknown on this device. Scan it again with internet.",
+    "showInList": "Show in the list",
+    "saveNote": "Save note",
+    "accepted": "Accepted. You can scan the next label right away.",
+    "acceptedOffline": "Accepted and saved offline. You can scan the next label right away."
   },
   "returnDialog": {
     "done": "Return successful!",
@@ -1002,8 +1026,8 @@
       "pending_other": "{{count}} sales are waiting to be booked.",
       "noCopyTitle": "Offline – no item data",
       "noCopy": "Offline and no item copy on this device. Selling works again with internet. Tip: open the cash desk online once before the bazaar.",
-      "browserTitle": "No connection to the server",
-      "browser": "No connection to the server. For offline sales, install the web app and download the bazaar while online.",
+      "browserTitle": "No connection. Please do not take money yet.",
+      "browser": "To sell without internet, install the web app and open the bazaar there once while online.",
       "ready": "Ready for offline use · {{time}}",
       "loading": "Loading the item copy for offline use…",
       "syncing_one": "{{count}} sale is being booked",
@@ -1012,7 +1036,9 @@
       "queued_one": "<b>{{count}} item sold</b> for {{total}} € – stored offline, will be booked.",
       "queued_other": "<b>{{count}} items sold</b> for {{total}} € – stored offline, will be booked.",
       "queuedDirect_one": "<b>{{count}} item sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
-      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later."
+      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
+      "browserText": "The cart stays. You can go on once the connection is back.",
+      "itemWaits": "Loads once the connection is back."
     },
     "received": "{{total}} € received",
     "receivedCard": "{{total}} € paid by card",
@@ -1120,6 +1146,10 @@
       "step1": "Switch the Solo on and connect it to Wi-Fi or mobile data.",
       "step2": "If logged in: log the Solo out of the SumUp account.",
       "step3": "On the Solo open Connections → API → Connect and enter the code here. It is valid for five minutes."
+    },
+    "unanswered": {
+      "title": "The sale is not confirmed yet",
+      "text": "The server has not answered. Leave the cart as it is: the sale is checked again shortly and will not be booked twice."
     }
   },
   "proof": {
@@ -1209,7 +1239,8 @@
     "direct": "paid directly",
     "feeCap": "Fee cap (€)",
     "feeGroup": "Fee group",
-    "cardShort": "Keep for 8 years (German tax law, § 147 AO)."
+    "cardShort": "Keep for 8 years (German tax law, § 147 AO).",
+    "incomplete": "Available once all sales of this device are transferred."
   },
   "wizard": {
     "back": "Back",

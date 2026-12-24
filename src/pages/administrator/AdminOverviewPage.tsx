@@ -96,20 +96,21 @@ export function AdminOverviewPage() {
       icon: Users,
       label: t('overview.users'),
       value: overview?.users,
-      hint: t('overview.usersHint', {
-        new: overview?.newUsers ?? 0,
-        banned: overview?.bannedUsers ?? 0,
-      }),
+      hint:
+        overview &&
+        t('overview.usersHint', { new: overview.newUsers, banned: overview.bannedUsers }),
       path: '/admin/users',
     },
     {
       icon: CalendarClock,
       label: t('overview.running'),
       value: overview?.runningEvents,
-      hint: t('overview.runningHint', {
-        upcoming: overview?.upcomingEvents ?? 0,
-        hidden: overview?.hiddenEvents ?? 0,
-      }),
+      hint:
+        overview &&
+        t('overview.runningHint', {
+          upcoming: overview.upcomingEvents,
+          hidden: overview.hiddenEvents,
+        }),
       path: '/admin/events?filter=running',
     },
     {

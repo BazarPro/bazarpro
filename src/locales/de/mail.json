@@ -55,7 +55,7 @@
     "reason": "Begründung: {{reason}}",
     "appeal": "Wenn du die Entscheidung für falsch hältst, antworte uns über das Kontaktformular. Wir prüfen sie dann erneut.",
     "viewProduct": "Artikel ansehen",
-    "openEvent": "Veranstaltung öffnen",
+    "openEvent": "Basar öffnen",
     "productHidden": {
       "subject": "Dein Artikel „{{title}}“ wurde ausgeblendet",
       "heading": "Artikel ausgeblendet",
@@ -67,14 +67,14 @@
       "text": "Wir haben die Einschränkung aufgehoben. Dein Artikel ist wieder für alle sichtbar."
     },
     "eventHidden": {
-      "subject": "Deine Veranstaltung „{{title}}“ wurde gesperrt",
-      "heading": "Veranstaltung gesperrt",
-      "text": "Unser Moderationsteam hat deine Veranstaltung gesperrt. Sie ist für Besucher und Verkäufer nicht mehr sichtbar; du und dein Team könnt sie weiterhin verwalten."
+      "subject": "Dein Basar „{{title}}“ wurde gesperrt",
+      "heading": "Basar gesperrt",
+      "text": "Unser Moderationsteam hat deinen Basar gesperrt. Er ist für Besucher und Verkäufer nicht mehr sichtbar; du und dein Team könnt ihn weiterhin verwalten."
     },
     "eventRestored": {
-      "subject": "Deine Veranstaltung „{{title}}“ ist wieder sichtbar",
+      "subject": "Dein Basar „{{title}}“ ist wieder sichtbar",
       "heading": "Sperre aufgehoben",
-      "text": "Wir haben die Sperre deiner Veranstaltung aufgehoben."
+      "text": "Wir haben die Sperre deines Basars aufgehoben."
     },
     "questionDeleted": {
       "subject": "Deine Frage wurde entfernt",
@@ -115,6 +115,16 @@
       "text": "Wir haben deinen öffentlichen Basar geprüft und können ihn so leider nicht veröffentlichen.",
       "resubmit": "Du kannst den Basar anpassen und in den Einstellungen erneut zur Prüfung einreichen.",
       "link": "Basar öffnen"
+    },
+    "approved": {
+      "subject": "Dein Basar „{{title}}“ ist jetzt öffentlich",
+      "subjectHeld": "Dein Basar „{{title}}“ ist freigegeben",
+      "heading": "Basar freigegeben",
+      "text": "Wir haben „{{title}}“ geprüft und freigegeben. Der Basar steht ab sofort in der Übersicht, und Verkäufer finden ihn dort.",
+      "textHeld": "Wir haben „{{title}}“ geprüft und freigegeben. Sobald du ihn veröffentlichst, steht er in der Übersicht.",
+      "promo": "Plakat, Handzettel und Texte zum Teilen findest du unter „Werbung“.",
+      "link": "Basar ansehen",
+      "promoLink": "Werbung öffnen"
     }
   },
   "question": {
@@ -146,7 +156,7 @@
       "heading": "Vorschlag angenommen",
       "text": "Der Verkäufer ist mit {{amount}} für „{{title}}“ einverstanden.",
       "payAt": "Bezahlt wird vor Ort bei „{{event}}“. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt.",
-      "payAtEvent": "Bezahlt wird vor Ort bei „der Veranstaltung“. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt."
+      "payAtEvent": "Bezahlt wird vor Ort beim Basar. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt."
     },
     "rejected": {
       "subject": "Dein Preisvorschlag für „{{title}}“ wurde abgelehnt",
@@ -217,12 +227,12 @@
     "footnote": "Bitte bewahre diese E-Mail als Beleg auf. Deine Adresse wurde nur für diesen Beleg verwendet und nicht gespeichert.",
     "one": {
       "subject": "Dein Kaufbeleg: {{title}}",
-      "text": "Du hast bei „{{event}}“ folgenden Artikel gekauft. Verkauft wird er von einer Privatperson, die Veranstaltung vermittelt nur."
+      "text": "Du hast bei „{{event}}“ folgenden Artikel gekauft. Verkauft wird er von einer Privatperson, der Basar vermittelt nur."
     },
     "many": {
       "subject_one": "Dein Kaufbeleg: {{count}} Artikel bei {{event}}",
       "subject_other": "Dein Kaufbeleg: {{count}} Artikel bei {{event}}",
-      "text": "Du hast bei „{{event}}“ folgende Artikel gekauft. Verkauft werden sie von Privatpersonen, die Veranstaltung vermittelt nur."
+      "text": "Du hast bei „{{event}}“ folgende Artikel gekauft. Verkauft werden sie von Privatpersonen, der Basar vermittelt nur."
     }
   },
   "reminder": {
@@ -236,13 +246,10 @@
     "dayBefore": {
       "subject": "Bald ist es so weit: {{event}}",
       "heading": "Alles Wichtige für „{{event}}“",
-      "items_one": "Du hast {{count}} Artikel angemeldet. Drucke die Etiketten vorher aus (Meine Artikel → Etiketten als PDF) und befestige sie an den Teilen.",
-      "items_other": "Du hast {{count}} Artikel angemeldet. Drucke die Etiketten vorher aus (Meine Artikel → Etiketten als PDF) und befestige sie an den Teilen.",
-      "dropoff": "Bring deine Artikel zur Abgabe: {{dropoff}}.",
-      "setup": "Bau deinen Stand auf: {{dropoff}}.",
       "digitalId": "Zeig bei der Abgabe deinen digitalen Ausweis aus deinem Konto, dann geht es schneller.",
       "digitalIdSetup": "Zeig beim Aufbau deinen digitalen Ausweis aus deinem Konto, dann geht es schneller.",
-      "link": "Meine Artikel"
+      "link": "Meine Artikel",
+      "labels": "Drucke vorher unter „Meine Artikel“ die Etiketten aus und befestige sie an den Teilen."
     },
     "pickup": {
       "subject": "Abholung: {{event}}",
@@ -281,6 +288,13 @@
       "text": "Bald ist es so weit. Das hast du für „{{event}}“ zugesagt:",
       "cannot": "Dir ist etwas dazwischengekommen? Trag dich bis zum Beginn auf der Basar-Seite aus, dann kann jemand anderes einspringen.",
       "link": "Meine Zusagen ansehen"
+    },
+    "itemsUntil": "Artikel anmelden bis",
+    "noItems": {
+      "subject": "Noch keine Artikel für „{{event}}“",
+      "heading": "Melde jetzt deine Artikel an",
+      "text": "Du bist als Verkäufer bei „{{event}}“ dabei, hast aber noch keine Artikel angemeldet. Bald geht das nicht mehr.",
+      "leave": "Du möchtest doch nichts verkaufen? Dann melde dich auf der Seite des Basars wieder ab, so wird der Platz frei."
     }
   },
   "invitation": {
@@ -351,6 +365,35 @@
       "message": "Nachricht des Veranstalters: {{message}}",
       "join": "Du kannst dich wieder anmelden, solange Plätze frei sind.",
       "joinClosed": "Die Anmeldung ist gerade geschlossen. Wenn du doch mitmachen möchtest, frag beim Veranstalter nach."
+    },
+    "joined": {
+      "subject": "Du bist dabei: {{event}}",
+      "heading": "Du verkaufst bei „{{event}}“",
+      "text": "Lege als Nächstes deine Artikel an. Danach druckst du unter „Meine Artikel“ die Etiketten.",
+      "textClosed": "Alles Weitere findest du auf der Seite des Basars.",
+      "link": "Artikel anlegen"
+    }
+  },
+  "settled": {
+    "subject": "Deine Abrechnung: {{event}}",
+    "heading": "Deine Abrechnung",
+    "text": "Der Veranstalter hat „{{event}}“ mit dir abgerechnet:",
+    "sold_one": "{{count}} Artikel verkauft",
+    "sold_other": "{{count}} Artikel verkauft",
+    "direct": "Direkt vom Käufer erhalten",
+    "intakeFee": "Annahmegebühr",
+    "feeCap": "Zurück durch den Gebühren-Deckel",
+    "paidOut": "Ausgezahlt",
+    "feePaid": "Von dir bezahlt",
+    "returned_one": "{{count}} nicht verkaufter Artikel ging an dich zurück.",
+    "returned_other": "{{count}} nicht verkaufte Artikel gingen an dich zurück.",
+    "footnote": "Stimmt etwas nicht? Wende dich bitte an den Veranstalter.",
+    "undone": {
+      "subject": "Abrechnung zurückgenommen: {{event}}",
+      "heading": "Deine Abrechnung wurde zurückgenommen",
+      "text": "Der Veranstalter hat deine Abrechnung für „{{event}}“ zurückgenommen. Die letzte Mail dazu gilt nicht mehr, du bekommst eine neue, sobald wieder abgerechnet ist.",
+      "restored_one": "{{count}} Artikel ist wieder im Verkauf.",
+      "restored_other": "{{count}} Artikel sind wieder im Verkauf."
     }
   }
 }

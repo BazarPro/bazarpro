@@ -453,6 +453,54 @@ async fn approve_event_for_admin(ctx: &mut Ctx, args: EventArgs) -> AppResult<()
         admin
     );
     log_review(ctx, admin, &event, "approveEvent", None).await?;
+    // Approved again, e.g. by a second click: the organizer knows already
+    if event.approval_status.as_deref() != Some("approved") {
+        let title = event.title.clone();
+        let id = event.id;
+        let public = is_published(&event);
+        notifications::notify_user(
+            ctx,
+            event.organizer_id,
+            |t: T| {
+                let values = [("title", title.as_str())];
+                Content {
+                    subject: t.t(
+                        if public {
+                            "event.approved.subject"
+                        } else {
+                            "event.approved.subjectHeld"
+                        },
+                        &values,
+                    ),
+                    heading: t.t("event.approved.heading", &[]),
+                    paragraphs: vec![
+                        t.t(
+                            if public {
+                                "event.approved.text"
+                            } else {
+                                "event.approved.textHeld"
+                            },
+                            &values,
+                        ),
+                        t.t("event.approved.promo", &[]),
+                    ],
+                    link: if public {
+                        t.link("event.approved.link", format!("/public-events/{id}"))
+                    } else {
+                        t.link("event.rejected.link", format!("/events/view/{id}"))
+                    },
+                    more: t.link(
+                        "event.approved.promoLink",
+                        format!("/events/view/{id}/promo"),
+                    ),
+                    ..Content::default()
+                }
+            },
+            Some(Area::Events),
+            Duration::zero(),
+        )
+        .await?;
+    }
     touch_event(ctx, event.id);
     Ok(())
 }
@@ -2605,13 +2653,10 @@ pub fn notify_admins_event_pending(
             }
         }
         drop(conn);
-        let brand = mail::Brand {
-            name: "BazarPro".to_owned(),
-            logo_url: None,
-            is_instance: false,
-        };
+        let brand = mail::Brand::bazarpro(&state.config);
         for (to, locale) in recipients {
-            let t = |key: &str, values: &[(&str, &str)]| mail::escape_html(&mail_text(locale, key, values));
+            let text = |key: &str, values: &[(&str, &str)]| mail_text(locale, key, values);
+            let t = |key: &str, values: &[(&str, &str)]| mail::escape_html(&text(key, values));
             let start = super::berlin_time::format_date(event.start_date, locale);
             let end = super::berlin_time::format_date(event.end_date, locale);
             let date = if start == end { start } else { format!("{start} – {end}") };
@@ -2648,6 +2693,27 @@ pub fn notify_admins_event_pending(
                 to: to.clone(),
                 subject: mail_text(locale, "pending.subject", &[("title", &event.title)]),
                 html: mail::layout(&content, &brand, locale),
+                text: mail::text_layout(
+                    &[
+                        text("pending.heading", &[]),
+                        text("pending.text", &[("name", &organizer_name)]),
+                        [
+                            ("pending.bazaar", &event.title),
+                            ("pending.date", &date),
+                            ("pending.location", &event.location),
+                        ]
+                        .map(|(label, value)| format!("{}: {value}", text(label, &[])))
+                        .join("\n"),
+                        format!(
+                            "{}: {}/admin/events",
+                            text("pending.button", &[]),
+                            state.config.site_url
+                        ),
+                        text("pending.footnote", &[]),
+                    ],
+                    &brand,
+                    locale,
+                ),
                 sender_name: None,
                 list_unsubscribe: None,
             };

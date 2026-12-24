@@ -204,7 +204,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
             details: rows,
             link: t.link("invitation.link", path.clone()),
             footnote: Some(t.t("invitation.footnote", &[])),
-            category: None,
+            ..Content::default()
         }
     })
     .await?;

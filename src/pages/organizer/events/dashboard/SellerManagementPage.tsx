@@ -1,3 +1,4 @@
+import { Skeleton } from '../../../../components/ui/skeleton';
 import { Notice } from '../../../../components/ui/notice';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
@@ -172,7 +173,10 @@ export function SellerManagementPage() {
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
 
-    let result = vendors;
+    // By number, as the baskets stand at the bazaar; those without one last
+    let result = [...vendors].sort(
+      (a, b) => (a.sellerNumber ?? Infinity) - (b.sellerNumber ?? Infinity) || 0
+    );
 
     if (activeFilter === 'open') result = result.filter((v) => v.settlement === 'due');
     // With nothing left to do, whether marked as settled or not
@@ -190,8 +194,9 @@ export function SellerManagementPage() {
     }
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
     // The helpers are filtered by role instead
-    if (activeFilter === 'helpers') result = [...result];
-    else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    if (activeFilter === 'helpers') {
+      // Nothing more to filter
+    } else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -465,7 +470,11 @@ export function SellerManagementPage() {
                     colSpan={3 + [showData, showAmounts, showRoles].filter(Boolean).length}
                     className="h-32 text-center text-muted-foreground italic"
                   >
-                    {emptyText ?? t('sellers.noneForFilter')}
+                    {vendors ? (
+                      (emptyText ?? t('sellers.noneForFilter'))
+                    ) : (
+                      <Skeleton className="h-20 w-full" />
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -559,7 +568,7 @@ export function SellerManagementPage() {
         <div className="grid gap-4 @2xl:grid-cols-2 @4xl:hidden">
           {filteredVendors.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground bg-card border rounded-xl italic @2xl:col-span-2">
-              {emptyText ?? t('sellers.none')}
+              {vendors ? (emptyText ?? t('sellers.none')) : <Skeleton className="h-20 w-full" />}
             </div>
           ) : (
             filteredVendors.map((v) => {

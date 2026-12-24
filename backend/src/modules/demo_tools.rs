@@ -425,6 +425,8 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
              CASE WHEN $4 THEN NULL ELSE reminder_day_before_sent_for + m.by END,
            reminder_pickup_sent_for =
              CASE WHEN $4 THEN NULL ELSE reminder_pickup_sent_for + m.by END,
+           reminder_items_sent_for =
+             CASE WHEN $4 THEN NULL ELSE reminder_items_sent_for + m.by END,
            export_reminder_sent_for =
              CASE WHEN $4 THEN NULL ELSE export_reminder_sent_for + m.by END
          FROM (SELECT make_interval(mins => $2) AS by) m WHERE id = $1",

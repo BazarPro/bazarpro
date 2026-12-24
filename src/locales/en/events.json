@@ -224,8 +224,6 @@
     "streetRequired": "Street is required",
     "cityRequired": "City is required",
     "countryRequired": "Country is required",
-    "basicSaved": "Basic details updated!",
-    "addressSaved": "Address updated!",
     "next": "Next",
     "saveAddress": "Save address"
   },

@@ -880,7 +880,9 @@ async fn send(
                 heading: content.heading,
                 paragraphs: content.paragraphs,
                 details: content.details,
+                detail_style: content.detail_style,
                 link: content.link,
+                more: content.more,
                 footnote: content.footnote,
                 locale: *locale,
                 unsubscribe: None,
@@ -972,7 +974,7 @@ fn invitation_mail(
         details,
         link: t.link("invitationList.link", format!("/invite/{token}")),
         footnote: Some(t.t("invitationList.footnote", &values)),
-        category: None,
+        ..Content::default()
     }
 }
 

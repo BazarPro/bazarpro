@@ -1,10 +1,10 @@
 import { Notice } from '../../../../components/ui/notice';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Mail, ArrowRight, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { AuthDivider } from './AuthPage';
+import { CodeInput } from './CodeInput';
 
 interface EmailVerificationFormProps {
   email: string;
@@ -71,22 +71,15 @@ export function EmailVerificationForm({
           <Label htmlFor="verificationCode" className="sr-only">
             {t('verify.code')}
           </Label>
-          <div className="relative">
-            <Input
-              id="verificationCode"
-              type="text"
-              value={verificationCode}
-              onChange={(e) => setVerificationCode(e.target.value.toUpperCase())}
-              placeholder={t('verify.codePlaceholder')}
-              className="text-center text-2xl tracking-[0.5em] font-bold h-14 uppercase placeholder:tracking-normal placeholder:text-sm placeholder:font-normal"
-              maxLength={10}
-              required
-              autoFocus
-            />
-          </div>
-          <p className="text-xs text-center text-muted-foreground uppercase tracking-wider">
-            {t('verify.codeHint')}
-          </p>
+          <CodeInput
+            id="verificationCode"
+            value={verificationCode}
+            onChange={setVerificationCode}
+            placeholder={t('verify.codePlaceholder')}
+            submitWhenComplete={!isVerifying}
+            autoFocus
+          />
+          <p className="text-center text-xs text-muted-foreground">{t('verify.codeHint')}</p>
         </div>
 
         <Button

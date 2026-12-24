@@ -127,6 +127,8 @@ async fn importing_sends_nothing_and_reports_every_row(db: PgPool) {
     let s = setup(db).await;
     let taken = fixtures::user(&s.db, "Schon Da").await;
     s.join(taken, None).await.ok(); // Number 1
+    s.send_due().await;
+    s.app.sent.lock().unwrap().clear();
     let added = s
         .import(json!([
             { "firstName": "Anna", "email": " Anna@Test.Example ", "number": 17 },

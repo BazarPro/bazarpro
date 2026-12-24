@@ -599,7 +599,13 @@
     "done": "Erledigt, abschließen",
     "feeCap": "Gebühren-Deckel",
     "commissionGroup": "Provision ({{percent}} %, {{group}})",
-    "commissionGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})"
+    "commissionGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})",
+    "running": "Der Basar läuft noch bis {{time}} Uhr",
+    "stillOnSale_one": "{{count}} Artikel ist noch im Verkauf und gilt danach als zurückgegeben.",
+    "stillOnSale_other": "{{count}} Artikel sind noch im Verkauf und gelten danach als zurückgegeben.",
+    "undoAgain": "Danach kannst du Verkäufe und Rückgaben wieder korrigieren und rechnest am Ende erneut ab.",
+    "restoreItems_one": "Auch den {{count}} Artikel wieder in den Verkauf nehmen",
+    "restoreItems_other": "Auch die {{count}} Artikel wieder in den Verkauf nehmen"
   },
   "cash": {
     "title": "Abrechnung",
@@ -638,11 +644,17 @@
     "openCount": "{{count}} offen",
     "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen die Differenz bei der Abrechnung.",
     "keepsInfo": "Provision und Annahmegebühren bleiben beim Veranstalter.",
-    "breakdown": "So setzt sich das zusammen"
+    "breakdown": "So setzt sich das zusammen",
+    "waiting_one": "+ {{amount}} € bar aus {{count}} Verkauf, der noch nicht übertragen ist.",
+    "waiting_other": "+ {{amount}} € bar aus {{count}} Verkäufen, die noch nicht übertragen sind.",
+    "waitingCard": "Dazu {{amount}} € mit Karte.",
+    "withWaiting": "Zusammen {{amount}} € in der Kasse",
+    "waitingFirst": "Abrechnen und Export gehen erst, wenn die Verkäufe dieses Geräts übertragen sind. Das passiert von selbst, sobald Internet da ist.",
+    "showWaiting": "Verkäufe ansehen",
+    "allDesksOnline": "Offline-Verkäufe anderer Geräte fehlen hier. Öffne vor dem Abrechnen alle Kassen einmal online."
   },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
-    "productFound": "Artikel „{{title}}“ gefunden",
     "scanUnknown": "Scan konnte nicht zugeordnet werden",
     "idUnknownOffline": "Ausweis auf diesem Gerät unbekannt. Mit Internet scannen oder auf der Übersicht des Basars „Jetzt laden“ tippen.",
     "allAccepted": "Alle Artikel als verfügbar markiert",
@@ -724,7 +736,9 @@
     "returnLeftoversUndo": "Einzelne Rückgaben kannst du im Reiter „Rückgabe“ rückgängig machen.",
     "returnLeftoversConfirm": "Zurückgeben",
     "leftoversReturned_one": "{{count}} Artikel zurückgegeben",
-    "leftoversReturned_other": "{{count}} Artikel zurückgegeben"
+    "leftoversReturned_other": "{{count}} Artikel zurückgegeben",
+    "unsettledRestored_one": "Abrechnung zurückgenommen, {{count}} Artikel ist wieder im Verkauf",
+    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf"
   },
   "list": {
     "all": "Alle",
@@ -780,14 +794,24 @@
   "scanner": {
     "title": "QR-Code-Scanner",
     "manual": "Manuell",
-    "placeholder": "QR-Code-Inhalt oder Token…",
+    "placeholder": "Code eingeben",
     "process": "Verarbeiten",
-    "cameraFailed": "Kamera konnte nicht gestartet werden. Bitte Berechtigungen prüfen.",
     "cameraStarting": "Kamera wird gestartet…",
     "retry": "Erneut versuchen",
     "hint": "QR-Code mittig im Quadrat platzieren. Er wird automatisch erkannt.",
     "torchOn": "Taschenlampe einschalten",
-    "torchOff": "Taschenlampe ausschalten"
+    "torchOff": "Taschenlampe ausschalten",
+    "cameraFailed": {
+      "none": "Auf diesem Gerät wurde keine Kamera gefunden. Du kannst den Code eintippen.",
+      "denied": "Die Kamera ist für diese Seite nicht erlaubt. Gib sie in den Einstellungen des Browsers frei.",
+      "busy": "Die Kamera wird gerade von einer anderen App benutzt. Schließe sie und versuche es erneut.",
+      "other": "Die Kamera konnte nicht gestartet werden."
+    },
+    "itemUnknownOffline": "Dieser Artikel ist auf dem Gerät unbekannt. Mit Internet noch einmal scannen.",
+    "showInList": "In der Liste zeigen",
+    "saveNote": "Notiz speichern",
+    "accepted": "Angenommen. Du kannst gleich das nächste Etikett scannen.",
+    "acceptedOffline": "Angenommen und offline gespeichert. Du kannst gleich das nächste Etikett scannen."
   },
   "returnDialog": {
     "done": "Rückgabe erfolgreich!",
@@ -1002,8 +1026,8 @@
       "pending_other": "{{count}} Verkäufe warten aufs Nachbuchen.",
       "noCopyTitle": "Offline – ohne Artikelstand",
       "noCopy": "Offline und kein Artikelstand auf diesem Gerät. Verkaufen geht erst wieder mit Internet. Tipp: Kasse vor dem Basar einmal online öffnen.",
-      "browserTitle": "Keine Verbindung zum Server",
-      "browser": "Keine Verbindung zum Server. Für Offline-Verkäufe installiere die Web-App und lade den Basar vorher mit Internet.",
+      "browserTitle": "Keine Verbindung. Bitte noch kein Geld annehmen.",
+      "browser": "Für Verkäufe ohne Internet installiere die Web-App und öffne den Basar dort vorher einmal mit Internet.",
       "ready": "Offline bereit · Stand {{time}} Uhr",
       "loading": "Artikelstand für offline wird geladen…",
       "syncing_one": "{{count}} Verkauf wird nachgebucht",
@@ -1012,7 +1036,9 @@
       "queued_one": "<b>{{count}} Artikel verkauft</b> für {{total}} € – offline gespeichert, wird nachgebucht.",
       "queued_other": "<b>{{count}} Artikel verkauft</b> für {{total}} € – offline gespeichert, wird nachgebucht.",
       "queuedDirect_one": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
-      "queuedDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht."
+      "queuedDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
+      "browserText": "Der Warenkorb bleibt. Weiter geht es, sobald die Verbindung wieder da ist.",
+      "itemWaits": "Wird geladen, sobald die Verbindung wieder da ist."
     },
     "received": "{{total}} € erhalten",
     "receivedCard": "{{total}} € mit Karte bezahlt",
@@ -1120,6 +1146,10 @@
       "step1": "Den Solo einschalten und mit WLAN oder Mobilfunk verbinden.",
       "step2": "Falls angemeldet: auf dem Solo vom SumUp-Konto abmelden.",
       "step3": "Auf dem Solo Verbindungen → API → Verbinden öffnen und den Code hier eingeben. Er gilt fünf Minuten."
+    },
+    "unanswered": {
+      "title": "Der Verkauf ist noch nicht bestätigt",
+      "text": "Die Antwort des Servers fehlt. Lass den Warenkorb so, der Verkauf wird gleich noch einmal geprüft und nicht doppelt gebucht."
     }
   },
   "proof": {
@@ -1209,7 +1239,8 @@
     "direct": "direkt bezahlt",
     "feeCap": "Gebühren-Deckel (€)",
     "feeGroup": "Gebührengruppe",
-    "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO)."
+    "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO).",
+    "incomplete": "Geht erst, wenn alle Verkäufe dieses Geräts übertragen sind."
   },
   "wizard": {
     "back": "Zurück",

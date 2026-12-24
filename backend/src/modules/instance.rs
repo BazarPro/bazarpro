@@ -418,6 +418,7 @@ async fn test_mail(ctx: &mut Ctx, _: NoArgs) -> AppResult<bool> {
             to,
             subject: "BazarPro SMTP test".into(),
             html: "<p>BazarPro SMTP test ✓</p>".into(),
+            text: "BazarPro SMTP test ✓".into(),
             sender_name: None,
             list_unsubscribe: None,
         })

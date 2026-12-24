@@ -95,9 +95,6 @@ export function EditEventSellerInfo() {
               {t('logistics.subject', { subject: preview.subject })}
             </p>
             <p className="font-semibold">{preview.heading}</p>
-            {preview.paragraphs.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {preview.details?.map((row) => (
                 <div key={row.label} className="contents">
@@ -106,6 +103,9 @@ export function EditEventSellerInfo() {
                 </div>
               ))}
             </dl>
+            {preview.paragraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
             <p className="text-xs text-muted-foreground">{t('logistics.example')}</p>
           </div>
         </details>

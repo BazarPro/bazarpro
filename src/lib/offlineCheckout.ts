@@ -37,6 +37,8 @@ export type OfflineState = {
   queue: OfflineSale[];
   /** Per queued sale (deskSaleId): what it took from the sellers' fee caps */
   feeCapSpent?: Record<string, FeeCapSpent>;
+  /** Per queued direct sale: the commission the desk took; the price went to the seller */
+  directTaken?: Record<string, number>;
 };
 
 /** Sales per sync call; the backend takes at most 50 (MAX_SYNC_SALES) */
@@ -63,6 +65,7 @@ const store = createDeviceQueue<OfflineState, OfflineSale, SyncResult>({
       snapshot: parsed.snapshot ?? null,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       feeCapSpent: parsed.feeCapSpent ?? {},
+      directTaken: parsed.directTaken ?? {},
     };
   },
   queueOf: (state) => state.queue,
@@ -74,6 +77,12 @@ const store = createDeviceQueue<OfflineState, OfflineSale, SyncResult>({
       queue.flatMap((sale) => {
         const spent = state.feeCapSpent?.[sale.deskSaleId];
         return spent ? [[sale.deskSaleId, spent]] : [];
+      })
+    ),
+    directTaken: Object.fromEntries(
+      queue.flatMap((sale) => {
+        const taken = state.directTaken?.[sale.deskSaleId];
+        return taken === undefined ? [] : [[sale.deskSaleId, taken]];
       })
     ),
   }),
@@ -184,12 +193,14 @@ function markSold(
 
 /**
  * Keeps a sale on the device; its items count as sold for this desk right away, and a
- * direct sale lowers the fee cap of its sellers by `feeCapSpent`.
+ * direct sale lowers the fee cap of its sellers by `feeCapSpent`. `taken` is what the desk
+ * took for it.
  */
 export async function enqueueSale(
   eventId: string,
   sale: OfflineSale,
-  feeCapSpent?: FeeCapSpent
+  feeCapSpent?: FeeCapSpent,
+  taken?: number
 ): Promise<void> {
   await update(eventId, (state) => {
     if (state.queue.some((queued) => queued.deskSaleId === sale.deskSaleId)) return state;
@@ -199,8 +210,24 @@ export async function enqueueSale(
       feeCapSpent: feeCapSpent
         ? { ...state.feeCapSpent, [sale.deskSaleId]: feeCapSpent }
         : state.feeCapSpent,
+      directTaken:
+        sale.directSale && taken !== undefined
+          ? { ...state.directTaken, [sale.deskSaleId]: taken }
+          : state.directTaken,
     };
   });
+}
+
+/** What this desk took for the sales still waiting, in € by way of payment. */
+export function queuedTakings({ queue, directTaken }: OfflineState) {
+  const cents = { cash: 0, card: 0 };
+  for (const sale of queue) {
+    const taken = sale.directSale
+      ? (directTaken?.[sale.deskSaleId] ?? 0)
+      : sale.items.reduce((sum, item) => sum + item.paid, 0);
+    cents[sale.paymentMethod === 'card' ? 'card' : 'cash'] += Math.round(taken * 100);
+  }
+  return { cash: cents.cash / 100, card: cents.card / 100 };
 }
 
 /**

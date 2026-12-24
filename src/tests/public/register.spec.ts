@@ -30,7 +30,6 @@ test('register-happy-path', async ({ page }, testInfo) => {
   await expect(page.getByText(uniqueEmail)).toBeVisible();
 
   await page.getByLabel('Verifizierungscode').fill('000000');
-  await page.getByRole('button', { name: 'E-Mail bestätigen' }).click();
   await expect(
     page.getByText('Der Code ist ungültig oder abgelaufen. Bitte fordere einen neuen Code an.')
   ).toBeVisible();

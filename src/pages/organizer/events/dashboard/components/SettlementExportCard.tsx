@@ -14,7 +14,14 @@ import { downloadSettlementCsv, downloadSettlementPdf } from '../../../../../lib
  * Download of the settlement for the organizers' records (§ 147 AO). Loads the data on
  * click, so the file always has the latest state.
  */
-export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
+export function SettlementExportCard({
+  eventId,
+  incomplete,
+}: {
+  eventId: Id<'events'>;
+  /** Sales of this device are not booked yet and would be missing */
+  incomplete?: boolean;
+}) {
   const { t } = useTranslation('organizer');
   const client = useApiClient();
   const [busy, setBusy] = useState(false);
@@ -38,12 +45,14 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
         <Archive className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" /> {t('export.cardTitle')}
         <InfoTip>{t('export.cardText')}</InfoTip>
       </h2>
-      <p className="mb-4 text-sm text-muted-foreground">{t('export.cardShort')}</p>
+      <p className="mb-4 text-sm text-muted-foreground">
+        {t(incomplete ? 'export.incomplete' : 'export.cardShort')}
+      </p>
       <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
         <Button
           variant="outline"
           className="h-auto min-h-10 gap-2 whitespace-normal"
-          disabled={busy}
+          disabled={busy || incomplete}
           onClick={() => download('pdf')}
         >
           <FileDown className="h-4 w-4" /> {t('export.pdf')}
@@ -51,7 +60,7 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
         <Button
           variant="outline"
           className="h-auto min-h-10 gap-2 whitespace-normal"
-          disabled={busy}
+          disabled={busy || incomplete}
           onClick={() => download('sellers')}
         >
           <FileSpreadsheet className="h-4 w-4" /> {t('export.csvSellers')}
@@ -59,7 +68,7 @@ export function SettlementExportCard({ eventId }: { eventId: Id<'events'> }) {
         <Button
           variant="outline"
           className="h-auto min-h-10 gap-2 whitespace-normal"
-          disabled={busy}
+          disabled={busy || incomplete}
           onClick={() => download('sales')}
         >
           <FileSpreadsheet className="h-4 w-4" /> {t('export.csvSales')}

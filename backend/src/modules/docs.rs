@@ -552,11 +552,14 @@ pub struct EventProduct {
     /// Returned by the cron after the bazaar, not by a person (#305)
     #[serde(with = "ms_opt")]
     pub auto_returned_at: Option<DateTime<Utc>>,
+    /// Returned by settling the seller (#411)
+    #[serde(skip)]
+    pub returned_by_settlement: bool,
 }
 
 pub const EVENT_PRODUCT_COLUMNS: &str = "ep.id, ep.created_at, ep.event_id, ep.product_id,
     ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note,
-    ep.auto_returned_at";
+    ep.auto_returned_at, ep.returned_by_settlement";
 
 #[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]

@@ -120,7 +120,6 @@ async function registerAndVerify(page: Page, email: string, registerPath?: strin
 
   const verificationCode = await getVerificationCodeForEmail(email);
   await page.getByLabel('Verifizierungscode').fill(verificationCode);
-  await page.getByRole('button', { name: 'E-Mail bestätigen' }).click();
 }
 
 /** A running bazaar takes no more items (#331): one of the demo that is still to come. */

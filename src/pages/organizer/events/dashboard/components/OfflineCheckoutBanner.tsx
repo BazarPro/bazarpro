@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { pendingChangesPath } from '../../../../../lib/pendingChanges';
 import { ArrowRight, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { OfflineNotice } from '../../../../../components/layout/OfflineNotice';
+import { InfoTip } from '../../../../../components/ui/info-tip';
+import { Notice } from '../../../../../components/ui/notice';
 import { Button } from '../../../../../components/ui/button';
 import { dateLocale } from '../../../../../i18n/format';
 import type { CheckoutSnapshot } from '../../../../../lib/offlineCheckout';
@@ -39,12 +40,21 @@ export function OfflineCheckoutBanner({
 
   if (!available) {
     if (!disconnected) return null;
+    // Stays while nothing can be sold: whoever takes money now could not book it
     return (
-      <OfflineNotice
-        title={t('checkout.offline.browserTitle')}
-        details={t('checkout.offline.browser')}
-        reconnect={false}
-      />
+      <Notice
+        variant="warning"
+        role="status"
+        icon={WifiOff}
+        title={
+          <span className="flex items-center gap-1">
+            {t('checkout.offline.browserTitle')}
+            <InfoTip>{t('checkout.offline.browser')}</InfoTip>
+          </span>
+        }
+      >
+        {t('checkout.offline.browserText')}
+      </Notice>
     );
   }
 

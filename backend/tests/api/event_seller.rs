@@ -516,9 +516,13 @@ async fn settling_closes_the_open_offers_of_returned_items(db: PgPool) {
     );
     app.run_jobs().await;
     let sent = app.sent.lock().unwrap();
-    assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].to, "buyer@test.example");
-    assert!(sent[0].html.contains("80,00 €"));
+    // The other one is the seller's settlement
+    assert_eq!(sent.len(), 2);
+    let buyers = sent
+        .iter()
+        .find(|mail| mail.to == "buyer@test.example")
+        .unwrap();
+    assert!(buyers.html.contains("80,00 €"));
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -715,4 +719,140 @@ async fn location_categories(db: PgPool) {
         .body["code"],
         "notFound.category"
     );
+}
+
+/// A settled seller with a sold item, one returned by hand before and one by the settlement.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_settlement_by_mistake_is_taken_back_with_its_items(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let vendor = fixtures::user(&db, "Vendor").await;
+    let event = fixtures::event(
+        &db,
+        EventSpec {
+            features: json!({ "intakeFee": 0.5 }),
+            ..EventSpec::new("Basar", organizer)
+        },
+    )
+    .await;
+    fixtures::role(&db, event, vendor, "seller").await;
+    fixtures::event_seller(&db, event, vendor, 1, false).await;
+    let mut relations = Vec::new();
+    for (title, status) in [("Rad", "sold"), ("Helm", "returned"), ("Ski", "available")] {
+        let product = fixtures::product(&db, vendor, title, 100.0).await;
+        relations.push(fixtures::event_product(&db, event, product, status).await);
+        if status == "sold" {
+            fixtures::purchase(&db, event, product, vendor, (100.0, 10.0, 90.0)).await;
+        }
+    }
+    let as_organizer = fixtures::session(&db, organizer).await;
+    let args = json!({ "eventId": event, "vendorUserId": vendor });
+    let settle = async || {
+        app.mutation(
+            "eventSeller.settleVendor",
+            args.clone(),
+            Some(&as_organizer),
+        )
+        .await
+        .body["value"]
+            .clone()
+    };
+    let statuses = async || -> Vec<String> {
+        sqlx::query_scalar(
+            "SELECT status::text FROM event_products WHERE id = ANY($1) ORDER BY created_at, id",
+        )
+        .bind(&relations)
+        .fetch_all(&db)
+        .await
+        .unwrap()
+    };
+    let undo = async |restore: bool| {
+        let mut args = args.clone();
+        args["restoreItems"] = json!(restore);
+        app.mutation(
+            "eventSeller.unmarkVendorPayoutReceived",
+            args,
+            Some(&as_organizer),
+        )
+        .await
+        .body["value"]
+            .clone()
+    };
+
+    assert_eq!(settle().await, json!({ "returned": 1 }));
+    app.run_jobs().await;
+    {
+        let sent = app.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].to, "vendor@test.example");
+        assert_eq!(sent[0].subject, "Deine Abrechnung: Basar");
+        assert!(
+            sent[0].text.contains(
+                "1 Artikel verkauft: 100,00 €\nProvision: −10,00 €\nAnnahmegebühr: −1,50 €\nAusgezahlt: 88,50 €"
+            ),
+            "{}",
+            sent[0].text
+        );
+        assert!(
+            sent[0]
+                .text
+                .contains("2 nicht verkaufte Artikel gingen an dich zurück.")
+        );
+    }
+    // A second click settles nothing and mails nothing
+    settle().await;
+    app.run_jobs().await;
+    assert_eq!(app.sent.lock().unwrap().len(), 1);
+
+    // Only what this settlement returned goes back on sale
+    assert_eq!(undo(true).await, json!({ "restored": 1 }));
+    assert_eq!(statuses().await, ["sold", "returned", "available"]);
+    app.run_jobs().await;
+    assert_eq!(
+        app.sent.lock().unwrap()[1].subject,
+        "Abrechnung zurückgenommen: Basar"
+    );
+    assert_eq!(undo(true).await, json!({ "restored": 0 }));
+
+    // Without the choice they stay returned, also when taken back once more later
+    settle().await;
+    assert_eq!(undo(false).await, json!({ "restored": 0 }));
+    assert_eq!(statuses().await, ["sold", "returned", "returned"]);
+    settle().await;
+    assert_eq!(undo(true).await, json!({ "restored": 0 }));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_new_seller_gets_a_confirmation_the_team_does_not(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let anna = fixtures::user(&db, "Anna").await;
+    let event = fixtures::event(
+        &db,
+        EventSpec {
+            start_hours: 72,
+            end_hours: 78,
+            ..EventSpec::new("Kinderbasar", organizer)
+        },
+    )
+    .await;
+    for user in [organizer, anna] {
+        let session = fixtures::session(&db, user).await;
+        let joined = app
+            .mutation(
+                "eventSeller.joinEvent",
+                json!({ "eventId": event }),
+                Some(&session),
+            )
+            .await;
+        assert_eq!(joined.status, 200, "{}", joined.body);
+    }
+    app.run_jobs().await;
+    let sent = app.sent.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].to, "anna@test.example");
+    assert_eq!(sent[0].subject, "Du bist dabei: Kinderbasar");
+    assert!(sent[0].text.contains("Deine Nummer: 2"), "{}", sent[0].text);
+    assert!(sent[0].text.contains("Artikel anmelden bis: "));
+    assert!(sent[0].text.contains("https://bazarpro.test/products/new"));
 }

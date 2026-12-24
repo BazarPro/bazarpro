@@ -64,7 +64,7 @@ describe('reminder texts', () => {
     const labels = before.details?.map((d) => d.label);
     expect(labels).toContain('Aufbau');
     expect(labels).not.toContain('Abgabe');
-    expect(before.paragraphs.join(' ')).toContain('Bau deinen Stand auf');
+    expect(before.paragraphs.join(' ')).toContain('Zeig beim Aufbau');
     expect(before.paragraphs.join(' ')).not.toContain('Abgabe');
 
     const after = pickupReminder(direct, { soldCount: 1, payout: -3, unsoldTitles: ['Rad'] }, t);

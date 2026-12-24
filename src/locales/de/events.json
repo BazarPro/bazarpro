@@ -224,8 +224,6 @@
     "streetRequired": "Straße ist erforderlich",
     "cityRequired": "Ort ist erforderlich",
     "countryRequired": "Land ist erforderlich",
-    "basicSaved": "Basisdaten aktualisiert!",
-    "addressSaved": "Adressdaten aktualisiert!",
     "next": "Weiter",
     "saveAddress": "Adresse speichern"
   },

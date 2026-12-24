@@ -249,7 +249,7 @@ export function ProductManagementPage() {
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
   const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
   const pickupEnd = event?.sellerLogistics?.pickupEnd;
-  const now = useNowPassing([event?.endDate, dropoffEnd, pickupEnd]);
+  const now = useNowPassing([event?.startDate, event?.endDate, dropoffEnd, pickupEnd]);
   // Without the right to the sellers' data the backend sends none
   const hasContact =
     !!selectedVendor &&
@@ -407,6 +407,12 @@ export function ProductManagementPage() {
     return products.filter(productMatcher(deferredSearchTerm, vendorById));
   }, [products, deferredSearchTerm, selectedVendorId, vendorById]);
 
+  // A single item, e.g. scanned: the field shows its title instead of the long ID
+  const searchedItem = useMemo(
+    () => (localSearchTerm ? products?.find((p) => p._id === localSearchTerm) : undefined),
+    [products, localSearchTerm]
+  );
+
   const handleBulkAccept = async () => {
     if (!selectedVendorId) return;
     setIsBulkSubmitting(true);
@@ -439,12 +445,20 @@ export function ProductManagementPage() {
     }
   };
 
-  const handleUndoSettlement = async () => {
+  const handleUndoSettlement = async (restoreItems: boolean) => {
     if (!selectedVendorId) return;
     setIsBulkSubmitting(true);
     try {
-      await unmarkVendorPayoutReceived({ eventId, vendorUserId: selectedVendorId });
-      toast.success(t('products.unsettled'));
+      const { restored } = await unmarkVendorPayoutReceived({
+        eventId,
+        vendorUserId: selectedVendorId,
+        ...(restoreItems ? { restoreItems } : {}),
+      });
+      toast.success(
+        restored > 0
+          ? t('products.unsettledRestored', { count: restored })
+          : t('products.unsettled')
+      );
     } catch (e) {
       toast.error(getUserFacingErrorMessage(e));
     } finally {
@@ -623,8 +637,12 @@ export function ProductManagementPage() {
             <div className="relative">
               <SearchInput
                 placeholder={t('products.search')}
+                // Room for the × at the end
+                inputClassName="pr-10"
                 value={
-                  selectedVendorId ? vendorNameById.get(selectedVendorId) || '' : localSearchTerm
+                  selectedVendorId
+                    ? vendorNameById.get(selectedVendorId) || ''
+                    : (searchedItem?.title ?? localSearchTerm)
                 }
                 onChange={(e) => {
                   if (selectedVendorId) setSelectedVendorId(null);
@@ -1105,6 +1123,12 @@ export function ProductManagementPage() {
                 isSubmitting={isBulkSubmitting}
                 onSettle={handleSettle}
                 onUndo={handleUndoSettlement}
+                runningUntil={
+                  event && event.startDate <= now && event.endDate > now ? event.endDate : undefined
+                }
+                restorableCount={
+                  can('return') ? vendorProducts.filter((p) => p.returnedBySettlement).length : 0
+                }
               />
             )}
           </Tabs>

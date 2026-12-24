@@ -10,6 +10,7 @@ import { PasswordInput } from '../../../../components/auth/PasswordInput';
 import { MIN_PASSWORD_LENGTH } from '../../../../shared/constants';
 import { apiErrorCode } from '../../../../lib/errors';
 import { useTranslation } from 'react-i18next';
+import { CodeInput } from './CodeInput';
 
 export function ForgotPasswordForm() {
   const { t } = useTranslation('auth');
@@ -158,16 +159,17 @@ export function ForgotPasswordForm() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="resetCode">{t('verify.code')}</Label>
-              <Input
+              <CodeInput
                 id="resetCode"
-                type="text"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onChange={setCode}
                 placeholder={t('verify.codePlaceholder')}
-                className="text-center text-xl tracking-[0.3em] font-bold h-12 uppercase"
-                required
+                aria-describedby="reset-code-hint"
                 autoFocus
               />
+              <p id="reset-code-hint" className="text-xs text-muted-foreground">
+                {t('verify.codeHint')}
+              </p>
             </div>
 
             <div className="space-y-2">

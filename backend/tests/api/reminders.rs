@@ -178,9 +178,10 @@ async fn the_hourly_job_picks_due_bazaars_only(db: PgPool) {
         &db,
         "UPDATE events SET start_date = now() + interval '47 hours', end_date = now() + interval '53 hours'"
     );
+    // Only the reminder for sellers without items, whose deadline is closer than two days
     assert_eq!(
         soon.due().await,
-        json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [] })
+        json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [], "noItems": [soon.event] })
     );
 
     // Ended an hour ago: pickup reminder; once sent: nothing
@@ -213,7 +214,7 @@ async fn nothing_for_bazaars_that_are_not_approved(db: PgPool) {
         );
         assert_eq!(
             s.due().await,
-            json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [] })
+            json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [], "noItems": [] })
         );
     }
 }
@@ -915,4 +916,48 @@ async fn the_plan_moves_with_the_bazaar_to_another_day(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(starts, noon_in(103));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sellers_without_items_hear_of_the_deadline_once(db: PgPool) {
+    let s = setup(db.clone(), 72).await;
+    let deadline = async |hours: i32| {
+        exec!(
+            &db,
+            "UPDATE events SET features = jsonb_build_object('itemRegistrationEndsAt',
+               extract(epoch FROM date_trunc('second', now()) + make_interval(hours => $2)) * 1000)
+             WHERE id = $1",
+            s.event,
+            hours
+        );
+    };
+    exec!(
+        &db,
+        "UPDATE event_roles SET created_at = now() - interval '3 days'"
+    );
+    deadline(60).await;
+    assert_eq!(s.due().await["noItems"], json!([]));
+    deadline(40).await;
+    assert_eq!(s.due().await["noItems"], json!([s.event]));
+    // Only Ben has nothing registered
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 1);
+    let mails = s.mails().await;
+    assert_eq!(mails[0]["to"], "ben@test.example");
+    assert_eq!(mails[0]["subject"], "Noch keine Artikel für „Fahrradbörse“");
+    assert_eq!(s.due().await["noItems"], json!([]));
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 0);
+
+    // Moved: a new deadline. Who joined just now has read it in the confirmation
+    deadline(30).await;
+    assert_eq!(s.due().await["noItems"], json!([s.event]));
+    exec!(&db, "UPDATE event_roles SET created_at = now()");
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 0);
+
+    // Registration switched off: nothing to remind of
+    deadline(20).await;
+    exec!(
+        &db,
+        "UPDATE events SET features = features || '{\"itemRegistrationOpen\": false}'"
+    );
+    assert_eq!(s.due().await["noItems"], json!([]));
 }

@@ -715,6 +715,8 @@ pub struct ListedProduct {
     /// Returned by the cron after the bazaar (#305)
     #[serde(with = "crate::shape::ms_opt")]
     pub auto_returned_at: Option<DateTime<Utc>>,
+    /// Returned by settling the seller: taking that back can put it on sale again (#411)
+    pub returned_by_settlement: Option<bool>,
 }
 
 async fn listed_products(
@@ -822,6 +824,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             internal_note: None,
             sale: None,
             auto_returned_at: None,
+            returned_by_settlement: None,
         })
         .collect())
 }
@@ -860,6 +863,7 @@ async fn get_products_for_event_management(
                 internal_note: relation.internal_note,
                 sale,
                 auto_returned_at: relation.auto_returned_at,
+                returned_by_settlement: relation.returned_by_settlement.then_some(true),
             }
         })
         .collect())

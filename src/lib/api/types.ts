@@ -1013,6 +1013,8 @@ export interface Api {
         sale: SaleInfo | undefined;
         /** Returned by the nightly cron after the bazaar (#305) */
         autoReturnedAt?: number | undefined;
+        /** Returned by settling the seller; taking that back can restore it (#411) */
+        returnedBySettlement?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -1383,8 +1385,10 @@ export interface Api {
       {
         eventId: Id<'events'>;
         vendorUserId: Id<'users'>;
+        /** Also put the items this settlement returned back on sale (#411) */
+        restoreItems?: boolean | undefined;
       },
-      null
+      { restored: number }
     >;
   };
   feeGroups: {

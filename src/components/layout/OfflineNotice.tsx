@@ -108,7 +108,8 @@ export function OfflineNotice({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          'fixed right-3 top-[calc(4.75rem+env(safe-area-inset-top))] w-max max-w-[calc(100vw-1.5rem)] whitespace-normal text-left sm:absolute sm:right-0 sm:top-[calc(100%+0.75rem)] sm:max-w-sm origin-top-right rounded-2xl border px-3 py-2 text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
+          // On phones in the header beside the icon, so it does not cover the page's title
+          'absolute right-[calc(100%+0.5rem)] -top-3 w-max max-w-[calc(100vw-9.5rem)] whitespace-normal text-left text-xs sm:right-0 sm:top-[calc(100%+0.75rem)] sm:max-w-sm origin-right sm:origin-top-right rounded-2xl border px-3 py-1 sm:py-2 sm:text-sm shadow-lg transition-[opacity,transform] duration-300 ease-out',
           TONES[tone],
           open ? 'opacity-100' : 'pointer-events-none -translate-y-2 scale-50 opacity-0'
         )}
