@@ -22,7 +22,6 @@ import { ImportProblems } from '../import/ImportProblems';
 import { TableFileButton } from '../import/TableFileButton';
 import { SellerNumberBadge } from '../sellers/SellerNumberBadge';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -32,6 +31,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Label } from '../ui/label';
+import { Switch } from '../ui/switch';
 import { addedText } from './addedText';
 
 /** People in the preview */
@@ -141,7 +141,8 @@ export function SellerImportDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      {/* A column instead of the grid: only so the footer can stay in view while scrolling */}
+      <DialogContent className="flex flex-col sm:max-w-2xl *:shrink-0">
         <DialogHeader>
           <DialogTitle>{t('regulars.import.title')}</DialogTitle>
           <DialogDescription>
@@ -215,15 +216,9 @@ export function SellerImportDialog({
               {noEmail > 0 && (
                 <Label
                   htmlFor="seller-import-without-email"
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 font-normal"
                 >
-                  <Checkbox
-                    id="seller-import-without-email"
-                    checked={withoutEmail}
-                    onCheckedChange={(checked) => setWithoutEmail(!!checked)}
-                    className="mt-0.5"
-                  />
-                  <span>
+                  <span className="min-w-0 flex-1">
                     <span className="block font-medium leading-snug">
                       {t('regulars.import.noEmail', { count: noEmail })}
                     </span>
@@ -231,6 +226,11 @@ export function SellerImportDialog({
                       {t('regulars.import.noEmailHint')}
                     </span>
                   </span>
+                  <Switch
+                    id="seller-import-without-email"
+                    checked={withoutEmail}
+                    onCheckedChange={(checked) => setWithoutEmail(!!checked)}
+                  />
                 </Label>
               )}
               {repeated > 0 && (
@@ -296,7 +296,7 @@ export function SellerImportDialog({
           </>
         )}
 
-        <DialogFooter className="items-center gap-3 sm:justify-between">
+        <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 items-center gap-3 rounded-b-2xl border-t bg-card px-5 py-4 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:justify-between sm:px-6">
           <p className="text-xs text-muted-foreground">{t('regulars.nothingSent')}</p>
           <Button
             className="max-sm:w-full"

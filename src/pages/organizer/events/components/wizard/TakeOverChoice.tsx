@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
+import { Switch } from '../../../../../components/ui/switch';
 import { api } from '../../../../../lib/api/functions';
 import { useOptionalQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
@@ -37,15 +37,9 @@ export function TakeOverChoice({
             <Label
               key={id}
               htmlFor={`take-over-${id}`}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
+              className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 font-normal"
             >
-              <Checkbox
-                id={`take-over-${id}`}
-                checked={value[id]}
-                onCheckedChange={(checked) => onChange({ ...value, [id]: !!checked })}
-                className="mt-0.5"
-              />
-              <span>
+              <span className="min-w-0 flex-1">
                 <span className="block font-medium leading-snug">
                   {t(`wizard.takeOver.${id}`, { count })}
                 </span>
@@ -53,6 +47,11 @@ export function TakeOverChoice({
                   {t(`wizard.takeOver.${id}Hint`)}
                 </span>
               </span>
+              <Switch
+                id={`take-over-${id}`}
+                checked={value[id]}
+                onCheckedChange={(checked) => onChange({ ...value, [id]: !!checked })}
+              />
             </Label>
           )
         )}

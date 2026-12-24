@@ -23,12 +23,17 @@ import { PageHeader } from '../../../../components/ui/page-header';
 import { SearchInput } from '../../../../components/ui/search-input';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
+import { useNowPassing } from '../../../../hooks/useNowPassing';
 import { api } from '../../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../../lib/api/react';
 import type { Id, InvitationListEntry, InvitationStatus } from '../../../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { formatDateDEShort } from '../../../../lib/utils';
-import { resolveEventFeatures } from '../../../../shared/eventFeatures';
+import {
+  getRegistrationState,
+  registrationTimes,
+  resolveEventFeatures,
+} from '../../../../shared/eventFeatures';
 
 type Filter = 'all' | 'waiting' | 'invited' | 'joined' | 'declined';
 const FILTERS: Filter[] = ['all', 'waiting', 'invited', 'joined', 'declined'];
@@ -67,6 +72,8 @@ export function RegularSellersPage() {
   const [confirmRemind, setConfirmRemind] = useState(false);
   const [removing, setRemoving] = useState<InvitationListEntry | null>(null);
 
+  const now = useNowPassing(event ? registrationTimes(event) : []);
+
   const feeGroups = useMemo(() => event?.features?.feeGroups ?? [], [event]);
   const others = useMemo(
     () =>
@@ -84,6 +91,8 @@ export function RegularSellersPage() {
   const { entries } = list;
   const numbered = resolveEventFeatures(event).labelMark === 'sellerNumber';
   const over = event.endDate < Date.now();
+  // Open for everyone from the start: an invitation gives nobody a head start then
+  const together = !over && getRegistrationState(event, now).open;
   const counts = Object.fromEntries(
     FILTERS.map((option) => [option, entries.filter((e) => matches(option, e.status)).length])
   ) as Record<Filter, number>;
@@ -130,7 +139,15 @@ export function RegularSellersPage() {
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
         title={t('regulars.title')}
-        description={t(numbered ? 'regulars.textNumbered' : 'regulars.text')}
+        description={t(
+          together
+            ? numbered
+              ? 'regulars.textTogetherNumbered'
+              : 'regulars.textTogether'
+            : numbered
+              ? 'regulars.textNumbered'
+              : 'regulars.text'
+        )}
         actions={
           entries.length > 0 &&
           !over && (

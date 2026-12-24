@@ -345,7 +345,17 @@ export function SellerManagementPage() {
         />
       )}
 
-      {canBroadcast && <RegularsBar eventId={eventId as Id<'events'>} />}
+      {canBroadcast && (
+        <RegularsBar
+          eventId={eventId as Id<'events'>}
+          offer={
+            !!event &&
+            event.startDate > Date.now() &&
+            !!vendors &&
+            !vendors.some((vendor) => !vendor.isHelper)
+          }
+        />
+      )}
 
       {clashingCodes.size > 0 && (
         <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>

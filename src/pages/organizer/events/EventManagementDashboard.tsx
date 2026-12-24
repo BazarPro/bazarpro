@@ -316,7 +316,13 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
-          {canLead && event.endDate >= now && <RegularsBar eventId={eventId} openOnly />}
+          {canLead && event.endDate >= now && (
+            <RegularsBar
+              eventId={eventId}
+              openOnly
+              offer={event.startDate > now && !vendors.some((vendor) => !vendor.isHelper)}
+            />
+          )}
           {canLead && event.endDate < now && (
             <Notice
               icon={CalendarPlus}
