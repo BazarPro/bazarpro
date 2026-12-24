@@ -98,11 +98,12 @@ struct EventArgs {
 }
 
 /// Sales by time, sellers by number; with name and address as the settlement shows them
-/// (from the seller row's snapshot once the bazaar is over). Event team with the right to
-/// see the cash summary.
+/// (from the seller row's snapshot once the bazaar is over). Event team with the rights to
+/// see the cash summary and the sellers' data.
 async fn get_export(ctx: &mut Ctx, args: EventArgs) -> AppResult<Export> {
     let event_id = args.event_id.0;
     require_permission(ctx, event_id, Permission::CashSummary).await?;
+    require_permission(ctx, event_id, Permission::SellerData).await?;
     ctx.read(Topic::Event(event_id));
     let event = docs::event(ctx.conn(), event_id)
         .await?

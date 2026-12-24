@@ -895,6 +895,14 @@ export class ApiClient {
     return { signingIn: result.signingIn };
   }
 
+  /** Demo and review instances: signs in as another demo account (modules::demo_tools). */
+  async switchDemoAccount(userId: string): Promise<void> {
+    const response = await this.post('/api/auth/demo-switch', { userId });
+    const { token } = (await response.json()) as { token?: string };
+    if (token) this.app?.setToken(token);
+    await this.refreshSession();
+  }
+
   /** The app's OAuth deep link `bazarpro://auth?code=…` came back. */
   async completeAppSignIn(code: string) {
     const verifier = this.oauthVerifier;

@@ -15,7 +15,8 @@ export type HelperAction = {
   vendor: {
     _id: Id<'users'>;
     name?: string | null;
-    helperPermissions?: HelperPermission[] | undefined;
+    ownPermissions?: HelperPermission[] | undefined;
+    shiftPermissions?: HelperPermission[] | undefined;
   };
 };
 
@@ -37,7 +38,7 @@ const HELPER_DIALOG = {
 /** What the dialog starts with: the helper's rights when editing, all for a new helper */
 function initialPermissions(action: HelperAction | null): HelperPermission[] {
   return action?.mode === 'edit'
-    ? (action.vendor.helperPermissions ?? [...HELPER_PERMISSIONS])
+    ? (action.vendor.ownPermissions ?? [...HELPER_PERMISSIONS])
     : [...HELPER_PERMISSIONS];
 }
 
@@ -110,6 +111,15 @@ export function HelperRoleDialog({
     >
       {action && action.mode !== 'remove' && (
         <HelperPermissionsFields value={permissions} onChange={setPermissions} />
+      )}
+      {!!action?.vendor.shiftPermissions?.length && (
+        <p className="text-sm text-muted-foreground">
+          {t('sellers.shiftRightsStay', {
+            rights: action.vendor.shiftPermissions
+              .map((right) => t(`sellers.roleShort.${right}`))
+              .join(', '),
+          })}
+        </p>
       )}
       {action?.mode === 'edit' && (
         <Button

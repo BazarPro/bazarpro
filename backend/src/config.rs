@@ -31,6 +31,9 @@ pub struct Config {
     /// Origins of the mobile app (Capacitor), allowed to call the API with a bearer token
     pub app_origins: Vec<String>,
     pub mode: InstanceMode,
+    /// Demo and review instances only: the tools of `modules::demo_tools`, which also need
+    /// the demo mode. Only the server's environment turns them on, never the admin area.
+    pub demo_tools: bool,
     /// Self-hosting: this account becomes administrator once its address is verified.
     pub admin_email: Option<String>,
     pub smtp: Option<SmtpConfig>,
@@ -222,6 +225,7 @@ impl Config {
                 Some("single") => InstanceMode::Single,
                 _ => InstanceMode::Platform,
             },
+            demo_tools: env_bool("DEMO_TOOLS", false),
             admin_email: env("ADMIN_EMAIL"),
             smtp,
             email_from: decode_email_from(env("AUTH_EMAIL_FROM")),
@@ -286,6 +290,7 @@ impl Config {
             site_url: "https://bazarpro.test".to_owned(),
             app_origins: DEFAULT_APP_ORIGINS.split(',').map(str::to_owned).collect(),
             mode: InstanceMode::Platform,
+            demo_tools: false,
             admin_email: None,
             smtp: None,
             email_from: "BazarPro <noreply@bazarpro.test>".to_owned(),

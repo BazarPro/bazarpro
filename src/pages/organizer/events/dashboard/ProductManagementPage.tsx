@@ -249,6 +249,16 @@ export function ProductManagementPage() {
   const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
   const pickupEnd = event?.sellerLogistics?.pickupEnd;
   const now = useNowPassing([event?.endDate, dropoffEnd, pickupEnd]);
+  // Without the right to the sellers' data the backend sends none
+  const hasContact =
+    !!selectedVendor &&
+    [
+      selectedVendor.email,
+      selectedVendor.contactEmail,
+      selectedVendor.phone,
+      selectedVendor.street,
+      selectedVendor.city,
+    ].some(Boolean);
   const canReject = can('intake') && !!event && event.endDate >= now;
   const dropoffOver = dropoffEnd !== undefined && dropoffEnd < now;
   const canRejectAll = !selectedVendor && canReject && notHandedIn.length > 0;
@@ -281,7 +291,7 @@ export function ProductManagementPage() {
     canLead &&
     !!selectedVendor &&
     !selectedVendor.paid &&
-    (event?.features?.feeGroups?.length ?? 0) > 0;
+    !!event?.features?.feeGroups?.some((group) => group.assignment !== 'shifts');
 
   const stats = useMemo(() => {
     const announced = vendorProducts.filter((p) => p.status === 'announced').length;
@@ -755,17 +765,19 @@ export function ProductManagementPage() {
                   {selectedVendor.excluded && <ExcludedBadge exclusion={selectedVendor.excluded} />}
                   <FeeGroupBadge group={selectedVendor.feeGroup} />
                 </div>
-                <button
-                  onClick={() => setIsContactExpanded(!isContactExpanded)}
-                  className="flex items-center gap-1 text-xs text-primary font-medium mt-1 hover:underline"
-                >
-                  {isContactExpanded ? (
-                    <ChevronUp className="h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="h-3 w-3" />
-                  )}
-                  {isContactExpanded ? t('products.hideDetails') : t('products.showContact')}
-                </button>
+                {hasContact && (
+                  <button
+                    onClick={() => setIsContactExpanded(!isContactExpanded)}
+                    className="flex items-center gap-1 text-xs text-primary font-medium mt-1 hover:underline"
+                  >
+                    {isContactExpanded ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
+                    {isContactExpanded ? t('products.hideDetails') : t('products.showContact')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -804,9 +816,11 @@ export function ProductManagementPage() {
                   >
                     {t('products.printItems')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => handlePrintSeller('settlement')}>
-                    {t('products.printSettlement')}
-                  </DropdownMenuItem>
+                  {!selectedVendor.amountsHidden && (
+                    <DropdownMenuItem onSelect={() => handlePrintSeller('settlement')}>
+                      {t('products.printSettlement')}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               {(canChooseFeeGroup ||
@@ -830,20 +844,22 @@ export function ProductManagementPage() {
                         groups={event?.features?.feeGroups ?? []}
                       />
                     )}
-                    {canManageHelper && selectedVendor.isHelper && (
+                    {canManageHelper && selectedVendor.ownPermissions && (
                       <DropdownMenuItem
                         onSelect={() => setHelperAction({ mode: 'edit', vendor: selectedVendor })}
                       >
                         <SlidersHorizontal /> {t('sellers.editPermissions')}
                       </DropdownMenuItem>
                     )}
-                    {canManageHelper && !selectedVendor.isHelper && !selectedVendor.excluded && (
-                      <DropdownMenuItem
-                        onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
-                      >
-                        <ShieldCheck /> {t('sellers.appointHelper')}
-                      </DropdownMenuItem>
-                    )}
+                    {canManageHelper &&
+                      !selectedVendor.ownPermissions &&
+                      !selectedVendor.excluded && (
+                        <DropdownMenuItem
+                          onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
+                        >
+                          <ShieldCheck /> {t('sellers.appointHelper')}
+                        </DropdownMenuItem>
+                      )}
                     {canExclude && !selectedVendor.excluded && (
                       <>
                         {(canManageHelper || canChooseFeeGroup) && <DropdownMenuSeparator />}
@@ -902,7 +918,7 @@ export function ProductManagementPage() {
           )}
 
           {/* Collapsible Contact Info */}
-          {isContactExpanded && (
+          {isContactExpanded && hasContact && (
             <div className="mb-6 p-4 bg-muted/40 rounded-lg space-y-4 animate-in slide-in-from-top-2">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">

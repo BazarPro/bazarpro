@@ -31,6 +31,8 @@ services:
       - SITE_URL=https://{{ subdomain }}.{{ domain_name }}
       - BAZARPRO_MODE={{ bazarpro_mode }}
       - RUST_LOG=warn
+      # Switch accounts, move bazaars in time and fill them (backend modules::demo_tools)
+      - DEMO_TOOLS=true
       # All mails go to Mailpit, nothing leaves the server
       - AUTH_SMTP_HOST=mailpit-review-{{ pr_id }}
       - AUTH_SMTP_PORT=1025

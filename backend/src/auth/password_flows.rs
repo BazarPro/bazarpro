@@ -18,6 +18,7 @@ use super::users::{
     normalize_email,
 };
 use crate::AppState;
+use crate::demo;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
 use crate::mail::{self, VerificationMail};
@@ -105,21 +106,27 @@ pub async fn handler(
     };
     Ok(match outcome {
         Outcome::CodeSent | Outcome::Reactivated => (jar, Json(waiting)),
-        Outcome::SignedIn { token } if session::is_app(&headers) => (
-            jar,
-            Json(SignInResult {
-                signing_in: true,
-                token: Some(token),
-            }),
-        ),
-        Outcome::SignedIn { token } => (
-            jar.add(session::cookie(&state.config, token)),
-            Json(SignInResult {
-                signing_in: true,
-                token: None,
-            }),
-        ),
+        Outcome::SignedIn { token } => signed_in(&state, &headers, jar, token),
     })
+}
+
+/// The new session as cookie, or for the mobile app as token in the answer.
+pub fn signed_in(
+    state: &AppState,
+    headers: &HeaderMap,
+    jar: CookieJar,
+    token: String,
+) -> (CookieJar, Json<SignInResult>) {
+    let app = session::is_app(headers);
+    let result = SignInResult {
+        signing_in: true,
+        token: app.then(|| token.clone()),
+    };
+    if app {
+        (jar, Json(result))
+    } else {
+        (jar.add(session::cookie(&state.config, token)), Json(result))
+    }
 }
 
 fn invalid_credentials() -> AppError {
@@ -418,11 +425,14 @@ async fn run_flow(
             let Some(secret) = account.secret.clone() else {
                 return Err(invalid_credentials());
             };
+            // The demo tools know the demo accounts by this hash, so there it stays or returns
+            let demo_account = state.config.demo_tools && password == demo::PASSWORD;
             let verified = password::verify(password.clone(), secret).await?;
             if !verified.matches {
                 return Err(invalid_credentials());
             }
             let rehashed = match verified.needs_rehash {
+                _ if demo_account => Some(demo::PASSWORD_HASH.to_owned()),
                 true => Some(password::hash(password).await?),
                 false => None,
             };

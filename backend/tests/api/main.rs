@@ -11,6 +11,7 @@ mod auth;
 mod broadcasts;
 mod categories;
 mod demo;
+mod demo_tools;
 mod event_invitations;
 mod event_roles;
 mod event_seller;

@@ -19,6 +19,8 @@
     "anonymous": "Anonym",
     "profileImage": "Profilbild von {{name}}",
     "openMenu": "Menü öffnen",
+    "demoTools": "Demo-Werkzeuge",
+    "demoToolsShortcut": "Demo-Werkzeuge (Strg+K oder ⌘K)",
     "demoMode": "Demo-Modus: Dies ist eine Demonstrationsseite. Es finden keine echten Basare statt.",
     "scan": "QR-Code scannen"
   },

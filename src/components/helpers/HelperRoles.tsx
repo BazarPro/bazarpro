@@ -4,7 +4,7 @@ import type { VendorWithCalculations } from '../../lib/api/types';
 import { cn } from '../../lib/utils';
 import { HELPER_PERMISSIONS } from '../../shared/constants';
 import { Badge } from '../ui/badge';
-import { rightsOf } from './volunteerNames';
+import { isShiftRight, rightsOf } from './volunteerNames';
 
 /** What a helper does: their rights in the app, then their tasks in the volunteer plan */
 export function HelperRoles({
@@ -24,7 +24,13 @@ export function HelperRoles({
         <div>
           {rights.length === HELPER_PERMISSIONS.length
             ? t('sellers.allRights')
-            : rights.map((right) => t(`sellers.roleShort.${right}`)).join(', ')}
+            : rights
+                .map((right) =>
+                  vendor && isShiftRight(vendor, right)
+                    ? t('sellers.byShift', { right: t(`sellers.roleShort.${right}`) })
+                    : t(`sellers.roleShort.${right}`)
+                )
+                .join(', ')}
         </div>
       )}
       {!!tasks?.length && (

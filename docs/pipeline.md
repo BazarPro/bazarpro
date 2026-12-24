@@ -104,6 +104,7 @@ Provides a live URL for every Pull Request to facilitate manual testing and stak
 - **`deploy-review`**: Provisions an ephemeral instance of the application on the production server, accessible via a unique subdomain (e.g., `https://review-<PR-ID>.<DOMAIN>`). Each review app runs its own backend and Postgres (`/api` on the same subdomain); a one-shot `seed` container loads the demo data with photos on first start.
   - Later deploys keep the data; the seed only moves the running demo bazaars (the showcase "Fahrradbörse Bürgerhalle (alle Funktionen)" and the kids' bazaar) to today.
   - Every mail of the review app (login codes, notifications, receipts) goes to its own [Mailpit](https://mailpit.axllent.org/) and never leaves the server. The inbox is at `https://review-<PR-ID>-mail.<DOMAIN>` (user `review`, password from the repository secret `REVIEW_MAIL_PASSWORD`; without the secret the inbox is not exposed).
+  - The demo tools (`DEMO_TOOLS=true`, see [Development](development.md#demo-tools)) switch accounts, move bazaars in time and fill them with sellers and items.
 - **`cleanup-review`**: Runs when the PR is closed or merged and removes the review instance, including its database and files, from the server.
 
 ### 7. `deploy-demo` (Demo Instance)

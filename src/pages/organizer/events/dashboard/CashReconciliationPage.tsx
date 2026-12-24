@@ -292,10 +292,13 @@ export function CashReconciliationPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <SettlementExportCard eventId={eventId as Id<'events'>} />
-        <ProofOfOffersCard eventId={eventId as Id<'events'>} />
-      </div>
+      {/* Both list the sellers with name, address and revenue */}
+      {can('sellerData') && (
+        <div className="grid gap-6 md:grid-cols-2">
+          <SettlementExportCard eventId={eventId as Id<'events'>} />
+          <ProofOfOffersCard eventId={eventId as Id<'events'>} />
+        </div>
+      )}
     </div>
   );
 }

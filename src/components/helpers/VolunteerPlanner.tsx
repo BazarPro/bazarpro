@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { useVolunteerChange } from '../../hooks/useVolunteerChange';
@@ -50,9 +51,9 @@ import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { HelperPickerDialog } from './HelperPickerDialog';
 import { HelperRoleDialog, type HelperAction } from './HelperRoleDialog';
 import { VolunteerTeam } from './VolunteerTeam';
-import { RewardsDialog, TaskEditorDialog, Templates } from './VolunteerSetup';
+import { TaskEditorDialog, Templates } from './VolunteerSetup';
 import { VolunteerTaskDialog } from './VolunteerTaskDialog';
-import { entryName, helpersOf } from './volunteerNames';
+import { entryName, helpersOf, needsRelease } from './volunteerNames';
 
 type Filter = 'all' | 'open' | 'confirm' | 'team';
 /** Marks a right in the app among the task titles of the filter */
@@ -80,7 +81,6 @@ export function VolunteerPlanner({
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string>();
   const [editor, setEditor] = useState<Editor>();
-  const [rewardsOpen, setRewardsOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -88,11 +88,16 @@ export function VolunteerPlanner({
   const now = useNowPassing(plan?.tasks.flatMap((task) => [task.starts, task.ends]) ?? []);
   if (!plan) return <PageSkeleton />;
 
-  const { tasks, entries, rewards } = plan;
+  const { tasks, entries } = plan;
+  const steps = event.features?.feeGroups?.filter((g) => g.assignment === 'shifts').length;
   const entriesOf = (task: VolunteerTask) => entries.filter((entry) => entry.taskId === task.id);
   const nameOf = (entry: VolunteerEntry) => entryName(entry, vendors);
   const unconfirmed = (task: VolunteerTask) =>
     task.starts <= now && entriesOf(task).some((entry) => !entry.confirmed);
+  const unreleased = (task: VolunteerTask) =>
+    task.ends > now &&
+    entriesOf(task).some((entry) => needsRelease(entry, task, vendors, event.organizerId));
+  const toCheck = (task: VolunteerTask) => unreleased(task) || unconfirmed(task);
 
   const titles = (supplies: boolean) => [
     ...new Set(tasks.filter((task) => task.supplies === supplies).map((task) => task.title)),
@@ -105,7 +110,7 @@ export function VolunteerPlanner({
   const visible = tasks.filter(
     (task) =>
       (filter !== 'open' || (freePlaces(task) > 0 && task.ends > now)) &&
-      (filter !== 'confirm' || unconfirmed(task)) &&
+      (filter !== 'confirm' || toCheck(task)) &&
       (!shownRole || task.title === shownRole) &&
       (!wanted || entriesOf(task).some((entry) => nameOf(entry).toLowerCase().includes(wanted)))
   );
@@ -144,7 +149,7 @@ export function VolunteerPlanner({
   const over = event.endDate < now;
 
   const { taken, free, total } = staffing(tasks);
-  const toConfirm = tasks.filter(unconfirmed).length;
+  const toConfirm = tasks.filter(toCheck).length;
   const opened = tasks.find((task) => task.id === openId);
 
   const print = async () => {
@@ -210,7 +215,7 @@ export function VolunteerPlanner({
 
       {tasks.length === 0 ? (
         <>
-          <Templates event={event} save={save} busy={busy} hasRewards={rewards.length > 0} />
+          <Templates event={event} save={save} busy={busy} />
           {teamList}
         </>
       ) : (
@@ -228,18 +233,12 @@ export function VolunteerPlanner({
               leftText={t('free', { count: free })}
               fullText={t('full')}
             />
-            {rewards.length > 0 && (
-              <span className="text-muted-foreground">
-                {t('bonusLevels', { count: rewards.length })}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              className="sm:ml-auto"
-              onClick={() => setRewardsOpen(true)}
-            >
-              <Gift /> {t('bonus')}
+            {/* Lower fees for helpers are set with the other fees */}
+            <Button asChild variant="outline" size="sm" className="sm:ml-auto">
+              <Link to={`/events/view/${event._id}/settings?tab=fees`}>
+                <Gift />
+                {steps ? t('bonusLevels', { count: steps }) : t('bonus')}
+              </Link>
             </Button>
           </section>
 
@@ -253,7 +252,7 @@ export function VolunteerPlanner({
                 <TabsTrigger value="all">{t('all')}</TabsTrigger>
                 <TabsTrigger value="open">{t('open')}</TabsTrigger>
                 <TabsTrigger value="confirm">
-                  {t('toConfirm')}
+                  {t('toCheck')}
                   {toConfirm > 0 && (
                     <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold tabular-nums text-warning-soft-foreground">
                       {toConfirm}
@@ -331,7 +330,13 @@ export function VolunteerPlanner({
                       time={taskTime(task, locale)}
                       over={task.ends <= now}
                       names={entriesOf(task).map(nameOf)}
-                      toConfirm={unconfirmed(task)}
+                      badge={
+                        unreleased(task)
+                          ? t('toRelease')
+                          : unconfirmed(task)
+                            ? t('toConfirm')
+                            : undefined
+                      }
                       onOpen={() => setOpenId(task.id)}
                     />
                   </li>
@@ -365,15 +370,6 @@ export function VolunteerPlanner({
           busy={busy}
           {...editor}
           onClose={() => setEditor(undefined)}
-        />
-      )}
-      {rewardsOpen && (
-        <RewardsDialog
-          event={event}
-          rules={rewards}
-          save={save}
-          busy={busy}
-          onClose={() => setRewardsOpen(false)}
         />
       )}
       <HelperPickerDialog
@@ -413,7 +409,7 @@ function TaskRow({
   time,
   over,
   names,
-  toConfirm,
+  badge,
   onOpen,
 }: {
   task: VolunteerTask;
@@ -421,7 +417,8 @@ function TaskRow({
   /** Free places of a shift that is over are no news */
   over: boolean;
   names: string[];
-  toConfirm: boolean;
+  /** What the organizer has to do for it */
+  badge?: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
@@ -437,15 +434,24 @@ function TaskRow({
           {time}
         </span>
         <span className="min-w-0 max-sm:contents">
-          <span className="block break-words font-medium max-sm:order-1">{task.title}</span>
+          <span className="block break-words font-medium max-sm:order-1">
+            {task.title}
+            {task.permissions.length > 0 && (
+              <ShieldCheck
+                role="img"
+                aria-label={t('hasRights')}
+                className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
+              />
+            )}
+          </span>
           <span className="block break-words text-xs text-muted-foreground max-sm:order-3">
             {names.length ? names.join(', ') : t('nobody')}
           </span>
         </span>
       </span>
-      {toConfirm && (
+      {badge && (
         <Badge variant="warning" className="max-sm:hidden">
-          {t('toConfirm')}
+          {badge}
         </Badge>
       )}
       <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">

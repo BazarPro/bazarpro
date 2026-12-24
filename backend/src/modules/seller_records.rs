@@ -14,10 +14,9 @@ use uuid::Uuid;
 
 use super::category_fields::{self, Attribute};
 use super::docs::{self, Event, Product, User};
-use super::event_roles::require_team;
+use super::event_roles::{Permission, require_permission};
 use super::sales;
 use crate::error::{AppError, AppResult};
-use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
 use crate::shape::{Id, ms, ms_opt};
@@ -457,11 +456,10 @@ fn attributes(
 }
 
 /// Every item the team accepted on site, as recorded then, with the seller's recorded
-/// details and the sale; and sales without such a record (from before). Event team only.
+/// details and the sale; and sales without such a record (from before). Team with the right to the sellers' data.
 async fn get_proof_of_offers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Proof> {
     let event_id = args.event_id.0;
-    require_team(ctx, event_id).await?;
-    ctx.read(Topic::Event(event_id));
+    require_permission(ctx, event_id, Permission::SellerData).await?;
     let event = docs::event(ctx.conn(), event_id)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;

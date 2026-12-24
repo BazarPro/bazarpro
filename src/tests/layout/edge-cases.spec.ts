@@ -308,6 +308,19 @@ test('seller: overview, search, items, sales', async ({ page }, testInfo) => {
   await check(page, testInfo, 'seller-account');
 });
 
+/** Opens a bazaar from the overview of the organizer; returns its path. */
+async function openBazaar(page: Page, title: string | RegExp) {
+  // The chosen bazaar is a link, the others are a row with "Verwalten"
+  await page.goto('/my-events');
+  const link = page.getByRole('link', { name: title });
+  const row = page.getByRole('listitem').filter({ hasText: title });
+  await expect(link.or(row).first()).toBeVisible();
+  if (await link.count()) await link.first().click();
+  else await row.getByRole('button', { name: 'Verwalten' }).click();
+  await page.waitForURL(/\/events\/view\/[^/]+$/);
+  return new URL(page.url()).pathname;
+}
+
 test('organizer: bazaars and every page of both', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await signIn(page, ORGANIZER, 'organizer');
@@ -319,20 +332,40 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
     ['upcoming', LONG_TITLE],
     ['running', WORD_TITLE],
   ] as const) {
-    // The chosen bazaar is a link, the others are a row with "Verwalten"
-    await page.goto('/my-events');
-    const link = page.getByRole('link', { name: title });
-    const row = page.getByRole('listitem').filter({ hasText: title });
-    await expect(link.or(row).first()).toBeVisible();
-    if (await link.count()) await link.first().click();
-    else await row.getByRole('button', { name: 'Verwalten' }).click();
-    await page.waitForURL(/\/events\/view\/[^/]+$/);
-    const bazaar = new URL(page.url()).pathname;
+    const bazaar = await openBazaar(page, title);
     for (const tab of ['', '/sellers', '/products', '/checkout', '/cash', '/promo', '/settings']) {
       await page.goto(`${bazaar}${tab}`);
       await page.waitForLoadState('networkidle');
       await check(page, testInfo, `organizer-${name}${tab.replace('/', '-') || '-overview'}`);
     }
+  }
+});
+
+test('organizer: a long name does not widen the window of a shift', async ({ page }, testInfo) => {
+  await signIn(page, ORGANIZER, 'organizer');
+  await page.goto(`${await openBazaar(page, WORD_TITLE)}/volunteers`);
+  await page.getByRole('button', { name: 'Helferplan erstellen' }).click();
+  await page.getByRole('button', { name: /Aufbau/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('barth');
+  await expect(dialog.getByRole('button', { name: /^Bartholomäus-/ })).toBeVisible();
+  for (const [name, width] of [
+    ['phone', 360],
+    ['laptop', 1280],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const theme of ['light', 'dark'] as const) {
+      // Without a reload, which would close the window
+      await page.evaluate(
+        (dark) => document.documentElement.classList.toggle('dark', dark),
+        theme === 'dark'
+      );
+      const path = testInfo.outputPath(`shift-${name}-${theme}.png`);
+      await page.screenshot({ path, animations: 'disabled' });
+      await testInfo.attach(`shift-${name}-${theme}`, { path, contentType: 'image/png' });
+    }
+    const wider = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(wider, `sideways scrolling on a ${name}`).toBeLessThanOrEqual(0);
   }
 });
 

@@ -409,7 +409,6 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         {isSeller && (
           <div className="mb-6 space-y-6 empty:hidden">
-            {!exclusion && <VolunteerSignup event={event} />}
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
           </div>
@@ -495,6 +494,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                 </a>
               </div>
             )}
+
+            {isSeller && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
           <div className="max-md:order-first">

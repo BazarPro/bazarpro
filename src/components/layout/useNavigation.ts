@@ -206,7 +206,7 @@ export function useNavigation({
           alsoActiveOn: `/events/view/${eventId}/regulars`,
           current: at('sellers'),
         },
-        ...(isAdmin || roles?.includes('organizer')
+        ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
           ? [
               {
                 icon: Calendar,

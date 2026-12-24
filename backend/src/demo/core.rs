@@ -130,6 +130,7 @@ pub async fn insert_feature_showcase(
             "priceOffers": true,
             "minimumPrice": true,
             "questions": true,
+            "volunteerPlan": true,
             // Sellers and items still come in while it runs (#331)
             "itemRegistrationEndsAt": ends_at.timestamp_millis(),
         })

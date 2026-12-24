@@ -85,10 +85,12 @@ function HelperRow({
           size="sm"
           className="shrink-0"
           aria-label={t('rightsFor', { name })}
-          onClick={() => onRights({ mode: editable.isHelper ? 'edit' : 'add', vendor: editable })}
+          onClick={() =>
+            onRights({ mode: editable.ownPermissions ? 'edit' : 'add', vendor: editable })
+          }
         >
           <ShieldCheck />
-          {t(editable.isHelper ? 'changeRights' : 'giveRightsShort')}
+          {t(editable.ownPermissions ? 'changeRights' : 'giveRightsShort')}
         </Button>
       )}
     </div>

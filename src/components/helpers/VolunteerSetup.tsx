@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { CakeSlice, GlassWater, ListPlus, Plus, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { SaveVolunteerChange } from '../../hooks/useVolunteerChange';
@@ -9,26 +8,19 @@ import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import { localTime, toLocalValue } from '../../lib/eventDates';
 import { formatBerlinDate, formatBerlinRange } from '../../shared/berlinTime';
+import { HELPER_PERMISSIONS, type HelperPermission } from '../../shared/constants';
 import {
   copyTasks,
   splitTask,
   suggestedTasks,
   taskTime,
   type PlanningEvent,
-  type Reward,
   type TaskDetails,
   type VolunteerTask,
 } from '../../shared/volunteers';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { NativeSelect } from '../ui/native-select';
 
@@ -66,6 +58,7 @@ export function TaskEditorDialog({
   onClose,
 }: Props & { task?: VolunteerTask; supplies: boolean; onClose: () => void }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const [preset, setPreset] = useState<Preset>('custom');
   const [title, setTitle] = useState(task?.title ?? '');
   const [variants, setVariants] = useState<[string, number][]>(() =>
@@ -73,6 +66,7 @@ export function TaskEditorDialog({
   );
   const [capacity, setCapacity] = useState<number | undefined>(task?.capacity);
   const [minutes, setMinutes] = useState(0);
+  const [permissions, setPermissions] = useState<HelperPermission[]>(task?.permissions ?? []);
   const sum = variants.reduce((total, [, limit]) => total + limit, 0);
   const places = capacity ?? (variants.length ? Math.min(999, sum) : 4);
   const locked = !!task?.taken;
@@ -105,6 +99,7 @@ export function TaskEditorDialog({
               starts: locked ? task.starts : localTime(read('starts')),
               ends: locked ? task.ends : localTime(read('ends')),
               supplies,
+              permissions,
               variants: Object.fromEntries(variants.map(([v, n]) => [v.trim(), n])),
             };
             const tasks = minutes ? splitTask(data, minutes) : [data];
@@ -249,6 +244,34 @@ export function TaskEditorDialog({
             {t(supplies ? 'listNote' : 'note')}
             <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
           </label>
+          {!supplies && (
+            <fieldset className="min-w-0 space-y-2 rounded-lg bg-muted p-3 text-sm sm:col-span-2">
+              <legend className="sr-only">{t('shiftRights')}</legend>
+              <p aria-hidden className="font-medium">
+                {t('shiftRights')}
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {HELPER_PERMISSIONS.map((right) => (
+                  <label key={right} className="flex cursor-pointer items-center gap-2">
+                    <Checkbox
+                      checked={permissions.includes(right)}
+                      onCheckedChange={(on) =>
+                        setPermissions(
+                          HELPER_PERMISSIONS.filter((p) =>
+                            p === right ? !!on : permissions.includes(p)
+                          )
+                        )
+                      }
+                    />
+                    <span className="min-w-0 break-words">{tOrganizer(`roleShort.${right}`)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t(task?.taken ? 'shiftRightsChange' : 'shiftRightsHint')}
+              </p>
+            </fieldset>
+          )}
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={onClose}>
               {t('cancel')}
@@ -264,7 +287,7 @@ export function TaskEditorDialog({
 }
 
 /** The start of an empty plan: a proposal from the bazaar's times or an earlier bazaar. */
-export function Templates({ event, save, busy, hasRewards }: Props & { hasRewards: boolean }) {
+export function Templates({ event, save, busy }: Props) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
   const id = useId();
@@ -304,14 +327,6 @@ export function Templates({ event, save, busy, hasRewards }: Props & { hasReward
       formatBerlinDate(row.starts, locale) === date && formatBerlinDate(row.ends, locale) === date
   );
   const tooMany = selected.some((batch) => !batch.length) || tasks.length > 250;
-  const rules = plan?.rewards.flatMap((rule) => {
-    const old = previous?.features?.feeGroups?.find((g) => g.id === rule.groupId);
-    const match = event.features?.feeGroups?.find(
-      (g) =>
-        g.assignment !== 'selfDeclared' && g.label === old?.label && g.commission === old.commission
-    );
-    return match ? [{ ...rule, groupId: match.id }] : [];
-  });
   const count = tasks.reduce((sum, row) => sum + row.capacity, 0);
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -407,9 +422,6 @@ export function Templates({ event, save, busy, hasRewards }: Props & { hasReward
       </ul>
       <div className="space-y-2 border-t p-4 text-sm sm:px-5">
         {previous && plan && !base.length && <p>{t('empty')}</p>}
-        {hasRewards && previous && <p>{t('keepBonus')}</p>}
-        {!hasRewards && !!rules?.length && <p>{t('bonusLevels', { count: rules.length })}</p>}
-        {!hasRewards && rules?.length !== plan?.rewards.length && <p>{t('missing')}</p>}
         {invalid && <p role="alert">{t('invalidCapacity')}</p>}
         {tooMany && <p role="alert">{t('tooMany')}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -419,135 +431,13 @@ export function Templates({ event, save, busy, hasRewards }: Props & { hasReward
           <Button
             disabled={busy || !tasks.length || tooMany || invalid}
             className="max-sm:w-full"
-            onClick={() => void save({ type: 'add', tasks, rules: hasRewards ? undefined : rules })}
+            onClick={() => void save({ type: 'add', tasks })}
           >
             {t('create')}
           </Button>
         </div>
       </div>
     </section>
-  );
-}
-
-/** Cheaper fees for sellers who help: from how many shifts on which fee group applies. */
-export function RewardsDialog({
-  event,
-  save,
-  busy,
-  rules,
-  onClose,
-}: Props & { rules: Reward[]; onClose: () => void }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const groups = event.features?.feeGroups?.filter((g) => g.assignment !== 'selfDeclared') ?? [];
-  const [rows, setRows] = useState(rules);
-  const patch = (index: number, value: Partial<Reward>) =>
-    setRows(rows.map((row, i) => (index === i ? { ...row, ...value } : row)));
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('bonus')}</DialogTitle>
-          <DialogDescription>{t('bonusHint')}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-4 text-sm"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await save({ type: 'rewards', rules: rows })) onClose();
-          }}
-        >
-          {!groups.length && (
-            <div className="space-y-3 rounded-xl border border-dashed p-5 text-center">
-              <p>{t('groupHint')}</p>
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/events/view/${event._id}/settings?tab=fees`}>{t('fees')}</Link>
-              </Button>
-            </div>
-          )}
-          {rows.map((row, i) => (
-            <div key={i} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
-              <label className={`${field} w-20`}>
-                {t('threshold')}
-                <Input
-                  type="number"
-                  required
-                  min={1}
-                  max={250}
-                  value={row.minimum || ''}
-                  onChange={(e) => patch(i, { minimum: Number(e.target.value) })}
-                />
-              </label>
-              <label className={`${field} min-w-32 flex-1`}>
-                {t('kind')}
-                <NativeSelect
-                  value={String(row.supplies)}
-                  onChange={(e) => patch(i, { supplies: e.target.value === 'true' })}
-                >
-                  <option value="false">{t('shifts')}</option>
-                  <option value="true">{t('lists')}</option>
-                </NativeSelect>
-              </label>
-              <label className={`${field} min-w-40 flex-1`}>
-                {t('group')}
-                <NativeSelect
-                  required
-                  value={groups.some((g) => g.id === row.groupId) ? row.groupId : ''}
-                  onChange={(e) => patch(i, { groupId: e.target.value })}
-                >
-                  <option value="">—</option>
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.label} · {g.commission} %
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('removeRule')}
-                onClick={() => setRows(rows.filter((_, j) => j !== i))}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
-          {groups.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={rows.length >= 16}
-              onClick={() =>
-                setRows([
-                  ...rows,
-                  {
-                    supplies: false,
-                    minimum:
-                      1 + Math.max(0, ...rows.filter((r) => !r.supplies).map((r) => r.minimum)),
-                    groupId: groups[0].id,
-                  },
-                ])
-              }
-            >
-              <Plus /> {t('rule')}
-            </Button>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('cancel')}
-            </Button>
-            {(rules.length > 0 || rows.length > 0) && (
-              <Button type="submit" disabled={busy}>
-                {t('save')}
-              </Button>
-            )}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

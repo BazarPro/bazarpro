@@ -812,6 +812,10 @@ async fn no_shift_reminder_after_withdrawal_exclusion_or_when_switched_off(db: P
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn only_who_was_put_down_by_the_organizer_is_reminded_of_a_shift_starting_soon(db: PgPool) {
     let s = setup(db.clone(), 60).await;
+    exec!(
+        &db,
+        "UPDATE events SET features = '{\"volunteerPlan\": true}'"
+    );
     let soon = Utc::now().timestamp_millis() + 600_000;
     let desk = shift(&db, s.event, "Kasse", soon, "").await;
     let (organizer, dora): (Uuid, Uuid) = sqlx::query_as(

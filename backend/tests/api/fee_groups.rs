@@ -17,6 +17,7 @@ fn groups() -> Value {
         "intakeFee": 1,
         "maxItemsPerSeller": 2,
         "photosOptional": true,
+        "volunteerPlan": true,
         "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END,
         "feeGroups": [
             { "id": "members", "label": "Vereinsmitglieder", "commission": 5,
@@ -547,16 +548,18 @@ async fn groups_are_checked_when_saved(db: PgPool) {
     let mut more_helpers = group("Aufbauhelfer", 2.0);
     more_helpers["assignment"] = json!("helpers");
     assert_eq!(
-        save(json!([helpers, more_helpers])).await["code"],
+        save(json!([helpers.clone(), more_helpers])).await["code"],
         "event.feeGroupHelpersTwice"
     );
-    // At most 4 groups per bazaar
-    let five: Vec<Value> = ["A", "B", "C", "D", "E"]
+    // At most 8 groups per bazaar, the one for helpers not counted
+    let many: Vec<Value> = ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
         .iter()
         .map(|label| group(label, 5.0))
         .collect();
-    assert_eq!(save(json!(five)).await["code"], "event.feeGroupsTooMany");
-    assert_eq!(save(json!(five[..4])).await["value"], Value::Null);
+    assert_eq!(save(json!(many)).await["code"], "event.feeGroupsTooMany");
+    let mut eight = many[..8].to_vec();
+    eight.push(helpers.clone());
+    assert_eq!(save(json!(eight)).await["value"], Value::Null);
     let mut twice = group("mitglieder", 5.0);
     twice["id"] = json!("other");
     assert_eq!(
@@ -801,6 +804,41 @@ impl Market {
             )
             .await
     }
+    /// Replaces the helper group by steps for finished shifts
+    async fn steps(&self, steps: Value) {
+        sqlx::query(
+            "UPDATE events SET features = jsonb_set(features, '{feeGroups}',
+               (SELECT COALESCE(jsonb_agg(g), '[]') FROM jsonb_array_elements(features->'feeGroups') g
+                WHERE g->>'assignment' <> 'helpers') || $2) WHERE id = $1",
+        )
+        .bind(self.event)
+        .bind(steps)
+        .execute(&self.db)
+        .await
+        .unwrap();
+    }
+    async fn rights(&self, session: &str) -> Value {
+        self.app
+            .query(
+                "eventRoles.getMyPermissionsForEvent",
+                json!({"eventId":self.event}),
+                Some(session),
+            )
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    }
+    async fn set_helper(&self, name: &str, user: Uuid, permissions: Option<Value>) {
+        let mut args = json!({"eventId":self.event,"userId":user});
+        if let Some(permissions) = permissions {
+            args["permissions"] = permissions;
+        }
+        self.app
+            .mutation(&format!("eventRoles.{name}"), args, Some(&self.organizer))
+            .await
+            .ok();
+    }
     async fn plan(&self, session: &str) -> Value {
         self.app
             .query(
@@ -874,13 +912,23 @@ async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
         .await
         .ok();
     assert_eq!(preview.body["value"]["recipients"], 1);
-    let rules = json!({"type":"rewards","rules":[{"supplies":true,"minimum":1,"groupId":"bakers"},{"supplies":false,"minimum":1,"groupId":"helpers"}]});
-    m.volunteer(&m.organizer, rules).await.ok();
+    m.steps(json!([
+        step("cakes", 1, true, 3.),
+        step("shifts", 1, false, 0.)
+    ]))
+    .await;
     let (product, relation) = m.announced(seller, "Rad", 100.).await;
     m.accept(relation, &m.organizer).await.ok();
     m.sell(relation).await;
     assert_eq!(m.commission(product).await, 10.);
     let mine = m.plan(&a).await;
+    // Nobody can be put into a step by hand
+    let assign = json!({"eventId":m.event,"sellerId":seller,"groupId":"shifts"});
+    let assigned = m
+        .app
+        .mutation("feeGroups.assignFeeGroup", assign, Some(&m.organizer))
+        .await;
+    assert_eq!(assigned.body["code"], "feeGroup.unknown");
     for (i, fee) in [(2usize, 3.), (0, 0.)] {
         let entry = mine["entries"]
             .as_array()
@@ -896,8 +944,263 @@ async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
         m.volunteer(&m.organizer, confirm).await.ok();
         assert_eq!(m.commission(product).await, fee);
     }
-    assert_eq!(m.my_group(&a).await["applied"], "helpers");
-    assert_eq!(m.vendor(seller).await["feeGroup"]["label"], "Helfer");
+    assert_eq!(m.my_group(&a).await["applied"], "shifts");
+    let vendor = m.vendor(seller).await;
+    assert_eq!(vendor["feeGroup"]["label"], "shifts");
+    // A step has all fees of its own, like any other group: here no intake fee of 1 €
+    assert_eq!(vendor["payout"], json!(100.));
+}
+
+fn step(id: &str, minimum: u32, supplies: bool, commission: f64) -> Value {
+    json!({"id":id,"label":id,"commission":commission,"assignment":"shifts",
+           "minimum":minimum,"supplies":supplies})
+}
+
+fn shift(title: &str, starts: i64, permissions: Value) -> Value {
+    json!({"starts":starts,"ends":starts+3_600_000,"title":title,"capacity":3,
+           "instructions":"","supplies":false,"variants":{},"permissions":permissions})
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn rights_of_a_shift_need_the_release_of_the_organizer(db: PgPool) {
+    let m = Market::new(db).await;
+    let (anna, a) = m.join("Anna", None).await;
+    let (ben, b) = m.join("Ben", None).await;
+    let start = chrono::Utc::now().timestamp_millis() + 3_600_000;
+    let desk = shift("Kasse", start, json!(["sale"]));
+    let intake = shift("Annahme", start + 7_200_000, json!(["intake"]));
+    m.volunteer(&m.organizer, json!({"type":"add","tasks":[desk, intake]}))
+        .await
+        .ok();
+    let tasks = m.plan(&a).await["tasks"].clone();
+    let join =
+        |i: usize, seller: Option<Uuid>| json!({"type":"join","id":tasks[i]["id"],"seller":seller});
+    let entry_of = async |user: Uuid, i: usize| -> Value {
+        m.plan(&m.organizer).await["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["userId"] == json!(user) && e["taskId"] == tasks[i]["id"])
+            .cloned()
+            .unwrap()
+    };
+
+    // Signing up alone gives no rights, and nobody releases themselves
+    m.volunteer(&a, join(0, None)).await.ok();
+    assert_eq!(m.rights(&a).await, json!([]));
+    let mine = entry_of(anna, 0).await;
+    let release = |released: bool| json!({"type":"release","id":mine["id"],"released":released});
+    assert_eq!(
+        m.volunteer(&a, release(true)).await.body["code"],
+        "auth.forbidden"
+    );
+    m.volunteer(&m.organizer, release(true)).await.ok();
+    assert_eq!(m.rights(&a).await, json!(["sale"]));
+    // Such a helper pays the usual fees and has no rights in person
+    let vendor = m.vendor(anna).await;
+    assert_eq!(vendor["feeGroup"], Value::Null, "{vendor}");
+    assert_eq!(vendor["ownPermissions"], Value::Null);
+    assert_eq!(vendor["shiftPermissions"], json!(["sale"]));
+
+    // Put down by the organizer: at once, and in addition to the rights in person
+    m.set_helper("addCoOrganizerForEvent", anna, Some(json!(["return"])))
+        .await;
+    m.volunteer(&m.organizer, join(1, Some(anna))).await.ok();
+    assert_eq!(m.rights(&a).await, json!(["intake", "sale", "return"]));
+    m.set_helper("setHelperPermissions", anna, Some(json!(["payout"])))
+        .await;
+    assert_eq!(m.rights(&a).await, json!(["intake", "sale", "payout"]));
+
+    // Off the shift: only its rights go. Revoked in person: those of the shift stay
+    let second = entry_of(anna, 1).await["id"].clone();
+    m.volunteer(&m.organizer, json!({"type":"leave","id":second}))
+        .await
+        .ok();
+    assert_eq!(m.rights(&a).await, json!(["sale", "payout"]));
+    m.set_helper("removeCoOrganizerForEvent", anna, None).await;
+    assert_eq!(m.rights(&a).await, json!(["sale"]));
+
+    // Changed rights of the shift reach who is released, not who only signed up
+    m.volunteer(&b, join(0, None)).await.ok();
+    let edit = |permissions: Value| json!({"type":"edit","id":tasks[0]["id"],"task":shift("Kasse", start, permissions)});
+    m.volunteer(&m.organizer, edit(json!(["cashSummary"])))
+        .await
+        .ok();
+    assert_eq!(m.rights(&a).await, json!(["cashSummary"]));
+    assert_eq!(m.rights(&b).await, json!([]));
+
+    // Taken back, and the role goes with the last right
+    m.volunteer(&m.organizer, release(false)).await.ok();
+    assert_eq!(m.rights(&a).await, json!([]));
+    assert_eq!(m.vendor(anna).await["isHelper"], false);
+
+    // Excluded: no rights, and the shift gives none any more
+    m.volunteer(
+        &m.organizer,
+        json!({"type":"release","id":entry_of(ben, 0).await["id"],"released":true}),
+    )
+    .await
+    .ok();
+    assert_eq!(m.rights(&b).await, json!(["cashSummary"]));
+    m.app
+        .mutation(
+            "eventExclusions.exclude",
+            json!({"eventId":m.event,"userId":ben}),
+            Some(&m.organizer),
+        )
+        .await
+        .ok();
+    m.volunteer(&m.organizer, edit(json!(["sale"]))).await.ok();
+    assert_eq!(m.rights(&b).await, json!([]));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
+    let m = Market::new(db.clone()).await;
+    let (anna, a) = m.join("Anna", None).await;
+    let start = chrono::Utc::now().timestamp_millis() + 3_600_000;
+    let tasks = [shift("Kasse", start, json!(["sale"]))];
+    m.volunteer(&m.organizer, json!({"type":"add","tasks":tasks}))
+        .await
+        .ok();
+    let id = m.plan(&a).await["tasks"][0]["id"].clone();
+    m.volunteer(&m.organizer, json!({"type":"join","id":id,"seller":anna}))
+        .await
+        .ok();
+    // Without a choice an appointment gives everything
+    m.set_helper("addCoOrganizerForEvent", anna, None).await;
+    assert_eq!(m.rights(&a).await.as_array().unwrap().len(), 6);
+    // Leaving the bazaar ends the shift and its rights, not the appointment
+    m.app
+        .mutation("events.leaveEvent", json!({"eventId":m.event}), Some(&a))
+        .await
+        .ok();
+    let shifts: Vec<Vec<String>> = sqlx::query_scalar(
+        "SELECT shift_permissions FROM event_roles WHERE event_id = $1 AND user_id = $2",
+    )
+    .bind(m.event)
+    .bind(anna)
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(shifts, vec![Vec::<String>::new()]);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_plan_is_a_switch_and_helpers_pay_less_in_one_way_only(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let session = fixtures::session(&db, organizer).await;
+    let id = fixtures::event(&db, EventSpec::new("Basar", organizer)).await;
+    let args = crate::events::edit_args(&app, &session, id).await;
+    let save = async |features: Value| {
+        let mut args = args.clone();
+        args["features"] = features;
+        app.mutation("events.editEvent", args, Some(&session))
+            .await
+            .body
+    };
+    let change = async |action: Value| {
+        app.mutation(
+            "volunteers.change",
+            json!({"eventId":id,"action":action}),
+            Some(&session),
+        )
+        .await
+        .body
+    };
+    let start = chrono::Utc::now().timestamp_millis() + 3_600_000;
+    let add = json!({"type":"add","tasks":[shift("Kasse", start, json!([]))]});
+    assert_eq!(change(add.clone()).await["code"], "volunteers.off");
+    let steps = json!([step("one", 1, false, 5.), step("three", 3, false, 0.)]);
+    assert_eq!(
+        save(json!({"feeGroups":steps})).await["code"],
+        "event.shiftFeesNeedPlan"
+    );
+    let both = json!([step("one", 1, false, 5.),
+        {"id":"helpers","label":"Helfer","commission":0,"assignment":"helpers"}]);
+    assert_eq!(
+        save(json!({"volunteerPlan":true,"feeGroups":both})).await["code"],
+        "event.helperFeesTwice"
+    );
+    for wrong in [
+        json!([step("a", 0, false, 5.)]),
+        json!([step("a", 2, false, 5.), step("b", 2, false, 3.)]),
+    ] {
+        assert_eq!(
+            save(json!({"volunteerPlan":true,"feeGroups":wrong})).await["code"],
+            "event.shiftStep"
+        );
+    }
+    assert_eq!(
+        save(json!({"volunteerPlan":true,"feeGroups":steps})).await["value"],
+        Value::Null
+    );
+    assert_eq!(change(add).await["value"], Value::Null);
+    let plan = async || {
+        app.query(
+            "volunteers.plan",
+            json!({"eventId":id,"roster":true}),
+            Some(&session),
+        )
+        .await
+        .body["value"]
+            .clone()
+    };
+    let task = plan().await["tasks"][0]["id"].clone();
+    assert_eq!(
+        change(json!({"type":"join","id":task,"guest":"Eva"})).await["value"],
+        Value::Null
+    );
+    // Somebody relies on it now
+    let off = json!({"volunteerPlan":false,"feeGroups":[]});
+    assert_eq!(save(off.clone()).await["code"], "volunteers.inUse");
+    // An older app does not know the switch: it stays on
+    assert_eq!(save(json!({})).await["value"], Value::Null);
+    let entry = plan().await["entries"][0]["id"].clone();
+    change(json!({"type":"leave","id":entry})).await;
+    assert_eq!(save(off).await["value"], Value::Null);
+    assert_eq!(plan().await["tasks"], json!([]));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn steps_an_admin_adds_later_lower_the_sales_booked(db: PgPool) {
+    let m = Market::new(db.clone()).await;
+    let (seller, _) = m.join("Anna", None).await;
+    let start = chrono::Utc::now().timestamp_millis() + 3_600_000;
+    let tasks = [shift("Kasse", start, json!([]))];
+    m.volunteer(&m.organizer, json!({"type":"add","tasks":tasks}))
+        .await
+        .ok();
+    let id = m.plan(&m.organizer).await["tasks"][0]["id"].clone();
+    m.volunteer(&m.organizer, json!({"type":"join","id":id,"seller":seller}))
+        .await
+        .ok();
+    let entry = m.plan(&m.organizer).await["entries"][0]["id"].clone();
+    m.volunteer(
+        &m.organizer,
+        json!({"type":"confirm","id":entry,"confirmed":true}),
+    )
+    .await
+    .ok();
+    let (product, relation) = m.announced(seller, "Rad", 100.).await;
+    m.accept(relation, &m.organizer).await.ok();
+    m.sell(relation).await;
+    assert_eq!(m.commission(product).await, 10.);
+    let mut features = groups();
+    let list = features["feeGroups"].as_array_mut().unwrap();
+    list.retain(|group| group["id"] != "helpers");
+    list.push(step("shifts", 1, false, 2.));
+    m.steps(json!([])).await;
+    let admin = fixtures::admin(&db, "Admin").await;
+    let admin = fixtures::session(&db, admin).await;
+    let mut args = crate::events::edit_args(&m.app, &m.organizer, m.event).await;
+    args["features"] = features;
+    m.app
+        .mutation("events.editEvent", args, Some(&admin))
+        .await
+        .ok();
+    assert_eq!(m.commission(product).await, 2.);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

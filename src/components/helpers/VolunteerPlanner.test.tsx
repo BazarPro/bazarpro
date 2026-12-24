@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { useQuery, useMutation } from '../../lib/api/react';
 import { getFunctionName } from '../../lib/api/functions';
@@ -23,6 +23,7 @@ const event: PlanningEvent = {
   title: 'Herbstbasar',
   location: 'Ulm',
   organizerId: 'org' as Id<'users'>,
+  commission: 10,
   startDate: Date.UTC(2099, 8, 19, 8),
   endDate: Date.UTC(2099, 8, 19, 11, 30),
 };
@@ -37,10 +38,20 @@ const task = {
   supplies: false,
   instructions: '',
   variants: {},
+  permissions: [],
 };
 let plan: VolunteerPlan;
+// Radix checkboxes in a form measure themselves
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
 beforeEach(() => {
-  plan = { tasks: [task], entries: [], rewards: [] };
+  plan = { tasks: [task], entries: [] };
   change.mockReset().mockResolvedValue(null);
   vi.mocked(useMutation).mockReturnValue(change as unknown as ReturnType<typeof useMutation>);
   vi.mocked(useQuery).mockImplementation(((ref: unknown, args: unknown) =>
@@ -58,6 +69,7 @@ const entry = {
   guest: null,
   variant: null,
   confirmed: false,
+  released: false,
 };
 const showPlan = (shown = event) =>
   render(
@@ -65,10 +77,10 @@ const showPlan = (shown = event) =>
       <VolunteerPlanner event={shown} vendors={[anna]} />
     </MemoryRouter>
   );
-const showSignup = () =>
+const showSignup = (hash = '#mithelfen', shown = event) =>
   render(
-    <MemoryRouter>
-      <VolunteerSignup event={event} />
+    <MemoryRouter initialEntries={[`/public-events/basar${hash}`]}>
+      <VolunteerSignup event={shown} />
     </MemoryRouter>
   );
 const add = (what: string) => {
@@ -165,7 +177,14 @@ describe('volunteer planning', () => {
     expect(screen.getByRole('button', { name: /Kasse/ })).toBeVisible();
   });
   it('lists everybody who helps with their rights and tasks, filters by right and appoints', () => {
-    const ben = { _id: 'ben', name: 'Ben Kurz', isHelper: true, helperPermissions: ['sale'] };
+    const ben = {
+      _id: 'ben',
+      name: 'Ben Kurz',
+      isHelper: true,
+      helperPermissions: ['sale', 'intake'],
+      ownPermissions: ['sale'],
+      shiftPermissions: ['intake'],
+    };
     plan.entries = [entry, { ...entry, id: 'f', userId: null, guest: 'Eva' }];
     render(
       <MemoryRouter>
@@ -186,11 +205,53 @@ describe('volunteer planning', () => {
     expect(rows()).toEqual(['Ben Kurz']);
     fireEvent.click(screen.getByRole('button', { name: 'App-Rechte von Ben Kurz' }));
     expect(screen.getByText('Helfer-Rechte ändern')).toBeVisible();
+    // Only the rights given in person can be changed here
+    expect(screen.getByRole('checkbox', { name: /^Kasse:/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^Warenannahme/ })).not.toBeChecked();
+    expect(screen.getByText(/Durch den Helferplan zusätzlich: Warenannahme/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     fireEvent.change(screen.getByLabelText('Nach Aufgabe filtern'), { target: { value: 'Kasse' } });
     expect(rows()).toEqual(['Anna Beck', 'Eva']);
     fireEvent.click(screen.getByRole('button', { name: 'App-Rechte von Anna Beck' }));
     expect(screen.getByRole('button', { name: 'Als Helfer ernennen' })).toBeVisible();
+  });
+  it('gives a shift rights and releases who signed up alone', async () => {
+    plan.tasks = [
+      { ...task, permissions: ['sale'] },
+      { ...task, id: 'b', title: 'Abbau' },
+    ];
+    plan.entries = [entry, { ...entry, id: 'f', taskId: 'b' }];
+    showPlan();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /^Zu prüfen/ }));
+    expect(screen.queryByRole('button', { name: /Abbau/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Kasse.*Freigabe offen/ }));
+    expect(screen.getByText('App-Rechte dieser Schicht: Kasse')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'App-Rechte für Anna Beck freigeben' }));
+    expect(change).toHaveBeenLastCalledWith({
+      eventId: 'basar',
+      action: { type: 'release', id: 'e', released: true },
+    });
+    // One change at a time
+    const again = screen.getByRole('button', { name: 'App-Rechte für Anna Beck freigeben' });
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Warenannahme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(change.mock.lastCall?.[0].action.task.permissions).toEqual(['intake', 'sale']);
+  });
+  it('tells sellers what finished shifts save them', () => {
+    const step = { id: 's', label: '', assignment: 'shifts' as const };
+    showSignup('#mithelfen', {
+      ...event,
+      features: {
+        feeGroups: [
+          { ...step, commission: 5, minimum: 1 },
+          { ...step, id: 't', commission: 0, minimum: 2, supplies: true },
+        ],
+      },
+    });
+    expect(screen.getByText(/^Ab 1 Schicht: 5 % Provision statt 10 %, sobald/)).toBeVisible();
+    expect(screen.getByText(/^Ab 2 Mitbringlisten: 0 % Provision statt 10 %/)).toBeVisible();
   });
   it('adds a seller or somebody without an account from the same field', () => {
     showPlan();
@@ -224,6 +285,21 @@ describe('volunteer planning', () => {
       eventId: 'basar',
       action: { type: 'join', id: 'a', guest: 'Eva', variant: 'Birne' },
     });
+  });
+  it('stays folded up until it is opened, and says what is inside', () => {
+    plan.entries = [entry];
+    plan.tasks = [
+      task,
+      { ...task, id: 'b', title: 'Abbau', starts: task.ends, ends: task.ends + 1 },
+    ];
+    showSignup('');
+    const heading = screen.getByRole('button', {
+      name: /Mithelfen.*1 Zusage von dir · .* freie Plätze/,
+    });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Bei Abbau zusagen' })).toBeNull();
+    fireEvent.click(heading);
+    expect(screen.getByRole('button', { name: 'Bei Abbau zusagen' })).toBeVisible();
   });
   it('lets a seller join with one tap, without a role or another user', () => {
     showSignup();
