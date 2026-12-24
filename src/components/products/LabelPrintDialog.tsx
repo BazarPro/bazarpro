@@ -1,8 +1,8 @@
+import { Notice } from '../../components/ui/notice';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, Printer } from 'lucide-react';
-import { Alert, AlertDescription } from '../ui/alert';
+import { Printer } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -201,18 +201,8 @@ export function LabelPrintDialog({
             {mark === 'none' && <p className="text-muted-foreground">{t('labels.reusable')}</p>}
           </div>
 
-          {numbered && (
-            <Alert variant="warning">
-              <AlertTriangle />
-              <AlertDescription>{t('labels.numbered')}</AlertDescription>
-            </Alert>
-          )}
-          {clash && (
-            <Alert variant="warning">
-              <AlertTriangle />
-              <AlertDescription>{t('labels.clash')}</AlertDescription>
-            </Alert>
-          )}
+          {numbered && <Notice variant="warning">{t('labels.numbered')}</Notice>}
+          {clash && <Notice variant="warning">{t('labels.clash')}</Notice>}
 
           {sections.map(({ format, perPage }) => (
             <div key={format} className="space-y-1.5">

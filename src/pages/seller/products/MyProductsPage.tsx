@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../../lib/utils';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { ActionNotice } from '../../../components/ui/action-notice';
+import { Notice } from '../../../components/ui/notice';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { useApiClient, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
@@ -42,8 +42,7 @@ import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { findProductsToComplete, type ProductToComplete } from '../../../lib/productCompletion';
 import { leftFromLast, oldLabelsFit } from '../../../lib/takeAlong';
 import { uploadImages } from '../../../lib/uploadImages';
-import { AlertTriangle, FileDown, Printer, ScanLine, Tag, Trash2 } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
+import { FileDown, Printer, ScanLine, Tag, Trash2 } from 'lucide-react';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { Trans, useTranslation } from 'react-i18next';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
@@ -663,12 +662,9 @@ export function MyProductsPage() {
     <div className="">
       <div className="page-wide">
         {clashingEvents.length > 0 && (
-          <Alert variant="warning" className="mb-4">
-            <AlertTriangle />
-            <AlertDescription>
-              {t('labels.clashAt', { bazaars: clashingEvents.map((e) => e.title).join(', ') })}
-            </AlertDescription>
-          </Alert>
+          <Notice variant="warning" className="mb-4">
+            {t('labels.clashAt', { bazaars: clashingEvents.map((e) => e.title).join(', ') })}
+          </Notice>
         )}
         <MyProductsPageHeader
           onCreateProduct={onCreateProduct}
@@ -725,7 +721,7 @@ export function MyProductsPage() {
             />
 
             {takeAlong && !isBulkSelectionEnabled && !isEventSelectionMode && (
-              <ActionNotice
+              <Notice
                 className="mb-4"
                 icon={ScanLine}
                 title={t('takeAlong.hint', {
@@ -746,7 +742,7 @@ export function MyProductsPage() {
                     : 'takeAlong.hintTextNewLabels',
                   { count: takeAlong.left.products.length, event: takeAlong.target.title }
                 )}
-              </ActionNotice>
+              </Notice>
             )}
 
             {isBulkSelectionEnabled && !isEventSelectionMode && (
@@ -882,20 +878,22 @@ export function MyProductsPage() {
               <>
                 {/* The one thing to do before the bazaar: print what has no label yet */}
                 {!isEventSelectionMode && withoutLabel.length > 0 && (
-                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-warning-soft-foreground">
-                    <Printer className="h-5 w-5 shrink-0" />
-                    <p className="min-w-0 flex-1 text-sm font-medium">
-                      {t('myProducts.labelsMissing', { count: withoutLabel.length })}
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setMissingLabelsOpen(true)}
-                      className="max-sm:w-full"
-                    >
-                      {t('myProducts.printMissing')}
-                    </Button>
-                  </div>
+                  <Notice
+                    variant="warning"
+                    icon={Printer}
+                    title={t('myProducts.labelsMissing', { count: withoutLabel.length })}
+                    className="mb-4"
+                    action={
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setMissingLabelsOpen(true)}
+                        className="max-sm:w-full"
+                      >
+                        {t('myProducts.printMissing')}
+                      </Button>
+                    }
+                  />
                 )}
                 {!isEventSelectionMode && filterStatus === 'available' && hiddenSoldCount > 0 && (
                   <p className="text-sm text-muted-foreground mb-4">

@@ -1,6 +1,6 @@
 import { SearchInput } from '../../../../components/ui/search-input';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
-import { ActionNotice } from '../../../../components/ui/action-notice';
+import { Notice } from '../../../../components/ui/notice';
 import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
 import { useMutation, useQuery } from '../../../../lib/api/react';
@@ -1113,7 +1113,7 @@ export function ProductManagementPage() {
 
       {/* After the drop-off: turn down the rest at once */}
       {showRejectNotice && (
-        <ActionNotice
+        <Notice
           icon={PackageX}
           title={
             dropoffOver && dropoffEnd !== undefined
@@ -1129,7 +1129,7 @@ export function ProductManagementPage() {
           {dropoffOver
             ? t('products.notHandedIn', { count: notHandedIn.length })
             : t('products.notHandedInYet', { count: notHandedIn.length })}
-        </ActionNotice>
+        </Notice>
       )}
 
       <ProductManagementList

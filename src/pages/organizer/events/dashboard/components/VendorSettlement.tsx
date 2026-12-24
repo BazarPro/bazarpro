@@ -1,6 +1,7 @@
+import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { useState } from 'react';
-import { Banknote, CheckCircle2, Info, PackageOpen } from 'lucide-react';
+import { Banknote, Info, PackageOpen } from 'lucide-react';
 import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
@@ -59,16 +60,10 @@ export function VendorSettlement({
   if (vendor.paid) {
     return (
       <div className="space-y-3">
-        <div className="flex items-start gap-3 rounded-xl border border-success/40 bg-success-soft p-4 text-success-soft-foreground">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-          <div>
-            <p className="font-semibold">{t('settle.settled')}</p>
-            <p className="text-sm">
-              {settledText}
-              {returnedCount > 0 && t('settle.returned', { count: returnedCount })}.
-            </p>
-          </div>
-        </div>
+        <Notice variant="success" title={t('settle.settled')}>
+          {settledText}
+          {returnedCount > 0 && t('settle.returned', { count: returnedCount })}.
+        </Notice>
         <Button
           variant="ghost"
           size="sm"
@@ -137,13 +132,9 @@ export function VendorSettlement({
   // No money either way and nothing to give back: there is nothing to confirm
   if (vendor.settlement === 'clear') {
     return (
-      <div className="flex items-start gap-3 rounded-xl border border-success/40 bg-success-soft p-4 text-success-soft-foreground">
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-        <div>
-          <p className="font-semibold">{t('settle.clear')}</p>
-          <p className="text-sm">{t('settle.clearText')}</p>
-        </div>
-      </div>
+      <Notice variant="success" title={t('settle.clear')}>
+        {t('settle.clearText')}
+      </Notice>
     );
   }
 

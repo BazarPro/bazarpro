@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { Button } from '../../../../components/ui/button';
@@ -12,7 +13,6 @@ import { EventApprovalBadge } from '../../../../components/events/EventApprovalB
 import { EventPublicationBadge } from '../../../../components/events/EventPublicationBadge';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { eventApproval } from '../../../../lib/eventApproval';
-import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';
 import { Trash2 } from 'lucide-react';
 import { EditEventForm } from '../EditEventForm';
 import { EventSettingsSummary } from './components/EventSettingsSummary';
@@ -72,14 +72,11 @@ export function SettingsPage() {
     </span>
   );
   const approvalNotice = (isRejected || isPending) && (
-    <Alert variant={isRejected ? 'destructive' : 'default'}>
-      <AlertTitle>{t('settingsPage.approval')}</AlertTitle>
-      <AlertDescription>
-        {isRejected
-          ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
-          : t('settingsPage.reviewing')}
-      </AlertDescription>
-    </Alert>
+    <Notice variant={isRejected ? 'destructive' : 'default'} title={t('settingsPage.approval')}>
+      {isRejected
+        ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
+        : t('settingsPage.reviewing')}
+    </Notice>
   );
 
   // The last thing on the page, quiet: deleting is rare and cannot be undone

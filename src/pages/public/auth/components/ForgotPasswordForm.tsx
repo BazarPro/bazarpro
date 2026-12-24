@@ -1,11 +1,11 @@
+import { Notice } from '../../../../components/ui/notice';
 import { useEffect, useState } from 'react';
 import { useAuthActions } from '../../../../lib/api/react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { toast } from 'sonner';
-import { Mail, ShieldCheck, Check, X, ArrowRight } from 'lucide-react';
+import { Mail, ShieldCheck, ArrowRight } from 'lucide-react';
 import { PasswordInput } from '../../../../components/auth/PasswordInput';
 import { MIN_PASSWORD_LENGTH } from '../../../../shared/constants';
 import { apiErrorCode } from '../../../../lib/errors';
@@ -111,21 +111,15 @@ export function ForgotPasswordForm() {
       </div>
 
       {error && (
-        <Alert variant="destructive" className="animate-in zoom-in-95 duration-300">
-          <AlertDescription className="flex items-center gap-2">
-            <X className="h-4 w-4" />
-            {error}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="destructive" className="animate-in zoom-in-95 duration-300">
+          {error}
+        </Notice>
       )}
 
       {info && (
-        <Alert className="animate-in zoom-in-95 duration-300">
-          <AlertDescription className="flex items-center gap-2">
-            <Check className="h-4 w-4" />
-            {info}
-          </AlertDescription>
-        </Alert>
+        <Notice role="status" className="animate-in zoom-in-95 duration-300">
+          {info}
+        </Notice>
       )}
 
       {!isRequested ? (

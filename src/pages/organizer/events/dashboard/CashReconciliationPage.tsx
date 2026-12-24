@@ -1,10 +1,11 @@
+import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useQuery } from '../../../../lib/api/react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, CreditCard, Users } from 'lucide-react';
+import { ArrowRight, Banknote, CreditCard, Users } from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
@@ -116,10 +117,9 @@ export function CashReconciliationPage() {
               )}
             </div>
             {cashShort && (
-              <p className="flex items-start gap-2 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <Notice variant="warning">
                 {t('cash.cashShort', { amount: formatPrice(-summary.cashInHandSoll) })}
-              </p>
+              </Notice>
             )}
             {/* The one thing to do here: pay the sellers still waiting */}
             {!allPaid && !nothingToSettle && summary.vendorsTotalCount > 0 && (
@@ -237,10 +237,7 @@ export function CashReconciliationPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {nothingToSettle ? (
-            <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              {t('cash.directNoPayout')}
-            </p>
+            <Notice variant="success">{t('cash.directNoPayout')}</Notice>
           ) : summary.vendorsTotalCount === 0 ? (
             <p className="text-sm text-muted-foreground">{t('cash.noneToSettle')}</p>
           ) : (
@@ -261,11 +258,15 @@ export function CashReconciliationPage() {
             </div>
           )}
           {collecting && (
-            <div className="rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-              <p className="mb-2 flex items-center gap-1 font-semibold">
-                {t('cash.sellersToCollect')}
-                <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
-              </p>
+            <Notice
+              variant="warning"
+              title={
+                <span className="flex items-center gap-1">
+                  {t('cash.sellersToCollect')}
+                  <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
+                </span>
+              }
+            >
               <ul className="grid grid-cols-1 gap-x-8 gap-y-1 tabular-nums sm:grid-cols-2">
                 {summary.sellersToCollect.map((seller, index) => (
                   <li key={index} className="flex justify-between gap-3">
@@ -281,13 +282,12 @@ export function CashReconciliationPage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </Notice>
           )}
           {allPaid && (
-            <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <Notice variant="success">
               {summary.totalIntakeFees > 0 ? t('cash.allPaidWithFees') : t('cash.allPaid')}
-            </p>
+            </Notice>
           )}
         </CardContent>
       </Card>

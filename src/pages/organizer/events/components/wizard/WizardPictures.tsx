@@ -1,3 +1,4 @@
+import { Notice } from '../../../../../components/ui/notice';
 import { use } from 'react';
 import { Check, Lock } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
@@ -17,15 +18,16 @@ import { InfoTip, LabelWithInfo } from '../../../../../components/ui/info-tip';
 function LoginForUpload({ onLogin }: { onLogin: () => void }) {
   const { t } = useTranslation('organizer');
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-dashed bg-muted/30 p-3">
-      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">{t('wizard.pictures.locked')}</p>
+    <Notice
+      icon={Lock}
+      action={
         <Button type="button" variant="outline" size="sm" onClick={onLogin}>
           {t('wizard.pictures.login')}
         </Button>
-      </div>
-    </div>
+      }
+    >
+      {t('wizard.pictures.locked')}
+    </Notice>
   );
 }
 

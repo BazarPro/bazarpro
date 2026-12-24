@@ -1,7 +1,7 @@
+import { Notice } from '../../../components/ui/notice';
 import { useAuthActions, useAuthState } from '../../../lib/api/react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Label } from '../../../components/ui/label';
 import { Input } from '../../../components/ui/input';
 import { Button } from '../../../components/ui/button';
@@ -262,21 +262,21 @@ export function LoginPage() {
       )}
 
       {error && (
-        <Alert variant="destructive" className="mb-4 sm:mb-6" data-testid="alert-wrong-login">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <Notice variant="destructive" className="mb-4 sm:mb-6" data-testid="alert-wrong-login">
+          {error}
+        </Notice>
       )}
 
       {info && !verificationEmail && !showForgotPassword && (
-        <Alert className="mb-4 sm:mb-6">
-          <AlertDescription>{info}</AlertDescription>
-        </Alert>
+        <Notice role="status" className="mb-4 sm:mb-6">
+          {info}
+        </Notice>
       )}
 
       {!isLoginEnabled && !verificationEmail && !showForgotPassword && (
-        <Alert variant="destructive" className="mb-4 sm:mb-6">
-          <AlertDescription>{t('login.disabled')}</AlertDescription>
-        </Alert>
+        <Notice variant="destructive" className="mb-4 sm:mb-6">
+          {t('login.disabled')}
+        </Notice>
       )}
 
       {!verificationEmail && !showForgotPassword ? (

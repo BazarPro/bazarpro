@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '../../../../lib/api/react';
@@ -6,7 +7,6 @@ import type { Id } from '../../../../lib/api/types';
 import { Button } from '../../../../components/ui/button';
 import type { ReactNode } from 'react';
 import { Edit, Trash2, Lock, Percent, Store } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { getDiscountButtonState } from '../../../../lib/discountRules';
 import type { DiscountRules } from '../../../../lib/api/types';
 import { ProductRolePanel } from './ProductRolePanel';
@@ -44,10 +44,9 @@ export function PublicProductOwnerActions({
   return (
     <ProductRolePanel icon={Store} title={t('owner.title')} testId="seller-panel">
       {isLocked && (
-        <Alert variant="warning">
-          <Lock />
-          <AlertDescription>{t('form.lockedHint', { ns: 'seller' })}</AlertDescription>
-        </Alert>
+        <Notice variant="warning" icon={Lock}>
+          {t('form.lockedHint', { ns: 'seller' })}
+        </Notice>
       )}
 
       <div className="flex flex-col gap-3">

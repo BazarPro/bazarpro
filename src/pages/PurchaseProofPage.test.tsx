@@ -5,6 +5,13 @@ import { PurchaseProofPage } from './PurchaseProofPage';
 import { getFunctionName } from '../lib/api/functions';
 import { savePdf } from '../lib/saveFile';
 
+// Radix checkboxes measure themselves; jsdom has no ResizeObserver
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 const open = vi.fn().mockResolvedValue([
   {
     id: 'sale',

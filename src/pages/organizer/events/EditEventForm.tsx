@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { PageHeader } from '../../../components/ui/page-header';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { get, useForm, FormProvider, useFormContext } from 'react-hook-form';
@@ -39,7 +40,6 @@ import {
   type EventVisibility,
 } from '../../../shared/constants';
 import { useFeatureFlags, useRegistrationOpen } from '../../../hooks/useFeatureFlags';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
@@ -2032,9 +2032,9 @@ export function EditEventForm({
           )}
 
           {!isEventCreationEnabled && !isEditing && (
-            <Alert variant="destructive" className="mb-6">
-              <AlertDescription>{t('form.creationDisabled')}</AlertDescription>
-            </Alert>
+            <Notice variant="destructive" className="mb-6">
+              {t('form.creationDisabled')}
+            </Notice>
           )}
 
           <FormProvider {...methods}>
@@ -2044,16 +2044,8 @@ export function EditEventForm({
                 className="space-y-6"
               >
                 {notice}
-                {isRunning && (
-                  <Alert>
-                    <AlertDescription>{t('form.running')}</AlertDescription>
-                  </Alert>
-                )}
-                {isAdmin && (
-                  <Alert>
-                    <AlertDescription>{t('form.adminUnlocked')}</AlertDescription>
-                  </Alert>
-                )}
+                {isRunning && <Notice>{t('form.running')}</Notice>}
+                {isAdmin && <Notice>{t('form.adminUnlocked')}</Notice>}
                 {/*
                   One part at a time, in the order of the wizard. Every tab stays mounted (only
                   hidden), so its fields keep their values and are checked on saving

@@ -11,7 +11,7 @@ import { eventApproval } from '../../lib/eventApproval';
 import { publication, suggestPublication } from '../../lib/publication';
 import { formatDateTimeDE } from '../../lib/utils';
 import { ScheduleDialog } from '../regulars/ScheduleDialog';
-import { ActionNotice } from '../ui/action-notice';
+import { Notice } from '../ui/notice';
 import { Button } from '../ui/button';
 
 /**
@@ -67,7 +67,7 @@ export function PublicationNotice({
 
   return (
     <>
-      <ActionNotice
+      <Notice
         icon={state === 'published' ? Eye : CalendarClock}
         title={title}
         className={className}
@@ -103,7 +103,7 @@ export function PublicationNotice({
         }
       >
         {text}
-      </ActionNotice>
+      </Notice>
       <ScheduleDialog
         open={open}
         onOpenChange={setOpen}

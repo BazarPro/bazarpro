@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -35,10 +36,8 @@ import {
   Megaphone,
   Plus,
   Printer,
-  AlertTriangle,
   BadgePercent,
 } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
@@ -344,12 +343,7 @@ export function SellerManagementPage() {
       {canBroadcast && <RegularsBar eventId={eventId as Id<'events'>} />}
 
       {clashingCodes.size > 0 && (
-        <Alert variant="warning">
-          <AlertTriangle />
-          <AlertDescription>
-            {t('sellers.sortClash', { count: clashingCodes.size })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -443,12 +437,9 @@ export function SellerManagementPage() {
       )}
 
       {pendingGroups > 0 && (
-        <Alert variant="warning" role="status">
-          <BadgePercent />
-          <AlertDescription>
-            {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning" role="status" icon={BadgePercent}>
+          {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
+        </Notice>
       )}
 
       {/* Table only where it fits; the side menu takes room on tablets, too */}

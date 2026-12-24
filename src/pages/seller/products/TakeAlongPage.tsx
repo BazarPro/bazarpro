@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { LabelPrintDialog } from '../../../components/products/LabelPrintDialog';
-import { ActionNotice } from '../../../components/ui/action-notice';
+import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { Input } from '../../../components/ui/input';
@@ -224,7 +224,7 @@ export function TakeAlongPage() {
       ) : (
         <>
           {left && (
-            <ActionNotice
+            <Notice
               icon={PackageOpen}
               title={t('takeAlong.left', { count: left.products.length, event: left.event.title })}
               action={
@@ -239,7 +239,7 @@ export function TakeAlongPage() {
               }
             >
               {t('takeAlong.leftText', { count: left.products.length })}
-            </ActionNotice>
+            </Notice>
           )}
 
           <section aria-label={t('takeAlong.scan')} className="space-y-3">
@@ -264,16 +264,16 @@ export function TakeAlongPage() {
           </section>
 
           {incomplete.length > 0 && (
-            <ActionNotice
+            <Notice
               icon={CircleAlert}
               title={t('takeAlong.incomplete', { count: incomplete.length })}
               action={<Button onClick={complete}>{t('takeAlong.complete')}</Button>}
             >
               {t('takeAlong.incompleteText', { event: target.title })}
-            </ActionNotice>
+            </Notice>
           )}
           {withoutLabel.length > 0 && (
-            <ActionNotice
+            <Notice
               icon={Printer}
               title={t('takeAlong.labels', { count: withoutLabel.length })}
               action={
@@ -285,7 +285,7 @@ export function TakeAlongPage() {
               {resolveEventFeatures(target).labelMark === 'sellerNumber'
                 ? t('takeAlong.labelsNumbered', { event: target.title })
                 : t('takeAlong.labelsText')}
-            </ActionNotice>
+            </Notice>
           )}
 
           <section className="space-y-3" aria-live="polite">

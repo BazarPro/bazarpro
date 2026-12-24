@@ -21,7 +21,7 @@ import {
 import { useState, useEffect } from 'react';
 import { Badge } from '../../../../../components/ui/badge';
 import { Button } from '../../../../../components/ui/button';
-import { ActionNotice } from '../../../../../components/ui/action-notice';
+import { Notice } from '../../../../../components/ui/notice';
 import { StorageImage } from '../../../../../components/ui/StorageImage';
 import type { Id } from '../../../../../lib/api/types';
 import { discountedPrice } from '../../../../../shared/eventFeatures';
@@ -189,7 +189,7 @@ export function ProductManagementList({
           <TabsContent key={tab.value} value={tab.value} className="mt-0 space-y-4">
             {/* What the cron returned after the bazaar: which items, to clear up (#305) */}
             {tab.value === 'returned' && autoReturnedCount > 0 && (
-              <ActionNotice
+              <Notice
                 icon={MoonStar}
                 title={t('list.autoReturnedTitle', { count: autoReturnedCount })}
                 data-testid="auto-returned-notice"
@@ -206,7 +206,7 @@ export function ProductManagementList({
                 }
               >
                 {t('list.autoReturnedText')}
-              </ActionNotice>
+              </Notice>
             )}
             {filtered.length === 0 ? (
               <EmptyState title={t('list.empty')} />

@@ -1,5 +1,5 @@
+import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
-import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../../../components/ui/button';
 
@@ -20,15 +20,11 @@ type Props = {
 export function OfflineQueueRefused({ message, pending, retry, discard }: Props) {
   const { t } = useTranslation('organizer');
   return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-destructive"
-    >
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="font-semibold">{pending}</p>
-        <p className="text-sm">{t('offlineQueue.refused', { message })}</p>
-        <div className="flex flex-wrap gap-2">
+    <Notice
+      variant="destructive"
+      title={pending}
+      action={
+        <>
           <Button variant="outline" size="sm" onClick={retry}>
             {t('offlineQueue.retry')}
           </Button>
@@ -46,8 +42,10 @@ export function OfflineQueueRefused({ message, pending, retry, discard }: Props)
               destructive
             />
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {t('offlineQueue.refused', { message })}
+    </Notice>
   );
 }

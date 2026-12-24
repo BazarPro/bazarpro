@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { ErrorState } from '../../../components/ui/error-state';
 import { CalendarDays, Hash, MailX, MapPin } from 'lucide-react';
 import { useState } from 'react';
@@ -91,23 +92,23 @@ export function InvitePage() {
         )}
       </ul>
       {sellerNumber !== undefined && (
-        <p className="flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm dark:bg-primary/15">
-          <Hash className="mt-0.5 h-4 w-4 shrink-0 text-primary dark:text-foreground" />
-          <span>
-            <span className="font-medium">{t('invitation.number', { number: sellerNumber })}</span>{' '}
-            {feeGroup && t('invitation.feeGroup', { group: feeGroup })}
-          </span>
-        </p>
+        <Notice icon={Hash} title={t('invitation.number', { number: sellerNumber })}>
+          {feeGroup && t('invitation.feeGroup', { group: feeGroup })}
+        </Notice>
       )}
       {!helper && <SellerConditions event={event} className="rounded-lg border bg-muted/30 p-4" />}
 
       {wrongAccount ? (
-        <div className="space-y-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-4 text-sm">
-          <p>{t('invitation.otherAccount', { account: viewer.email ?? '', email })}</p>
-          <Button variant="outline" onClick={() => void signOut()}>
-            {t('invitation.logout')}
-          </Button>
-        </div>
+        <Notice
+          variant="warning"
+          action={
+            <Button variant="outline" onClick={() => void signOut()}>
+              {t('invitation.logout')}
+            </Button>
+          }
+        >
+          {t('invitation.otherAccount', { account: viewer.email ?? '', email })}
+        </Notice>
       ) : isAuthenticated ? (
         <Button className="w-full" size="lg" onClick={() => setDialogOpen(true)}>
           {t('invitation.accept')}

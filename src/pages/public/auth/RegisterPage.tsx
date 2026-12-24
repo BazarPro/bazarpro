@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { CREATE_DRAFT_PATH } from '../../../lib/eventDraft';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/constants';
@@ -11,7 +12,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { useRedirectAfterLogin, BROWSE_EVENTS_PATH } from '../../../hooks/useRedirectAfterLogin';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { AuthFormSkeleton } from '../../../components/ui/loading';
 import { useEffect, useMemo, useState } from 'react';
 import { EmailVerificationForm } from './components/EmailVerificationForm';
@@ -266,17 +266,9 @@ export function RegisterPage() {
             <p className="text-sm text-muted-foreground sm:text-base">{t('register.subtitle')}</p>
           </div>
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          {error && <Notice variant="destructive">{error}</Notice>}
 
-          {info && (
-            <Alert>
-              <AlertDescription>{info}</AlertDescription>
-            </Alert>
-          )}
+          {info && <Notice role="status">{info}</Notice>}
 
           <OAuthButtons returnTo={postAuthRedirectPath} disabled={!isRegistrationEnabled} />
 

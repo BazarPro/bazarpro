@@ -5,6 +5,7 @@ import type { ProofSettings } from '../../../../../shared/eventFeatures';
 import { getSiteUrl } from '../../../../../lib/seo';
 import { QrCode } from '../../../../../components/ui/QrCode';
 import { Button } from '../../../../../components/ui/button';
+import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Input } from '../../../../../components/ui/input';
 
 import { api } from '../../../../../lib/api/functions';
@@ -47,12 +48,11 @@ export function ProofPicker({
           return (
             <div key={id} className="space-y-2 py-2">
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={checked}
                   disabled={policy.mode === 'all'}
-                  onChange={(e) =>
-                    onChange({ ...choices, [id]: { ...choices[id], selected: e.target.checked } })
+                  onCheckedChange={(on) =>
+                    onChange({ ...choices, [id]: { ...choices[id], selected: on === true } })
                   }
                 />
                 {title}

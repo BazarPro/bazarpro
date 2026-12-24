@@ -60,7 +60,7 @@ import { whenLabel } from '../../../lib/eventWhen';
 import { describeRegistration } from '../../../components/participation/registrationText';
 import { eventPhase } from '../../../shared/eventPhase';
 import { publication } from '../../../lib/publication';
-import { ActionNotice } from '../../../components/ui/action-notice';
+import { Notice } from '../../../components/ui/notice';
 import { RegionMapLink } from '../../../components/events/RegionMap';
 
 // The Markdown parser is a third of the page: it loads at once, but the page does not wait
@@ -269,9 +269,9 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
       <div className="max-w-5xl mx-auto">
         {unpublished && (
-          <ActionNotice icon={EyeOff} title={t('page.previewTitle')} className="mb-6">
+          <Notice icon={EyeOff} title={t('page.previewTitle')} className="mb-6">
             {t('page.previewText')}
-          </ActionNotice>
+          </Notice>
         )}
         <EventHero
           title={event.title}

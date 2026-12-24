@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -31,15 +32,14 @@ export function PastEventsHandover({
   const { t } = useTranslation('account');
   if (events.length === 0) return null;
   return (
-    <div className="space-y-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-foreground">
-      <p className="font-medium">{t('danger.pastEventsTitle')}</p>
-      <p className="text-muted-foreground">{t('danger.pastEventsText')}</p>
-      <ul className="space-y-2">
+    <Notice variant="warning" title={t('danger.pastEventsTitle')}>
+      <p>{t('danger.pastEventsText')}</p>
+      <ul className="mt-3 space-y-2 text-foreground">
         {events.map((event) => (
           <HandoverRow key={event._id} event={event} />
         ))}
       </ul>
-      <div className="flex items-start gap-2">
+      <div className="mt-3 flex items-start gap-2 text-foreground">
         <Checkbox
           id="settlement-exported"
           checked={exported}
@@ -49,7 +49,7 @@ export function PastEventsHandover({
           {t('danger.settlementExported')}
         </label>
       </div>
-    </div>
+    </Notice>
   );
 }
 

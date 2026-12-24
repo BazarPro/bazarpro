@@ -4,9 +4,10 @@ import type { PurchaseProof } from '../../lib/api/types';
 
 test('purchase proof settings with automatic selection', async ({ page }) => {
   await login(page, USERS.showcaseOrganizer, 'organizer');
-  await page.goto('/events/view/' + eventId(SHOWCASE) + '/settings?tab=sale');
-  await page.getByRole('combobox', { name: 'Kaufnachweise' }).selectOption('suggest');
-  await page.getByLabel(/Käufer können dem jeweiligen/).check();
+  await page.goto('/events/view/' + eventId(SHOWCASE) + '/settings?tab=items');
+  await page.getByRole('checkbox', { name: 'Kaufnachweise' }).click();
+  await page.getByRole('combobox', { name: 'Für welche Artikel?' }).selectOption('suggest');
+  await page.getByRole('checkbox', { name: /Käufer dürfen dem Verkäufer/ }).click();
   await snap(page, 'purchase-proof-settings');
 });
 

@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
@@ -17,7 +18,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   Download,
@@ -489,12 +489,7 @@ function PromoEditor({
               sideSwitch={sideSwitch}
             />
           </div>
-          {overflow && (
-            <p className="flex items-start gap-2 rounded-md bg-warning-soft  text-warning-soft-foreground  p-3 text-sm">
-              <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-              {t('promo.overflow')}
-            </p>
-          )}
+          {overflow && <Notice variant="warning">{t('promo.overflow')}</Notice>}
         </div>
 
         <div className="space-y-6">

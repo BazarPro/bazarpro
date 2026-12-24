@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { Bike, ChevronRight, Store, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,15 +17,9 @@ const ACCOUNTS = [
 export function DemoAccounts({ onPick }: { onPick: (email: string, password: string) => void }) {
   const { t } = useTranslation('auth');
   return (
-    <section
-      className="mb-4 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 sm:mb-6"
-      data-testid="demo-accounts"
-    >
-      <h2 className="text-sm font-medium">{t('demo.title')}</h2>
-      <p className="mb-2 text-xs text-muted-foreground">
-        {t('demo.hint', { password: DEMO_PASSWORD })}
-      </p>
-      <ul className="space-y-1.5">
+    <Notice title={<h2>{t('demo.title')}</h2>} className="mb-4 sm:mb-6" data-testid="demo-accounts">
+      <p>{t('demo.hint', { password: DEMO_PASSWORD })}</p>
+      <ul className="mt-2 space-y-1.5 text-foreground">
         {ACCOUNTS.map(({ key, email, icon: Icon }) => (
           <li key={key}>
             <button
@@ -44,6 +39,6 @@ export function DemoAccounts({ onPick }: { onPick: (email: string, password: str
           </li>
         ))}
       </ul>
-    </section>
+    </Notice>
   );
 }

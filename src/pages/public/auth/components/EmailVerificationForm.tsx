@@ -1,8 +1,8 @@
+import { Notice } from '../../../../components/ui/notice';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Mail, ArrowRight, RefreshCw, CheckCircle2 } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Trans, useTranslation } from 'react-i18next';
 import { AuthDivider } from './AuthPage';
 
@@ -37,14 +37,14 @@ export function EmailVerificationForm({
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {error && (
-        <Alert variant="destructive" data-testid="email-verification-error">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <Notice variant="destructive" data-testid="email-verification-error">
+          {error}
+        </Notice>
       )}
       {info && (
-        <Alert data-testid="email-verification-info">
-          <AlertDescription>{info}</AlertDescription>
-        </Alert>
+        <Notice role="status" data-testid="email-verification-info">
+          {info}
+        </Notice>
       )}
 
       <div className="text-center space-y-2">

@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Megaphone, PackageOpen, UserMinus } from 'lucide-react';
@@ -41,11 +42,7 @@ export function SellersWithoutItems({
   const [busy, setBusy] = useState(false);
 
   if (count === 0) {
-    return (
-      <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-        {t('sellers.withoutItemsNone')}
-      </p>
-    );
+    return <Notice variant="success">{t('sellers.withoutItemsNone')}</Notice>;
   }
 
   const confirm = async (event: React.MouseEvent) => {
@@ -66,27 +63,32 @@ export function SellersWithoutItems({
   };
 
   return (
-    <div
-      className="flex flex-col gap-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-4 sm:flex-row sm:items-center"
-      data-testid="sellers-without-items"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning-soft-foreground">
-        <PackageOpen className="h-5 w-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{t('sellers.withoutItemsCount', { count })}</p>
-        <p className="text-sm text-muted-foreground">{t('sellers.withoutItemsHint')}</p>
-      </div>
-      {canAct && (
-        <div className="flex gap-2 *:flex-1 sm:*:flex-none">
-          <Button variant="outline" className="gap-2" onClick={onRemind}>
-            <Megaphone className="h-4 w-4" /> {t('sellers.remindWithoutItems')}
-          </Button>
-          <Button variant="danger" className="gap-2" disabled={over} onClick={() => setOpen(true)}>
-            <UserMinus className="h-4 w-4" /> {t('sellers.unregisterWithoutItems')}
-          </Button>
-        </div>
-      )}
+    <>
+      <Notice
+        variant="warning"
+        icon={PackageOpen}
+        title={t('sellers.withoutItemsCount', { count })}
+        data-testid="sellers-without-items"
+        action={
+          canAct && (
+            <>
+              <Button variant="outline" className="gap-2" onClick={onRemind}>
+                <Megaphone className="h-4 w-4" /> {t('sellers.remindWithoutItems')}
+              </Button>
+              <Button
+                variant="danger"
+                className="gap-2"
+                disabled={over}
+                onClick={() => setOpen(true)}
+              >
+                <UserMinus className="h-4 w-4" /> {t('sellers.unregisterWithoutItems')}
+              </Button>
+            </>
+          )
+        }
+      >
+        {t('sellers.withoutItemsHint')}
+      </Notice>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -110,6 +112,6 @@ export function SellersWithoutItems({
           />
         </div>
       </ConfirmDialog>
-    </div>
+    </>
   );
 }

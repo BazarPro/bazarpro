@@ -23,7 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { RegularsBar } from '../../../components/regulars/RegularsBar';
-import { ActionNotice } from '../../../components/ui/action-notice';
+import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -318,7 +318,7 @@ export function EventManagementDashboard() {
           </BazaarJourney>
           {canLead && event.endDate >= now && <RegularsBar eventId={eventId} openOnly />}
           {canLead && event.endDate < now && (
-            <ActionNotice
+            <Notice
               icon={CalendarPlus}
               title={t('dashboard.again.title')}
               action={
@@ -328,7 +328,7 @@ export function EventManagementDashboard() {
               }
             >
               {t('dashboard.again.text')}
-            </ActionNotice>
+            </Notice>
           )}
           <StatStrip
             items={[
