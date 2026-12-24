@@ -20,6 +20,7 @@ pub mod feature_flags;
 pub mod features;
 pub mod fee_groups;
 pub mod instance;
+pub mod invitation_lists;
 pub mod labels;
 pub mod messages;
 pub mod moderation;
@@ -66,6 +67,7 @@ pub fn register_all() -> Registry {
     fee_groups::register(&mut registry);
     volunteers::register(&mut registry);
     instance::register(&mut registry);
+    invitation_lists::register(&mut registry);
     labels::register(&mut registry);
     messages::register(&mut registry);
     moderation::register(&mut registry);

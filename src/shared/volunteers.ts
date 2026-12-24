@@ -1,6 +1,13 @@
 import type { Doc, Id } from '../lib/api/types';
 import type { HelperPermission, Locale } from './constants';
-import { formatBerlinDate, formatBerlinRange, formatBerlinTime } from './berlinTime';
+import {
+  berlinDayAt,
+  berlinMinutes,
+  berlinStartOfDay,
+  formatBerlinDate,
+  formatBerlinRange,
+  formatBerlinTime,
+} from './berlinTime';
 export type PlanningEvent = Pick<
   Doc<'events'>,
   | '_id'
@@ -94,6 +101,33 @@ export function byDay<T extends TaskDetails>(tasks: T[], locale: Locale) {
 }
 
 const hour = 3600000;
+const MORNING = 9 * 60;
+const EVENING = 18 * 60;
+
+/**
+ * When a bazaar is open, one entry per day. It only has a start and an end: over several
+ * days they count as the hours of each day. A bazaar that closes earlier than it opens
+ * (Friday 14:00 to Sunday 12:00) goes on until the evening and opens in the morning.
+ */
+export function openingHours(start: number, end: number): { starts: number; ends: number }[] {
+  // One day, or one night
+  if (berlinStartOfDay(start) === berlinStartOfDay(end) || end - start <= 12 * hour)
+    return [{ starts: start, ends: end }];
+  const from = berlinMinutes(start);
+  const to = berlinMinutes(end);
+  const daily = to > from;
+  const days = Math.round((berlinStartOfDay(end) - berlinStartOfDay(start)) / (24 * hour));
+  return Array.from({ length: days + 1 }, (_, day) => ({
+    starts:
+      day === 0
+        ? start
+        : berlinDayAt(start, day, daily ? from : day === days ? Math.min(MORNING, to) : MORNING),
+    ends:
+      day === days
+        ? end
+        : berlinDayAt(start, day, daily ? to : day === 0 ? Math.max(EVENING, from) : EVENING),
+  })).filter(({ starts, ends }) => ends > starts);
+}
 export function suggestedTasks(
   event: PlanningEvent,
   labels: Record<'setup' | 'intake' | 'checkout' | 'cafe' | 'pickup' | 'cleanup', string>
@@ -118,8 +152,10 @@ export function suggestedTasks(
   }
   add(labels.setup, direct ? intake : intake - hour, direct ? (l?.dropoffEnd ?? start) : intake, 4);
   if (!direct) add(labels.intake, intake, l?.dropoffEnd ?? start, 6);
-  add(labels.checkout, start, end, 4);
-  add(labels.cafe, start, end, 3);
+  for (const { starts, ends } of openingHours(start, end)) {
+    add(labels.checkout, starts, ends, 4);
+    add(labels.cafe, starts, ends, 3);
+  }
   if (!direct) add(labels.pickup, l?.pickupStart ?? end, pickup, 4);
   add(
     labels.cleanup,

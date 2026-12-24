@@ -224,8 +224,6 @@
     "streetRequired": "Street is required",
     "cityRequired": "City is required",
     "countryRequired": "Country is required",
-    "basicSaved": "Basic details updated!",
-    "addressSaved": "Address updated!",
     "next": "Next",
     "saveAddress": "Save address"
   },
@@ -236,7 +234,8 @@
     "addExisting": "Add existing items",
     "noProducts": "You have not created any items yet. Create your first item to register it for this bazaar!",
     "createNew": "Create new item",
-    "later": "Not now, thanks"
+    "later": "Not now, thanks",
+    "takeAlong": "Bring items left over from the last bazaar"
   },
   "preview": {
     "offers": "Items",
@@ -387,7 +386,9 @@
     "map": "Site map",
     "mapAlt": "Site map for {{title}}",
     "report": "Report bazaar",
-    "excluded": "Excluded"
+    "excluded": "Excluded",
+    "previewTitle": "Not published yet.",
+    "previewText": "This is how the page will look. Right now only your team sees it."
   },
   "offers": {
     "loadingTitle": "Loading offers | {{brand}}",
@@ -422,7 +423,12 @@
     "logout": "Sign out",
     "goneTitle": "This invitation is no longer valid",
     "goneText": "It was used or withdrawn, or the bazaar is over. Ask the organizer for a new one.",
-    "registrationClosed": "New accounts are not possible here right now. Log in with an existing account to accept the invitation."
+    "registrationClosed": "New accounts are not possible here right now. Log in with an existing account to accept the invitation.",
+    "headingName": "Hello {{name}}, are you in?",
+    "number": "Your seller number {{number}} is reserved.",
+    "feeGroup": "You are in the group “{{group}}”.",
+    "decline": "Not this time",
+    "declined": "You declined. If you change your mind, you can still accept here."
   },
   "registration": {
     "closed": "Registration closed",

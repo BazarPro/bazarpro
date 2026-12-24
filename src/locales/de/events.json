@@ -224,8 +224,6 @@
     "streetRequired": "Straße ist erforderlich",
     "cityRequired": "Ort ist erforderlich",
     "countryRequired": "Land ist erforderlich",
-    "basicSaved": "Basisdaten aktualisiert!",
-    "addressSaved": "Adressdaten aktualisiert!",
     "next": "Weiter",
     "saveAddress": "Adresse speichern"
   },
@@ -236,7 +234,8 @@
     "addExisting": "Vorhandene Artikel hinzufügen",
     "noProducts": "Du hast noch keine Artikel erstellt. Erstelle deinen ersten Artikel, um ihn für diesen Basar anzumelden!",
     "createNew": "Neuen Artikel erstellen",
-    "later": "Vorerst nicht, danke"
+    "later": "Vorerst nicht, danke",
+    "takeAlong": "Übrige Artikel vom letzten Basar mitnehmen"
   },
   "preview": {
     "offers": "Angebote",
@@ -387,7 +386,9 @@
     "map": "Lageplan",
     "mapAlt": "Lageplan für {{title}}",
     "report": "Basar melden",
-    "excluded": "Ausgeschlossen"
+    "excluded": "Ausgeschlossen",
+    "previewTitle": "Noch nicht veröffentlicht.",
+    "previewText": "So sieht die Seite später aus. Im Moment sieht sie nur dein Team."
   },
   "offers": {
     "loadingTitle": "Angebote werden geladen | {{brand}}",
@@ -422,7 +423,12 @@
     "logout": "Abmelden",
     "goneTitle": "Diese Einladung gilt nicht mehr",
     "goneText": "Sie wurde schon genutzt oder zurückgezogen, oder der Basar ist vorbei. Frag beim Veranstalter nach einer neuen.",
-    "registrationClosed": "Neue Konten sind hier gerade nicht möglich. Melde dich mit einem bestehenden Konto an, um die Einladung anzunehmen."
+    "registrationClosed": "Neue Konten sind hier gerade nicht möglich. Melde dich mit einem bestehenden Konto an, um die Einladung anzunehmen.",
+    "headingName": "Hallo {{name}}, bist du dabei?",
+    "number": "Deine Verkäufernummer {{number}} ist reserviert.",
+    "feeGroup": "Du bist in der Gruppe „{{group}}“.",
+    "decline": "Diesmal nicht",
+    "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen."
   },
   "registration": {
     "closed": "Anmeldung geschlossen",

@@ -9,7 +9,7 @@ import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, HelperPermission } from '../../shared/constants';
+import type { EventProductStatus, HelperPermission, LabelMark } from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -94,6 +94,9 @@ export interface Docs {
     regionMapImage?: Id<'_storage'> | undefined;
     isApproved?: boolean | undefined;
     approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+    /** Not published before publishAt, without one until the organizer does it (#376) */
+    heldBack?: boolean | undefined;
+    publishAt?: number | undefined;
     approvedAt?: number | undefined;
     approvedBy?: Id<'users'> | undefined;
     rejectedAt?: number | undefined;
@@ -123,7 +126,7 @@ export interface Docs {
           maxItemsTotal?: number | undefined;
           labelFormat?: 'small' | 'standard' | undefined;
           priceOnLabel?: boolean | undefined;
-          labelMark?: 'universal' | 'none' | undefined;
+          labelMark?: LabelMark | undefined;
           intakeFee?: number | undefined;
           minCommission?: number | undefined;
           maxFeesPerSeller?: number | undefined;
@@ -482,7 +485,7 @@ export type EventFeatures = {
   maxItemsTotal?: number | undefined;
   labelFormat: 'small' | 'standard';
   priceOnLabel: boolean;
-  labelMark: 'universal' | 'none';
+  labelMark: LabelMark;
   intakeFee?: number | undefined;
   minCommission?: number | undefined;
   maxFeesPerSeller?: number | undefined;
@@ -763,6 +766,40 @@ export interface FunctionReference<Kind extends 'query' | 'mutation', Args = any
   _returnType: Returns;
 }
 
+export type InvitationStatus = 'waiting' | 'invited' | 'joined' | 'left' | 'declined';
+
+/** Someone on the list of regular sellers (backend/src/modules/invitation_lists.rs) */
+export interface InvitationListEntry {
+  _id: Id<'eventInvitations'>;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  sellerNumber?: number;
+  feeGroup?: string;
+  status: InvitationStatus;
+  sendAt?: number;
+  sentAt?: number;
+  remindedAt?: number;
+  /** The seller once joined */
+  userId?: Id<'users'>;
+}
+
+export interface InvitationList {
+  entries: InvitationListEntry[];
+  /** Not while the bazaar waits for its approval */
+  canSend: boolean;
+  remindable: number;
+}
+
+export interface InvitationListAdded {
+  invited: number;
+  withoutAccount: number;
+  known: number;
+  excluded: number;
+  withoutEmail: number;
+  renumbered: number;
+}
+
 export interface Api {
   volunteers: {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
@@ -976,6 +1013,8 @@ export interface Api {
         sale: SaleInfo | undefined;
         /** Returned by the nightly cron after the bazaar (#305) */
         autoReturnedAt?: number | undefined;
+        /** Returned by settling the seller; taking that back can restore it (#411) */
+        returnedBySettlement?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -1201,11 +1240,54 @@ export interface Api {
       { success: boolean }
     >;
   };
+  invitationLists: {
+    get: FunctionReference<'query', { eventId: Id<'events'> }, InvitationList>;
+    /** What an earlier bazaar has to take over; null for its helpers */
+    getSource: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { sellers: number; active: number; withoutEmail: number; helpers: number } | null
+    >;
+    importPeople: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        people: {
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          number?: number;
+          feeGroupId?: string;
+        }[];
+        createWithoutEmail: boolean;
+      },
+      InvitationListAdded
+    >;
+    addFromEvent: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; fromEventId: Id<'events'>; onlyActive: boolean },
+      InvitationListAdded
+    >;
+    /** null takes the plan back */
+    plan: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sendAt: number | null },
+      { count: number }
+    >;
+    remind: FunctionReference<'mutation', { eventId: Id<'events'> }, { count: number }>;
+    remove: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; invitationIds: Id<'eventInvitations'>[] },
+      { count: number }
+    >;
+  };
   eventInvitations: {
     send: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; email: string; helper: boolean },
-      { success: boolean }
+      /** waits: the mail goes out once the bazaar is published */
+      { success: boolean; waits: boolean }
     >;
     revoke: FunctionReference<
       'mutation',
@@ -1215,7 +1297,14 @@ export interface Api {
     listOpen: FunctionReference<
       'query',
       { eventId: Id<'events'> },
-      { _id: Id<'eventInvitations'>; email: string; helper: boolean; sentAt: number }[]
+      {
+        _id: Id<'eventInvitations'>;
+        email: string;
+        helper: boolean;
+        /** The mail goes out once the bazaar is published */
+        waits: boolean;
+        sentAt: number;
+      }[]
     >;
     getByToken: FunctionReference<
       'query',
@@ -1223,9 +1312,18 @@ export interface Api {
       {
         email: string;
         helper: boolean;
+        firstName?: string;
+        lastName?: string;
+        /** Kept for them from the bazaars before */
+        sellerNumber?: number;
+        /** Name of the fee group the organizer put them in */
+        feeGroup?: string;
+        /** They said no; the link still lets them change their mind */
+        declined: boolean;
         event: NonNullable<Api['events']['getPublicEventForViewer']['_returnType']>;
       } | null
     >;
+    decline: FunctionReference<'mutation', { token: string }, { success: boolean }>;
   };
   eventExclusions: {
     exclude: FunctionReference<
@@ -1294,8 +1392,10 @@ export interface Api {
       {
         eventId: Id<'events'>;
         vendorUserId: Id<'users'>;
+        /** Also put the items this settlement returned back on sale (#411) */
+        restoreItems?: boolean | undefined;
       },
-      null
+      { restored: number }
     >;
   };
   feeGroups: {
@@ -1347,6 +1447,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1376,7 +1479,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1428,6 +1531,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1457,7 +1563,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1511,6 +1617,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1540,7 +1649,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1585,6 +1694,9 @@ export interface Api {
       {
         isApproved: boolean;
         approvalStatus: 'approved' | 'pending' | 'rejected';
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         organizerName: string | undefined;
         organizerEmail: string | undefined;
         _id: Id<'events'>;
@@ -1623,7 +1735,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1687,6 +1799,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1716,7 +1831,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1773,6 +1888,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1802,7 +1920,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1854,6 +1972,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -1883,7 +2004,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1925,6 +2046,11 @@ export interface Api {
     createEvent: FunctionReference<
       'mutation',
       {
+        /** People of an earlier bazaar: helpers join at once, sellers go on the list */
+        takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
+        /** Published later, at publishAt */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -1951,7 +2077,7 @@ export interface Api {
               maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
@@ -2017,7 +2143,7 @@ export interface Api {
               maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
@@ -2059,6 +2185,18 @@ export interface Api {
       },
       null
     >;
+    /** heldBack false: published now; without publishAt it waits for the organizer */
+    setPublication: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; heldBack: boolean; publishAt: number | null },
+      null
+    >;
+    /** When the registration opens for everyone; null: right away */
+    setRegistrationStart: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; startsAt: number | null },
+      null
+    >;
     /** Organizer's quick switch: opening means now, closing keeps the window */
     setRegistrationOpen: FunctionReference<
       'mutation',
@@ -2085,6 +2223,9 @@ export interface Api {
         regionMapImage?: Id<'_storage'> | undefined;
         isApproved?: boolean | undefined;
         approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
+        /** Not published before publishAt, without one until the organizer does it (#376) */
+        heldBack?: boolean | undefined;
+        publishAt?: number | undefined;
         approvedAt?: number | undefined;
         approvedBy?: Id<'users'> | undefined;
         rejectedAt?: number | undefined;
@@ -2114,7 +2255,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -2353,6 +2494,8 @@ export interface Api {
       {
         format: 'small' | 'standard';
         labels: {
+          /** The sheet of its bazaar; missing from older backends */
+          format?: 'small' | 'standard';
           productId: Id<'products'>;
           title: string;
           sellerNumber: number | undefined;
@@ -2779,6 +2922,8 @@ export interface Api {
         buyerName: string;
       } | null
     >;
+    /** The seller accepted the offer of someone else: no new ones */
+    isAgreedWithOther: FunctionReference<'query', { productId: Id<'products'> }, boolean>;
     getAcceptedOffersForEventProduct: FunctionReference<
       'query',
       { eventProductId: Id<'eventProducts'> },

@@ -3,6 +3,7 @@ import { useFormContext } from 'react-hook-form';
 import { TextLength } from '../../../../components/ui/text-length';
 import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { Textarea } from '../../../../components/ui/text-area';
 import { api } from '../../../../lib/api/functions';
@@ -94,16 +95,12 @@ export function MyProductBasicInfo({
         <div className="space-y-2">
           <Label htmlFor="price">{t('form.price')}</Label>
           <div className="relative">
-            <Input
+            <AmountInput
               id="price"
+              name="price"
               aria-invalid={!!errors.price}
               aria-describedby={errors.price ? 'price-error' : undefined}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
               readOnly={fixed}
-              {...register('price', { valueAsNumber: true })}
               placeholder="0,00"
               className="pr-8 tabular-nums"
             />

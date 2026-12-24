@@ -27,7 +27,7 @@ use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
     is_bystander, require_permission, require_seller_view, require_team,
 };
-use super::events::{admitted_by_visibility, is_event_approved, is_live};
+use super::events::{admitted_by_visibility, is_live};
 use super::features::discount_unavailable;
 use super::features::item_registration_is_open;
 use super::fee_groups;
@@ -177,10 +177,7 @@ pub async fn pick_active_listing(
         let Some(event) = events.get(&mut *conn, relation.event_id).await? else {
             continue;
         };
-        if event.end_date < now || event.moderation.is_some() {
-            continue;
-        }
-        if event.visibility == "public" && !is_event_approved(event) {
+        if event.end_date < now || !is_live(event) {
             continue;
         }
         if best
@@ -398,6 +395,7 @@ async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) ->
         event.id,
         product.id
     );
+    super::labels::outdate_foreign_label(ctx, event, product).await?;
     touch_listing(ctx, event.id, product.id, product.vendor_id);
     Ok(id)
 }
@@ -717,6 +715,8 @@ pub struct ListedProduct {
     /// Returned by the cron after the bazaar (#305)
     #[serde(with = "crate::shape::ms_opt")]
     pub auto_returned_at: Option<DateTime<Utc>>,
+    /// Returned by settling the seller: taking that back can put it on sale again (#411)
+    pub returned_by_settlement: Option<bool>,
 }
 
 async fn listed_products(
@@ -824,6 +824,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             internal_note: None,
             sale: None,
             auto_returned_at: None,
+            returned_by_settlement: None,
         })
         .collect())
 }
@@ -862,6 +863,7 @@ async fn get_products_for_event_management(
                 internal_note: relation.internal_note,
                 sale,
                 auto_returned_at: relation.auto_returned_at,
+                returned_by_settlement: relation.returned_by_settlement.then_some(true),
             }
         })
         .collect())

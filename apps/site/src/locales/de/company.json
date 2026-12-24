@@ -371,7 +371,7 @@
         },
         "numbers": {
           "question": "Geht das auch als Nummernbasar mit Verkäufernummern?",
-          "answer": "Ja. Jeder Verkäufer bekommt für den Basar eine eigene Nummer. Statt der Nummer kann auch ein Universal-Zeichen auf dem Etikett stehen: Damit sortieren Helfer schneller zurück, und unverkaufte Teile behalten ihr Etikett für den nächsten Basar."
+          "answer": "Ja. Jeder Verkäufer bekommt für den Basar eine eigene Nummer, und auf Wunsch steht sie auf dem Etikett. Solche Etiketten gelten nur bei diesem Basar. Mit dem Universal-Zeichen behalten unverkaufte Teile ihr Etikett für den nächsten Basar mit Universal-Etiketten."
         },
         "hardware": {
           "question": "Brauchen wir Scanner oder Kassen?",
@@ -598,15 +598,16 @@
           "text": "Wähle die Art deines Basars – die Vorlage stellt Etiketten, Rabatte und Gebühren passend ein."
         },
         {
-          "title": "Link an Verkäufer schicken",
-          "text": "Verkäufer melden sich im Browser an und erfassen ihre Artikel. Eine App brauchen sie nicht."
+          "title": "Verkäuferliste importieren",
+          "text": "Excel- oder CSV-Datei hochladen: Namen und E-Mail-Adressen kommen mit, auf Wunsch auch die Verkäufernummern."
         },
         {
-          "title": "Mit dem Handy kassieren",
-          "text": "Am Basartag scannen Helfer die Etiketten mit dem eigenen Handy. Die Abrechnung steht sofort."
+          "title": "Alle einladen",
+          "text": "Jede Person bekommt eine E-Mail. Erst die Stammverkäufer, dann alle anderen – du legst die Termine fest."
         }
       ],
-      "note": "Artikel aus einer anderen Software werden nicht übernommen – Verkäufer erfassen sie neu, mit der Schnellerfassung geht das zügig."
+      "note": "Artikel aus einer anderen Software werden nicht übernommen – Verkäufer erfassen sie neu, mit der Schnellerfassung geht das zügig.",
+      "more": "Umstieg Schritt für Schritt"
     },
     "why": {
       "eyebrow": "Warum BazarPro",
@@ -655,6 +656,114 @@
       "cards": {
         "question": "Kann man bei BazarPro mit Karte zahlen?",
         "answer": "Ja. Schaltet in den Einstellungen des Basars „Kartenzahlung an der Kasse“ ein. Mit SumUp schickt die Kasse den Betrag selbst an den gekoppelten SumUp Solo. Mit jedem anderen Kartenterminal tippt ihr den Betrag dort ein und hakt die Zahlung in BazarPro ab. Die Abrechnung trennt Bargeld und Karte."
+      }
+    }
+  },
+  "switching": {
+    "seoTitle": "Von basarlino oder Excel zu BazarPro wechseln | BazarPro",
+    "seoDescription": "Verkäuferliste aus basarlino oder Excel hochladen und alle per E-Mail einladen, auf Wunsch mit den alten Verkäufernummern. So wechselt euer Basar-Team zu BazarPro – kostenlos.",
+    "eyebrow": "Umstieg",
+    "title": "Von basarlino oder Excel <highlight>zu BazarPro</highlight>",
+    "intro": "Ladet eure Verkäuferliste hoch und ladet alle auf einmal ein. Namen und Adressen tippt niemand ab.",
+    "start": "Basar anlegen",
+    "toComparison": "Zum Vergleich",
+    "example": {
+      "label": "Beispiel: Aus einer Excel-Datei wird die Liste der Stammverkäufer",
+      "file": "verkaeufer.xlsx",
+      "recognized": "Erkannt: Name, E-Mail",
+      "joined": "Dabei",
+      "invited": "Eingeladen"
+    },
+    "stepsEyebrow": "So geht’s",
+    "stepsTitle": "In vier Schritten umgezogen",
+    "steps": {
+      "export": {
+        "title": "Liste herunterladen",
+        "text": "Speichert die Verkäufer aus eurem bisherigen Programm als Excel- oder CSV-Datei. Eine eigene Tabelle geht genauso."
+      },
+      "create": {
+        "title": "Basar anlegen",
+        "text": "Wählt eine Vorlage, tragt Termin, Ort und Gebühren ein. Vorher ausprobieren könnt ihr alles in der Demo."
+      },
+      "import": {
+        "title": "Liste importieren",
+        "text": "BazarPro erkennt die Spalten und zeigt euch vor dem Übernehmen, wer mitkommt und welche Zeile nicht passt."
+      },
+      "invite": {
+        "title": "Einladen",
+        "text": "Sofort oder zu einem Termin. Jede Person bekommt eine E-Mail und kann zu- oder absagen."
+      }
+    },
+    "dataEyebrow": "Eure Daten",
+    "dataTitle": "Was mitkommt und was neu beginnt",
+    "comesAlong": "Kommt mit",
+    "startsNew": "Beginnt neu",
+    "data": {
+      "numbers": {
+        "title": "Verkäufernummern, wenn ihr sie druckt",
+        "text": "Mit Etiketten, auf denen die Nummer steht, behält jede Person ihre. Universal-Etiketten brauchen keine Nummern."
+      },
+      "people": {
+        "title": "Namen und E-Mail-Adressen",
+        "text": "Aus jeder Excel- oder CSV-Datei, die Reihenfolge der Spalten ist egal."
+      },
+      "withoutEmail": {
+        "title": "Verkäufer ohne E-Mail-Adresse",
+        "text": "Legt ihr beim Import mit an und erfasst ihre Artikel für sie."
+      },
+      "feeGroups": {
+        "title": "Gebührengruppen",
+        "text": "Wenn eure Liste eine Spalte dafür hat und die Gruppen im Basar gleich heißen."
+      },
+      "items": {
+        "title": "Artikel",
+        "text": "Erfassen die Verkäufer für den ersten Basar neu. Danach bleiben sie im Konto."
+      },
+      "accounts": {
+        "title": "Konten und Passwörter",
+        "text": "Jede Person legt sich über die Einladung ihr eigenes Konto an."
+      },
+      "settlements": {
+        "title": "Alte Abrechnungen",
+        "text": "Bleiben im bisherigen Programm. Sichert sie, bevor ihr dort kündigt."
+      }
+    },
+    "nextEyebrow": "Ab dem zweiten Basar",
+    "nextTitle": "Danach wird es noch einfacher",
+    "next": {
+      "copy": {
+        "title": "Neuer Basar aus dem letzten",
+        "text": "Einstellungen, Bild, Team und Stammverkäufer kommen mit. Ihr wählt nur den neuen Termin."
+      },
+      "regulars": {
+        "title": "Stammverkäufer zuerst",
+        "text": "Ladet sie vorab ein und öffnet die Anmeldung für alle anderen später – beides zu festen Terminen."
+      },
+      "labels": {
+        "title": "Übrige Artikel wieder mitbringen",
+        "text": "Verkäufer scannen das alte Etikett und der Artikel ist beim nächsten Basar angemeldet. Universal-Etiketten bleiben einfach dran."
+      }
+    },
+    "faq": {
+      "basarlino": {
+        "question": "Wie bekommen wir unsere Verkäufer aus basarlino heraus?",
+        "answer": "basarlino bietet die Verkäuferliste laut eigener Website als Excel-Datei zum Herunterladen an. Diese Datei könnt ihr in BazarPro hochladen. Passt eine Spalte nicht, ordnet ihr sie von Hand zu."
+      },
+      "numbers": {
+        "question": "Behalten die Verkäufer ihre Nummern?",
+        "answer": "Auf Wunsch. Stellt im Basar ein, dass die Verkäufernummer auf dem Etikett steht: Dann kommen die Nummern mit der Liste mit. Solche Etiketten gelten aber nur bei diesem Basar. Voreingestellt sind Universal-Etiketten: Sie tragen ein festes Zeichen des Verkäufers und passen bei jedem Basar mit Universal-Etiketten, alte Nummern sind dafür nicht nötig."
+      },
+      "accounts": {
+        "question": "Müssen sich alle neu anmelden?",
+        "answer": "Ja, einmal. Mit der Einladung legt jede Person ein kostenloses Konto an und ist dabei. Wer keine E-Mail-Adresse hat, kommt ohne Konto dazu; das Team erfasst dann die Artikel."
+      },
+      "time": {
+        "question": "Wie lange dauert der Umstieg?",
+        "answer": "Das hängt vor allem von eurer Liste ab. Das Einlesen übernimmt BazarPro, Zeit braucht ihr zum Prüfen der Liste und der Einstellungen. Eine Liste kann bis zu 1.000 Personen enthalten."
+      },
+      "privacy": {
+        "question": "Dürfen wir unsere Verkäuferliste hochladen?",
+        "answer": "Für die Liste seid ihr als Veranstalter verantwortlich: Übernehmt nur Personen, die ihr zu eurem Basar einladen dürft. BazarPro nutzt die Adressen nur für die Einladung und höchstens eine Erinnerung und löscht die Liste nach dem Basar. Wer nicht möchte, sagt in der E-Mail ab."
       }
     }
   }

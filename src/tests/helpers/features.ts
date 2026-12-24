@@ -1,8 +1,9 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { runBackend, isOverview } from '../utils';
 
 export const PASSWORD = '123456';
 export const ORGANIZER = 'user1@bazarpro.de';
+export const ADMIN = 'admin@bazarpro.de';
 export const SELLER = 'seller@bazarpro.de';
 // Showcase-only accounts; profile.spec changes user4/user5 in parallel
 export const BUYER = 'kaeufer1@bazarpro.de';
@@ -52,4 +53,28 @@ export async function loginAs(page: Page, email: string) {
 
 export async function expectToast(page: Page, text: string | RegExp) {
   await expect(page.getByText(text).first()).toBeVisible();
+}
+
+/**
+ * The registration dialog asks demo buyers for phone and address first; other tests may
+ * have saved them already. Ends at the button that confirms the registration.
+ */
+export async function completeProfile(dialog: Locator) {
+  const confirm = dialog.getByRole('button', { name: 'Anmelden bestätigen' });
+  const phone = dialog.getByRole('textbox', { name: 'Telefonnummer' });
+  const street = dialog.getByRole('textbox', { name: 'Straße und Hausnummer' });
+  await expect(confirm.or(phone).or(street)).toBeVisible();
+  if (await phone.isVisible()) {
+    await phone.fill('0123456789');
+    await dialog.getByRole('button', { name: 'Weiter' }).click();
+  }
+  await expect(confirm.or(street)).toBeVisible();
+  if (await street.isVisible()) {
+    await street.fill('Musterstraße 1');
+    await dialog.getByRole('textbox', { name: 'Postleitzahl' }).fill('89073');
+    await dialog.getByRole('textbox', { name: 'Ort' }).fill('Ulm');
+    await dialog.getByRole('button', { name: 'Adresse speichern' }).click();
+  }
+  await expect(confirm).toBeVisible();
+  return confirm;
 }

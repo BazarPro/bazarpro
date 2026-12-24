@@ -40,6 +40,8 @@ export interface NavItem {
   /** Shorter name in the phone's tab bar */
   tabLabel?: string;
   page: string;
+  /** A page that belongs to this entry without being below its address */
+  alsoActiveOn?: string;
   badge?: number;
   badgeLabel?: BadgeKind;
   /** Also in the phone's tab bar; the rest stays behind "Menü" */
@@ -201,6 +203,7 @@ export function useNavigation({
           icon: Users,
           label: t('menu.participants'),
           page: `/events/view/${eventId}/sellers`,
+          alsoActiveOn: `/events/view/${eventId}/regulars`,
           current: at('sellers'),
         },
         ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
@@ -275,7 +278,8 @@ export function useNavigation({
 
 /** Whether a menu entry belongs to the page shown; sub-pages count, e.g. a new item. */
 export function isActivePage(item: NavItem, currentPage: string, allPages: NavItem[]): boolean {
-  if (item.page === currentPage) return true;
+  if (item.page === currentPage || item.alsoActiveOn === currentPage) return true;
+  if (allPages.some((other) => other.alsoActiveOn === currentPage)) return false;
   if (item.page === '/') return false;
   // The most specific entry wins: the bazaar's overview is not active on its sub-pages
   return (

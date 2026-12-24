@@ -1,8 +1,10 @@
+import { Notice } from '../../../components/ui/notice';
 import { ErrorState } from '../../../components/ui/error-state';
-import { CalendarDays, MailX, MapPin } from 'lucide-react';
+import { CalendarDays, Hash, MailX, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { lazyDialog } from '../../../lib/lazyPage';
 import { SellerConditions } from '../../../components/events/SellerConditions';
 import { Button } from '../../../components/ui/button';
@@ -10,7 +12,8 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { dateLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
-import { useAuthActions, useAuthState, useQuery } from '../../../lib/api/react';
+import { useAuthActions, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
+import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { loginPath } from '../../../lib/loginRedirect';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
@@ -31,7 +34,20 @@ export function InvitePage() {
   const { signOut } = useAuthActions();
   const invitation = usePublicQuery(api.eventInvitations.getByToken, { token });
   const viewer = useQuery(api.users.viewer);
+  const decline = useMutation(api.eventInvitations.decline);
+  const [declining, setDeclining] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const sayNo = async () => {
+    setDeclining(true);
+    try {
+      await decline({ token });
+    } catch (error) {
+      toast.error(getUserFacingErrorMessage(error));
+    } finally {
+      setDeclining(false);
+    }
+  };
 
   if (invitation === undefined) return <PageSkeleton />;
 
@@ -45,7 +61,7 @@ export function InvitePage() {
     );
   }
 
-  const { event, email, helper } = invitation;
+  const { event, email, helper, firstName, sellerNumber, feeGroup, declined } = invitation;
   const here = `/invite/${encodeURIComponent(token)}`;
   const place = formatEventPlace(event);
   const wrongAccount =
@@ -54,7 +70,9 @@ export function InvitePage() {
   return (
     <div className="mx-auto max-w-lg space-y-5 rounded-xl border bg-card p-6 sm:p-8">
       <div className="space-y-2">
-        <p className="text-sm font-medium text-primary">{t('invitation.heading')}</p>
+        <p className="text-sm font-medium text-primary">
+          {firstName ? t('invitation.headingName', { name: firstName }) : t('invitation.heading')}
+        </p>
         <h1 className="break-words text-2xl font-semibold">{event.title}</h1>
         <p>{helper ? t('invitation.asHelper') : t('invitation.asSeller')}</p>
       </div>
@@ -73,15 +91,24 @@ export function InvitePage() {
           </li>
         )}
       </ul>
+      {sellerNumber !== undefined && (
+        <Notice icon={Hash} title={t('invitation.number', { number: sellerNumber })}>
+          {feeGroup && t('invitation.feeGroup', { group: feeGroup })}
+        </Notice>
+      )}
       {!helper && <SellerConditions event={event} className="rounded-lg border bg-muted/30 p-4" />}
 
       {wrongAccount ? (
-        <div className="space-y-3 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-4 text-sm">
-          <p>{t('invitation.otherAccount', { account: viewer.email ?? '', email })}</p>
-          <Button variant="outline" onClick={() => void signOut()}>
-            {t('invitation.logout')}
-          </Button>
-        </div>
+        <Notice
+          variant="warning"
+          action={
+            <Button variant="outline" onClick={() => void signOut()}>
+              {t('invitation.logout')}
+            </Button>
+          }
+        >
+          {t('invitation.otherAccount', { account: viewer.email ?? '', email })}
+        </Notice>
       ) : isAuthenticated ? (
         <Button className="w-full" size="lg" onClick={() => setDialogOpen(true)}>
           {t('invitation.accept')}
@@ -113,6 +140,23 @@ export function InvitePage() {
         </div>
       )}
 
+      {!helper &&
+        (declined ? (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            {t('invitation.declined')}
+          </p>
+        ) : (
+          <Button
+            variant="ghost"
+            className="w-full text-muted-foreground"
+            loading={declining}
+            disabled={declining}
+            onClick={() => void sayNo()}
+          >
+            {t('invitation.decline')}
+          </Button>
+        ))}
+
       <EventRegistrationDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
@@ -121,6 +165,7 @@ export function InvitePage() {
         hasAccessCode={false}
         invitation={token}
         invitedAsHelper={helper}
+        assignedFeeGroup={!!feeGroup}
         conditions={event}
         onSuccess={() => navigate(`/public-events/${event._id}`)}
       />

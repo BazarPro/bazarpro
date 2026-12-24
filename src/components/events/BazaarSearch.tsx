@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import '../marketing/marketing.css';
 import {
   Check,
@@ -195,10 +196,9 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
       {/* A note in the warning colour, and no gap while there is none */}
       <div aria-live="polite">
         {message && (
-          <p className="mt-2 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
-            <MapPin className="mt-0.5 size-4 shrink-0" />
+          <Notice variant="warning" icon={MapPin} className="mt-2">
             {message}
-          </p>
+          </Notice>
         )}
       </div>
     </div>

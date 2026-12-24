@@ -112,7 +112,10 @@
     "feeGroupsOnlyLower": "Since sellers have registered, fee groups can only get cheaper. They can no longer be removed or assigned differently.",
     "helperGroupDearer": "Since sellers have registered, a new group for helpers may not cost more than the bazaar’s fees: it applies to all helpers at once.",
     "postalCodeInvalid": "“{{code}}” is neither a postal code nor the start of one. Please use digits only, at most five.",
-    "postalCodesTooMany": "Please choose at most {{max}} postal code areas."
+    "postalCodesTooMany": "Please choose at most {{max}} postal code areas.",
+    "alreadyPublished": "The bazaar is already published.",
+    "publishPast": "The publication time has already passed. Please choose a later one.",
+    "publishAfterStart": "The bazaar has to be published before it begins."
   },
   "feature": {
     "disabled": "This action is currently disabled.",
@@ -129,7 +132,8 @@
     "notYet": "Registration for this bazaar has not opened yet.",
     "excluded": "The organizer has excluded you from this bazaar.",
     "postalCode": "This bazaar is only for sellers from its region: postal codes {{codes}}. If you would like to take part anyway, ask the organizer for an invitation.",
-    "postalCodeMissing": "Please add your postal code to your profile first: this bazaar is only for sellers from its region."
+    "postalCodeMissing": "Please add your postal code to your profile first: this bazaar is only for sellers from its region.",
+    "notPublished": "This bazaar is not published yet."
   },
   "leave": {
     "itemsHandledIn": "You cannot withdraw while items are already accepted, sold or returned.",
@@ -276,7 +280,16 @@
     "otherAccount": "This invitation is for a different email address. Please sign in with the invited address.",
     "invalidEmail": "Please enter a valid email address.",
     "limit": "Enough invitations were sent today. Please try again tomorrow.",
-    "excluded": "This person is excluded from this bazaar. Take the exclusion back first."
+    "excluded": "This person is excluded from this bazaar. Take the exclusion back first.",
+    "onList": "This person is already on your invitation list and gets their invitation from there.",
+    "listEmpty": "There is nobody on the list we can take over.",
+    "listTooLong": "The invitation list of a bazaar holds {{max}} people at most.",
+    "number": "Seller numbers go from 1 to 99999.",
+    "sendAt": "Please choose a time before the end of the bazaar.",
+    "notApproved": "The bazaar is not approved yet. Invitations go out after that.",
+    "nobodyToRemind": "There is nobody to remind right now.",
+    "notPublished": "The bazaar is not published yet. Invitations go out after that.",
+    "sellsAlready": "This person already sells at this bazaar or has accepted their invitation."
   },
   "helper": {
     "intake": "The organizer has not allowed you to do the intake.",

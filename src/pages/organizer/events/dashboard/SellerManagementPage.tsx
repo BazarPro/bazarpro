@@ -1,3 +1,5 @@
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Notice } from '../../../../components/ui/notice';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -25,6 +27,7 @@ import {
 } from '../../../../components/ui/table';
 import {
   CheckCircle2,
+  History,
   Mail,
   Phone,
   ChevronRight,
@@ -34,10 +37,8 @@ import {
   Megaphone,
   Plus,
   Printer,
-  AlertTriangle,
   BadgePercent,
 } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
@@ -66,6 +67,7 @@ import { OpenInvitations } from '../../../../components/invitations/OpenInvitati
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
+import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import {
   HELPER_PERMISSIONS,
@@ -171,7 +173,10 @@ export function SellerManagementPage() {
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
 
-    let result = vendors;
+    // By number, as the baskets stand at the bazaar; those without one last
+    let result = [...vendors].sort(
+      (a, b) => (a.sellerNumber ?? Infinity) - (b.sellerNumber ?? Infinity) || 0
+    );
 
     if (activeFilter === 'open') result = result.filter((v) => v.settlement === 'due');
     // With nothing left to do, whether marked as settled or not
@@ -189,8 +194,9 @@ export function SellerManagementPage() {
     }
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
     // The helpers are filtered by role instead
-    if (activeFilter === 'helpers') result = [...result];
-    else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    if (activeFilter === 'helpers') {
+      // Nothing more to filter
+    } else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -317,6 +323,14 @@ export function SellerManagementPage() {
                     <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
                   </DropdownMenuItem>
                 )}
+                {canManageHelpers && (
+                  <DropdownMenuItem
+                    disabled={!!event && event.endDate < Date.now()}
+                    onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                  >
+                    <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -331,13 +345,20 @@ export function SellerManagementPage() {
         />
       )}
 
+      {canBroadcast && (
+        <RegularsBar
+          eventId={eventId as Id<'events'>}
+          offer={
+            !!event &&
+            event.startDate > Date.now() &&
+            !!vendors &&
+            !vendors.some((vendor) => !vendor.isHelper)
+          }
+        />
+      )}
+
       {clashingCodes.size > 0 && (
-        <Alert variant="warning">
-          <AlertTriangle />
-          <AlertDescription>
-            {t('sellers.sortClash', { count: clashingCodes.size })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -431,12 +452,9 @@ export function SellerManagementPage() {
       )}
 
       {pendingGroups > 0 && (
-        <Alert variant="warning" role="status">
-          <BadgePercent />
-          <AlertDescription>
-            {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning" role="status" icon={BadgePercent}>
+          {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
+        </Notice>
       )}
 
       {/* Table only where it fits; the side menu takes room on tablets, too */}
@@ -462,7 +480,11 @@ export function SellerManagementPage() {
                     colSpan={3 + [showData, showAmounts, showRoles].filter(Boolean).length}
                     className="h-32 text-center text-muted-foreground italic"
                   >
-                    {emptyText ?? t('sellers.noneForFilter')}
+                    {vendors ? (
+                      (emptyText ?? t('sellers.noneForFilter'))
+                    ) : (
+                      <Skeleton className="h-20 w-full" />
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -556,7 +578,7 @@ export function SellerManagementPage() {
         <div className="grid gap-4 @2xl:grid-cols-2 @4xl:hidden">
           {filteredVendors.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground bg-card border rounded-xl italic @2xl:col-span-2">
-              {emptyText ?? t('sellers.none')}
+              {vendors ? (emptyText ?? t('sellers.none')) : <Skeleton className="h-20 w-full" />}
             </div>
           ) : (
             filteredVendors.map((v) => {

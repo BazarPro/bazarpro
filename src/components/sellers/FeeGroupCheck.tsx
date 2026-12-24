@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { useState } from 'react';
 import { BadgePercent, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -47,22 +48,21 @@ export function FeeGroupCheck({
   };
 
   return (
-    <section
+    <Notice
+      variant="warning"
+      icon={BadgePercent}
+      title={t('feeGroupCheck.title', { group: pending.label })}
+      role="region"
       aria-label={t('feeGroupCheck.title', { group: pending.label })}
       data-testid="fee-group-check"
-      className="rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3"
     >
-      <div className="flex items-center gap-2 text-sm font-semibold text-warning-soft-foreground">
-        <BadgePercent className="h-4 w-4 shrink-0" />
-        {t('feeGroupCheck.title', { group: pending.label })}
-      </div>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+      <p>
         {group?.proofHint
           ? // The sentence brings its own full stop
             t('feeGroupCheck.textWithProof', { proof: group.proofHint.replace(/[.!\s]+$/, '') })
           : t('feeGroupCheck.text')}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2 text-foreground">
         <Button
           size="sm"
           loading={busy === 'confirm'}
@@ -81,6 +81,6 @@ export function FeeGroupCheck({
           <X className="mr-1.5 h-4 w-4" /> {t('feeGroupCheck.remove')}
         </Button>
       </div>
-    </section>
+    </Notice>
   );
 }

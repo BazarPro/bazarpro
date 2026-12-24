@@ -5,7 +5,7 @@ import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { EVENT_TYPES } from '@app/lib/eventTypes';
 import { DEMO_URL, docsUrl, GITHUB_URL } from '@app/lib/links';
 import { LOCALE_NAMES, type Locale } from '@app/shared/constants';
-import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '@app/shared/localizedRoutes';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE, SWITCH_PAGE } from '@app/shared/localizedRoutes';
 import type { LanguageVersion } from './SiteHeader';
 import { SiteRoot } from './SiteRoot';
 
@@ -101,6 +101,11 @@ function FooterContent({ locale, versions }: SiteFooterProps) {
               <li>
                 <MarketingLink to={page(COMPARISON_PAGE)} className={linkClass}>
                   {t('footer.comparison')}
+                </MarketingLink>
+              </li>
+              <li>
+                <MarketingLink to={page(SWITCH_PAGE)} className={linkClass}>
+                  {t('footer.switching')}
                 </MarketingLink>
               </li>
             </ul>

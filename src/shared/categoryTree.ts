@@ -143,3 +143,20 @@ export function compactSelection(
   }
   return result;
 }
+
+/**
+ * The categories a choice allows, with the main categories above them, to choose among
+ * them again (e.g. which ones of a bazaar get a proof of purchase). No choice: all.
+ */
+export function chosenTree<T extends TreeCategory>(
+  chosen: readonly string[],
+  categories: readonly T[]
+): T[] {
+  if (chosen.length === 0) return [...categories];
+  const allowed = expandSelection(chosen, categories);
+  return categories.filter(
+    (category) =>
+      allowed.has(category._id) ||
+      categories.some((child) => child.parentCategory === category._id && allowed.has(child._id))
+  );
+}

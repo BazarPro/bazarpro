@@ -42,7 +42,7 @@ function renderWizard(url = '/events/new') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/" element={<p>Startseite</p>} />
+        <Route path="/my-events" element={<p>Alle Basare</p>} />
         <Route path="/events/new" element={<EditEventForm />} />
         <Route path="/events/view/:eventId" element={<p>Event-Übersicht</p>} />
         <Route path="/register" element={<RegisterStub />} />
@@ -92,7 +92,7 @@ describe('event creation wizard', () => {
               : vi.fn().mockResolvedValue(null)) as unknown as typeof useMutation);
   });
 
-  it('saves an incomplete bazaar for later and goes back to the start page', async () => {
+  it('saves an incomplete bazaar for later and goes to the list with the draft', async () => {
     renderWizard();
     // Nothing to keep before a kind of bazaar is chosen
     expect(screen.queryByRole('button', { name: 'Später weitermachen' })).toBeNull();
@@ -103,10 +103,12 @@ describe('event creation wizard', () => {
     expect(saveEventDraft).toHaveBeenCalledWith({
       draft: expect.objectContaining({
         step: 1,
+        // By name, or the number is read as one of the nine former steps
+        stepId: 'basics',
         values: expect.objectContaining({ title: '', description: '' }),
       }),
     });
-    expect(await screen.findByText('Startseite')).toBeInTheDocument();
+    expect(await screen.findByText('Alle Basare')).toBeInTheDocument();
     expect(createEvent).not.toHaveBeenCalled();
   });
 

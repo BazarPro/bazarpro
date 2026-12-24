@@ -10,7 +10,7 @@ import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { Switch } from '../../../../components/ui/switch';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BrandMark } from '../../../../components/layout/BrandMark';
-import { useMutation, useQuery } from '../../../../lib/api/react';
+import { useConnected, useMutation, useQuery } from '../../../../lib/api/react';
 import { isNetworkError } from '../../../../lib/offlineMode';
 import { toast } from 'sonner';
 import {
@@ -30,14 +30,16 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  WifiOff,
 } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
-import type { Id, PaymentMethod } from '../../../../lib/api/types';
+import type { FunctionArgs, Id, PaymentMethod } from '../../../../lib/api/types';
 import { EMAIL_PATTERN } from '../../../../shared/constants';
 import { Button } from '../../../../components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../../../../components/ui/sheet';
 import { StickyActionBar } from '../../../../components/ui/sticky-action-bar';
 import { Checkbox } from '../../../../components/ui/checkbox';
+import { Notice } from '../../../../components/ui/notice';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { ImageWithFallback } from '../../../../components/ui/image-with-fallback';
@@ -92,6 +94,9 @@ import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 /** The same code stays in front of the camera for a moment: ignore repeats meanwhile. */
 const REPEAT_SCAN_MS = 2500;
 
+/** Between two tries to book a sale the backend did not answer for */
+const RESEND_MS = 1500;
+
 /** What a cart line resolved to: ready to sell with a price, or a problem to fix. */
 export type ResolvedLine =
   | {
@@ -116,6 +121,8 @@ export type ResolvedLine =
       };
     }
   | { ok: false; problem: string };
+
+type SellRequest = FunctionArgs<typeof api.purchases.sellProducts>;
 
 /** Failures of a SumUp payment the desk explains itself; others show SumUp's text. */
 const SUMUP_FAILURES = [
@@ -193,7 +200,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const { t } = useTranslation('organizer');
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const fromProducts = useLocation().state?.fromProducts;
+  const location = useLocation();
+  const fromProducts = location.state?.fromProducts;
   const showBack =
     typeof fromProducts === 'string' &&
     fromProducts.split('?')[0] === `/events/view/${eventId}/products`;
@@ -324,6 +332,16 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     [setCart, t]
   );
 
+  // An item from the scanner while the desk is open; otherwise the stored cart has it
+  const addProductId = (location.state as { addProductId?: string } | null)?.addProductId;
+  useEffect(() => {
+    if (addProductId && !cartRef.current.some((entry) => entry.productId === addProductId)) {
+      addCode(addProductId);
+    }
+    // Once per way here, not again after the item left the cart
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
   const updateEntry = (productId: Id<'products'>, change: Partial<CartEntry>) =>
     setCart((current) =>
       current.map((entry) => (entry.productId === productId ? { ...entry, ...change } : entry))
@@ -381,6 +399,20 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       );
   const emailValid = !buyerEmail.trim() || EMAIL_PATTERN.test(buyerEmail.trim());
   const [confirmOffline, setConfirmOffline] = useState(false);
+  // In an ordinary browser tab nothing can be sold without the backend: the desk must not
+  // take money it cannot book
+  const connected = useConnected();
+  const blocked = offline.disconnected && !offline.available;
+  /**
+   * A sale sent without an answer, e.g. the connection broke meanwhile: it may be booked.
+   * Sent again with the same ID, so the backend answers for the first one.
+   */
+  const [unanswered, setUnanswered] = useState<{
+    request: SellRequest;
+    /** Kept, as the items show as sold meanwhile */
+    change: number | null;
+    tries: number;
+  } | null>(null);
   // Card payments run over the organizer's terminal; the desk records how it was paid
   const cardPayments = !!event && resolveEventFeatures(event).cardPayments;
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>('cash');
@@ -446,6 +478,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
   const step = !canCollect ? 1 : moneyReceived || (viaSumUp && !belowSumUpMinimum) ? 3 : 2;
 
   const nextBuyer = () => {
+    setUnanswered(null);
     setPaying(false);
     setChoices({});
     setBuyerEmail('');
@@ -499,7 +532,8 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           offerId: line.request.offerId,
         })),
       },
-      feeCapSpent
+      feeCapSpent,
+      taken
     );
     if (proofs.length && !buyerEmail.trim()) toast.info(t('purchaseProof.pending'));
     setLastSale({
@@ -512,35 +546,64 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
     nextBuyer();
   };
 
+  const book = async (request: SellRequest, change: number | null) => {
+    const result = await sellProducts(request);
+    const card = request.paymentMethod === 'card';
+    setLastSale({
+      count: result.purchaseIds.length,
+      // Older backends do not send what the desk took
+      total: result.taken ?? result.total,
+      queued: false,
+      proofToken: result.proofToken,
+      change: !card && change !== null && change >= 0 ? change : null,
+      card,
+    });
+    if (request.buyerEmail) toast.success(t('checkout.receiptSent'));
+    nextBuyer();
+  };
+
+  // Once the connection is back, ask for the sale without an answer
+  const bookRef = useRef(book);
+  bookRef.current = book;
+  useEffect(() => {
+    if (!unanswered || !connected) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      bookRef.current(unanswered.request, unanswered.change).catch((error: unknown) => {
+        if (stale) return;
+        if (isNetworkError(error)) {
+          setUnanswered({ ...unanswered, tries: unanswered.tries + 1 });
+        } else {
+          setUnanswered(null);
+          toast.error(getUserFacingErrorMessage(error));
+        }
+      });
+    }, RESEND_MS);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [unanswered, connected]);
+
   const submit = async () => {
     const ready = lines.flatMap((line) => (line?.ok ? [line] : []));
     // The same ID for a retry, so a sale whose reply got lost is not booked twice
     const deskSaleId = crypto.randomUUID();
+    const request: SellRequest = {
+      items: ready.map((line) => line.request),
+      buyerEmail: buyerEmail.trim() || undefined,
+      proofs: proofs.length ? proofs : undefined,
+      deskSaleId,
+      // Left out for cash, which is what a backend from before card payments books
+      paymentMethod: byCard ? 'card' : undefined,
+    };
     setIsSubmitting(true);
     try {
       if (offline.offline) {
         await queueSale(deskSaleId, ready);
         return;
       }
-      const result = await sellProducts({
-        items: ready.map((line) => line.request),
-        buyerEmail: buyerEmail.trim() || undefined,
-        proofs: proofs.length ? proofs : undefined,
-        deskSaleId,
-        // Left out for cash, which is what a backend from before card payments books
-        paymentMethod: byCard ? 'card' : undefined,
-      });
-      setLastSale({
-        count: result.purchaseIds.length,
-        // Older backends do not send what the desk took
-        total: result.taken ?? result.total,
-        queued: false,
-        proofToken: result.proofToken,
-        change: !byCard && change !== null && change >= 0 ? change : null,
-        card: byCard,
-      });
-      if (buyerEmail.trim()) toast.success(t('checkout.receiptSent'));
-      nextBuyer();
+      await book(request, change);
     } catch (error) {
       // No answer from the backend: in the app the sale goes into the queue. Other errors
       // show, the team must not take money for a sale that may be refused later
@@ -551,6 +614,9 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         } catch {
           // Not even stored on the device: the cart stays
         }
+      } else if (isNetworkError(error)) {
+        setUnanswered({ request, change, tries: 1 });
+        return;
       }
       toast.error(getUserFacingErrorMessage(error));
     } finally {
@@ -795,7 +861,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           <Checkbox
             id="checkout-money-received"
             checked={moneyReceived}
-            disabled={!allReady || isSubmitting}
+            disabled={!allReady || blocked || !!unanswered || isSubmitting}
             onCheckedChange={(checked) => setPaidFor(checked ? saleKey : null)}
             className="size-5"
           />
@@ -822,6 +888,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
             disabled={
               !allReady ||
               !emailValid ||
+              blocked ||
               belowSumUpMinimum ||
               isSubmitting ||
               sumUp.busy ||
@@ -834,27 +901,46 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           </Button>
         ) : (
           <Button
-            loading={isSubmitting}
+            loading={isSubmitting || !!unanswered}
             aria-current={step === 3 ? 'step' : undefined}
             size="lg"
             className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-base"
-            disabled={!allReady || !emailValid || !moneyReceived || isSubmitting}
+            disabled={
+              !allReady || !emailValid || !moneyReceived || blocked || !!unanswered || isSubmitting
+            }
             onClick={() =>
               offline.offline && proofs.length && !buyerEmail.trim()
                 ? setConfirmOffline(true)
                 : void submit()
             }
           >
-            {!isSubmitting && <StepNumber step={3} active={step === 3} onPrimary />}
-            {isSubmitting ? t('checkout.selling') : t('checkout.complete')}
+            {!isSubmitting && !unanswered && <StepNumber step={3} active={step === 3} onPrimary />}
+            {isSubmitting || unanswered ? t('checkout.selling') : t('checkout.complete')}
           </Button>
         )}
         {!mobile && (
-          <Button size="lg" variant="outline" onClick={clearCart} disabled={isSubmitting}>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={clearCart}
+            disabled={isSubmitting || !!unanswered}
+          >
             {t('checkout.clear')}
           </Button>
         )}
       </div>
+      {unanswered ? (
+        <Notice variant="warning" className="w-full" title={t('checkout.unanswered.title')}>
+          {t('checkout.unanswered.text')}
+        </Notice>
+      ) : (
+        blocked && (
+          <p className="flex items-center gap-2 text-sm text-destructive">
+            <WifiOff className="h-4 w-4 shrink-0" />
+            {t('checkout.offline.browserTitle')}
+          </p>
+        )
+      )}
       {/* The tick stays by hand (#251); a contradiction only gets a word */}
       {!byCard && moneyReceived && change !== null && change < 0 && (
         <p className="flex items-center gap-2 text-sm text-destructive">
@@ -868,7 +954,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
           {t('checkout.changeUnlikely')}
         </p>
       )}
-      {!allReady && lines.some((line) => line && !line.ok) && (
+      {!unanswered && !allReady && lines.some((line) => line && !line.ok) && (
         <p className="flex items-center gap-2 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4" />
           {t('checkout.removeMarked')}
@@ -885,7 +971,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
         title={t('purchaseProof.noEmail')}
         description={t('purchaseProof.offline')}
         confirmLabel={t('checkout.complete')}
-        disabled={!canCollect || !moneyReceived || isSubmitting}
+        disabled={!canCollect || !moneyReceived || blocked || isSubmitting}
         onConfirm={() => void submit()}
       />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
@@ -1102,6 +1188,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                     eventId={eventId as Id<'events'>}
                     entry={entry}
                     offline={offline.offline}
+                    blocked={blocked}
                     snapshot={offline.snapshot}
                     directSale={directSale}
                     commissionPercent={commissionPercent}
@@ -1139,7 +1226,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                       <Button
                         size="lg"
                         className="h-12 gap-2.5 px-4"
-                        disabled={!canCollect || isSubmitting}
+                        disabled={!canCollect || blocked || isSubmitting}
                         aria-current={canCollect && !paying ? 'step' : undefined}
                       >
                         <StepNumber step={2} active={canCollect} onPrimary />
@@ -1159,8 +1246,17 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
                       <div className="flex flex-wrap items-center gap-3">{payment}</div>
                     </SheetContent>
                   </Sheet>
-                  {!allReady && lines.some((line) => line && !line.ok) && (
-                    <p className="w-full text-sm text-destructive">{t('checkout.removeMarked')}</p>
+                  {blocked ? (
+                    <p className="w-full text-sm text-destructive">
+                      {t('checkout.offline.browserTitle')}
+                    </p>
+                  ) : (
+                    !allReady &&
+                    lines.some((line) => line && !line.ok) && (
+                      <p className="w-full text-sm text-destructive">
+                        {t('checkout.removeMarked')}
+                      </p>
+                    )
                   )}
                 </StickyActionBar>
               ) : (
@@ -1230,7 +1326,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
       <div className="flex min-h-svh flex-col">
         <DeskBar
           eventTitle={event?.title}
-          offline={offline.offline}
+          offline={offline.disconnected}
           onLeave={() => navigate(`/events/view/${eventId}/checkout`)}
         />
         <div className="mx-auto w-full max-w-[96rem] flex-1 space-y-6 p-4 lg:p-6">{desk}</div>
@@ -1255,7 +1351,7 @@ function CashDesk({ fullscreen }: { fullscreen: boolean }) {
               </Button>
             )}
             {t('checkout.title')}
-            {mobile && !offline.offline && (
+            {mobile && !offline.disconnected && (
               <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
                 <span className="size-2 rounded-full bg-success" />
                 {t('checkout.online')}
@@ -1373,6 +1469,7 @@ function CartLine({
   eventId,
   entry,
   offline,
+  blocked,
   snapshot,
   directSale,
   commissionPercent,
@@ -1384,6 +1481,8 @@ function CartLine({
   eventId: Id<'events'>;
   entry: CartEntry;
   offline: boolean;
+  /** No connection and no copy: a new item cannot be looked up yet */
+  blocked: boolean;
   snapshot: CheckoutSnapshot | null;
   /** The buyer paid the seller: the desk enters the agreed price, takes the commission */
   directSale: boolean;
@@ -1487,7 +1586,9 @@ function CartLine({
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between gap-2 max-[360px]:flex-wrap">
           <div className="min-w-0">
-            {item === undefined ? (
+            {item === undefined && blocked ? (
+              <p className="text-sm text-muted-foreground">{t('checkout.offline.itemWaits')}</p>
+            ) : item === undefined ? (
               <Skeleton className="my-0.5 h-5 w-40 max-w-full" />
             ) : (
               <p className="line-clamp-2 break-words font-medium">

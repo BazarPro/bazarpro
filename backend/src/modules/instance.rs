@@ -311,7 +311,7 @@ struct CurrentEvent {
 }
 
 /// The bazaar the start page of a self-hosted instance leads to: the running one, else
-/// the next upcoming. Hidden events are skipped; null if there is none.
+/// the next upcoming. Hidden and unpublished events are skipped; null if there is none.
 async fn get_current_event(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<CurrentEvent>> {
     ctx.read(Topic::Events);
     Ok(sql_as!(
@@ -319,6 +319,7 @@ async fn get_current_event(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<Current
         ctx.conn(),
         "SELECT id, title, start_date FROM events
          WHERE hidden_at IS NULL AND end_date >= now()
+           AND (NOT held_back OR publish_at <= now())
          ORDER BY (start_date <= now()) DESC,
                   CASE WHEN start_date <= now() THEN end_date ELSE start_date END
          LIMIT 1"
@@ -417,6 +418,7 @@ async fn test_mail(ctx: &mut Ctx, _: NoArgs) -> AppResult<bool> {
             to,
             subject: "BazarPro SMTP test".into(),
             html: "<p>BazarPro SMTP test ✓</p>".into(),
+            text: "BazarPro SMTP test ✓".into(),
             sender_name: None,
             list_unsubscribe: None,
         })

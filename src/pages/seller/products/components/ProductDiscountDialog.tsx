@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { useState, useEffect } from 'react';
@@ -12,7 +13,6 @@ import {
 import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { formatPrice } from '../../../../lib/utils';
-import { AlertCircle } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
 interface ProductDiscountDialogProps {
@@ -75,16 +75,9 @@ export function ProductDiscountDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-4">
-            <div className="bg-warning-soft border border-warning-soft-foreground/30 rounded-lg p-3 flex gap-3 text-sm text-warning-soft-foreground">
-              <AlertCircle className="h-5 w-5 shrink-0" />
-              <p>
-                <Trans
-                  i18nKey="discountDialog.onlyIncrease"
-                  ns="seller"
-                  components={{ b: <b /> }}
-                />
-              </p>
-            </div>
+            <Notice variant="warning">
+              <Trans i18nKey="discountDialog.onlyIncrease" ns="seller" components={{ b: <b /> }} />
+            </Notice>
 
             {atMaximum ? (
               <p className="text-sm text-muted-foreground">

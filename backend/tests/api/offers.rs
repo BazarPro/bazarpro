@@ -245,6 +245,22 @@ async fn accepting_one_offer_rejects_the_others(db: PgPool) {
         market.respond(&offer_b, true).await.body["code"],
         "offer.notOpen"
     );
+    // The others learn that a price is agreed, the buyer and guests are not told so
+    let agreed = async |session: Option<&str>| {
+        market
+            .app
+            .query(
+                "offers.isAgreedWithOther",
+                json!({ "productId": market.product }),
+                session,
+            )
+            .await
+            .body["value"]
+            .clone()
+    };
+    assert_eq!(agreed(Some(&b)).await, json!(true));
+    assert_eq!(agreed(Some(&a)).await, json!(false));
+    assert_eq!(agreed(None).await, json!(false));
     // After an accepted offer nobody sends another one
     assert_eq!(
         market.offer(&a, 41.0).await.body["code"],

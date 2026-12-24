@@ -5,12 +5,13 @@ import i18n from '@app/i18n';
 import { EVENT_TYPES } from '@app/lib/eventTypes';
 import { BazaarTypeContent } from './BazaarTypePage';
 import { ComparisonContent } from './ComparisonPage';
+import { SwitchContent } from './SwitchPage';
 
 vi.mock('../landing/components/LandingCTA', () => ({ LandingCTA: () => null }));
 
 /** A missing text shows its key, e.g. "bazaarPages.skiBazaar.faq.cost.question". */
 function expectNoMissingTexts(container: HTMLElement) {
-  expect(container.textContent).not.toMatch(/\b(bazaarPages|comparison|eventTypes)\.\w+/);
+  expect(container.textContent).not.toMatch(/\b(bazaarPages|comparison|switching|eventTypes)\.\w+/);
 }
 
 describe.each(['de', 'en'])('search pages in %s', (language) => {
@@ -31,6 +32,13 @@ describe.each(['de', 'en'])('search pages in %s', (language) => {
     const { container } = render(<ComparisonContent />);
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(7);
+    expectNoMissingTexts(container);
+  });
+
+  it('shows how to switch', async () => {
+    await i18n.changeLanguage(language);
+    const { container } = render(<SwitchContent />);
+    expect(screen.getByRole('figure')).toHaveTextContent('Anna Bauer');
     expectNoMissingTexts(container);
   });
 });

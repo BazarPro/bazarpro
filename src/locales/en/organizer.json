@@ -1,14 +1,21 @@
 {
   "purchaseProof": {
     "title": "Proof of purchase",
-    "off": "Disabled",
-    "request": "On request",
-    "suggest": "Preselect by price or category",
-    "all": "Create for all items",
-    "notice": "Buyers receive the seller’s name. Inform all sellers and obtain authorisation first, including walk-ins.",
-    "minimum": "Minimum sale price in € or selected categories",
-    "address": "Include seller’s postal address",
-    "contact": "Allow buyers to share their details with each seller voluntarily",
+    "info": "The cash desk creates a record with the item, price, details such as the frame number and the seller’s name. Buyers can open it for 30 days with a QR code or the link in the receipt email.",
+    "notice": "Buyers learn the seller’s name. Inform all sellers beforehand and get their authorisation, including walk-ins.",
+    "mode": "For which items?",
+    "modeInfo": "The choice can be changed for each item at the cash desk, except with “Always”.",
+    "request": "When the buyer asks",
+    "suggest": "By price or category",
+    "all": "Always, for all items",
+    "minimum": "From this sale price",
+    "minimumInfo": "Items from this price are preselected at the cash desk, whatever their category. Empty: the price does not matter.",
+    "categories": "Always for these categories",
+    "categoriesInfo": "Their items are preselected even if they cost less. You can choose from the categories the bazaar takes.",
+    "address": "Include the seller’s postal address",
+    "addressInfo": "The record then shows the address next to the name, e.g. for the sales contract of a bike.",
+    "contact": "Buyers may send their details to the seller",
+    "contactInfo": "On the page of the record, buyers can choose to share their name, email and address. The seller sees them in their own record. Consent can be withdrawn.",
     "offline": "The link will be emailed after sync. Without an email address, the buyer will need to scan the QR code at this desk after sync.",
     "delivery": "Selected records are available for 30 days via QR code and receipt email. Check the email before taking payment.",
     "coding": "Bike code (optional, private record only)",
@@ -22,9 +29,9 @@
     "titleShort": "The title needs at least 3 characters",
     "descriptionShort": "The description needs at least 10 characters",
     "locationRequired": "Location is required",
-    "invalidStart": "Invalid start date",
+    "invalidStart": "Please choose a date",
     "startInFuture": "The start date must be in the future (tomorrow at the earliest)",
-    "invalidEnd": "Invalid end date",
+    "invalidEnd": "Please choose an end date",
     "categoryRequired": "Choose at least one category",
     "contactRequired": "Contact information is required",
     "maxDiscountRequired": "Please enter a maximum discount",
@@ -37,22 +44,22 @@
     "noteMax": "At most 2000 characters",
     "endAfterStart": "The end date must be after the start date",
     "discountInEvent": "Discounts must start during the bazaar",
-    "templateApplied": "Data taken from the template. Please adjust it.",
+    "templateApplied": "Everything copied from “{{event}}”. Only the date is missing.",
     "updated": "Bazaar saved",
     "created": "Bazaar created",
     "saveFailed": "Could not save the bazaar",
     "notFound": "Bazaar not found",
     "newTitle": "Create a new bazaar",
-    "template": "Use previous data",
-    "templateHint": "Use one of your past bazaars as a template.",
-    "chooseTemplate": "Choose template…",
+    "template": "Same as last time?",
+    "templateHint": "Settings, picture, team and regular sellers come along.",
+    "chooseTemplate": "Choose a bazaar…",
     "creationDisabled": "Creating new bazaars is currently disabled.",
     "running": "The bazaar is running: date, commission and visibility are locked until it ends.",
     "locked": "Locked",
     "adminUnlocked": "You are an admin: you can change every setting, including those locked for organizers (e.g. dates, commission and fees while the bazaar runs or after the first sellers registered). Check changes to fees and direct sale carefully, they affect the settlement.",
     "creating": "Creating…",
     "draftSaved": "Draft saved",
-    "draftSavedHint": "You will find it on your start page and can pick up where you left off.",
+    "draftSavedHint": "You will find it under “All bazaars” and can pick up where you left off.",
     "continueLater": "Continue later",
     "draftSaveFailed": "Could not save draft",
     "draftDiscardFailed": "Could not discard draft",
@@ -257,7 +264,10 @@
       "connectedText": "Your SumUp account is connected.",
       "connectShort": "Connect once, and every desk of your team charges it.",
       "soloNone": "No SumUp Solo paired yet."
-    }
+    },
+    "labelMarkSellerNumber": "Seller number of this bazaar",
+    "labelMarkSellerNumberHint": "Helpers sort items back by the number. Regular sellers keep theirs, also when you import them from another program.",
+    "labelMarkSellerNumberWarning": "These labels only work at this bazaar. Sellers have to print new ones for any other. Universal labels avoid that."
   },
   "logistics": {
     "title": "Drop-off & pickup",
@@ -304,14 +314,14 @@
     "resubmitted": "Review request sent again",
     "resubmitFailed": "Sending the request failed",
     "rejectedTitle": "Bazaar was rejected",
-    "reviewTitle": "Bazaar is being reviewed",
+    "reviewTitle": "Bazaar is being reviewed.",
     "rejectedText": "Unfortunately your bazaar was rejected. Reason: <strong>{{reason}}</strong>",
     "resubmit": "Submit again",
     "resubmitTitle": "Submit the bazaar for review again?",
     "resubmitText": "Please make sure you have fixed the reasons for rejection above before submitting the bazaar again.",
     "sending": "Sending…",
     "resubmitConfirm": "Yes, submit again",
-    "reviewText": "An administrator is currently reviewing this public bazaar. Once it is approved, it is visible to everyone.",
+    "reviewText": "Once we have approved it, it is visible to everyone.",
     "publicView": "Public view",
     "products": "Items",
     "participants": "Participants",
@@ -352,7 +362,12 @@
     "qrDownload": "Download the QR code of the bazaar page (PNG)",
     "qrShort": "QR code",
     "qrFailed": "The QR code could not be created.",
-    "volunteersTile": "Volunteer plan"
+    "volunteersTile": "Volunteer plan",
+    "again": {
+      "title": "Ready for the next one?",
+      "text": "Settings, team and regular sellers come along, you only pick the new date.",
+      "action": "Create next bazaar"
+    }
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -423,7 +438,8 @@
     "maxFees": "At most {{amount}} € of fees per seller",
     "feeGroups_one": "Fee group: {{groups}}",
     "feeGroups_other": "Fee groups: {{groups}}",
-    "cardPayments": "Card payments at the cash desk"
+    "cardPayments": "Card payments at the cash desk",
+    "labelMarkSellerNumber": "Label with seller number, for this bazaar only"
   },
   "sellers": {
     "sortSheets": "Sorting sheets",
@@ -474,6 +490,7 @@
     "invitations": "Open invitations",
     "invitationHelper": "Helper",
     "invitationSeller": "Seller",
+    "invitationWaits": "The email goes out once the bazaar is published",
     "revokeInvitation": "Withdraw invitation",
     "invitationRevoked": "Invitation withdrawn",
     "editPermissions": "Change helper rights",
@@ -537,7 +554,8 @@
       "payout": "Payout",
       "cashSummary": "Cash summary",
       "sellerData": "Seller data"
-    }
+    },
+    "regulars": "Invite regular sellers"
   },
   "settle": {
     "seller": "Seller",
@@ -582,7 +600,13 @@
     "done": "Done, finish",
     "feeCap": "Fee cap",
     "commissionGroup": "Commission ({{percent}} %, {{group}})",
-    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})"
+    "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})",
+    "running": "The bazaar is still open until {{time}}",
+    "stillOnSale_one": "{{count}} item is still on sale and counts as returned afterwards.",
+    "stillOnSale_other": "{{count}} items are still on sale and count as returned afterwards.",
+    "undoAgain": "After that you can correct sales and returns again and settle once more at the end.",
+    "restoreItems_one": "Put the {{count}} item back on sale too",
+    "restoreItems_other": "Put the {{count}} items back on sale too"
   },
   "cash": {
     "title": "Settlement",
@@ -621,11 +645,17 @@
     "openCount": "{{count}} open",
     "sellersToCollectInfo": "These sellers sold less than their intake fee costs and pay the difference at settlement.",
     "keepsInfo": "Commission and intake fees stay with the organizer.",
-    "breakdown": "How it adds up"
+    "breakdown": "How it adds up",
+    "waiting_one": "+ {{amount}} € in cash from {{count}} sale not transferred yet.",
+    "waiting_other": "+ {{amount}} € in cash from {{count}} sales not transferred yet.",
+    "waitingCard": "Plus {{amount}} € by card.",
+    "withWaiting": "{{amount}} € in the cash box in total",
+    "waitingFirst": "Settling and exporting work once the sales of this device are transferred. That happens on its own as soon as there is internet.",
+    "showWaiting": "View sales",
+    "allDesksOnline": "Offline sales of other devices are missing here. Before settling, open every cash desk once while online."
   },
   "products": {
     "sellerFound": "Participant {{name}} found",
-    "productFound": "Item “{{title}}” found",
     "scanUnknown": "The scan could not be matched",
     "idUnknownOffline": "ID unknown on this device. Scan it with internet or tap “Load now” on the bazaar’s overview.",
     "allAccepted": "All items marked as available",
@@ -707,7 +737,9 @@
     "returnLeftoversUndo": "You can undo single returns in the “Returned” tab.",
     "returnLeftoversConfirm": "Return",
     "leftoversReturned_one": "{{count}} item returned",
-    "leftoversReturned_other": "{{count}} items returned"
+    "leftoversReturned_other": "{{count}} items returned",
+    "unsettledRestored_one": "Settlement taken back, {{count}} item is on sale again",
+    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again"
   },
   "list": {
     "all": "All",
@@ -739,7 +771,8 @@
   },
   "confirm": {
     "undoSaleTitle": "Really cancel the sale?",
-    "undoSaleText": "The sale of “{{title}}” is deleted and the item is available again. Give the buyer {{money}} back and take the item back. Price offers that were closed by the sale apply again; the buyers get an email.",
+    "undoSaleText": "The sale of “{{title}}” is deleted and the item is available again. Give the buyer {{money}} back and take the item back.",
+    "undoSaleOffers": "Price offers that were closed by the sale apply again; the buyers get an email.",
     "theAmount": "the {{amount}} €",
     "theirMoney": "their money",
     "undoSaleAction": "Yes, cancel sale",
@@ -762,14 +795,24 @@
   "scanner": {
     "title": "QR code scanner",
     "manual": "Manual",
-    "placeholder": "QR code content or token…",
+    "placeholder": "Enter code",
     "process": "Process",
-    "cameraFailed": "The camera could not be started. Please check the permissions.",
     "cameraStarting": "Starting camera…",
     "retry": "Try again",
     "hint": "Place the QR code in the middle of the square. It is detected automatically.",
     "torchOn": "Turn on flashlight",
-    "torchOff": "Turn off flashlight"
+    "torchOff": "Turn off flashlight",
+    "cameraFailed": {
+      "none": "No camera was found on this device. You can type the code instead.",
+      "denied": "This page may not use the camera. Allow it in the settings of your browser.",
+      "busy": "Another app is using the camera. Close it and try again.",
+      "other": "The camera could not be started."
+    },
+    "itemUnknownOffline": "This item is unknown on this device. Scan it again with internet.",
+    "showInList": "Show in the list",
+    "saveNote": "Save note",
+    "accepted": "Accepted. You can scan the next label right away.",
+    "acceptedOffline": "Accepted and saved offline. You can scan the next label right away."
   },
   "returnDialog": {
     "done": "Return successful!",
@@ -815,10 +858,10 @@
     "deleteText": "The item and its photos are deleted for good. A label that was already printed becomes invalid.",
     "deleted": "“{{title}}” deleted",
     "import": {
-      "button": "Import from a CSV file",
+      "button": "Import from Excel or CSV",
       "title": "Import items for {{name}}",
-      "text": "Upload a CSV file, e.g. the item list of a shop. The first line holds the column names. The items are created as “announced”.",
-      "file": "CSV file",
+      "text": "Choose an Excel or CSV file, e.g. the item list of a shop. The first row holds the column names. The items are created as “registered”.",
+      "file": "Excel or CSV file",
       "chooseFile": "Choose file",
       "otherFile": "Other file",
       "readFailed": "The file could not be read.",
@@ -866,7 +909,8 @@
       "importing": "Importing…",
       "done_one": "{{count}} item imported",
       "done_other": "{{count}} items imported",
-      "failed": "Import failed, nothing was created"
+      "failed": "Import failed, nothing was created",
+      "oldExcel": "BazarPro cannot read this Excel format (old .xls file or password protected). Save the file in Excel as .xlsx or CSV without a password."
     }
   },
   "broadcast": {
@@ -983,8 +1027,8 @@
       "pending_other": "{{count}} sales are waiting to be booked.",
       "noCopyTitle": "Offline – no item data",
       "noCopy": "Offline and no item copy on this device. Selling works again with internet. Tip: open the cash desk online once before the bazaar.",
-      "browserTitle": "No connection to the server",
-      "browser": "No connection to the server. For offline sales, install the web app and download the bazaar while online.",
+      "browserTitle": "No connection. Please do not take money yet.",
+      "browser": "To sell without internet, install the web app and open the bazaar there once while online.",
       "ready": "Ready for offline use · {{time}}",
       "loading": "Loading the item copy for offline use…",
       "syncing_one": "{{count}} sale is being booked",
@@ -993,7 +1037,9 @@
       "queued_one": "<b>{{count}} item sold</b> for {{total}} € – stored offline, will be booked.",
       "queued_other": "<b>{{count}} items sold</b> for {{total}} € – stored offline, will be booked.",
       "queuedDirect_one": "<b>{{count}} item sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
-      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later."
+      "queuedDirect_other": "<b>{{count}} items sold</b>, {{total}} € commission taken – saved offline, will be booked later.",
+      "browserText": "The cart stays. You can go on once the connection is back.",
+      "itemWaits": "Loads once the connection is back."
     },
     "received": "{{total}} € received",
     "receivedCard": "{{total}} € paid by card",
@@ -1101,6 +1147,10 @@
       "step1": "Switch the Solo on and connect it to Wi-Fi or mobile data.",
       "step2": "If logged in: log the Solo out of the SumUp account.",
       "step3": "On the Solo open Connections → API → Connect and enter the code here. It is valid for five minutes."
+    },
+    "unanswered": {
+      "title": "The sale is not confirmed yet",
+      "text": "The server has not answered. Leave the cart as it is: the sale is checked again shortly and will not be booked twice."
     }
   },
   "proof": {
@@ -1190,7 +1240,8 @@
     "direct": "paid directly",
     "feeCap": "Fee cap (€)",
     "feeGroup": "Fee group",
-    "cardShort": "Keep for 8 years (German tax law, § 147 AO)."
+    "cardShort": "Keep for 8 years (German tax law, § 147 AO).",
+    "incomplete": "Available once all sales of this device are transferred."
   },
   "wizard": {
     "back": "Back",
@@ -1360,7 +1411,8 @@
       "feeCap": "At most {{fee}} of fees per seller",
       "feeCapExample": "Fee cap {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
-      "example": "Worked example"
+      "example": "Worked example",
+      "labelNumbered": "With seller number: the label only works at this bazaar."
     },
     "short": {
       "type": "Kind",
@@ -1393,7 +1445,8 @@
       "mapText": "Shows visitors where to find stalls, cash desk and entrance.",
       "locked": "You can upload your own cover and site plan after signing in – your bazaar is kept.",
       "login": "Log in and upload",
-      "noCover": "No cover picture"
+      "noCover": "No cover picture",
+      "coverCopied": "Picture of the last bazaar"
     },
     "advanced": "Advanced",
     "advancedHint": "Most bazaars do not need this.",
@@ -1408,6 +1461,15 @@
         "text": "What it costs and who may take part.",
         "short": "Fees & registration"
       }
+    },
+    "takeOver": {
+      "title": "Bring along from “{{event}}”",
+      "team_one": "{{count}} helper",
+      "team_other": "{{count}} helpers",
+      "teamHint": "In right away, with the same rights.",
+      "sellers_one": "{{count}} regular seller",
+      "sellers_other": "{{count}} regular sellers",
+      "sellersHint": "Nobody is invited until you say so."
     }
   },
   "eventTypes": {
@@ -1495,7 +1557,8 @@
     "consent": "Only invite people who expect it.",
     "alreadyIn": "This person is already taking part.",
     "send": "Send invitation",
-    "sent": "Invitation sent to {{email}}"
+    "sent": "Invitation sent to {{email}}",
+    "waits": "{{email}} gets the invitation once the bazaar is published"
   },
   "promo": {
     "title": "Promotion",
@@ -1591,6 +1654,7 @@
     },
     "content": {
       "hours": "{{from}}–{{to}}",
+      "daysHours": "{{start}}, {{from}} – {{end}}, {{to}}",
       "timeFrom": "{{day}} from {{from}}",
       "timeRange": "{{day}}, {{from}}–{{to}}",
       "kicker": {
@@ -1835,5 +1899,220 @@
     "required": "Please choose at least one postal code area or switch the region off.",
     "short": "Only from postal codes {{codes}}",
     "summaryRow": "Region"
+  },
+  "regulars": {
+    "title": "Regular sellers",
+    "text": "Those who took part before can register before everyone else.",
+    "fromFile": "Import Excel or CSV list",
+    "fromPast": "Copy from an earlier bazaar",
+    "empty": "No regular sellers yet",
+    "emptyText": "Import the seller list you have or copy it from an earlier bazaar. Nothing is sent until you say so.",
+    "emptyOver": "This bazaar had no list of regular sellers.",
+    "nothingSent": "This does not send any invitation yet.",
+    "added_one": "{{count}} person added",
+    "added_other": "{{count}} people added",
+    "addedWithout_one": "{{count}} of them without email, as a seller without an account.",
+    "addedWithout_other": "{{count}} of them without email, as sellers without an account.",
+    "addedKnown_one": "{{count}} was in already.",
+    "addedKnown_other": "{{count}} were in already.",
+    "addedRenumbered_one": "{{count}} number was taken: that person gets a new one.",
+    "addedRenumbered_other": "{{count}} numbers were taken: these people get a new one.",
+    "addedExcluded_one": "{{count}} is excluded and left out.",
+    "addedExcluded_other": "{{count}} are excluded and left out.",
+    "addedNoEmail_one": "{{count}} has no email address and is left out.",
+    "addedNoEmail_other": "{{count}} have no email address and are left out.",
+    "remind_one": "Remind {{count}}",
+    "remind_other": "Remind {{count}}",
+    "remindTitle_one": "Remind {{count}} person?",
+    "remindTitle_other": "Remind {{count}} people?",
+    "remindText": "A short email to everyone who has not answered for at least three days. Each person is reminded only once.",
+    "remindConfirm": "Send reminder",
+    "reminded": "Reminder is being sent",
+    "remindedAt": "reminded {{date}}",
+    "sentAt": "on {{date}}",
+    "remove": "Remove",
+    "removeName": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeText": "They will not get an invitation. You can add them again later.",
+    "removeSentText": "The invitation already sent becomes void.",
+    "removed": "Removed",
+    "noneShown": "Nobody matches this selection.",
+    "filter": {
+      "all": "All",
+      "waiting": "Waiting",
+      "invited": "Invited",
+      "joined": "In",
+      "declined": "Declined"
+    },
+    "status": {
+      "waiting": "Waiting",
+      "invited": "Invited",
+      "joined": "In",
+      "left": "Left",
+      "declined": "Declined"
+    },
+    "bar": {
+      "waiting_one": "{{count}} person waits for the invitation",
+      "waiting_other": "{{count}} people wait for the invitation",
+      "planned_one": "{{count}} invitation goes out on {{time}}",
+      "planned_other": "{{count}} invitations go out on {{time}}",
+      "joined": "{{joined}} of {{total}} are in",
+      "plan": "Invite",
+      "offer": "Got a seller list?",
+      "offerText": "From Excel or the program you used so far",
+      "import": "Import"
+    },
+    "plan": {
+      "title": "Who can register when",
+      "regulars": "Regular sellers",
+      "everyone": "Everyone else",
+      "allSent": "All invited.",
+      "notPlanned_one": "{{count}} person is waiting. No time chosen yet.",
+      "notPlanned_other": "{{count}} people are waiting. No time chosen yet.",
+      "afterApproval_one": "{{count}} invitation goes out once the bazaar is approved.",
+      "afterApproval_other": "{{count}} invitations go out once the bazaar is approved.",
+      "sending_one": "{{count}} invitation is being sent.",
+      "sending_other": "{{count}} invitations are being sent.",
+      "sendsAt_one": "{{count}} invitation goes out on {{time}}.",
+      "sendsAt_other": "{{count}} invitations go out on {{time}}.",
+      "openNow": "Registration open until {{time}}.",
+      "opensAt": "Registration opens on {{time}}.",
+      "invitationOnly": "By invitation only.",
+      "invite": "Invite",
+      "change": "Change",
+      "cancel": "Cancel plan",
+      "cancelled": "Plan cancelled",
+      "places_zero": "No places left, but {{people}} on the list.",
+      "places_one": "Only {{count}} place left for {{people}} on the list.",
+      "places_other": "Only {{count}} places left for {{people}} on the list.",
+      "placesAction": "Change the limit",
+      "afterPublication_one": "{{count}} invitation goes out once the bazaar is published.",
+      "afterPublication_other": "{{count}} invitations go out once the bazaar is published.",
+      "withPublication": "Registration opens once the bazaar is published."
+    },
+    "schedule": {
+      "time": "Time",
+      "past": "This time has already passed.",
+      "tooLate": "That is too late for this bazaar.",
+      "zone": "Time zone: {{zone}}"
+    },
+    "send": {
+      "title_one": "Invite {{count}} person",
+      "title_other": "Invite {{count}} people",
+      "text": "Everyone gets an email and can accept or decline.",
+      "now": "Now",
+      "nowHint": "With many invitations it takes a few minutes until all are out.",
+      "approvalHint": "The emails go out once the bazaar is approved.",
+      "nowSubmit": "Invite now",
+      "later": "At a set time",
+      "laterHint": "BazarPro then sends them by itself.",
+      "laterSubmit": "Schedule",
+      "sentNow": "Invitations are being sent",
+      "sentAfterApproval": "Scheduled: the invitations wait for the approval",
+      "planned": "Invitations go out on {{time}}",
+      "publicationHint": "The emails go out once the bazaar is published.",
+      "sentAfterPublication": "Scheduled: the invitations wait for the publication"
+    },
+    "open": {
+      "title": "Open registration for everyone",
+      "text": "People with an invitation can register before that.",
+      "now": "Now",
+      "nowHint": "Everyone can register right away.",
+      "nowSubmit": "Open now",
+      "later": "At a set time",
+      "laterHint": "Until then only invited people get in.",
+      "laterSubmit": "Save",
+      "openedNow": "Registration is open for everyone",
+      "planned": "Registration opens on {{time}}"
+    },
+    "fromEvent": {
+      "title": "Copy from an earlier bazaar",
+      "text": "With fee group. Helpers and excluded people are left out.",
+      "event": "Bazaar",
+      "who": "Whom to copy?",
+      "sellers": "All sellers",
+      "active": "Only those who handed something in",
+      "notYours": "Only the organizer of that bazaar can copy its sellers.",
+      "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
+      "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
+      "submit_one": "Copy {{count}} person",
+      "submit_other": "Copy {{count}} people",
+      "textNumbered": "With number and fee group. Helpers and excluded people are left out."
+    },
+    "import": {
+      "title": "Import seller list",
+      "text": "From the program you used so far or your own spreadsheet.",
+      "file": "Excel or CSV file",
+      "fileHint": "Columns for name and email help. Their order does not matter.",
+      "noRows": "The file contains no sellers.",
+      "recognized": "Recognized: {{columns}}",
+      "columnsEdit": "Adjust",
+      "columnsDone": "Done",
+      "targets": {
+        "number": "Number",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "name": "Full name",
+        "email": "Email",
+        "phone": "Phone",
+        "feeGroup": "Fee group",
+        "ignore": "Leave out"
+      },
+      "ready_one": "{{count}} person ready",
+      "ready_other": "{{count}} people ready",
+      "noEmail_one": "Create {{count}} person without email anyway",
+      "noEmail_other": "Create {{count}} people without email anyway",
+      "noEmailHint": "They are in right away as sellers without an account. You enter their items for them.",
+      "repeated_one": "{{count}} number appears twice: the second person gets a new one.",
+      "repeated_other": "{{count}} numbers appear twice: the later person gets a new one each time.",
+      "problems": {
+        "emailInvalid": "“{{value}}” is not an email address",
+        "numberInvalid": "“{{value}}” is not a number between 1 and 99999",
+        "twice": "{{value}} appears twice",
+        "nameTooLong": "Name longer than {{max}} characters",
+        "nobody": "Neither email nor full name"
+      },
+      "tooMany": "{{max}} people at most. Split the file or leave out rows.",
+      "more_one": "… and {{count}} more",
+      "more_other": "… and {{count}} more",
+      "submit_one": "Add {{count}} person",
+      "submit_other": "Add {{count}} people",
+      "failed": "Import failed, nothing was created",
+      "submitNone": "Add",
+      "textNumbered": "From the program you used so far or your own spreadsheet. Numbers are kept.",
+      "fileHintNumbered": "Columns for number, name and email help. Their order does not matter.",
+      "numbersLeftOut": "The old seller numbers are left out because the labels of this bazaar do not show them. To change that, go to Settings → “Seller on the label” before importing."
+    },
+    "textNumbered": "Those who took part before keep their number and can register before everyone else.",
+    "textTogether": "Invite those who took part before. To give them a head start, open registration for everyone else later.",
+    "textTogetherNumbered": "Those who took part before keep their number. To give them a head start, open registration for everyone else later.",
+    "removeSentTextNumbered": "The invitation already sent becomes void and the number is free again."
+  },
+  "publication": {
+    "badge": {
+      "planned": "Scheduled",
+      "held": "Not published yet"
+    },
+    "planned": "Will be published on {{time}}.",
+    "held": "Not published yet.",
+    "teamOnly": "Until then only your team sees it, and invitations to sellers wait.",
+    "pending": "It is still being reviewed and only becomes visible once approved.",
+    "cancel": "Cancel plan",
+    "cancelled": "Plan cancelled. The bazaar stays unpublished.",
+    "publish": "Publish",
+    "change": "Change",
+    "schedule": "Choose a time",
+    "dialogTitle": "When to publish?",
+    "dialogText": "From then on sellers and visitors find the bazaar.",
+    "now": "Right away",
+    "nowHint": "Invitations already waiting go out with it.",
+    "nowApproval": "As soon as we have reviewed and approved the bazaar.",
+    "nowCreate": "As soon as the bazaar is created.",
+    "later": "At a set time",
+    "laterHint": "Until then only your team sees it. Invitations to sellers go out after that.",
+    "laterSubmit": "Schedule",
+    "done": "Bazaar published",
+    "doneApproval": "The bazaar will be published once approved",
+    "incomplete": "Please choose a day and time."
   }
 }

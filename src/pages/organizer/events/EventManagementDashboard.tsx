@@ -7,12 +7,13 @@ import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
 import { StatStrip, StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
+import { PublicationNotice } from '../../../components/events/PublicationNotice';
 import { EventShareActions } from '../../../components/events/EventShareActions';
 import {
   Banknote,
   Calendar,
+  CalendarPlus,
   ChevronRight,
-  Eye,
   MapPin,
   HandHeart,
   Megaphone,
@@ -21,6 +22,8 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { RegularsBar } from '../../../components/regulars/RegularsBar';
+import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -180,7 +183,6 @@ export function EventManagementDashboard() {
   const helpWanted = staffing(plan?.tasks.filter((task) => task.ends > now) ?? []).free;
 
   const approval = eventApproval(event);
-  const isPendingApproval = approval === 'pending';
   const isRejected = approval === 'rejected';
   const canRequestReview = isRejected;
 
@@ -207,48 +209,43 @@ export function EventManagementDashboard() {
           </div>
         )}
         <OfflineReadyCard eventId={eventId} event={event} canRenewKeys={canLead} />
-        {(isPendingApproval || isRejected) && (
-          <Alert variant={isRejected ? 'destructive' : 'warning'} className="mb-6">
-            {isRejected ? <XCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            <AlertTitle>
-              {isRejected ? t('dashboard.rejectedTitle') : t('dashboard.reviewTitle')}
-            </AlertTitle>
+        {isRejected && (
+          <Alert variant="destructive" className="mb-6">
+            <XCircle className="h-4 w-4" />
+            <AlertTitle>{t('dashboard.rejectedTitle')}</AlertTitle>
             <AlertDescription>
-              {isRejected ? (
-                <div className="space-y-4">
-                  <p>
-                    <Trans
-                      i18nKey="dashboard.rejectedText"
-                      ns="organizer"
-                      values={{ reason: event.rejectionReason }}
-                      components={{ strong: <strong /> }}
-                    />
-                  </p>
-                  {canRequestReview && (
-                    <ConfirmDialog
-                      open={resubmitOpen}
-                      onOpenChange={setResubmitOpen}
-                      trigger={
-                        <Button variant="outline" size="sm">
-                          {t('dashboard.resubmit')}
-                        </Button>
-                      }
-                      title={t('dashboard.resubmitTitle')}
-                      description={t('dashboard.resubmitText')}
-                      confirmLabel={
-                        isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')
-                      }
-                      onConfirm={handleRequestReview}
-                      disabled={isResubmitting}
-                    />
-                  )}
-                </div>
-              ) : (
-                t('dashboard.reviewText')
-              )}
+              <div className="space-y-4">
+                <p>
+                  <Trans
+                    i18nKey="dashboard.rejectedText"
+                    ns="organizer"
+                    values={{ reason: event.rejectionReason }}
+                    components={{ strong: <strong /> }}
+                  />
+                </p>
+                {canRequestReview && (
+                  <ConfirmDialog
+                    open={resubmitOpen}
+                    onOpenChange={setResubmitOpen}
+                    trigger={
+                      <Button variant="outline" size="sm">
+                        {t('dashboard.resubmit')}
+                      </Button>
+                    }
+                    title={t('dashboard.resubmitTitle')}
+                    description={t('dashboard.resubmitText')}
+                    confirmLabel={
+                      isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')
+                    }
+                    onConfirm={handleRequestReview}
+                    disabled={isResubmitting}
+                  />
+                )}
+              </div>
             </AlertDescription>
           </Alert>
         )}
+        <PublicationNotice event={event} canLead={canLead} className="mb-6" />
 
         {/* Which bazaar and where it stands: compact, the next step is what counts here */}
         <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
@@ -319,6 +316,26 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {canLead && event.endDate >= now && (
+            <RegularsBar
+              eventId={eventId}
+              openOnly
+              offer={event.startDate > now && !vendors.some((vendor) => !vendor.isHelper)}
+            />
+          )}
+          {canLead && event.endDate < now && (
+            <Notice
+              icon={CalendarPlus}
+              title={t('dashboard.again.title')}
+              action={
+                <Button asChild variant={current ? 'outline' : 'default'}>
+                  <Link to={`/events/new?from=${eventId}`}>{t('dashboard.again.action')}</Link>
+                </Button>
+              }
+            >
+              {t('dashboard.again.text')}
+            </Notice>
+          )}
           <StatStrip
             items={[
               {

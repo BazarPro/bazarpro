@@ -7,8 +7,7 @@ use anyhow::Context;
 use chrono::{Datelike, Utc};
 use futures::FutureExt;
 use futures::future::BoxFuture;
-use lettre::message::header::ContentType;
-use lettre::message::{Mailbox, Message};
+use lettre::message::{Mailbox, Message, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::transport::smtp::extension::ClientId;
@@ -26,6 +25,8 @@ pub struct Mail {
     pub to: String,
     pub subject: String,
     pub html: String,
+    /// The same as plain text, for mail programs without HTML and for spam filters
+    pub text: String,
     /// Display name instead of the one in AUTH_EMAIL_FROM, e.g. the association's name
     pub sender_name: Option<String>,
     /// List-Unsubscribe (RFC 8058): the link, and whether one-click POST works
@@ -142,15 +143,15 @@ impl Mailer {
                 let mut builder = Message::builder()
                     .from(from)
                     .to(mail.to.parse().context("invalid recipient")?)
-                    .subject(mail.subject)
-                    .header(ContentType::TEXT_HTML);
+                    .subject(mail.subject);
                 if let Some((link, one_click)) = mail.list_unsubscribe {
                     builder = builder.header(ListUnsubscribe(format!("<{link}>")));
                     if one_click {
                         builder = builder.header(ListUnsubscribePost);
                     }
                 }
-                let message = builder.body(mail.html)?;
+                let message =
+                    builder.multipart(MultiPart::alternative_plain_html(mail.text, mail.html))?;
                 transport.send(message).await?;
             }
             Self::Memory(sent) => sent.lock().unwrap().push(mail),
@@ -169,18 +170,30 @@ impl Mailer {
 #[derive(Clone, Debug)]
 pub struct Brand {
     pub name: String,
-    pub logo_url: Option<String>,
+    /// A PNG or JPG on the web: Gmail and Outlook do not show SVG in the mail
+    pub logo_url: String,
     /// Self-hosted association: its name is also the sender name
     pub is_instance: bool,
 }
 
+impl Brand {
+    /// BazarPro itself
+    pub fn bazarpro(config: &Config) -> Self {
+        Self {
+            name: "BazarPro".to_owned(),
+            logo_url: default_logo(config),
+            is_instance: false,
+        }
+    }
+}
+
+fn default_logo(config: &Config) -> String {
+    format!("{}/icon-192.png", config.site_url)
+}
+
 pub async fn load_brand(conn: &mut PgConnection, config: &Config) -> sqlx::Result<Brand> {
     if config.mode != InstanceMode::Single {
-        return Ok(Brand {
-            name: "BazarPro".to_owned(),
-            logo_url: None,
-            is_instance: false,
-        });
+        return Ok(Brand::bazarpro(config));
     }
     let settings: Option<(Option<String>, Option<uuid::Uuid>)> = sql_as!(
         fetch_optional,
@@ -192,7 +205,10 @@ pub async fn load_brand(conn: &mut PgConnection, config: &Config) -> sqlx::Resul
         name: name
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "Basar".to_owned()),
-        logo_url: logo.map(|id| crate::storage::url(config, id)),
+        logo_url: logo.map_or_else(
+            || default_logo(config),
+            |id| crate::storage::url(config, id),
+        ),
         is_instance: true,
     })
 }
@@ -205,33 +221,44 @@ pub fn escape_html(value: &str) -> String {
         .replace('"', "&quot;")
 }
 
+fn footer_line(brand: &Brand, locale: Locale) -> String {
+    let t = |key: &str| mail_text(locale, key, &[]);
+    let year = Utc::now().year();
+    if brand.is_instance {
+        format!("© {year} {} · {}", brand.name, t("layout.poweredBy"))
+    } else {
+        format!("© {year} BazarPro. {}", t("layout.rights"))
+    }
+}
+
+/// The plain text version of an email: its parts with a blank line between, then the
+/// footer. Empty parts are left out.
+pub fn text_layout(parts: &[String], brand: &Brand, locale: Locale) -> String {
+    let mut text: String = parts
+        .iter()
+        .map(|part| part.trim())
+        .filter(|part| !part.is_empty())
+        .flat_map(|part| [part, "\n\n"])
+        .collect();
+    text.push_str("-- \n");
+    text.push_str(&footer_line(brand, locale));
+    text.push('\n');
+    text
+}
+
 /// Shared frame of all emails: logo, white content box, footer.
 pub fn layout(content: &str, brand: &Brand, locale: Locale) -> String {
-    let t = |key: &str| escape_html(&mail_text(locale, key, &[]));
     let name = escape_html(&brand.name);
-    let year = Utc::now().year();
     // "BazarPro" in two tones like the app's logo; another brand name in one colour
     let word_mark = match name.strip_suffix("Pro") {
         Some(start) if !start.is_empty() => format!(r#"{start}<span class="pro">Pro</span>"#),
         _ => name.clone(),
     };
-    let footer = if brand.is_instance {
-        format!("&copy; {year} {name} · {}", t("layout.poweredBy"))
-    } else {
-        format!("&copy; {year} BazarPro. {}", t("layout.rights"))
-    };
-    let logo = match &brand.logo_url {
-        Some(url) => format!(
-            r#"<img src="{}" alt="" height="40" style="height: 40px; width: auto; vertical-align: middle;">"#,
-            escape_html(url)
-        ),
-        // The BazarPro mark (src/components/layout/BrandMark.tsx): blue tag, yellow string
-        None => r##"<svg class="logo-icon" xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
-                <path fill="#1d4ed8" fill-rule="evenodd" transform="rotate(-12 21 21)" d="M16 6h17a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H16l-9.2-12.1a3.2 3.2 0 0 1 0-3.8ZM12.6 17.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM19 12.5h7.2a4.1 4.1 0 0 1 3 6.9 4.4 4.4 0 0 1-2.7 8.1H19Zm3 2.6v3.7h3.8a1.85 1.85 0 0 0 0-3.7Zm0 6.2v3.6h4.4a1.8 1.8 0 0 0 0-3.6Z"></path>
-                <path stroke="#f6c445" stroke-width="2.6" stroke-linecap="round" d="M12.8 22.7C7.6 19.6 4.4 12.4 7.6 4.4"></path>
-              </svg>"##
-            .to_owned(),
-    };
+    let footer = escape_html(&footer_line(brand, locale));
+    let logo = format!(
+        r#"<img src="{}" alt="" height="40" style="height: 40px; width: auto; vertical-align: middle;">"#,
+        escape_html(&brand.logo_url)
+    );
     let lang = mail_text(locale, "layout.lang", &[]);
     format!(
         r#"
@@ -244,7 +271,6 @@ pub fn layout(content: &str, brand: &Brand, locale: Locale) -> String {
           .container {{ max-width: 600px; margin: 0 auto; padding: 40px 20px; }}
           .header {{ text-align: center; margin-bottom: 30px; }}
           .logo-container {{ display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }}
-          .logo-icon {{ vertical-align: middle; }}
           .logo-text {{ font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #111827; }}
           .logo-text .pro {{ color: #1d4ed8; }}
           .content {{ background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 32px; text-align: center; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1); }}
@@ -346,9 +372,11 @@ pub async fn render_verification(
     let locale = locale.unwrap_or_default();
     let flow = if mail.reset { "reset" } else { "verify" };
     let t = |key: &str| mail_text(locale, &format!("{flow}.{key}"), &[("brand", &brand.name)]);
+    let link = verification_link(config, mail);
+    let expiry = mail_text(locale, "verify.expiry", &[]);
     let button = format!(
         r#"<a href="{}" class="button">{}</a>"#,
-        escape_html(&verification_link(config, mail)),
+        escape_html(&link),
         escape_html(&t("button"))
     );
     let content = format!(
@@ -365,12 +393,23 @@ pub async fn render_verification(
         escape_html(&t("heading")),
         escape_html(&t("text")),
         escape_html(&mail.code),
-        escape_html(&mail_text(locale, "verify.expiry", &[])),
+        escape_html(&expiry),
     );
     Ok(Mail {
         to: mail.to.clone(),
         subject: t("subject"),
         html: layout(&content, &brand, locale),
+        text: text_layout(
+            &[
+                t("heading"),
+                t("text"),
+                mail.code.clone(),
+                format!("{}: {link}", t("button")),
+                expiry,
+            ],
+            &brand,
+            locale,
+        ),
         sender_name: brand.is_instance.then(|| brand.name.clone()),
         list_unsubscribe: None,
     })
@@ -437,6 +476,19 @@ pub struct Unsubscribe {
     pub category: String,
 }
 
+/// How the details of a notification are shown.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum DetailStyle {
+    /// Below the text
+    #[default]
+    Plain,
+    /// Above the text, which only adds to them
+    First,
+    /// A calculation: amounts on the right, a line above the last one, the result
+    Sum,
+}
+
 /// Payload of the notification job. All text is
 /// escaped when rendering; callers pass plain strings.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -451,7 +503,12 @@ pub struct NotificationMail {
     pub paragraphs: Vec<String>,
     #[serde(default)]
     pub details: Vec<Detail>,
+    #[serde(default)]
+    pub detail_style: DetailStyle,
     pub link: Option<Link>,
+    /// A second way on, shown as a plain link
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub more: Option<Link>,
     pub footnote: Option<String>,
     pub locale: Locale,
     pub unsubscribe: Option<Unsubscribe>,
@@ -460,28 +517,54 @@ pub struct NotificationMail {
 pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMail) -> Mail {
     let locale = mail.locale;
     let site = &config.site_url;
+    let sum = mail.detail_style == DetailStyle::Sum;
+    let last = mail.details.len().saturating_sub(1);
     let rows: String = mail
         .details
         .iter()
-        .map(|row| {
+        .enumerate()
+        .map(|(index, row)| {
+            // Inline and with `align`: mail programs drop most of the rest
+            let (line, value) = match (sum, index == last && index > 0) {
+                (true, true) => (
+                    " border-top: 1px solid #d1d5db; padding-top: 8px;",
+                    r#" align="right" style="padding: 4px 0; color: #111827; font-weight: 700; white-space: nowrap; text-align: right; border-top: 1px solid #d1d5db; padding-top: 8px;""#,
+                ),
+                (true, false) => (
+                    "",
+                    r#" align="right" style="padding: 4px 0; color: #111827; white-space: nowrap; text-align: right;""#,
+                ),
+                (false, _) => (
+                    "",
+                    r#" style="padding: 4px 0; color: #111827; font-weight: 600;""#,
+                ),
+            };
             format!(
-                r#"<tr><td style="padding: 4px 12px 4px 0; color: #6b7280;">{}</td><td style="padding: 4px 0; color: #111827; font-weight: 600;">{}</td></tr>"#,
+                r#"<tr><td style="padding: 4px 16px 4px 0; color: #6b7280; vertical-align: top;{line}">{}</td><td{value}>{}</td></tr>"#,
                 escape_html(&row.label),
                 escape_html(&row.value)
             )
         })
         .collect();
-    let paragraphs: Vec<String> = mail
+    let paragraphs: String = mail
         .paragraphs
         .iter()
-        .map(|text| format!("<p>{}</p>", escape_html(text)))
+        .map(|text| format!("\n            <p>{}</p>", escape_html(text)))
         .collect();
     let table = if rows.is_empty() {
         String::new()
     } else {
+        let width = if sum { r#" width="100%""# } else { "" };
         format!(
-            r#"<table style="margin: 0 auto 8px; text-align: left; border-collapse: collapse;">{rows}</table>"#
+            r#"
+            <table{width} style="margin: 0 0 16px; text-align: left; border-collapse: collapse;{}">{rows}</table>"#,
+            if sum { " width: 100%;" } else { "" }
         )
+    };
+    let body = if mail.detail_style == DetailStyle::First {
+        format!("{table}{paragraphs}")
+    } else {
+        format!("{paragraphs}{table}")
     };
     let button = mail
         .link
@@ -494,36 +577,84 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
             )
         })
         .unwrap_or_default();
+    let more = mail
+        .more
+        .as_ref()
+        .map(|link| {
+            format!(
+                r#"<p style="margin: 16px 0 0;"><a href="{site}{}" style="color: #1d4ed8;">{}</a></p>"#,
+                escape_html(&link.path),
+                escape_html(&link.label)
+            )
+        })
+        .unwrap_or_default();
     let footnote = mail
         .footnote
         .as_ref()
         .map(|text| format!(r#"<p class="expiry">{}</p>"#, escape_html(text)))
         .unwrap_or_default();
+    let why = |links: &Unsubscribe| {
+        mail_text(
+            locale,
+            "layout.whyThisMail",
+            &[("category", &links.category)],
+        )
+    };
     let unsubscribe = mail
         .unsubscribe
         .as_ref()
         .map(|links| {
             format!(
                 r#"<p class="expiry">{} <a href="{site}{}">{}</a></p>"#,
-                escape_html(&mail_text(
-                    locale,
-                    "layout.whyThisMail",
-                    &[("category", &links.category)]
-                )),
+                escape_html(&why(links)),
                 escape_html(&links.path),
                 escape_html(&mail_text(locale, "layout.unsubscribe", &[]))
             )
         })
         .unwrap_or_default();
+    // Read like a letter; only the codes of `render_verification` stand in the middle
     let content = format!(
-        "\n            <h1>{}</h1>\n            {}\n            {table}\n            {button}\n            {footnote}\n            {unsubscribe}\n    ",
+        r#"
+            <div style="text-align: left;">
+            <h1>{}</h1>{body}
+            {button}
+            {more}
+            {footnote}
+            {unsubscribe}
+            </div>
+    "#,
         escape_html(&mail.heading),
-        paragraphs.join("\n            "),
     );
+    let link_line = |link: &Link| format!("{}: {site}{}", link.label, link.path);
+    let details = mail
+        .details
+        .iter()
+        .map(|row| format!("{}: {}", row.label, row.value))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut parts = vec![mail.heading.clone()];
+    if mail.detail_style == DetailStyle::First {
+        parts.push(details);
+        parts.extend(mail.paragraphs.iter().cloned());
+    } else {
+        parts.extend(mail.paragraphs.iter().cloned());
+        parts.push(details);
+    }
+    parts.extend(mail.link.iter().chain(&mail.more).map(link_line));
+    parts.extend(mail.footnote.clone());
+    parts.extend(mail.unsubscribe.as_ref().map(|links| {
+        format!(
+            "{} {}: {site}{}",
+            why(links),
+            mail_text(locale, "layout.unsubscribe", &[]),
+            links.path
+        )
+    }));
     Mail {
         to: mail.to.clone(),
         subject: mail.subject.clone(),
         html: layout(&content, brand, locale),
+        text: text_layout(&parts, brand, locale),
         sender_name: brand.is_instance.then(|| brand.name.clone()),
         // The API is served by the same host as the app, so one-click always works
         list_unsubscribe: mail
@@ -602,6 +733,7 @@ mod tests {
                 to: "admin@example.org".into(),
                 subject: "Test".into(),
                 html: "Test".into(),
+                text: "Test".into(),
                 sender_name: None,
                 list_unsubscribe: None,
             })
@@ -616,7 +748,7 @@ mod tests {
     fn brand(name: &str) -> Brand {
         Brand {
             name: name.to_owned(),
-            logo_url: None,
+            logo_url: "https://bazarpro.test/icon-192.png".to_owned(),
             is_instance: false,
         }
     }
@@ -624,9 +756,9 @@ mod tests {
     #[test]
     fn the_frame_carries_the_price_tag_mark_and_the_two_tone_word_mark() {
         let html = layout("<p>Hallo</p>", &brand("BazarPro"), Locale::De);
-        // The tag of BrandMark.tsx, not the shopping bag of before
-        assert!(html.contains(r#"transform="rotate(-12 21 21)""#));
-        assert!(!html.contains("M3 6h18"));
+        // An image of the web: Gmail and Outlook show no SVG
+        assert!(html.contains(r#"<img src="https://bazarpro.test/icon-192.png""#));
+        assert!(!html.contains("<svg"));
         assert!(html.contains(r#"Bazar<span class="pro">Pro</span>"#));
     }
 
@@ -636,5 +768,45 @@ mod tests {
         assert!(html.contains(r#"<span class="logo-text">Kinderbasar Ulm</span>"#));
         let html = layout("<p>Hallo</p>", &brand("Pro"), Locale::De);
         assert!(html.contains(r#"<span class="logo-text">Pro</span>"#));
+    }
+
+    #[test]
+    fn a_calculation_lines_up_and_the_plain_text_says_the_same() {
+        let config = Config::for_tests("");
+        let row = |label: &str, value: &str| Detail {
+            label: label.into(),
+            value: value.into(),
+        };
+        let mail = NotificationMail {
+            user_id: None,
+            to: "anna@example.org".into(),
+            subject: "Verkauft".into(),
+            heading: "Verkauft".into(),
+            paragraphs: vec!["Rad & Helm".into()],
+            details: vec![
+                row("Rad", "100,00 €"),
+                row("Provision", "−10,00 €"),
+                row("Auszahlung", "90,00 €"),
+            ],
+            detail_style: DetailStyle::Sum,
+            link: Some(Link {
+                label: "Meine Verkäufe".into(),
+                path: "/my-sales".into(),
+            }),
+            more: None,
+            footnote: None,
+            locale: Locale::De,
+            unsubscribe: None,
+        };
+        let rendered = render_notification(&config, &brand("BazarPro"), &mail);
+        assert_eq!(rendered.html.matches(r#"align="right""#).count(), 3);
+        // Only above the result
+        assert_eq!(rendered.html.matches("<tr><td").count(), 3);
+        assert_eq!(rendered.html.matches("border-top").count(), 2);
+        assert!(rendered.html.contains("Rad &amp; Helm"));
+        assert!(rendered.text.starts_with(&format!(
+            "Verkauft\n\nRad & Helm\n\nRad: 100,00 €\nProvision: −10,00 €\nAuszahlung: 90,00 €\n\nMeine Verkäufe: {}/my-sales\n\n-- \n© ",
+            config.site_url
+        )));
     }
 }

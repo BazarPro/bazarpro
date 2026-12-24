@@ -39,6 +39,7 @@ import { usePagedItems } from '../../hooks/usePagedItems';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { eventPhase } from '../../shared/eventPhase';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
+import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
 
 type AdminEvent = Doc<'events'> & {
   isApproved: boolean;
@@ -213,6 +214,7 @@ export function AdminEventsPage() {
                       <div className="flex flex-wrap gap-1">
                         <EventPhaseBadge event={event} />
                         {renderStatus(event)}
+                        <EventPublicationBadge event={event} />
                       </div>
                     </TableCell>
                     <TableCell

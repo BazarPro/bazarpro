@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConnected, useMutation, useQuery } from '../../../../lib/api/react';
 import { type FunctionReference } from '../../../../lib/api/types';
 import { getFunctionName } from '../../../../lib/api/functions';
@@ -729,6 +729,101 @@ describe('CheckoutPage', () => {
     expect(finish()).toBeDisabled();
     fireEvent.click(received());
     expect(finish()).toBeEnabled();
+  });
+});
+
+describe('CheckoutPage and the scanner of the tab bar (#412)', () => {
+  function ScannerStub() {
+    const navigate = useNavigate();
+    const state = { addProductId: 'jacke0000000000000001' };
+    return (
+      <button onClick={() => navigate('/events/view/evt1/checkout', { state })}>to checkout</button>
+    );
+  }
+
+  beforeEach(() => vi.mocked(useConnected).mockReturnValue(true));
+  it('puts the item into a cart that is open already, once', async () => {
+    render(
+      <MemoryRouter initialEntries={['/events/view/evt1/checkout']}>
+        <ScannerStub />
+        <Routes>
+          <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    scan('hose');
+    expect(await screen.findByText('Hose')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'to checkout' }));
+    expect(await screen.findByText('Jacke')).toBeInTheDocument();
+    expect(screen.getByText('Hose')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'to checkout' }));
+    expect(screen.getAllByText('Jacke')).toHaveLength(1);
+  });
+});
+
+describe('CheckoutPage without internet (browser tab)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('bazarpro:checkout:camera-enabled', 'true');
+    resetOfflineCheckout();
+    vi.clearAllMocks();
+    sellProducts.mockReset().mockResolvedValue({ purchaseIds: ['p1'], total: 9 });
+    vi.mocked(useMutation).mockReturnValue(
+      sellProducts as unknown as ReturnType<typeof useMutation>
+    );
+    vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+      if (args === 'skip') return undefined;
+      const name = getFunctionName(query as FunctionReference<'query'>);
+      if (name === 'purchases.getCheckoutItem') {
+        // Without a connection a new item stays unanswered
+        return ITEMS[(args as { productId: string }).productId];
+      }
+      return NO_OFFERS;
+    }) as typeof useQuery);
+  });
+  afterEach(() => {
+    vi.mocked(useConnected).mockReturnValue(true);
+  });
+
+  it('takes no money it cannot book, and says so for as long as it lasts (#406)', async () => {
+    vi.mocked(useConnected).mockReturnValue(true);
+    const page = renderPage();
+    scan('jack');
+    fireEvent.click(received());
+    expect(finish()).toBeEnabled();
+
+    vi.mocked(useConnected).mockReturnValue(false);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    page.rerender(
+      <MemoryRouter initialEntries={['/events/view/evt1/checkout']}>
+        <Routes>
+          <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Keine Verbindung. Bitte noch kein Geld annehmen.'
+    );
+    expect(finish()).toBeDisabled();
+    expect(received()).toBeDisabled();
+    expect(screen.queryByText('Online')).not.toBeInTheDocument();
+    expect(screen.getByText('Jacke')).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it('asks again with the same ID when the answer to a sale got lost', async () => {
+    vi.mocked(useConnected).mockReturnValue(true);
+    sellProducts
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ purchaseIds: ['p1'], total: 9 });
+    renderPage();
+    scan('jack');
+    fireEvent.click(received());
+    fireEvent.click(finish());
+    expect(await screen.findByText('Der Verkauf ist noch nicht bestätigt')).toBeInTheDocument();
+    await waitFor(() => expect(sellProducts).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    expect(sellProducts.mock.calls[1][0]).toEqual(sellProducts.mock.calls[0][0]);
+    await waitFor(() => expect(screen.queryByTestId('checkout-line')).not.toBeInTheDocument());
   });
 });
 

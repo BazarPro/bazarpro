@@ -87,10 +87,8 @@ export function dayBeforeInfo(
     subject: t('reminder.dayBefore.subject', { event: event.title }),
     heading: t('reminder.dayBefore.heading', { event: event.title }),
     paragraphs: [
-      t('reminder.dayBefore.items', { count: seller.itemCount }),
-      ...(dropoff
-        ? [t(direct ? 'reminder.dayBefore.setup' : 'reminder.dayBefore.dropoff', { dropoff })]
-        : []),
+      // When and where stands in the table above the text
+      t('reminder.dayBefore.labels'),
       t(direct ? 'reminder.dayBefore.digitalIdSetup' : 'reminder.dayBefore.digitalId'),
       ...noteParagraphs(event),
       ...contactParagraph(event, t),

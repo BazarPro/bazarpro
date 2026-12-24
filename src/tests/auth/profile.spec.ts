@@ -184,7 +184,6 @@ test.describe('profile page', () => {
       });
       const code = await getVerificationCodeForEmail(email);
       await page.getByLabel('Verifizierungscode').fill(code);
-      await page.getByRole('button', { name: 'E-Mail bestätigen' }).click();
       await page.waitForURL(isOverview, { timeout: 20000 });
     });
   });
@@ -231,7 +230,6 @@ async function login(page: Page, email: string, password: string) {
   if (await verificationHeader.isVisible()) {
     const code = await getVerificationCodeForEmail(email);
     await page.getByLabel('Verifizierungscode').fill(code);
-    await page.getByRole('button', { name: 'E-Mail bestätigen' }).click();
   }
 
   await page.waitForURL(isOverview, { timeout: 20000 });

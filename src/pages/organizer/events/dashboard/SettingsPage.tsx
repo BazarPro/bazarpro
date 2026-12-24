@@ -1,3 +1,4 @@
+import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { Button } from '../../../../components/ui/button';
@@ -9,9 +10,9 @@ import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { useEffect } from 'react';
 import { EventApprovalBadge } from '../../../../components/events/EventApprovalBadge';
+import { EventPublicationBadge } from '../../../../components/events/EventPublicationBadge';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { eventApproval } from '../../../../lib/eventApproval';
-import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';
 import { Trash2 } from 'lucide-react';
 import { EditEventForm } from '../EditEventForm';
 import { EventSettingsSummary } from './components/EventSettingsSummary';
@@ -64,16 +65,18 @@ export function SettingsPage() {
   };
 
   // Approved: a quiet badge beside the title. Waiting or rejected: a notice on top
-  const approvalBadge = approvalState && <EventApprovalBadge event={event} />;
+  const badges = (approvalState || event.heldBack) && (
+    <span className="flex flex-wrap gap-2">
+      <EventApprovalBadge event={event} />
+      <EventPublicationBadge event={event} />
+    </span>
+  );
   const approvalNotice = (isRejected || isPending) && (
-    <Alert variant={isRejected ? 'destructive' : 'default'}>
-      <AlertTitle>{t('settingsPage.approval')}</AlertTitle>
-      <AlertDescription>
-        {isRejected
-          ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
-          : t('settingsPage.reviewing')}
-      </AlertDescription>
-    </Alert>
+    <Notice variant={isRejected ? 'destructive' : 'default'} title={t('settingsPage.approval')}>
+      {isRejected
+        ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
+        : t('settingsPage.reviewing')}
+    </Notice>
   );
 
   // The last thing on the page, quiet: deleting is rare and cannot be undone
@@ -102,9 +105,7 @@ export function SettingsPage() {
   // Who may change the settings changes them right here; everybody else reads them.
   // The platform admin also after the end, to correct mistakes
   if (isOrganizer && (event.endDate >= Date.now() || isAdmin)) {
-    return (
-      <EditEventForm headerAside={approvalBadge} notice={approvalNotice} dangerZone={deletion} />
-    );
+    return <EditEventForm headerAside={badges} notice={approvalNotice} dangerZone={deletion} />;
   }
 
   return (
@@ -113,7 +114,7 @@ export function SettingsPage() {
         title={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {t('settingsPage.title')}
-            {approvalBadge && <span className="text-base font-normal">{approvalBadge}</span>}
+            {badges && <span className="text-base font-normal">{badges}</span>}
           </span>
         }
       />

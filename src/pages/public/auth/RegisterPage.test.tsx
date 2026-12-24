@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../../lib/api/functions';
@@ -32,6 +32,7 @@ function renderAt(url: string) {
 
 describe('RegisterPage', () => {
   beforeEach(() => {
+    localStorage.clear();
     signIn.mockReset();
     flags.current = {};
     signIn.mockResolvedValue({ signingIn: false });
@@ -76,6 +77,45 @@ describe('RegisterPage', () => {
       )
     );
     expect(await screen.findByTestId('form-email-verification')).toBeInTheDocument();
+  });
+
+  async function register() {
+    fireEvent.change(screen.getByLabelText('E-Mail-Adresse'), {
+      target: { value: 'erika@example.de' },
+    });
+    fireEvent.change(screen.getByTestId('register-password'), {
+      target: { value: 'kinderbasar' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }));
+    await screen.findByTestId('form-email-verification');
+  }
+
+  it('still asks for the code after a reload (#410)', async () => {
+    renderAt('/register');
+    await register();
+    cleanup();
+    signIn.mockClear();
+
+    renderAt('/register');
+    expect(screen.getByTestId('form-email-verification')).toBeInTheDocument();
+    expect(screen.getByText('erika@example.de')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Verifizierungscode'), { target: { value: '123456' } });
+    await waitFor(() =>
+      expect(signIn).toHaveBeenCalledWith(
+        'password',
+        expect.objectContaining({ email: 'erika@example.de', code: '123456' })
+      )
+    );
+  });
+
+  it('forgets a code that is no longer valid', async () => {
+    renderAt('/register');
+    await register();
+    cleanup();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 16 * 60_000);
+    renderAt('/register');
+    expect(screen.queryByTestId('form-email-verification')).toBeNull();
+    vi.restoreAllMocks();
   });
 });
 

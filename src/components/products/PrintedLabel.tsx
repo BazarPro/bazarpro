@@ -68,7 +68,9 @@ export function PrintedLabel({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={[label.title, label.size, label.price].filter(Boolean).join(', ')}
+        aria-label={[label.title, label.sellerNumber, label.size, label.price]
+          .filter(Boolean)
+          .join(', ')}
         className="block size-full"
       >
         <svg

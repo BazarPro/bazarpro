@@ -36,6 +36,7 @@ import {
   DEFAULT_START_TIME,
   joinLocal,
   splitLocal,
+  type EventTimes,
 } from '../../../../lib/eventDates';
 
 interface EditEventBasicInfoProps {
@@ -48,6 +49,8 @@ interface EditEventBasicInfoProps {
   afterDates?: ReactNode;
   /** The wizard asks for date and place first, for the description later */
   parts?: BasicInfoPart[];
+  /** Times of the bazaar this one is copied from: filled in once a day is picked */
+  usualTimes?: EventTimes;
   /** More fields at the end of the card, e.g. the contact on the edit page */
   children?: ReactNode;
 }
@@ -60,6 +63,7 @@ export function EditEventBasicInfo({
   allowCoverImage = true,
   afterDates,
   parts = ['when', 'description'],
+  usualTimes,
   children,
 }: EditEventBasicInfoProps) {
   const { t } = useTranslation('organizer');
@@ -304,7 +308,7 @@ export function EditEventBasicInfo({
         </div>
       )}
 
-      <EventDateFields lockDates={lockDates} />
+      <EventDateFields lockDates={lockDates} usualTimes={usualTimes} />
       {afterDates}
 
       <fieldset className="space-y-3">
@@ -387,7 +391,13 @@ export function EditEventBasicInfo({
  * the end day only for longer markets. Picking the day fills in usual times, so only the
  * hours are left to adjust. The form keeps both as datetime-local values.
  */
-function EventDateFields({ lockDates }: { lockDates: boolean }) {
+function EventDateFields({
+  lockDates,
+  usualTimes,
+}: {
+  lockDates: boolean;
+  usualTimes?: EventTimes;
+}) {
   const { t } = useTranslation('organizer');
   const {
     watch,
@@ -431,9 +441,22 @@ function EventDateFields({ lockDates }: { lockDates: boolean }) {
   };
 
   const changeDay = (day: string) => {
-    const startTime = draft.startTime || DEFAULT_START_TIME;
-    const endTime = draft.endTime || addToTime(startTime, DEFAULT_DURATION_MINUTES);
-    const endDay = multiDay && draft.endDay && draft.endDay > day ? draft.endDay : day;
+    const usual =
+      !draft.day && usualTimes ? fromValues(usualTimes.startDate, usualTimes.endDate) : undefined;
+    const startTime = draft.startTime || usual?.startTime || DEFAULT_START_TIME;
+    const endTime =
+      draft.endTime || usual?.endTime || addToTime(startTime, DEFAULT_DURATION_MINUTES);
+    // Copied from a bazaar over several days: as many again
+    const days =
+      usual?.day && usual.endDay
+        ? Math.round((Date.parse(usual.endDay) - Date.parse(usual.day)) / 86_400_000)
+        : 0;
+    const endDay =
+      multiDay && draft.endDay && draft.endDay > day
+        ? draft.endDay
+        : days > 0 && day
+          ? new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10)
+          : day;
     commit({ day, startTime, endTime, endDay });
   };
   const changeStartTime = (startTime: string) => {

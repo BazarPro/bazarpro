@@ -3,6 +3,7 @@ import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, HandHeart, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { NativeSelect } from '../../../../components/ui/native-select';
 import { FieldError } from '../../../../components/ui/field-error';
@@ -36,29 +37,23 @@ export interface FeeGroupForm {
 const given = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** A number field with its unit inside, like the bazaar's own fees. */
-function UnitInput({
-  id,
+/** A whole number, like the bazaar's own limits. */
+function CountInput({ readOnly, ...props }: React.ComponentProps<typeof Input>) {
+  return <Input type="number" min={0} readOnly={readOnly} aria-readonly={readOnly} {...props} />;
+}
+
+/** An amount with its unit inside, like the bazaar's own fees. */
+function UnitAmount({
   unit,
   readOnly,
   ...props
-}: React.ComponentProps<typeof Input> & { unit?: string }) {
+}: React.ComponentProps<typeof AmountInput> & { unit: string }) {
   return (
     <div className="relative">
-      <Input
-        id={id}
-        type="number"
-        min={0}
-        readOnly={readOnly}
-        aria-readonly={readOnly}
-        className={cn(unit && 'pr-8')}
-        {...props}
-      />
-      {unit && (
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-          {unit}
-        </span>
-      )}
+      <AmountInput readOnly={readOnly} aria-readonly={readOnly} className="pr-8" {...props} />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+        {unit}
+      </span>
     </div>
   );
 }
@@ -326,7 +321,7 @@ export function EditEventFeeGroups({
               {step && (
                 <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3">
                   <Field htmlFor={`${domId}-minimum`} label={t('helperFees.from')}>
-                    <UnitInput
+                    <CountInput
                       id={`${domId}-minimum`}
                       min={1}
                       max={250}
@@ -365,13 +360,12 @@ export function EditEventFeeGroups({
                 label={t('feeGroups.commission')}
                 error={error?.commission?.message}
               >
-                <UnitInput
+                <UnitAmount
                   id={`${domId}-commission`}
+                  name={`${prefix}.commission`}
                   unit="%"
-                  step={0.5}
-                  max={100}
                   readOnly={running}
-                  {...register(`${prefix}.commission`, { valueAsNumber: true })}
+                  decimals={0}
                 />
               </Field>
               <Field
@@ -380,14 +374,12 @@ export function EditEventFeeGroups({
                 info={t('feeGroups.minCommissionHint')}
                 error={error?.minCommission?.message}
               >
-                <UnitInput
+                <UnitAmount
                   id={`${domId}-minCommission`}
+                  name={`${prefix}.minCommission`}
                   unit="€"
-                  step={0.1}
-                  max={100}
                   placeholder={t('features.none')}
                   readOnly={running}
-                  {...register(`${prefix}.minCommission`, { valueAsNumber: true })}
                 />
               </Field>
               <Field
@@ -395,14 +387,12 @@ export function EditEventFeeGroups({
                 label={t('feeGroups.intakeFee')}
                 error={error?.intakeFee?.message}
               >
-                <UnitInput
+                <UnitAmount
                   id={`${domId}-intakeFee`}
+                  name={`${prefix}.intakeFee`}
                   unit="€"
-                  step={0.5}
-                  max={100}
                   placeholder={t('features.none')}
                   readOnly={running}
-                  {...register(`${prefix}.intakeFee`, { valueAsNumber: true })}
                 />
               </Field>
               <Field
@@ -411,18 +401,16 @@ export function EditEventFeeGroups({
                 info={t('feeGroups.capHint')}
                 error={error?.maxFeesPerSeller?.message}
               >
-                <UnitInput
+                <UnitAmount
                   id={`${domId}-cap`}
+                  name={`${prefix}.maxFeesPerSeller`}
                   unit="€"
-                  step={0.01}
-                  max={10_000}
                   placeholder={
                     given(eventCap)
                       ? t('feeGroups.likeBazaar', { value: `${formatPrice(eventCap)} €` })
                       : t('features.noCap')
                   }
                   readOnly={running}
-                  {...register(`${prefix}.maxFeesPerSeller`, { valueAsNumber: true })}
                 />
               </Field>
               <Field
@@ -431,7 +419,7 @@ export function EditEventFeeGroups({
                 info={t('feeGroups.itemsHint')}
                 error={error?.maxItemsPerSeller?.message}
               >
-                <UnitInput
+                <CountInput
                   id={`${domId}-items`}
                   min={1}
                   placeholder={

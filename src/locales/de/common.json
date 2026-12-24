@@ -105,6 +105,7 @@
     "skiBazaar": "Skibasar",
     "bikeExchange": "Fahrradbörse",
     "comparison": "Basar-Software im Vergleich",
+    "switching": "Umstieg auf BazarPro",
     "madeWith": "Organisiert mit <brand>BazarPro</brand> – kostenlose Open-Source-Software für Basare"
   },
   "actions": {
@@ -120,6 +121,7 @@
     "retry": "Erneut versuchen"
   },
   "upload": {
+    "remove": "Bild {{number}} entfernen",
     "processingFailed": "Mindestens ein Bild konnte nicht verarbeitet werden.",
     "drop": "Bild hier ablegen",
     "choose": "Hochladen oder hierher ziehen",
@@ -143,7 +145,7 @@
   "sellerNumber": "Verkäufernummer",
   "qr": {
     "title": "QR-Code für {{title}}",
-    "text": "Das Etikett nutzt Format, Sortierzeichen und Preisregel des nächsten Basars dieses Artikels.",
+    "text": "Das Etikett nutzt Format, Sortierzeichen oder Nummer und Preisregel des nächsten Basars dieses Artikels.",
     "url": "Artikel-URL:",
     "downloadLabel": "Etikett als PDF"
   },

@@ -39,7 +39,14 @@ export function OpenInvitations({
         {invitations.map((invitation) => (
           <li key={invitation._id} className="flex items-center gap-3 p-3 text-sm">
             <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 break-all">{invitation.email}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block break-all">{invitation.email}</span>
+              {invitation.waits && (
+                <span className="block text-xs text-muted-foreground">
+                  {t('sellers.invitationWaits')}
+                </span>
+              )}
+            </span>
             <Badge variant="outline" className="shrink-0">
               {invitation.helper ? t('sellers.invitationHelper') : t('sellers.invitationSeller')}
             </Badge>

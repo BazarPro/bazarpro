@@ -70,9 +70,9 @@ async function reachVerification() {
   signIn.mockClear();
 }
 
+/** The sixth digit sends the form (#410). */
 function submitCode(code: string) {
   fireEvent.change(screen.getByLabelText('Verifizierungscode'), { target: { value: code } });
-  fireEvent.click(screen.getByRole('button', { name: 'E-Mail bestätigen' }));
 }
 
 const resend = async () => {
@@ -82,6 +82,7 @@ const resend = async () => {
 
 describe('LoginPage', () => {
   beforeEach(() => {
+    localStorage.clear();
     signIn.mockReset();
     signIn.mockResolvedValue({ signingIn: true });
     state.flags = {};
@@ -311,20 +312,23 @@ describe('LoginPage', () => {
       expect(signIn).not.toHaveBeenCalled();
     });
 
-    it('sends the code in capitals', async () => {
+    it('sends the code by itself, without the spaces of a copied one', async () => {
       await reachVerification();
+      vi.mocked(toast.success).mockClear();
       signIn.mockResolvedValue({ signingIn: true });
-      submitCode('abc123');
+      submitCode('12345');
+      expect(signIn).not.toHaveBeenCalled();
+      submitCode(' 123 456 ');
       await waitFor(() =>
-        expect(toast.success).toHaveBeenCalledWith(
-          'E-Mail erfolgreich bestätigt. Du wirst jetzt angemeldet.'
-        )
+        expect(signIn).toHaveBeenCalledWith('password', {
+          email: EMAIL,
+          code: '123456',
+          flow: 'email-verification',
+        })
       );
-      expect(signIn).toHaveBeenCalledWith('password', {
-        email: EMAIL,
-        code: 'ABC123',
-        flow: 'email-verification',
-      });
+      expect(signIn).toHaveBeenCalledOnce();
+      // The page behind it greets, one message is enough
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -333,7 +337,7 @@ describe('LoginPage', () => {
     ])('stays on the code form with the backend error %s', async (code, message) => {
       await reachVerification();
       signIn.mockRejectedValue(apiError(code));
-      submitCode('ABC123');
+      submitCode('123456');
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(screen.getByRole('heading', CHECK_INBOX)).toBeInTheDocument();
     });
@@ -341,7 +345,7 @@ describe('LoginPage', () => {
     it('offers the reactivation when the account turns out to be deleted', async () => {
       await reachVerification();
       signIn.mockRejectedValue(apiError('ACCOUNT_DELETED'));
-      submitCode('ABC123');
+      submitCode('123456');
       expect(await screen.findByRole('button', { name: 'Account reaktivieren' })).toBeVisible();
       expect(screen.queryByRole('heading', CHECK_INBOX)).toBeNull();
     });
@@ -349,7 +353,7 @@ describe('LoginPage', () => {
     it('returns to the login when the account turns out to be banned', async () => {
       await reachVerification();
       signIn.mockRejectedValue(apiError('ACCOUNT_BANNED'));
-      submitCode('ABC123');
+      submitCode('123456');
       expect(await heading('Willkommen zurück')).toBeInTheDocument();
       expect(screen.getByText(/Dein Account wurde gesperrt/)).toBeInTheDocument();
     });

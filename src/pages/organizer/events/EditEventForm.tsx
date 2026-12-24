@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { PageHeader } from '../../../components/ui/page-header';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { get, useForm, FormProvider, useFormContext } from 'react-hook-form';
@@ -39,7 +40,6 @@ import {
   type EventVisibility,
 } from '../../../shared/constants';
 import { useFeatureFlags, useRegistrationOpen } from '../../../hooks/useFeatureFlags';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
@@ -55,6 +55,7 @@ import {
   saveEventDraft,
   draftJson,
   withoutNulls,
+  type TakeOver,
 } from '../../../lib/eventDraft';
 
 /** Fees and item limit sellers registered with; they may only get better for sellers. */
@@ -70,6 +71,7 @@ interface RegisteredTerms {
 }
 import { useTranslation } from 'react-i18next';
 import { coverFile, coverForKind, DEFAULT_COVER } from '../../../lib/eventCovers';
+import { CopiedCoverContext } from './components/wizard/copiedCover';
 import { WizardPictures } from './components/wizard/WizardPictures';
 import { zodMessage } from '../../../i18n/zodMessage';
 import i18n from '../../../i18n';
@@ -92,6 +94,9 @@ import {
   PlacePreview,
   SalePreview,
 } from './components/wizard/WizardPreviews';
+import { PublicationChoice } from './components/wizard/PublicationChoice';
+import { TakeOverChoice } from './components/wizard/TakeOverChoice';
+import { scheduledTime, scheduleError, type ScheduleValue } from '../../../lib/schedule';
 import { WizardSummary } from './components/wizard/WizardSummary';
 import { EditEventFeeGroups } from './components/EditEventFeeGroups';
 import {
@@ -833,6 +838,8 @@ function draftStep(draft: { step?: number; stepId?: string }) {
 /** Steps with a name of their own */
 const MERGED_STEPS = new Set<WizardStepId>(['items', 'fees']);
 
+const PUBLISH_NOW: ScheduleValue = { when: 'now', day: '', time: '' };
+
 /** The step that shows a group of settings, e.g. for "edit" in the summary */
 function stepOfSection(section: string) {
   return WIZARD_STEPS.findIndex(
@@ -1084,9 +1091,12 @@ function EventSection({
   categories,
   pendingLocationCategories,
   onPendingLocationCategoriesChange,
+  usualTimes,
   editing,
 }: {
   id: EventSectionId;
+  /** Times of the bazaar this one is copied from */
+  usualTimes?: EventTimes;
   categories: Doc<'categories'>[];
   pendingLocationCategories: string[];
   onPendingLocationCategoriesChange: (labels: string[]) => void;
@@ -1125,7 +1135,7 @@ function EventSection({
           {map}
         </>
       ) : (
-        <EditEventBasicInfo allowCoverImage={false} parts={['when']} />
+        <EditEventBasicInfo allowCoverImage={false} parts={['when']} usualTimes={usualTimes} />
       );
     case 'details':
       return (
@@ -1298,6 +1308,10 @@ export function EditEventForm({
     api.events.getMyEvents,
     !isEditing && isAuthenticated ? { includePast: true } : 'skip'
   );
+  const pastEventsNewestFirst = useMemo(
+    () => pastEvents && [...pastEvents].sort((a, b) => b.startDate - a.startDate),
+    [pastEvents]
+  );
   const serverDraft = useQuery(
     api.events.getMyEventDraft,
     !isEditing && isAuthenticated ? {} : 'skip'
@@ -1376,6 +1390,14 @@ export function EditEventForm({
   // While a bazaar is set up, drop-off, pickup and the other times around it follow its
   // date: picking the day suggests them on the same day, moving it moves them along
   const lastEventTimes = useRef<EventTimes>({ startDate: '', endDate: '' });
+  // Copied from an earlier bazaar: its picture and people come along, and its times count
+  // as the last ones until the new date is picked
+  const [takeOver, setTakeOverState] = useState<TakeOver>();
+  const takeOverRef = useRef<TakeOver>(undefined);
+  const setTakeOver = (next: TakeOver | undefined) => {
+    takeOverRef.current = next;
+    setTakeOverState(next);
+  };
   useEffect(() => {
     if (isEditing) return;
     const values = methods.getValues();
@@ -1385,8 +1407,8 @@ export function EditEventForm({
         // A draft or template brings its own times: compare with those from now on
         if (name === undefined) {
           lastEventTimes.current = {
-            startDate: current.startDate ?? '',
-            endDate: current.endDate ?? '',
+            startDate: current.startDate || (takeOverRef.current?.startDate ?? ''),
+            endDate: current.endDate || (takeOverRef.current?.endDate ?? ''),
           };
         }
         return;
@@ -1399,6 +1421,7 @@ export function EditEventForm({
         dropoffEnd: logistics.dropoffEnd ?? '',
         pickupStart: logistics.pickupStart ?? '',
         pickupEnd: logistics.pickupEnd ?? '',
+        registrationStartsAt: features.registrationStartsAt ?? '',
         registrationEndsAt: features.registrationEndsAt ?? '',
         itemRegistrationEndsAt: features.itemRegistrationEndsAt ?? '',
         discountStartsAt: features.discountStartsAt ?? '',
@@ -1407,6 +1430,7 @@ export function EditEventForm({
       lastEventTimes.current = next;
       for (const [key, value] of Object.entries(changes)) {
         const field =
+          key === 'registrationStartsAt' ||
           key === 'registrationEndsAt' ||
           key === 'itemRegistrationEndsAt' ||
           key === 'discountStartsAt'
@@ -1447,9 +1471,26 @@ export function EditEventForm({
     });
   }, [event, isEditing, isDirty, reset]);
 
-  const handleTemplateSelect = (templateId: string) => {
+  const handleTemplateSelect = async (templateId: string) => {
     const template = pastEvents?.find((e) => e._id === templateId);
     if (template) {
+      // Not everything hangs on the bazaar itself; without these the copy still works
+      const [locations, source] = await Promise.all([
+        client
+          .query(api.eventLocationCategories.listForEvent, { eventId: template._id })
+          .catch(() => []),
+        client.query(api.invitationLists.getSource, { eventId: template._id }).catch(() => null),
+      ]);
+      setPendingLocationCategories(locations.map((location) => location.label));
+      setTakeOver({
+        eventId: template._id,
+        title: template.title,
+        team: (source?.helpers ?? 0) > 0,
+        sellers: (source?.sellers ?? 0) > 0,
+        coverImage: template.coverImage,
+        startDate: formatForDateTimeLocal(template.startDate),
+        endDate: formatForDateTimeLocal(template.endDate),
+      });
       reset({
         title: template.title,
         description: template.description,
@@ -1466,25 +1507,24 @@ export function EditEventForm({
         vendorLimit: template.vendorLimit,
         coverImageFile: undefined,
         removeCoverImage: false,
-        coverTemplate: DEFAULT_COVER,
-        // Discount start and registration window belong to the old date: not copied
+        coverTemplate: template.coverImage ? undefined : DEFAULT_COVER,
+        // The times around the bazaar move to the new date once it is picked. Closing the
+        // registration by hand belonged to the old bazaar
         features: {
           ...featuresToForm(template.features),
-          discountStartsAt: '',
-          registrationStartsAt: '',
-          registrationEndsAt: '',
-          itemRegistrationEndsAt: '',
+          registrationOpen: true,
+          itemRegistrationOpen: true,
         },
-        // Times belong to the old date; the note for sellers is worth keeping
-        sellerLogistics: logisticsToForm(template.sellerLogistics, false),
+        sellerLogistics: logisticsToForm(template.sellerLogistics),
       });
-      toast.info(t('form.templateApplied'));
+      toast.info(t('form.templateApplied', { event: template.title }));
       setEventType(undefined);
       setStep(1);
     }
   };
 
   // Creating goes through a wizard that explains each group of settings
+  const [publish, setPublish] = useState<ScheduleValue>(PUBLISH_NOW);
   const [step, setStep] = useState(0);
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -1511,6 +1551,7 @@ export function EditEventForm({
   const applyEventType = (id: EventTypeId) => {
     const type = EVENT_TYPES.find((candidate) => candidate.id === id);
     if (!type) return;
+    setTakeOver(undefined);
     const current = methods.getValues();
     const matching = preselectedCategories(
       type,
@@ -1553,6 +1594,8 @@ export function EditEventForm({
       values: draftValues(methods.getValues()),
       pendingLocationCategories,
       eventType,
+      takeOver: takeOverRef.current,
+      publish,
       step: draftStep,
       stepId: WIZARD_STEPS[draftStep]?.id,
       submitted,
@@ -1576,13 +1619,17 @@ export function EditEventForm({
           values: draftValues(methods.getValues()),
           pendingLocationCategories,
           eventType,
+          takeOver,
+          publish,
           step,
+          stepId: WIZARD_STEPS[step]?.id,
           savedAt: Date.now(),
         }),
       });
       clearEventDraft();
       toast.success(t('form.draftSaved'), { description: t('form.draftSavedHint') });
-      navigate('/');
+      // Not "/": with a bazaar that leads to its overview, without the draft
+      navigate('/my-events');
     } catch (error) {
       toast.error(t('form.draftSaveFailed'), { description: getUserFacingErrorMessage(error) });
     } finally {
@@ -1653,6 +1700,8 @@ export function EditEventForm({
     reset();
     setPendingLocationCategories([]);
     setEventType(undefined);
+    setTakeOver(undefined);
+    setPublish(PUBLISH_NOW);
     setDraftRestored(undefined);
     setConfirmDiscard(false);
     setContinuedDraftAt(undefined);
@@ -1664,7 +1713,8 @@ export function EditEventForm({
       isAuthLoading ||
       !categories ||
       draftHandled.current ||
-      (isAuthenticated && serverDraft === undefined)
+      (isAuthenticated && serverDraft === undefined) ||
+      (isAuthenticated && searchParams.has('from') && !pastEvents)
     )
       return;
     draftHandled.current = true;
@@ -1678,6 +1728,15 @@ export function EditEventForm({
       searchParams.delete('type');
       setSearchParams(searchParams, { replace: true });
       applyEventType(type.id);
+      return;
+    }
+    // "Nächsten Basar anlegen" on a bazaar that is over: starts with a copy of it
+    const from = wantsDraft ? null : searchParams.get('from');
+    if (from) {
+      clearEventDraft();
+      searchParams.delete('from');
+      setSearchParams(searchParams, { replace: true });
+      void handleTemplateSelect(from);
       return;
     }
     if (wantsDraft) setSearchParams(searchParams, { replace: true });
@@ -1694,6 +1753,8 @@ export function EditEventForm({
       if (wantsDraft) toast.warning(t('wizard.draftElsewhere'), { duration: 15_000 });
       return;
     }
+    setTakeOver(draft.takeOver);
+    setPublish(draft.publish ?? PUBLISH_NOW);
     // Switches added after the draft was saved keep their default
     const current = methods.getValues();
     reset({
@@ -1716,7 +1777,7 @@ export function EditEventForm({
       setDraftRestored(draft.savedAt);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when auth and categories are known
-  }, [isEditing, isAuthLoading, categories, isAuthenticated, serverDraft]);
+  }, [isEditing, isAuthLoading, categories, isAuthenticated, serverDraft, pastEvents]);
   // Every change waits in this browser (also for signed-in organizers), so a reload or a
   // closed tab loses nothing; "continue later" keeps it in the account
   const keepDraftRef = useRef(keepDraft);
@@ -1737,6 +1798,11 @@ export function EditEventForm({
       subscription.unsubscribe();
     };
   }, [isEditing, methods]);
+  // The choice of when to publish is no field of the form: kept with it all the same
+  useEffect(() => {
+    if (isEditing || !draftHandled.current || stepRef.current === 0) return;
+    keepDraftRef.current(stepRef.current, guestSubmitted.current);
+  }, [isEditing, publish]);
   // Next render: onSubmit then sees the restored storage locations
   useEffect(() => {
     if (!creatingDraft) return;
@@ -1746,6 +1812,17 @@ export function EditEventForm({
 
   const onSubmit = async (data: EventFormData) => {
     if (!isEventCreationEnabled && !isEditing) return;
+    const publishAt = isEditing ? null : scheduledTime(publish);
+    if (publishAt !== null) {
+      // Before the pictures are uploaded; the field itself shows the same
+      const problem = Number.isNaN(publishAt)
+        ? t('publication.incomplete')
+        : scheduleError(publish, new Date(data.startDate).getTime(), t);
+      if (problem) {
+        toast.error(t('publication.dialogTitle'), { description: problem });
+        return;
+      }
+    }
 
     try {
       let coverImage: Id<'_storage'> | undefined = undefined;
@@ -1761,6 +1838,11 @@ export function EditEventForm({
         } catch (error) {
           console.error('Failed to use the cover template:', error);
         }
+      }
+
+      // The picture of the bazaar it is copied from, unless another one was chosen
+      if (!isEditing && !coverImage && !data.coverTemplate && !data.removeCoverImage) {
+        coverImage = takeOver?.coverImage as Id<'_storage'> | undefined;
       }
 
       let eventMapImage: Id<'_storage'> | undefined = undefined;
@@ -1888,6 +1970,15 @@ export function EditEventForm({
           regionMapImage: regionImage.regionMapImage,
           features,
           sellerLogistics: logisticsFromForm(data.sellerLogistics),
+          takeOver:
+            takeOver && (takeOver.team || takeOver.sellers)
+              ? {
+                  eventId: takeOver.eventId as Id<'events'>,
+                  team: takeOver.team,
+                  sellers: takeOver.sellers,
+                }
+              : undefined,
+          ...(publishAt !== null && { heldBack: true, publishAt }),
         });
         for (const label of pendingLocationCategories) {
           const trimmed = label.trim();
@@ -1941,9 +2032,9 @@ export function EditEventForm({
           )}
 
           {!isEventCreationEnabled && !isEditing && (
-            <Alert variant="destructive" className="mb-6">
-              <AlertDescription>{t('form.creationDisabled')}</AlertDescription>
-            </Alert>
+            <Notice variant="destructive" className="mb-6">
+              {t('form.creationDisabled')}
+            </Notice>
           )}
 
           <FormProvider {...methods}>
@@ -1953,16 +2044,8 @@ export function EditEventForm({
                 className="space-y-6"
               >
                 {notice}
-                {isRunning && (
-                  <Alert>
-                    <AlertDescription>{t('form.running')}</AlertDescription>
-                  </Alert>
-                )}
-                {isAdmin && (
-                  <Alert>
-                    <AlertDescription>{t('form.adminUnlocked')}</AlertDescription>
-                  </Alert>
-                )}
+                {isRunning && <Notice>{t('form.running')}</Notice>}
+                {isAdmin && <Notice>{t('form.adminUnlocked')}</Notice>}
                 {/*
                   One part at a time, in the order of the wizard. Every tab stays mounted (only
                   hidden), so its fields keep their values and are checked on saving
@@ -2077,131 +2160,142 @@ export function EditEventForm({
                   draftSavedAt={draftRestored}
                   onDiscardDraft={() => setConfirmDiscard(true)}
                 />
-                <div
-                  className={
-                    sideBySide
-                      ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]'
-                      : undefined
-                  }
-                >
-                  <fieldset disabled={!isEventCreationEnabled} className="min-w-0 space-y-8">
-                    {sideBySide && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full lg:hidden"
-                        onClick={() =>
-                          document
-                            .getElementById('wizard-preview')
-                            ?.scrollIntoView({ behavior: 'smooth' })
-                        }
-                      >
-                        <Eye className="h-4 w-4" />
-                        {t('wizard.preview.jump')}
-                      </Button>
-                    )}
-                    {stepId === 'type' && (
-                      <>
-                        <EventTypePicker
-                          selected={eventType}
-                          onPick={applyEventType}
-                          pastEvents={pastEvents}
-                          onCopy={handleTemplateSelect}
-                        />
-                        {/* Choosing a kind goes on by itself; this is the quiet way around it */}
-                        <div className="flex justify-center">
-                          <Button type="button" variant="outline" onClick={() => goToStep(1)}>
-                            {t('wizard.withoutType')}
-                            <ArrowRight className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </>
-                    )}
-                    {WIZARD_STEPS[step].sections.map((section) => {
-                      // The preview beside follows the group being worked on
-                      const use = () => setActiveSection(section);
-                      const content = (
-                        <EventSection
-                          id={section}
-                          categories={categories}
-                          pendingLocationCategories={pendingLocationCategories}
-                          onPendingLocationCategoriesChange={setPendingLocationCategories}
-                        />
-                      );
-                      // A step of one group has no heading of its own; with more, each has one
-                      if (WIZARD_STEPS[step].sections.length === 1)
-                        return (
-                          <div key={section} onFocusCapture={use} onPointerDownCapture={use}>
-                            {content}
-                          </div>
-                        );
-                      const title = t(`wizard.steps.${stepKey(section, directSale)}.title`);
-                      // Drop-off is prefilled from the date: folded, opened by an error in it
-                      return section === 'logistics' ? (
-                        <Disclosure
-                          key={section}
-                          defaultOpen={activeSection === section}
-                          onUse={use}
-                          title={title}
-                          hint={t(`wizard.steps.${stepKey(section, directSale)}.text`)}
-                          fields={SECTION_FIELDS[section]}
+                <CopiedCoverContext value={takeOver?.coverImage}>
+                  <div
+                    className={
+                      sideBySide
+                        ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]'
+                        : undefined
+                    }
+                  >
+                    <fieldset disabled={!isEventCreationEnabled} className="min-w-0 space-y-8">
+                      {sideBySide && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full lg:hidden"
+                          onClick={() =>
+                            document
+                              .getElementById('wizard-preview')
+                              ?.scrollIntoView({ behavior: 'smooth' })
+                          }
                         >
-                          {content}
-                        </Disclosure>
-                      ) : (
-                        <section
-                          key={section}
-                          className="space-y-4"
-                          onFocusCapture={use}
-                          onPointerDownCapture={use}
-                        >
-                          <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
-                          {content}
-                        </section>
-                      );
-                    })}
-                    {stepId === 'preview' && (
-                      <WizardSummary
-                        onEdit={(id) => {
-                          // A folded group opens when the summary leads to it
-                          setActive({ step: stepOfSection(id), section: id });
-                          void goToStep(stepOfSection(id));
-                        }}
-                      />
-                    )}
-                    {stepId === 'preview' && (
-                      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-                        <div className="min-w-0 lg:sticky lg:top-24 lg:order-2">
-                          <WizardPictures
-                            isGuest={isGuest}
-                            onLogin={loginForPictures}
-                            kind={chosenType?.item}
+                          <Eye className="h-4 w-4" />
+                          {t('wizard.preview.jump')}
+                        </Button>
+                      )}
+                      {stepId === 'type' && (
+                        <>
+                          <EventTypePicker
+                            selected={eventType}
+                            onPick={applyEventType}
+                            pastEvents={pastEventsNewestFirst}
+                            onCopy={(id) => void handleTemplateSelect(id)}
                           />
+                          {/* Choosing a kind goes on by itself; this is the quiet way around it */}
+                          <div className="flex justify-center">
+                            <Button type="button" variant="outline" onClick={() => goToStep(1)}>
+                              {t('wizard.withoutType')}
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                      {WIZARD_STEPS[step].sections.map((section) => {
+                        // The preview beside follows the group being worked on
+                        const use = () => setActiveSection(section);
+                        const content = (
+                          <EventSection
+                            id={section}
+                            categories={categories}
+                            pendingLocationCategories={pendingLocationCategories}
+                            onPendingLocationCategoriesChange={setPendingLocationCategories}
+                            usualTimes={takeOver}
+                          />
+                        );
+                        // A step of one group has no heading of its own; with more, each has one
+                        if (WIZARD_STEPS[step].sections.length === 1)
+                          return (
+                            <div key={section} onFocusCapture={use} onPointerDownCapture={use}>
+                              {content}
+                            </div>
+                          );
+                        const title = t(`wizard.steps.${stepKey(section, directSale)}.title`);
+                        // Drop-off is prefilled from the date: folded, opened by an error in it
+                        return section === 'logistics' ? (
+                          <Disclosure
+                            key={section}
+                            defaultOpen={activeSection === section}
+                            onUse={use}
+                            title={title}
+                            hint={t(`wizard.steps.${stepKey(section, directSale)}.text`)}
+                            fields={SECTION_FIELDS[section]}
+                          >
+                            {content}
+                          </Disclosure>
+                        ) : (
+                          <section
+                            key={section}
+                            className="space-y-4"
+                            onFocusCapture={use}
+                            onPointerDownCapture={use}
+                          >
+                            <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
+                            {content}
+                          </section>
+                        );
+                      })}
+                      {stepId === 'preview' && (
+                        <WizardSummary
+                          onEdit={(id) => {
+                            // A folded group opens when the summary leads to it
+                            setActive({ step: stepOfSection(id), section: id });
+                            void goToStep(stepOfSection(id));
+                          }}
+                        />
+                      )}
+                      {stepId === 'preview' && takeOver && (
+                        <TakeOverChoice value={takeOver} onChange={setTakeOver} />
+                      )}
+                      {stepId === 'preview' && (
+                        <PublicationChoice value={publish} onChange={setPublish} />
+                      )}
+                      {stepId === 'preview' && (
+                        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+                          <div className="min-w-0 lg:sticky lg:top-24 lg:order-2">
+                            <WizardPictures
+                              isGuest={isGuest}
+                              onLogin={loginForPictures}
+                              kind={chosenType?.item}
+                            />
+                          </div>
+                          <div className="min-w-0 lg:order-1">
+                            <WizardFinal type={chosenType} />
+                          </div>
                         </div>
-                        <div className="min-w-0 lg:order-1">
-                          <WizardFinal type={chosenType} />
-                        </div>
+                      )}
+                    </fieldset>
+                    {sideBySide && (
+                      <div
+                        id="wizard-preview"
+                        // A tall preview scrolls on its own, clear of the bar with the buttons below
+                        className="scroll-mt-20 lg:sticky lg:top-24 lg:max-h-[calc(100svh-11rem)] lg:overflow-y-auto lg:pb-1"
+                      >
+                        <StepPreview
+                          id={
+                            activeSection &&
+                            (WIZARD_STEPS[step].sections as readonly string[]).includes(
+                              activeSection
+                            )
+                              ? activeSection
+                              : (WIZARD_STEPS[step].sections[0] ?? stepId)
+                          }
+                          type={chosenType}
+                        />
                       </div>
                     )}
-                  </fieldset>
-                  {sideBySide && (
-                    <div
-                      id="wizard-preview"
-                      // A tall preview scrolls on its own, clear of the bar with the buttons below
-                      className="scroll-mt-20 lg:sticky lg:top-24 lg:max-h-[calc(100svh-11rem)] lg:overflow-y-auto lg:pb-1"
-                    >
-                      <StepPreview
-                        id={
-                          activeSection &&
-                          (WIZARD_STEPS[step].sections as readonly string[]).includes(activeSection)
-                            ? activeSection
-                            : (WIZARD_STEPS[step].sections[0] ?? stepId)
-                        }
-                        type={chosenType}
-                      />
-                    </div>
-                  )}
-                </div>
+                  </div>
+                </CopiedCoverContext>
 
                 <div aria-hidden className="flex-1" />
                 {step > 0 && (

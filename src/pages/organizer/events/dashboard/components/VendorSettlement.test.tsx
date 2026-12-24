@@ -176,3 +176,55 @@ describe('VendorSettlement: nothing to settle (#330)', () => {
     expect(finish()).toBeTruthy();
   });
 });
+
+describe('VendorSettlement: while the bazaar runs, and back again (#411)', () => {
+  const base = {
+    commissionPercent: 10,
+    soldCount: 1,
+    returnedCount: 2,
+    notHandedInCount: 0,
+    isSubmitting: false,
+    onSettle: vi.fn(),
+  };
+
+  it('warns that the items are still on sale', () => {
+    const settlement = (runningUntil?: number) => (
+      <VendorSettlement
+        {...base}
+        vendor={makeVendor(20, false)}
+        itemsToReturn={[{ _id: 'p1', title: 'Helm' }]}
+        onUndo={vi.fn()}
+        runningUntil={runningUntil}
+      />
+    );
+    const { rerender } = render(settlement());
+    const open = () =>
+      fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
+    open();
+    expect(screen.queryByText(/Der Basar läuft/)).toBeNull();
+    rerender(settlement(Date.now() + 3_600_000));
+    expect(screen.getByText(/Der Basar läuft/)).toBeTruthy();
+  });
+
+  it.each([true, false])(
+    'puts the returned items on sale again when wanted: %s',
+    async (wanted) => {
+      const onUndo = vi.fn().mockResolvedValue(undefined);
+      render(
+        <VendorSettlement
+          {...base}
+          vendor={makeVendor(0, true)}
+          itemsToReturn={[]}
+          onUndo={onUndo}
+          restorableCount={2}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Abrechnung zurücknehmen' }));
+      const toggle = screen.getByLabelText(/wieder in den Verkauf/);
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+      if (!wanted) fireEvent.click(toggle);
+      fireEvent.click(confirmButton());
+      await waitFor(() => expect(onUndo).toHaveBeenCalledWith(wanted));
+    }
+  );
+});

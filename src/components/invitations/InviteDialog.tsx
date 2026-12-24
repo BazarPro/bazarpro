@@ -42,8 +42,8 @@ export function InviteDialog({
     if (!EMAIL_PATTERN.test(address) || alreadyIn) return;
     setIsSending(true);
     try {
-      await send({ eventId, email: address, helper: role === 'helper' });
-      toast.success(t('inviteDialog.sent', { email: address }));
+      const { waits } = await send({ eventId, email: address, helper: role === 'helper' });
+      toast.success(t(waits ? 'inviteDialog.waits' : 'inviteDialog.sent', { email: address }));
       setEmail('');
       onOpenChange(false);
     } catch (error) {

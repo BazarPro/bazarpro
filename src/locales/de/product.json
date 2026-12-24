@@ -49,6 +49,7 @@
     "noImage": "Kein Bild"
   },
   "offer": {
+    "agreedWithOther": "Für diesen Artikel ist schon ein Preis mit jemand anderem vereinbart.",
     "pending": "Wartet auf Antwort",
     "accepted": "Angenommen",
     "rejected": "Abgelehnt",

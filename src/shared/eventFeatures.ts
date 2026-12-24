@@ -61,6 +61,7 @@ export interface EventFeatures {
   /**
    * The seller's mark on labels. `universal`: a code that stays with the seller, read by sight.
    * `none`: only the QR code, which just links to the item. Both can be reused at the next bazaar.
+   * `sellerNumber`: the seller's number at this bazaar, so the labels fit nowhere else.
    */
   labelMark: LabelMark;
   /**
@@ -162,8 +163,11 @@ export function resolveEventFeatures(event: { features?: StoredEventFeatures }):
   return {
     ...DEFAULT_EVENT_FEATURES,
     ...stored,
-    // Older bazaars may have stored the seller number, which labels no longer show
-    labelMark: stored.labelMark === 'none' ? 'none' : 'universal',
+    // Older bazaars may have stored 'number', from before the universal labels
+    labelMark:
+      stored.labelMark === 'none' || stored.labelMark === 'sellerNumber'
+        ? stored.labelMark
+        : 'universal',
     maxDiscountPercent,
   };
 }

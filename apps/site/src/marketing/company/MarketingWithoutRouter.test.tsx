@@ -17,6 +17,7 @@ import { LandingLabels } from '../landing/components/LandingLabels';
 import { AboutContent } from './AboutPage';
 import { BazaarTypeContent } from './BazaarTypePage';
 import { ComparisonContent } from './ComparisonPage';
+import { SwitchContent } from './SwitchPage';
 import { FeaturesContent } from './FeaturesPage';
 import { PricingContent } from './PricingPage';
 
@@ -52,6 +53,7 @@ const PAGES: [string, () => ReactElement][] = [
   ['pricing', () => <PricingContent />],
   ['about', () => <AboutContent />],
   ['comparison', () => <ComparisonContent />],
+  ['switching', () => <SwitchContent />],
   ['kids bazaar', () => <BazaarTypeContent type="kidsBazaar" />],
 ];
 

@@ -105,6 +105,7 @@
     "skiBazaar": "Ski swap",
     "bikeExchange": "Bike sale",
     "comparison": "Bazaar software compared",
+    "switching": "Switch to BazarPro",
     "madeWith": "Organized with <brand>BazarPro</brand> – free open-source software for bazaars"
   },
   "actions": {
@@ -120,6 +121,7 @@
     "retry": "Try again"
   },
   "upload": {
+    "remove": "Remove picture {{number}}",
     "processingFailed": "At least one picture could not be processed.",
     "drop": "Drop picture here",
     "choose": "Upload or drag here",
@@ -143,7 +145,7 @@
   "sellerNumber": "Seller number",
   "qr": {
     "title": "QR code for {{title}}",
-    "text": "The label uses the format, sorting mark and price rule of this item's next bazaar.",
+    "text": "The label uses the format, sorting mark or number and price rule of this item's next bazaar.",
     "url": "Item URL:",
     "downloadLabel": "Label as PDF"
   },

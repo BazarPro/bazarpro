@@ -4,7 +4,7 @@ import {
   resolveEventFeatures,
   type StoredEventFeatures,
 } from '../../../../../shared/eventFeatures';
-import { Children, useEffect, useMemo, type ReactNode } from 'react';
+import { Children, use, useEffect, useMemo, type ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -33,6 +33,9 @@ import {
   postalRegion,
   type PostalCodesByCountry,
 } from '../../../../../shared/postalCodes';
+import { CopiedCoverContext } from './copiedCover';
+import { StorageImage } from '../../../../../components/ui/StorageImage';
+import type { Id } from '../../../../../lib/api/types';
 import { Badge } from '../../../../../components/ui/badge';
 import { ItemPhoto } from '../../../../../components/illustrations/ItemIllustrations';
 import { SafeMarkdown } from '../../../../../components/markdown/SafeMarkdown';
@@ -218,9 +221,19 @@ function useFileUrl(file: unknown): string | undefined {
 
 /** The chosen cover: the own picture before a template; empty stays visibly empty. */
 function CoverPicture({ values, className }: { values: WizardValues; className?: string }) {
+  const copied = use(CopiedCoverContext);
   const { t } = useTranslation('organizer');
   const own = useFileUrl(values.coverImageFile);
   const src = own ?? (values.coverTemplate ? coverUrl(values.coverTemplate) : undefined);
+  if (!src && copied) {
+    return (
+      <StorageImage
+        storageId={copied as Id<'_storage'>}
+        alt=""
+        className={cn('object-cover', className)}
+      />
+    );
+  }
   if (!src) {
     return (
       <div
@@ -391,7 +404,12 @@ function LabelPreview({
       <PrintedLabel
         key={small ? 'small' : 'large'}
         format={small ? 'small' : 'standard'}
-        label={{ title, price, sortCode: mark === 'universal' ? EXAMPLE_SORT_CODE : undefined }}
+        label={{
+          title,
+          price,
+          sortCode: mark === 'universal' ? EXAMPLE_SORT_CODE : undefined,
+          sellerNumber: mark === 'sellerNumber' ? 17 : undefined,
+        }}
         className={cn(
           'rounded-sm shadow-lg ring-1 ring-black/10 animate-in zoom-in-95 duration-300',
           small ? 'w-56' : 'w-40'
@@ -434,6 +452,9 @@ export function ItemsPreview({ type }: { type?: EventType }) {
           </Note>
           {mark === 'universal' && (
             <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelUniversal')}</Note>
+          )}
+          {mark === 'sellerNumber' && (
+            <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelNumbered')}</Note>
           )}
           {mark === 'none' && (
             <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelReusable')}</Note>

@@ -343,6 +343,11 @@ export class ApiClient {
     return this.persisted?.has(keyOf(getFunctionName(fn), args)) ?? false;
   }
 
+  /** When the answer kept on the device arrived; undefined if it is not in memory. */
+  answeredAt(fn: FunctionReference<'query'>, args: Record<string, unknown>): number | undefined {
+    return this.persisted?.get(keyOf(getFunctionName(fn), args))?.at;
+  }
+
   /** The last known answer of a query, loaded now or kept on the device; undefined if none. */
   answer<Query extends FunctionReference<'query'>>(
     fn: Query,

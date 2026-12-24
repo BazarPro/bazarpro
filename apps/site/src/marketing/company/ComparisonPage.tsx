@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { MarketPoster } from '@app/components/illustrations/MarketScene';
 import { EVENT_TYPES } from '@app/lib/eventTypes';
-import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE } from '@app/shared/localizedRoutes';
+import { BAZAAR_TYPE_PAGES, COMPARISON_PAGE, SWITCH_PAGE } from '@app/shared/localizedRoutes';
 import { LandingCTA } from '../landing/components/LandingCTA';
 import { FaqList } from './components/FaqList';
 import { MarketingHero, SectionHeading } from '@app/components/marketing/MarketingHero';
@@ -235,7 +235,13 @@ export function ComparisonContent() {
               ))}
             </ol>
             <p className="mx-auto mt-6 max-w-prose text-center text-sm text-pretty text-muted-foreground">
-              {t('comparison.switch.note')}
+              {t('comparison.switch.note')}{' '}
+              <MarketingLink
+                to={page(SWITCH_PAGE)}
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                {t('comparison.switch.more')}
+              </MarketingLink>
             </p>
           </div>
         </section>

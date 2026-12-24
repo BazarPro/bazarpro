@@ -1,6 +1,5 @@
 import { formatItemPrice } from '../../lib/productDisplay';
 import { useMemo, useState } from 'react';
-import { FileUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
@@ -13,14 +12,16 @@ import { getUserFacingErrorMessage } from '../../lib/errors';
 import {
   buildImportRows,
   type CsvTable,
-  decodeCsv,
   guessTargets,
   IMPORT_TARGETS,
   type ImportProblem,
   type ImportTarget,
   MAX_IMPORT_ITEMS,
-  parseCsv,
 } from '../../lib/csvImport';
+import { OldExcelError, readTableFile } from '../../lib/tableFile';
+import { ColumnMapping } from '../import/ColumnMapping';
+import { ImportProblems } from '../import/ImportProblems';
+import { TableFileButton } from '../import/TableFileButton';
 import {
   Dialog,
   DialogContent,
@@ -31,28 +32,15 @@ import {
 } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
-import { NativeSelect } from '../ui/native-select';
 import { CategoryPicker } from '../products/CategoryPicker';
 import { ConditionPicker } from '../products/ConditionPicker';
 import { isCategoryAllowed } from '../../shared/categoryTree';
 
-/** Shown problems; the rest is counted */
-const MAX_LISTED_PROBLEMS = 20;
 /** Items in the preview table */
 const MAX_PREVIEW = 50;
 
-/** The bytes of the file; FileReader also works where File.arrayBuffer is missing */
-function readBytes(file: File): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 /**
- * Organizer imports the items of a walk-in seller from a CSV file, e.g. the stock list
+ * Organizer imports the items of a walk-in seller from a CSV or Excel file, e.g. the stock list
  * of a shop (#241): columns are mapped freely, category and condition can be set for
  * the whole file. Rows that cannot become items are listed and skipped.
  */
@@ -93,15 +81,17 @@ export function WalkInImportDialog({
     reset();
     if (!file) return;
     try {
-      const parsed = parseCsv(decodeCsv(await readBytes(file)));
+      const parsed = await readTableFile(file);
       if (parsed.rows.length === 0) {
         setReadError(t('walkIn.import.noRows'));
         return;
       }
       setTable(parsed);
       setTargets(guessTargets(parsed.header));
-    } catch {
-      setReadError(t('walkIn.import.readFailed'));
+    } catch (error) {
+      setReadError(
+        t(error instanceof OldExcelError ? 'walkIn.import.oldExcel' : 'walkIn.import.readFailed')
+      );
     }
   };
 
@@ -176,30 +166,15 @@ export function WalkInImportDialog({
 
         <div className="space-y-2">
           <Label htmlFor="walk-in-import-file">{t('walkIn.import.file')}</Label>
-          {/* A button like the other uploads; the browser's own field speaks its language */}
-          <div className="flex min-w-0 items-center gap-3">
-            <Button variant="outline" asChild>
-              <label className="cursor-pointer">
-                <FileUp className="size-4" />
-                {t(fileName ? 'walkIn.import.otherFile' : 'walkIn.import.chooseFile')}
-                <input
-                  id="walk-in-import-file"
-                  type="file"
-                  accept=".csv,.txt,text/csv"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    // After the reset in onFile, so the name stays
-                    void onFile(file);
-                    setFileName(file?.name ?? '');
-                    // The same file again after a fix in Excel
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-            </Button>
-            {fileName && <span className="truncate text-sm text-muted-foreground">{fileName}</span>}
-          </div>
+          <TableFileButton
+            id="walk-in-import-file"
+            fileName={fileName}
+            onFile={(file) => {
+              // After the reset in onFile, so the name stays
+              void onFile(file);
+              setFileName(file?.name ?? '');
+            }}
+          />
           {readError && <p className="text-sm text-destructive">{readError}</p>}
         </div>
 
@@ -207,48 +182,15 @@ export function WalkInImportDialog({
           <>
             <section className="space-y-2">
               <h3 className="text-sm font-medium">{t('walkIn.import.columns')}</h3>
-              <div className="overflow-x-auto rounded-md border">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50 text-left">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">{t('walkIn.import.column')}</th>
-                      {/* On phones the example goes under the column name */}
-                      <th className="hidden px-3 py-2 font-medium sm:table-cell">
-                        {t('walkIn.import.example')}
-                      </th>
-                      <th className="px-3 py-2 font-medium">{t('walkIn.import.meaning')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.header.map((name, column) => (
-                      <tr key={column} className="border-t">
-                        <td className="px-3 py-2">
-                          {name || `#${column + 1}`}
-                          <span className="block max-w-[10rem] truncate text-xs text-muted-foreground sm:hidden">
-                            {table.rows[0]?.[column] ?? ''}
-                          </span>
-                        </td>
-                        <td className="hidden px-3 py-2 text-muted-foreground sm:table-cell">
-                          {table.rows[0]?.[column] ?? ''}
-                        </td>
-                        <td className="w-1/2 px-3 py-1 sm:w-auto">
-                          <NativeSelect
-                            aria-label={name}
-                            value={targets[column]}
-                            onChange={(e) => setTarget(column, e.target.value as ImportTarget)}
-                          >
-                            {IMPORT_TARGETS.map((target) => (
-                              <option key={target} value={target}>
-                                {t(`walkIn.import.targets.${target}`)}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ColumnMapping
+                table={table}
+                targets={targets}
+                options={IMPORT_TARGETS.map((value) => ({
+                  value,
+                  label: t(`walkIn.import.targets.${value}`),
+                }))}
+                onChange={setTarget}
+              />
             </section>
 
             <section className="space-y-2">
@@ -294,30 +236,12 @@ export function WalkInImportDialog({
               <p className="text-sm font-medium">
                 {t('walkIn.import.ready', { count: items.length })}
               </p>
-              {problems.length > 0 && (
-                <div className="rounded-md border border-destructive/40 bg-danger-soft p-3 text-sm text-danger-soft-foreground">
-                  <p className="font-medium">
-                    {t('walkIn.import.skipped', { count: problems.length })}
-                  </p>
-                  <ul className="mt-1 list-disc pl-5">
-                    {problems.slice(0, MAX_LISTED_PROBLEMS).map((row) => (
-                      <li key={row.line}>
-                        {t('walkIn.import.line', {
-                          line: row.line,
-                          problem: describe(row.problem!),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                  {problems.length > MAX_LISTED_PROBLEMS && (
-                    <p className="mt-1 text-muted-foreground">
-                      {t('walkIn.import.moreProblems', {
-                        count: problems.length - MAX_LISTED_PROBLEMS,
-                      })}
-                    </p>
-                  )}
-                </div>
-              )}
+              <ImportProblems
+                problems={problems.map((row) => ({
+                  line: row.line,
+                  text: describe(row.problem!),
+                }))}
+              />
               {tooMany && (
                 <p className="text-sm text-destructive">
                   {t('walkIn.import.tooMany', { max: MAX_IMPORT_ITEMS })}

@@ -94,6 +94,8 @@ export function ImageUpload({
               variant="destructive"
               size="icon"
               className="absolute top-1 right-1 h-6 w-6"
+              type="button"
+              aria-label={t('upload.remove', { number: index + 1 })}
               onClick={() => removeExistingImage(index)}
             >
               <X className="h-4 w-4" />
@@ -113,6 +115,10 @@ export function ImageUpload({
               variant="destructive"
               size="icon"
               className="absolute top-1 right-1 h-6 w-6"
+              type="button"
+              aria-label={t('upload.remove', {
+                number: displayedInitialImageUrls.length + index + 1,
+              })}
               onClick={() => removeNewFile(index)}
             >
               <X className="h-4 w-4" />

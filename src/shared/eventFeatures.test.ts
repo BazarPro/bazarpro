@@ -84,6 +84,17 @@ describe('event feature helpers', () => {
 
   test('missing features fall back to the old behaviour', () => {
     expect(resolveEventFeatures({})).toEqual(DEFAULT_EVENT_FEATURES);
+    // 'number' is what bazaars from before the universal labels stored
+    for (const [stored, mark] of [
+      ['number', 'universal'],
+      ['universal', 'universal'],
+      ['sellerNumber', 'sellerNumber'],
+      ['none', 'none'],
+    ]) {
+      expect(resolveEventFeatures({ features: { labelMark: stored as 'none' } }).labelMark).toBe(
+        mark
+      );
+    }
   });
 
   test('maximum discount is clamped to 1–50 and rounded', () => {

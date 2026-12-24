@@ -268,6 +268,33 @@ async fn public_events_wait_for_approval_and_admins_are_mailed(db: PgPool) {
     assert_eq!(public[0]["_id"], json!(id));
     let log: (String, String) = row!(&db, "SELECT action::text, target_label FROM moderation_log");
     assert_eq!(log, ("approveEvent".to_owned(), "Flohmarkt".to_owned()));
+
+    // The organizer hears of it, once
+    app.mutation(
+        "events.approveEventForAdmin",
+        json!({ "eventId": id }),
+        Some(&as_admin),
+    )
+    .await;
+    app.run_jobs().await;
+    let sent = app.sent.lock().unwrap();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[1].to, "orga@test.example");
+    assert_eq!(
+        sent[1].subject,
+        "Dein Basar „Flohmarkt“ ist jetzt öffentlich"
+    );
+    let id = id.to_string();
+    assert!(
+        sent[1]
+            .text
+            .contains(&format!("https://bazarpro.test/public-events/{id}"))
+    );
+    assert!(
+        sent[1]
+            .html
+            .contains(&format!("https://bazarpro.test/events/view/{id}/promo"))
+    );
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

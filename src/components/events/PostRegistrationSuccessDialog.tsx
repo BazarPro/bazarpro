@@ -11,7 +11,7 @@ import {
   DialogFooter,
 } from '../ui/dialog';
 import { Button } from '../ui/button';
-import { Package, PlusCircle, CheckCircle2 } from 'lucide-react';
+import { Package, PlusCircle, CheckCircle2, ScanLine } from 'lucide-react';
 import type { Id } from '../../lib/api/types';
 import { getItemRegistrationState } from '../../shared/eventFeatures';
 import { setParticipantOnboardingPending } from '../../lib/onboardingTrigger';
@@ -32,13 +32,15 @@ export function PostRegistrationSuccessDialog({
 }: PostRegistrationSuccessDialogProps) {
   const { t } = useTranslation('events');
   const navigate = useNavigate();
-  const actionRef = useRef<'createNew' | 'addExisting' | null>(null);
+  const actionRef = useRef<'createNew' | 'addExisting' | 'takeAlong' | null>(null);
   const { isAuthenticated } = useAuthState();
   const products = useQuery(api.products.getMyProducts, isAuthenticated ? {} : 'skip');
 
   const event = useQuery(api.events.getEvent, { id: eventId });
 
   const hasProducts = products && products.length > 0;
+  // Brought to a bazaar before: their labels are there already
+  const hasUnsold = products?.some((product) => !product.sold && product.labelPrintedAt);
   // Joined after the deadline for items (#331): nothing to add any more
   const itemsClosed = !!event && !getItemRegistrationState(event, Date.now()).open;
 
@@ -47,6 +49,12 @@ export function PostRegistrationSuccessDialog({
     setParticipantOnboardingPending();
     onOpenChange(false);
     navigate('/my-products', { state: { eventSelectEventId: eventId } });
+  };
+
+  const handleTakeAlong = () => {
+    actionRef.current = 'takeAlong';
+    onOpenChange(false);
+    navigate(`/my-products/take-along?event=${eventId}`);
   };
 
   const handleCreateNew = () => {
@@ -68,7 +76,7 @@ export function PostRegistrationSuccessDialog({
     if (actionRef.current === 'createNew') {
       return;
     }
-    if (actionRef.current === 'addExisting') {
+    if (actionRef.current === 'addExisting' || actionRef.current === 'takeAlong') {
       return;
     }
 
@@ -98,6 +106,16 @@ export function PostRegistrationSuccessDialog({
 
         {!itemsClosed && (
           <div className="grid gap-4 py-4">
+            {hasUnsold && (
+              <Button
+                variant="outline"
+                className="h-auto justify-start gap-4 whitespace-normal px-4 py-4 text-left"
+                onClick={handleTakeAlong}
+              >
+                <ScanLine className="h-6 w-6 shrink-0 text-primary" />
+                <span className="font-semibold">{t('registered.takeAlong')}</span>
+              </Button>
+            )}
             {hasProducts ? (
               <Button
                 variant="outline"

@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { useState } from 'react';
 import {
   Dialog,
@@ -8,10 +9,9 @@ import {
   DialogDescription,
 } from '../ui/dialog';
 import { Label } from '../ui/label';
-import { CalendarClock, TriangleAlert, Users } from 'lucide-react';
+import { CalendarClock, Users } from 'lucide-react';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Checkbox } from '../ui/checkbox';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { admitsPostalCode, formatRegion, postalRegion } from '../../shared/postalCodes';
@@ -45,6 +45,8 @@ interface EventRegistrationDialogProps {
   invitation?: string;
   /** The invitation makes a helper, who takes no seller's place */
   invitedAsHelper?: boolean;
+  /** The organizer chose their fee group: nothing to choose here */
+  assignedFeeGroup?: boolean;
   /**
    * Shown before the confirmation: sellers register with these fees and rules, until the
    * registration ends and while places are left
@@ -61,6 +63,7 @@ export function EventRegistrationDialog({
   hasAccessCode,
   invitation,
   invitedAsHelper,
+  assignedFeeGroup,
   conditions,
   onSuccess,
 }: EventRegistrationDialogProps) {
@@ -201,8 +204,8 @@ export function EventRegistrationDialog({
           </DialogHeader>
           {blocked ? (
             <div className="space-y-4 pt-4">
-              <Alert>
-                <AlertDescription className="space-y-1">
+              <Notice>
+                <div className="space-y-1">
                   {blocked.filter(Boolean).map((line) => (
                     <p key={line as string}>{line}</p>
                   ))}
@@ -213,19 +216,15 @@ export function EventRegistrationDialog({
                       className="mt-2 block aspect-[8/5] h-auto w-full rounded-md border bg-muted"
                     />
                   )}
-                </AlertDescription>
-              </Alert>
+                </div>
+              </Notice>
               <Button variant="outline" className="w-full" onClick={() => handleOpenChange(false)}>
                 {t('close', { ns: 'common' })}
               </Button>
             </div>
           ) : (
             <div className="space-y-4 pt-4">
-              {errorMessage && (
-                <Alert variant="destructive">
-                  <AlertDescription>{errorMessage}</AlertDescription>
-                </Alert>
-              )}
+              {errorMessage && <Notice variant="destructive">{errorMessage}</Notice>}
 
               {/* The region shows once, among the conditions below */}
               {(registration.until || registration.spots) && (
@@ -290,7 +289,7 @@ export function EventRegistrationDialog({
                   className="rounded-lg border bg-muted/30 p-4"
                 />
               )}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
+              {(!needsCode || accessCodeValid) && !hasMissingProfileData && !assignedFeeGroup && (
                 <FeeGroupChoice
                   event={conditions}
                   value={feeGroup}
@@ -300,13 +299,12 @@ export function EventRegistrationDialog({
               )}
               {/* The region let them in by the code in their profile: it stays, and is checked */}
               {(!needsCode || accessCodeValid) && !hasMissingProfileData && region && seller && (
-                <Alert>
-                  <TriangleAlert className="h-4 w-4" />
-                  <AlertTitle>
-                    {t('join.regionWarningTitle', { code: user?.zipCode ?? '' })}
-                  </AlertTitle>
-                  <AlertDescription>{t('join.regionWarning')}</AlertDescription>
-                </Alert>
+                <Notice
+                  variant="warning"
+                  title={t('join.regionWarningTitle', { code: user?.zipCode ?? '' })}
+                >
+                  {t('join.regionWarning')}
+                </Notice>
               )}
               {(!needsCode || accessCodeValid) && !hasMissingProfileData && askPrivateSeller && (
                 <div className="flex items-start gap-3 rounded-lg border p-4">

@@ -10,16 +10,19 @@ use super::docs;
 use super::event_exclusions::assert_not_excluded;
 use super::event_invitations;
 use super::event_roles::{self, Permission, Role};
+use super::events;
 use super::features::{postal_code_refused, registration_unavailable};
 use super::fee_groups;
-use super::notifications::{self, Content, T};
-use super::offers::close_offers_for_event_product;
+use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
+use super::offers::{close_offers_for_event_product, reopen_closed_offers};
+use super::reminders;
 use super::sales::{self, intake_fee_for_seller};
-use super::seller_numbers::next_seller_number;
+use super::seller_numbers::{next_seller_number, number_is_free};
 use super::seller_records::{missing_profile_fields, snapshot_seller};
 use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
 use crate::flags;
+use crate::mail::{Detail, DetailStyle};
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -243,14 +246,23 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     }
     // Excluded by the organizer: no code or invitation gets them back in
     assert_not_excluded(ctx.conn(), event.id, user).await?;
-    let invited_as_helper = match args.invitation.as_deref() {
+    let invitation = match args.invitation.as_deref() {
         Some(token) => Some(event_invitations::check(ctx, event.id, token, user).await?),
         None => None,
     };
+    let invited_as_helper = invitation.as_ref().map(|invitation| invitation.helper);
     // Organizer and helpers sell their own items at their bazaar whenever they like: the
     // registration window, the code and the seller limit are for the public. By role, not
     // for platform administrators: they manage every bazaar but are not on its team
     let team = event_roles::has_any_role(ctx.conn(), event.id, user, &event_roles::TEAM).await?;
+    // Nobody knows of it yet but who was invited to help or sells there already
+    if !events::is_published(&event)
+        && invitation.is_none()
+        && !team
+        && !event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await?
+    {
+        return Err(AppError::bad_request("join.notPublished"));
+    }
     // Closed or outside its window: only an invitation lets new sellers in. Asked before
     // the code, so a code typed in vain does not count against the user.
     if invited_as_helper.is_none()
@@ -269,8 +281,8 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     if event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await? {
         // Joining twice is fine; the seller row exists since the first time
         if let Some(seller) = docs::event_seller(ctx.conn(), event.id, user).await? {
-            if let (Some(token), Some(helper)) = (args.invitation.as_deref(), invited_as_helper) {
-                event_invitations::redeem(ctx, event.id, token, user, helper).await?;
+            if let Some(invitation) = &invitation {
+                event_invitations::redeem(ctx, invitation, user).await?;
             }
             return Ok(seller.id);
         }
@@ -328,24 +340,56 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     {
         return Err(AppError::bad_request("join.vendorLimit"));
     }
-    let number = next_seller_number(ctx, event.id).await?;
+    // A regular seller of the organizer's list keeps their number and fee group, with their
+    // link or without
+    let reserved = match &invitation {
+        Some(invitation) if invitation.seller_number.is_some() => Some(invitation.clone()),
+        _ => event_invitations::reserved_for(ctx, event.id, user).await?,
+    };
+    let number = match reserved.as_ref().and_then(|entry| entry.number_at(&event)) {
+        Some(number) if number_is_free(ctx, event.id, number).await? => number,
+        _ => next_seller_number(ctx, event.id).await?,
+    };
+    let (assigned_group, assigned_by) = reserved
+        .as_ref()
+        .and_then(|entry| Some((entry.group_of(&event)?.id, entry.invited_by)))
+        .unzip();
     let id: Uuid = sql_scalar!(
         fetch_one,
         ctx.conn(),
         "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
-           payout_received, number, private_seller_confirmed_at, fee_group_id, admitted_by_region)
-         VALUES ($1, $2, 0, 0, 0, false, $3, CASE WHEN $4 THEN now() END, $5, $6)
+           payout_received, number, private_seller_confirmed_at, fee_group_id, admitted_by_region,
+           fee_group_decided_at, fee_group_decided_by)
+         VALUES ($1, $2, 0, 0, 0, false, $3, CASE WHEN $4 THEN now() END, $5, $6,
+           CASE WHEN $7 THEN now() END, $8)
          RETURNING id",
         event.id,
         user,
         number,
         features.private_sellers_only,
-        &args.fee_group_id,
-        region.is_some()
+        assigned_group.as_ref().or(args.fee_group_id.as_ref()),
+        region.is_some(),
+        assigned_group.is_some(),
+        assigned_by.flatten()
     );
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
-    if let (Some(token), Some(helper)) = (args.invitation.as_deref(), invited_as_helper) {
-        event_invitations::redeem(ctx, event.id, token, user, helper).await?;
+    // The team knows its bazaar
+    if !team {
+        let now = chrono::Utc::now();
+        notifications::notify_user(
+            ctx,
+            user,
+            |t: T| reminders::joined_info(&event, number, now, t),
+            None,
+            Duration::zero(),
+        )
+        .await?;
+    }
+    if let Some(invitation) = &invitation {
+        event_invitations::redeem(ctx, invitation, user).await?;
+    }
+    if let Some(entry) = reserved.filter(|entry| Some(entry.id) != invitation.map(|i| i.id)) {
+        event_invitations::redeem(ctx, &entry, user).await?;
     }
     Ok(id)
 }
@@ -490,7 +534,9 @@ struct VendorArgs {
 }
 
 async fn mark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppResult<()> {
-    record_payout(ctx, args.event_id.0, args.vendor_user_id.0).await
+    record_payout(ctx, args.event_id.0, args.vendor_user_id.0)
+        .await
+        .map(|_| ())
 }
 
 #[derive(Serialize)]
@@ -520,8 +566,8 @@ async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
         )
         .await?;
     }
-    record_payout(ctx, event, vendor).await?;
-    let unsold: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned' FROM products p
+    let settled_now = record_payout(ctx, event, vendor).await?;
+    let unsold: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned', returned_by_settlement = true FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
          RETURNING ep.id, p.id, p.title", event, vendor);
     for (relation, product, title) in &unsold {
@@ -532,9 +578,99 @@ async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
     if !unsold.is_empty() {
         ctx.touch(Topic::Event(event));
     }
+    if let Some(event) = settled_now {
+        notify_settled(ctx, &event, vendor, unsold.len() as i64).await?;
+    }
     Ok(Settled {
         returned: unsold.len() as i64,
     })
+}
+
+/// The seller's receipt of the settlement: what was sold, what was taken off, the money
+/// handed over and how many items went back.
+async fn notify_settled(
+    ctx: &mut Ctx,
+    event: &docs::Event,
+    vendor: Uuid,
+    returned_now: i64,
+) -> AppResult<()> {
+    let Some(row) = docs::event_seller(ctx.conn(), event.id, vendor).await? else {
+        return Ok(());
+    };
+    // Total, commission and what the seller got from the buyers themselves (direct sale)
+    let (count, sold, direct): (i64, Decimal, Decimal) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*), COALESCE(sum(total_amount), 0),
+                COALESCE(sum(total_amount - commission_amount - payout_amount), 0)
+         FROM purchases WHERE event_id = $1 AND seller_id = $2",
+        event.id,
+        vendor
+    );
+    // Also the ones handed back one by one before
+    let returned: i64 = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'returned'",
+        event.id,
+        vendor
+    );
+    let returned = returned.max(returned_now);
+    let title = event.title.clone();
+    let payout = row.payout_amount;
+    notifications::notify_user(
+        ctx,
+        vendor,
+        |t: T| {
+            let line = |label: String, value: String| Detail { label, value };
+            let mut details = vec![line(t.count("settled.sold", count, &[]), format_euro(sold))];
+            for (key, amount) in [
+                ("sale.commission", row.commission_fee),
+                ("settled.direct", direct),
+                ("settled.intakeFee", row.intake_fee.unwrap_or_default()),
+            ] {
+                if !amount.is_zero() {
+                    details.push(line(t.t(key, &[]), format_deduction(amount)));
+                }
+            }
+            if let Some(credit) = row.fee_cap_credit.filter(|credit| !credit.is_zero()) {
+                details.push(line(
+                    t.t("settled.feeCap", &[]),
+                    format!("+{}", format_euro(credit)),
+                ));
+            }
+            details.push(line(
+                t.t(
+                    if payout < Decimal::ZERO {
+                        "settled.feePaid"
+                    } else {
+                        "settled.paidOut"
+                    },
+                    &[],
+                ),
+                format_euro(payout.abs()),
+            ));
+            let mut paragraphs = vec![t.t("settled.text", &[("event", &title)])];
+            if returned > 0 {
+                paragraphs.push(t.count("settled.returned", returned, &[]));
+            }
+            Content {
+                subject: t.t("settled.subject", &[("event", &title)]),
+                heading: t.t("settled.heading", &[]),
+                paragraphs,
+                details,
+                detail_style: DetailStyle::Sum,
+                link: t.link("sale.many.link", "/my-sales"),
+                footnote: Some(t.t("settled.footnote", &[])),
+                category: Some(Category::Sales),
+                ..Content::default()
+            }
+        },
+        Some(Area::Sales),
+        Duration::zero(),
+    )
+    .await
 }
 
 async fn require_staff_and_seller(
@@ -576,9 +712,13 @@ async fn handed_anything_in(ctx: &mut Ctx, event: Uuid, vendor: Uuid) -> sqlx::R
 }
 
 /// Marks the payout of a seller as done and stores the totals and the intake fee kept.
-/// Nothing happens when already paid. Who never handed anything in has nothing to settle
+/// Nothing happens when already paid; gives the event when it was settled now. Who never handed anything in has nothing to settle
 /// and is refused (#330).
-async fn record_payout(ctx: &mut Ctx, event_id: Uuid, vendor: Uuid) -> AppResult<()> {
+async fn record_payout(
+    ctx: &mut Ctx,
+    event_id: Uuid,
+    vendor: Uuid,
+) -> AppResult<Option<docs::Event>> {
     let event = require_staff_and_seller(ctx, event_id, vendor, "seller.payoutStaffOnly").await?;
     let paid = docs::event_seller(ctx.conn(), event.id, vendor)
         .await?
@@ -586,8 +726,8 @@ async fn record_payout(ctx: &mut Ctx, event_id: Uuid, vendor: Uuid) -> AppResult
     if !paid && !handed_anything_in(ctx, event.id, vendor).await? {
         return Err(AppError::bad_request("seller.nothingHandedIn"));
     }
-    write_payout(ctx, &event, vendor, false).await?;
-    Ok(())
+    let written = write_payout(ctx, &event, vendor, false).await?;
+    Ok(written.then_some(event))
 }
 
 /// Sellers whose items were handed in and are all back with them, with nothing sold and
@@ -683,19 +823,96 @@ async fn write_payout(
     Ok(true)
 }
 
-async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppResult<()> {
-    let (event, vendor) = (args.event_id.0, args.vendor_user_id.0);
-    require_staff_and_seller(ctx, event, vendor, "seller.undoPayoutStaffOnly").await?;
-    sql_exec!(
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct UnsettleArgs {
+    event_id: Id,
+    vendor_user_id: Id,
+    /// Also put the items this settlement returned back on sale (#411)
+    #[serde(default)]
+    restore_items: bool,
+}
+
+#[derive(Serialize)]
+struct Unsettled {
+    /// Items back on sale
+    restored: i64,
+}
+
+async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> AppResult<Unsettled> {
+    let (event_id, vendor) = (args.event_id.0, args.vendor_user_id.0);
+    let event =
+        require_staff_and_seller(ctx, event_id, vendor, "seller.undoPayoutStaffOnly").await?;
+    if args.restore_items {
+        event_roles::require_permission_or(
+            ctx,
+            event.id,
+            Permission::Return,
+            "seller.undoPayoutStaffOnly",
+        )
+        .await?;
+        sales::assert_settlement_open(&event)?;
+    }
+    let undone: Option<Uuid> = sql_scalar!(
+        fetch_optional,
         ctx.conn(),
         "UPDATE event_sellers SET payout_received = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
            fee_group_label = NULL, commission_percent = NULL, min_commission = NULL
-         WHERE event_id = $1 AND user_id = $2 AND payout_received",
-        event,
+         WHERE event_id = $1 AND user_id = $2 AND payout_received
+         RETURNING id",
+        event.id,
         vendor
     );
-    ctx.touch(Topic::Event(event));
+    if undone.is_none() {
+        return Ok(Unsettled { restored: 0 });
+    }
+    // Without `restore_items` they stay returned, and this settlement is forgotten
+    let items: Vec<(Uuid, Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE event_products ep SET returned_by_settlement = false,
+           status = CASE WHEN $3 THEN 'available' ELSE ep.status END
+         FROM products p
+         WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2
+           AND ep.returned_by_settlement AND ep.status = 'returned'
+         RETURNING ep.id, p.id, p.title",
+        event.id,
+        vendor,
+        args.restore_items
+    );
+    let mut restored = 0;
+    if args.restore_items {
+        for (relation, product, title) in &items {
+            reopen_closed_offers(ctx, *relation, title, "return").await?;
+            ctx.touch(Topic::Product(*product));
+        }
+        restored = items.len() as i64;
+    }
+    // The seller has a mail with the amounts that no longer hold
+    let title = event.title.clone();
+    notifications::notify_user(
+        ctx,
+        vendor,
+        |t: T| {
+            let mut paragraphs = vec![t.t("settled.undone.text", &[("event", &title)])];
+            if restored > 0 {
+                paragraphs.push(t.count("settled.undone.restored", restored, &[]));
+            }
+            Content {
+                subject: t.t("settled.undone.subject", &[("event", &title)]),
+                heading: t.t("settled.undone.heading", &[]),
+                paragraphs,
+                link: t.link("sale.many.link", "/my-sales"),
+                category: Some(Category::Sales),
+                ..Content::default()
+            }
+        },
+        Some(Area::Sales),
+        Duration::zero(),
+    )
+    .await?;
+    ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(vendor));
-    Ok(())
+    Ok(Unsettled { restored })
 }

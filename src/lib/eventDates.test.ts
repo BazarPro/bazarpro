@@ -6,6 +6,7 @@ const empty = {
   dropoffEnd: '',
   pickupStart: '',
   pickupEnd: '',
+  registrationStartsAt: '',
   registrationEndsAt: '',
   itemRegistrationEndsAt: '',
   discountStartsAt: '',
@@ -49,6 +50,7 @@ describe('event dates', () => {
         dropoffEnd: '2099-04-17T18:00',
         pickupStart: '2099-04-18T15:00',
         pickupEnd: '2099-04-18T16:00',
+        registrationStartsAt: '2099-04-01T10:00',
         registrationEndsAt: '2099-04-15T20:00',
         itemRegistrationEndsAt: '2099-04-16T20:00',
       }
@@ -58,6 +60,7 @@ describe('event dates', () => {
       dropoffEnd: '2099-04-24T18:00',
       pickupStart: '2099-04-25T16:00',
       pickupEnd: '2099-04-25T17:00',
+      registrationStartsAt: '2099-04-08T10:00',
       registrationEndsAt: '2099-04-22T20:00',
       itemRegistrationEndsAt: '2099-04-23T20:00',
     });

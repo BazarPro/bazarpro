@@ -1,10 +1,14 @@
+import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
-import { useQuery } from '../../../../lib/api/react';
+import { useApiClient, useQuery } from '../../../../lib/api/react';
+import { pendingChangesPath, usePendingChanges } from '../../../../lib/pendingChanges';
+import { useDisconnected } from '../../../../lib/offlineMode';
+import { dateLocale } from '../../../../i18n/format';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, CreditCard, Users } from 'lucide-react';
+import { ArrowRight, Banknote, CloudUpload, CreditCard, Users } from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
@@ -31,6 +35,15 @@ export function CashReconciliationPage() {
     api.events.getEventFinancialSummary,
     can('cashSummary') ? { eventId: eventId as Id<'events'> } : 'skip'
   );
+  // Sold on this device and not booked yet: in the box, but not in the backend's sum
+  const { sales: waiting, takings } = usePendingChanges(eventId);
+  const disconnected = useDisconnected();
+  const client = useApiClient();
+  const asOf = disconnected
+    ? client.answeredAt(api.events.getEventFinancialSummary, {
+        eventId: eventId as Id<'events'>,
+      })
+    : undefined;
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
   // Helpers without the cash summary still settle the offline sales the desk could not book
@@ -79,7 +92,20 @@ export function CashReconciliationPage() {
             {/* A container, so the big figure fits its width: five digits with large text */}
             <div className="@container">
               <p className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
-                {t('cash.shouldBe')}
+                <span>
+                  {t('cash.shouldBe')}{' '}
+                  {asOf !== undefined && (
+                    <span className="font-normal">
+                      ·{' '}
+                      {t('checkout.offline.text', {
+                        time: new Date(asOf).toLocaleTimeString(dateLocale(), {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      })}
+                    </span>
+                  )}
+                </span>
                 <InfoTip label={t('cash.howTitle')}>
                   <span className="block font-semibold">{t('cash.howTitle')}</span>
                   <span className="mt-1 block tabular-nums">
@@ -102,12 +128,35 @@ export function CashReconciliationPage() {
                       })}
                     </span>
                   )}
+                  <span className="mt-1 block">{t('cash.allDesksOnline')}</span>
                 </InfoTip>
               </p>
               <p className="mt-1 flex items-center gap-3 whitespace-nowrap text-[min(2.25rem,11cqw)] font-extrabold tabular-nums sm:text-5xl">
                 <Banknote className="h-8 w-8 shrink-0 text-primary sm:h-10 sm:w-10" />
                 {formatPrice(summary.cashInHandSoll)} €
               </p>
+              {waiting.length > 0 && (
+                <div className="mt-2 space-y-1 text-sm font-medium text-warning-soft-foreground">
+                  <p className="flex items-start gap-2">
+                    <CloudUpload className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      {t('cash.waiting', {
+                        count: waiting.length,
+                        amount: formatPrice(takings.cash),
+                      })}
+                      {takings.card > 0.005 &&
+                        ` ${t('cash.waitingCard', { amount: formatPrice(takings.card) })}`}
+                    </span>
+                  </p>
+                  <p className="pl-6">
+                    {t('cash.withWaiting', {
+                      amount: formatPrice(
+                        Math.round((summary.cashInHandSoll + takings.cash) * 100) / 100
+                      ),
+                    })}
+                  </p>
+                </div>
+              )}
               {byCard && (
                 <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
                   <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
@@ -116,13 +165,24 @@ export function CashReconciliationPage() {
               )}
             </div>
             {cashShort && (
-              <p className="flex items-start gap-2 rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <Notice variant="warning">
                 {t('cash.cashShort', { amount: formatPrice(-summary.cashInHandSoll) })}
-              </p>
+              </Notice>
+            )}
+            {waiting.length > 0 && (
+              <Notice
+                variant="warning"
+                action={
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={pendingChangesPath(eventId!)}>{t('cash.showWaiting')}</Link>
+                  </Button>
+                }
+              >
+                {t('cash.waitingFirst')}
+              </Notice>
             )}
             {/* The one thing to do here: pay the sellers still waiting */}
-            {!allPaid && !nothingToSettle && summary.vendorsTotalCount > 0 && (
+            {!allPaid && !nothingToSettle && !waiting.length && summary.vendorsTotalCount > 0 && (
               // How many are open as a small badge, so the words stay on one line on
               // phones; with large text it wraps, rounded less so two lines do not look squeezed
               <Button
@@ -237,10 +297,7 @@ export function CashReconciliationPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {nothingToSettle ? (
-            <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              {t('cash.directNoPayout')}
-            </p>
+            <Notice variant="success">{t('cash.directNoPayout')}</Notice>
           ) : summary.vendorsTotalCount === 0 ? (
             <p className="text-sm text-muted-foreground">{t('cash.noneToSettle')}</p>
           ) : (
@@ -261,11 +318,15 @@ export function CashReconciliationPage() {
             </div>
           )}
           {collecting && (
-            <div className="rounded-lg border border-warning-soft-foreground/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-              <p className="mb-2 flex items-center gap-1 font-semibold">
-                {t('cash.sellersToCollect')}
-                <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
-              </p>
+            <Notice
+              variant="warning"
+              title={
+                <span className="flex items-center gap-1">
+                  {t('cash.sellersToCollect')}
+                  <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
+                </span>
+              }
+            >
               <ul className="grid grid-cols-1 gap-x-8 gap-y-1 tabular-nums sm:grid-cols-2">
                 {summary.sellersToCollect.map((seller, index) => (
                   <li key={index} className="flex justify-between gap-3">
@@ -281,13 +342,12 @@ export function CashReconciliationPage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </Notice>
           )}
           {allPaid && (
-            <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <Notice variant="success">
               {summary.totalIntakeFees > 0 ? t('cash.allPaidWithFees') : t('cash.allPaid')}
-            </p>
+            </Notice>
           )}
         </CardContent>
       </Card>
@@ -295,7 +355,7 @@ export function CashReconciliationPage() {
       {/* Both list the sellers with name, address and revenue */}
       {can('sellerData') && (
         <div className="grid gap-6 md:grid-cols-2">
-          <SettlementExportCard eventId={eventId as Id<'events'>} />
+          <SettlementExportCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
           <ProofOfOffersCard eventId={eventId as Id<'events'>} />
         </div>
       )}
