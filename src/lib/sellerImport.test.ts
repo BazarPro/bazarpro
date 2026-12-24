@@ -6,6 +6,7 @@ import {
   parseSellerNumber,
   repeatedNumbers,
   splitName,
+  withoutNumbers,
 } from './sellerImport';
 
 describe('guessSellerTargets', () => {
@@ -32,6 +33,19 @@ describe('guessSellerTargets', () => {
     ],
   ])('%s', (header, targets) => {
     expect(guessSellerTargets(header, false)).toEqual(targets);
+  });
+
+  it('leaves the numbers out without taking the column for a name', () => {
+    const targets = guessSellerTargets(['Verkäufer-Nr.', 'Verkäufer', 'E-Mail'], false);
+    expect(withoutNumbers(targets)).toEqual(['ignore', 'name', 'email']);
+    // A number this app could not keep is no reason to refuse the person then
+    const table = {
+      header: ['Verkäufer-Nr.', 'Verkäufer', 'E-Mail'],
+      rows: [['A-17', 'Anna Bauer', 'a@b.de']],
+    };
+    expect(buildSellerRows(table, targets)[0].problem?.code).toBe('numberInvalid');
+    expect(buildSellerRows(table, withoutNumbers(targets))[0].person?.number).toBe(undefined);
+    expect(buildSellerRows(table, withoutNumbers(targets))[0].person?.lastName).toBe('Bauer');
   });
 
   it('knows fee groups only where the bazaar has some', () => {

@@ -344,7 +344,7 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
         Some(invitation) if invitation.seller_number.is_some() => Some(invitation.clone()),
         _ => event_invitations::reserved_for(ctx, event.id, user).await?,
     };
-    let number = match reserved.as_ref().and_then(|entry| entry.seller_number) {
+    let number = match reserved.as_ref().and_then(|entry| entry.number_at(&event)) {
         Some(number) if number_is_free(ctx, event.id, number).await? => number,
         _ => next_seller_number(ctx, event.id).await?,
     };

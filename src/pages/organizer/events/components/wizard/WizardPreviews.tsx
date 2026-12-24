@@ -404,7 +404,12 @@ function LabelPreview({
       <PrintedLabel
         key={small ? 'small' : 'large'}
         format={small ? 'small' : 'standard'}
-        label={{ title, price, sortCode: mark === 'universal' ? EXAMPLE_SORT_CODE : undefined }}
+        label={{
+          title,
+          price,
+          sortCode: mark === 'universal' ? EXAMPLE_SORT_CODE : undefined,
+          sellerNumber: mark === 'sellerNumber' ? 17 : undefined,
+        }}
         className={cn(
           'rounded-sm shadow-lg ring-1 ring-black/10 animate-in zoom-in-95 duration-300',
           small ? 'w-56' : 'w-40'
@@ -447,6 +452,9 @@ export function ItemsPreview({ type }: { type?: EventType }) {
           </Note>
           {mark === 'universal' && (
             <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelUniversal')}</Note>
+          )}
+          {mark === 'sellerNumber' && (
+            <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelNumbered')}</Note>
           )}
           {mark === 'none' && (
             <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelReusable')}</Note>

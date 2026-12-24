@@ -257,7 +257,10 @@
       "connectedText": "Dein SumUp-Konto ist verbunden.",
       "connectShort": "Einmal verbinden, dann kassieren alle Kassen deines Teams damit.",
       "soloNone": "Noch kein SumUp Solo gekoppelt."
-    }
+    },
+    "labelMarkSellerNumber": "Verkäufernummer dieses Basars",
+    "labelMarkSellerNumberHint": "Helfer sortieren nach der Nummer zurück. Stammverkäufer behalten ihre Nummer, auch beim Import aus einem anderen Programm.",
+    "labelMarkSellerNumberWarning": "Diese Etiketten gelten nur bei diesem Basar. Für jeden anderen müssen Verkäufer neue drucken. Mit Universal-Etiketten entfällt das."
   },
   "logistics": {
     "title": "Abgabe & Abholung",
@@ -428,7 +431,8 @@
     "maxFees": "Höchstens {{amount}} € Gebühren pro Verkäufer",
     "feeGroups_one": "Gebührengruppe: {{groups}}",
     "feeGroups_other": "Gebührengruppen: {{groups}}",
-    "cardPayments": "Kartenzahlung an der Kasse"
+    "cardPayments": "Kartenzahlung an der Kasse",
+    "labelMarkSellerNumber": "Etikett mit Verkäufernummer, nur für diesen Basar"
   },
   "sellers": {
     "sortSheets": "Sortierblätter",
@@ -1367,7 +1371,8 @@
       "feeCap": "Höchstens {{fee}} Gebühren pro Verkäufer",
       "feeCapExample": "Gebühren-Deckel {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
-      "example": "Rechenbeispiel"
+      "example": "Rechenbeispiel",
+      "labelNumbered": "Mit Verkäufernummer: Das Etikett gilt nur bei diesem Basar."
     },
     "short": {
       "type": "Art",
@@ -1424,7 +1429,7 @@
       "teamHint": "Sofort dabei, mit denselben Rechten.",
       "sellers_one": "{{count}} Stammverkäufer",
       "sellers_other": "{{count}} Stammverkäufer",
-      "sellersHint": "Mit ihrer Nummer. Eingeladen wird erst, wenn du es auslöst."
+      "sellersHint": "Eingeladen wird erst, wenn du es auslöst."
     }
   },
   "eventTypes": {
@@ -1852,7 +1857,7 @@
   },
   "regulars": {
     "title": "Stammverkäufer",
-    "text": "Wer schon dabei war, behält seine Nummer und kann sich vor allen anderen anmelden.",
+    "text": "Wer schon dabei war, kann sich vor allen anderen anmelden.",
     "fromFile": "Excel- oder CSV-Liste importieren",
     "fromPast": "Aus früherem Basar übernehmen",
     "empty": "Noch keine Stammverkäufer",
@@ -1884,7 +1889,7 @@
     "removeName": "{{name}} entfernen",
     "removeTitle": "{{name}} entfernen?",
     "removeText": "Die Person bekommt keine Einladung. Du kannst sie später wieder hinzufügen.",
-    "removeSentText": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei.",
+    "removeSentText": "Die verschickte Einladung gilt dann nicht mehr.",
     "removed": "Entfernt",
     "noneShown": "Niemand passt zu dieser Auswahl.",
     "filter": {
@@ -1946,7 +1951,7 @@
     "send": {
       "title_one": "{{count}} Person einladen",
       "title_other": "{{count}} Personen einladen",
-      "text": "Jede Person bekommt eine E-Mail mit ihrer Nummer und kann zu- oder absagen.",
+      "text": "Jede Person bekommt eine E-Mail und kann zu- oder absagen.",
       "now": "Jetzt",
       "nowHint": "Bei vielen Einladungen dauert es einige Minuten, bis alle raus sind.",
       "approvalHint": "Die E-Mails gehen raus, sobald der Basar freigegeben ist.",
@@ -1974,7 +1979,7 @@
     },
     "fromEvent": {
       "title": "Aus früherem Basar übernehmen",
-      "text": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
+      "text": "Mit Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
       "event": "Basar",
       "who": "Wen übernehmen?",
       "sellers": "Alle Verkäufer",
@@ -1983,13 +1988,14 @@
       "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
       "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
       "submit_one": "{{count}} Person übernehmen",
-      "submit_other": "{{count}} Personen übernehmen"
+      "submit_other": "{{count}} Personen übernehmen",
+      "textNumbered": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei."
     },
     "import": {
       "title": "Verkäuferliste importieren",
-      "text": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle. Nummern bleiben erhalten.",
+      "text": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle.",
       "file": "Excel- oder CSV-Datei",
-      "fileHint": "Hilfreich sind Spalten für Nummer, Name und E-Mail. Die Reihenfolge ist egal.",
+      "fileHint": "Hilfreich sind Spalten für Name und E-Mail. Die Reihenfolge ist egal.",
       "noRows": "Die Datei enthält keine Verkäufer.",
       "recognized": "Erkannt: {{columns}}",
       "columnsEdit": "Anpassen",
@@ -2024,8 +2030,13 @@
       "submit_one": "{{count}} Person übernehmen",
       "submit_other": "{{count}} Personen übernehmen",
       "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
-      "submitNone": "Übernehmen"
-    }
+      "submitNone": "Übernehmen",
+      "textNumbered": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle. Nummern bleiben erhalten.",
+      "fileHintNumbered": "Hilfreich sind Spalten für Nummer, Name und E-Mail. Die Reihenfolge ist egal.",
+      "numbersLeftOut": "Die alten Verkäufernummern kommen nicht mit, weil sie bei diesem Basar nicht auf den Etiketten stehen. Das änderst du vor dem Import unter Einstellungen → „Verkäufer auf dem Etikett“."
+    },
+    "textNumbered": "Wer schon dabei war, behält seine Nummer und kann sich vor allen anderen anmelden.",
+    "removeSentTextNumbered": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei."
   },
   "publication": {
     "badge": {

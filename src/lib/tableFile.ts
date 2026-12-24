@@ -1,5 +1,5 @@
 /** A table the organizer picks for an import: CSV or Excel, told apart by its content. */
-import { decodeCsv, parseCsv, type CsvTable } from './csvImport';
+import { csvRows, decodeCsv, type CsvTable } from './csvImport';
 
 /** What the file dialog offers */
 export const TABLE_FILES =
@@ -23,7 +23,10 @@ function readBytes(file: File): Promise<ArrayBuffer> {
  * the header is the first row with as many columns as most of the others have.
  */
 export function tableFromRows(rows: string[][]): CsvTable {
-  const filled = rows.filter((row) => row.some((value) => value.trim()));
+  const numbered = rows
+    .map((row, index) => ({ row, line: index + 1 }))
+    .filter(({ row }) => row.some((value) => value.trim()));
+  const filled = numbered.map(({ row }) => row);
   const width = (row: string[]) => row.filter((value) => value.trim()).length;
   const usual = filled.map(width).sort((a, b) => a - b)[Math.floor(filled.length / 2)] ?? 0;
   const header = Math.max(
@@ -33,6 +36,7 @@ export function tableFromRows(rows: string[][]): CsvTable {
   return {
     header: (filled[header] ?? []).map((name) => name.trim()),
     rows: filled.slice(header + 1),
+    lines: numbered.slice(header + 1).map(({ line }) => line),
   };
 }
 
@@ -45,5 +49,5 @@ export async function readTableFile(file: File): Promise<CsvTable> {
     const { readXlsx } = await import('./xlsx');
     return tableFromRows(readXlsx(bytes));
   }
-  return parseCsv(decodeCsv(bytes));
+  return tableFromRows(csvRows(decodeCsv(bytes)));
 }

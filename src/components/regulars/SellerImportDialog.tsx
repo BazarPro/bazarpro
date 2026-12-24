@@ -13,6 +13,7 @@ import {
   repeatedNumbers,
   SELLER_TARGETS,
   type SellerTarget,
+  withoutNumbers,
 } from '../../lib/sellerImport';
 import { OldExcelError, readTableFile } from '../../lib/tableFile';
 import type { FeeGroup } from '../../shared/feeGroups';
@@ -43,11 +44,14 @@ const MAX_PREVIEW = 50;
 export function SellerImportDialog({
   eventId,
   feeGroups,
+  numbered,
   open,
   onOpenChange,
 }: {
   eventId: Id<'events'>;
   feeGroups: Pick<FeeGroup, 'id' | 'label'>[];
+  /** The labels show the seller number: only then the numbers of the list matter */
+  numbered: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -56,6 +60,7 @@ export function SellerImportDialog({
   const [table, setTable] = useState<CsvTable | null>(null);
   const [targets, setTargets] = useState<SellerTarget[]>([]);
   const [showColumns, setShowColumns] = useState(false);
+  const [numbersLeftOut, setNumbersLeftOut] = useState(false);
   const [withoutEmail, setWithoutEmail] = useState(true);
   const [fileName, setFileName] = useState('');
   const [readError, setReadError] = useState<string | null>(null);
@@ -81,7 +86,8 @@ export function SellerImportDialog({
       }
       const guessed = guessSellerTargets(parsed.header, feeGroups.length > 0);
       setTable(parsed);
-      setTargets(guessed);
+      setTargets(numbered ? guessed : withoutNumbers(guessed));
+      setNumbersLeftOut(!numbered && guessed.includes('number'));
       setShowColumns(!guessed.includes('email'));
     } catch (error) {
       setReadError(
@@ -138,7 +144,9 @@ export function SellerImportDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('regulars.import.title')}</DialogTitle>
-          <DialogDescription>{t('regulars.import.text')}</DialogDescription>
+          <DialogDescription>
+            {t(numbered ? 'regulars.import.textNumbered' : 'regulars.import.text')}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
@@ -154,7 +162,9 @@ export function SellerImportDialog({
             </p>
           ) : (
             !table && (
-              <p className="text-sm text-muted-foreground">{t('regulars.import.fileHint')}</p>
+              <p className="text-sm text-muted-foreground">
+                {t(numbered ? 'regulars.import.fileHintNumbered' : 'regulars.import.fileHint')}
+              </p>
             )
           )}
         </div>
@@ -180,13 +190,20 @@ export function SellerImportDialog({
                   table={table}
                   targets={targets}
                   options={SELLER_TARGETS.filter(
-                    (target) => target !== 'feeGroup' || feeGroups.length > 0
+                    (target) =>
+                      (target !== 'feeGroup' || feeGroups.length > 0) &&
+                      (target !== 'number' || numbered)
                   ).map((value) => ({ value, label: t(`regulars.import.targets.${value}`) }))}
                   onChange={setTarget}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {t('regulars.import.recognized', { columns: recognized.join(', ') })}
+                </p>
+              )}
+              {numbersLeftOut && (
+                <p className="text-sm text-muted-foreground">
+                  {t('regulars.import.numbersLeftOut')}
                 </p>
               )}
             </section>
@@ -248,9 +265,11 @@ export function SellerImportDialog({
                 >
                   {people.slice(0, MAX_PREVIEW).map((person, index) => (
                     <li key={index} className="flex items-center gap-3 px-3 py-2">
-                      <span className="w-14 shrink-0">
-                        <SellerNumberBadge number={person.number} />
-                      </span>
+                      {numbered && (
+                        <span className="w-14 shrink-0">
+                          <SellerNumberBadge number={person.number} />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 sm:flex sm:gap-3">
                         <span className="block truncate sm:flex-1">
                           {[person.firstName, person.lastName].filter(Boolean).join(' ') || '–'}

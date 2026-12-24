@@ -15,7 +15,7 @@ use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
 use super::events::{EventDetails, details, is_published};
-use super::features::FeeGroup;
+use super::features::{FeeGroup, keeps_seller_numbers};
 use super::instance::EMAIL_PATTERN;
 use super::invitation_lists;
 use super::notifications::{self, Content, T};
@@ -319,12 +319,13 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Invita
         return Ok(None);
     }
     let fee_group = invitation.group_of(&event).map(|group| group.label);
+    let seller_number = invitation.number_at(&event);
     Ok(Some(InvitationView {
         email: invitation.email,
         helper: invitation.helper,
         first_name: invitation.first_name,
         last_name: invitation.last_name,
-        seller_number: invitation.seller_number,
+        seller_number,
         fee_group,
         declined: invitation.declined_at.is_some(),
         event: details(ctx, event, false).await?,
@@ -350,6 +351,11 @@ const INVITATION_COLUMNS: &str = "id, event_id, email, helper, first_name, last_
     seller_number, fee_group_id, invited_by, declined_at";
 
 impl Invitation {
+    /// The number kept for them, while the labels of the bazaar show it.
+    pub fn number_at(&self, event: &docs::Event) -> Option<i32> {
+        self.seller_number.filter(|_| keeps_seller_numbers(event))
+    }
+
     /// The fee group they were put in, while the bazaar still has it.
     pub fn group_of(&self, event: &docs::Event) -> Option<FeeGroup> {
         let id = self.fee_group_id.as_ref()?;

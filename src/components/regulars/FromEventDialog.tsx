@@ -20,16 +20,19 @@ import { NativeSelect } from '../ui/native-select';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { addedText } from './addedText';
 
-/** The sellers of an earlier bazaar go on the list, with the numbers they had there. */
+/** The sellers of an earlier bazaar go on the list, with their fee group and, on demand, number. */
 export function FromEventDialog({
   eventId,
   events,
+  numbered,
   open,
   onOpenChange,
 }: {
   eventId: Id<'events'>;
   /** The other bazaars of the organizer, newest first */
   events: { _id: Id<'events'>; title: string; startDate: number }[];
+  /** The labels show the seller number: only then it comes along */
+  numbered: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -67,7 +70,9 @@ export function FromEventDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('regulars.fromEvent.title')}</DialogTitle>
-          <DialogDescription>{t('regulars.fromEvent.text')}</DialogDescription>
+          <DialogDescription>
+            {t(numbered ? 'regulars.fromEvent.textNumbered' : 'regulars.fromEvent.text')}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           <div className="space-y-1.5">

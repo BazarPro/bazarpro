@@ -40,7 +40,7 @@ import { ProductDiscountDialog } from './components/ProductDiscountDialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { findProductsToComplete, type ProductToComplete } from '../../../lib/productCompletion';
-import { leftFromLast } from '../../../lib/takeAlong';
+import { leftFromLast, oldLabelsFit } from '../../../lib/takeAlong';
 import { uploadImages } from '../../../lib/uploadImages';
 import { AlertTriangle, FileDown, Printer, ScanLine, Tag, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
@@ -740,10 +740,12 @@ export function MyProductsPage() {
                   </Button>
                 }
               >
-                {t('takeAlong.hintText', {
-                  count: takeAlong.left.products.length,
-                  event: takeAlong.target.title,
-                })}
+                {t(
+                  oldLabelsFit(takeAlong.left.event, takeAlong.target)
+                    ? 'takeAlong.hintText'
+                    : 'takeAlong.hintTextNewLabels',
+                  { count: takeAlong.left.products.length, event: takeAlong.target.title }
+                )}
               </ActionNotice>
             )}
 

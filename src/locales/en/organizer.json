@@ -257,7 +257,10 @@
       "connectedText": "Your SumUp account is connected.",
       "connectShort": "Connect once, and every desk of your team charges it.",
       "soloNone": "No SumUp Solo paired yet."
-    }
+    },
+    "labelMarkSellerNumber": "Seller number of this bazaar",
+    "labelMarkSellerNumberHint": "Helpers sort items back by the number. Regular sellers keep theirs, also when you import them from another program.",
+    "labelMarkSellerNumberWarning": "These labels only work at this bazaar. Sellers have to print new ones for any other. Universal labels avoid that."
   },
   "logistics": {
     "title": "Drop-off & pickup",
@@ -428,7 +431,8 @@
     "maxFees": "At most {{amount}} € of fees per seller",
     "feeGroups_one": "Fee group: {{groups}}",
     "feeGroups_other": "Fee groups: {{groups}}",
-    "cardPayments": "Card payments at the cash desk"
+    "cardPayments": "Card payments at the cash desk",
+    "labelMarkSellerNumber": "Label with seller number, for this bazaar only"
   },
   "sellers": {
     "sortSheets": "Sorting sheets",
@@ -1367,7 +1371,8 @@
       "feeCap": "At most {{fee}} of fees per seller",
       "feeCapExample": "Fee cap {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
-      "example": "Worked example"
+      "example": "Worked example",
+      "labelNumbered": "With seller number: the label only works at this bazaar."
     },
     "short": {
       "type": "Kind",
@@ -1424,7 +1429,7 @@
       "teamHint": "In right away, with the same rights.",
       "sellers_one": "{{count}} regular seller",
       "sellers_other": "{{count}} regular sellers",
-      "sellersHint": "With their number. Nobody is invited until you say so."
+      "sellersHint": "Nobody is invited until you say so."
     }
   },
   "eventTypes": {
@@ -1856,7 +1861,7 @@
   },
   "regulars": {
     "title": "Regular sellers",
-    "text": "Those who took part before keep their number and can register before everyone else.",
+    "text": "Those who took part before can register before everyone else.",
     "fromFile": "Import Excel or CSV list",
     "fromPast": "Copy from an earlier bazaar",
     "empty": "No regular sellers yet",
@@ -1888,7 +1893,7 @@
     "removeName": "Remove {{name}}",
     "removeTitle": "Remove {{name}}?",
     "removeText": "They will not get an invitation. You can add them again later.",
-    "removeSentText": "The invitation already sent becomes void and the number is free again.",
+    "removeSentText": "The invitation already sent becomes void.",
     "removed": "Removed",
     "noneShown": "Nobody matches this selection.",
     "filter": {
@@ -1950,7 +1955,7 @@
     "send": {
       "title_one": "Invite {{count}} person",
       "title_other": "Invite {{count}} people",
-      "text": "Everyone gets an email with their number and can accept or decline.",
+      "text": "Everyone gets an email and can accept or decline.",
       "now": "Now",
       "nowHint": "With many invitations it takes a few minutes until all are out.",
       "approvalHint": "The emails go out once the bazaar is approved.",
@@ -1978,7 +1983,7 @@
     },
     "fromEvent": {
       "title": "Copy from an earlier bazaar",
-      "text": "With number and fee group. Helpers and excluded people are left out.",
+      "text": "With fee group. Helpers and excluded people are left out.",
       "event": "Bazaar",
       "who": "Whom to copy?",
       "sellers": "All sellers",
@@ -1987,13 +1992,14 @@
       "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
       "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
       "submit_one": "Copy {{count}} person",
-      "submit_other": "Copy {{count}} people"
+      "submit_other": "Copy {{count}} people",
+      "textNumbered": "With number and fee group. Helpers and excluded people are left out."
     },
     "import": {
       "title": "Import seller list",
-      "text": "From the program you used so far or your own spreadsheet. Numbers are kept.",
+      "text": "From the program you used so far or your own spreadsheet.",
       "file": "Excel or CSV file",
-      "fileHint": "Columns for number, name and email help. Their order does not matter.",
+      "fileHint": "Columns for name and email help. Their order does not matter.",
       "noRows": "The file contains no sellers.",
       "recognized": "Recognized: {{columns}}",
       "columnsEdit": "Adjust",
@@ -2028,8 +2034,13 @@
       "submit_one": "Add {{count}} person",
       "submit_other": "Add {{count}} people",
       "failed": "Import failed, nothing was created",
-      "submitNone": "Add"
-    }
+      "submitNone": "Add",
+      "textNumbered": "From the program you used so far or your own spreadsheet. Numbers are kept.",
+      "fileHintNumbered": "Columns for number, name and email help. Their order does not matter.",
+      "numbersLeftOut": "The old seller numbers are left out because the labels of this bazaar do not show them. To change that, go to Settings → “Seller on the label” before importing."
+    },
+    "textNumbered": "Those who took part before keep their number and can register before everyone else.",
+    "removeSentTextNumbered": "The invitation already sent becomes void and the number is free again."
   },
   "publication": {
     "badge": {

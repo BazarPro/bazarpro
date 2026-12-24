@@ -395,6 +395,7 @@ async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) ->
         event.id,
         product.id
     );
+    super::labels::outdate_foreign_label(ctx, event, product).await?;
     touch_listing(ctx, event.id, product.id, product.vendor_id);
     Ok(id)
 }

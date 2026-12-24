@@ -28,6 +28,7 @@ import { useMutation, useQuery } from '../../../../lib/api/react';
 import type { Id, InvitationListEntry, InvitationStatus } from '../../../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { formatDateDEShort } from '../../../../lib/utils';
+import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 
 type Filter = 'all' | 'waiting' | 'invited' | 'joined' | 'declined';
 const FILTERS: Filter[] = ['all', 'waiting', 'invited', 'joined', 'declined'];
@@ -81,6 +82,7 @@ export function RegularSellersPage() {
   if (!event || !list || !myEvents) return <PageSkeleton />;
 
   const { entries } = list;
+  const numbered = resolveEventFeatures(event).labelMark === 'sellerNumber';
   const over = event.endDate < Date.now();
   const counts = Object.fromEntries(
     FILTERS.map((option) => [option, entries.filter((e) => matches(option, e.status)).length])
@@ -128,7 +130,7 @@ export function RegularSellersPage() {
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
         title={t('regulars.title')}
-        description={t('regulars.text')}
+        description={t(numbered ? 'regulars.textNumbered' : 'regulars.text')}
         actions={
           entries.length > 0 &&
           !over && (
@@ -210,9 +212,11 @@ export function RegularSellersPage() {
                   const name = nameOf(entry);
                   return (
                     <li key={entry._id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                      <span className="w-14 shrink-0">
-                        <SellerNumberBadge number={entry.sellerNumber} />
-                      </span>
+                      {numbered && (
+                        <span className="w-14 shrink-0">
+                          <SellerNumberBadge number={entry.sellerNumber} />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         {entry.userId ? (
                           <Link
@@ -262,12 +266,14 @@ export function RegularSellersPage() {
       <SellerImportDialog
         eventId={eventId}
         feeGroups={feeGroups}
+        numbered={numbered}
         open={dialog === 'file'}
         onOpenChange={(open) => setDialog(open ? 'file' : null)}
       />
       <FromEventDialog
         eventId={eventId}
         events={others}
+        numbered={numbered}
         open={dialog === 'event'}
         onOpenChange={(open) => setDialog(open ? 'event' : null)}
       />
@@ -292,7 +298,11 @@ export function RegularSellersPage() {
           name: removing ? nameOf(removing) || removing.email : '',
         })}
         description={t(
-          removing?.status === 'waiting' ? 'regulars.removeText' : 'regulars.removeSentText'
+          removing?.status === 'waiting'
+            ? 'regulars.removeText'
+            : numbered
+              ? 'regulars.removeSentTextNumbered'
+              : 'regulars.removeSentText'
         )}
         confirmLabel={t('regulars.remove')}
         destructive

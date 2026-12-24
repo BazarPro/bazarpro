@@ -31,7 +31,7 @@ import { findProductsToComplete, type ProductToComplete } from '../../../lib/pro
 import { formatItemPrice } from '../../../lib/productDisplay';
 import { leftFromLast, takeAlongState } from '../../../lib/takeAlong';
 import { uploadImages } from '../../../lib/uploadImages';
-import { getItemRegistrationState } from '../../../shared/eventFeatures';
+import { getItemRegistrationState, resolveEventFeatures } from '../../../shared/eventFeatures';
 import { CompleteProductsDialog } from './components/CompleteProductsDialog';
 
 /** The same label stays in front of the camera for a moment */
@@ -276,7 +276,9 @@ export function TakeAlongPage() {
                 </Button>
               }
             >
-              {t('takeAlong.labelsText')}
+              {resolveEventFeatures(target).labelMark === 'sellerNumber'
+                ? t('takeAlong.labelsNumbered', { event: target.title })
+                : t('takeAlong.labelsText')}
             </ActionNotice>
           )}
 
@@ -360,7 +362,12 @@ export function TakeAlongPage() {
           onCancel={() => setCompletion(null)}
         />
       )}
-      <LabelPrintDialog open={printing} onOpenChange={setPrinting} selection={withoutLabel} />
+      <LabelPrintDialog
+        open={printing}
+        onOpenChange={setPrinting}
+        selection={withoutLabel}
+        eventId={target._id}
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, HelperPermission } from '../../shared/constants';
+import type { EventProductStatus, HelperPermission, LabelMark } from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -126,7 +126,7 @@ export interface Docs {
           maxItemsTotal?: number | undefined;
           labelFormat?: 'small' | 'standard' | undefined;
           priceOnLabel?: boolean | undefined;
-          labelMark?: 'universal' | 'none' | undefined;
+          labelMark?: LabelMark | undefined;
           intakeFee?: number | undefined;
           minCommission?: number | undefined;
           maxFeesPerSeller?: number | undefined;
@@ -485,7 +485,7 @@ export type EventFeatures = {
   maxItemsTotal?: number | undefined;
   labelFormat: 'small' | 'standard';
   priceOnLabel: boolean;
-  labelMark: 'universal' | 'none';
+  labelMark: LabelMark;
   intakeFee?: number | undefined;
   minCommission?: number | undefined;
   maxFeesPerSeller?: number | undefined;
@@ -1468,7 +1468,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1552,7 +1552,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1638,7 +1638,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1724,7 +1724,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1820,7 +1820,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1909,7 +1909,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -1993,7 +1993,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
@@ -2066,7 +2066,7 @@ export interface Api {
               maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
@@ -2132,7 +2132,7 @@ export interface Api {
               maxItemsTotal?: number | null | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
@@ -2244,7 +2244,7 @@ export interface Api {
               maxItemsTotal?: number | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
-              labelMark?: 'universal' | 'none' | undefined;
+              labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;

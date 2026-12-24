@@ -371,7 +371,7 @@
         },
         "numbers": {
           "question": "Geht das auch als Nummernbasar mit Verkäufernummern?",
-          "answer": "Ja. Jeder Verkäufer bekommt für den Basar eine eigene Nummer. Statt der Nummer kann auch ein Universal-Zeichen auf dem Etikett stehen: Damit sortieren Helfer schneller zurück, und unverkaufte Teile behalten ihr Etikett für den nächsten Basar."
+          "answer": "Ja. Jeder Verkäufer bekommt für den Basar eine eigene Nummer, und auf Wunsch steht sie auf dem Etikett. Solche Etiketten gelten nur bei diesem Basar. Mit dem Universal-Zeichen behalten unverkaufte Teile ihr Etikett für den nächsten Basar mit Universal-Etiketten."
         },
         "hardware": {
           "question": "Brauchen wir Scanner oder Kassen?",
@@ -599,11 +599,11 @@
         },
         {
           "title": "Verkäuferliste importieren",
-          "text": "Excel- oder CSV-Datei hochladen: Namen, E-Mail-Adressen und Verkäufernummern kommen mit."
+          "text": "Excel- oder CSV-Datei hochladen: Namen und E-Mail-Adressen kommen mit, auf Wunsch auch die Verkäufernummern."
         },
         {
           "title": "Alle einladen",
-          "text": "Jede Person bekommt eine E-Mail mit ihrer Nummer. Erst die Stammverkäufer, dann alle anderen – du legst die Termine fest."
+          "text": "Jede Person bekommt eine E-Mail. Erst die Stammverkäufer, dann alle anderen – du legst die Termine fest."
         }
       ],
       "note": "Artikel aus einer anderen Software werden nicht übernommen – Verkäufer erfassen sie neu, mit der Schnellerfassung geht das zügig.",
@@ -661,17 +661,16 @@
   },
   "switching": {
     "seoTitle": "Von basarlino oder Excel zu BazarPro wechseln | BazarPro",
-    "seoDescription": "Verkäuferliste aus basarlino oder Excel hochladen, Verkäufernummern behalten und alle per E-Mail einladen. So wechselt euer Basar-Team zu BazarPro – kostenlos.",
+    "seoDescription": "Verkäuferliste aus basarlino oder Excel hochladen und alle per E-Mail einladen, auf Wunsch mit den alten Verkäufernummern. So wechselt euer Basar-Team zu BazarPro – kostenlos.",
     "eyebrow": "Umstieg",
     "title": "Von basarlino oder Excel <highlight>zu BazarPro</highlight>",
-    "intro": "Ladet eure Verkäuferliste hoch, behaltet eure Nummern und ladet alle auf einmal ein. Namen und Adressen tippt niemand ab.",
+    "intro": "Ladet eure Verkäuferliste hoch und ladet alle auf einmal ein. Namen und Adressen tippt niemand ab.",
     "start": "Basar anlegen",
     "toComparison": "Zum Vergleich",
     "example": {
       "label": "Beispiel: Aus einer Excel-Datei wird die Liste der Stammverkäufer",
       "file": "verkaeufer.xlsx",
-      "recognized": "Erkannt: Nummer, Name, E-Mail",
-      "number": "Nr. {{number}}",
+      "recognized": "Erkannt: Name, E-Mail",
       "joined": "Dabei",
       "invited": "Eingeladen"
     },
@@ -692,7 +691,7 @@
       },
       "invite": {
         "title": "Einladen",
-        "text": "Sofort oder zu einem Termin. Jede Person bekommt ihre Nummer per E-Mail und kann zu- oder absagen."
+        "text": "Sofort oder zu einem Termin. Jede Person bekommt eine E-Mail und kann zu- oder absagen."
       }
     },
     "dataEyebrow": "Eure Daten",
@@ -701,8 +700,8 @@
     "startsNew": "Beginnt neu",
     "data": {
       "numbers": {
-        "title": "Verkäufernummern",
-        "text": "Bleiben für die Person reserviert, bis sie sich anmeldet."
+        "title": "Verkäufernummern, wenn ihr sie druckt",
+        "text": "Mit Etiketten, auf denen die Nummer steht, behält jede Person ihre. Universal-Etiketten brauchen keine Nummern."
       },
       "people": {
         "title": "Namen und E-Mail-Adressen",
@@ -742,7 +741,7 @@
       },
       "labels": {
         "title": "Übrige Artikel wieder mitbringen",
-        "text": "Verkäufer scannen das alte Etikett und der Artikel ist beim nächsten Basar angemeldet."
+        "text": "Verkäufer scannen das alte Etikett und der Artikel ist beim nächsten Basar angemeldet. Universal-Etiketten bleiben einfach dran."
       }
     },
     "faq": {
@@ -752,11 +751,11 @@
       },
       "numbers": {
         "question": "Behalten die Verkäufer ihre Nummern?",
-        "answer": "Ja, solange die Nummer im neuen Basar noch frei ist. Kommt eine Nummer doppelt vor, zeigt der Import das an und die zweite Person bekommt bei der Anmeldung eine neue."
+        "answer": "Auf Wunsch. Stellt im Basar ein, dass die Verkäufernummer auf dem Etikett steht: Dann kommen die Nummern mit der Liste mit. Solche Etiketten gelten aber nur bei diesem Basar. Voreingestellt sind Universal-Etiketten: Sie tragen ein festes Zeichen des Verkäufers und passen bei jedem Basar mit Universal-Etiketten, alte Nummern sind dafür nicht nötig."
       },
       "accounts": {
         "question": "Müssen sich alle neu anmelden?",
-        "answer": "Ja, einmal. Mit der Einladung legt jede Person ein kostenloses Konto an und ist mit ihrer Nummer dabei. Wer keine E-Mail-Adresse hat, kommt ohne Konto dazu; das Team erfasst dann die Artikel."
+        "answer": "Ja, einmal. Mit der Einladung legt jede Person ein kostenloses Konto an und ist dabei. Wer keine E-Mail-Adresse hat, kommt ohne Konto dazu; das Team erfasst dann die Artikel."
       },
       "time": {
         "question": "Wie lange dauert der Umstieg?",

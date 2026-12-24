@@ -83,18 +83,20 @@ export function readXlsx(bytes: ArrayBuffer): string[][] {
   const strings = files['xl/sharedStrings.xml'];
   const shared = strings ? all(parse(strFromU8(strings)), 'si').map(textOf) : [];
   for (const path of sheetPaths(files)) {
-    const rows = all(parse(strFromU8(files[path])), 'row')
-      .slice(0, MAX_ROWS)
-      .map((row) => {
-        const cells: string[] = [];
-        for (const cell of all(row, 'c')) {
-          const column = columnOf(cell.getAttribute('r')) ?? cells.length;
-          if (column >= MAX_COLUMNS) continue;
-          while (cells.length < column) cells.push('');
-          cells[column] = cellText(cell, shared);
-        }
-        return cells;
-      });
+    const rows: string[][] = [];
+    for (const row of all(parse(strFromU8(files[path])), 'row').slice(0, MAX_ROWS)) {
+      // Empty rows may be missing in the file; they count for the place of the others
+      const place = Math.min(Number(row.getAttribute('r')) || 0, MAX_ROWS);
+      while (rows.length < place - 1) rows.push([]);
+      const cells: string[] = [];
+      for (const cell of all(row, 'c')) {
+        const column = columnOf(cell.getAttribute('r')) ?? cells.length;
+        if (column >= MAX_COLUMNS) continue;
+        while (cells.length < column) cells.push('');
+        cells[column] = cellText(cell, shared);
+      }
+      rows.push(cells);
+    }
     if (rows.some((row) => row.some((value) => value.trim()))) return rows;
   }
   return [];

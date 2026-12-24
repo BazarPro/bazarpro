@@ -50,7 +50,7 @@ const TIME_BOUNDARY_WINDOW: Duration = Duration::minutes(2);
 const MAX_SELLER_NOTE: usize = 2000;
 const VISIBILITIES: [&str; 3] = ["public", "logged-in", "approved"];
 const LABEL_FORMATS: [&str; 2] = ["standard", "small"];
-const LABEL_MARKS: [&str; 2] = ["universal", "none"];
+const LABEL_MARKS: [&str; 3] = ["universal", "sellerNumber", "none"];
 /// Kinds of bazaars of the creation wizard (`EVENT_TYPES` in src/lib/eventTypes.ts); the
 /// conditions pick their worked example by it (#303)
 const EVENT_TYPES: [&str; 4] = ["kidsBazaar", "clothingBazaar", "skiBazaar", "bikeExchange"];
@@ -1214,7 +1214,7 @@ fn sanitize_features(
                     .and_then(|p| p.get("labelMark"))
                     .and_then(Value::as_str)
                     .map(str::to_owned))
-                .unwrap_or_else(|| "number".to_owned())
+                .unwrap_or_else(|| "universal".to_owned())
         ),
     );
     put(
@@ -2102,6 +2102,12 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(args.region_map_image.map(|id| id.0))
     .execute(ctx.conn())
     .await?;
+    let old_mark = event.resolved_features().label_mark;
+    if old_mark != resolved.label_mark
+        && [&old_mark, &resolved.label_mark].contains(&&"sellerNumber".to_owned())
+    {
+        super::labels::outdate_labels(ctx, event.id).await?;
+    }
     super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
     super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;

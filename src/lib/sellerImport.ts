@@ -2,7 +2,7 @@
  * Import of a list of sellers from another program or a spreadsheet: guess what each column
  * means, turn the rows into people to invite. Pure functions, like csvImport.ts.
  */
-import type { CsvTable } from './csvImport';
+import { lineOf, type CsvTable } from './csvImport';
 
 export const SELLER_TARGETS = [
   'number',
@@ -36,7 +36,10 @@ const GUESSES: [RegExp, SellerTarget][] = [
   [/^(name|verk(ä|ae)ufer(in)?|seller|teilnehmer|anbieter|kunde)\b/i, 'name'],
 ];
 
-/** Each meaning goes to one column at most; what is left is not taken over. */
+/**
+ * Each meaning goes to one column at most; what is left is not taken over. A column of numbers
+ * is recognized in any case; `withoutNumbers` leaves it out.
+ */
 export function guessSellerTargets(header: string[], feeGroups: boolean): SellerTarget[] {
   const taken = new Set<SellerTarget>();
   const targets = header.map((name): SellerTarget => {
@@ -54,6 +57,10 @@ export function guessSellerTargets(header: string[], feeGroups: boolean): Seller
   }
   return targets;
 }
+
+/** Where labels do not show the seller number, nobody needs the old ones. */
+export const withoutNumbers = (targets: SellerTarget[]): SellerTarget[] =>
+  targets.map((target) => (target === 'number' ? 'ignore' : target));
 
 /** "Krause, Sabine" or "Sabine Krause"; of several words the last is the family name. */
 export function splitName(value: string): { firstName: string; lastName: string } {
@@ -115,7 +122,7 @@ export function buildSellerRows(
   const groups = new Map(feeGroups.map((group) => [group.label.trim().toLowerCase(), group.id]));
   const emails = new Set<string>();
   return table.rows.map((row, index): SellerRow => {
-    const line = index + 2;
+    const line = lineOf(table, index);
     const fail = (problem: SellerProblem): SellerRow => ({ line, problem });
     const cell = (target: SellerTarget) => {
       const column = targets.indexOf(target);

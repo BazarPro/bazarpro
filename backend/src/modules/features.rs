@@ -268,9 +268,10 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         max_items_total: stored.max_items_total.map(|n| n.max(0.0) as u32),
         label_format: stored.label_format.unwrap_or_else(|| "standard".to_owned()),
         price_on_label: stored.price_on_label.unwrap_or(false),
-        // Older bazaars may have stored the seller number, which labels no longer show
+        // Older bazaars may have stored "number", from before the universal labels: that is
+        // not `sellerNumber`, their labels show the sorting mark
         label_mark: match stored.label_mark.as_deref() {
-            Some("none") => "none".to_owned(),
+            Some(mark @ ("none" | "sellerNumber")) => mark.to_owned(),
             _ => "universal".to_owned(),
         },
         min_commission: least_commission(stored.min_commission),
@@ -497,9 +498,15 @@ pub fn are_offers_open(status: &str, event: &Event, now: DateTime<Utc>) -> bool 
 }
 
 /// The seller's mark on the labels of this bazaar: `universal` (the seller's lasting sorting
-/// code) or `none`.
+/// code), `sellerNumber` (their number at this bazaar only) or `none`.
 pub fn label_mark(event: &Event) -> String {
     event.resolved_features().label_mark
+}
+
+/// Only where labels show the seller number does it matter that a regular keeps theirs:
+/// everywhere else the numbers of lists are neither taken over nor reserved.
+pub fn keeps_seller_numbers(event: &Event) -> bool {
+    label_mark(event) == "sellerNumber"
 }
 
 /// Whether the labels show the price. With discounts it is the starting price: buyers see

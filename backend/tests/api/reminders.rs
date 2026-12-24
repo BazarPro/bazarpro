@@ -424,6 +424,10 @@ async fn the_bazaar_decides_what_marks_the_seller_on_labels(db: PgPool) {
     let none = label_for(json!({ "labelMark": "none" })).await;
     assert!(none.get("sellerNumber").is_none() && none.get("sortCode").is_none());
 
+    let numbered = label_for(json!({ "labelMark": "sellerNumber" })).await;
+    assert_eq!(numbered["sellerNumber"], 12);
+    assert!(numbered.get("sortCode").is_none());
+
     // Universal in both formats, also where a bazaar still has the seller number stored
     for features in [
         json!({ "labelMark": "universal", "labelFormat": "small" }),

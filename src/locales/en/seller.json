@@ -244,7 +244,8 @@
     "print": "Print",
     "printItems": "Item labels",
     "printBasket": "Basket label",
-    "basketHint": "Your sorting mark in large print to stick on your basket"
+    "basketHint": "Your sorting mark in large print to stick on your basket",
+    "numbered": "With your seller number: these labels only work at this bazaar. You need new ones for other bazaars."
   },
   "price": {
     "free": "Free"
@@ -295,6 +296,9 @@
     "hint_other": "{{count}} items from “{{event}}” are left over.",
     "hintText_one": "Bring it to “{{event}}”, the old label stays valid.",
     "hintText_other": "Bring them to “{{event}}”, the old labels stay valid.",
-    "hintAction": "Bring along"
+    "hintAction": "Bring along",
+    "labelsNumbered": "The labels of “{{event}}” show your seller number. Old labels do not work there.",
+    "hintTextNewLabels_one": "Bring it to “{{event}}”. It only needs a new label.",
+    "hintTextNewLabels_other": "Bring them to “{{event}}”. They only need new labels."
   }
 }

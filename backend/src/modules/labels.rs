@@ -9,10 +9,10 @@ use serde_with::skip_serializing_none;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::docs::{self, Event};
+use super::docs::{self, Event, Product};
 use super::event_products::{find_active_listing, relation};
 use super::event_roles::{TEAM, has_any_role_or_admin};
-use super::features::{label_mark, shows_price_on_label};
+use super::features::{keeps_seller_numbers, label_mark, shows_price_on_label};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -48,6 +48,8 @@ struct Label {
     title: String,
     /// The seller's lasting code for sorting back; none on QR-only labels
     sort_code: Option<i32>,
+    /// The seller's number at this bazaar, where its labels show that instead
+    seller_number: Option<i32>,
     size: Option<String>,
     price: Option<Decimal>,
 }
@@ -73,6 +75,11 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
         Some(id) => has_any_role_or_admin(ctx.conn(), id.0, user, &TEAM).await?,
         None => false,
     };
+    let event = match args.event_id {
+        Some(id) => docs::event(ctx.conn(), id.0).await?,
+        None => None,
+    };
+    let now = Utc::now();
     for id in &args.product_ids {
         let Some(product) = docs::product(ctx.conn(), id.0).await? else {
             continue;
@@ -86,10 +93,21 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
                 return Err(AppError::forbidden("auth.forbidden"));
             }
         }
+        let label_event = match &event {
+            Some(event) => Some(event.clone()),
+            None => find_active_listing(ctx.conn(), product.id, now)
+                .await?
+                .map(|(event, _)| event),
+        };
+        let numbered = match &label_event {
+            Some(event) => numbered_seller(ctx, event, product.vendor_id).await?,
+            None => None,
+        };
         sql_exec!(
             ctx.conn(),
-            "UPDATE products SET label_printed_at = now() WHERE id = $1",
-            product.id
+            "UPDATE products SET label_printed_at = now(), label_seller_id = $2 WHERE id = $1",
+            product.id,
+            numbered.map(|(seller, _)| seller)
         );
         ctx.touch(Topic::Product(product.id));
         ctx.touch(Topic::User(product.vendor_id));
@@ -98,7 +116,59 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
     Ok(())
 }
 
-/// Title, sorting code, size and, where the bazaar prints it, the price of the items.
+/// The seller's participation and number, where the labels of the bazaar show it.
+async fn numbered_seller(
+    ctx: &mut Ctx,
+    event: &Event,
+    seller: Uuid,
+) -> AppResult<Option<(Uuid, i32)>> {
+    if !keeps_seller_numbers(event) {
+        return Ok(None);
+    }
+    Ok(docs::event_seller(ctx.conn(), event.id, seller)
+        .await?
+        .and_then(|row| Some((row.id, row.number?))))
+}
+
+/// An item announced at `event`: a label with the number of another bazaar does not fit
+/// there, and one without a number does not fit a bazaar that sorts by numbers.
+pub async fn outdate_foreign_label(
+    ctx: &mut Ctx,
+    event: &Event,
+    product: &Product,
+) -> AppResult<()> {
+    let numbered = numbered_seller(ctx, event, product.vendor_id).await?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET label_printed_at = NULL
+         WHERE id = $1 AND label_printed_at IS NOT NULL AND label_seller_id IS DISTINCT FROM $2",
+        product.id,
+        numbered.map(|(seller, _)| seller)
+    );
+    Ok(())
+}
+
+/// The bazaar changed to seller numbers or away from them: the labels printed so far lack
+/// the new mark, so the sellers are asked to print them again.
+pub async fn outdate_labels(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
+    let sellers: Vec<(Uuid, Uuid)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE products p SET label_printed_at = NULL
+         FROM event_products ep
+         WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'announced'
+           AND p.label_printed_at IS NOT NULL
+         RETURNING p.id, p.vendor_id",
+        event
+    );
+    for (product, seller) in sellers {
+        ctx.touch(Topic::Product(product));
+        ctx.touch(Topic::User(seller));
+    }
+    Ok(())
+}
+
+/// Title, sorting code or seller number, size and, where the bazaar prints it, the price of the items.
 /// With `eventId` for that bazaar (event team or the items' seller); without, for each
 /// item's current or next bazaar (own items only).
 async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
@@ -156,7 +226,11 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
         } else {
             None
         };
+        let mut seller_number = None;
         if let Some(label_event) = &label_event {
+            seller_number = numbered_seller(ctx, label_event, product.vendor_id)
+                .await?
+                .map(|(_, number)| number);
             let format = label_event.resolved_features().label_format;
             if !formats.contains(&format) {
                 formats.push(format);
@@ -175,6 +249,7 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
                 .map(str::to_owned),
             title: product.title,
             sort_code,
+            seller_number,
             price,
         });
     }
@@ -286,6 +361,9 @@ async fn get_event_label_ids(ctx: &mut Ctx, args: EventLabelsArgs) -> AppResult<
         return Err(AppError::forbidden("auth.forbidden"));
     }
     ctx.read(Topic::Event(args.event_id.0));
+    let numbered = docs::event(ctx.conn(), args.event_id.0)
+        .await?
+        .is_some_and(|event| keeps_seller_numbers(&event));
     Ok(sql_scalar!(
         fetch_all,
         ctx.conn(),
@@ -293,8 +371,10 @@ async fn get_event_label_ids(ctx: &mut Ctx, args: EventLabelsArgs) -> AppResult<
          FROM event_products ep
          JOIN products p ON p.id = ep.product_id
          JOIN users u ON u.id = p.vendor_id
+         LEFT JOIN event_sellers s ON s.event_id = ep.event_id AND s.user_id = u.id
          WHERE ep.event_id = $1 AND ep.status IN ('announced', 'available')
-         ORDER BY u.sort_code, u.id, p.created_at, p.id",
-        args.event_id.0
+         ORDER BY CASE WHEN $2 THEN s.number ELSE u.sort_code END, u.id, p.created_at, p.id",
+        args.event_id.0,
+        numbered
     ))
 }

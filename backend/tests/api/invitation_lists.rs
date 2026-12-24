@@ -26,7 +26,8 @@ fn now_ms() -> f64 {
 async fn setup(db: PgPool) -> Setup {
     let organizer = fixtures::user(&db, "Orga").await;
     let mut spec = EventSpec::new("Herbstbasar", organizer);
-    spec.features = json!({ "feeGroups": [
+    // Only labels with the seller number need the numbers of a list
+    spec.features = json!({ "labelMark": "sellerNumber", "feeGroups": [
         { "id": "team", "label": "Mitglieder", "commission": 5, "assignment": "manual" }
     ]});
     Setup {
@@ -225,6 +226,63 @@ async fn planned_invitations_go_out_once_and_keep_number_and_group(db: PgPool) {
     // Everyone else waits
     let stranger = fixtures::user(&s.db, "Fremd").await;
     assert_ne!(s.join(stranger, None).await.status, StatusCode::OK);
+}
+
+/// Universal labels carry the sorting mark: numbers of a list would mean nothing there.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn numbers_are_left_out_where_labels_do_not_show_them(db: PgPool) {
+    let s = setup(db).await;
+    let set_mark = async |mark: &str| {
+        exec!(
+            &s.db,
+            "UPDATE events SET features = features || jsonb_build_object('labelMark', $1::text)",
+            mark
+        );
+    };
+    set_mark("universal").await;
+    let added = s
+        .import(json!([
+            { "firstName": "Anna", "email": "anna@test.example", "number": 17 },
+            { "firstName": "Bea", "email": "bea@test.example", "number": 17 },
+            { "firstName": "Ohne", "lastName": "Mail", "number": 40 },
+        ]))
+        .await;
+    assert_eq!(added["renumbered"], json!(0));
+    let stored: Vec<Option<i32>> =
+        sqlx::query_scalar("SELECT seller_number FROM event_invitations")
+            .fetch_all(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(stored, [None, None]);
+    s.send_now().await;
+    let token = s.tokens("anna@test.example")[0].clone();
+    {
+        let sent = s.app.sent.lock().unwrap();
+        assert!(sent.iter().all(|mail| !mail.html.contains("ummer")));
+    }
+    // The next free ones: the seller without an account has 1
+    let anna = fixtures::user(&s.db, "Anna").await;
+    s.join(anna, Some(&token)).await.ok();
+    assert_eq!(s.seller(s.event, anna).await.0, Some(2));
+    assert!(s.list().await["entries"][0].get("sellerNumber").is_none());
+
+    // Imported for labels with numbers, then switched: nothing is promised any more
+    set_mark("sellerNumber").await;
+    s.import(json!([{ "email": "cem@test.example", "number": 90 }]))
+        .await;
+    set_mark("none").await;
+    s.send_now().await;
+    let token = s.tokens("cem@test.example")[0].clone();
+    let view = s
+        .app
+        .query(
+            "eventInvitations.getByToken",
+            json!({ "token": token }),
+            None,
+        )
+        .await
+        .ok();
+    assert!(view.body["value"].get("sellerNumber").is_none());
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -434,6 +492,7 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
                 "startDate": now_ms() + 24.0 * HOUR, "endDate": now_ms() + 30.0 * HOUR,
                 "contactInfo": "orga@test.de", "categories": [], "services": [],
                 "visibility": "public", "commission": 10,
+                "features": { "labelMark": "sellerNumber" },
                 "takeOver": { "eventId": s.event, "team": true, "sellers": true },
             }),
             Some(&s.organizer),

@@ -371,7 +371,7 @@
         },
         "numbers": {
           "question": "Does it work as a numbered bazaar with seller numbers?",
-          "answer": "Yes. Every seller gets their own number for the bazaar. Instead of the number, the label can carry a universal mark: helpers sort back faster, and unsold items keep their label for the next bazaar."
+          "answer": "Yes. Every seller gets their own number for the bazaar, and the label can show it. Such labels only work at that bazaar. With the universal mark, unsold items keep their label for the next bazaar with universal labels."
         },
         "hardware": {
           "question": "Do we need scanners or tills?",
@@ -599,11 +599,11 @@
         },
         {
           "title": "Import your seller list",
-          "text": "Upload an Excel or CSV file: names, email addresses and seller numbers come along."
+          "text": "Upload an Excel or CSV file: names and email addresses come along, and the seller numbers if you want them."
         },
         {
           "title": "Invite everyone",
-          "text": "Each person gets an email with their number. Regulars first, then everyone else – you set the dates."
+          "text": "Each person gets an email. Regulars first, then everyone else – you set the dates."
         }
       ],
       "note": "Items from other software are not imported – sellers list them again, which quick entry makes fast.",
@@ -661,17 +661,16 @@
   },
   "switching": {
     "seoTitle": "Switch from basarlino or Excel to BazarPro | BazarPro",
-    "seoDescription": "Upload your seller list from basarlino or Excel, keep the seller numbers and invite everyone by email. How your bazaar team moves to BazarPro – free of charge.",
+    "seoDescription": "Upload your seller list from basarlino or Excel and invite everyone by email, with the old seller numbers if you like. How your bazaar team moves to BazarPro – free of charge.",
     "eyebrow": "Switching",
     "title": "From basarlino or Excel <highlight>to BazarPro</highlight>",
-    "intro": "Upload your seller list, keep your numbers and invite everyone at once. Nobody retypes names and addresses.",
+    "intro": "Upload your seller list and invite everyone at once. Nobody retypes names and addresses.",
     "start": "Create a bazaar",
     "toComparison": "See the comparison",
     "example": {
       "label": "Example: an Excel file becomes the list of regular sellers",
       "file": "sellers.xlsx",
-      "recognized": "Recognized: number, name, email",
-      "number": "No. {{number}}",
+      "recognized": "Recognized: name, email",
       "joined": "Joined",
       "invited": "Invited"
     },
@@ -692,7 +691,7 @@
       },
       "invite": {
         "title": "Invite",
-        "text": "Right away or on a date you set. Each person gets their number by email and can accept or decline."
+        "text": "Right away or on a date you set. Each person gets an email and can accept or decline."
       }
     },
     "dataEyebrow": "Your data",
@@ -701,8 +700,8 @@
     "startsNew": "Starts anew",
     "data": {
       "numbers": {
-        "title": "Seller numbers",
-        "text": "Stay reserved for the person until they sign up."
+        "title": "Seller numbers, if you print them",
+        "text": "With labels that show the number, everyone keeps theirs. Universal labels need no numbers."
       },
       "people": {
         "title": "Names and email addresses",
@@ -742,7 +741,7 @@
       },
       "labels": {
         "title": "Bring leftover items again",
-        "text": "Sellers scan the old label and the item is registered for the next bazaar."
+        "text": "Sellers scan the old label and the item is registered for the next bazaar. Universal labels simply stay on."
       }
     },
     "faq": {
@@ -752,11 +751,11 @@
       },
       "numbers": {
         "question": "Do sellers keep their numbers?",
-        "answer": "Yes, as long as the number is still free at the new bazaar. If a number appears twice, the import tells you and the second person gets a new one when signing up."
+        "answer": "If you like. Set the bazaar to show the seller number on its labels, and the numbers come along with the list. Such labels only work at that bazaar, though. The default is universal labels: they carry a lasting mark of the seller and work at every bazaar with universal labels, so old numbers are not needed."
       },
       "accounts": {
         "question": "Does everyone have to sign up again?",
-        "answer": "Yes, once. With the invitation each person creates a free account and joins with their number. Sellers without an email address are added without an account; the team then enters their items."
+        "answer": "Yes, once. With the invitation each person creates a free account and is in. Sellers without an email address are added without an account; the team then enters their items."
       },
       "time": {
         "question": "How long does switching take?",

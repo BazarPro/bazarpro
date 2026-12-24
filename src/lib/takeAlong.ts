@@ -1,7 +1,11 @@
 /** Unsold items of an earlier bazaar for the next one (#377): what can come along, and why not. */
 import { getCategoryFields } from '../shared/categoryFields';
 import { isCategoryAllowed } from '../shared/categoryTree';
-import { missingForEvent, type StoredEventFeatures } from '../shared/eventFeatures';
+import {
+  missingForEvent,
+  resolveEventFeatures,
+  type StoredEventFeatures,
+} from '../shared/eventFeatures';
 import type { CompletionProduct } from './productCompletion';
 
 export type TakeAlongState = 'ready' | 'there' | 'sold' | 'category' | 'incomplete';
@@ -28,6 +32,12 @@ export function takeAlongState(
   const fields = getCategoryFields(product.productCategory, categories);
   return missingForEvent(product, target, fields).length > 0 ? 'incomplete' : 'ready';
 }
+
+type Labelled = { features?: StoredEventFeatures };
+const isNumbered = (event: Labelled) => resolveEventFeatures(event).labelMark === 'sellerNumber';
+
+/** Whether the labels of one bazaar still fit the next: a seller number belongs to one only. */
+export const oldLabelsFit = (from: Labelled, to: Labelled) => !isNumbered(from) && !isNumbered(to);
 
 /** What is left from a longer time ago is hardly waiting for the next bazaar any more */
 const LEFT_FOR_MS = 400 * 24 * 3600 * 1000;

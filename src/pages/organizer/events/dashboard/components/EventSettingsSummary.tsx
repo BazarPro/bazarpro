@@ -178,7 +178,12 @@ export function EventSettingsSummary({
           true,
           features.labelFormat === 'small' ? t('summary.labelsSmall') : t('summary.labelsLarge')
         )}
-        {feature(features.labelMark !== 'none', t('summary.labelMarkUniversal'))}
+        {feature(
+          features.labelMark !== 'none',
+          features.labelMark === 'sellerNumber'
+            ? t('summary.labelMarkSellerNumber')
+            : t('summary.labelMarkUniversal')
+        )}
         {feature(features.priceOnLabel && !features.discounts, t('summary.priceOnLabel'))}
       </Features>,
     ],

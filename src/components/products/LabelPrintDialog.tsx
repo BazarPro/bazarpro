@@ -103,6 +103,10 @@ export function LabelPrintDialog({
   const startAt = Math.min(Math.max(Math.trunc(Number(startInput)) || 1, 1), perPage);
   const pages = Math.ceil((ids.length + startAt - 1) / perPage);
   const mark = bazaar && resolveEventFeatures(bazaar.event).labelMark;
+  // Given items: the labels themselves tell
+  const numbered =
+    mark === 'sellerNumber' ||
+    (!bazaar && !!loaded?.labels.some((label) => label.sellerNumber !== undefined));
 
   // Another seller of this bazaar has the same pattern, the labels differ by the extra letter only
   const clashes = useQuery(
@@ -165,6 +169,12 @@ export function LabelPrintDialog({
             {mark === 'none' && <p className="text-muted-foreground">{t('labels.reusable')}</p>}
           </div>
 
+          {numbered && (
+            <Alert variant="warning">
+              <AlertTriangle />
+              <AlertDescription>{t('labels.numbered')}</AlertDescription>
+            </Alert>
+          )}
           {clash && (
             <Alert variant="warning">
               <AlertTriangle />

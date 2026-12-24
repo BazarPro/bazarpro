@@ -244,7 +244,8 @@
     "print": "Drucken",
     "printItems": "Artikel-Etiketten",
     "printBasket": "Korb-Etikett",
-    "basketHint": "Dein Sortierzeichen groß zum Aufkleben auf deinen Korb"
+    "basketHint": "Dein Sortierzeichen groß zum Aufkleben auf deinen Korb",
+    "numbered": "Mit deiner Verkäufernummer: Diese Etiketten gelten nur bei diesem Basar. Für andere Basare brauchst du neue."
   },
   "price": {
     "free": "Zu verschenken"
@@ -295,6 +296,9 @@
     "hint_other": "{{count}} Artikel aus „{{event}}“ sind übrig.",
     "hintText_one": "Nimm ihn mit zu „{{event}}“, das alte Etikett gilt weiter.",
     "hintText_other": "Nimm sie mit zu „{{event}}“, die alten Etiketten gelten weiter.",
-    "hintAction": "Mitnehmen"
+    "hintAction": "Mitnehmen",
+    "labelsNumbered": "Auf den Etiketten von „{{event}}“ steht deine Verkäufernummer. Alte Etiketten gelten dort nicht.",
+    "hintTextNewLabels_one": "Nimm ihn mit zu „{{event}}“. Er braucht nur ein neues Etikett.",
+    "hintTextNewLabels_other": "Nimm sie mit zu „{{event}}“. Sie brauchen nur neue Etiketten."
   }
 }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { runBackend } from '../utils';
 import { approveEventByTitle } from '../helpers/eventApproval';
 import {
@@ -24,11 +24,9 @@ test.beforeAll(() => {
 
 test.describe.configure({ timeout: 120_000 });
 
-test('an imported seller list is invited and keeps its numbers', async ({ page }, testInfo) => {
-  const showcase = createShowcase(testInfo, 'Import');
-
-  await login(page, ORGANIZER);
-  await page.goto(`/events/view/${showcase.eventId}/sellers`);
+/** The list of another program, uploaded on the page for regular sellers. */
+async function importList(page: Page, eventId: string) {
+  await page.goto(`/events/view/${eventId}/sellers`);
   await page.getByRole('button', { name: 'Hinzufügen' }).click();
   await page.getByRole('menuitem', { name: 'Stammverkäufer einladen' }).click();
   await page.getByRole('button', { name: 'Excel- oder CSV-Liste importieren' }).click();
@@ -46,8 +44,20 @@ test('an imported seller list is invited and keeps its numbers', async ({ page }
       ].join('\n')
     ),
   });
-  await expect(dialog).toContainText('Erkannt: Nummer, Vorname, Nachname, E-Mail');
   await expect(dialog).toContainText('„keine-adresse“ ist keine E-Mail-Adresse');
+  return dialog;
+}
+
+test('an imported seller list is invited, without numbers nobody prints', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'Import');
+
+  await login(page, ORGANIZER);
+  const dialog = await importList(page, showcase.eventId);
+  await expect(dialog).toContainText('Erkannt: Vorname, Nachname, E-Mail');
+  await expect(dialog).toContainText('Die alten Verkäufernummern kommen nicht mit');
+  await expect(dialog.getByText('Nr. 777')).toBeHidden();
   await dialog.getByRole('button', { name: '3 Personen übernehmen' }).click();
   await expectToast(page, '3 Personen übernommen');
 
@@ -58,6 +68,27 @@ test('an imported seller list is invited and keeps its numbers', async ({ page }
   await page.getByRole('radio', { name: /^Jetzt/ }).click();
   await page.getByRole('button', { name: 'Jetzt einladen' }).click();
   await expectToast(page, 'Einladungen werden verschickt');
+  const entry = page.getByRole('listitem').filter({ hasText: 'anna.bauer@example.org' });
+  await expect(entry).toContainText('Eingeladen');
+  await expect(entry).not.toContainText('Nr.');
+});
+
+test('with the seller number on the labels, an imported list keeps its numbers', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'Numbers');
+
+  await login(page, ORGANIZER);
+  await page.goto(`/events/view/${showcase.eventId}/settings?tab=items`);
+  await page.getByLabel('Verkäufer auf dem Etikett').selectOption('sellerNumber');
+  await expect(page.getByText('Diese Etiketten gelten nur bei diesem Basar.')).toBeVisible();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('button', { name: 'Speichern' })).toBeHidden();
+
+  const dialog = await importList(page, showcase.eventId);
+  await expect(dialog).toContainText('Erkannt: Nummer, Vorname, Nachname, E-Mail');
+  await dialog.getByRole('button', { name: '3 Personen übernehmen' }).click();
+  await expectToast(page, '3 Personen übernommen');
 
   // With the address on the list, the person gets their number
   const seller = await loginAs(page, BUYER);

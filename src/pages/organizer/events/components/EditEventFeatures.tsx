@@ -25,6 +25,7 @@ import {
   CreditCard,
   Globe,
   HandCoins,
+  AlertTriangle,
   HandHeart,
   Handshake,
   ImageOff,
@@ -39,6 +40,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Switch } from '../../../../components/ui/switch';
 import { cn } from '../../../../lib/utils';
 
@@ -689,16 +691,25 @@ export function EditEventFeatures({
                 info={t(
                   labelMark === 'none'
                     ? 'features.labelMarkNoneHint'
-                    : 'features.labelMarkUniversalHint'
+                    : labelMark === 'sellerNumber'
+                      ? 'features.labelMarkSellerNumberHint'
+                      : 'features.labelMarkUniversalHint'
                 )}
               >
                 {t('features.labelMark')}
               </LabelWithInfo>
               <NativeSelect id="labelMark" {...register('features.labelMark')}>
                 <option value="universal">{t('features.labelMarkUniversal')}</option>
+                <option value="sellerNumber">{t('features.labelMarkSellerNumber')}</option>
                 <option value="none">{t('features.labelMarkNone')}</option>
               </NativeSelect>
             </div>
+            {labelMark === 'sellerNumber' && (
+              <Alert variant="warning" className="sm:col-span-2">
+                <AlertTriangle />
+                <AlertDescription>{t('features.labelMarkSellerNumberWarning')}</AlertDescription>
+              </Alert>
+            )}
           </div>
 
           <FeatureToggle

@@ -21,7 +21,15 @@ export type ImportTarget = (typeof IMPORT_TARGETS)[number];
 /** Same limit as MAX_IMPORT_ITEMS in backend/src/modules/walk_in_sellers.rs */
 export const MAX_IMPORT_ITEMS = 1000;
 
-export type CsvTable = { header: string[]; rows: string[][] };
+export type CsvTable = {
+  header: string[];
+  rows: string[][];
+  /** The row of the file each of `rows` is in, as a spreadsheet counts; else right below the header */
+  lines?: number[];
+};
+
+/** Where a row is in the file, to find it again there. */
+export const lineOf = (table: CsvTable, index: number) => table.lines?.[index] ?? index + 2;
 
 /**
  * The text of the file: UTF-8, or Windows-1252 as Excel saves "CSV" on German Windows.
@@ -37,17 +45,21 @@ export function decodeCsv(bytes: ArrayBuffer): string {
   return text.replace(/^\uFEFF/, '');
 }
 
-/** The separator used most in the first line outside of quotes: `;`, `,` or tab. */
+/**
+ * The separator used most in a line outside of quotes: `;`, `,` or tab. Of the first lines, as
+ * a title may stand above the table.
+ */
 function detectDelimiter(text: string): string {
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
-  const unquoted = firstLine.replace(/"[^"]*"/g, '');
-  const counts = [';', ',', '\t'].map((d) => [d, unquoted.split(d).length - 1] as const);
+  const lines = text.split(/\r?\n/, 10).map((line) => line.replace(/"[^"]*"/g, ''));
+  const counts = [';', ',', '\t'].map(
+    (d) => [d, Math.max(...lines.map((line) => line.split(d).length - 1))] as const
+  );
   counts.sort((a, b) => b[1] - a[1]);
   return counts[0][1] > 0 ? counts[0][0] : ';';
 }
 
-/** Parses CSV with quoted fields ("a;b", "say ""hi"""); the first line is the header. */
-export function parseCsv(text: string): CsvTable {
+/** The records of a CSV with quoted fields ("a;b", "say ""hi"""), empty lines included. */
+export function csvRows(text: string): string[][] {
   const delimiter = detectDelimiter(text);
   const records: string[][] = [];
   let record: string[] = [];
@@ -83,7 +95,12 @@ export function parseCsv(text: string): CsvTable {
     record.push(field);
     records.push(record);
   }
-  const nonEmpty = records.filter((r) => r.some((value) => value.trim() !== ''));
+  return records;
+}
+
+/** Parses CSV; the first line is the header. */
+export function parseCsv(text: string): CsvTable {
+  const nonEmpty = csvRows(text).filter((r) => r.some((value) => value.trim() !== ''));
   const [header = [], ...rows] = nonEmpty;
   return { header: header.map((h) => h.trim()), rows };
 }
@@ -213,7 +230,7 @@ export function buildImportRows(
   };
 
   return table.rows.map((row, index): ImportRow => {
-    const line = index + 2;
+    const line = lineOf(table, index);
     const fail = (problem: ImportProblem): ImportRow => ({ line, problem });
 
     const title = cell(row, 'title');

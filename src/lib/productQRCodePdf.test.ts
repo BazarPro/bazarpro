@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 import type { Id } from './api/types';
+import { helveticaWidth } from './labelFontMetrics';
+import { MM_PER_PT, planLabel } from './labelLayout';
 import {
   buildLabelsPdf,
   downloadLabelsPdf,
@@ -61,6 +63,27 @@ describe('labels', () => {
       (t) => stacked.find((c) => c.t === t)!
     );
     expect(sizeStack.y).toBeLessThan(priceStack.y);
+  });
+
+  it('prints the seller number instead of the sorting mark, on both sheets', () => {
+    for (const format of ['small', 'standard'] as const) {
+      for (const sellerNumber of [7, 99_999]) {
+        const label = { productId: id(1), title: 'Winterjacke', sellerNumber, size: '104' };
+        const plan = planLabel({ ...label, price: 8.5 }, format, (text, pt, bold) => {
+          return helveticaWidth(text, bold) * pt * MM_PER_PT;
+        });
+        expect(plan.mark).toBeUndefined();
+        const number = plan.texts.find(({ text }) => text === `Nr. ${sellerNumber}`)!;
+        const width = helveticaWidth(number.text, true) * number.pt * MM_PER_PT;
+        // Large enough to sort by, within the label and above the row with the size
+        expect(number.pt).toBeGreaterThan(9);
+        expect(width).toBeLessThan(format === 'small' ? 19 : 58);
+        const below = plan.texts.filter(({ text }) => text.includes('104'));
+        expect(below.length).toBe(1);
+        expect(number.y).toBeLessThan(below[0].y);
+        if (format === 'small') expect(number.x + width).toBeLessThan(plan.width - 1);
+      }
+    }
   });
 
   it('wraps long titles to the given lines and shortens the rest', () => {

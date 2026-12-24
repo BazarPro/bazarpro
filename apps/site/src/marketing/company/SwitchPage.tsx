@@ -14,16 +14,16 @@ import { FaqList } from './components/FaqList';
 const STEPS = ['export', 'create', 'import', 'invite'] as const;
 
 /** What a list from another tool brings along, and what starts anew */
-const COMES_ALONG = ['numbers', 'people', 'withoutEmail', 'feeGroups'] as const;
+const COMES_ALONG = ['people', 'withoutEmail', 'feeGroups', 'numbers'] as const;
 const STARTS_NEW = ['items', 'accounts', 'settlements'] as const;
 
 /** What makes the bazaars after the first one less work */
 const NEXT_TIME = ['copy', 'regulars', 'labels'] as const;
 
 const EXAMPLE = [
-  { number: 101, name: 'Anna Bauer', status: 'joined' },
-  { number: 102, name: 'Ben Schulz', status: 'invited' },
-  { number: 103, name: 'Carla Hoffmann', status: 'invited' },
+  { name: 'Anna Bauer', status: 'joined' },
+  { name: 'Ben Schulz', status: 'invited' },
+  { name: 'Carla Hoffmann', status: 'invited' },
 ] as const;
 
 /** How a team moves from another program or a spreadsheet to BazarPro (`/umstieg`). */
@@ -151,11 +151,8 @@ function ImportExample() {
         </span>
       </div>
       <ul className="divide-y">
-        {EXAMPLE.map(({ number, name, status }) => (
-          <li key={number} className="flex items-center gap-3 px-6 py-4">
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold tabular-nums">
-              {t('switching.example.number', { number })}
-            </span>
+        {EXAMPLE.map(({ name, status }) => (
+          <li key={name} className="flex items-center gap-3 px-6 py-4">
             <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
             <span
               className={

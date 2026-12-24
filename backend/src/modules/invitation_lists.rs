@@ -1,6 +1,6 @@
 //! The organizer's list of regular sellers: imported from another tool or a spreadsheet, or
 //! taken from an earlier bazaar. Each person is an invitation (`event_invitations`) with a
-//! name, the seller number they keep and their fee group.
+//! name, their fee group and, where the labels show it, the seller number they keep.
 //!
 //! Nothing is sent by importing. The organizer plans when the mails go out, e.g. the
 //! regulars a week before the registration opens for everyone. They wait until the bazaar is
@@ -24,6 +24,7 @@ use super::docs::{self, Event};
 use super::event_invitations::{new_token, token_hash};
 use super::event_roles::{self, Role};
 use super::events::{is_live, is_published};
+use super::features::keeps_seller_numbers;
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{Content, T};
 use super::seller_numbers::keep_numbers_up_to;
@@ -181,6 +182,7 @@ async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
         .map(|group| (group.id, group.label))
         .collect();
     let long_ago = Utc::now() - Duration::days(REMIND_AFTER_DAYS);
+    let numbered = keeps_seller_numbers(&event);
     let entries: Vec<Regular> = rows
         .into_iter()
         .map(|row| Regular {
@@ -195,7 +197,10 @@ async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
             email: row.email,
             first_name: row.first_name,
             last_name: row.last_name,
-            seller_number: row.current_number.or(row.seller_number),
+            seller_number: row
+                .current_number
+                .or(row.seller_number)
+                .filter(|_| numbered),
             fee_group: row.fee_group_id.and_then(|id| groups.get(&id).cloned()),
             send_at: row.send_at,
             sent_at: row.sent_at,
@@ -246,7 +251,7 @@ pub struct Added {
 }
 
 /// Puts people on the list. Whoever is there already stays as they are, so the same file can
-/// be imported again after a correction.
+/// be imported again after a correction. Their numbers count only where the labels show them.
 async fn add_people(
     ctx: &mut Ctx,
     event: &Event,
@@ -297,7 +302,9 @@ async fn add_people(
     let mut listed: Vec<Person> = Vec::new();
     let mut walk_ins: Vec<Person> = Vec::new();
     let mut highest = 0;
+    let numbered = keeps_seller_numbers(event);
     for mut person in people {
+        person.number = person.number.filter(|_| numbered);
         for name in [&person.first_name, &person.last_name]
             .into_iter()
             .flatten()
@@ -530,7 +537,7 @@ async fn add_from_event(ctx: &mut Ctx, args: FromEventArgs) -> AppResult<Added> 
 }
 
 /// The sellers of an earlier bazaar of the same organizer go on the list, with the number and
-/// fee group they had there.
+/// fee group they had there. The number only where the labels show it.
 pub async fn take_sellers(
     ctx: &mut Ctx,
     event: &Event,
@@ -590,12 +597,15 @@ pub async fn take_sellers(
         })
         .collect();
     let added = add_people(ctx, event, viewer, people, false).await?;
-    keep_numbers_up_to(ctx, event.id, last.unwrap_or(0)).await?;
+    if keeps_seller_numbers(event) {
+        keep_numbers_up_to(ctx, event.id, last.unwrap_or(0)).await?;
+    }
     Ok(added)
 }
 
 /// The helpers of an earlier bazaar of the same organizer help here too, with the same
-/// rights. Like all helpers they are sellers as well, and keep their number.
+/// rights. Like all helpers they are sellers as well, and keep their number where the labels
+/// show it.
 pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -> AppResult<()> {
     require_organizer(ctx, from).await?;
     let helpers: Vec<(Uuid, Option<Vec<String>>, Option<i32>)> = sqlx::query_as(
@@ -612,10 +622,14 @@ pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -
     .bind(viewer)
     .fetch_all(ctx.conn())
     .await?;
-    let highest = helpers.iter().filter_map(|(_, _, number)| *number).max();
+    let numbered = keeps_seller_numbers(event);
+    let highest = helpers
+        .iter()
+        .filter_map(|(_, _, number)| number.filter(|_| numbered))
+        .max();
     keep_numbers_up_to(ctx, event.id, highest.unwrap_or(0)).await?;
     for (user, permissions, number) in helpers {
-        let number = match number {
+        let number = match number.filter(|_| numbered) {
             Some(number) => number,
             None => super::seller_numbers::next_seller_number(ctx, event.id).await?,
         };
@@ -899,7 +913,10 @@ fn invitation_mail(
     reminder: bool,
     t: T,
 ) -> Content {
-    let number = recipient.seller_number.map(|number| number.to_string());
+    let number = recipient
+        .seller_number
+        .filter(|_| keeps_seller_numbers(event))
+        .map(|number| number.to_string());
     let name = recipient.first_name.clone().unwrap_or_default();
     let values = [
         ("event", event.title.as_str()),

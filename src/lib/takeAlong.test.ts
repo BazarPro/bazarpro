@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Id } from './api/types';
-import { leftFromLast, takeAlongState } from './takeAlong';
+import { leftFromLast, oldLabelsFit, takeAlongState } from './takeAlong';
 
 const item = {
   _id: 'p1' as Id<'products'>,
@@ -25,6 +25,16 @@ describe('takeAlongState', () => {
   ])('%s', (state, product, event) => {
     expect(takeAlongState(product, event, categories)).toBe(state);
   });
+});
+
+it('a printed seller number fits one bazaar only', () => {
+  const universal = { features: { labelMark: 'universal' as const } };
+  const numbered = { features: { labelMark: 'sellerNumber' as const } };
+  expect(oldLabelsFit(universal, {})).toBe(true);
+  expect(oldLabelsFit(universal, { features: { labelMark: 'none' } })).toBe(true);
+  expect(oldLabelsFit(numbered, universal)).toBe(false);
+  expect(oldLabelsFit(universal, numbered)).toBe(false);
+  expect(oldLabelsFit(numbered, numbered)).toBe(false);
 });
 
 describe('leftFromLast', () => {

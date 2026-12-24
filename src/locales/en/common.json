@@ -144,7 +144,7 @@
   "sellerNumber": "Seller number",
   "qr": {
     "title": "QR code for {{title}}",
-    "text": "The label uses the format, sorting mark and price rule of this item's next bazaar.",
+    "text": "The label uses the format, sorting mark or number and price rule of this item's next bazaar.",
     "url": "Item URL:",
     "downloadLabel": "Label as PDF"
   },
