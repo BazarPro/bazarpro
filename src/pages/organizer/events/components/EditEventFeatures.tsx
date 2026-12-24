@@ -5,6 +5,7 @@ import { FieldError } from '../../../../components/ui/field-error';
 import type { ReactNode } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { Checkbox } from '../../../../components/ui/checkbox';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { useQuery } from '../../../../lib/api/react';
@@ -24,6 +25,7 @@ import {
   BadgeEuro,
   CreditCard,
   Globe,
+  FileCheck,
   HandCoins,
   AlertTriangle,
   HandHeart,
@@ -338,8 +340,6 @@ function EuroField({
   label,
   info,
   placeholder,
-  max,
-  step = 0.5,
   feeLock,
   error,
 }: {
@@ -347,12 +347,9 @@ function EuroField({
   label: string;
   info: string;
   placeholder: string;
-  max: number;
-  step?: number;
   feeLock: FeeLock;
   error?: string;
 }) {
-  const { register } = useFormContext();
   const running = feeLock === 'running';
   return (
     <div className="space-y-2">
@@ -360,17 +357,13 @@ function EuroField({
         {label}
       </LabelWithInfo>
       <div className="relative max-w-40">
-        <Input
+        <AmountInput
           id={name}
-          type="number"
-          min={0}
-          max={max}
-          step={step}
+          name={`features.${name}`}
           className="pr-8"
           placeholder={placeholder}
           readOnly={running}
           aria-readonly={running}
-          {...register(`features.${name}`, { valueAsNumber: true })}
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
           €
@@ -398,12 +391,22 @@ function ProofSettingsEditor() {
   const mode = watch('features.purchaseProofs.mode');
   const categories = expandCategories(watch('categories') ?? [], list);
   return (
-    <fieldset className="space-y-3 rounded-xl border p-4">
-      <legend className="px-1 font-semibold">{t('purchaseProof.title')}</legend>
-      <NativeSelect
-        aria-label={t('purchaseProof.title')}
-        {...register('features.purchaseProofs.mode')}
-      >
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+            mode && mode !== 'off' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+          )}
+        >
+          <FileCheck className="h-4 w-4" />
+        </span>
+        <Label htmlFor="purchase-proof-mode" className="font-medium leading-snug">
+          {t('purchaseProof.title')}
+        </Label>
+      </div>
+      <NativeSelect id="purchase-proof-mode" {...register('features.purchaseProofs.mode')}>
         {(['off', 'request', 'suggest', 'all'] as const).map((m) => (
           <option key={m} value={m}>
             {t(`purchaseProof.${m}`)}
@@ -417,14 +420,7 @@ function ProofSettingsEditor() {
             <>
               <label className="block text-sm">
                 {t('purchaseProof.minimum')}
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  {...register('features.purchaseProofs.minimum', {
-                    setValueAs: (v) => (v === '' ? null : Number(v)),
-                  })}
-                />
+                <AmountInput name="features.purchaseProofs.minimum" empty={null} />
               </label>
               <Controller
                 control={control}
@@ -461,7 +457,7 @@ function ProofSettingsEditor() {
           ))}
         </>
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -780,8 +776,6 @@ export function EditEventFeatures({
               label={t('features.minCommission')}
               info={`${t('features.minCommissionHint')} ${feeLock ? feeLockHint(feeLock) : t('features.minCommissionLater')}`}
               placeholder={t('features.none')}
-              max={100}
-              step={0.1}
               feeLock={feeLock}
               error={featureErrors?.minCommission?.message}
             />
@@ -792,7 +786,6 @@ export function EditEventFeatures({
               label={t('features.intakeFee')}
               info={feeLock ? feeLockHint(feeLock) : t('features.intakeFeeHint')}
               placeholder={t('features.none')}
-              max={100}
               feeLock={feeLock}
               error={featureErrors?.intakeFee?.message}
             />
@@ -803,9 +796,7 @@ export function EditEventFeatures({
               label={t('features.maxFees')}
               info={`${t('features.maxFeesHint')} ${feeLock ? feeLockHint(feeLock) : t('features.maxFeesLater')}`}
               placeholder={t('features.noCap')}
-              max={10_000}
               // Amounts in cents are allowed, like the backend takes them
-              step={0.01}
               feeLock={feeLock}
               error={featureErrors?.maxFeesPerSeller?.message}
             />

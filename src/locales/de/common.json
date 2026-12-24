@@ -121,6 +121,7 @@
     "retry": "Erneut versuchen"
   },
   "upload": {
+    "remove": "Bild {{number}} entfernen",
     "processingFailed": "Mindestens ein Bild konnte nicht verarbeitet werden.",
     "drop": "Bild hier ablegen",
     "choose": "Hochladen oder hierher ziehen",

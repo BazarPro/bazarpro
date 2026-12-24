@@ -22,9 +22,9 @@
     "titleShort": "The title needs at least 3 characters",
     "descriptionShort": "The description needs at least 10 characters",
     "locationRequired": "Location is required",
-    "invalidStart": "Invalid start date",
+    "invalidStart": "Please choose a date",
     "startInFuture": "The start date must be in the future (tomorrow at the earliest)",
-    "invalidEnd": "Invalid end date",
+    "invalidEnd": "Please choose an end date",
     "categoryRequired": "Choose at least one category",
     "contactRequired": "Contact information is required",
     "maxDiscountRequired": "Please enter a maximum discount",
@@ -52,7 +52,7 @@
     "adminUnlocked": "You are an admin: you can change every setting, including those locked for organizers (e.g. dates, commission and fees while the bazaar runs or after the first sellers registered). Check changes to fees and direct sale carefully, they affect the settlement.",
     "creating": "Creating…",
     "draftSaved": "Draft saved",
-    "draftSavedHint": "You will find it on your start page and can pick up where you left off.",
+    "draftSavedHint": "You will find it under “All bazaars” and can pick up where you left off.",
     "continueLater": "Continue later",
     "draftSaveFailed": "Could not save draft",
     "draftDiscardFailed": "Could not discard draft",
@@ -749,7 +749,8 @@
   },
   "confirm": {
     "undoSaleTitle": "Really cancel the sale?",
-    "undoSaleText": "The sale of “{{title}}” is deleted and the item is available again. Give the buyer {{money}} back and take the item back. Price offers that were closed by the sale apply again; the buyers get an email.",
+    "undoSaleText": "The sale of “{{title}}” is deleted and the item is available again. Give the buyer {{money}} back and take the item back.",
+    "undoSaleOffers": "Price offers that were closed by the sale apply again; the buyers get an email.",
     "theAmount": "the {{amount}} €",
     "theirMoney": "their money",
     "undoSaleAction": "Yes, cancel sale",
@@ -1614,6 +1615,7 @@
     },
     "content": {
       "hours": "{{from}}–{{to}}",
+      "daysHours": "{{start}}, {{from}} – {{end}}, {{to}}",
       "timeFrom": "{{day}} from {{from}}",
       "timeRange": "{{day}}, {{from}}–{{to}}",
       "kicker": {

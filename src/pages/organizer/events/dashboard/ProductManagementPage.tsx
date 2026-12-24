@@ -22,6 +22,7 @@ import { TeamScanner } from '../../../../components/scanner/TeamScanner';
 import { WalkInProductDialog } from '../../../../components/walkIn/WalkInProductDialog';
 import { WalkInImportDialog } from '../../../../components/walkIn/WalkInImportDialog';
 import { UnifiedReturnDialog } from '../../../../components/products/UnifiedReturnDialog';
+import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 import { InventoryConfirmDialog } from './components/InventoryConfirmDialog';
 import { ReturnLeftoversDialog } from './components/ReturnLeftoversDialog';
 import { leftoversOf } from './components/leftovers';
@@ -1233,6 +1234,7 @@ export function ProductManagementPage() {
         type={activeAction?.type || null}
         productTitle={activeAction?.productTitle}
         saleAmount={activeProduct?.sale?.totalAmount}
+        priceOffers={!!event && resolveEventFeatures(event).priceOffers}
         locationCategories={locationCategories}
         initialNote={activeProduct?.internalNote}
         idCheck={

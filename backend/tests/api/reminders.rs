@@ -351,12 +351,36 @@ async fn label_data_for_sellers_and_the_team(db: PgPool) {
     assert_eq!(data["format"], "small");
     assert_eq!(
         data["labels"][0],
-        json!({ "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0 })
+        json!({ "format": "small", "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0 })
     );
     assert_eq!(
         data["labels"][1],
-        json!({ "productId": loose, "title": "Ohne Basar", "sortCode": code })
+        json!({ "format": "small", "productId": loose, "title": "Ohne Basar", "sortCode": code })
     );
+
+    // A bazaar with large labels as well: each item keeps the sheet of its own
+    let bikes = fixtures::event(
+        &db,
+        EventSpec {
+            features: json!({ "labelFormat": "standard" }),
+            ..EventSpec::new("Fahrradbörse", organizer)
+        },
+    )
+    .await;
+    let bike = fixtures::product(&db, seller, "Rad", 90.0).await;
+    fixtures::event_product(&db, bikes, bike, "announced").await;
+    let mixed = app
+        .query(
+            "labels.getLabelData",
+            json!({ "productIds": [jacket, bike, loose] }),
+            Some(&as_seller),
+        )
+        .await
+        .body["value"]
+        .clone();
+    assert_eq!(mixed["format"], "standard");
+    let formats: Vec<_> = (0..3).map(|i| &mixed["labels"][i]["format"]).collect();
+    assert_eq!(formats, ["small", "standard", "standard"]);
 
     let team = fixtures::session(&db, organizer).await;
     let for_event = app

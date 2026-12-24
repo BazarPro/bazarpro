@@ -6,6 +6,7 @@ import { CheckCircle2, Clock, Receipt } from 'lucide-react';
 import { api } from '../../../lib/api/functions';
 import { SellerProofButton } from '../../PurchaseProofPage';
 import { Badge } from '../../../components/ui/badge';
+import { ProductPlaceholder } from '../../../components/products/ProductPlaceholder';
 import { StorageImage } from '../../../components/ui/StorageImage';
 import { priceSourceLabel, sellerKeeps } from '../../../lib/saleBreakdown';
 import { formatPrice } from '../../../lib/utils';
@@ -92,12 +93,14 @@ export function MySalesPage() {
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          {item.images[0] && (
+                          {item.images[0] ? (
                             <StorageImage
                               storageId={item.images[0]}
                               alt=""
                               className="h-full w-full object-cover"
                             />
+                          ) : (
+                            <ProductPlaceholder title={item.title} seed={item.title} size="sm" />
                           )}
                         </div>
                         <div className="min-w-0">

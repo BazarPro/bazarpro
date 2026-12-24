@@ -78,7 +78,11 @@ export function TakeAlongPage() {
         .sort((a, b) => a.startDate - b.startDate),
     [events]
   );
-  const target = targets.find((event) => event._id === params.get('event')) ?? targets[0];
+  const target =
+    targets.find((event) => event._id === params.get('event')) ??
+    // Else the next one that still takes items
+    targets.find((event) => getItemRegistrationState(event, now).open) ??
+    targets[0];
 
   if (!products || !events || !categories) return <PageSkeleton />;
 
@@ -197,7 +201,9 @@ export function TakeAlongPage() {
           >
             {targets.map((event) => (
               <option key={event._id} value={event._id}>
-                {event.title}
+                {getItemRegistrationState(event, now).open
+                  ? event.title
+                  : t('takeAlong.closedOption', { event: event.title })}
               </option>
             ))}
           </NativeSelect>

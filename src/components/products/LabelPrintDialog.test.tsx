@@ -5,11 +5,16 @@ import { downloadLabelsPdf } from '../../lib/productQRCodePdf';
 import { LabelPrintDialog } from './LabelPrintDialog';
 
 const client = vi.hoisted(() => ({}));
+const loaded = vi.hoisted(() => ({ value: undefined as unknown }));
 const clashes = vi.hoisted(() => ({ value: undefined as string[] | undefined }));
 vi.mock('../../lib/api/react', () => ({
   useApiClient: () => client,
   useQuery: (_fn: unknown, args: unknown) =>
-    args !== 'skip' && (args as { eventIds?: string[] }).eventIds ? clashes.value : undefined,
+    args === 'skip'
+      ? undefined
+      : (args as { eventIds?: string[] }).eventIds
+        ? clashes.value
+        : loaded.value,
 }));
 vi.mock('../../lib/productQRCodePdf', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/productQRCodePdf')>()),
@@ -59,6 +64,7 @@ function renderDialog(eventId?: string) {
 describe('LabelPrintDialog', () => {
   beforeEach(() => {
     vi.mocked(downloadLabelsPdf).mockClear();
+    loaded.value = undefined;
   });
 
   it('offers the next bazaar with its format and the number of sheets', async () => {
@@ -147,5 +153,27 @@ describe('LabelPrintDialog', () => {
       expect(downloadLabelsPdf).toHaveBeenCalledWith(client, expect.any(Array), undefined, 1)
     );
     expect(vi.mocked(downloadLabelsPdf).mock.calls[0][1]).toHaveLength(43);
+  });
+
+  it('splits items of bazaars with different sheets, each with its free place', async () => {
+    loaded.value = {
+      format: 'standard',
+      labels: [{ format: 'small' }, { format: 'standard' }, { format: 'small' }],
+    };
+    const selection = ['a', 'b', 'c'] as Id<'products'>[];
+    render(<LabelPrintDialog open onOpenChange={() => {}} selection={selection} />);
+    expect(await screen.findByText('2 Etiketten auf 1 A4-Seite')).toBeInTheDocument();
+    expect(screen.getByText('1 Etikett auf 1 A4-Seite')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Erstes freies Feld (kleine Etiketten)'), {
+      target: { value: '40' },
+    });
+    expect(screen.getByText('2 Etiketten auf 2 A4-Seiten')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PDF herunterladen' }));
+    await waitFor(() =>
+      expect(downloadLabelsPdf).toHaveBeenCalledWith(client, selection, undefined, {
+        small: 40,
+        standard: 1,
+      })
+    );
   });
 });

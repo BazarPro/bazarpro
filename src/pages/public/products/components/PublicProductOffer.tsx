@@ -40,6 +40,11 @@ export function PublicProductOffer({
   const { t } = useTranslation('product');
   const location = useLocation();
   const myOffer = useQuery(api.offers.getMyOfferForProduct, isLoggedIn ? { productId } : 'skip');
+  // A new or changed offer would be refused then
+  const agreedWithOther = !!useQuery(
+    api.offers.isAgreedWithOther,
+    isLoggedIn ? { productId } : 'skip'
+  );
   const makeOffer = useMutation(api.offers.makeOffer);
   const withdrawOffer = useMutation(api.offers.withdrawOffer);
   const [amount, setAmount] = useState('');
@@ -125,7 +130,13 @@ export function PublicProductOffer({
             </p>
           )}
 
-          {(showForm || (canOfferAgain && !myOffer)) && myOffer?.status !== 'accepted' ? (
+          {agreedWithOther && (
+            <p className="text-sm text-muted-foreground">{t('offer.agreedWithOther')}</p>
+          )}
+
+          {!agreedWithOther &&
+          (showForm || (canOfferAgain && !myOffer)) &&
+          myOffer?.status !== 'accepted' ? (
             <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="offer-amount">
@@ -160,12 +171,12 @@ export function PublicProductOffer({
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row gap-2">
-              {myOffer?.status === 'pending' && (
+              {myOffer?.status === 'pending' && !agreedWithOther && (
                 <Button variant="outline" className="flex-1" onClick={() => setShowForm(true)}>
                   {t('offer.change')}
                 </Button>
               )}
-              {canOfferAgain && (
+              {canOfferAgain && !agreedWithOther && (
                 <Button variant="outline" className="flex-1" onClick={() => setShowForm(true)}>
                   {t('offer.again')}
                 </Button>

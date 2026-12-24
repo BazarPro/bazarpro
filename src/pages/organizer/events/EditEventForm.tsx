@@ -1622,12 +1622,14 @@ export function EditEventForm({
           takeOver,
           publish,
           step,
+          stepId: WIZARD_STEPS[step]?.id,
           savedAt: Date.now(),
         }),
       });
       clearEventDraft();
       toast.success(t('form.draftSaved'), { description: t('form.draftSavedHint') });
-      navigate('/');
+      // Not "/": with a bazaar that leads to its overview, without the draft
+      navigate('/my-events');
     } catch (error) {
       toast.error(t('form.draftSaveFailed'), { description: getUserFacingErrorMessage(error) });
     } finally {

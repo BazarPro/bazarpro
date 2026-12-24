@@ -82,16 +82,14 @@ const t = (key: string, options?: Record<string, unknown>) =>
 
 const locale = () => (i18n.resolvedLanguage === 'en' ? 'en' : 'de');
 
-/** "Samstag, 18. November 2026" or, over several days, "18. – 20. November 2026" */
+/** "Samstag, 18. November 2026" or, over several days, both with their times */
 export function promoDateLine(event: Pick<PromoEvent, 'startDate' | 'endDate'>): string {
   const start = formatBerlinDate(event.startDate, locale());
   const end = formatBerlinDate(event.endDate, locale());
-  if (start !== end) return `${start} – ${end}`;
-  const hours = t('hours', {
-    from: formatBerlinTime(event.startDate),
-    to: formatBerlinTime(event.endDate),
-  });
-  return `${start} · ${hours}`;
+  const [from, to] = [formatBerlinTime(event.startDate), formatBerlinTime(event.endDate)];
+  // The bazaar has no hours per day, only when it starts and ends
+  if (start !== end) return t('daysHours', { start, from, end, to });
+  return `${start} · ${t('hours', { from, to })}`;
 }
 
 function timeRange(start?: number, end?: number): string {

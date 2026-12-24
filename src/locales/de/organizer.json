@@ -22,9 +22,9 @@
     "titleShort": "Titel muss mindestens 3 Zeichen haben",
     "descriptionShort": "Beschreibung muss mindestens 10 Zeichen haben",
     "locationRequired": "Ort ist erforderlich",
-    "invalidStart": "Ungültiges Startdatum",
+    "invalidStart": "Bitte ein Datum wählen",
     "startInFuture": "Startdatum muss in der Zukunft liegen (frühestens morgen)",
-    "invalidEnd": "Ungültiges Enddatum",
+    "invalidEnd": "Bitte ein Enddatum wählen",
     "categoryRequired": "Mindestens eine Kategorie wählen",
     "contactRequired": "Kontaktinfo erforderlich",
     "maxDiscountRequired": "Bitte einen Höchstrabatt angeben",
@@ -52,7 +52,7 @@
     "adminUnlocked": "Du bist Admin: Du kannst alle Einstellungen ändern, auch die, die für Veranstalter gesperrt sind (z. B. Datum, Provision und Gebühren während des Basars oder nach der Anmeldung der ersten Verkäufer). Prüfe Änderungen an Gebühren und Direktverkauf gut, sie wirken sich auf die Abrechnung aus.",
     "creating": "Wird erstellt…",
     "draftSaved": "Entwurf gespeichert",
-    "draftSavedHint": "Du findest ihn auf deiner Startseite und machst dort weiter, wo du aufgehört hast.",
+    "draftSavedHint": "Du findest ihn unter „Alle Basare“ und machst dort weiter, wo du aufgehört hast.",
     "continueLater": "Später weitermachen",
     "draftSaveFailed": "Entwurf konnte nicht gespeichert werden",
     "draftDiscardFailed": "Entwurf konnte nicht verworfen werden",
@@ -749,7 +749,8 @@
   },
   "confirm": {
     "undoSaleTitle": "Verkauf wirklich stornieren?",
-    "undoSaleText": "Der Verkauf von „{{title}}“ wird gelöscht und der Artikel ist wieder verfügbar. Gib dem Käufer {{money}} zurück und nimm den Artikel wieder entgegen. Preisvorschläge, die durch den Verkauf geschlossen wurden, gelten wieder; die Käufer bekommen eine Mail.",
+    "undoSaleText": "Der Verkauf von „{{title}}“ wird gelöscht und der Artikel ist wieder verfügbar. Gib dem Käufer {{money}} zurück und nimm den Artikel wieder entgegen.",
+    "undoSaleOffers": "Preisvorschläge, die durch den Verkauf geschlossen wurden, gelten wieder; die Käufer bekommen eine Mail.",
     "theAmount": "die {{amount}} €",
     "theirMoney": "sein Geld",
     "undoSaleAction": "Ja, Verkauf stornieren",
@@ -1610,6 +1611,7 @@
     },
     "content": {
       "hours": "{{from}}–{{to}} Uhr",
+      "daysHours": "{{start}}, {{from}} Uhr – {{end}}, {{to}} Uhr",
       "timeFrom": "{{day}} ab {{from}} Uhr",
       "timeRange": "{{day}}, {{from}}–{{to}} Uhr",
       "kicker": {

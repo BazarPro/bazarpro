@@ -4,6 +4,7 @@ import type { Id } from './api/types';
 import { helveticaWidth } from './labelFontMetrics';
 import { MM_PER_PT, planLabel } from './labelLayout';
 import {
+  buildLabelSheets,
   buildLabelsPdf,
   downloadLabelsPdf,
   labelInfoLine,
@@ -131,6 +132,29 @@ describe('labels', () => {
     const ids = Array.from({ length: 1201 }, (_, i) => id(i));
     expect(await downloadLabelsPdf({ query } as never, ids, 'event1' as Id<'events'>)).toBe(3);
     expect(query.mock.calls.map(([, args]) => args.productIds.length)).toEqual([500, 500, 201]);
+  });
+
+  it('puts items of bazaars with different sheets on separate pages', async () => {
+    const label = (n: number, format: 'small' | 'standard') => ({
+      productId: id(n),
+      title: `Teil ${n}`,
+      format,
+    });
+    // 40 small ones from place 2 need two pages, the large one its own
+    const small = Array.from({ length: 40 }, (_, i) => label(i, 'small'));
+    const sheets = buildLabelSheets([
+      { format: 'small', labels: small, startAt: 2 },
+      { format: 'standard', labels: [label(99, 'standard')] },
+    ]);
+    expect(sheets.getNumberOfPages()).toBe(3);
+
+    const query = vi.fn().mockResolvedValue({
+      format: 'standard',
+      labels: [label(1, 'small'), label(2, 'standard'), label(3, 'small')],
+    });
+    const ids = [id(1), id(2), id(3)];
+    const start = { small: 2, standard: 5 };
+    expect(await downloadLabelsPdf({ query } as never, ids, undefined, start)).toBe(3);
   });
 
   it('compresses the labels of a whole bazaar', () => {

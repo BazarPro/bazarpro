@@ -1,3 +1,4 @@
+import { amountValue } from '../../../lib/amountText';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -112,8 +113,8 @@ export function PublicEventProductsPage() {
       const matchesSearch = p.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = !inCategory || inCategory.has(p.productCategory);
       const matchesStatus = isOnOffer(p);
-      const matchesMinPrice = minPrice === '' || p.price >= parseFloat(minPrice);
-      const matchesMaxPrice = maxPrice === '' || p.price <= parseFloat(maxPrice);
+      const matchesMinPrice = minPrice === '' || !(p.price < amountValue(minPrice));
+      const matchesMaxPrice = maxPrice === '' || !(p.price > amountValue(maxPrice));
       return (
         matchesSearch && matchesCategory && matchesStatus && matchesMinPrice && matchesMaxPrice
       );

@@ -44,6 +44,8 @@ struct LabelArgs {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Label {
+    /// The sheet of its bazaar; items without one go on the sheet of the others
+    format: String,
     product_id: Uuid,
     title: String,
     /// The seller's lasting code for sorting back; none on QR-only labels
@@ -227,19 +229,22 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
             None
         };
         let mut seller_number = None;
+        let mut label_format = None;
         if let Some(label_event) = &label_event {
             seller_number = numbered_seller(ctx, label_event, product.vendor_id)
                 .await?
                 .map(|(_, number)| number);
             let format = label_event.resolved_features().label_format;
             if !formats.contains(&format) {
-                formats.push(format);
+                formats.push(format.clone());
             }
+            label_format = Some(format);
             if shows_price_on_label(label_event) {
                 price = Some(product.price);
             }
         }
         labels.push(Label {
+            format: label_format.unwrap_or_default(),
             product_id: product.id,
             size: product
                 .attributes
@@ -253,12 +258,18 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
             price,
         });
     }
-    // Items of bazaars with different sheets: the large labels
+    // Items of bazaars with different sheets: each label names its own. Apps from before
+    // that put all of them on the large one
     let format = if formats.len() == 1 {
         formats.remove(0)
     } else {
         "standard".to_owned()
     };
+    for label in &mut labels {
+        if label.format.is_empty() {
+            label.format.clone_from(&format);
+        }
+    }
     Ok(Labels { format, labels })
 }
 

@@ -121,6 +121,7 @@
     "retry": "Try again"
   },
   "upload": {
+    "remove": "Remove picture {{number}}",
     "processingFailed": "At least one picture could not be processed.",
     "drop": "Drop picture here",
     "choose": "Upload or drag here",

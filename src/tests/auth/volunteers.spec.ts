@@ -39,6 +39,8 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await seller.goto(`/public-events/${eventId}`);
   const mine = seller.getByRole('region', { name: 'Mithelfen' });
   await mine.getByRole('button', { name: /^Mithelfen/ }).click();
+  // The bazaar runs for days with shifts on each: the last ones are folded away
+  await mine.getByRole('button', { name: /weitere anzeigen$/ }).click();
   const join = mine.getByRole('button', { name: 'Bei Abbau zusagen' });
   const leave = mine.getByRole('button', { name: 'Bei Abbau austragen' });
   await organizer.getByRole('button', { name: /Abbau/ }).click();

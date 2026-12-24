@@ -285,7 +285,7 @@ test('new bazaar', async ({ page }) => {
 
   // "Weiter" without a date shows what is missing
   await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page.locator('#startDay')).toHaveAccessibleDescription(/Ungültiges Startdatum/);
+  await expect(page.locator('#startDay')).toHaveAccessibleDescription(/Bitte ein Datum wählen/);
   await expect(page.locator('#endTime')).not.toHaveAttribute('aria-invalid', 'true');
   await snap(page, 'organizer-new-when-where-errors');
 });

@@ -112,3 +112,19 @@ export function berlinStartOfDay(timestamp: number): number {
 export function eveningBefore(timestamp: number): number {
   return berlinStartOfDay(timestamp) - 6 * HOUR;
 }
+
+/** Minutes since midnight on the clock in Berlin. */
+export function berlinMinutes(timestamp: number): number {
+  const clock = berlinClock(timestamp);
+  return clock.getUTCHours() * 60 + clock.getUTCMinutes();
+}
+
+/** That time on the clock in Berlin, `days` after the day of `timestamp`. */
+export function berlinDayAt(timestamp: number, days: number, minutes: number): number {
+  const day = berlinClock(timestamp);
+  const clock =
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + days) + minutes * 60_000;
+  // The offset of about that moment, then of the moment itself: the clocks may just change
+  const guess = clock - berlinOffsetHours(clock) * HOUR;
+  return clock - berlinOffsetHours(guess) * HOUR;
+}

@@ -2483,6 +2483,8 @@ export interface Api {
       {
         format: 'small' | 'standard';
         labels: {
+          /** The sheet of its bazaar; missing from older backends */
+          format?: 'small' | 'standard';
           productId: Id<'products'>;
           title: string;
           sellerNumber: number | undefined;
@@ -2909,6 +2911,8 @@ export interface Api {
         buyerName: string;
       } | null
     >;
+    /** The seller accepted the offer of someone else: no new ones */
+    isAgreedWithOther: FunctionReference<'query', { productId: Id<'products'> }, boolean>;
     getAcceptedOffersForEventProduct: FunctionReference<
       'query',
       { eventProductId: Id<'eventProducts'> },

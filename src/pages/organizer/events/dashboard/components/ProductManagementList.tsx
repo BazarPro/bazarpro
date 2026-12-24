@@ -386,7 +386,7 @@ function ProductRow({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end">
-        <div className="shrink-0 text-right tabular-nums">
+        <div className="shrink-0 tabular-nums sm:text-right">
           {product.pendingPaid !== undefined ? (
             <div className="font-semibold">{formatPrice(product.pendingPaid)} €</div>
           ) : product.sale ? (
