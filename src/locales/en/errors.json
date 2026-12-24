@@ -283,7 +283,8 @@
     "sale": "The organizer has not allowed you to use the cash desk.",
     "return": "The organizer has not allowed you to return items.",
     "payout": "The organizer has not allowed you to settle and pay out sellers.",
-    "cashSummary": "The organizer has not allowed you to see the cash summary."
+    "cashSummary": "The organizer has not allowed you to see the cash summary.",
+    "sellerData": "The organizer has not allowed you to see the sellers' data."
   },
   "exclusion": {
     "hasItems": "The seller still has announced items at this bazaar. Reject them as not handed in first.",

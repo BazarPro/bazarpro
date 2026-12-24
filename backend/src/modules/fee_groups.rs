@@ -65,15 +65,6 @@ impl SellerFees {
     /// The fees of a group: cap and item limit fall back to the bazaar's
     pub fn of_group(event: &Event, group: &FeeGroup) -> Self {
         let base = Self::of_event(event);
-        // Finished shifts lower only the commission; 0 % means no least commission either
-        if group.assignment == FeeGroupAssignment::Shifts {
-            return Self {
-                group: Some(group.clone()),
-                commission: group.commission,
-                min_commission: base.min_commission.filter(|_| !group.commission.is_zero()),
-                ..base
-            };
-        }
         Self {
             group: Some(group.clone()),
             commission: group.commission,

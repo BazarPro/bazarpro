@@ -947,8 +947,8 @@ async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
     assert_eq!(m.my_group(&a).await["applied"], "shifts");
     let vendor = m.vendor(seller).await;
     assert_eq!(vendor["feeGroup"]["label"], "shifts");
-    // Only the commission is lower: the intake fee of 1 € stays
-    assert_eq!(vendor["payout"], json!(99.));
+    // A step has all fees of its own, like any other group: here no intake fee of 1 €
+    assert_eq!(vendor["payout"], json!(100.));
 }
 
 fn step(id: &str, minimum: u32, supplies: bool, commission: f64) -> Value {
@@ -1069,7 +1069,7 @@ async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
         .ok();
     // Without a choice an appointment gives everything
     m.set_helper("addCoOrganizerForEvent", anna, None).await;
-    assert_eq!(m.rights(&a).await.as_array().unwrap().len(), 5);
+    assert_eq!(m.rights(&a).await.as_array().unwrap().len(), 6);
     // Leaving the bazaar ends the shift and its rights, not the appointment
     m.app
         .mutation("events.leaveEvent", json!({"eventId":m.event}), Some(&a))

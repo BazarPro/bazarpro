@@ -695,6 +695,8 @@ export type VendorWithCalculations = {
   hasMoney: boolean;
   grossRevenue: number;
   totalDiscount: number;
+  /** The viewer may not see the seller's amounts (right `sellerData`): they are 0 */
+  amountsHidden?: boolean | undefined;
   isHelper: boolean;
   /** What the helper may do, in person and by shifts; only for helpers */
   helperPermissions?: HelperPermission[] | undefined;

@@ -72,7 +72,14 @@ export type EventRoles = (typeof EVENT_ROLES)[number];
  * What a helper may do at a bazaar; the organizer chooses per helper. Organizers and
  * admins may always do everything (backend: event_roles::Permission).
  */
-export const HELPER_PERMISSIONS = ['intake', 'sale', 'return', 'payout', 'cashSummary'] as const;
+export const HELPER_PERMISSIONS = [
+  'intake',
+  'sale',
+  'return',
+  'payout',
+  'cashSummary',
+  'sellerData',
+] as const;
 export type HelperPermission = (typeof HELPER_PERMISSIONS)[number];
 
 /**

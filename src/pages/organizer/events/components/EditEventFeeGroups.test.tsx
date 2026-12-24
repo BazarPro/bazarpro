@@ -28,11 +28,18 @@ function Form({
   registeredIds = [] as string[],
   error = false,
   volunteerPlan = true,
+  intakeFee = undefined as number | undefined,
 }) {
   const methods = useForm({
     defaultValues: {
       commission: 10,
-      features: { maxFeesPerSeller: 20, maxItemsPerSeller: 20, feeGroups: groups, volunteerPlan },
+      features: {
+        intakeFee,
+        maxFeesPerSeller: 20,
+        maxItemsPerSeller: 20,
+        feeGroups: groups,
+        volunteerPlan,
+      },
     },
     errors: error ? LABEL_ERROR : undefined,
   });
@@ -61,7 +68,7 @@ describe('EditEventFeeGroups', () => {
   });
 
   it('lets helpers pay less in one way only: by role or by finished shifts', () => {
-    render(<Form groups={[members]} volunteerPlan={false} />);
+    render(<Form groups={[members]} volunteerPlan={false} intakeFee={1} />);
     const question = screen.getByLabelText('Zahlen Helfer weniger Gebühren?');
     expect(question).toHaveValue('none');
     fireEvent.change(question, { target: { value: 'helpers' } });
@@ -73,13 +80,32 @@ describe('EditEventFeeGroups', () => {
     fireEvent.change(question, { target: { value: 'shifts' } });
     // Finished shifts need the volunteer plan
     expect(plan).toBe(true);
+    // The last step goes with the question
+    expect(screen.queryByRole('button', { name: 'Stufe entfernen' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stufe hinzufügen' }));
     expect(current.map((group) => group.assignment)).toEqual(['selfDeclared', 'shifts', 'shifts']);
-    expect(current[2]).toMatchObject({ minimum: 2, commission: 2, supplies: false });
-    fireEvent.change(screen.getAllByLabelText('Ab')[1], { target: { value: '3' } });
-    fireEvent.change(screen.getAllByLabelText('Was zählt')[1], { target: { value: 'true' } });
-    expect(current[2]).toMatchObject({ minimum: 3, supplies: true });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Stufe entfernen' })[0]);
+    // The bazaar's intake fee stays until the organizer lowers it, too
+    expect(current[2]).toMatchObject({ minimum: 2, commission: 2, supplies: false, intakeFee: 1 });
+
+    // The same fields as every other group, and what it takes to get there
+    fireEvent.change(screen.getByLabelText('Ab'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Was zählt'), { target: { value: 'true' } });
+    fireEvent.change(screen.getByLabelText('Annahmegebühr'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Max. Artikel'), { target: { value: '40' } });
+    expect(current[2]).toMatchObject({
+      minimum: 3,
+      supplies: true,
+      intakeFee: 0,
+      maxItemsPerSeller: 40,
+    });
+    expect(screen.queryByLabelText('Wer gehört dazu?')).not.toBeInTheDocument();
+    // Without a name it is called by what it needs
+    const name = screen.getByLabelText('Name der Stufe (optional)');
+    expect(name).toHaveAttribute('placeholder', 'Helferbonus ab 3 Mitbringlisten');
+    expect(screen.getByText('Helferbonus ab 3 Mitbringlisten')).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: 'Kuchenbäcker' } });
+    expect(screen.getByText('Kuchenbäcker')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stufe entfernen' }));
     expect(current).toHaveLength(2);
 
     fireEvent.change(question, { target: { value: 'none' } });
@@ -90,6 +116,7 @@ describe('EditEventFeeGroups', () => {
     const step = { ...members, id: 'one', assignment: 'shifts' as const, minimum: 1 };
     render(<Form groups={[step]} feeLock="sellers" registeredIds={['one']} />);
     expect(screen.getByLabelText('Zahlen Helfer weniger Gebühren?')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Vereinsmitglieder/ }));
     expect(screen.getByLabelText('Ab')).toHaveValue(1);
     expect(screen.getByLabelText('Was zählt')).toBeDisabled();
     // Steps are no fee groups

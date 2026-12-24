@@ -98,6 +98,7 @@ import {
   MAX_FEE_GROUPS,
   MAX_SHIFT_STEPS,
   extraHelperGroups,
+  isStepName,
   type FeeGroup,
 } from '../../../shared/feeGroups';
 import { PageSkeleton } from '../../../components/ui/loading';
@@ -249,7 +250,7 @@ const buildEventSchema = (
           .array(
             z.object({
               id: z.string(),
-              /** Required below, except for the steps by shifts: they name themselves */
+              /** Required below, except for the steps by shifts: without one they are called by what they need */
               label: z.string().trim().max(60),
               commission: z
                 .number(zodMessage('form.minPercent', 'organizer'))
@@ -303,7 +304,7 @@ const buildEventSchema = (
                   });
                 }
                 seen.add(step);
-                return;
+                if (!group.label.trim()) return;
               }
               const label = group.label.trim().toLowerCase();
               if (!label || seen.has(label)) {
@@ -560,6 +561,8 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     maxFeesPerSeller: features.maxFeesPerSeller,
     feeGroups: (stored?.feeGroups ?? []).map((group) => ({
       ...group,
+      // Its own name shows as placeholder and follows the number of shifts
+      label: group.assignment === 'shifts' && isStepName(group.label) ? '' : group.label,
       minCommission: group.minCommission ?? NaN,
       intakeFee: group.intakeFee ?? NaN,
       maxFeesPerSeller: group.maxFeesPerSeller ?? NaN,

@@ -1,7 +1,7 @@
 import { formatPrice } from './utils';
 import { commissionOf, leastCommissionApplies } from '../shared/commission';
 import { feeCapCredit } from '../shared/feeCap';
-import { compareFees, eventFees, groupFees, type FeeGroup } from '../shared/feeGroups';
+import { compareFees, eventFees, groupFees, isStepName, type FeeGroup } from '../shared/feeGroups';
 import { resolveEventFeatures, type StoredEventFeatures } from '../shared/eventFeatures';
 import { formatBerlinRange, formatBerlinTime } from '../shared/berlinTime';
 import { feeExampleFor, type FeeExampleCase } from './eventTypes';
@@ -179,9 +179,10 @@ export interface FeeGroupTerms {
   how: string;
 }
 
-/** The group's name; the steps for finished shifts are called by what they need. */
+/** The group's name; a step for finished shifts without one is called by what it needs. */
 export function feeGroupLabel(group: FeeGroup): string {
-  if (group.assignment !== 'shifts') return group.label.trim();
+  const label = group.label.trim();
+  if (group.assignment !== 'shifts' || (label && !isStepName(label))) return label;
   return text(group.supplies ? 'stepLists' : 'stepShifts', {
     count: givenNumber(group.minimum) ?? 1,
   });

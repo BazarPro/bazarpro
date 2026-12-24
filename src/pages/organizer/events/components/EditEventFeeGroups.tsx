@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, HandHeart, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
-import { Label } from '../../../../components/ui/label';
 import { NativeSelect } from '../../../../components/ui/native-select';
 import { FieldError } from '../../../../components/ui/field-error';
 import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { cn, formatPrice } from '../../../../lib/utils';
-import { feeGroupAdvantages, type FeeLock } from '../../../../lib/sellerFees';
+import { feeGroupAdvantages, feeGroupLabel, type FeeLock } from '../../../../lib/sellerFees';
 import {
   isForHelpers,
   MAX_FEE_GROUPS,
@@ -94,7 +93,7 @@ type GroupErrors = Partial<Record<keyof FeeGroupForm, { message?: string }>>;
 type HelperFees = 'none' | 'helpers' | 'shifts';
 
 /**
- * Lower fees for helpers, and the fee groups of the bazaar (#302): own fees for club members
+ * Lower fees for helpers, by role or in steps by finished shifts, and the fee groups of the bazaar (#302): own fees for club members
  * and others. Each group is a row with its fees in short; one opens to change it. Once
  * sellers registered, a group that existed then cannot be removed and its fees only go down.
  */
@@ -143,7 +142,7 @@ export function EditEventFeeGroups({
       proofHint: '',
       ...values,
     } satisfies FeeGroupForm);
-    if (assignment !== 'shifts') setOpen(id);
+    setOpen(id);
   };
 
   const has = (assignment: FeeGroupAssignment) =>
@@ -163,6 +162,8 @@ export function EditEventFeeGroups({
   const helperFeesFixed =
     running ||
     (!!feeLock && groups.some((group) => isForHelpers(group) && registeredIds.includes(group.id)));
+  /** The fees every step starts with, to be lowered; the shifts change only what they say */
+  const bazaarFees = { minCommission: eventLeast, intakeFee: eventIntakeFee };
   /** A start to change: half of what the step before pays */
   const half = (value: number | undefined) => (given(value) ? Math.floor(value / 2) : 0);
 
@@ -174,7 +175,14 @@ export function EditEventFeeGroups({
     if (old.length > 0) remove(old);
     if (next === 'shifts') {
       setValue('features.volunteerPlan', true, { shouldDirty: true });
-      if (!back) create('shifts', { minimum: 1, supplies: false, commission: half(commission) });
+      if (!back) {
+        create('shifts', {
+          ...bazaarFees,
+          minimum: 1,
+          supplies: false,
+          commission: half(commission),
+        });
+      }
     } else if (next === 'helpers') {
       create('helpers', { label: t('helperFees.groupName'), commission: half(commission) });
     }
@@ -185,6 +193,10 @@ export function EditEventFeeGroups({
       groups[index].supplies ? [] : [groups[index].minimum].filter(given)
     );
     create('shifts', {
+      minCommission: last?.minCommission,
+      intakeFee: last?.intakeFee,
+      maxFeesPerSeller: last?.maxFeesPerSeller,
+      maxItemsPerSeller: last?.maxItemsPerSeller,
       minimum: Math.max(0, ...reached) + 1,
       supplies: false,
       commission: half(last?.commission),
@@ -213,8 +225,11 @@ export function EditEventFeeGroups({
         maxItemsPerSeller: given(group.maxItemsPerSeller) ? group.maxItemsPerSeller : undefined,
         assignment: group.assignment,
       }),
-      t(`feeGroups.assignment.${group.assignment}Short`),
-    ].join(' · ');
+      // The name of a step says it already
+      group.assignment !== 'shifts' && t(`feeGroups.assignment.${group.assignment}Short`),
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   /** One group: its fees in short, open to change them */
   const groupRow = (index: number) => {
@@ -225,6 +240,10 @@ export function EditEventFeeGroups({
     const fixed = !!feeLock && registeredIds.includes(group.id);
     const prefix = `features.feeGroups.${index}`;
     const domId = `fee-group-${index}`;
+    const step = group.assignment === 'shifts';
+    const name = feeGroupLabel(group);
+    // The last step goes with the choice whether helpers pay less
+    const removable = step ? steps.length > 1 : group.assignment !== 'helpers';
     return (
       <li key={fields[index].id}>
         <button
@@ -238,7 +257,7 @@ export function EditEventFeeGroups({
             aria-hidden
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
           >
-            {group.assignment === 'helpers' ? (
+            {isForHelpers(group) ? (
               <HandHeart className="h-4 w-4" />
             ) : (
               <Users className="h-4 w-4" />
@@ -248,10 +267,10 @@ export function EditEventFeeGroups({
             <span
               className={cn(
                 'block truncate text-sm font-medium',
-                !group.label.trim() && 'text-muted-foreground italic'
+                !name && 'text-muted-foreground italic'
               )}
             >
-              {group.label.trim() || t('feeGroups.unnamed')}
+              {name || t('feeGroups.unnamed')}
             </span>
             <span className="block text-xs text-muted-foreground sm:truncate">
               {summary(group)}
@@ -275,12 +294,14 @@ export function EditEventFeeGroups({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 htmlFor={`${domId}-label`}
-                label={t('feeGroups.label')}
+                label={t(step ? 'helperFees.stepName' : 'feeGroups.label')}
                 error={error?.label?.message}
               >
                 <Input
                   id={`${domId}-label`}
-                  placeholder={t('feeGroups.labelPlaceholder')}
+                  placeholder={
+                    step ? feeGroupLabel({ ...group, label: '' }) : t('feeGroups.labelPlaceholder')
+                  }
                   maxLength={60}
                   {...register(`${prefix}.label`)}
                 />
@@ -301,6 +322,41 @@ export function EditEventFeeGroups({
                     <option value="manual">{t('feeGroups.assignment.manual')}</option>
                   </NativeSelect>
                 </Field>
+              )}
+              {step && (
+                <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3">
+                  <Field htmlFor={`${domId}-minimum`} label={t('helperFees.from')}>
+                    <UnitInput
+                      id={`${domId}-minimum`}
+                      min={1}
+                      max={250}
+                      readOnly={running}
+                      {...register(`${prefix}.minimum`, { valueAsNumber: true })}
+                    />
+                  </Field>
+                  <Field htmlFor={`${domId}-kind`} label={t('helperFees.kind')}>
+                    <Controller
+                      control={control}
+                      name={`${prefix}.supplies`}
+                      render={({ field }) => (
+                        <NativeSelect
+                          id={`${domId}-kind`}
+                          disabled={running || fixed}
+                          value={String(!!field.value)}
+                          onChange={(e) => field.onChange(e.target.value === 'true')}
+                        >
+                          <option value="false">{t('helperFees.kindShifts')}</option>
+                          <option value="true">{t('helperFees.kindSupplies')}</option>
+                        </NativeSelect>
+                      )}
+                    />
+                  </Field>
+                  {error?.minimum?.message && (
+                    <div className="col-span-2 mt-2">
+                      <FieldError>{error.minimum.message}</FieldError>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
@@ -404,7 +460,7 @@ export function EditEventFeeGroups({
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">{fixed && t('feeGroups.fixed')}</p>
-              {group.assignment !== 'helpers' && (
+              {removable && (
                 <Button
                   type="button"
                   variant="danger"
@@ -415,7 +471,8 @@ export function EditEventFeeGroups({
                     setOpen(null);
                   }}
                 >
-                  <Trash2 className="mr-1.5 h-4 w-4" /> {t('feeGroups.remove')}
+                  <Trash2 className="mr-1.5 h-4 w-4" />{' '}
+                  {t(step ? 'helperFees.removeStep' : 'feeGroups.remove')}
                 </Button>
               )}
             </div>
@@ -452,19 +509,7 @@ export function EditEventFeeGroups({
         )}
         {helperFees === 'shifts' && (
           <div className="space-y-3">
-            <ul className="space-y-3">
-              {steps.map((index) => (
-                <ShiftStep
-                  key={fields[index].id}
-                  index={index}
-                  error={groupErrors?.[index]}
-                  running={running}
-                  fixed={!!feeLock && registeredIds.includes(groups[index].id)}
-                  // The last one goes with the choice above
-                  onRemove={steps.length > 1 ? () => remove(index) : undefined}
-                />
-              ))}
-            </ul>
+            <ul className="divide-y rounded-lg border">{steps.map(groupRow)}</ul>
             {!running && steps.length < MAX_SHIFT_STEPS && (
               <Button type="button" variant="outline" size="sm" onClick={addStep}>
                 <Plus className="mr-1.5 h-4 w-4" /> {t('helperFees.addStep')}
@@ -493,89 +538,5 @@ export function EditEventFeeGroups({
         )}
       </div>
     </>
-  );
-}
-
-/** "Ab 3 Schichten zahlen Helfer 5 %": one step of the lower fees by finished shifts */
-function ShiftStep({
-  index,
-  error,
-  running,
-  fixed,
-  onRemove,
-}: {
-  index: number;
-  error?: GroupErrors;
-  running: boolean;
-  /** Sellers registered with it: it stays and only gets better */
-  fixed: boolean;
-  onRemove?: () => void;
-}) {
-  const { t } = useTranslation('organizer');
-  const { control, register } = useFormContext();
-  const prefix = `features.feeGroups.${index}`;
-  const id = `shift-step-${index}`;
-  const message = error?.minimum?.message ?? error?.commission?.message;
-  return (
-    <li className="space-y-1.5 max-sm:rounded-lg max-sm:border max-sm:p-3">
-      {/* Phones: two rows, else "Mitbringlisten" would be cut off */}
-      <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-end gap-2 sm:flex">
-        <div className="space-y-1.5 sm:w-16">
-          <Label htmlFor={`${id}-minimum`}>{t('helperFees.from')}</Label>
-          <Input
-            id={`${id}-minimum`}
-            type="number"
-            min={1}
-            max={250}
-            readOnly={running}
-            aria-readonly={running}
-            {...register(`${prefix}.minimum`, { valueAsNumber: true })}
-          />
-        </div>
-        <div className="min-w-0 space-y-1.5 sm:max-w-56 sm:flex-1">
-          <Label htmlFor={`${id}-kind`}>{t('helperFees.kind')}</Label>
-          <Controller
-            control={control}
-            name={`${prefix}.supplies`}
-            render={({ field }) => (
-              <NativeSelect
-                id={`${id}-kind`}
-                disabled={running || fixed}
-                value={String(!!field.value)}
-                onChange={(e) => field.onChange(e.target.value === 'true')}
-              >
-                <option value="false">{t('helperFees.kindShifts')}</option>
-                <option value="true">{t('helperFees.kindSupplies')}</option>
-              </NativeSelect>
-            )}
-          />
-        </div>
-        <div className="space-y-1.5 sm:w-24">
-          <Label htmlFor={`${id}-commission`}>{t('feeGroups.commission')}</Label>
-          <UnitInput
-            id={`${id}-commission`}
-            unit="%"
-            step={0.5}
-            max={100}
-            readOnly={running}
-            {...register(`${prefix}.commission`, { valueAsNumber: true })}
-          />
-        </div>
-        {onRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="max-sm:justify-self-end"
-            aria-label={t('helperFees.removeStep')}
-            disabled={running || fixed}
-            onClick={onRemove}
-          >
-            <Trash2 />
-          </Button>
-        )}
-      </div>
-      {message && <FieldError>{message}</FieldError>}
-    </li>
   );
 }

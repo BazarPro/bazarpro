@@ -62,6 +62,11 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await helper.goto(management);
   await expect(helper.getByRole('button', { name: /^Kasse/ }).first()).toBeVisible();
   await expect(helper.getByRole('button', { name: 'Helferplan' })).toHaveCount(0);
+  // The cash desk alone shows neither contact details nor revenue of the sellers
+  await helper.goto(`/events/view/${eventId}/sellers`);
+  await expect(helper.getByRole('columnheader', { name: 'Teilnehmer' })).toBeVisible();
+  await expect(helper.getByRole('columnheader', { name: 'Umsatz' })).toHaveCount(0);
+  await expect(helper.getByRole('main')).not.toContainText('@bazarpro.de');
   await helper.close();
   await confirm.click();
   await expect(dialog.getByText('Bestätigt', { exact: true })).toBeVisible();

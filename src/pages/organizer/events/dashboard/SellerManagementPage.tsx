@@ -38,7 +38,7 @@ import {
   BadgePercent,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
-import { formatPrice } from '../../../../lib/utils';
+import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Button } from '../../../../components/ui/button';
@@ -236,6 +236,9 @@ export function SellerManagementPage() {
   if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
 
   // The role column only when someone in the list has one: else it stays empty
+  // Helpers without the right to them get neither contact details nor amounts
+  const showData = can('sellerData');
+  const showAmounts = !vendors?.some((v) => v.amountsHidden);
   const showRoles = filteredVendors.some(
     (v) => v.isHelper || event?.organizerId === v._id || activeFilter === 'helpers'
   );
@@ -410,7 +413,7 @@ export function SellerManagementPage() {
           )}
           <SearchInput
             className="w-full sm:w-72"
-            placeholder={t('sellers.search')}
+            placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -443,8 +446,10 @@ export function SellerManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t('sellers.participant')}</TableHead>
-                <TableHead>{t('sellers.details')}</TableHead>
-                <TableHead className="text-right">{t('sellers.revenue')}</TableHead>
+                {showData && <TableHead>{t('sellers.details')}</TableHead>}
+                {showAmounts && (
+                  <TableHead className="text-right">{t('sellers.revenue')}</TableHead>
+                )}
                 <TableHead className="text-center">{t('sellers.status')}</TableHead>
                 {showRoles && <TableHead className="text-center">{t('sellers.role')}</TableHead>}
                 <TableHead className="w-[50px]"></TableHead>
@@ -454,7 +459,7 @@ export function SellerManagementPage() {
               {filteredVendors.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={showRoles ? 6 : 5}
+                    colSpan={3 + [showData, showAmounts, showRoles].filter(Boolean).length}
                     className="h-32 text-center text-muted-foreground italic"
                   >
                     {emptyText ?? t('sellers.noneForFilter')}
@@ -491,25 +496,29 @@ export function SellerManagementPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-normal">
-                        <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                          {(v.email ?? v.contactEmail) && (
-                            <div className="flex items-center gap-1.5">
-                              <Mail className="h-3 w-3" /> {v.email ?? v.contactEmail}
-                            </div>
-                          )}
-                          {v.phone && (
-                            <div className="flex items-center gap-1.5">
-                              <Phone className="h-3 w-3" /> {v.phone}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="font-medium tabular-nums">
-                          {formatPrice(v.totalRevenue)} €
-                        </div>
-                      </TableCell>
+                      {showData && (
+                        <TableCell className="whitespace-normal">
+                          <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            {(v.email ?? v.contactEmail) && (
+                              <div className="flex items-center gap-1.5">
+                                <Mail className="h-3 w-3" /> {v.email ?? v.contactEmail}
+                              </div>
+                            )}
+                            {v.phone && (
+                              <div className="flex items-center gap-1.5">
+                                <Phone className="h-3 w-3" /> {v.phone}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                      )}
+                      {showAmounts && (
+                        <TableCell className="text-right">
+                          <div className="font-medium tabular-nums">
+                            {formatPrice(v.totalRevenue)} €
+                          </div>
+                        </TableCell>
+                      )}
                       <TableCell className="text-center">
                         <SettlementBadge vendor={v} />
                       </TableCell>
@@ -591,13 +600,15 @@ export function SellerManagementPage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 pt-2 border-t">
-                    <div>
-                      <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
-                      <div className="text-base font-semibold tabular-nums">
-                        {formatPrice(v.totalRevenue)} €
+                    {showAmounts && (
+                      <div>
+                        <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
+                        <div className="text-base font-semibold tabular-nums">
+                          {formatPrice(v.totalRevenue)} €
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right">
+                    )}
+                    <div className={cn(showAmounts && 'text-right')}>
                       <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
                       <SettlementBadge vendor={v} />
                     </div>

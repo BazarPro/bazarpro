@@ -74,15 +74,18 @@ pub enum Permission {
     Payout,
     /// See the cash summary (Kassensturz)
     CashSummary,
+    /// See the sellers' contact details, addresses and revenue (`SellerView`)
+    SellerData,
 }
 
 impl Permission {
-    pub const ALL: [Permission; 5] = [
+    pub const ALL: [Permission; 6] = [
         Self::Intake,
         Self::Sale,
         Self::Return,
         Self::Payout,
         Self::CashSummary,
+        Self::SellerData,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -92,6 +95,7 @@ impl Permission {
             Self::Return => "return",
             Self::Payout => "payout",
             Self::CashSummary => "cashSummary",
+            Self::SellerData => "sellerData",
         }
     }
 
@@ -107,6 +111,7 @@ impl Permission {
             Self::Return => "helper.return",
             Self::Payout => "helper.payout",
             Self::CashSummary => "helper.cashSummary",
+            Self::SellerData => "helper.sellerData",
         })
     }
 }
@@ -180,6 +185,68 @@ pub async fn permissions(
     Ok(team_permissions(conn, event, user)
         .await?
         .unwrap_or_default())
+}
+
+/// How much of the sellers the viewer sees: name, number and state of the settlement always,
+/// the rest with the right to it or where their task needs it.
+#[derive(Clone, Copy)]
+pub struct SellerView {
+    /// Mail, phone and everything else of the account
+    contact: bool,
+    /// The intake compares it with the ID card where the bazaar records the sellers
+    address: bool,
+    /// Revenue, fees and payout; whoever settles needs them too
+    money: bool,
+}
+
+impl SellerView {
+    fn of(permissions: &[Permission], keeps_record: bool) -> Self {
+        let has = |permission| permissions.contains(&permission);
+        let all = has(Permission::SellerData);
+        Self {
+            contact: all,
+            address: all || (keeps_record && has(Permission::Intake)),
+            money: all || has(Permission::Payout),
+        }
+    }
+
+    /// Without what the viewer may not see
+    pub fn user(self, user: User) -> User {
+        if self.contact {
+            return user;
+        }
+        let address = self.address;
+        User {
+            email: None,
+            email_verified_at: None,
+            phone: None,
+            phone_verified_at: None,
+            contact_email: None,
+            is_mail_confirmed: None,
+            last_login_at: None,
+            notification_prefs: None,
+            check_in_token_expires_at: None,
+            street: user.street.filter(|_| address),
+            city: user.city.filter(|_| address),
+            zip_code: user.zip_code.filter(|_| address),
+            country: user.country.filter(|_| address),
+            ..user
+        }
+    }
+}
+
+/// Signed in and in the event team, with what the viewer sees of its sellers.
+pub async fn require_seller_view(ctx: &mut Ctx, event: Uuid) -> AppResult<SellerView> {
+    let user = ctx.require_user()?;
+    // The answer depends on the rights, which are stored on the role
+    ctx.read(Topic::Event(event));
+    let permissions = team_permissions(ctx.conn(), event, user)
+        .await?
+        .ok_or_else(|| AppError::forbidden("auth.forbidden"))?;
+    let keeps_record = docs::event(ctx.conn(), event)
+        .await?
+        .is_some_and(|event| keeps_seller_record(&event));
+    Ok(SellerView::of(&permissions, keeps_record))
 }
 
 /// Signed in and in the event team with the permission. Outside the team the answer is the
@@ -538,6 +605,7 @@ pub enum Settlement {
 pub struct VendorWithCalculations {
     #[serde(flatten)]
     pub user: User,
+    /// The amounts below are 0 for a viewer who may not see them (`amounts_hidden`)
     pub total_revenue: Decimal,
     pub commission: Decimal,
     /// Fixed fee per accepted item, kept from the payout
@@ -556,6 +624,8 @@ pub struct VendorWithCalculations {
     pub has_money: bool,
     pub gross_revenue: Decimal,
     pub total_discount: Decimal,
+    /// The viewer may not see the seller's amounts
+    pub amounts_hidden: Option<bool>,
     pub is_helper: bool,
     /// What the helper may do, by appointment and by shifts; only for helpers
     pub helper_permissions: Option<Vec<Permission>>,
@@ -581,6 +651,34 @@ pub struct VendorWithCalculations {
     pub min_commission: Option<Decimal>,
     /// Has not announced any item yet (#304, `event_seller::WITHOUT_ITEMS`)
     pub without_items: Option<bool>,
+}
+
+impl VendorWithCalculations {
+    fn seen_with(self, view: SellerView) -> Self {
+        let seller = Self {
+            user: view.user(self.user),
+            ..self
+        };
+        if view.money {
+            return seller;
+        }
+        Self {
+            total_revenue: Decimal::ZERO,
+            commission: Decimal::ZERO,
+            intake_fee: IntakeFee {
+                per_item: seller.intake_fee.per_item,
+                items: 0,
+                total: Decimal::ZERO,
+            },
+            fee_cap_credit: Decimal::ZERO,
+            payout: Decimal::ZERO,
+            received_directly: Decimal::ZERO,
+            gross_revenue: Decimal::ZERO,
+            total_discount: Decimal::ZERO,
+            amounts_hidden: Some(true),
+            ..seller
+        }
+    }
 }
 
 /// A seller's fee group as the team sees it.
@@ -769,6 +867,7 @@ pub async fn load_vendors_with_calculations(
             has_money,
             gross_revenue,
             total_discount: gross_revenue - total_revenue,
+            amounts_hidden: None,
             is_helper: helper_permissions.is_some(),
             helper_permissions,
             own_permissions,
@@ -801,7 +900,7 @@ async fn get_vendors_for_event(
     ctx: &mut Ctx,
     args: EventArgs,
 ) -> AppResult<Vec<VendorWithCalculations>> {
-    require_team(ctx, args.event_id.0).await?;
+    let view = require_seller_view(ctx, args.event_id.0).await?;
     let mut vendors = load_vendors_with_calculations(ctx, args.event_id.0).await?;
     let without_items: HashSet<Uuid> =
         super::event_seller::sellers_without_items(ctx.conn(), args.event_id.0)
@@ -811,7 +910,10 @@ async fn get_vendors_for_event(
     for vendor in &mut vendors {
         vendor.without_items = without_items.contains(&vendor.user.id).then_some(true);
     }
-    Ok(vendors)
+    Ok(vendors
+        .into_iter()
+        .map(|vendor| vendor.seen_with(view))
+        .collect())
 }
 
 #[derive(Deserialize)]

@@ -436,6 +436,7 @@
     "broadcast": "Message to sellers",
     "walkIn": "Seller without account",
     "search": "Name, email or number",
+    "searchName": "Name or number",
     "all": "All",
     "open": "Open",
     "paid": "Paid",
@@ -480,13 +481,14 @@
     "savePermissions": "Save",
     "permissionsSaved": "Rights of {{name}} saved",
     "permissionsLegend": "Helper rights",
-    "permissionsAlways": "All helpers may view items and participants and print labels and receipts.",
+    "permissionsAlways": "All helpers may view items and participants and print labels and receipts. Of the participants they see name, number and state of the settlement.",
     "permissions": {
       "intake": "Intake: accept items, add sellers on site",
       "sale": "Cash desk: record and cancel sales",
       "return": "Return: give items back to sellers",
       "payout": "Settle and pay out sellers",
-      "cashSummary": "See the cash summary and the settlement export"
+      "cashSummary": "See the cash summary, with seller data also the settlement export",
+      "sellerData": "Seller data: see the sellers' contact details, address and revenue"
     },
     "exclude": "Exclude from the bazaar",
     "excludeTitle": "Exclude {{name}} from the bazaar?",
@@ -533,7 +535,8 @@
       "sale": "Checkout",
       "return": "Returns",
       "payout": "Payout",
-      "cashSummary": "Cash summary"
+      "cashSummary": "Cash summary",
+      "sellerData": "Seller data"
     }
   },
   "settle": {
@@ -1725,7 +1728,8 @@
     "kindSupplies": "Supply lists",
     "addStep": "Add level",
     "removeStep": "Remove level",
-    "stepsHint": "Only what you confirmed in the volunteer plan counts, and the cheapest level reached applies. Only the commission changes, all other fees stay as for the bazaar.",
+    "stepName": "Name of the level (optional)",
+    "stepsHint": "Only what you confirmed in the volunteer plan counts. Who reaches several levels gets the one with the lowest commission.",
     "stepNumber": "Enter a whole number from 1 to 250.",
     "stepTwice": "This level already exists."
   },

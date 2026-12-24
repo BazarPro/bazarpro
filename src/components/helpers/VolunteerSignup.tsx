@@ -19,6 +19,7 @@ import {
   type VolunteerEntry,
   type VolunteerTask,
 } from '../../shared/volunteers';
+import { compareFees, eventFees, groupFees } from '../../shared/feeGroups';
 import { feeGroupAdvantages } from '../../lib/sellerFees';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
@@ -69,7 +70,8 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
   const isOpen = toggled ?? hash === HASH;
   const free = open.reduce((sum, task) => sum + freePlaces(task), 0);
   const steps = (event.features?.feeGroups ?? []).filter(
-    (group) => group.assignment === 'shifts' && group.commission < event.commission
+    (group) =>
+      group.assignment === 'shifts' && compareFees(groupFees(event, group), eventFees(event)) < 0
   );
   const visible = showAll ? open : open.slice(0, SHOWN);
   const days = byDay(visible, locale);

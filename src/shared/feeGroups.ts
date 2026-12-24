@@ -26,8 +26,8 @@ export interface FeeGroup {
    * `helpers`: everyone the organizer appointed as helper, and whom they put in by hand.
    * At most one such group per bazaar.
    * `manual`: only whom the organizer puts in by hand.
-   * `shifts`: who finished `minimum` shifts of the volunteer plan. Lowers only the
-   * commission; not together with `helpers`.
+   * `shifts`: who finished `minimum` shifts of the volunteer plan; not together with
+   * `helpers`.
    */
   assignment: FeeGroupAssignment;
   /** Shown to sellers, e.g. "Mitgliedsausweis bei der Abgabe zeigen" */
@@ -42,6 +42,12 @@ export interface FeeGroup {
 export const MAX_FEE_GROUPS = 8;
 /** Steps of lower fees by finished shifts */
 export const MAX_SHIFT_STEPS = 8;
+
+/** The name a step has while the organizer gives it none (`stepShifts` in events.json) */
+export const isStepName = (label: string) =>
+  /^(Helferbonus ab \d+ (Schicht(en)?|Mitbringlisten?)|Helper bonus from \d+ (shifts?|supply lists?))$/.test(
+    label.trim()
+  );
 
 /** Lower fees for helpers: by role or by what they did, set apart from the other groups */
 export const isForHelpers = (group: Pick<FeeGroup, 'assignment'>) =>
@@ -81,14 +87,6 @@ export function eventFees(event: FeesEvent): GroupFees {
 /** The fees of a group; cap and item limit fall back to the bazaar's. */
 export function groupFees(event: FeesEvent, group: FeeGroup): GroupFees {
   const base = eventFees(event);
-  if (group.assignment === 'shifts') {
-    // Finished shifts lower only the commission; 0 % means no least commission either
-    return {
-      ...base,
-      commission: group.commission,
-      minCommission: group.commission > 0 ? base.minCommission : undefined,
-    };
-  }
   return {
     commission: group.commission,
     minCommission: group.minCommission || undefined,

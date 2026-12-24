@@ -436,6 +436,7 @@
     "broadcast": "Nachricht an Verkäufer",
     "walkIn": "Verkäufer ohne Konto",
     "search": "Name, E-Mail oder Nummer",
+    "searchName": "Name oder Nummer",
     "all": "Alle",
     "open": "Offen",
     "paid": "Bezahlt",
@@ -480,13 +481,14 @@
     "savePermissions": "Speichern",
     "permissionsSaved": "Rechte von {{name}} gespeichert",
     "permissionsLegend": "Helfer-Rechte",
-    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer.",
+    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer. Von den Teilnehmern sehen sie Name, Nummer und Stand der Abrechnung.",
     "permissions": {
       "intake": "Warenannahme: Artikel annehmen, Verkäufer vor Ort anlegen",
       "sale": "Kasse: Verkäufe erfassen und stornieren",
       "return": "Rückgabe: Artikel an Verkäufer zurückgeben",
       "payout": "Abrechnung und Auszahlung an Verkäufer",
-      "cashSummary": "Kassensturz und Abrechnungs-Export einsehen"
+      "cashSummary": "Kassensturz einsehen, mit Verkäuferdaten auch den Abrechnungs-Export",
+      "sellerData": "Verkäuferdaten: Kontakt, Adresse und Umsatz der Verkäufer sehen"
     },
     "exclude": "Vom Basar ausschließen",
     "excludeTitle": "{{name}} vom Basar ausschließen?",
@@ -533,7 +535,8 @@
       "sale": "Kasse",
       "return": "Rückgabe",
       "payout": "Auszahlung",
-      "cashSummary": "Kassensturz"
+      "cashSummary": "Kassensturz",
+      "sellerData": "Verkäuferdaten"
     }
   },
   "settle": {
@@ -1721,7 +1724,8 @@
     "kindSupplies": "Mitbringlisten",
     "addStep": "Stufe hinzufügen",
     "removeStep": "Stufe entfernen",
-    "stepsHint": "Es zählen nur Einsätze, die du im Helferplan bestätigt hast, und es gilt die günstigste erreichte Stufe. Nur die Provision ändert sich, alle anderen Gebühren bleiben wie beim Basar.",
+    "stepName": "Name der Stufe (optional)",
+    "stepsHint": "Es zählen nur Einsätze, die du im Helferplan bestätigt hast. Erreicht jemand mehrere Stufen, gilt die mit der niedrigsten Provision.",
     "stepNumber": "Gib eine ganze Zahl von 1 bis 250 ein.",
     "stepTwice": "Diese Stufe gibt es schon."
   },

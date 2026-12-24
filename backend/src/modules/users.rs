@@ -16,7 +16,7 @@ use uuid::Uuid;
 use super::access::require_admin;
 use super::account_deletion;
 use super::docs::{self, User};
-use super::event_roles::{Role, has_any_role, require_team};
+use super::event_roles::{Role, has_any_role, require_seller_view};
 use super::features::{postal_code_digits, profile_country};
 use super::offline;
 use super::seller_records::{
@@ -138,11 +138,14 @@ async fn get_user_by_id(ctx: &mut Ctx, args: UserByIdArgs) -> AppResult<Option<U
         None if viewer != args.user_id.0 => return Err(AppError::forbidden("auth.forbidden")),
         None => {}
         Some(event) => {
-            require_team(ctx, event.0).await?;
+            let view = require_seller_view(ctx, event.0).await?;
             let roles = [Role::Organizer, Role::Coorganizer, Role::Seller];
             if !has_any_role(ctx.conn(), event.0, args.user_id.0, &roles).await? {
                 return Err(AppError::forbidden("auth.forbidden"));
             }
+            ctx.read(Topic::User(args.user_id.0));
+            let user = docs::user(ctx.conn(), args.user_id.0).await?;
+            return Ok(user.map(|user| view.user(user)));
         }
     }
     ctx.read(Topic::User(args.user_id.0));
@@ -319,7 +322,7 @@ struct CheckInArgs {
 /// is the 60-second one from generateCheckInToken or `<user>.<code>[.<code>…]`, the
 /// time-based codes of the user's bazaars; one must be the code for this event.
 async fn get_user_by_check_in_token(ctx: &mut Ctx, args: CheckInArgs) -> AppResult<Option<User>> {
-    require_team(ctx, args.event_id.0).await?;
+    let view = require_seller_view(ctx, args.event_id.0).await?;
     let user = match args.token.split_once('.') {
         // "<user>.<codes>": the time-based codes the phone shows, also offline
         Some((user, codes)) => match Uuid::parse_str(user) {
@@ -355,7 +358,8 @@ async fn get_user_by_check_in_token(ctx: &mut Ctx, args: CheckInArgs) -> AppResu
     };
     let Some(user) = user else { return Ok(None) };
     ctx.read(Topic::User(user));
-    Ok(docs::user(ctx.conn(), user).await?)
+    let user = docs::user(ctx.conn(), user).await?;
+    Ok(user.map(|user| view.user(user)))
 }
 
 #[skip_serializing_none]

@@ -1502,8 +1502,8 @@ fn time_arg(ms: f64, field: &str) -> AppResult<DateTime<Utc>> {
 
 /// Fee groups once sellers registered: none may go and none may get dearer, like the fees
 /// of the bazaar; while it runs they stay as they are. Name and hint may change. A new
-/// helper group applies to the registered helpers at once, so it may not ask more of them
-/// than the bazaar (`commission` is the bazaar's new one).
+/// group for helpers, by role or by shifts, applies on its own, so it may not ask more of
+/// them than the bazaar (`commission` is the bazaar's new one).
 fn check_fee_groups_lock(
     old: &features::EventFeatures,
     new: &features::EventFeatures,
@@ -1512,8 +1512,10 @@ fn check_fee_groups_lock(
 ) -> AppResult<()> {
     let infinite = |value: Option<Decimal>| value.unwrap_or(Decimal::MAX);
     let added_helper_groups = new.fee_groups.iter().filter(|group| {
-        group.assignment == features::FeeGroupAssignment::Helpers
-            && !old.fee_groups.iter().any(|old| old.id == group.id)
+        matches!(
+            group.assignment,
+            features::FeeGroupAssignment::Helpers | features::FeeGroupAssignment::Shifts
+        ) && !old.fee_groups.iter().any(|old| old.id == group.id)
     });
     for group in added_helper_groups {
         if group.commission > commission

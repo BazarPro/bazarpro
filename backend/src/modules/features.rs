@@ -82,8 +82,8 @@ pub enum FeeGroupAssignment {
     Helpers,
     /// Only whom the team puts in by hand; sellers can neither choose nor see it as choice
     Manual,
-    /// Who finished at least `minimum` shifts of the volunteer plan. Lowers only the
-    /// commission; not together with `Helpers`.
+    /// Who finished at least `minimum` shifts of the volunteer plan; not together
+    /// with `Helpers`.
     Shifts,
 }
 

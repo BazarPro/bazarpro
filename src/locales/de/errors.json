@@ -283,7 +283,8 @@
     "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben.",
     "return": "Die Rückgabe hat dir der Veranstalter nicht freigegeben.",
     "payout": "Abrechnung und Auszahlung hat dir der Veranstalter nicht freigegeben.",
-    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben."
+    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben.",
+    "sellerData": "Die Daten der Verkäufer hat dir der Veranstalter nicht freigegeben."
   },
   "exclusion": {
     "hasItems": "Der Verkäufer hat noch angemeldete Artikel bei diesem Basar. Lehne sie zuerst als nicht abgegeben ab.",
