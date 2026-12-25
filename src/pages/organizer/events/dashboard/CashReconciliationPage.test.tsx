@@ -91,11 +91,10 @@ describe('CashReconciliationPage', () => {
   });
 
   it('keeps money paid by transfer in the cash box (#421)', () => {
-    vi.mocked(useQuery).mockReturnValue({
-      ...SUMMARY,
-      vendorsPaidCount: 3,
-      totalTransferred: 45,
-    } as never);
+    vi.mocked(useQuery).mockImplementation(((query: unknown) =>
+      getFunctionName(query) === 'events.getEventFinancialSummary'
+        ? { ...SUMMARY, vendorsPaidCount: 3, totalTransferred: 45 }
+        : undefined) as typeof useQuery);
     renderPage();
     const row = screen.getByText('Überwiesen (von deinem Konto)').parentElement!;
     expect(row).toHaveTextContent('45,00 €');

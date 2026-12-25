@@ -20,7 +20,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage, visitorPart } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage, visitorPart } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -77,7 +77,7 @@ const PostRegistrationSuccessDialog = lazyDialog(
 );
 
 // Only for sellers of bazaars that offer transfers
-const OwnPayoutChoice = visitorPart(
+const OwnPayoutChoice = lazyPart(
   () => import('../../../components/payouts/OwnPayoutChoice'),
   'OwnPayoutChoice'
 );
