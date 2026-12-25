@@ -174,7 +174,7 @@ export function EventPageSidebar({
               <div>
                 <div className="flex items-start gap-2 text-sm">
                   <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
-                  <div>
+                  <div className="min-w-0 wrap-anywhere">
                     <div className="text-muted-foreground">{t('sidebar.location')}</div>
                     <div>{formatEventPlace(event)}</div>
                   </div>

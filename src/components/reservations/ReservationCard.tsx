@@ -128,7 +128,9 @@ export function ReservationCard({
           <ul className="divide-y rounded-lg border text-sm">
             {items.map((item, index) => (
               <li key={index} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
-                <span className={item.releasedAs ? 'text-muted-foreground' : 'font-medium'}>
+                <span
+                  className={`min-w-0 wrap-anywhere ${item.releasedAs ? 'text-muted-foreground' : 'font-medium'}`}
+                >
                   {item.title}
                 </span>
                 <span className="shrink-0 tabular-nums">

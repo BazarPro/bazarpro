@@ -92,7 +92,7 @@ Die Nachweise einschließlich Freigabezeitpunkt, Version der Einwilligung und ge
 
 ### Reservierungen aus dem Katalog
 
-Wenn der Veranstalter Reservierungen anbietet, können Besucher Artikel ohne Konto zur Abholung reservieren. Dafür verarbeiten wir Name, E-Mail-Adresse, die ausgewählten Artikel und die Abholnummer, um die Reservierung per E-Mail bestätigen zu lassen, sie bereitzulegen und an der Kasse aufzurufen (Art. 6 Abs. 1 lit. b DSGVO). Namen, Abholnummer und Artikel sieht das Team des Basars, die E-Mail-Adresse nur, wer dort Kontaktdaten sehen darf. Verkäufer und andere Besucher erfahren nicht, wer reserviert hat. Geräte an der Kasse speichern Name, Abholnummer und Artikel für den Betrieb ohne Internet. Über den Link in der E-Mail lässt sich die Reservierung jederzeit stornieren.
+Wenn der Veranstalter Reservierungen anbietet, können Besucher Artikel ohne Konto zur Abholung reservieren. Dafür verarbeiten wir Name, E-Mail-Adresse, die ausgewählten Artikel und die Abholnummer, um die Reservierung per E-Mail bestätigen zu lassen, sie bereitzulegen und an der Kasse aufzurufen (Art. 6 Abs. 1 lit. b DSGVO). Namen, Abholnummer und Artikel sieht das Team des Basars, die E-Mail-Adresse nur, wer dort Kontaktdaten sehen darf. Verkäufer und andere Besucher erfahren nicht, wer reserviert hat. Geräte an der Kasse speichern Name, Abholnummer und Artikel für den Betrieb ohne Internet. Über den Link in der E-Mail lässt sich die Reservierung jederzeit stornieren; nach der Abholung zeigt er den Beleg mit Artikeln, Preisen, Zahlungsart und Zeitpunkt. Haben Sie ein Konto mit derselben bestätigten E-Mail-Adresse, stehen Ihre Reservierungen auch dort.
 
 ## 9. Veröffentlichte Inhalte und Funktionen bei Veranstaltungen
 

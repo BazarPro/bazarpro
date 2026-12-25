@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { runBackend } from '../utils';
-import { OTHER_BUYER, PASSWORD, expectToast, login } from '../helpers/features';
+import { BUYER, OTHER_BUYER, PASSWORD, expectToast, login } from '../helpers/features';
 
 /** The bazaar search: its results on the map (#446) and as mails about new ones (#445). */
 
@@ -79,7 +79,7 @@ test('a search without an account does not end in a dead end (#487)', async ({ p
   await page.goto('/bazaars?q=Flensburg&km=10');
   await expect(page.getByText(/Im Umkreis von 10 km gibt es gerade keinen Basar/)).toBeVisible();
   await page.getByRole('link', { name: 'Bei neuen Basaren benachrichtigen' }).click();
-  await page.getByRole('textbox', { name: 'E-Mail-Adresse' }).fill(OTHER_BUYER);
+  await page.getByRole('textbox', { name: 'E-Mail-Adresse' }).fill(BUYER);
   await page.getByRole('textbox', { name: 'Passwort' }).fill(PASSWORD);
   await page.getByTestId('button-login-submit').click();
 

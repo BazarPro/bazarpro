@@ -624,7 +624,7 @@ export function ProductManagementPage() {
   };
 
   if (rolesLoading) return <PageSkeleton variant="list" />;
-  if (!canManage) return null;
+  if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
 
   return (
     <div className="page-wide space-y-6">

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { runBackend } from '../utils';
-import { ORGANIZER, createShowcase, login } from '../helpers/features';
+import { BUYER, ORGANIZER, createShowcase, login } from '../helpers/features';
 
 /**
  * Reserving items of the public list for pickup (#430): a visitor without an account chooses
@@ -97,6 +97,34 @@ test('reserved from the page of the item, where the label leads', async ({ brows
   await expect(visitor.getByText('Reserviert', { exact: true })).toBeVisible();
   await expect(visitor.getByRole('button', { name: /zum Reservieren auswählen/ })).toHaveCount(0);
   await visitor.context().close();
+});
+
+test('an account finds its reservation and the receipt', async ({ page, browser }, testInfo) => {
+  const { eventId, title } = createShowcase(testInfo, 'Beleg');
+  const buyer = await (await browser.newContext()).newPage();
+  await login(buyer, BUYER);
+  await reserve(buyer, eventId, [FOLDING], BUYER);
+
+  // Confirmed in the account, without the mail
+  await buyer.goto('/my-reservations');
+  await buyer.getByRole('link', { name: new RegExp(title) }).click();
+  await buyer.getByRole('button', { name: 'Reservierung bestätigen' }).click();
+  await expect(buyer.getByRole('heading', { name: 'Deine Abholnummer' })).toBeVisible();
+
+  await login(page, ORGANIZER);
+  await page.goto(`/events/view/${eventId}/checkout`);
+  await page.getByRole('button', { name: /Reservierung abrufen/ }).click();
+  await page.getByLabel('Abholnummer oder Name').fill('1');
+  await page.getByLabel('Abholnummer oder Name').press('Enter');
+  await page.getByLabel('600,00 € erhalten').check();
+  await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
+
+  await expect(buyer.getByRole('heading', { name: 'Dein Beleg' })).toBeVisible();
+  await expect(buyer.getByText(/^Bar bezahlt am/)).toBeVisible();
+  const download = buyer.waitForEvent('download');
+  await buyer.getByRole('button', { name: 'Beleg als PDF' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  await buyer.context().close();
 });
 
 test('sold to somebody else on purpose, and cancelled by the person', async ({
