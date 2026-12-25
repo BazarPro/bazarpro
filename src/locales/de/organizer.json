@@ -1055,7 +1055,6 @@
     "items_one": "{{count}} Artikel",
     "items_other": "{{count}} Artikel",
     "write": "E-Mail an {{name}}",
-    "noPlace": "Kein Platz eingetragen",
     "seller": "Nr. {{number}}",
     "release": "„{{title}}“ aus der Reservierung nehmen",
     "releaseTitle": "Artikel herausnehmen?",

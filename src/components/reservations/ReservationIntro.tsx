@@ -34,7 +34,9 @@ export function ReservationIntro({
           </>
         }
       >
-        {t('intro.text', { until: time(closesAt), pickup: time(pickupUntil) })}
+        {closesAt === pickupUntil
+          ? t('intro.textSame', { until: time(closesAt) })
+          : t('intro.text', { until: time(closesAt), pickup: time(pickupUntil) })}
       </Notice>
     );
   }

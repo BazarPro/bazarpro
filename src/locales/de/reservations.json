@@ -9,6 +9,7 @@
   "intro": {
     "title": "Such dir Artikel aus und hol sie beim Basar ab",
     "text": "Reservieren kannst du bis {{until}}, abholen und bezahlen bis {{pickup}}. Dafür brauchst du kein Konto.",
+    "textSame": "Reservieren, abholen und bezahlen kannst du bis {{until}}. Dafür brauchst du kein Konto.",
     "onlyThere": "Auswählen kannst du alles, was schon beim Basar abgegeben wurde.",
     "notYet": "Artikel reservieren kannst du ab {{from}}."
   },

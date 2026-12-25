@@ -30,9 +30,12 @@ function matching(reservations: DeskReservation[], search: string): DeskReservat
 export function CallUpReservation({
   reservations,
   onCallUp,
+  returnFocus,
 }: {
   reservations: DeskReservation[];
   onCallUp: (reservation: DeskReservation) => void;
+  /** With a hand scanner: not back to the button, which the next scan would press */
+  returnFocus?: () => void;
 }) {
   const { t } = useTranslation('organizer');
   const [open, setOpen] = useState(false);
@@ -51,7 +54,7 @@ export function CallUpReservation({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="w-full">
+        <Button type="button" variant="outline" className="w-full max-lg:mt-2">
           <ShoppingBag aria-hidden />
           {t('checkout.reservation.open')}
           {reservations.length > 0 && (
@@ -59,7 +62,14 @@ export function CallUpReservation({
           )}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-md">
+      <DialogContent
+        className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocus) return;
+          event.preventDefault();
+          returnFocus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('checkout.reservation.title')}</DialogTitle>
           <DialogDescription>{t('checkout.reservation.text')}</DialogDescription>

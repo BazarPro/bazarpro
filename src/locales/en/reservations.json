@@ -9,6 +9,7 @@
   "intro": {
     "title": "Choose items and pick them up at the bazaar",
     "text": "You can reserve until {{until}}, pick up and pay by {{pickup}}. You need no account for this.",
+    "textSame": "You can reserve, pick up and pay until {{until}}. You need no account for this.",
     "onlyThere": "You can choose everything that was already handed in at the bazaar.",
     "notYet": "You can reserve items from {{from}}."
   },

@@ -74,6 +74,7 @@ export function CartLine({
   onRemove,
   onResolved,
   onCallUp,
+  returnFocus,
 }: {
   /** Looks the item up; stays the same hook while the desk is open */
   useItem: Desk['useItem'];
@@ -92,6 +93,8 @@ export function CartLine({
   onResolved: (productId: Id<'products'>, line: ResolvedLine | undefined) => void;
   /** Adds the other items of the reservation that holds this one */
   onCallUp: (reservation: Id<'reservations'>) => void;
+  /** With a hand scanner: where the focus goes after a question */
+  returnFocus?: () => void;
 }) {
   const { t } = useTranslation('organizer');
   const { item, offers, noCopy, waits } = useItem(entry.productId);
@@ -417,6 +420,11 @@ export function CartLine({
               confirmLabel={t('checkout.reservation.sellAnyway')}
               destructive
               onConfirm={() => onChange({ releaseFrom: held._id })}
+              onCloseAutoFocus={(event) => {
+                if (!returnFocus) return;
+                event.preventDefault();
+                returnFocus();
+              }}
             />
           </div>
         )}

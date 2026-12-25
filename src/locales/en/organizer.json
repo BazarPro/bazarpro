@@ -1055,7 +1055,6 @@
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
     "write": "Email {{name}}",
-    "noPlace": "No place set",
     "seller": "No. {{number}}",
     "release": "Take “{{title}}” out of the reservation",
     "releaseTitle": "Take the item out?",

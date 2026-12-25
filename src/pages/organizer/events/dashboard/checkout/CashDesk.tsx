@@ -1122,7 +1122,11 @@ export function CashDesk({
             </form>
           </div>
           {desk.reservations && (
-            <CallUpReservation reservations={desk.reservations} onCallUp={callUp} />
+            <CallUpReservation
+              reservations={desk.reservations}
+              onCallUp={callUp}
+              returnFocus={handScanner ? focusCode : undefined}
+            />
           )}
           {cameraOn && !paying && (
             <QRCodeScanner
@@ -1231,6 +1235,7 @@ export function CashDesk({
                     directSale={directSale}
                     commissionPercent={commissionPercent}
                     commission={commissionOfLine.get(entry.productId)}
+                    returnFocus={handScanner ? focusCode : undefined}
                     onCallUp={(id) => {
                       const held = desk.reservations?.find(({ _id }) => _id === id);
                       if (held) callUp(held);
