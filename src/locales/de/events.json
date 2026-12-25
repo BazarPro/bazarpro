@@ -1,4 +1,10 @@
 {
+  "discountPhase": {
+    "since": "Rabattphase seit {{time}} Uhr, bis zu {{percent}} %",
+    "info": "Die Verkäufer senken ihre Preise selbst, jeder für seine Artikel. Die Kasse rechnet mit dem gesenkten Preis.",
+    "seller": "Du kannst die Preise deiner Artikel jetzt senken. Die Kasse rechnet sofort mit dem neuen Preis.",
+    "toItems": "Zu meinen Artikeln"
+  },
   "volunteers": {
     "toCheck": "Zu prüfen",
     "toRelease": "Freigabe offen",

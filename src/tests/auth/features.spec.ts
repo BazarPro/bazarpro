@@ -107,7 +107,11 @@ test.describe('price offers', () => {
     await firstBuyer.goto(productPath);
     await expect(firstBuyer.getByText('Abgelehnt')).toBeVisible();
 
-    // Organizer sells with the accepted offer
+    // The buyer gets a code to show at the desk (#474)
+    await buyer.goto(productPath);
+    const code = (await buyer.getByText(/^\d{4}$/).textContent())!;
+
+    // The desk asks who buys, with name and code, before it sells at any price
     await login(page, ORGANIZER);
     await openProductInManagement(page, showcase.eventId, showcase.products.trekking);
     await page
@@ -115,7 +119,9 @@ test.describe('price offers', () => {
       .getByRole('button', { name: 'Zur Kasse', exact: true })
       .first()
       .click();
-    await page.getByLabel('Preis', { exact: true }).selectOption({ index: 1 });
+    await expect(page.getByTestId('checkout-agreed')).toContainText(`(Code ${code})`);
+    await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Ja, 370,00 €' }).click();
     await page.getByLabel('370,00 € erhalten').check();
     await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
     await expect(page.getByText('1 Artikel verkauft')).toBeVisible();

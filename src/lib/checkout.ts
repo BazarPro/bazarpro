@@ -12,6 +12,8 @@ export interface CartEntry {
   pickup?: CartPickup;
   /** Held by this reservation, but the team sells it to somebody else on purpose */
   releaseFrom?: Id<'reservations'>;
+  /** Its price is agreed with this buyer, but the team sells it to somebody else (#474) */
+  releaseOffer?: Id<'productOffers'>;
 }
 
 export interface CartPickup {

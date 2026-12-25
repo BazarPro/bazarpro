@@ -58,6 +58,7 @@ import { SUMUP_MIN_AMOUNT, type SumUpOutcome } from '../../../../../native/sumup
 import { leastCommissionApplies } from '../../../../../shared/commission';
 import { EMAIL_PATTERN } from '../../../../../shared/constants';
 import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
+import { DeskConflicts } from '../components/DeskConflicts';
 import { OfflineCheckoutBanner } from '../components/OfflineCheckoutBanner';
 import { OfflineQueueRefused } from '../components/OfflineQueueRefused';
 import { ProofAccess, ProofPicker, SyncedProofs } from '../components/ProofPicker';
@@ -66,6 +67,7 @@ import { SumUpPanel, SumUpUnclearDialog } from '../components/SumUpPanel';
 import { SumUpSoloPanel } from '../components/SumUpSoloPanel';
 import { CartLine } from './CartLine';
 import { CalledUp, CallUpReservation } from './CallUpReservation';
+import { DeskTimes } from './DeskTimes';
 import type { Desk, DeskReservation, ReadyLine, ResolvedLine, SellRequest, SoldCart } from './desk';
 
 /** The same code stays in front of the camera for a moment: ignore repeats meanwhile. */
@@ -177,6 +179,8 @@ export function CashDesk({
   const resolvedRef = useRef(resolved);
   resolvedRef.current = resolved;
   const onStep = desk.onStep;
+  /** This desk books a sale: its own items turn "sold" before the answer is here */
+  const booking = useRef(false);
 
   const toggleSound = () => {
     setSoundEnabled((prev) => {
@@ -338,6 +342,13 @@ export function CashDesk({
         const said = line.ok ? `${formatPrice(line.price)} €` : line.problem;
         setScan({ text: line.title ? `${line.title}: ${said}` : said, shown: false, at });
         if (line.ok) onStep?.('scanned', productId);
+      } else if (line?.ok === false && line.outside && !booking.current) {
+        // It could be sold a moment ago, e.g. before another desk sold it
+        const before = resolvedRef.current[productId];
+        if (before?.ok) {
+          refuse(t('checkout.changed', { title: before.title, problem: line.problem }));
+          setFlash({ productId, at: Date.now() });
+        }
       }
       setResolved((current) =>
         JSON.stringify(current[productId]) === JSON.stringify(line)
@@ -345,7 +356,7 @@ export function CashDesk({
           : { ...current, [productId]: line }
       );
     },
-    [onStep]
+    [onStep, refuse, t]
   );
 
   const lines = cart.map((entry) => resolved[entry.productId]);
@@ -421,6 +432,7 @@ export function CashDesk({
     total: number;
   } | null>(null);
   const [bookingUnclear, setBookingUnclear] = useState(false);
+  booking.current = isSubmitting || !!unanswered || bookingUnclear;
 
   // Wakes the reader with the first item, so the payment starts without waiting
   const prepareSumUp = sumUp?.prepare;
@@ -506,6 +518,7 @@ export function CashDesk({
           priceSource: line.source,
           offerId: line.request.offerId,
           reservationId: line.request.reservationId,
+          taken: directSale ? commissionOfLine.get(line.productId) : undefined,
         })),
       },
       feeCapSpent,
@@ -960,14 +973,20 @@ export function CashDesk({
       <ConfirmDialog
         open={confirmClear}
         onOpenChange={setConfirmClear}
-        title={t('checkout.clearTitle')}
+        title={
+          ready.length === 0
+            ? t('checkout.clearProblemsTitle', { count: cart.length })
+            : t('checkout.clearTitle')
+        }
         description={
-          <>
-            {t('checkout.clearText', { count: ready.length, total: formatPrice(total) })}
-            {cart.length > ready.length && (
-              <> {t('checkout.clearProblems', { count: cart.length - ready.length })}</>
-            )}
-          </>
+          ready.length === 0 ? undefined : (
+            <>
+              {t('checkout.clearText', { count: ready.length, total: formatPrice(total) })}
+              {cart.length > ready.length && (
+                <> {t('checkout.clearProblems', { count: cart.length - ready.length })}</>
+              )}
+            </>
+          )
         }
         confirmLabel={t('checkout.clearConfirm')}
         destructive
@@ -980,6 +999,8 @@ export function CashDesk({
         }}
       />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
+      {!desk.training && <DeskTimes event={event} />}
+      {!desk.training && <DeskConflicts eventId={desk.eventId as Id<'events'>} />}
       {offline.refusedWith && offline.pending > 0 && (
         <OfflineQueueRefused
           message={offline.refusedWith}

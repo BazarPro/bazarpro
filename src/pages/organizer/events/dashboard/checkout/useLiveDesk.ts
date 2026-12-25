@@ -94,15 +94,19 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
       const item = useQuery(api.purchases.getCheckoutItem, args);
       // Kept from an earlier visit: it may be sold meanwhile, so it still counts as unchecked
       const old = useIsFromDevice(api.purchases.getCheckoutItem, args);
-      const offers = useQuery(
-        api.offers.getAcceptedOffersForEventProduct,
-        !isOffline && item ? { eventProductId: item.eventProductId } : 'skip'
-      );
+      const offerArgs =
+        !isOffline && item ? { eventProductId: item.eventProductId } : ('skip' as const);
+      const offers = useQuery(api.offers.getAcceptedOffersForEventProduct, offerArgs);
+      const oldOffers = useIsFromDevice(api.offers.getAcceptedOffersForEventProduct, offerArgs);
       if (isOffline) {
         const copy = lookupOffline(snapshot, productId);
         return { item: copy, offers: copy?.offers, noCopy: !snapshot };
       }
-      return { item: old ? undefined : item, offers, waits: blocked };
+      return {
+        item: old ? undefined : item,
+        offers: oldOffers ? undefined : offers,
+        waits: blocked,
+      };
     };
   }, [eventId, isOffline, disconnected, available, snapshot]);
 

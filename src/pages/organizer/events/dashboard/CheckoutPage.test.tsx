@@ -839,6 +839,154 @@ describe('CheckoutPage', () => {
     });
   });
 
+  describe('a price agreed with a buyer (#474)', () => {
+    const OFFER = {
+      _id: 'o1',
+      amount: 4.5,
+      buyerName: 'Erika Muster',
+      status: 'accepted',
+      createdAt: 0,
+      code: '4711',
+    };
+    const answer = (offers: object[] | undefined) => {
+      const others = vi.mocked(useQuery).getMockImplementation()!;
+      vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+        const name = getFunctionName(query as FunctionReference<'query'>);
+        if (name === 'offers.getAcceptedOffersForEventProduct' && args !== 'skip') return offers;
+        return (others as (q: unknown, a: unknown) => unknown)(query, args);
+      }) as typeof useQuery);
+    };
+    const sold = async () => {
+      await waitFor(() => expect(received()).toBeEnabled());
+      fireEvent.click(received());
+      fireEvent.click(finish());
+      await waitFor(() => expect(sellProducts).toHaveBeenCalled());
+      return (sellProducts.mock.calls[0][0] as { items: object[] }).items;
+    };
+
+    it('asks for the buyer, then takes the agreed price', async () => {
+      answer([OFFER]);
+      renderPage();
+      scan('hose');
+      expect(screen.getByTestId('checkout-agreed')).toHaveTextContent(
+        'Für Erika Muster sind 4,50 € vereinbart (Code 4711). Ist das der Käufer?'
+      );
+      expect(received()).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, 4,50 €' }));
+      expect(screen.getByText('4,50 € erhalten')).toBeInTheDocument();
+      expect(await sold()).toEqual([{ eventProductId: 'ep2', offerId: 'o1' }]);
+    });
+
+    it('goes to somebody else only after a second question', async () => {
+      answer([OFFER]);
+      renderPage();
+      scan('hose');
+      expect(received()).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'An jemand anderen verkaufen' }));
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog).toHaveTextContent('„Hose“ ist Erika Muster für 4,50 € zugesagt.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem verkaufen' }));
+      expect(
+        screen.getByText('Wird trotz der Vereinbarung mit Erika Muster verkauft')
+      ).toBeInTheDocument();
+      expect(await sold()).toEqual([{ eventProductId: 'ep2', releaseOfferId: 'o1' }]);
+    });
+
+    it('asks again when the desk goes back to the price on the label', () => {
+      answer([OFFER]);
+      renderPage();
+      scan('hose');
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, 4,50 €' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Preis' }), {
+        target: { value: 'list' },
+      });
+      expect(screen.getByTestId('checkout-agreed')).toBeInTheDocument();
+      expect(received()).toBeDisabled();
+    });
+
+    it('sells nothing before it is known whether a price is agreed', () => {
+      answer(undefined);
+      renderPage();
+      scan('hose');
+      expect(screen.getByTestId('checkout-line')).toHaveTextContent('Hose');
+      expect(screen.getByText('0,00 € erhalten')).toBeInTheDocument();
+      expect(received()).toBeDisabled();
+    });
+  });
+
+  it('names what goes when the cart holds nothing to sell (#480)', async () => {
+    renderPage();
+    scan('buch');
+    fireEvent.click(screen.getByRole('button', { name: 'Leeren' }));
+    const dialog = await screen.findByRole('alertdialog', { name: '1 Eintrag entfernen?' });
+    expect(dialog).not.toHaveTextContent('0 Artikel');
+  });
+
+  describe('what the time means (#489, #495)', () => {
+    const HOUR = 3_600_000;
+    const at = (event: object) => {
+      const others = vi.mocked(useQuery).getMockImplementation()!;
+      const answered = { title: 'Kinderbasar', ...event };
+      vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) =>
+        getFunctionName(query as FunctionReference<'query'>) === 'events.getEvent'
+          ? answered
+          : (others as (q: unknown, a: unknown) => unknown)(query, args)) as typeof useQuery);
+      renderPage();
+    };
+
+    it('says that the bazaar is not today, without blocking the sale', async () => {
+      at({ startDate: Date.now() + 48 * HOUR, endDate: Date.now() + 54 * HOUR });
+      expect(screen.getByText(/Der Basar ist erst am/)).toBeInTheDocument();
+      scan('hose');
+      await waitFor(() => expect(received()).toBeEnabled());
+    });
+
+    it('says that the bazaar is over', () => {
+      at({ startDate: Date.now() - 54 * HOUR, endDate: Date.now() - 48 * HOUR });
+      expect(screen.getByText(/zu Ende\. Verkäufe zählen weiterhin\./)).toBeInTheDocument();
+    });
+
+    it('says since when sellers lower their prices, and how far', () => {
+      at({
+        startDate: Date.now() - 3 * HOUR,
+        endDate: Date.now() + HOUR,
+        features: { discounts: true, discountStartsAt: Date.now() - 1000, maxDiscountPercent: 40 },
+      });
+      expect(screen.getByTestId('discount-phase')).toHaveTextContent(
+        /Rabattphase seit \d+:\d\d Uhr, bis zu 40 %/
+      );
+    });
+  });
+
+  it('shows what is too much in the own till until it is settled (#488)', () => {
+    const others = vi.mocked(useQuery).getMockImplementation()!;
+    const row = {
+      title: 'Ski',
+      amount: 3,
+      reason: 'product.notForSale',
+      soldAt: Date.now(),
+      cashier: 'Tarek',
+      paymentMethod: 'cash',
+      validReceipt: '3B8E-1600',
+      validCashier: 'Sofie',
+    };
+    const answered = [
+      { ...row, _id: 'c1', mine: true },
+      { ...row, _id: 'c2', title: 'Helm', mine: false },
+      { ...row, _id: 'c3', title: 'Rad', mine: true, resolvedAt: 1 },
+    ];
+    vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) =>
+      getFunctionName(query as FunctionReference<'query'>) === 'purchases.getSaleConflicts'
+        ? answered
+        : (others as (q: unknown, a: unknown) => unknown)(query, args)) as typeof useQuery);
+    renderPage();
+    const notice = screen.getByTestId('desk-conflict');
+    expect(notice).toHaveTextContent('Du hast 3,00 € zu viel in der Kasse.');
+    expect(notice).toHaveTextContent(
+      'Gültig ist Beleg 3B8E-1600 von Sofie. Bitte dem Käufer zurückgeben.'
+    );
+  });
+
   it('a sold item blocks the sale until it is removed', () => {
     renderPage();
     scan('jack');
@@ -916,7 +1064,7 @@ describe('CheckoutPage: what a scan sounds and looks like (#438)', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('is silent when a price changes and after a reload', () => {
+  it('is silent when a price changes and after a reload, but says when an item is gone (#495)', () => {
     answers.hose00000000000000002 = hose;
     const desk = render(page());
     scan('hose');
@@ -924,16 +1072,19 @@ describe('CheckoutPage: what a scan sounds and looks like (#438)', () => {
     answers.hose00000000000000002 = { ...hose, listPrice: 5 };
     desk.rerender(page());
     expect(screen.getByText('5,00 € erhalten')).toBeInTheDocument();
-    // Sold at another desk meanwhile: shown, but nobody scanned it
+    expect(error).not.toHaveBeenCalled();
+    // Sold at another desk meanwhile: nobody scanned it, so the desk has to be told
     answers.hose00000000000000002 = { ...hose, status: 'sold' };
     desk.rerender(page());
     expect(screen.getByText('Bereits verkauft.')).toBeInTheDocument();
+    expect(said()).toBe('„Hose“ geht nicht mehr: Bereits verkauft.');
+    expect(error).toHaveBeenCalledTimes(1);
     desk.unmount();
     answers.hose00000000000000002 = hose;
     render(page());
     expect(screen.getByText('6,00 € erhalten')).toBeInTheDocument();
     expect(beep).toHaveBeenCalledTimes(1);
-    expect(error).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it('counts only what can be sold, and tells the rest apart', () => {
@@ -957,6 +1108,9 @@ describe('CheckoutPage: what a scan sounds and looks like (#438)', () => {
     ['unknown', null, 'Gehört nicht zu diesem Basar.'],
     ['not accepted', { ...hose, status: 'announced' }, /Nicht angenommen/],
     ['sold', { ...hose, status: 'sold' }, 'Bereits verkauft.'],
+    ['returned', { ...hose, status: 'returned' }, 'Zurückgegeben, nicht mehr im Verkauf.'],
+    ['donated', { ...hose, status: 'donated' }, 'Gespendet, nicht mehr im Verkauf.'],
+    ['rejected', { ...hose, status: 'rejected' }, 'Bei der Annahme abgelehnt, nicht im Verkauf.'],
   ])('an item that is %s adds nothing and can be removed right there', (_, answer, problem) => {
     answers.hose00000000000000002 = answer;
     render(page());
@@ -1237,6 +1391,28 @@ describe('CheckoutPage without internet (app)', () => {
     );
     await screen.findByText(/offline gespeichert/);
     expect(queue()[0].proofs).toEqual([{ productId: 'jacke0000000000000001' }]);
+  });
+
+  it.each([
+    ['with its code', { code: '4711' }, /4,50 € vereinbart \(Code 4711\)/],
+    ['from a copy without codes', {}, /4,50 € vereinbart\. Ist/],
+  ])('asks for the buyer of an agreed price offline, %s (#474)', async (_, extra, question) => {
+    const offer = { _id: 'o1', amount: 4.5, buyerName: 'Erika', status: 'accepted', createdAt: 0 };
+    const items = [{ ...copy.items[0], offers: [{ ...offer, ...extra }] }];
+    localStorage.setItem(STORE, JSON.stringify({ snapshot: { ...copy, items }, queue: [] }));
+    vi.mocked(useConnected).mockReturnValue(false);
+    renderPage();
+    await screen.findByText('Offline', {}, { timeout: 3000 });
+    scan('jack');
+    expect(screen.getByTestId('checkout-agreed')).toHaveTextContent(question);
+    expect(received()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 4,50 €' }));
+    fireEvent.click(received());
+    fireEvent.click(finish());
+    await screen.findByText(/offline gespeichert/);
+    expect(queue()[0].items).toEqual([
+      expect.objectContaining({ paid: 4.5, priceSource: 'offer', offerId: 'o1' }),
+    ]);
   });
 
   it('sells from the copy on the device and queues the sale', async () => {

@@ -51,6 +51,10 @@ export function PublicProductOffer({
   const [message, setMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  // At the cash desk the agreed price belongs to a person (#474)
+  const viewer = useQuery(api.users.viewer, isLoggedIn ? {} : 'skip');
+  const asksName = !!viewer && !(viewer.firstName || viewer.lastName || viewer.name)?.trim();
+  const [name, setName] = useState('');
 
   const submit = async () => {
     const value = Number(amount.replace(',', '.'));
@@ -58,9 +62,18 @@ export function PublicProductOffer({
       toast.error(t('offer.invalidAmount'));
       return;
     }
+    if (asksName && !name.trim()) {
+      toast.error(t('offer.nameMissing'));
+      return;
+    }
     setIsSaving(true);
     try {
-      await makeOffer({ productId, amount: value, message: message || undefined });
+      await makeOffer({
+        productId,
+        amount: value,
+        message: message || undefined,
+        name: asksName ? name.trim() : undefined,
+      });
       toast.success(t('offer.sent'));
       setShowForm(false);
       setAmount('');
@@ -125,9 +138,19 @@ export function PublicProductOffer({
             </div>
           )}
           {myOffer?.status === 'accepted' && (
-            <p className="text-sm text-muted-foreground">
-              {t('offer.payOnSite', { event: eventTitle })}
-            </p>
+            <>
+              {myOffer.code && (
+                <p className="flex items-baseline justify-between gap-3 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 dark:bg-primary/10">
+                  <span className="text-sm">{t('offer.code')}</span>
+                  <strong className="font-display text-2xl tabular-nums tracking-widest">
+                    {myOffer.code}
+                  </strong>
+                </p>
+              )}
+              <p className="text-sm text-muted-foreground">
+                {t('offer.payOnSite', { event: eventTitle })}
+              </p>
+            </>
           )}
 
           {agreedWithOther && (
@@ -150,6 +173,22 @@ export function PublicProductOffer({
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </div>
+              {asksName && (
+                <div className="space-y-2">
+                  <Label htmlFor="offer-name">{t('offer.name')}</Label>
+                  <Input
+                    id="offer-name"
+                    autoComplete="name"
+                    maxLength={100}
+                    value={name}
+                    aria-describedby="offer-name-hint"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <p id="offer-name-hint" className="text-xs text-muted-foreground">
+                    {t('offer.nameHint')}
+                  </p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="offer-message">{t('offer.message')}</Label>
                 <Textarea
