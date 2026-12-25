@@ -29,6 +29,7 @@ Je nach Nutzung verarbeiten wir insbesondere folgende Datenkategorien:
 - Event- und Produktdaten (z. B. Veranstaltungs- und Artikeldaten)
 - Von Ihnen veröffentlichte Inhalte (z. B. Artikelbeschreibungen, Fotos, öffentliche Fragen und Antworten, Preisvorschläge)
 - Verkaufsdaten (z. B. Verkaufspreis, Rabatt, Zeitpunkt des Verkaufs, Zahlungsart, bei Kartenzahlung mit SumUp der Transaktionscode; keine Kartendaten)
+- Bankverbindung (Kontoinhaber, IBAN), wenn Sie sich Ihr Geld überweisen lassen
 - Meldungen und Moderationsdaten (z. B. gemeldete Inhalte, Entscheidungen)
 - Nutzungs- und Protokolldaten (z. B. Zugriffszeitpunkte, technische Ereignisse)
 - Kommunikationsdaten (z. B. Support-Anfragen)
@@ -120,6 +121,10 @@ Die Kartenzahlung selbst wickelt SumUp in eigener Verantwortung ab, auf Grundlag
 
 Rechtsgrundlage ist die Durchführung des Nutzungsvertrags mit dem Veranstalter und des Kaufs an der Kasse (Art. 6 Abs. 1 lit. b DSGVO). Die Zugangsschlüssel löschen wir, sobald der Veranstalter die Verbindung trennt (in den Einstellungen des Basars oder bei SumUp) oder sein Konto löscht. Zahlungsart und Transaktionscode bleiben so lange wie die übrigen Angaben zum Verkauf (siehe Speicherdauer).
 
+### Auszahlung per Überweisung
+
+Bietet ein Basar Überweisungen an, können Verkäufer dafür Kontoinhaber und IBAN angeben. Wer das nicht möchte, bekommt sein Geld bar. Wir speichern die Bankverbindung verschlüsselt und nur für diesen einen Basar. Vollständig sieht sie nur der Verkäufer selbst. Das Team, das den Basar abrechnet, sieht den Kontoinhaber und die letzten vier Stellen der IBAN. Vollständig enthält sie außerdem die Datei, die der Veranstalter nach dem Basar für sein Online-Banking herunterlädt, zusammen mit Betrag und Verkäufernummer. Für diese Datei und die Überweisung ist der Veranstalter verantwortlich; wir überweisen nichts. Ebenso speichern wir verschlüsselt das Konto, von dem der Veranstalter überweist, und wer wann eine Datei mit wie vielen Überweisungen erstellt hat. Rechtsgrundlage ist die Auszahlung Ihres Verkaufserlöses (Art. 6 Abs. 1 lit. b DSGVO).
+
 ## Kalender-Weiterleitung und Teilen
 
 Auf Eventseiten bieten wir eine Weiterleitung zu Google Kalender an. Wenn Sie diese Funktion nutzen, wird eine Verbindung zu Google hergestellt. Dabei können technische Daten wie IP-Adresse, Browserinformationen und Referrer übermittelt werden. Die Nutzung erfolgt freiwillig und auf Grundlage Ihrer Einwilligung durch die Aktivierung der Funktion.
@@ -159,6 +164,7 @@ Ein automatischer Löschlauf prüft täglich diese Fristen:
 | Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                                                      | Anschrift und Kontaktdaten [[3 Jahre, siehe RETENTION_SELLER_RECORD_YEARS]] nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer         |
 | Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                                                     | [[3 Monate, siehe RETENTION_WALK_IN_CONTACT_DAYS]] nach ihrem letzten Basar                                                                                                              |
 | Verbindung eines Veranstalters mit SumUp (Händlernummer, Zugangsschlüssel)                                                                   | bis der Veranstalter die Verbindung trennt oder sein Konto löscht                                                                                                                        |
+| Bankverbindung für die Auszahlung (Kontoinhaber, IBAN) und Konto des Veranstalters dafür                                                     | 3 Monate nach dem Basar, früher, wenn Sie den Basar verlassen, Bargeld wählen oder Ihr Konto löschen                                                                                     |
 | Einladungen per E-Mail mit der angegebenen Adresse                                                                                           | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                                                        |
 | Liste der Stammverkäufer (Name, E-Mail-Adresse, Verkäufernummer, Antwort)                                                                    | mit dem Ende des Basars                                                                                                                                                                  |
 | Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                                                          | 3 Monate nach dem Basar                                                                                                                                                                  |
