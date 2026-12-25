@@ -37,6 +37,7 @@ export function ReserveOnProductPage({
         eventId={listing.eventId}
         product={product}
         reserved={reserved}
+        explained
         className="flex-1"
       />
       {open && chosen > 0 && (

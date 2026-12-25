@@ -93,7 +93,7 @@ export function EventHero({
             </div>
           </div>
           {hasActions && (
-            <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center md:max-w-1/2 md:shrink-0">
               {publicEventButton}
               {children}
             </div>

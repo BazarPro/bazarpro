@@ -1,6 +1,7 @@
 {
   "card": {
     "add": "Choose",
+    "addExplained": "Choose to reserve",
     "addLabel": "Choose “{{title}}” to reserve it",
     "added": "Chosen",
     "removeLabel": "Take “{{title}}” out of your selection",

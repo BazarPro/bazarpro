@@ -11,6 +11,7 @@ export function ReserveButton({
   product,
   reserved,
   compact = false,
+  explained = false,
   className,
 }: {
   eventId: Id<'events'>;
@@ -19,6 +20,8 @@ export function ReserveButton({
   reserved: boolean;
   /** In a row of the list: only the icon on phones */
   compact?: boolean;
+  /** On its own, without the text above the list that says what choosing is for */
+  explained?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('reservations');
@@ -48,7 +51,7 @@ export function ReserveButton({
     >
       <Icon aria-hidden />
       <span className={compact ? 'max-sm:hidden' : undefined}>
-        {t(chosen ? 'card.added' : 'card.add')}
+        {t(chosen ? 'card.added' : explained ? 'card.addExplained' : 'card.add')}
       </span>
     </Button>
   );
