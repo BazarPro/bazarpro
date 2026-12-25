@@ -103,9 +103,9 @@ test('the team follows the numbers of the set-up plan to the items', async ({ pa
   const showcase = createShowcase(testInfo, 'Setup');
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}/products`);
-  await expect(page.getByRole('link', { name: 'Aufbau planen' })).toBeVisible();
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await shot(page, 'items-list');
-  await page.getByRole('link', { name: 'Aufbau planen' }).click();
+  await page.getByRole('menuitem', { name: 'Aufbau planen' }).click();
   await expect(page.getByRole('heading', { name: 'Aufbau planen' })).toBeVisible();
   await shot(page, 'setup');
   await page.getByRole('tab', { name: /^Angenommen/ }).click();
@@ -118,5 +118,5 @@ test('the team follows the numbers of the set-up plan to the items', async ({ pa
   await expect(page.getByRole('tab', { name: `Alle ${count}` })).toBeVisible();
   await shot(page, 'setup-filtered');
   await page.getByRole('button', { name: 'Filter löschen' }).click();
-  await expect(page.getByRole('link', { name: 'Aufbau planen' })).toBeVisible();
+  await expect(page.getByText('Angenommene Artikel')).toBeHidden();
 });

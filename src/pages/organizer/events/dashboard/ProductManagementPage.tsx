@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
 import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
-import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { useFeatureFlags } from '../../../../hooks/useFeatureFlags';
@@ -28,6 +28,7 @@ import { ReturnLeftoversDialog } from './components/ReturnLeftoversDialog';
 import { leftoversOf } from './components/leftovers';
 import { toast } from 'sonner';
 import {
+  Boxes,
   X,
   UserCircle,
   QrCode,
@@ -727,47 +728,50 @@ export function ProductManagementPage() {
           >
             <QrCode className="h-5 w-5" />
           </Button>
-          {/* Rarely needed before the drop-off ends: kept out of the way like the seller menu */}
-          {((canRejectAll && !showRejectNotice) || canReturnLeftovers || canDonateAll) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 shrink-0 shadow-sm"
-                  aria-label={t('products.moreActions')}
-                >
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-w-xs">
-                {canRejectAll && !showRejectNotice && (
-                  <DropdownMenuItem onSelect={() => setRejectScope('event')}>
-                    <PackageX /> {t('products.rejectNotHandedIn')}
-                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
-                      {notHandedIn.length}
-                    </span>
-                  </DropdownMenuItem>
-                )}
-                {canReturnLeftovers && (
-                  <DropdownMenuItem onSelect={() => setReturnLeftoversOpen(true)}>
-                    <HandHelping /> {t('products.returnLeftovers')}
-                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
-                      {leftovers.length}
-                    </span>
-                  </DropdownMenuItem>
-                )}
-                {canDonateAll && (
-                  <DropdownMenuItem onSelect={() => setDonateOpen(true)}>
-                    <Gift /> {t('team.allMenu', { ns: 'leftovers' })}
-                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
-                      {donations.length}
-                    </span>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {/* Rarely needed: kept out of the way like the seller menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 shrink-0 shadow-sm"
+                aria-label={t('products.moreActions')}
+              >
+                <MoreHorizontal className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-w-xs">
+              <DropdownMenuItem asChild>
+                <Link to={`/events/view/${eventId}/products/setup`}>
+                  <Boxes /> {t('setupPlan.open')}
+                </Link>
+              </DropdownMenuItem>
+              {canRejectAll && !showRejectNotice && (
+                <DropdownMenuItem onSelect={() => setRejectScope('event')}>
+                  <PackageX /> {t('products.rejectNotHandedIn')}
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                    {notHandedIn.length}
+                  </span>
+                </DropdownMenuItem>
+              )}
+              {canReturnLeftovers && (
+                <DropdownMenuItem onSelect={() => setReturnLeftoversOpen(true)}>
+                  <HandHelping /> {t('products.returnLeftovers')}
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                    {leftovers.length}
+                  </span>
+                </DropdownMenuItem>
+              )}
+              {canDonateAll && (
+                <DropdownMenuItem onSelect={() => setDonateOpen(true)}>
+                  <Gift /> {t('team.allMenu', { ns: 'leftovers' })}
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                    {donations.length}
+                  </span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -1182,7 +1186,7 @@ export function ProductManagementPage() {
         </Notice>
       )}
 
-      {!selectedVendor && (
+      {!selectedVendor && setupFilter && (
         <SetupFilterBar
           eventId={eventId}
           filter={setupFilter}

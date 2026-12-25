@@ -1,4 +1,4 @@
-import { Boxes, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../../components/ui/button';
@@ -6,10 +6,7 @@ import { categoryName } from '../../../../../i18n/categories';
 import type { Doc } from '../../../../../lib/api/types';
 import type { SetupFilter } from '../../../../../lib/setupCounts';
 
-/**
- * Above the item list: the way to the plan for the set-up (#424), or which of its numbers the
- * list shows right now.
- */
+/** Above the item list: which number of the plan for the set-up (#424) it shows right now. */
 export function SetupFilterBar({
   eventId,
   filter,
@@ -17,24 +14,12 @@ export function SetupFilterBar({
   onClear,
 }: {
   eventId: string;
-  filter: SetupFilter | null;
+  filter: SetupFilter;
   categories: readonly Doc<'categories'>[] | undefined;
   onClear: () => void;
 }) {
   const { t } = useTranslation('organizer');
   const plan = `/events/view/${eventId}/products/setup`;
-  if (!filter) {
-    return (
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" asChild>
-          <Link to={plan}>
-            <Boxes className="size-4" aria-hidden />
-            {t('setupPlan.open')}
-          </Link>
-        </Button>
-      </div>
-    );
-  }
   const category = categories?.find(({ _id }) => _id === filter.categoryId);
   const parts = [
     t(`setupPlan.counted.${filter.mode}`),
