@@ -17,7 +17,7 @@ import { cn } from '../../../../../lib/utils';
 import { ProvisionalBadge } from './ProvisionalBadge';
 import { formatMoment, useProvisional } from './useProvisional';
 
-export const COMPARE_HASH = '#compare';
+const COMPARE_HASH = '#compare';
 
 /**
  * The sales so far next to those of an earlier bazaar, the same time after its start; once
