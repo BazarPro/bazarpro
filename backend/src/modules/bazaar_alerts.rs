@@ -178,9 +178,9 @@ async fn announce(ctx: &mut Ctx) -> AppResult<usize> {
     let now = Utc::now();
     let mut opened: Vec<Event> = docs::events_where(
         ctx.conn(),
-        "e.visibility = $1 AND e.end_date > now()
+        "$1 AND e.visibility = 'public' AND e.end_date > now()
            AND NOT EXISTS (SELECT 1 FROM bazaar_openings o WHERE o.event_id = e.id)",
-        "public",
+        true,
     )
     .await?
     .into_iter()

@@ -84,6 +84,12 @@
       "organizer": {
         "title": "Nachrichten vom Veranstalter",
         "description": "Rundmails der Basare, bei denen du verkaufst. Wichtige Hinweise kommen trotzdem."
+      },
+      "nearby": {
+        "title": "Neue Anmeldungen in deiner Nähe",
+        "description": "Wenn du dich bei einem Basar im Umkreis ab jetzt als Verkäufer anmelden kannst.",
+        "choose": "Ort wählen",
+        "change": "Ändern"
       }
     }
   },

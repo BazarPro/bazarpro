@@ -14,6 +14,11 @@ import {
   BazaarResultsHeading,
   BazaarSearchEmpty,
 } from '../../../components/events/BazaarSearch';
+import {
+  BazaarDisplaySwitch,
+  BazaarResultsView,
+} from '../../../components/events/BazaarResultsView';
+import { BazaarAlertButton } from '../../../components/events/BazaarAlertButton';
 import { useBazaarSearch } from '../../../hooks/useBazaarSearch';
 import { lazyDialog } from '../../../lib/lazyPage';
 import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
@@ -60,6 +65,7 @@ export function SearchEventsPage() {
     setIsDialogOpen(true);
   };
 
+  const from = `/browse-events${window.location.search}`;
   const now = Date.now();
   const registered = new Set(registeredEvents?.map((event) => event._id));
   const excluded = new Set(excludedEvents?.map(({ event }) => event._id));
@@ -81,63 +87,71 @@ export function SearchEventsPage() {
           </Loading>
         ) : (
           <>
-            <BazaarResultsHeading search={search} id="bazaar-results" />
-            {results.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {results.map((result, index) => {
-                  const { event } = result;
-                  const isExcluded = excluded.has(event._id);
-                  const isMine = registered.has(event._id);
-                  const closed = describeRegistration(event, now).blocked;
-                  return (
-                    <div
-                      key={event._id}
-                      data-onboarding-id={index === 0 ? 'events-search-first-card' : undefined}
-                    >
-                      <BazaarResultCard
-                        found={result}
-                        categories={categories}
-                        from={`/browse-events${window.location.search}`}
-                        badge={
-                          isExcluded ? (
-                            <Badge variant="danger">
-                              <Ban /> {t('search.excluded')}
-                            </Badge>
-                          ) : isMine ? (
-                            <Badge variant="success">
-                              <Check /> {t('search.registered')}
-                            </Badge>
-                          ) : undefined
-                        }
-                        actions={
-                          isMine || isExcluded ? (
-                            // Items, labels and leaving are on the overview; quieter than joining
-                            <Button asChild variant="ghost" className="flex-1 text-primary">
-                              <Link to="/">
-                                {t('search.toOverview')}
-                                <ArrowRight className="size-4" />
-                              </Link>
-                            </Button>
-                          ) : (
-                            !isEventOver(event, now) && (
-                              // Outlined: one blue button per card made the whole page shout
-                              <Button
-                                variant="outline"
-                                // "Anmeldung ab …" wraps with large text, not cut off by the card
-                                className="h-auto min-h-10 flex-1 whitespace-normal"
-                                disabled={!!closed}
-                                onClick={() => handleJoinClick(event)}
-                              >
-                                {closed ?? t('search.join')}
-                              </Button>
-                            )
-                          )
-                        }
-                      />
-                    </div>
-                  );
-                })}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <BazaarResultsHeading search={search} id="bazaar-results" />
+              <div className="flex flex-wrap items-center gap-2">
+                <BazaarAlertButton search={search} />
+                <BazaarDisplaySwitch search={search} />
               </div>
+            </div>
+            {results.length > 0 ? (
+              <BazaarResultsView search={search} from={from}>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {results.map((result, index) => {
+                    const { event } = result;
+                    const isExcluded = excluded.has(event._id);
+                    const isMine = registered.has(event._id);
+                    const closed = describeRegistration(event, now).blocked;
+                    return (
+                      <div
+                        key={event._id}
+                        data-onboarding-id={index === 0 ? 'events-search-first-card' : undefined}
+                      >
+                        <BazaarResultCard
+                          found={result}
+                          categories={categories}
+                          from={from}
+                          badge={
+                            isExcluded ? (
+                              <Badge variant="danger">
+                                <Ban /> {t('search.excluded')}
+                              </Badge>
+                            ) : isMine ? (
+                              <Badge variant="success">
+                                <Check /> {t('search.registered')}
+                              </Badge>
+                            ) : undefined
+                          }
+                          actions={
+                            isMine || isExcluded ? (
+                              // Items, labels and leaving are on the overview; quieter than joining
+                              <Button asChild variant="ghost" className="flex-1 text-primary">
+                                <Link to="/">
+                                  {t('search.toOverview')}
+                                  <ArrowRight className="size-4" />
+                                </Link>
+                              </Button>
+                            ) : (
+                              !isEventOver(event, now) && (
+                                // Outlined: one blue button per card made the whole page shout
+                                <Button
+                                  variant="outline"
+                                  // "Anmeldung ab …" wraps with large text, not cut off by the card
+                                  className="h-auto min-h-10 flex-1 whitespace-normal"
+                                  disabled={!!closed}
+                                  onClick={() => handleJoinClick(event)}
+                                >
+                                  {closed ?? t('search.join')}
+                                </Button>
+                              )
+                            )
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </BazaarResultsView>
             ) : (
               <BazaarSearchEmpty search={search} />
             )}

@@ -9,7 +9,12 @@ import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, HelperPermission, LabelMark } from '../../shared/constants';
+import type {
+  EventProductStatus,
+  HelperPermission,
+  LabelMark,
+  NotificationCategory,
+} from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -800,10 +805,26 @@ export interface InvitationListAdded {
   renumbered: number;
 }
 
+/** The place a seller waits for bazaars around (#445) */
+export interface BazaarAlert {
+  /** As the search shows it: "89073", "6900 (AT)", "Ulm" */
+  place: string;
+  radiusKm: number;
+  enabled: boolean;
+}
+
 export interface Api {
   volunteers: {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
     change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
+  };
+  /** Mails about newly opened registrations near a place (#445) */
+  bazaarAlerts: {
+    getMine: FunctionReference<'query', EmptyObject, BazaarAlert | null>;
+    /** Switches the mails on as well */
+    save: FunctionReference<'mutation', { place: string; radiusKm: number }, null>;
+    setEnabled: FunctionReference<'mutation', { enabled: boolean }, null>;
+    remove: FunctionReference<'mutation', EmptyObject, null>;
   };
   auth: {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
@@ -2781,7 +2802,7 @@ export interface Api {
     getMyNotificationPrefs: FunctionReference<
       'query',
       EmptyObject,
-      Record<'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer', boolean> | null
+      Record<NotificationCategory, boolean> | null
     >;
     updateMyNotificationPrefs: FunctionReference<
       'mutation',
@@ -2800,7 +2821,7 @@ export interface Api {
     getUnsubscribeInfo: FunctionReference<
       'query',
       {
-        category: 'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer';
+        category: NotificationCategory;
         token: string;
       },
       { category: string; subscribed: boolean; canLogIn: boolean } | null
@@ -2808,7 +2829,7 @@ export interface Api {
     unsubscribe: FunctionReference<
       'mutation',
       {
-        category: 'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer';
+        category: NotificationCategory;
         token: string;
       },
       null

@@ -172,8 +172,8 @@ async fn only_bazaars_that_anybody_can_join_now(db: PgPool) {
             "features = '{}'",
         ),
         (
-            "hidden_at = now(), hidden_by = organizer_id",
-            "hidden_at = NULL, hidden_by = NULL",
+            "hidden_at = now(), hidden_by = organizer_id, hidden_reason = 'x'",
+            "hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL",
         ),
     ] {
         let set = async |change: &str| {

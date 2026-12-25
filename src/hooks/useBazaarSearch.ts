@@ -18,6 +18,13 @@ type Category = Doc<'categories'>;
 
 const DEFAULT_RADIUS = 25;
 
+/** Which part of the map shows, in its own units (PostalRegionMap) */
+interface MapView {
+  x: number;
+  y: number;
+  upp: number;
+}
+
 /**
  * The state of a bazaar search, kept in the address (`?q=89073&km=25&only=directSale`), so
  * a search can be shared and survives the way back from a bazaar.
@@ -46,15 +53,32 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     .filter((value): value is Condition => (CONDITIONS as readonly string[]).includes(value));
   const chosenCategories = (params.get('cat') ?? '').split(',').filter(Boolean);
 
+  const display = params.get('view') === 'map' ? 'map' : 'list';
+  // `?pos=62912,-388120,240`: the way back from a bazaar shows the same part of the map
+  const [x, y, upp] = (params.get('pos') ?? '').split(',').map(Number);
+  const mapView: MapView | undefined =
+    Number.isFinite(x) && Number.isFinite(y) && upp > 0 && Number.isFinite(upp)
+      ? { x, y, upp }
+      : undefined;
+
+  const [placesFailed, setPlacesFailed] = useState(false);
   useEffect(() => {
+    if (placesFailed) return;
     let live = true;
-    void loadPlaces().then((loaded) => live && setPlaces(loaded));
+    loadPlaces().then(
+      (loaded) => live && setPlaces(loaded),
+      () => live && setPlacesFailed(true)
+    );
     return () => {
       live = false;
     };
-  }, []);
+  }, [placesFailed]);
 
-  const origin = here ?? (places && query ? locate(places, query) : undefined);
+  const origin = useMemo(
+    () => here ?? (places && query ? locate(places, query) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `here` follows the address
+    [places, query, params.get('at'), here?.label]
+  );
   const unknown = !!places && !!query && !here && !origin;
 
   const update = (changes: Record<string, string | undefined>) =>
@@ -99,11 +123,18 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     chosenCategories,
     results,
     filtered: conditions.length > 0 || chosenCategories.length > 0 || when !== 'upcoming',
-    search: (text: string) => update({ q: text.trim() || undefined, at: undefined }),
+    search: (text: string) =>
+      // Another place: the map goes there, not to where it was before
+      update({ q: text.trim() || undefined, at: undefined, pos: undefined }),
     useHere: ([latitude, longitude]: [number, number]) =>
-      update({ q: undefined, at: `${latitude.toFixed(2)},${longitude.toFixed(2)}` }),
+      update({
+        q: undefined,
+        at: `${latitude.toFixed(2)},${longitude.toFixed(2)}`,
+        pos: undefined,
+      }),
     setRadius: (value: number | undefined) =>
       update({
+        pos: undefined,
         km: value === undefined ? 'any' : value === DEFAULT_RADIUS ? undefined : String(value),
       }),
     setWhen: (value: When) => update({ when: value === 'upcoming' ? undefined : value }),
@@ -122,6 +153,14 @@ export function useBazaarSearch<E extends Doc<'events'>>(
         ).join(','),
       }),
     reset: () => update({ only: undefined, cat: undefined, when: undefined }),
+    /** The results as a list or on the map */
+    display,
+    setDisplay: (value: 'list' | 'map') => update({ view: value === 'map' ? value : undefined }),
+    mapView,
+    setMapView: ({ x, y, upp }: MapView) =>
+      update({ pos: [x.toFixed(), y.toFixed(), upp.toFixed(1)].join() }),
+    placesFailed,
+    retryPlaces: () => setPlacesFailed(false),
   };
 }
 

@@ -168,6 +168,8 @@ export const NOTIFICATION_CATEGORIES = [
   'buyer',
   'reminders',
   'organizer',
+  // Only with a saved place (bazaarAlerts)
+  'nearby',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -189,6 +191,10 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
   organizer: {
     title: 'Nachrichten vom Veranstalter',
     description: 'Rundmails der Basare, bei denen du verkaufst. Wichtige Hinweise kommen trotzdem.',
+  },
+  nearby: {
+    title: 'Neue Anmeldungen in deiner Nähe',
+    description: 'Wenn du dich bei einem Basar im Umkreis ab jetzt als Verkäufer anmelden kannst.',
   },
 };
 

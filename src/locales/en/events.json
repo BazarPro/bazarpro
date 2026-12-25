@@ -533,6 +533,46 @@
       "past": "already over, latest first"
     },
     "allUnknown": "– all of them, by date",
-    "over": "Over"
+    "over": "Over",
+    "display": {
+      "label": "View",
+      "list": "List",
+      "map": "Map"
+    },
+    "onMap": {
+      "label": "Map of the bazaars found. Move it with the arrow keys, zoom with plus and minus. The list shows the same bazaars.",
+      "approximate": "Positions are approximate: the map shows the postal code area, not the address.",
+      "group_one": "Show {{count}} bazaar",
+      "group_other": "Show {{count}} bazaars",
+      "selected": "Selected bazaars",
+      "open": "Open bazaar",
+      "unplaced_one": "{{count}} bazaar without a known place is only in the list.",
+      "unplaced_other": "{{count}} bazaars without a known place are only in the list.",
+      "toList": "Show list",
+      "failed": "The map could not be loaded. Here is the list."
+    }
+  },
+  "alert": {
+    "button": "Notify me",
+    "buttonOn": "{{place}} · {{km}} km",
+    "buttonOnLabel": "Emails about new bazaars: {{place}}, {{km}} km. Change",
+    "title": "New bazaars by email",
+    "text": "You get an email as soon as you can register as a seller at a bazaar in this area.",
+    "notHere": "We don’t save your location. Enter a postal code or town instead.",
+    "enable": "Switch emails on",
+    "remove": "Stop notifying me",
+    "forget": "Delete place",
+    "saved": "We’ll write to you when a registration nearby opens.",
+    "removed": "You no longer get emails about new bazaars."
+  },
+  "map": {
+    "mapLabel": "Map of the postal code areas",
+    "areaTooltip": "Postal code {{prefix}}…",
+    "areaAdd": "tap to add",
+    "areaRemove": "tap to remove",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "wholeMap": "Show the whole map",
+    "km": "{{km}} km"
   }
 }
