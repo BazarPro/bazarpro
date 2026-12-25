@@ -1,6 +1,7 @@
 import { api } from '../lib/api/functions';
 import { useOptionalQuery as useQuery } from '../lib/api/react';
 import type { Id } from '../lib/api/types';
+import { intakeStart } from '../lib/intakeTime';
 import {
   ORGANIZER_STEPS,
   organizerStepStates,
@@ -28,6 +29,7 @@ export function useCurrentBazaarStep(eventId: Id<'events'> | undefined): Organiz
     now: Date.now(),
     startDate: event.startDate,
     endDate: event.endDate,
+    intakeStarts: intakeStart(event),
     ...stepFigures(overview),
     allowed: stepsAllowed(
       !!roles?.includes('organizer') || viewer?.systemRole === 'admin',

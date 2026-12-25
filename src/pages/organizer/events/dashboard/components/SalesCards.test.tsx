@@ -27,6 +27,7 @@ describe('takings per cashier (#441)', () => {
   const lena = {
     userId: 'lena',
     name: 'Lena',
+    deleted: false,
     purchases: 3,
     items: 7,
     unassignedItems: 0,
@@ -54,6 +55,24 @@ describe('takings per cashier (#441)', () => {
     expect(unknown).toHaveAttribute('href', '/events/view/evt1/receipts?unassigned=1');
     expect(screen.getByText('57,50 €')).toBeInTheDocument();
     expect(screen.queryByTestId('provisional')).not.toBeInTheDocument();
+  });
+
+  it('tells an account without a name from a deleted one', () => {
+    answer({
+      'insights.getCashiers': {
+        cashiers: [
+          { ...lena, name: undefined },
+          { ...lena, userId: 'gone', name: undefined, deleted: true },
+        ],
+        totalCash: 80,
+        totalCard: 25,
+        openConflicts: 0,
+      },
+    });
+    show(<CashiersCard eventId={EVENT} />);
+    const [unnamed, gone] = screen.getAllByRole('link');
+    expect(unnamed).toHaveTextContent('Ohne Namen');
+    expect(gone).toHaveTextContent('Gelöschtes Konto');
   });
 
   it('marks the sums as provisional while bookings are open', () => {

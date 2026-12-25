@@ -1030,6 +1030,7 @@
     "unassigned": "Not assignable",
     "unassignedInfo": "These sales are from before the cash desk recorded who was selling.",
     "deleted": "Deleted account",
+    "unnamed": "No name",
     "provisional": "Provisional",
     "provisionalTitle": "These figures are provisional",
     "waiting_one": "{{count}} sale on this device has not been transferred yet.",
@@ -1352,7 +1353,8 @@
     "titleMany": "Do you already have the items?",
     "dropoff": "The drop-off only starts on {{date}}.",
     "bazaar": "The bazaar only starts on {{date}}.",
-    "text": "Accepted items are online at once and can be reserved.",
+    "online": "Accepted items are online at once.",
+    "reservable": "Accepted items are online at once and can be reserved.",
     "confirm": "Yes, accept"
   },
   "missing": {

@@ -193,12 +193,13 @@ test('a ban hides the questions of the account, lifting it shows them again', as
   await expect(buyer.getByPlaceholder(/Deine Frage an den Verkäufer/)).toBeVisible();
   await expect(buyer.getByText(question)).toHaveCount(0);
 
-  // The ban is named, also when asking for a new password
+  // Asking for a new password answers as for every account: only its owner learns of the ban
   await spammer.goto('/login');
   await spammer.getByRole('button', { name: 'Passwort vergessen?' }).click();
   await spammer.locator('#resetEmail').fill(email);
   await spammer.getByRole('button', { name: 'Code anfordern' }).click();
-  await expect(spammer.getByText(/Dein Account wurde gesperrt/)).toBeVisible();
+  await expect(spammer.locator('#resetCode')).toBeVisible();
+  await expect(spammer.getByText(/gesperrt/)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Konto entsperren' }).click();
   await expect(page.getByText(/wieder sichtbar: .*1 Frage\./)).toBeVisible();

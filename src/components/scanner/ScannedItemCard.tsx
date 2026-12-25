@@ -474,6 +474,9 @@ export function ScannedItemCard({
               ? t('scanner.alreadyAccepted')
               : getEventProductStatusTitle(status)}
             {status === 'available' && item.locationLabel && ` · ${item.locationLabel}`}
+            {status === 'available' &&
+              item.reserved &&
+              ` · ${getEventProductStatusTitle('reserved')}`}
             {paid && ` · ${t('products.settledBadge')}`}
           </StatusLine>
           {status === 'available' && !paid && can('sale') && (

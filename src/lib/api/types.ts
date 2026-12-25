@@ -590,8 +590,9 @@ export type EventOverview = {
 };
 export type CashierTakings = {
   userId?: Id<'users'>;
-  /** Missing once the account is deleted */
+  /** Missing once the account is deleted, and while it has none */
   name?: string;
+  deleted: boolean;
   purchases: number;
   items: number;
   unassignedItems: number;
@@ -1597,6 +1598,8 @@ export interface Api {
         donationLabelOutdated?: boolean | undefined;
         /** The team did not find it when giving back what was not sold (#495) */
         missing?: boolean | undefined;
+        /** Taken in, and somebody reserved it or agreed a price */
+        reserved?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;

@@ -2040,6 +2040,25 @@ async fn the_seller_sees_the_state_at_each_bazaar_and_the_team_the_running_one(d
         )
         .await;
     assert_eq!(managed.body["value"]["reserved"], true);
+    // The team reads it in its list and when scanning
+    let list = app
+        .query(
+            "eventProducts.getProductsForEventManagement",
+            json!({ "eventId": running }),
+            Some(&team),
+        )
+        .await;
+    assert_eq!(list.body["value"][0]["status"], "available");
+    assert_eq!(list.body["value"][0]["reserved"], true);
+    exec!(&db, "UPDATE product_offers SET status = 'rejected'");
+    let list = app
+        .query(
+            "eventProducts.getProductsForEventManagement",
+            json!({ "eventId": running }),
+            Some(&team),
+        )
+        .await;
+    assert!(list.body["value"][0].get("reserved").is_none());
 }
 
 /// Whether the seller's only item has a printed label (products.getMyProducts).

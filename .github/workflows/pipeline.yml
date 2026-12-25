@@ -300,7 +300,10 @@ jobs:
         if: always()
         with:
           name: playwright-report
-          path: playwright-report/
+          # Page, screenshots and trace of what failed
+          path: |
+            test-results/
+            !test-results/e2e-files/
 
   # Visual regression tests (playwright.visual.config.ts): every page in its states,
   # compared with the screenshots in src/tests/visual/__screenshots__. The label

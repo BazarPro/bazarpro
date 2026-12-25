@@ -9,6 +9,8 @@ import { OnboardingStepPanel } from './OnboardingStepPanel';
 
 /** How long to look for the element of a step: some come only after a query or an animation */
 const FIND_MS = 3000;
+/** A busy or slow device draws few frames in that time: it gets at least this many looks */
+const FIND_FRAMES = 60;
 /** Frames at the same place before the highlight goes there: the mobile menu slides in */
 const STILL_FRAMES = 3;
 
@@ -155,15 +157,18 @@ export function OnboardingOverlay() {
     // So we retry for a short time until the element is visible and stands still.
     let rafId = 0;
     let deadline = 0;
+    let looks = 0;
 
     const tick = () => {
-      if (trySetRect() || performance.now() > deadline) return;
+      looks += 1;
+      if (trySetRect() || (performance.now() > deadline && looks > FIND_FRAMES)) return;
       rafId = window.requestAnimationFrame(tick);
     };
     const find = () => {
       window.cancelAnimationFrame(rafId);
       deadline = performance.now() + FIND_MS;
       stillFrames = 0;
+      looks = 0;
       tick();
     };
 

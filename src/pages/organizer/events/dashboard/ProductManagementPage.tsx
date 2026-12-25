@@ -1411,7 +1411,7 @@ export function ProductManagementPage() {
         {intake.blocked && <IntakeOfflineNotice />}
         {early && (
           <Notice variant="warning" title={t('early.titleMany')}>
-            {earlyText(early)} {t('early.text')}
+            {earlyText(early)}
           </Notice>
         )}
         <ul className="space-y-1 text-sm text-muted-foreground">

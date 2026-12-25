@@ -179,8 +179,9 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
 struct Cashier {
     /// Missing in the row of what belongs to nobody known
     user_id: Option<Uuid>,
-    /// Missing once the account is deleted
+    /// Missing without one, or once the account is deleted
     name: Option<String>,
+    deleted: bool,
     purchases: i64,
     items: i64,
     unassigned_items: i64,
@@ -216,7 +217,8 @@ async fn get_cashiers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Cashiers> {
         fetch_all,
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
-            "SELECT s.user_id, u.name, s.purchases, s.items, s.unassigned_items, s.cash, s.card,
+            "SELECT s.user_id, u.name, (u.id IS NULL OR u.anonymized_at IS NOT NULL) AS deleted,
+                    s.purchases, s.items, s.unassigned_items, s.cash, s.card,
                     s.last_booking_at
              FROM (
                SELECT d.user_id, count(DISTINCT p.desk_sale_id) AS purchases,

@@ -5,16 +5,18 @@ import { ConfirmDialog } from '../ui/confirm-dialog';
 
 type Early = NonNullable<ReturnType<typeof earlyIntake>>;
 
-/** "Die Abgabe beginnt erst am 13.03.": what taking in before that day does. */
+/** "Die Abgabe beginnt erst am 13. März.": what taking in before that day does. */
 export function useEarlyIntakeText() {
   const { t } = useTranslation('organizer');
-  return (early: Early) =>
-    t(early.dropoff ? 'early.dropoff' : 'early.bazaar', {
-      date: new Date(early.opens).toLocaleDateString(dateLocale(), {
-        day: '2-digit',
-        month: '2-digit',
-      }),
+  return (early: Early) => {
+    const date = new Date(early.opens).toLocaleDateString(dateLocale(), {
+      day: 'numeric',
+      month: 'long',
     });
+    const opens = t(early.dropoff ? 'early.dropoff' : 'early.bazaar', { date });
+    if (!early.online) return opens;
+    return `${opens} ${t(early.reservable ? 'early.reservable' : 'early.online')}`;
+  };
 }
 
 /** Asks once before items are taken in days before the drop-off; it only asks (#490). */
@@ -37,7 +39,7 @@ export function EarlyIntakeDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t('early.title')}
-      description={`${text(early)} ${t('early.text')}`}
+      description={text(early)}
       confirmLabel={t('early.confirm')}
       onConfirm={onConfirm}
     />

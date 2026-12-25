@@ -23,4 +23,6 @@ export type ProductWithStatus = Doc<'products'> & {
   donationLabelOutdated?: boolean;
   /** The team did not find it when giving back what was not sold (#495) */
   missing?: boolean;
+  /** Taken in, and somebody reserved it or agreed a price */
+  reserved?: boolean;
 };

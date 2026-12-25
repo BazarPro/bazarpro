@@ -81,7 +81,7 @@ export function EventManagementDashboard() {
 
   const navigate = useNavigate();
 
-  const { isLoading, canManage, canLead, can } = useEventAccess(eventId);
+  const { isLoading, canManage, canLead, isAdmin, can } = useEventAccess(eventId);
 
   const overview = useQuery(api.insights.getOverview, canManage ? { eventId } : 'skip');
   const event = useQuery(api.events.getEvent, { id: eventId });
@@ -125,6 +125,7 @@ export function EventManagementDashboard() {
     now,
     startDate: event.startDate,
     endDate: event.endDate,
+    intakeStarts: intakeStart(event),
     ...stepFigures(overview),
     allowed,
   });
@@ -264,7 +265,7 @@ export function EventManagementDashboard() {
             </AlertDescription>
           </Alert>
         )}
-        <PublicationNotice event={event} canLead={canLead} className="mb-6" />
+        <PublicationNotice event={event} canLead={canLead} reviews={isAdmin} className="mb-6" />
 
         {/* Which bazaar and where it stands: compact, the next step is what counts here */}
         <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
@@ -299,8 +300,6 @@ export function EventManagementDashboard() {
         </header>
 
         <div className="space-y-4">
-          {!canLead && <OwnRights can={can} />}
-          <DiscountPhase event={event} />
           <OverviewFigures
             eventId={eventId}
             phase={phase}
@@ -344,6 +343,8 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {!canLead && <OwnRights can={can} />}
+          <DiscountPhase event={event} />
           {canLead && event.endDate >= now && <ApplicationsBar event={event} openOnly />}
           {canLead && event.endDate >= now && (
             <RegularsBar

@@ -116,7 +116,7 @@ export function InventoryConfirmDialog({
         };
       case 'markAvailable':
         return {
-          title: t('confirm.acceptTitle'),
+          title: t(early ? 'early.title' : 'confirm.acceptTitle'),
           description: t('confirm.acceptText', { title: productTitle }),
           actionLabel: t('confirm.acceptAction'),
         };
@@ -172,11 +172,7 @@ export function InventoryConfirmDialog({
       }}
     >
       {blocked && <IntakeOfflineNotice />}
-      {type === 'markAvailable' && early && (
-        <Notice variant="warning" title={t('early.title')}>
-          {earlyText(early)} {t('early.text')}
-        </Notice>
-      )}
+      {type === 'markAvailable' && early && <Notice variant="warning">{earlyText(early)}</Notice>}
       {type === 'markAvailable' && idCheck && <SellerIdCheck {...idCheck} />}
       {type === 'markAvailable' && feeGroupCheck && <FeeGroupCheck {...feeGroupCheck} />}
       {showLocationSelect && (

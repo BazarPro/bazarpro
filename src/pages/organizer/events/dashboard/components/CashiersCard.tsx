@@ -60,7 +60,9 @@ export function CashiersCard({ eventId }: { eventId: Id<'events'> }) {
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium wrap-anywhere">
-              {unknown ? t('cashiers.unassigned') : (cashier.name ?? t('cashiers.deleted'))}
+              {unknown
+                ? t('cashiers.unassigned')
+                : cashier.name || t(cashier.deleted ? 'cashiers.deleted' : 'cashiers.unnamed')}
             </span>
             <span className="block text-sm text-muted-foreground">
               {counts.join(' · ')}

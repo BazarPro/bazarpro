@@ -329,6 +329,19 @@ pub async fn reserved_among(
     Ok(ids.into_iter().collect())
 }
 
+/// The event products of an event that are reserved, see RESERVED.
+pub async fn reserved_in(conn: &mut PgConnection, event: Uuid) -> sqlx::Result<HashSet<Uuid>> {
+    let ids: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT ep.id FROM event_products ep WHERE ep.event_id = $1 AND {RESERVED}"
+        )),
+        event
+    );
+    Ok(ids.into_iter().collect())
+}
+
 /// Items of these reservations are held or free now: catalogue, item pages and desks.
 async fn touch(ctx: &mut Ctx, event: Uuid, products: &[Uuid]) {
     ctx.touch(Topic::Reservations(event));

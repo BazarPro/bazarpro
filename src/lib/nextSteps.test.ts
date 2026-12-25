@@ -7,6 +7,7 @@ const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
     now: 10 * HOUR,
     startDate: HOUR,
     endDate: ended ? 9 * HOUR : 11 * HOUR,
+    intakeStarts: 0,
     promoted: true,
     sellers,
     toSettle,
@@ -52,6 +53,7 @@ describe('the step that is due before the start (#495)', () => {
       now: HOUR,
       startDate: 10 * HOUR,
       endDate: 20 * HOUR,
+      intakeStarts: HOUR,
       promoted: false,
       sellers: 5,
       toSettle: 0,
@@ -70,6 +72,12 @@ describe('the step that is due before the start (#495)', () => {
   it('is the sale once everything is taken in: a step that is done is not due', () => {
     expect(due({ waiting: 0, accepted: 22 })).toBe('sale');
     expect(due({ promoted: true, products: 0, waiting: 0 })).toBe('intake');
+  });
+  it('does not jump ahead when items are taken in weeks before (#490)', () => {
+    const early = { intakeStarts: 5 * HOUR };
+    expect(due({ ...early, waiting: 21, accepted: 1 })).toBe('promote');
+    // All there are so far: more will come, nothing to sell yet
+    expect(due({ ...early, promoted: true, waiting: 0, accepted: 22 })).toBe('intake');
   });
   it('is for helpers only what they may do (#481)', () => {
     const desk = stepsAllowed(false, (permission) => permission === 'sale');

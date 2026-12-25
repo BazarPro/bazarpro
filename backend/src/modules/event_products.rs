@@ -767,6 +767,8 @@ pub struct ListedProduct {
     pub donation_label_outdated: Option<bool>,
     /// Looked for and not found when giving back what was not sold (#495)
     pub missing: Option<bool>,
+    /// Taken in, and somebody reserved it or agreed a price
+    pub reserved: Option<bool>,
 }
 
 async fn listed_products(
@@ -878,6 +880,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             donation_released: None,
             donation_label_outdated: None,
             missing: None,
+            reserved: None,
         })
         .collect())
 }
@@ -901,6 +904,8 @@ async fn get_products_for_event_management(
             by_product.entry(id).or_insert(purchase);
         }
     }
+    ctx.read(Topic::Reservations(event_id));
+    let reserved = reservations::reserved_in(ctx.conn(), event_id).await?;
     Ok(listed_products(ctx, event_id)
         .await?
         .into_iter()
@@ -927,6 +932,7 @@ async fn get_products_for_event_management(
                 donation_released: released.then_some(true),
                 donation_label_outdated: label_outdated.then_some(true),
                 missing: missing.then_some(true),
+                reserved: reserved.contains(&relation.id).then_some(true),
             }
         })
         .collect())

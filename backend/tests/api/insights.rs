@@ -190,6 +190,7 @@ async fn takings_per_cashier_add_up_to_the_cash_summary(db: PgPool) {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0]["userId"], json!(anna));
     assert_eq!(rows[0]["name"], "Anna");
+    assert_eq!(rows[0]["deleted"], false);
     assert_eq!(
         (&rows[0]["purchases"], &rows[0]["cash"], &rows[0]["card"]),
         (&json!(2), &json!(30.0), &json!(5.0))
@@ -220,6 +221,19 @@ async fn takings_per_cashier_add_up_to_the_cash_summary(db: PgPool) {
     assert_eq!(value["totalCard"], summary["totalCardRevenue"]);
     assert_eq!(value["totalCash"], summary["cashInHandSoll"]);
     assert_eq!(value["totalCash"], 42.0);
+
+    // Without a name, and once the account is deleted
+    exec!(&db, "UPDATE users SET name = NULL WHERE id = $1", anna);
+    exec!(
+        &db,
+        "UPDATE users SET name = NULL, anonymized_at = now() WHERE id = $1",
+        ben
+    );
+    let value = figures(&desk, "getCashiers").await;
+    for row in value["cashiers"].as_array().unwrap() {
+        assert!(row.get("name").is_none());
+        assert_eq!(row["deleted"], json!(row["userId"] == json!(ben)));
+    }
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

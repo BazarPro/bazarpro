@@ -221,8 +221,10 @@ pub async fn insert_feature_showcase(
                VALUES (gen_random_uuid(), $2, $11, now()) RETURNING id)
              INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount,
                payout_amount, payout_status, payout_date, list_price, price_source, discount_percent, offer_id,
-               desk_sale_id)
-             SELECT $1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10, id FROM sale", product, event_id, seller, total, commission, total - commission, Decimal::from(list_price), source, discount.map(Decimal::from), offer, users.organizer);
+               desk_sale_id, product_title, category_label)
+             SELECT $1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10, sale.id,
+               p.title, c.label
+             FROM sale, products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = $1", product, event_id, seller, total, commission, total - commission, Decimal::from(list_price), source, discount.map(Decimal::from), offer, users.organizer);
         Ok(())
     };
 
@@ -1029,8 +1031,9 @@ pub async fn insert(seeder: &Seeder, ctx: &mut Ctx, users: &CoreUsers) -> AppRes
     sql_exec!(
         ctx.conn(),
         "INSERT INTO purchases (event_id, seller_id, product_id, total_amount, commission_amount,
-           payout_amount, payout_status, payout_date, created_at)
-         VALUES ($1, $2, $3, 45, 4.5, 40.5, true, $4, $4)",
+           payout_amount, payout_status, payout_date, created_at, product_title, category_label)
+         SELECT $1, $2, $3, 45, 4.5, 40.5, true, $4, $4, p.title, c.label
+         FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = $3",
         past,
         user3,
         ball,

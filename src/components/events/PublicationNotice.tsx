@@ -21,10 +21,13 @@ import { Button } from '../ui/button';
 export function PublicationNotice({
   event,
   canLead,
+  reviews = false,
   className,
 }: {
   event: Doc<'events'>;
   canLead: boolean;
+  /** They approve it themselves, in the notice for administrators */
+  reviews?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('organizer');
@@ -35,7 +38,7 @@ export function PublicationNotice({
   const state = publication(event, now);
   const approval = eventApproval(event);
   const pending = approval === 'pending';
-  if (event.moderation || (state === 'published' && !pending)) return null;
+  if (event.moderation || (state === 'published' && (!pending || reviews))) return null;
   // A time has to lie before the start; publishing is possible until the end
   const canChange = canLead && now < (state === 'published' ? event.startDate : event.endDate);
 
@@ -59,7 +62,7 @@ export function PublicationNotice({
       : t(state === 'held' ? 'publication.held' : 'dashboard.reviewTitle');
   const text = [
     state !== 'published' && t('publication.teamOnly'),
-    state !== 'published' && pending && t('publication.pending'),
+    state !== 'published' && pending && !reviews && t('publication.pending'),
     state === 'published' && t('dashboard.reviewText'),
   ]
     .filter(Boolean)

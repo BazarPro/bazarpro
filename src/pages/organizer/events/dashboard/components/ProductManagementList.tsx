@@ -127,13 +127,13 @@ const TABS: {
 const STATUS_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
   announced: 'outline',
   available: 'success',
+  reserved: 'warning',
   sold: 'secondary',
   returned: 'warning',
   rejected: 'danger',
   donated: 'secondary',
 };
 
-/** Neither sold, handed back nor donated: the seller's choice still counts */
 /** Unsold and nobody handed it back in person, so it should still lie somewhere */
 const shouldBeHere = (product: ProductWithStatus) =>
   isStillThere(product) || (product.status === 'returned' && !!product.returnedBySettlement);
@@ -376,6 +376,8 @@ function ProductRow({
     !isVendorPaid &&
     (product.status === 'announced' || product.status === 'available');
   // Rarely needed, so behind the "…": taken in by mistake (#469), not to be found (#495)
+  const shownStatus =
+    product.status === 'available' && product.reserved ? 'reserved' : product.status;
   const canUndoAcceptance = isStillThere(product) && !isVendorPaid && can('intake');
   const canMarkMissing = can('return') && (product.missing || shouldBeHere(product));
   const trigger = (type: InventoryActionType) =>
@@ -416,8 +418,8 @@ function ProductRow({
             >
               {product.title}
             </button>
-            <Badge variant={STATUS_BADGE[product.status]} className="shrink-0">
-              {getEventProductStatusTitle(product.status)}
+            <Badge variant={STATUS_BADGE[shownStatus]} className="shrink-0">
+              {getEventProductStatusTitle(shownStatus)}
             </Badge>
             {product.pendingChange && (
               <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground">

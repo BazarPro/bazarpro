@@ -9,7 +9,7 @@ import { TeamScanner } from './TeamScanner';
 
 const state = vi.hoisted(() => ({
   scan: (() => {}) as (code: string) => void,
-  products: [] as { _id: string; status: string; vendorId?: string }[],
+  products: [] as { _id: string; status: string; vendorId?: string; reserved?: boolean }[],
   run: vi.fn(),
   query: vi.fn(),
   permissions: ['intake', 'sale'],
@@ -136,6 +136,17 @@ describe('TeamScanner (#412)', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/events/view/e1/checkout');
     expect(screen.getByTestId('path')).toHaveTextContent(id(2));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('says that an item is reserved (#462)', async () => {
+    Object.assign(state.products[2], { status: 'available', reserved: true });
+    state.products[4].status = 'available';
+    renderScanner();
+    state.scan(label(2));
+    expect(await screen.findByText(/ · Reserviert/)).toBeInTheDocument();
+    state.scan(label(4));
+    expect(await screen.findByText('Artikel 4')).toBeInTheDocument();
+    expect(screen.queryByText(/Reserviert/)).toBeNull();
   });
 
   it('offers a helper without the right nothing but the status', async () => {

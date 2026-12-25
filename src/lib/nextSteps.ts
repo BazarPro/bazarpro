@@ -84,6 +84,7 @@ export function organizerStepStates({
   now,
   startDate,
   endDate,
+  intakeStarts,
   promoted,
   sellers,
   toSettle,
@@ -96,6 +97,8 @@ export function organizerStepStates({
   now: number;
   startDate: number;
   endDate: number;
+  /** When items are handed in (intakeStart): what comes in weeks before is no intake yet */
+  intakeStarts: number;
   promoted: boolean;
   sellers: number;
   /** Sellers with sales or fees to settle (#330), and of them those already settled */
@@ -104,20 +107,22 @@ export function organizerStepStates({
   /** Items of the bazaar, and of them those announced but not handed in yet */
   products: number;
   waiting: number;
-  /** Items the team took in: the intake runs, whatever the clock says */
+  /** Items the team took in */
   accepted?: number;
   /** The steps the viewer may take; only one of these is due for them */
   allowed?: Record<OrganizerStep, boolean>;
 }): Record<OrganizerStep, OrganizerStepState> {
   const hasStarted = startDate <= now;
   const hasEnded = endDate < now;
-  const allTakenIn = products > 0 && waiting === 0;
+  const intakeRuns = hasStarted || intakeStarts <= now;
+  // More may be announced and handed in until then
+  const allTakenIn = intakeRuns && products > 0 && waiting === 0;
   const states: Record<OrganizerStep, OrganizerStepState> = {
     promote: {
       done: promoted,
       // First thing to do: sellers and visitors need to hear of the bazaar. Once items are
       // handed in, the intake is what matters
-      current: !hasStarted && !promoted && accepted === 0,
+      current: !hasStarted && !promoted && !(intakeRuns && accepted > 0),
       lapsed: hasStarted,
     },
     sellers: {

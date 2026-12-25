@@ -7,6 +7,7 @@ import type { Id } from '../../lib/api/types';
 import { VolunteerPlanner } from './VolunteerPlanner';
 import { VolunteerSignup } from './VolunteerSignup';
 import type { VendorWithCalculations } from '../../lib/api/types';
+import { toLocalValue } from '../../lib/eventDates';
 import { volunteerPlanRows } from '../../lib/volunteerPlanPdf';
 import {
   suggestedTasks,
@@ -125,13 +126,18 @@ describe('volunteer planning', () => {
     expect(screen.queryByText(/Liegt nicht ganz/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Zeiten ändern: Kasse' }));
     const until = screen.getByLabelText('Ende');
+    // The inputs hold the time of the browser, wherever it runs
+    const at = (hour: number, minute = 0) =>
+      fireEvent.change(until, {
+        target: { value: toLocalValue(Date.UTC(2099, 8, 19, hour - 2, minute)) },
+      });
     // Not into the pickup, which begins with the end
-    fireEvent.change(until, { target: { value: '2099-09-19T14:30' } });
+    at(14, 30);
     expect(screen.getByText('Liegt nicht ganz im Verkauf (10:00–13:30).')).toBeVisible();
-    fireEvent.change(until, { target: { value: '2099-09-19T09:00' } });
+    at(9);
     expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeVisible();
     expect(create()).toBeDisabled();
-    fireEvent.change(until, { target: { value: '2099-09-19T12:00' } });
+    at(12);
     fireEvent.click(create());
     const saved = change.mock.calls[0][0].action.tasks;
     const desk = saved.find((shift: { title: string }) => shift.title === 'Kasse');

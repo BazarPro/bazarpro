@@ -1030,6 +1030,7 @@
     "unassigned": "Nicht zuzuordnen",
     "unassignedInfo": "Diese Verkäufe stammen aus der Zeit, als die Kasse noch nicht gespeichert hat, wer verkauft.",
     "deleted": "Gelöschtes Konto",
+    "unnamed": "Ohne Namen",
     "provisional": "Vorläufig",
     "provisionalTitle": "Diese Zahlen sind vorläufig",
     "waiting_one": "{{count}} Verkauf dieses Geräts ist noch nicht übertragen.",
@@ -1352,7 +1353,8 @@
     "titleMany": "Liegen dir die Artikel schon vor?",
     "dropoff": "Die Abgabe beginnt erst am {{date}}.",
     "bazaar": "Der Basar beginnt erst am {{date}}.",
-    "text": "Angenommene Artikel sind sofort online und können reserviert werden.",
+    "online": "Angenommene Artikel sind sofort online.",
+    "reservable": "Angenommene Artikel sind sofort online und können reserviert werden.",
     "confirm": "Ja, annehmen"
   },
   "missing": {
