@@ -24,7 +24,12 @@ YAML
 for variant in proxy caddy external-db; do
   EXTERNAL_DATABASE_URL=postgres://example/db docker compose -f docker-compose.selfhost.yml -f "docker-compose.$variant.yml" config -q
 done
-docker compose up -d --wait --wait-timeout 240
+# Now and then something on GitHub's runner still holds port 443: say who, and try once more
+docker compose up -d --wait --wait-timeout 240 || {
+  sudo ss -ltnp 'sport = :443' || true
+  sleep 15
+  docker compose up -d --wait --wait-timeout 240
+}
 request() {
   curl -kfSs --resolve basar.example.org:443:127.0.0.1 "https://basar.example.org$1" "${@:2}"
 }
