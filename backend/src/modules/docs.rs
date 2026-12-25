@@ -703,6 +703,10 @@ impl Purchase {
     }
 }
 
+/// `Purchase::taken` of the purchase `p` in SQL.
+pub const TAKEN_SQL: &str = "CASE WHEN p.direct_sale THEN p.commission_amount + p.payout_amount
+    ELSE p.total_amount END";
+
 /// What the cash desk takes for a sale: the price, at a direct sale only the commission.
 /// The app shows the same before the sale (deskTakes, src/lib/checkout.ts).
 pub fn desk_takes(direct: bool, total: Decimal, commission: Decimal) -> Decimal {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { organizerStepStates, settlementProgress } from './nextSteps';
+import { figuresPhase, organizerStepStates } from './nextSteps';
 
 const HOUR = 3_600_000;
 const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
@@ -15,17 +15,18 @@ const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
     waiting: 0,
   }).settle;
 
-describe('settlementProgress (#330)', () => {
-  it('counts only sellers with sales or fees', () => {
-    expect(
-      settlementProgress([
-        { hasMoney: true, paid: true },
-        { hasMoney: true, paid: false },
-        // Settled with 0 € by the cron, and never handed in
-        { hasMoney: false, paid: true },
-        { hasMoney: false, paid: false },
-      ])
-    ).toEqual({ toSettle: 2, settled: 1 });
+describe('figuresPhase (#431)', () => {
+  const event = { startDate: 10 * HOUR, endDate: 20 * HOUR };
+  it('follows the start and the end of the bazaar', () => {
+    expect(figuresPhase(event, 0, 9 * HOUR)).toBe('prepare');
+    expect(figuresPhase(event, 0, 10 * HOUR)).toBe('sale');
+    expect(figuresPhase(event, 5, 21 * HOUR)).toBe('wrapUp');
+  });
+  it('is the intake once the drop-off has begun or an item was accepted', () => {
+    const withDropoff = { ...event, sellerLogistics: { dropoffStart: 5 * HOUR } };
+    expect(figuresPhase(withDropoff, 0, 4 * HOUR)).toBe('prepare');
+    expect(figuresPhase(withDropoff, 0, 5 * HOUR)).toBe('intake');
+    expect(figuresPhase(event, 1, 9 * HOUR)).toBe('intake');
   });
 });
 

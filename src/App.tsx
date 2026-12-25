@@ -195,6 +195,10 @@ const ProductManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/ProductManagementPage'),
   'ProductManagementPage'
 );
+const ReceiptsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ReceiptsPage'),
+  'ReceiptsPage'
+);
 const CashReconciliationPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CashReconciliationPage'),
   'CashReconciliationPage'
@@ -511,6 +515,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/cash"
                               element={<CashReconciliationPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/receipts"
+                              element={<ReceiptsPage />}
                             />
                             <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
                             <Route

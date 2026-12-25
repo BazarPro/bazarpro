@@ -77,7 +77,8 @@ import {
 
 const NO_LABELS: Id<'products'>[] = [];
 
-type SellerFilter = 'all' | 'open' | 'paid' | 'helpers' | 'withoutItems';
+const SELLER_FILTERS = ['all', 'open', 'paid', 'helpers', 'withoutItems'] as const;
+type SellerFilter = (typeof SELLER_FILTERS)[number];
 
 /** All sellers, those without a group, or the id of one fee group */
 type GroupFilter = 'all' | 'none' | (string & {});
@@ -90,11 +91,13 @@ export function SellerManagementPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
-  // The settlement opens this page on the sellers still to be paid
+  // The settlement and the overview open this page on the sellers still to be paid
   const location = useLocation();
-  const [activeFilter, setActiveFilter] = useState<SellerFilter>(
-    () => (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all'
-  );
+  const [activeFilter, setActiveFilter] = useState<SellerFilter>(() => {
+    const linked = new URLSearchParams(location.search).get('filter') as SellerFilter | null;
+    if (linked && SELLER_FILTERS.includes(linked)) return linked;
+    return (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all';
+  });
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [walkInDialogOpen, setWalkInDialogOpen] = useState(false);

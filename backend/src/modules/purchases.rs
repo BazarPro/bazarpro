@@ -25,6 +25,7 @@ use super::notifications::{self, Area, Category, Content, T, format_deduction, f
 use super::offers::{
     OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
+use super::receipts::receipt_number;
 use super::sales::{self, IntakeFee, SaleInfo, intake_fee_for_seller};
 use super::seller_records::snapshot_seller;
 use crate::error::{AppError, AppResult};
@@ -227,7 +228,7 @@ async fn book(
     ctx: &mut Ctx,
     item: Sellable,
     price: Price,
-    desk_sale: Option<DeskSale>,
+    desk_sale: DeskSale,
     direct: bool,
 ) -> AppResult<(Event, SoldItem)> {
     let Sellable {
@@ -298,8 +299,8 @@ async fn book(
            $11, $12, (SELECT label FROM categories WHERE id = $12), $13,
            (SELECT number FROM event_sellers WHERE event_id = $2 AND user_id = $3),
            (SELECT id FROM offer_records WHERE event_id = $2 AND product_id = $1),
-           $14, COALESCE($15, now()), $16::payment_method, $17, $18)
-         RETURNING id", product.id, event.id, product.vendor_id, total, commission, payout, price.discount, product.price, price.source, price.offer, &product.title, product.product_category, &product.attributes, desk_sale.map(|sale| sale.id), desk_sale.map(|sale| sale.sold_at), desk_sale.map(|sale| sale.method).unwrap_or_default().as_str(), direct, min_commission_applied);
+           $14, $15, $16::payment_method, $17, $18)
+         RETURNING id", product.id, event.id, product.vendor_id, total, commission, payout, price.discount, product.price, price.source, price.offer, &product.title, product.product_category, &product.attributes, desk_sale.id, desk_sale.sold_at, desk_sale.method.as_str(), direct, min_commission_applied);
     snapshot_seller(ctx.conn(), &event, product.vendor_id, false).await?;
     ctx.touch(Topic::Sale(event.id));
     ctx.touch(Topic::Product(product.id));
@@ -334,7 +335,7 @@ async fn sell_event_product(
     ctx: &mut Ctx,
     event: Uuid,
     request: &SaleRequest,
-    desk_sale: Option<DeskSale>,
+    desk_sale: DeskSale,
 ) -> AppResult<(Event, SoldItem)> {
     let item = sellable(ctx, event, request.event_product_id.0).await?;
     let price = online_price(ctx, &item, request).await?;
@@ -342,13 +343,23 @@ async fn sell_event_product(
     book(ctx, item, price, desk_sale, direct).await
 }
 
-/// A sale of one cash desk (desk_sales): the ID comes from the app, so the same sale sent
-/// twice is booked once.
+/// A sale of one cash desk (desk_sales), what one buyer took home: the ID comes from the
+/// app, so the same sale sent twice is booked once.
 #[derive(Clone, Copy)]
 struct DeskSale {
     id: Uuid,
     sold_at: DateTime<Utc>,
     method: PaymentMethod,
+}
+
+impl DeskSale {
+    fn now(id: Uuid, method: PaymentMethod) -> Self {
+        Self {
+            id,
+            sold_at: Utc::now(),
+            method,
+        }
+    }
 }
 
 /// How the buyer paid. Card payments run over the organizer's own terminal; the desk only
@@ -565,9 +576,12 @@ async fn send_receipt(
     event: &Event,
     items: &[SoldItem],
     locale: Locale,
+    desk_sale: Uuid,
     proof_token: Option<Uuid>,
 ) -> AppResult<()> {
     let title = event.title.clone();
+    // The team finds the purchase again by it (receipts.rs)
+    let number = receipt_number(desk_sale);
     if let [item] = items {
         let fields = &fields_of(ctx.conn(), item.product.product_category).await?;
         let attributes =
@@ -596,7 +610,10 @@ async fn send_receipt(
             Content {
                 subject: t.t("receipt.one.subject", &[("title", &product)]),
                 heading: t.t("receipt.heading", &[]),
-                paragraphs: vec![t.t("receipt.one.text", &[("event", &title)])],
+                paragraphs: vec![
+                    t.t("receipt.one.text", &[("event", &title)]),
+                    t.t("receipt.number", &[("number", &number)]),
+                ],
                 details,
                 link: proof_token
                     .and_then(|token| t.link("receipt.proof", format!("/proof#{token}")))
@@ -629,7 +646,10 @@ async fn send_receipt(
             subject: t.count("receipt.many.subject", count, &[("event", &title)]),
             heading: t.t("receipt.heading", &[]),
             link: proof_token.and_then(|token| t.link("receipt.proof", format!("/proof#{token}"))),
-            paragraphs: vec![t.t("receipt.many.text", &[("event", &title)])],
+            paragraphs: vec![
+                t.t("receipt.many.text", &[("event", &title)]),
+                t.t("receipt.number", &[("number", &number)]),
+            ],
             details,
             detail_style: DetailStyle::Sum,
             footnote: Some(t.t("receipt.footnote", &[])),
@@ -669,13 +689,15 @@ async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
         negotiated_price: args.negotiated_price,
     };
     let event = selling_event(ctx, request.event_product_id.0).await?;
-    let (event, sold) = sell_event_product(ctx, event, &request, None).await?;
+    let sale = DeskSale::now(Uuid::new_v4(), PaymentMethod::Cash);
+    claim_desk_sale(ctx, sale, None, event, user).await?;
+    let (event, sold) = sell_event_product(ctx, event, &request, sale).await?;
     notify_seller(ctx, &event, sold.product.vendor_id, &[&sold]).await?;
     let purchase = sold.purchase;
     if let Some(address) = address {
         let locale = cash_desk_locale(ctx, user).await?;
         let token = proofs::create(ctx, &event, std::slice::from_ref(&sold), None).await?;
-        send_receipt(ctx, address, &event, &[sold], locale, token).await?;
+        send_receipt(ctx, address, &event, &[sold], locale, sale.id, token).await?;
     }
     Ok(purchase)
 }
@@ -688,7 +710,7 @@ struct CartArgs {
     buyer_email: Option<String>,
     /// From the app: a retry after a lost reply returns the first sale
     desk_sale_id: Option<Id>,
-    /// Cash unless the desk says otherwise; kept with `deskSaleId` only
+    /// Cash unless the desk says otherwise
     payment_method: Option<PaymentMethod>,
     /// SumUp's code of the card payment, see card_transaction_code
     card_transaction_code: Option<String>,
@@ -732,31 +754,24 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
     // The cart is of one event, the first item's
     let event_id = selling_event(ctx, args.items[0].event_product_id.0).await?;
 
-    let desk_sale = match args.desk_sale_id {
-        Some(id) => {
-            let sale = DeskSale {
-                id: id.0,
-                sold_at: Utc::now(),
-                method: args.payment_method.unwrap_or_default(),
-            };
-            let card_code =
-                card_transaction_code(sale.method, args.card_transaction_code.as_deref());
-            if let Claim::Booked(purchase_ids) =
-                claim_desk_sale(ctx, sale, card_code, event_id, user).await?
-            {
-                let booked =
-                    docs::purchases_where(ctx.conn(), "desk_sale_id = $1", sale.id).await?;
-                return Ok(CartResult {
-                    proof_token: proofs::token_for_sale(ctx, event_id, sale.id, user).await?,
-                    purchase_ids,
-                    total: booked.iter().map(|p| p.total_amount).sum(),
-                    taken: booked.iter().map(docs::Purchase::taken).sum(),
-                });
-            }
-            Some(sale)
-        }
-        None => None,
-    };
+    // Older apps send no ID: the sale gets one here, so its items stay one purchase and
+    // the cashier is known (receipts.rs, insights.rs)
+    let desk_sale = DeskSale::now(
+        args.desk_sale_id.map_or_else(Uuid::new_v4, |id| id.0),
+        args.payment_method.unwrap_or_default(),
+    );
+    let card_code = card_transaction_code(desk_sale.method, args.card_transaction_code.as_deref());
+    if let Claim::Booked(purchase_ids) =
+        claim_desk_sale(ctx, desk_sale, card_code, event_id, user).await?
+    {
+        let booked = docs::purchases_where(ctx.conn(), "desk_sale_id = $1", desk_sale.id).await?;
+        return Ok(CartResult {
+            proof_token: proofs::token_for_sale(ctx, event_id, desk_sale.id, user).await?,
+            purchase_ids,
+            total: booked.iter().map(|p| p.total_amount).sum(),
+            taken: booked.iter().map(docs::Purchase::taken).sum(),
+        });
+    }
 
     let mut event: Option<Event> = None;
     let mut sold: Vec<SoldItem> = Vec::new();
@@ -796,7 +811,16 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
     };
     if let Some(address) = address {
         let locale = cash_desk_locale(ctx, user).await?;
-        send_receipt(ctx, address, &event, &sold, locale, proof_token).await?;
+        send_receipt(
+            ctx,
+            address,
+            &event,
+            &sold,
+            locale,
+            desk_sale.id,
+            proof_token,
+        )
+        .await?;
     }
     Ok(result)
 }
@@ -1215,7 +1239,7 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
                     let direct = sale
                         .direct_sale
                         .unwrap_or_else(|| item.event.resolved_features().direct_sale);
-                    sold.push(book(ctx, item, price, Some(desk_sale), direct).await?.1)
+                    sold.push(book(ctx, item, price, desk_sale, direct).await?.1)
                 }
                 Err(reason) => {
                     record_conflict(ctx, desk_sale.id, event_id, request, reason).await?;
@@ -1232,7 +1256,16 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             // The desk checked the address offline; a bad one costs the receipt, not the sale
             if let Ok(Some(address)) = receipt_address(sale.buyer_email.as_deref()) {
                 let locale = cash_desk_locale(ctx, user).await?;
-                send_receipt(ctx, address, &event, &sold, locale, proof_token).await?;
+                send_receipt(
+                    ctx,
+                    address,
+                    &event,
+                    &sold,
+                    locale,
+                    desk_sale.id,
+                    proof_token,
+                )
+                .await?;
             }
         }
         if !conflicts.is_empty() {
@@ -1359,7 +1392,7 @@ struct Success {
 /// Undoes a sale (flag allow_undo_inventory_actions): the item is available again, a
 /// redeemed offer accepted again, the offers the sale closed valid again.
 async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
-    ctx.require_user()?;
+    let user = ctx.require_user()?;
     if !flags::get(ctx.conn(), flags::UNDO_INVENTORY_ACTIONS, false).await? {
         return Err(AppError::forbidden("feature.disabled"));
     }
@@ -1388,13 +1421,24 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     let deleted: Option<(Option<Uuid>, bool)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "DELETE FROM purchases WHERE id = (
-           SELECT id FROM purchases WHERE event_id = $1 AND seller_id = $2 AND product_id = $3
-           ORDER BY created_at LIMIT 1)
-         RETURNING offer_id, direct_sale",
+        // The buyer's receipt still shows the item, as cancelled (receipts.rs)
+        "WITH undone AS (
+           DELETE FROM purchases WHERE id = (
+             SELECT id FROM purchases WHERE event_id = $1 AND seller_id = $2 AND product_id = $3
+             ORDER BY created_at LIMIT 1)
+           RETURNING *),
+         kept AS (
+           INSERT INTO sale_cancellations (event_id, desk_sale_id, purchase_id, title,
+             seller_number, amount, direct_sale, payment_method, sold_at, cancelled_by)
+           SELECT event_id, desk_sale_id, id, COALESCE(product_title, $4), seller_number,
+             total_amount, direct_sale, payment_method, created_at, $5
+           FROM undone)
+         SELECT offer_id, direct_sale FROM undone",
         relation.event_id,
         product.vendor_id,
-        product.id
+        product.id,
+        &product.title,
+        user
     );
     // The commission of an undone direct sale no longer counts towards the fee cap: the
     // seller's later direct sales owe theirs again, up to the cap

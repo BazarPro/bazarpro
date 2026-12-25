@@ -94,6 +94,9 @@ function eventCalls(eventId: Id<'events'>): Call[] {
     // After the item list (answers[4]): what the helper may do, for useEventAccess
     { fn: api.eventRoles.getMyPermissionsForEvent, args: { eventId } },
     { fn: api.categories.getAllCategories, args: {} },
+    // The overview and the dot in the menu; the takings are refused to some helpers
+    { fn: api.insights.getOverview, args: { eventId } },
+    { fn: api.insights.getCashiers, args: { eventId } },
     // Who helps when (VolunteerPlanner), for the organizers; refused to other helpers
     { fn: api.volunteers.plan, args: { eventId, roster: true } },
     // Last: what the copy now has (useOfflinePreparation)

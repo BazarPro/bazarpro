@@ -1,0 +1,343 @@
+//! The purchases of a bazaar as receipts (#433): found again by their number or by an item
+//! and shown or printed once more. Reading only, nothing is booked.
+//!
+//! A purchase is a desk sale (desk_sales) with all its items. Sales from before 0011 have
+//! none: each of their items is a receipt of its own, never put together by the time. The
+//! number comes from the ID, which the desk gives out, so it is the same on every device.
+
+use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
+use uuid::Uuid;
+
+use super::docs;
+use super::event_roles::{Permission, team_permissions};
+use crate::error::{AppError, AppResult};
+use crate::realtime::Topic;
+use crate::register;
+use crate::rpc::{Ctx, Registry};
+use crate::shape::{Id, ms, ms_opt};
+
+pub fn register(registry: &mut Registry) {
+    register!(registry, Query "receipts.list" => list);
+    register!(registry, Query "receipts.get" => get);
+}
+
+const PAGE_SIZE: i64 = 30;
+/// Longer than any title; a search is no upload
+const MAX_SEARCH_LENGTH: usize = 200;
+
+/// "7F3A-92C1": the first 8 digits of the ID, short enough to read out and to type.
+pub fn receipt_number(id: Uuid) -> String {
+    let digits = id.simple().to_string().to_uppercase();
+    format!("{}-{}", &digits[..4], &digits[4..8])
+}
+
+/// The digits of a receipt number as typed: with or without the dash, "Nr." or spaces.
+/// None when it cannot be one, e.g. a title. Three digits are the least, so that a word
+/// like "ab" does not find half the list.
+fn number_digits(search: &str) -> Option<String> {
+    let text = search.trim().to_lowercase();
+    let text = text.strip_prefix("nr").unwrap_or(&text);
+    let digits: String = text
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '.' | '#' | ':'))
+        .collect();
+    (digits.len() >= 3 && digits.chars().all(|c| c.is_ascii_hexdigit())).then_some(digits)
+}
+
+/// Whoever sells or keeps the books of the bazaar may see its purchases.
+async fn require_receipts(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
+    let user = ctx.require_user()?;
+    ctx.read(Topic::Event(event));
+    let permissions = team_permissions(ctx.conn(), event, user)
+        .await?
+        .ok_or_else(|| AppError::forbidden("auth.forbidden"))?;
+    if !permissions.contains(&Permission::Sale) && !permissions.contains(&Permission::CashSummary) {
+        return Err(AppError::forbidden("helper.sale"));
+    }
+    Ok(())
+}
+
+/// Every item sold at the event `$1`, also the undone ones, with the receipt it is on.
+const LINES: &str = "SELECT COALESCE(desk_sale_id, id) AS receipt, desk_sale_id IS NULL AS single,
+           product_id, COALESCE(product_title, '') AS title, seller_number,
+           total_amount AS amount, direct_sale, payment_method, created_at AS sold_at,
+           NULL::timestamptz AS cancelled_at
+    FROM purchases WHERE event_id = $1
+    UNION ALL
+    SELECT COALESCE(desk_sale_id, purchase_id), desk_sale_id IS NULL, NULL, title, seller_number,
+           amount, direct_sale, payment_method, sold_at, cancelled_at
+    FROM sale_cancellations WHERE event_id = $1";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ListArgs {
+    event_id: Id,
+    /// A receipt number, its beginning, or part of an item's title
+    search: Option<String>,
+    /// Only what this person sold
+    cashier_id: Option<Id>,
+    /// Only what no cashier is known for (`insights.getCashiers`)
+    unassigned: Option<bool>,
+    page: Option<i64>,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ReceiptRow {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    #[sqlx(default)]
+    number: String,
+    /// An item from before purchases were recorded: what else was bought is not known
+    single: bool,
+    #[serde(with = "ms")]
+    sold_at: DateTime<Utc>,
+    cashier: Option<String>,
+    /// Items that were not undone
+    items: i64,
+    cancelled: i64,
+    /// The first few titles
+    titles: Vec<String>,
+    total: Decimal,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ReceiptCounts {
+    /// Rows in all pages
+    total: i64,
+    /// Purchases with at least one item not undone, as the figures count them
+    purchases: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReceiptList {
+    #[serde(flatten)]
+    counts: ReceiptCounts,
+    page_size: i64,
+    receipts: Vec<ReceiptRow>,
+}
+
+/// The purchases of the bazaar, the latest first, a page at a time.
+async fn list(ctx: &mut Ctx, args: ListArgs) -> AppResult<ReceiptList> {
+    let event = args.event_id.0;
+    require_receipts(ctx, event).await?;
+    let search: Option<String> = args
+        .search
+        .map(|text| text.trim().chars().take(MAX_SEARCH_LENGTH).collect())
+        .filter(|text: &String| !text.is_empty());
+    let digits = search.as_deref().and_then(number_digits);
+    let page = args.page.unwrap_or(1).clamp(1, 100_000);
+    let receipts = format!(
+        "WITH lines AS ({LINES}),
+         receipts AS (
+           SELECT l.receipt AS id, bool_and(l.single) AS single, min(l.sold_at) AS sold_at,
+                  count(*) FILTER (WHERE l.cancelled_at IS NULL) AS items,
+                  count(*) FILTER (WHERE l.cancelled_at IS NOT NULL) AS cancelled,
+                  (array_agg(l.title ORDER BY l.cancelled_at IS NOT NULL, l.title))[1:3] AS titles,
+                  COALESCE(sum(l.amount) FILTER (WHERE l.cancelled_at IS NULL), 0) AS total,
+                  bool_or(position(lower($2) IN lower(l.title)) > 0) AS title_found
+           FROM lines l GROUP BY l.receipt),
+         found AS (
+           SELECT r.*, u.name AS cashier
+           FROM receipts r
+           LEFT JOIN desk_sales d ON d.id = r.id
+           LEFT JOIN users u ON u.id = d.user_id
+           WHERE ($2::text IS NULL OR r.title_found
+                  OR starts_with(replace(r.id::text, '-', ''), $3))
+             AND ($4::uuid IS NULL OR d.user_id = $4)
+             AND (NOT $5 OR d.user_id IS NULL))"
+    );
+    let cashier = args.cashier_id.map(|id| id.0);
+    let unassigned = args.unassigned.unwrap_or(false);
+    let counts: ReceiptCounts = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "{receipts} SELECT count(*) AS total,
+               count(*) FILTER (WHERE NOT single AND items > 0) AS purchases FROM found"
+        )),
+        event,
+        search.as_deref(),
+        digits.as_deref(),
+        cashier,
+        unassigned
+    );
+    let mut rows: Vec<ReceiptRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "{receipts} SELECT * FROM found ORDER BY sold_at DESC, id LIMIT $6 OFFSET $7"
+        )),
+        event,
+        search.as_deref(),
+        digits.as_deref(),
+        cashier,
+        unassigned,
+        PAGE_SIZE,
+        (page - 1) * PAGE_SIZE
+    );
+    for row in &mut rows {
+        row.number = receipt_number(row.id);
+    }
+    Ok(ReceiptList {
+        counts,
+        page_size: PAGE_SIZE,
+        receipts: rows,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GetArgs {
+    event_id: Id,
+    receipt_id: Option<Id>,
+    /// The purchase this item was sold with
+    product_id: Option<Id>,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ReceiptItem {
+    title: String,
+    /// For the team; not on the buyer's print
+    seller_number: Option<i32>,
+    amount: Decimal,
+    /// The buyer paid the seller at the item
+    direct_sale: bool,
+    #[serde(with = "ms_opt")]
+    cancelled_at: Option<DateTime<Utc>>,
+    #[serde(skip)]
+    single: bool,
+    #[serde(skip)]
+    sold_at: DateTime<Utc>,
+    #[serde(skip)]
+    payment_method: String,
+}
+
+/// An item of an offline sale the desk took money for, but that could not be booked
+#[derive(Serialize, sqlx::FromRow)]
+struct Unbooked {
+    title: String,
+    amount: Decimal,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Receipt {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    number: String,
+    event_title: String,
+    event_place: String,
+    #[serde(with = "ms")]
+    sold_at: DateTime<Utc>,
+    payment_method: String,
+    cashier: Option<String>,
+    single: bool,
+    items: Vec<ReceiptItem>,
+    /// Without what was undone
+    total: Decimal,
+    /// Still to be settled by the team (purchases.getSaleConflicts)
+    unbooked: Vec<Unbooked>,
+}
+
+/// One purchase of this bazaar with all its items. None when there is none, also for the ID
+/// of another bazaar's.
+async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
+    let event_id = args.event_id.0;
+    require_receipts(ctx, event_id).await?;
+    let id: Option<Uuid> = match (args.receipt_id, args.product_id) {
+        (Some(id), None) => Some(id.0),
+        // Sold once at most: an undone sale is gone from the purchases
+        (None, Some(product)) => sql_scalar!(
+            fetch_optional,
+            ctx.conn(),
+            "SELECT COALESCE(desk_sale_id, id) FROM purchases
+             WHERE event_id = $1 AND product_id = $2 ORDER BY created_at DESC LIMIT 1",
+            event_id,
+            product.0
+        ),
+        _ => {
+            return Err(AppError::coded(
+                axum::http::StatusCode::BAD_REQUEST,
+                "INVALID_ARGUMENTS",
+                &[("details", "receiptId or productId")],
+            ));
+        }
+    };
+    let Some(id) = id else { return Ok(None) };
+    let items: Vec<ReceiptItem> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT title, seller_number, amount, direct_sale, cancelled_at, single, sold_at,
+                    payment_method::text AS payment_method
+             FROM ({LINES}) lines WHERE receipt = $2
+             ORDER BY cancelled_at IS NOT NULL, title, cancelled_at"
+        )),
+        event_id,
+        id
+    );
+    let Some(first) = items.first() else {
+        return Ok(None);
+    };
+    let Some(event) = docs::event(ctx.conn(), event_id).await? else {
+        return Ok(None);
+    };
+    let cashier: Option<Option<String>> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT u.name FROM desk_sales d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = $1",
+        id
+    );
+    let unbooked: Vec<Unbooked> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT title, amount FROM sale_conflicts
+         WHERE desk_sale_id = $1 AND resolved_at IS NULL ORDER BY title",
+        id
+    );
+    Ok(Some(Receipt {
+        id,
+        number: receipt_number(id),
+        event_place: event.place(),
+        event_title: event.title,
+        sold_at: first.sold_at,
+        payment_method: first.payment_method.clone(),
+        single: first.single,
+        cashier: cashier.flatten(),
+        total: items
+            .iter()
+            .filter(|item| item.cancelled_at.is_none())
+            .map(|item| item.amount)
+            .sum(),
+        items,
+        unbooked,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_short_and_found_as_typed() {
+        let id = Uuid::parse_str("7f3a92c1-0000-4000-8000-000000000000").unwrap();
+        assert_eq!(receipt_number(id), "7F3A-92C1");
+        for typed in ["7F3A-92C1", "7f3a92c1", " Nr. 7f3a 92c1", "#7F3A-92C1"] {
+            assert_eq!(number_digits(typed).as_deref(), Some("7f3a92c1"), "{typed}");
+        }
+        assert_eq!(number_digits("7f3").as_deref(), Some("7f3"));
+        // Titles and too little to search for
+        for typed in ["ab", "Nr. 7", "Faltrad", ""] {
+            assert_eq!(number_digits(typed), None, "{typed}");
+        }
+    }
+}

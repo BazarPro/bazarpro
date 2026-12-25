@@ -87,10 +87,14 @@ describe('tab bar', () => {
     queries({
       'eventRoles.getMyRolesForEvent': ['organizer'],
       'events.getEvent': { _id: EVENT, startDate: soon, endDate: soon + 1000 },
-      'eventProducts.getProductsForEventManagement': [],
-      'eventRoles.getVendorsForEvent': [],
       // No promotion yet: "Werbung" is due, and it waits behind the menu
-      'promos.getPromo': null,
+      'insights.getOverview': {
+        promoted: false,
+        sellers: 0,
+        toSettle: 0,
+        settled: 0,
+        items: { total: 0, announced: 0, available: 0, sold: 0, returned: 0 },
+      },
     });
     render(
       <MemoryRouter>

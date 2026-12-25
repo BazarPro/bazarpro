@@ -1,10 +1,11 @@
-import type { ProductWithStatus } from './dashboard/components/inventoryTypes';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
+import { OverviewFigures } from './dashboard/components/OverviewFigures';
+import { OverviewShortcuts } from './dashboard/components/OverviewShortcuts';
 import { type NextStep } from '../../../components/ui/next-steps';
-import { organizerStepStates, settlementProgress } from '../../../lib/nextSteps';
+import { figuresPhase, organizerStepStates, stepFigures } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
-import { StatStrip, StatTile } from '../../../components/ui/stat-tile';
+import { StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
 import { PublicationNotice } from '../../../components/events/PublicationNotice';
@@ -28,10 +29,11 @@ import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { useEventAccess } from '../../../hooks/useEventAccess';
+import { useNowPassing } from '../../../hooks/useNowPassing';
 import { eventApproval } from '../../../lib/eventApproval';
 import { api } from '../../../lib/api/functions';
 import type { Id } from '../../../lib/api/types';
-import { formatDateRangeDE, formatPrice } from '../../../lib/utils';
+import { formatDateRangeDE } from '../../../lib/utils';
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert';
 import { toast } from 'sonner';
@@ -51,19 +53,17 @@ export function EventManagementDashboard() {
 
   const navigate = useNavigate();
 
-  const { isLoading, canManage, canLead } = useEventAccess(eventId);
+  const { isLoading, canManage, canLead, can } = useEventAccess(eventId);
 
-  const products = useQuery(
-    api.eventProducts.getProductsForEventManagement,
-    canManage ? { eventId: eventId } : 'skip'
-  ) as ProductWithStatus[] | undefined;
-  const vendors = useQuery(
-    api.eventRoles.getVendorsForEvent,
-    canManage ? { eventId: eventId } : 'skip'
-  );
+  const overview = useQuery(api.insights.getOverview, canManage ? { eventId } : 'skip');
   const event = useQuery(api.events.getEvent, { id: eventId });
-  const promo = useQuery(api.promos.getPromo, canManage ? { eventId } : 'skip');
   const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
+  // The figures and the due step change with these times, without a reload
+  const now = useNowPassing([
+    event?.sellerLogistics?.dropoffStart,
+    event?.startDate,
+    event && event.endDate + 1,
+  ]);
   const requestReview = useMutation(api.events.requestEventReviewForOrganizer);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [isResubmitting, setIsResubmitting] = useState(false);
@@ -82,32 +82,20 @@ export function EventManagementDashboard() {
     return <EventNotFound />;
   }
 
-  if (!event || !products || !vendors) {
+  if (!event || !overview) {
     return <PageSkeleton />;
   }
 
-  // What buyers paid: discounts and negotiated prices count, not the list price
-  const totalRevenue = products
-    .filter((p) => p.status === 'sold')
-    .reduce((sum, p) => sum + (p.sale?.totalAmount ?? p.price), 0);
-
   // The way through the bazaar: what is done, and what is due now
-  const now = Date.now();
-  const waiting = products.filter((p) => p.status === 'announced').length;
-  const sold = products.filter((p) => p.status === 'sold').length;
-  const { toSettle, settled } = settlementProgress(vendors);
   const base = `/events/view/${eventId}`;
-  const promoted = !!promo;
+  const { items } = overview;
+  const { promoted, sellers, toSettle, settled, products, waiting } = stepFigures(overview);
+  const phase = figuresPhase(event, items.available, now);
   const state = organizerStepStates({
     now,
     startDate: event.startDate,
     endDate: event.endDate,
-    promoted,
-    sellers: vendors.length,
-    toSettle,
-    settled,
-    products: products.length,
-    waiting,
+    ...stepFigures(overview),
   });
   const steps: NextStep[] = [
     {
@@ -122,7 +110,7 @@ export function EventManagementDashboard() {
       id: 'sellers',
       icon: Users,
       title: t('dashboard.steps.sellers'),
-      text: t('dashboard.steps.sellersText', { count: vendors.length }),
+      text: t('dashboard.steps.sellersText', { count: sellers }),
       to: `${base}/sellers`,
       ...state.sellers,
     },
@@ -133,7 +121,7 @@ export function EventManagementDashboard() {
       text:
         waiting > 0
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
-          : t('dashboard.steps.intakeText', { count: products.length }),
+          : t('dashboard.steps.intakeText', { count: products }),
       to: `${base}/products?tab=announced`,
       ...state.intake,
     },
@@ -141,9 +129,8 @@ export function EventManagementDashboard() {
       id: 'sale',
       icon: ShoppingCart,
       title: t('dashboard.steps.sale'),
-      // The revenue stands in its tile below
-      text: t('dashboard.steps.saleText', { sold, total: products.length }),
-      progress: products.length > 0 ? sold / products.length : undefined,
+      text: t('dashboard.steps.saleText', { sold: items.sold, total: products }),
+      progress: products > 0 ? items.sold / products : undefined,
       to: `${base}/checkout`,
       ...state.sale,
     },
@@ -168,8 +155,6 @@ export function EventManagementDashboard() {
   const leftBehind = steps.filter(
     (step, index) => index < currentIndex && !step.done && step.to && !step.lapsed
   );
-  // Figures the card above already names are left out of the tiles below: not twice
-  const inCard = new Set([current?.id, ...leftBehind.map((step) => step.id)]);
   const nextAction: Record<string, string> = {
     promote: t('dashboard.next.promote'),
     sellers: t('dashboard.next.sellers'),
@@ -280,6 +265,13 @@ export function EventManagementDashboard() {
         </header>
 
         <div className="space-y-4">
+          <OverviewFigures
+            eventId={eventId}
+            phase={phase}
+            overview={overview}
+            helpers={{ ...helpers, free: helpWanted }}
+            can={can}
+          />
           {/* The way through the bazaar and what to do now, in one card */}
           <BazaarJourney
             steps={steps}
@@ -320,7 +312,7 @@ export function EventManagementDashboard() {
             <RegularsBar
               eventId={eventId}
               openOnly
-              offer={event.startDate > now && !vendors.some((vendor) => !vendor.isHelper)}
+              offer={event.startDate > now && overview.sellersOnly === 0}
             />
           )}
           {canLead && event.endDate < now && (
@@ -336,48 +328,24 @@ export function EventManagementDashboard() {
               {t('dashboard.again.text')}
             </Notice>
           )}
-          <StatStrip
-            items={[
-              {
-                icon: Users,
-                label: t('dashboard.sellersTile'),
-                value: vendors.length,
-                to: `${base}/sellers`,
-              },
-              {
-                icon: PackageCheck,
-                label: t('dashboard.products'),
-                value: products.length,
-                hint:
-                  waiting > 0 && !inCard.has('intake')
-                    ? t('dashboard.steps.intakeWaiting', { count: waiting })
-                    : undefined,
-                urgent: waiting > 0 && !inCard.has('intake'),
-                to: `${base}/products`,
-              },
-              {
-                icon: Banknote,
-                label: t('dashboard.revenue'),
-                value: `${formatPrice(totalRevenue)} €`,
-                // Without items "0 von 0 verkauft" says nothing
-                hint:
-                  inCard.has('sale') || products.length === 0
-                    ? undefined
-                    : t('dashboard.soldOf', { sold, total: products.length }),
-                to: `${base}/products?tab=sold`,
-              },
-            ]}
-          />
-          {helpers.total > 0 && (
+          {/* Before, the free places stand in the figures; now only shifts still to come count */}
+          {phase !== 'prepare' && helpWanted > 0 && (
             <StatTile
               icon={HandHeart}
               label={t('dashboard.volunteersTile')}
               value={`${helpers.taken} / ${helpers.total}`}
-              hint={helpWanted ? t('events:volunteers.free', { count: helpWanted }) : undefined}
-              urgent={helpWanted > 0}
+              hint={t('events:volunteers.free', { count: helpWanted })}
+              urgent
               to={`${base}/volunteers`}
             />
           )}
+          <OverviewShortcuts
+            eventId={eventId}
+            phase={phase}
+            volunteerPlan={helpers.total > 0}
+            canLead={canLead}
+            can={can}
+          />
         </div>
       </div>
     </div>

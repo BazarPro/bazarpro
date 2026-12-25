@@ -37,5 +37,6 @@ gunzip -c "$fixture/demo.sql.gz" | grep -v '^SET transaction_timeout' |
   psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 >/dev/null
 # What came after the dump and needs no new seed
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$here/../../src/tests/visual/min-commission.sql"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$here/../../src/tests/visual/event-insights.sql"
 cp -r "$fixture/files/." "$storage"
 exec "$here/backend.sh"
