@@ -51,7 +51,8 @@ const EMPTY_FORM = {
   title: '',
   description: '',
   categoryId: '',
-  price: 0,
+  // Empty: a forgotten price must not become a gift (#473)
+  price: NaN,
   ...productExtrasDefaults(),
 };
 

@@ -73,4 +73,21 @@ describe('WalkInProductDialog', () => {
     );
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
+
+  it('starts without a price and does not save an item without one (#473)', async () => {
+    render(
+      <WalkInProductDialog
+        eventId={'evt' as Id<'events'>}
+        sellerId={'erika' as Id<'users'>}
+        sellerName="Erika"
+        open
+        onOpenChange={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText(/^Preis/)).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Titel *'), { target: { value: 'Kinderrad' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Preis ist erforderlich')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+  });
 });
