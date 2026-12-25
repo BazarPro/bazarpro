@@ -212,6 +212,21 @@ describe('describeSellerRules', () => {
     expect([...duties, ...options].every((rule) => rule.allowed)).toBe(true);
   });
 
+  it('names the limits of single categories, without names nothing (#426)', () => {
+    const event = {
+      commission: 0,
+      features: { maxItemsPerCategory: { shoes: 3, jackets: 5 }, photosOptional: true },
+    };
+    const categories = [
+      { _id: 'shoes', label: 'Schuhe' },
+      { _id: 'jackets', label: 'Jacken' },
+    ];
+    expect(
+      describeSellerRules(event, undefined, categories).duties.map(({ text }) => text)
+    ).toEqual(['Höchstens pro Verkäufer: 3 × Schuhe, 5 × Jacken']);
+    expect(describeSellerRules(event).duties).toEqual([]);
+  });
+
   it('tells how many places of the whole market are left', () => {
     const rules = (itemPlacesLeft?: number) =>
       describeSellerRules({

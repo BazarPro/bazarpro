@@ -72,6 +72,33 @@ test('my items: dialogs', async ({ page }) => {
   }
 });
 
+test('my items: import from a table', async ({ page }) => {
+  await login(page, USERS.seller);
+  await page.goto('/my-products');
+  await page.getByRole('button', { name: 'Aus Tabelle importieren' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Noch keine Tabelle?')).toBeVisible();
+  await snap(page, 'seller-items-import');
+
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'artikel.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        'Titel;Preis;Größe;Kategorie;Zustand',
+        'Winterjacke blau;12,50;98;Kinderkleidung;Sehr gut',
+        'Holzpuzzle Tiere;4;;Spiele & Puzzles;Gut',
+        'Matschhose;viel;104;Kinderkleidung;Gut',
+      ].join('\n')
+    ),
+  });
+  const submit = dialog.getByRole('button', { name: /Artikel importieren$/ });
+  await expect(submit).toBeVisible();
+  await snap(page, 'seller-items-import-columns');
+  await submit.scrollIntoViewIfNeeded();
+  await snap(page, 'seller-items-import-preview');
+});
+
 test('item form', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/products/new');
