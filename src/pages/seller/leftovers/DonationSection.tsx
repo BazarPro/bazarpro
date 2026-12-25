@@ -10,7 +10,6 @@ import { ListSkeleton } from '../../../components/ui/loading';
 import { Notice } from '../../../components/ui/notice';
 import { StorageImage } from '../../../components/ui/StorageImage';
 import { Switch } from '../../../components/ui/switch';
-import { labelMissing } from '../../../hooks/useMyProductsFilters';
 import { api } from '../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import type { Doc, DonationItem, Id } from '../../../lib/api/types';
@@ -23,7 +22,6 @@ import { resolveEventFeatures } from '../../../shared/eventFeatures';
 export function DonationSection({ event }: { event: Pick<Doc<'events'>, '_id' | 'features'> }) {
   const { t } = useTranslation('leftovers');
   const items = useQuery(api.donations.getMyItems, { eventId: event._id });
-  const products = useQuery(api.products.getMyProducts);
   const setReleased = useMutation(api.donations.setReleased);
   // What is being saved shows at once
   const [saving, setSaving] = useState<{ ids: Set<string>; released: boolean } | null>(null);
@@ -34,13 +32,8 @@ export function DonationSection({ event }: { event: Pick<Doc<'events'>, '_id' | 
   const isReleased = (item: DonationItem) =>
     saving?.ids.has(item.productId) ? saving.released : item.released;
   const releasedCount = open.filter(isReleased).length;
-  // Changing the choice outdates a label that is not on a handed-in item yet
-  const announced = new Set<string>(
-    open.filter((item) => item.status === 'announced').map((item) => item.productId)
-  );
-  const toPrint = (products ?? [])
-    .filter((product) => announced.has(product._id) && labelMissing(product))
-    .map((product) => product._id);
+  // Changing the choice outdates a printed label
+  const toPrint = open.filter((item) => item.reprint).map((item) => item.productId);
 
   const change = async (productIds: Id<'products'>[], released: boolean) => {
     setSaving({ ids: new Set(productIds), released });

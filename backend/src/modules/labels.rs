@@ -112,8 +112,8 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
         };
         sql_exec!(
             ctx.conn(),
-            "UPDATE products SET label_printed_at = now(), label_seller_id = $2,
-               label_donation_event = $3 WHERE id = $1",
+            "UPDATE products SET label_printed_at = now(), label_printed_before = true,
+               label_seller_id = $2, label_donation_event = $3 WHERE id = $1",
             product.id,
             numbered.map(|(seller, _)| seller),
             label_event

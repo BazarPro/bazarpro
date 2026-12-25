@@ -24,15 +24,21 @@ export const isStillThere = (item: Donatable): boolean =>
 
 /**
  * The bazaars where a seller can still say what happens to unsold items: they have items there
- * and the settlement runs. The one whose end is nearest comes first, over or not.
+ * and the settlement runs. The one whose end is nearest comes first, over or not; those that
+ * settled with the seller already (`settled`) come last.
  */
 export function leftoverEvents<E extends { _id: string; endDate: number }>(
   events: E[],
   products: { eventIds: string[]; sold: boolean }[],
-  now: number
+  now: number,
+  settled: ReadonlySet<string> = new Set()
 ): E[] {
   const withItems = new Set(products.filter((p) => !p.sold).flatMap((p) => p.eventIds));
   return events
     .filter((event) => withItems.has(event._id) && settlementEndsAt(event.endDate) > now)
-    .sort((a, b) => Math.abs(a.endDate - now) - Math.abs(b.endDate - now));
+    .sort(
+      (a, b) =>
+        Number(settled.has(a._id)) - Number(settled.has(b._id)) ||
+        Math.abs(a.endDate - now) - Math.abs(b.endDate - now)
+    );
 }

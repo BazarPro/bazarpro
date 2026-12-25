@@ -57,6 +57,7 @@ test('donations and pickup pass of a seller', async ({ page }) => {
     released: false,
     changeable: true,
     autoReturned: false,
+    reprint: false,
     ...more,
   });
   await answer(page, 'query/donations.getMyItems', [

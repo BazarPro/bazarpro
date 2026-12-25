@@ -794,6 +794,8 @@ export type DonationItem = {
   status: EventProductStatus;
   released: boolean;
   autoReturned: boolean;
+  /** Its label was printed and no longer fits; false while there never was one */
+  reprint: boolean;
   /** Neither sold, handed back nor donated yet */
   changeable: boolean;
 };

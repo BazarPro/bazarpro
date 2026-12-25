@@ -118,6 +118,14 @@ describe('SellerSlots', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /9:00–9:30/ })).toBeNull());
   });
 
+  it('leads from the pickup to the pass for somebody else (#491)', () => {
+    answers['slots.forEvent'] = { slots: [...slots, slot('c', 'pickup', 15, 2)], mine: [] };
+    show();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/my-products/leftovers?event=basar',
+    ]);
+  });
+
   it('shows the booked time and cancels it after asking', async () => {
     answers['slots.forEvent'] = {
       slots,
