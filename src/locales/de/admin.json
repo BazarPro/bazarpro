@@ -209,7 +209,7 @@
     "unban": "Konto entsperren",
     "unbanTitle": "Konto entsperren?",
     "unbanText": "Die Person kann sich wieder anmelden und bekommt eine E-Mail.",
-    "unbanContent": "Mit der Sperre ausgeblendet und danach wieder sichtbar: {{products}} Artikel, {{questions}} Fragen.",
+    "unbanContent": "Mit der Sperre ausgeblendet und danach wieder sichtbar: {{what}}.",
     "unbanStaysHidden_one": "Ein einzeln ausgeblendeter oder gemeldeter Artikel bleibt ausgeblendet.",
     "unbanStaysHidden_other": "{{count}} einzeln ausgeblendete oder gemeldete Artikel bleiben ausgeblendet.",
     "history": "Verlauf",

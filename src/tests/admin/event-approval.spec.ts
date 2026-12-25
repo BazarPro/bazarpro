@@ -1,5 +1,4 @@
 import { test, expect, type Page } from '@playwright/test';
-import { approveEventByTitle } from '../helpers/eventApproval';
 import { fillEventWizard } from '../helpers/eventForm';
 import { isOverview } from '../utils';
 
@@ -18,7 +17,14 @@ test.describe('event approval flow', () => {
     await anonPage.goto(`/public-events/${eventId}`);
     await expect(anonPage.getByText('Basar nicht gefunden.')).toBeVisible();
 
-    await approveEventByTitle(page, eventTitle);
+    // Where one checks it, one can approve it
+    await page.goto(`/events/view/${eventId}/settings`);
+    await expect(page.getByTestId('event-review')).toBeVisible();
+    await expect(page.getByText(/Dein Basar wird geprüft/)).toHaveCount(0);
+    await page.goto(`/public-events/${eventId}`);
+    await page.getByTestId('event-review').getByRole('button', { name: 'Freigeben' }).click();
+    await expect(page.getByText('Basar wurde freigegeben').first()).toBeVisible();
+    await expect(page.getByTestId('event-review')).toHaveCount(0);
 
     await anonPage.reload();
     await expect(anonPage.getByRole('heading', { name: eventTitle })).toBeVisible();

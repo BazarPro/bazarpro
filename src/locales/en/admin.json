@@ -209,7 +209,7 @@
     "unban": "Unblock account",
     "unbanTitle": "Unblock account?",
     "unbanText": "The person can log in again and gets an email.",
-    "unbanContent": "Hidden with the block and visible again afterwards: {{products}} items, {{questions}} questions.",
+    "unbanContent": "Hidden with the block and visible again afterwards: {{what}}.",
     "unbanStaysHidden_one": "One item that was hidden separately or reported stays hidden.",
     "unbanStaysHidden_other": "{{count}} items that were hidden separately or reported stay hidden.",
     "history": "History",

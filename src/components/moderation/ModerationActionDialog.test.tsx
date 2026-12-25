@@ -6,7 +6,7 @@ import '../../i18n';
 import { ModerationActionDialog, type ModerationRequest } from './ModerationActionDialog';
 
 const mocks = vi.hoisted(() => ({
-  call: vi.fn(async (_name: string, _args: unknown) => null),
+  call: vi.fn<(name: string, args: unknown) => Promise<null>>(async () => null),
   account: undefined as unknown,
 }));
 vi.mock('../../lib/api/react', () => ({

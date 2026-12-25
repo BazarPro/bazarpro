@@ -330,8 +330,14 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
                     t('users.unbanText'),
                     summary.banHidProducts + summary.banHidQuestions > 0 &&
                       t('users.unbanContent', {
-                        products: summary.banHidProducts,
-                        questions: summary.banHidQuestions,
+                        what: [
+                          summary.banHidProducts > 0 &&
+                            t('moderate.ban.products', { count: summary.banHidProducts }),
+                          summary.banHidQuestions > 0 &&
+                            t('moderate.ban.questions', { count: summary.banHidQuestions }),
+                        ]
+                          .filter(Boolean)
+                          .join(t('moderate.ban.and')),
                       }),
                     summary.hiddenProductCount > summary.banHidProducts &&
                       t('users.unbanStaysHidden', {
