@@ -108,6 +108,7 @@ test('an accepted item keeps description and offers open, the rest is fixed', as
   await expect(page.getByLabel('Preis (€) *')).not.toBeEditable();
   await expect(page.getByLabel('Rahmennummer')).not.toBeEditable();
   await expect(page.getByRole('checkbox', { name: new RegExp(showcase.title) })).toBeDisabled();
+  await expect(page.getByText(/Nicht gefunden\?/)).toHaveCount(0);
   await page.getByLabel('Beschreibung').fill('Neue Reifen aufgezogen.');
   await page.getByLabel('Beschreibung').blur();
   await shot(page, 'edit-handed-in');

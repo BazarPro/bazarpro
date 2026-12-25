@@ -55,7 +55,7 @@ export function MyProductCategoryFields({
             <div className="flex gap-2">
               <Input
                 id={`attr-${field.key}`}
-                placeholder={categoryFieldText(field, 'placeholder')}
+                placeholder={readOnly ? undefined : categoryFieldText(field, 'placeholder')}
                 maxLength={fieldMaxLength(field)}
                 readOnly={readOnly}
                 {...register(name)}
@@ -76,6 +76,7 @@ export function MyProductCategoryFields({
             {fieldErrors?.[field.key]?.message ? (
               <FieldError>{fieldErrors[field.key].message}</FieldError>
             ) : (
+              !readOnly &&
               categoryFieldText(field, 'hint') && (
                 <p className="text-xs text-muted-foreground">{categoryFieldText(field, 'hint')}</p>
               )

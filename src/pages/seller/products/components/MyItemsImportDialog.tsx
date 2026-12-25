@@ -156,10 +156,10 @@ export function MyItemsImportDialog({
                           />
                         </th>
                         <th className="py-2 pr-3 font-medium">{t('myImport.item')}</th>
-                        <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                        <th className="hidden whitespace-nowrap px-3 py-2 font-medium sm:table-cell">
                           {t('organizer:walkIn.import.targets.category')}
                         </th>
-                        <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                        <th className="hidden whitespace-nowrap px-3 py-2 font-medium sm:table-cell">
                           {t('organizer:walkIn.import.targets.size')}
                         </th>
                         <th className="px-3 py-2 text-right font-medium">{t('myImport.price')}</th>

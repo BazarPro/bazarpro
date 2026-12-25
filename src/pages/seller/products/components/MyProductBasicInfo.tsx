@@ -114,7 +114,7 @@ export function MyProductBasicInfo({
           {errors.price ? (
             <FieldError id="price-error">{errors.price.message as string}</FieldError>
           ) : (
-            <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
+            !fixed && <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
           )}
         </div>
 
