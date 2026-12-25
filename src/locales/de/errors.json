@@ -268,6 +268,17 @@
     "unregisterPast": "Nach dem Basar kann niemand mehr abgemeldet werden.",
     "unregisterMessageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein."
   },
+  "payout": {
+    "notOffered": "Dieser Basar zahlt nur bar aus.",
+    "holder": "Gib an, auf welchen Namen das Konto läuft (höchstens 70 Zeichen, lateinische Buchstaben).",
+    "iban": "Diese IBAN stimmt nicht. Vergleiche sie noch einmal mit deiner Karte oder deinem Kontoauszug.",
+    "exported": "Deine Überweisung ist schon vorbereitet. Wende dich an den Veranstalter, wenn sich etwas ändern soll.",
+    "cashFixed": "Der Basar ist vorbei und dein Geld wird bar vorbereitet. Wende dich an den Veranstalter, wenn du doch eine Überweisung möchtest.",
+    "notOver": "Die Datei gibt es erst, wenn der Basar vorbei ist.",
+    "payer": "Gib das Konto an, von dem das Geld überwiesen wird.",
+    "nothing": "Es gibt gerade nichts zu überweisen.",
+    "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal."
+  },
   "settings": {
     "domainFormat": "Bitte gib die Domain ohne https:// an, z. B. basar.example.org.",
     "plausibleHttps": "Der Plausible-Server muss mit https:// beginnen."

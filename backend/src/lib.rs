@@ -44,6 +44,7 @@ pub mod query_cache;
 pub mod realtime;
 mod routes;
 pub mod rpc;
+mod sealed;
 pub mod shape;
 pub mod storage;
 

@@ -1514,6 +1514,8 @@ struct SalesEvent {
     min_commission: Option<Decimal>,
     /// The seller's fee group (#302)
     fee_group: Option<String>,
+    /// The seller chooses between cash and a bank transfer (modules::payouts)
+    bank_transfer: bool,
 }
 
 #[derive(Serialize)]
@@ -1533,6 +1535,8 @@ struct Totals {
 struct SalesGroup {
     event: SalesEvent,
     paid: bool,
+    /// Paid out by bank transfer instead of cash
+    paid_by_transfer: bool,
     seller_number: Option<i32>,
     items: Vec<SaleItem>,
     totals: Totals,
@@ -1649,7 +1653,11 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 commission_percent,
                 min_commission,
                 fee_group,
+                bank_transfer: event.resolved_features().bank_transfer,
             },
+            paid_by_transfer: seller
+                .as_ref()
+                .is_some_and(|s| s.payout_received && s.paid_by_transfer),
             paid: seller.as_ref().is_some_and(|s| s.payout_received),
             seller_number: seller.and_then(|s| s.number),
             items,

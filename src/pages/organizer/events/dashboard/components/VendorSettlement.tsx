@@ -1,14 +1,14 @@
 import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { useState } from 'react';
-import { Banknote, Info, PackageOpen } from 'lucide-react';
+import { Banknote, Info, Landmark, PackageOpen } from 'lucide-react';
 import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
 import { Switch } from '../../../../../components/ui/switch';
 import { dateLocale } from '../../../../../i18n/format';
 import { formatPrice } from '../../../../../lib/utils';
-import type { VendorWithCalculations } from '../../../../../lib/api/types';
+import type { PayoutMethod, VendorWithCalculations } from '../../../../../lib/api/types';
 import { Trans, useTranslation } from 'react-i18next';
 
 const MAX_LISTED_ITEMS = 6;
@@ -41,6 +41,8 @@ interface VendorSettlementProps {
   runningUntil?: number;
   /** Items this settlement returned, which taking it back can put on sale again */
   restorableCount?: number;
+  /** How the seller gets the money, where the bazaar offers transfers */
+  payoutMethod?: PayoutMethod;
 }
 
 /**
@@ -59,6 +61,7 @@ export function VendorSettlement({
   onUndo,
   runningUntil,
   restorableCount = 0,
+  payoutMethod,
 }: VendorSettlementProps) {
   const { t } = useTranslation('organizer');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -69,9 +72,12 @@ export function VendorSettlement({
   // With an intake fee and few sales the seller pays the bazaar instead
   const owes = vendor.payout < -0.005;
   const amount = formatPrice(Math.abs(vendor.payout));
+  const byTransfer =
+    vendor.payout > 0.005 && (vendor.paid ? !!vendor.paidByTransfer : payoutMethod === 'transfer');
+  const PayoutIcon = byTransfer ? Landmark : Banknote;
   const settledText =
     vendor.payout > 0.005
-      ? t('settle.paidOut', { amount })
+      ? t(byTransfer ? 'settle.transferred' : 'settle.paidOut', { amount })
       : owes
         ? t('settle.feeReceived', { amount, name })
         : t('settle.nothing');
@@ -105,7 +111,8 @@ export function VendorSettlement({
             <div className="space-y-2">
               <p>
                 {t('settle.undoText', { name })}
-                {vendor.payout > 0.005 && t('settle.undoTakeBack', { amount, name })}
+                {vendor.payout > 0.005 &&
+                  t(byTransfer ? 'settle.undoTransfer' : 'settle.undoTakeBack', { amount, name })}
                 {owes && t('settle.undoGiveBack', { amount, name })}
               </p>
               <p>{t(restorableCount > 0 ? 'settle.undoAgain' : 'settle.undoReturned')}</p>
@@ -146,7 +153,7 @@ export function VendorSettlement({
               <Label htmlFor="payout-money-back" className="cursor-pointer leading-snug">
                 {owes
                   ? t('settle.gaveBack', { amount, name })
-                  : t('settle.tookBack', { amount, name })}
+                  : t(byTransfer ? 'settle.transferBack' : 'settle.tookBack', { amount, name })}
               </Label>
             </div>
           )}
@@ -221,7 +228,9 @@ export function VendorSettlement({
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">
               2
             </span>
-            {owes ? t('settle.collectFee') : t('settle.payOut')}
+            {owes
+              ? t('settle.collectFee')
+              : t(byTransfer ? 'settle.transferTitle' : 'settle.payOut')}
           </h3>
           <dl className="space-y-1 text-sm tabular-nums">
             <div className="flex justify-between gap-3">
@@ -309,10 +318,11 @@ export function VendorSettlement({
                 </li>
               )}
               <li className="flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-primary" />
+                <PayoutIcon className="h-4 w-4 text-primary" />
                 {settledText}
               </li>
             </ul>
+            {byTransfer && <Notice>{t('settle.transferFirst')}</Notice>}
             {stillOnSale && (
               <Notice
                 variant="warning"

@@ -25,10 +25,7 @@ use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use chacha20poly1305::aead::{Aead, KeyInit, Payload};
-use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use chrono::{DateTime, Utc};
-use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_with::skip_serializing_none;
@@ -46,6 +43,7 @@ use crate::error::{AppError, AppResult};
 use crate::realtime::{self, Topic};
 use crate::register;
 use crate::rpc::{Ctx, Registry};
+use crate::sealed;
 use crate::shape::{Id, ms, ms_opt};
 
 pub fn register(registry: &mut Registry) {
@@ -76,8 +74,6 @@ const APP_CALLBACK: &str = "bazarpro://sumup";
 const MIN_TOKEN_LIFE: chrono::Duration = chrono::Duration::minutes(10);
 /// Used when SumUp does not say how long its access token lasts
 const DEFAULT_TOKEN_LIFE: i64 = 3600;
-/// Stored tokens: random nonce, then ciphertext
-const NONCE_LEN: usize = 24;
 
 fn credentials(state: &AppState) -> AppResult<&OAuthCredentials> {
     state
@@ -101,46 +97,18 @@ fn state_hash(value: &str) -> Vec<u8> {
 
 // --- encryption of the stored tokens
 
-fn cipher(credentials: &OAuthCredentials) -> XChaCha20Poly1305 {
-    let mut mac = Hmac::<Sha256>::new_from_slice(credentials.client_secret.as_bytes())
-        .expect("HMAC takes keys of any length");
-    mac.update(b"bazarpro sumup tokens v1");
-    let key: [u8; 32] = mac.finalize().into_bytes().into();
-    XChaCha20Poly1305::new(&key.into())
-}
+const PURPOSE: &str = "bazarpro sumup tokens v1";
 
 /// The token, encrypted and bound to its user: a row copied to another user is useless.
 fn seal(credentials: &OAuthCredentials, user: Uuid, token: &str) -> Vec<u8> {
-    let nonce: [u8; NONCE_LEN] = rand::random();
-    let ciphertext = cipher(credentials)
-        .encrypt(
-            &XNonce::from(nonce),
-            Payload {
-                msg: token.as_bytes(),
-                aad: user.as_bytes(),
-            },
-        )
-        .expect("encryption of a short token");
-    [nonce.as_slice(), &ciphertext].concat()
+    let secret = credentials.client_secret.as_bytes();
+    sealed::seal(secret, PURPOSE, user.as_bytes(), token)
 }
 
 /// None when it was sealed with another secret or for another user.
-fn open(credentials: &OAuthCredentials, user: Uuid, sealed: &[u8]) -> Option<String> {
-    if sealed.len() <= NONCE_LEN {
-        return None;
-    }
-    let (nonce, ciphertext) = sealed.split_at(NONCE_LEN);
-    let nonce: [u8; NONCE_LEN] = nonce.try_into().ok()?;
-    let plain = cipher(credentials)
-        .decrypt(
-            &XNonce::from(nonce),
-            Payload {
-                msg: ciphertext,
-                aad: user.as_bytes(),
-            },
-        )
-        .ok()?;
-    String::from_utf8(plain).ok()
+fn open(credentials: &OAuthCredentials, user: Uuid, token: &[u8]) -> Option<String> {
+    let secret = credentials.client_secret.as_bytes();
+    sealed::open(secret, PURPOSE, user.as_bytes(), token)
 }
 
 // --- queries and mutations

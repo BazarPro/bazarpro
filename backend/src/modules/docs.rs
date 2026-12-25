@@ -581,6 +581,8 @@ pub struct EventSeller {
     #[serde(rename = "numberpayoutAmount")]
     pub payout_amount: Decimal,
     pub payout_received: bool,
+    /// Settled by bank transfer instead of cash (modules::payouts)
+    pub paid_by_transfer: bool,
     pub number: Option<i32>,
     pub intake_fee: Option<Decimal>,
     pub intake_fee_items: Option<i32>,
@@ -606,7 +608,7 @@ pub struct EventSeller {
 
 pub const EVENT_SELLER_COLUMNS: &str =
     "id, created_at, event_id, user_id, total_fee, commission_fee,
-    sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, number, intake_fee,
+    sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, paid_by_transfer, number, intake_fee,
     intake_fee_items, fee_cap_credit, fee_group_id,
     COALESCE((SELECT b.groups FROM volunteer_bonuses b WHERE b.event_id=event_sellers.event_id
       AND b.user_id=event_sellers.user_id), '{}') AS bonuses, fee_group_decided_at, fee_group_label,

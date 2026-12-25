@@ -224,6 +224,8 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         "sumup_oauth_states",
         "unread_notices",
         "event_broadcast_recipients",
+        // Bank details for payouts
+        "payout_choices",
     ] {
         sql_exec!(
             ctx.conn(),
@@ -231,6 +233,11 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
             user
         );
     }
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM payout_payers p USING events e WHERE e.id = p.event_id AND e.organizer_id = $1",
+        user
+    );
     sql_exec!(
         ctx.conn(),
         "UPDATE reports SET reporter_email = NULL WHERE reporter_id = $1",

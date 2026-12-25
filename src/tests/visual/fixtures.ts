@@ -35,6 +35,8 @@ export const SKI_BAZAAR = 'Skibasar Skiclub Blautal';
 export const BIKE_MARKET = 'Fahrradflohmarkt Ulm';
 /** 10 % commission, at least 0.50 € per sold item (min-commission.sql) */
 export const SHOWCASE = 'Fahrradbörse Bürgerhalle (alle Funktionen)';
+/** Over since the day before, with transfers and four open payouts (payouts.sql) */
+export const TRANSFER_BAZAAR = 'Frühjahrsbasar Turnhalle';
 export const YARD_SALE = 'Hofflohmarkt Südstadt';
 export const BOOK_SALE = 'Bücherflohmarkt Stadtbibliothek';
 export const FULL_BAZAAR = 'Kleiderbasar Gemeindehaus';

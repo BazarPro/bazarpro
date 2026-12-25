@@ -845,6 +845,7 @@ struct FeaturesArgs {
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
     card_payments: Option<bool>,
+    bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
     /// Absent (older apps): switch and window stay as stored
     registration_open: Option<bool>,
@@ -1309,6 +1310,15 @@ fn sanitize_features(
             features
                 .card_payments
                 .or(previous_bool("cardPayments"))
+                .unwrap_or(false)
+        ),
+    );
+    put(
+        "bankTransfer",
+        json!(
+            features
+                .bank_transfer
+                .or(previous_bool("bankTransfer"))
                 .unwrap_or(false)
         ),
     );
@@ -2434,6 +2444,8 @@ struct FinancialSummary {
     total_direct_commission: Decimal,
     total_payout_soll: Decimal,
     total_paid_out: Decimal,
+    /// Of it by bank transfer: from the organizer's account, not out of the cash box
+    total_transferred: Decimal,
     total_pending_payout: Decimal,
     total_intake_fees: Decimal,
     /// Fees above the cap given back to sellers
@@ -2498,6 +2510,11 @@ async fn get_event_financial_summary(
             .sum()
     };
     let paid_out = sum(true, false);
+    let transferred: Decimal = vendors
+        .iter()
+        .filter(|v| v.paid_by_transfer)
+        .map(|v| v.payout)
+        .sum();
     let fees_collected = -sum(true, true);
     let pending = sum(false, false);
     let mut to_collect: Vec<SellerToCollect> = vendors
@@ -2523,14 +2540,15 @@ async fn get_event_financial_summary(
         total_direct_commission: direct_commission,
         total_payout_soll: payout_soll,
         total_paid_out: paid_out,
+        total_transferred: transferred,
         total_pending_payout: pending,
         total_intake_fees: vendors.iter().map(|v| v.intake_fee.total).sum(),
         total_fee_cap_credits: vendors.iter().map(|v| v.fee_cap_credit).sum(),
         total_fees_collected: fees_collected,
         total_fees_to_collect: to_collect.iter().map(|s| s.amount).sum(),
         sellers_to_collect: to_collect,
-        // Payouts are made in cash, so with many card payments this can be negative
-        cash_in_hand_soll: taken - card - paid_out + fees_collected,
+        // Payouts are mostly made in cash, so with many card payments this can be negative
+        cash_in_hand_soll: taken - card - (paid_out - transferred) + fees_collected,
         total_card_revenue: card,
         card_sales_count: card_sales,
         sales_count: purchases.len(),

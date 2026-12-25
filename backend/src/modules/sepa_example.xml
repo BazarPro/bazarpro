@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>BP20261018160000A1B2C3D4</MsgId>
+      <CreDtTm>2026-10-18T16:00:00Z</CreDtTm>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>56.11</CtrlSum>
+      <InitgPty>
+        <Nm>Foerderverein + Freunde e. V.</Nm>
+      </InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>BP20261018160000A1B2C3D4</PmtInfId>
+      <PmtMtd>TRF</PmtMtd>
+      <BtchBookg>true</BtchBookg>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>56.11</CtrlSum>
+      <PmtTpInf>
+        <SvcLvl>
+          <Cd>SEPA</Cd>
+        </SvcLvl>
+      </PmtTpInf>
+      <ReqdExctnDt>
+        <Dt>2026-10-18</Dt>
+      </ReqdExctnDt>
+      <Dbtr>
+        <Nm>Foerderverein + Freunde e. V.</Nm>
+      </Dbtr>
+      <DbtrAcct>
+        <Id>
+          <IBAN>DE02120300000000202051</IBAN>
+        </Id>
+      </DbtrAcct>
+      <DbtrAgt>
+        <FinInstnId>
+          <Othr>
+            <Id>NOTPROVIDED</Id>
+          </Othr>
+        </FinInstnId>
+      </DbtrAgt>
+      <ChrgBr>SLEV</ChrgBr>
+      <CdtTrfTxInf>
+        <PmtId>
+          <EndToEndId>BPA1B2C3D4-NR1</EndToEndId>
+        </PmtId>
+        <Amt>
+          <InstdAmt Ccy="EUR">45.00</InstdAmt>
+        </Amt>
+        <Cdtr>
+          <Nm>Joerg Mueller</Nm>
+        </Cdtr>
+        <CdtrAcct>
+          <Id>
+            <IBAN>DE89370400440532013000</IBAN>
+          </Id>
+        </CdtrAcct>
+        <RmtInf>
+          <Ustrd>Auszahlung Verkaeufer Nr. 1, Basar Sued</Ustrd>
+        </RmtInf>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId>
+          <EndToEndId>BPA1B2C3D4-NR12</EndToEndId>
+        </PmtId>
+        <Amt>
+          <InstdAmt Ccy="EUR">11.11</InstdAmt>
+        </Amt>
+        <Cdtr>
+          <Nm>Lange-Namen Lange-Namen Lange-Namen Lange-Namen Lange-Namen Lange-Name</Nm>
+        </Cdtr>
+        <CdtrAcct>
+          <Id>
+            <IBAN>AT611904300234573201</IBAN>
+          </Id>
+        </CdtrAcct>
+        <RmtInf>
+          <Ustrd>Sehr langer Titel Sehr langer Titel Sehr langer Titel Sehr langer Titel Sehr langer Titel Sehr langer Titel Sehr langer Titel Sehr langer Ti</Ustrd>
+        </RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>

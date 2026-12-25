@@ -371,6 +371,7 @@ export function describeSellerRules(
   }
 
   const options: SellerRule[] = [];
+  if (features.bankTransfer) options.push(rule('bankTransfer'));
   if (features.discounts) {
     options.push(
       features.discountStartsAt !== undefined

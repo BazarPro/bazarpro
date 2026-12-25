@@ -14,7 +14,14 @@ import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { useTranslation } from 'react-i18next';
 import { InfoTip } from '../../../components/ui/info-tip';
 import { dateLocale } from '../../../i18n/format';
+import { lazyPart } from '../../../lib/lazyPage';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
+
+// Only for bazaars that offer transfers
+const OwnPayoutChoice = lazyPart(
+  () => import('../../../components/payouts/OwnPayoutChoice'),
+  'OwnPayoutChoice'
+);
 
 /** The seller's sold items per bazaar, with fee, payout and whether it was paid out. */
 export function MySalesPage() {
@@ -39,6 +46,7 @@ export function MySalesPage() {
             ? formatPrice(group.event.minCommission)
             : undefined;
           // Direct sales can leave nothing to hand over in either direction
+          const paidText = t(group.paidByTransfer ? 'mySales.transferred' : 'mySales.paid');
           const even = Math.abs(group.totals.payout) < 0.005;
           // Direct sales: the buyer paid the seller, who paid the commission at the desk
           const keptDirectly = group.items
@@ -67,12 +75,14 @@ export function MySalesPage() {
                 ) : group.paid ? (
                   <Badge variant="success">
                     <CheckCircle2 className="h-3.5 w-3.5" />{' '}
-                    {owes ? t('mySales.paidFee') : t('mySales.paid')}
+                    {owes ? t('mySales.paidFee') : paidText}
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="gap-1">
                     <Clock className="h-3.5 w-3.5" />{' '}
-                    {owes ? t('mySales.payFee') : t('mySales.pickUp')}
+                    {owes
+                      ? t('mySales.payFee')
+                      : t(group.event.bankTransfer ? 'mySales.notYet' : 'mySales.pickUp')}
                   </Badge>
                 )}
               </header>
@@ -215,7 +225,7 @@ export function MySalesPage() {
                             ? t('mySales.paidFee')
                             : t('mySales.youPay')
                           : group.paid
-                            ? t('mySales.paid')
+                            ? paidText
                             : t('mySales.youGet')}
                     </dt>
                     {/* Money to pay in the colour of a due step, money to get in petrol */}
@@ -229,6 +239,12 @@ export function MySalesPage() {
                   </div>
                 </dl>
               </footer>
+              {group.event.bankTransfer && !group.paid && !owes && (
+                <OwnPayoutChoice
+                  eventId={group.event._id}
+                  className="rounded-none border-0 border-t"
+                />
+              )}
             </section>
           );
         })

@@ -423,6 +423,7 @@ describe('event creation wizard', () => {
     await waitFor(() => expect(createEvent).toHaveBeenCalledTimes(1));
     expect(fetch).toHaveBeenCalledWith('/images/covers/kids.webp');
     expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('cardPayments');
+    expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('bankTransfer');
     expect(createEvent.mock.calls[0][0]).toMatchObject({
       coverImage: 'file1',
       startDate: new Date('2099-04-18T09:00').getTime(),

@@ -130,6 +130,13 @@ describe('event feature helpers', () => {
   });
 });
 
+test('transfers are off by default and never on at a direct sale (#421)', () => {
+  const transfers = (features?: object) => resolveEventFeatures({ features }).bankTransfer;
+  expect(transfers()).toBe(false);
+  expect(transfers({ bankTransfer: true })).toBe(true);
+  expect(transfers({ bankTransfer: true, directSale: true })).toBe(false);
+});
+
 describe('opening rules', () => {
   const event = { startDate: 1000, endDate: 2000 };
 

@@ -32,6 +32,7 @@ import {
   HandHeart,
   Handshake,
   ImageOff,
+  Landmark,
   Lock,
   MessageCircleQuestion,
   PackagePlus,
@@ -60,7 +61,8 @@ type FeatureKey =
   | 'directSale'
   | 'registrationOpen'
   | 'itemRegistrationOpen'
-  | 'cardPayments';
+  | 'cardPayments'
+  | 'bankTransfer';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   discounts: Percent,
@@ -77,6 +79,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   registrationOpen: UserPlus,
   itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
+  bankTransfer: Landmark,
 };
 
 /**
@@ -530,6 +533,7 @@ export function EditEventFeatures({
   const discounts = watch('features.discounts') as boolean;
   const priceOnLabel = watch('features.priceOnLabel') as boolean;
   const labelMark = watch('features.labelMark') as string;
+  const directSale = watch('features.directSale') as boolean;
   const publicCatalog = watch('features.publicCatalog') as boolean;
   const registrationOpen = watch('features.registrationOpen') as boolean;
   const itemRegistrationOpen = watch('features.itemRegistrationOpen') as boolean;
@@ -629,6 +633,13 @@ export function EditEventFeatures({
           >
             {eventId && <SumUpConnectionSettings eventId={eventId} />}
           </FeatureToggle>
+
+          <FeatureToggle
+            name="bankTransfer"
+            title={t('features.bankTransfer')}
+            description={t('features.bankTransferText')}
+            disabledHint={directSale ? t('features.bankTransferDirect') : undefined}
+          />
         </>
       )}
 

@@ -275,6 +275,7 @@
     "privateSellers": "Nur für Privatleute, nicht gewerblich",
     "fixedData": "Ausweis mitbringen: Name und Anschrift werden vor Ort geprüft",
     "directSale": "Direktverkauf: Käufer bezahlen dich direkt an deinem Artikel",
+    "bankTransfer": "Auszahlung bar oder per Überweisung",
     "feeCapLine": "Höchstens {{fee}} € Gebühren insgesamt",
     "maxItemsTotal": "Höchstens {{max}} Artikel auf dem ganzen Basar",
     "placesLeft_one": "Höchstens {{max}} Artikel auf dem ganzen Basar, noch {{count}} Platz frei",

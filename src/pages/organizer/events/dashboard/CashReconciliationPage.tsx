@@ -17,6 +17,7 @@ import { CashiersCard } from './components/CashiersCard';
 import { ComparisonCard } from './components/ComparisonCard';
 import { ProofOfOffersCard } from './components/ProofOfOffersCard';
 import { SettlementExportCard } from './components/SettlementExportCard';
+import { PayoutsCard } from '../../../../components/payouts/PayoutsCard';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
@@ -55,6 +56,9 @@ export function CashReconciliationPage() {
       <div className="page-wide space-y-6 pb-10">
         <PageHeader title={t('cash.title')} />
         {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
+        {can('payout') && (
+          <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
+        )}
         <p className="p-8 text-center text-muted-foreground">
           {t('helper.cashSummary', { ns: 'errors' })}
         </p>
@@ -72,6 +76,8 @@ export function CashReconciliationPage() {
   const capCredits = summary.totalFeeCapCredits ?? 0;
   const cardRevenue = summary.totalCardRevenue ?? 0;
   const byCard = cardRevenue > 0.005;
+  // Paid from the account, so the box still holds it
+  const transferred = summary.totalTransferred ?? 0;
   // Card payments are on the account, payouts are in cash: the box may run short
   const cashShort = summary.cashInHandSoll < -0.005;
   // Direct sale: the sellers have their money, so there may be nobody to settle
@@ -130,6 +136,8 @@ export function CashReconciliationPage() {
                       ` · ${t('cash.card', { count: summary.cardSalesCount })}: −${formatPrice(cardRevenue)} €`}
                     {' · '}
                     {t('cash.paidOut')}: −{formatPrice(summary.totalPaidOut)} €
+                    {transferred > 0.005 &&
+                      ` (${t('cash.transferredInfo', { amount: formatPrice(transferred) })})`}
                     {summary.totalFeesCollected > 0.005 &&
                       ` · ${t('cash.feesCollectedIncome')}: +${formatPrice(summary.totalFeesCollected)} €`}
                   </span>
@@ -285,6 +293,19 @@ export function CashReconciliationPage() {
                 </dd>
               </div>
             )}
+            {transferred > 0.005 && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+                <dt>
+                  <span aria-hidden="true" className="mr-1 text-muted-foreground">
+                    +
+                  </span>
+                  {t('cash.transferred')}
+                </dt>
+                <dd className="ml-auto whitespace-nowrap text-base font-semibold">
+                  {formatPrice(transferred)} €
+                </dd>
+              </div>
+            )}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-semibold">
               <dt>
                 <span aria-hidden="true" className="mr-1 text-muted-foreground">
@@ -359,12 +380,21 @@ export function CashReconciliationPage() {
           )}
           {allPaid && (
             <Notice variant="success">
-              {summary.totalIntakeFees > 0 ? t('cash.allPaidWithFees') : t('cash.allPaid')}
+              {t(
+                transferred > 0.005
+                  ? 'cash.allPaidTransferred'
+                  : summary.totalIntakeFees > 0
+                    ? 'cash.allPaidWithFees'
+                    : 'cash.allPaid'
+              )}
             </Notice>
           )}
         </CardContent>
       </Card>
 
+      {can('payout') && (
+        <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
+      )}
       <CashiersCard eventId={eventId as Id<'events'>} />
       {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
 

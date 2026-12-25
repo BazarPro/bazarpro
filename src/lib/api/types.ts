@@ -135,6 +135,7 @@ export interface Docs {
           purchaseProofs?: ProofSettings;
           fixedSellerData?: boolean | undefined;
           cardPayments?: boolean | undefined;
+          bankTransfer?: boolean | undefined;
           directSale?: boolean | undefined;
           registrationOpen?: boolean | undefined;
           registrationStartsAt?: number | undefined;
@@ -586,6 +587,7 @@ export type EventFeatures = {
   privateSellersOnly: boolean;
   fixedSellerData: boolean;
   cardPayments: boolean;
+  bankTransfer?: boolean | undefined;
   directSale: boolean;
   registrationOpen?: boolean | undefined;
   registrationStartsAt?: number | undefined;
@@ -782,6 +784,8 @@ export type VendorWithCalculations = {
   /** Direct sales: what the seller got from the buyers and keeps; not in the payout */
   receivedDirectly: number;
   paid: boolean;
+  /** Settled by bank transfer, not from the cash box (#421) */
+  paidByTransfer?: boolean | undefined;
   /**
    * Where the seller stands in the settlement (#330): settled, money still due, only unsold
    * items to give back, nothing open any more, or never handed anything in
@@ -815,6 +819,79 @@ export type VendorWithCalculations = {
   minCommission?: number | undefined;
   /** Has not announced any item yet (#304); not for the team, walk-in or excluded sellers */
   withoutItems?: boolean | undefined;
+};
+
+/** How a seller gets the payout (#421) */
+export type PayoutMethod = 'cash' | 'transfer';
+
+export type BankAccount = { holder: string; iban: string };
+
+export type OwnPayout = {
+  /** Missing: not chosen yet */
+  method?: PayoutMethod | undefined;
+  /** In full: only the seller sees it */
+  account?: BankAccount | undefined;
+  /** The name in the profile, to start with */
+  name: string;
+  /** Why the choice is final for the seller; the team can still change it */
+  locked?: 'paid' | 'exported' | 'cash' | 'closed' | undefined;
+};
+
+export type SellerPayoutChoice = {
+  method?: PayoutMethod | undefined;
+  /** Missing for a transfer whose details cannot be used */
+  holder?: string | undefined;
+  /** Masked */
+  iban?: string | undefined;
+  exportedAt?: number | undefined;
+  /** The amount in that file; the payout may have changed since */
+  exportedAmount?: number | undefined;
+};
+
+/** A seller who gets or got money (#421, #429) */
+export type Payout = {
+  sellerId: Id<'users'>;
+  sellerNumber?: number | undefined;
+  name: string;
+  amount: number;
+  /**
+   * What happens to the money: into the file for the bank, in cash, not chosen yet, a
+   * transfer with unusable details, or already settled
+   */
+  group: 'transfer' | 'cash' | 'missing' | 'invalid' | 'paid';
+  holder?: string | undefined;
+  /** Masked */
+  iban?: string | undefined;
+  paidByTransfer: boolean;
+  /** When the seller was last in a file for the bank */
+  exportedAt?: number | undefined;
+  /** The amount in that file; the payout may have changed since */
+  exportedAmount?: number | undefined;
+  /** In a file with the current details: the next one leaves them out */
+  inFile: boolean;
+};
+
+export type PayoutOverview = {
+  title: string;
+  endDate: number;
+  /** When the amounts were computed */
+  asOf: number;
+  /** Otherwise every open payout is cash */
+  bankTransfer: boolean;
+  /** By seller number */
+  payouts: Payout[];
+  /** The account the money goes out from, masked */
+  payer?: BankAccount | undefined;
+  /** The latest files, newest first */
+  exports: {
+    _id: string;
+    createdAt: number;
+    /** Null when the account is gone */
+    createdBy?: string | null | undefined;
+    messageId: string;
+    payments: number;
+    total: number;
+  }[];
 };
 
 /** A seller's fee group as the team sees it (#302) */
@@ -1581,6 +1658,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1665,6 +1743,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1751,6 +1830,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1837,6 +1917,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -1933,6 +2014,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2022,6 +2104,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2106,6 +2189,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2179,6 +2263,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2245,6 +2330,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2357,6 +2443,7 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
             }
           | undefined;
@@ -2413,6 +2500,8 @@ export interface Api {
         /** Paid by card: on the organizer's account, not in the cash box */
         totalCardRevenue: number;
         cardSalesCount: number;
+        /** Paid out by bank transfer: from the account, not from the cash box (#421) */
+        totalTransferred?: number;
         salesCount: number;
         vendorsPaidCount: number;
         vendorsTotalCount: number;
@@ -3221,6 +3310,51 @@ export interface Api {
     >;
     disconnect: FunctionReference<'mutation', EmptyObject, { success: boolean }>;
   };
+  payouts: {
+    /** The own choice; null where the bazaar pays in cash only or the user does not sell */
+    getMine: FunctionReference<'query', { eventId: Id<'events'> }, OwnPayout | null>;
+    setMine: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; method: PayoutMethod; account?: BankAccount | undefined },
+      null
+    >;
+    /** Who still gets money and how; for whoever settles the sellers */
+    getOverview: FunctionReference<'query', { eventId: Id<'events'> }, PayoutOverview>;
+    /** One seller's choice for whoever settles them; null like `getMine` */
+    getForSeller: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; sellerId: Id<'users'> },
+      SellerPayoutChoice | null
+    >;
+    setForSeller: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        method: PayoutMethod;
+        account?: BankAccount | undefined;
+      },
+      null
+    >;
+    /** Cash for everyone of these who has not chosen or whose details are unusable */
+    payMissingInCash: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[] },
+      { changed: number }
+    >;
+    /** The file for the online banking; only while number and sum are as previewed */
+    exportTransfers: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        payer?: BankAccount | undefined;
+        again?: boolean | undefined;
+        payments: number;
+        total: number;
+      },
+      { messageId: string; xml: string; payments: number; total: number }
+    >;
+  };
   purchases: {
     sellProduct: FunctionReference<
       'mutation',
@@ -3414,8 +3548,12 @@ export interface Api {
           minCommission?: number | undefined;
           /** The seller's fee group (#302) */
           feeGroup?: string | undefined;
+          /** Sellers choose between cash and a transfer (#421) */
+          bankTransfer?: boolean | undefined;
         };
         paid: boolean;
+        /** Settled by bank transfer, not in cash */
+        paidByTransfer?: boolean | undefined;
         sellerNumber: number | undefined;
         items: {
           hasProof?: boolean;

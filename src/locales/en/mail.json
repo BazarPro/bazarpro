@@ -385,6 +385,7 @@
     "intakeFee": "Intake fee",
     "feeCap": "Back through the fee cap",
     "paidOut": "Paid out",
+    "transferred": "Transferred",
     "feePaid": "Paid by you",
     "returned_one": "{{count}} unsold item went back to you.",
     "returned_other": "{{count}} unsold items went back to you.",

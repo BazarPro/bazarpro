@@ -26,6 +26,7 @@ vi.mock('../../../../hooks/useEventAccess', () => ({
   useEventAccess: () => ({ isLoading: false, can: () => true }),
 }));
 vi.mock('./components/SaleConflictsCard', () => ({ SaleConflictsCard: () => null }));
+vi.mock('../../../../components/payouts/PayoutsCard', () => ({ PayoutsCard: () => null }));
 vi.mock('./components/ProofOfOffersCard', () => ({ ProofOfOffersCard: () => null }));
 
 const SUMMARY = {
@@ -87,6 +88,18 @@ describe('CashReconciliationPage', () => {
     expect(screen.getByRole('link', { name: /Verkäufer abrechnen/ })).toBeInTheDocument();
     expect(exportPdf()).toBeEnabled();
     expect(screen.queryByText(/noch nicht übertragen/)).not.toBeInTheDocument();
+  });
+
+  it('keeps money paid by transfer in the cash box (#421)', () => {
+    vi.mocked(useQuery).mockReturnValue({
+      ...SUMMARY,
+      vendorsPaidCount: 3,
+      totalTransferred: 45,
+    } as never);
+    renderPage();
+    const row = screen.getByText('Überwiesen (von deinem Konto)').parentElement!;
+    expect(row).toHaveTextContent('45,00 €');
+    expect(screen.getByText(/Das überwiesene Geld ist noch in der Kasse/)).toBeInTheDocument();
   });
 
   it('adds what was sold offline on this device to the cash box (#407)', async () => {

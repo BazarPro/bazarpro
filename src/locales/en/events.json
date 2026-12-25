@@ -275,6 +275,7 @@
     "privateSellers": "Private persons only, not commercial",
     "fixedData": "Bring your ID: name and address are checked on site",
     "directSale": "Direct sale: buyers pay you directly at your item",
+    "bankTransfer": "Payout in cash or by bank transfer",
     "feeCapLine": "At most {{fee}} € of fees in total",
     "maxItemsTotal": "At most {{max}} items at the whole bazaar",
     "placesLeft_one": "At most {{max}} items at the whole bazaar, {{count}} place left",

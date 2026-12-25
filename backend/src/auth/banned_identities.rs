@@ -14,19 +14,27 @@ pub const BAN_DAYS: i32 = 2 * 365;
 
 const KEY_NAME: &str = "identity_hmac_key";
 
-/// IDENTITY_HMAC_KEY, or a random key the instance created once and keeps in the database.
-/// The configured key is better: a database dump alone then cannot test addresses.
-async fn key(conn: &mut PgConnection, config: &Config) -> sqlx::Result<Vec<u8>> {
+/// The key when there is one already; for queries, which cannot create it.
+pub async fn existing_key(
+    conn: &mut PgConnection,
+    config: &Config,
+) -> sqlx::Result<Option<Vec<u8>>> {
     if let Some(key) = &config.identity_hmac_key {
-        return Ok(key.as_bytes().to_vec());
+        return Ok(Some(key.as_bytes().to_vec()));
     }
-    let stored: Option<Vec<u8>> = sql_scalar!(
+    Ok(sql_scalar!(
         fetch_optional,
         &mut *conn,
         "SELECT value FROM instance_secrets WHERE name = $1",
         KEY_NAME
-    );
-    if let Some(key) = stored {
+    ))
+}
+
+/// IDENTITY_HMAC_KEY, or a random key the instance created once and keeps in the database.
+/// The configured key is better: a database dump alone then cannot test addresses or read
+/// bank details (modules::payouts).
+pub async fn key(conn: &mut PgConnection, config: &Config) -> sqlx::Result<Vec<u8>> {
+    if let Some(key) = existing_key(conn, config).await? {
         return Ok(key);
     }
     // A parallel first use may win; then its key is the one

@@ -134,6 +134,7 @@ export function EventSettingsSummary({
         )}
         {feature(features.publicCatalog, t('summary.publicCatalog'))}
         {feature(features.cardPayments, t('summary.cardPayments'))}
+        {feature(features.bankTransfer, t('summary.bankTransfer'))}
       </Features>,
     ],
     items: [

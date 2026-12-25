@@ -6,6 +6,12 @@
  * user: another one starts empty.
  */
 
+/**
+ * Answers with bank details stay in memory: they are encrypted in the database and should
+ * not lie around on every device of a seller (#421).
+ */
+const isPrivate = (key: string) => key.startsWith('payouts.');
+
 export type PersistedAnswer = { value: unknown; at: number };
 
 export interface PersistedQueries {
@@ -235,6 +241,7 @@ export async function openPersistedQueries(maxAnswers = MAX_ANSWERS): Promise<Pe
     put(key, value) {
       const answer = { value, at: Date.now() };
       answers.set(key, answer);
+      if (isPrivate(key)) return;
       known.add(key);
       write(key, answer);
       if (known.size > maxAnswers * 1.1) void prune();
