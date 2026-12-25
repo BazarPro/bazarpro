@@ -35,6 +35,7 @@ import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { Seo } from '../../../components/seo/Seo';
 import { buildSeoDescription, toAbsoluteUrl } from '../../../lib/seo';
 import { Footer } from '../../../components/layout/Footer';
+import { ReserveOnProductPage } from '../../../components/reservations/ReserveOnProductPage';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
@@ -44,11 +45,6 @@ import { areQuestionsOpen } from '../../../shared/eventFeatures';
 const PublicProductOrganizerActions = lazyPart(
   () => import('./components/PublicProductOrganizerActions'),
   'PublicProductOrganizerActions'
-);
-// Only at bazaars that take reservations
-const ReserveOnProductPage = lazyPart(
-  () => import('../../../components/reservations/ReserveOnProductPage'),
-  'ReserveOnProductPage'
 );
 const ProductNegotiationForStaff = lazyPart(
   () => import('./components/ProductNegotiationForStaff'),

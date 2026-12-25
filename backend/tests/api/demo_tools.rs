@@ -296,7 +296,8 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
     sqlx::query(
         "UPDATE events SET dropoff_start = start_date - interval '3 hours',
            pickup_end = end_date + interval '1 hour', reminder_day_before_sent_for = start_date,
-           features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint)
+           features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint,
+                                         'reservationsEndAt', $2::bigint)
          WHERE id = $1",
     )
     .bind(event)
@@ -365,6 +366,7 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         after.4["registrationEndsAt"].as_f64().unwrap() as i64,
         ms(start - Duration::days(6))
     );
+    assert_eq!(after.4["reservationsEndAt"], after.4["registrationEndsAt"]);
     assert_eq!(after.5, Some(after.0), "the reminder still counts as sent");
     assert_eq!(published().await, start + by - Duration::days(2));
     assert_eq!(
