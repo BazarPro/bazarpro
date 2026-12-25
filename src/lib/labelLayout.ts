@@ -41,8 +41,12 @@ export interface LabelText {
   donation?: boolean;
 }
 
-/** "5,00"; prices from 1000 € on are whole euros and go without cents ("1200"). */
+/**
+ * "5,00"; prices from 1000 € on are whole euros and go without cents ("1200"). Free items say
+ * so, as in the lists (#494).
+ */
 export function labelPrice(price: number): string {
+  if (price === 0) return 'gratis';
   // Narrow on the label: no thousands point ("1200", not "1.200")
   return formatPrice(price, price >= 1000 ? 0 : 2).replace(/[.,](?=\d{3}\b)/g, '');
 }
@@ -51,7 +55,7 @@ export function labelPrice(price: number): string {
 export function labelInfoLine(label: LabelText): string {
   return [
     label.size ? `Gr. ${label.size}` : null,
-    label.price !== undefined ? `${labelPrice(label.price)} €` : null,
+    label.price !== undefined ? `${labelPrice(label.price)}${label.price === 0 ? '' : ' €'}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

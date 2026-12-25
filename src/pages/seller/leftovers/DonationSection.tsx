@@ -21,7 +21,7 @@ import { resolveEventFeatures } from '../../../shared/eventFeatures';
 
 /** Which of their unsold items the seller leaves to the bazaar as a donation (#423). */
 export function DonationSection({ event }: { event: Pick<Doc<'events'>, '_id' | 'features'> }) {
-  const { t } = useTranslation('leftovers');
+  const { t } = useTranslation(['leftovers', 'product']);
   const items = useQuery(api.donations.getMyItems, { eventId: event._id });
   const products = useQuery(api.products.getMyProducts);
   const setReleased = useMutation(api.donations.setReleased);
@@ -124,7 +124,9 @@ export function DonationSection({ event }: { event: Pick<Doc<'events'>, '_id' | 
                     <span className="block truncate text-sm font-medium">{item.title}</span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {[
-                        formatItemPrice(item.price),
+                        item.price === 0
+                          ? t('price.free', { ns: 'product' })
+                          : formatItemPrice(item.price),
                         item.size,
                         // Returned by the cron only: nobody handed it over yet
                         getEventProductStatusTitle(item.autoReturned ? 'available' : item.status),

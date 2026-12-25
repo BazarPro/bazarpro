@@ -15,11 +15,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog';
+import { Notice } from '../../../../components/ui/notice';
 import { categoryName } from '../../../../i18n/categories';
 import { api } from '../../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../../lib/api/react';
 import type { Id } from '../../../../lib/api/types';
-import { MAX_OWN_IMPORT_ITEMS, type CsvTable } from '../../../../lib/csvImport';
+import { MAX_OWN_IMPORT_ITEMS, repeatedLines, type CsvTable } from '../../../../lib/csvImport';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { downloadItemSample } from '../../../../lib/itemSample';
 import { formatItemPrice } from '../../../../lib/productDisplay';
@@ -35,7 +36,7 @@ export function MyItemsImportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t } = useTranslation(['seller', 'organizer']);
+  const { t } = useTranslation(['seller', 'organizer', 'product']);
   const categories = useQuery(api.categories.getAllCategories);
   const importProducts = useMutation(api.products.importMyProducts);
   const source = useItemImport(categories, 'good');
@@ -51,6 +52,8 @@ export function MyItemsImportDialog({
   const leftOut = new Set(left.table === source.table ? left.lines : []);
   const setLeftOut = (lines: number[]) => setLeft({ table: source.table, lines });
   const chosen = source.ready.filter(({ line }) => !leftOut.has(line));
+  const repeated = repeatedLines(source.ready);
+  const repeatedChosen = chosen.filter(({ line }) => repeated.has(line)).length;
   const tooMany = chosen.length > MAX_OWN_IMPORT_ITEMS;
   const categoryById = new Map(categories?.map((c) => [c._id as string, c]));
 
@@ -115,6 +118,23 @@ export function MyItemsImportDialog({
         {source.table && (
           <section className="space-y-2">
             <ImportProblems problems={source.problems} />
+            {repeatedChosen > 0 && (
+              <Notice
+                variant="warning"
+                title={t('myImport.duplicates', { count: repeatedChosen })}
+                action={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLeftOut([...new Set([...leftOut, ...repeated.keys()])])}
+                  >
+                    {t('myImport.duplicatesOff')}
+                  </Button>
+                }
+              >
+                {t('myImport.duplicatesText')}
+              </Notice>
+            )}
             {source.ready.length > 0 && (
               <>
                 <h3 className="text-sm font-medium">{t('organizer:walkIn.import.preview')}</h3>
@@ -174,11 +194,18 @@ export function MyItemsImportDialog({
                               <span className="block text-xs text-muted-foreground sm:hidden">
                                 {[name, size].filter(Boolean).join(' · ')}
                               </span>
+                              {repeated.has(line) && (
+                                <span className="block text-xs text-warning-soft-foreground">
+                                  {t('myImport.sameAs', { line: repeated.get(line) })}
+                                </span>
+                              )}
                             </td>
                             <td className="hidden px-3 py-2 sm:table-cell">{name}</td>
                             <td className="hidden px-3 py-2 sm:table-cell">{size ?? ''}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {formatItemPrice(item.price)}
+                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                              {item.price === 0
+                                ? t('price.free', { ns: 'product' })
+                                : formatItemPrice(item.price)}
                             </td>
                           </tr>
                         );

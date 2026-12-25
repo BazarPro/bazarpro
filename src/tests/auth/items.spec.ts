@@ -60,6 +60,14 @@ test('a seller imports own items and meets the limit of a category', async ({
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('noch bei keinem Basar');
   await shot(page, 'import-empty');
+  // A list without columns: said once, not for every row (#494)
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'liste.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Kinderrad 45 Euro\nTourenrad 120 Euro\n'),
+  });
+  await expect(dialog.getByText(/Die Datei hat nur eine Spalte/)).toBeVisible();
+  await shot(page, 'import-columns');
   const tag = `${testInfo.project.name} ${Date.now()}`;
   await dialog.locator('input[type=file]').setInputFiles({
     name: 'artikel.csv',
@@ -71,9 +79,16 @@ test('a seller imports own items and meets the limit of a category', async ({
         `Tourenrad ${tag};120;Trekkingräder;Sehr gut;`,
         `Klapprad ${tag};80;Falträder & Klappräder;Gut;`,
         `Lastenrad ${tag};viel;Trekkingräder;Gut;`,
+        `Tourenrad ${tag};120;Trekkingräder;Sehr gut;`,
       ].join('\n')
     ),
   });
+  await expect(dialog.getByRole('button', { name: '4 Artikel importieren' })).toBeVisible();
+  // The row twice in the file (#494)
+  await expect(dialog.getByText('Wie Zeile 3')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Doppelte abwählen' }).scrollIntoViewIfNeeded();
+  await shot(page, 'import-twice');
+  await dialog.getByRole('button', { name: 'Doppelte abwählen' }).click();
   await expect(dialog.getByRole('button', { name: '3 Artikel importieren' })).toBeVisible();
   await dialog.getByRole('checkbox', { name: `Klapprad ${tag}` }).click();
   await shot(page, 'import-preview');

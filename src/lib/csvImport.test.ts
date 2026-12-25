@@ -3,9 +3,11 @@ import {
   buildImportRows,
   decodeCsv,
   guessTargets,
+  missingColumns,
   parseCondition,
   parseCsv,
   parsePrice,
+  repeatedLines,
 } from './csvImport';
 
 const TITLES = {
@@ -151,6 +153,41 @@ describe('buildImportRows', () => {
       { code: 'titleTooShort' },
       { code: 'priceMissing', value: '' },
       { code: 'categoryUnknown', value: 'Brillen' },
+    ]);
+  });
+
+  it('tells a negative price from one that is no number (#494)', () => {
+    const problems = buildImportRows(
+      parseCsv('Artikel;Preis\nHose;-5\nJacke;−2,50 €\nBall;x\nBuch;5-6'),
+      ['title', 'price'],
+      { categoryId: 'helmets', condition: 'good' },
+      CATEGORIES,
+      TITLES
+    ).map((row) => row.problem);
+    expect(problems).toEqual([
+      { code: 'priceNegative', value: '-5' },
+      { code: 'priceNegative', value: '−2,50 €' },
+      { code: 'priceMissing', value: 'x' },
+      { code: 'priceMissing', value: '5-6' },
+    ]);
+  });
+
+  it('knows which required columns nobody chose (#494)', () => {
+    expect(missingColumns(['description', 'ignore'])).toEqual(['title', 'price']);
+    expect(missingColumns(['price', 'title'])).toEqual([]);
+  });
+
+  it('finds rows with the same item as an earlier one (#494)', () => {
+    const items = buildImportRows(
+      parseCsv('Artikel;Preis;Groesse\nHose;5;92\nhose;5,00;92\nHose;5;98\nHose;5;92'),
+      ['title', 'price', 'size'],
+      { categoryId: 'shoes', condition: 'good' },
+      CATEGORIES,
+      TITLES
+    ).flatMap(({ line, item }) => (item ? [{ line, item }] : []));
+    expect([...repeatedLines(items)]).toEqual([
+      [3, 2],
+      [5, 2],
     ]);
   });
 

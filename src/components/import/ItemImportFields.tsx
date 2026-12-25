@@ -5,6 +5,7 @@ import { CategoryPicker } from '../products/CategoryPicker';
 import { ConditionPicker } from '../products/ConditionPicker';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
+import { Notice } from '../ui/notice';
 import { ColumnMapping } from './ColumnMapping';
 import { TableFileButton } from './TableFileButton';
 import type { ItemImport } from './useItemImport';
@@ -52,6 +53,17 @@ export function ItemImportFields({
               }))}
               onChange={source.setTarget}
             />
+            {source.missing.length > 0 && (
+              <Notice variant="destructive">
+                {source.table.header.length < 2
+                  ? t('walkIn.import.missing.single')
+                  : t('walkIn.import.missing.text', {
+                      columns: source.missing
+                        .map((column) => t(`walkIn.import.missing.${column}`))
+                        .join(', '),
+                    })}
+              </Notice>
+            )}
           </section>
 
           <section className="space-y-2">

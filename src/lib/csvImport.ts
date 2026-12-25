@@ -196,6 +196,7 @@ export type ImportProblem =
   | { code: 'titleTooLong'; max: number }
   | { code: 'descriptionTooLong'; max: number }
   | { code: 'priceMissing'; value: string }
+  | { code: 'priceNegative'; value: string }
   | { code: 'priceTooHigh' }
   | { code: 'categoryUnknown'; value: string }
   | { code: 'categoryMissing' }
@@ -207,6 +208,31 @@ export type ImportProblem =
 export type ImportRow =
   | { line: number; item: ImportItem; problem?: undefined }
   | { line: number; item?: undefined; problem: ImportProblem };
+
+/** The columns no item can do without that the file has not, or nobody chose yet (#494). */
+export function missingColumns(targets: ImportTarget[]): ('title' | 'price')[] {
+  return (['title', 'price'] as const).filter((target) => !targets.includes(target));
+}
+
+/** Rows with exactly the same item as an earlier one: their line → that of the first (#494). */
+export function repeatedLines(rows: { line: number; item: ImportItem }[]): Map<number, number> {
+  const first = new Map<string, number>();
+  const repeated = new Map<number, number>();
+  for (const { line, item } of rows) {
+    const key = JSON.stringify([
+      item.title.toLowerCase(),
+      item.description,
+      item.condition,
+      item.productCategory,
+      item.price,
+      item.attributes?.size ?? '',
+    ]);
+    const earlier = first.get(key);
+    if (earlier === undefined) first.set(key, line);
+    else repeated.set(line, earlier);
+  }
+  return repeated;
+}
 
 /**
  * Turns the rows into items. A missing size or other extra field is no problem (#241);
@@ -249,7 +275,14 @@ export function buildImportRows(
 
     const priceText = cell(row, 'price');
     const price = parsePrice(priceText);
-    if (price === undefined) return fail({ code: 'priceMissing', value: priceText });
+    if (price === undefined) {
+      const negative = parsePrice(priceText.replace(/^[-−–]\s*(?=\d)/, ''));
+      return fail({
+        code:
+          negative === undefined || !/^[-−–]/.test(priceText) ? 'priceMissing' : 'priceNegative',
+        value: priceText,
+      });
+    }
     if (!isPriceInRange(price)) return fail({ code: 'priceTooHigh' });
 
     const categoryText = cell(row, 'category');

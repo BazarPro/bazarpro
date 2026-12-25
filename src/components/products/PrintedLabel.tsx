@@ -5,6 +5,7 @@ import {
   HEART_CURVES,
   HEART_TIP,
   MM_PER_PT,
+  labelPrice,
   planLabel,
   type LabelText,
   type MeasureText,
@@ -77,7 +78,12 @@ export function PrintedLabel({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={[label.title, label.sellerNumber, label.size, label.price]
+        aria-label={[
+          label.title,
+          label.sellerNumber,
+          label.size,
+          label.price === undefined ? undefined : labelPrice(label.price),
+        ]
           .filter(Boolean)
           .join(', ')}
         className="block size-full"

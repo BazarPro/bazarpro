@@ -89,6 +89,29 @@ describe('MyItemsImportDialog', () => {
     expect(importProducts).not.toHaveBeenCalled();
   });
 
+  it('points out repeated rows and unticks them on request (#494)', async () => {
+    choose('Titel;Preis;Kategorie\nBall;3;Spielzeug\nBall;3;Spielzeug\nPuzzle;0;Spielzeug\n');
+    expect(await screen.findByText('Wie Zeile 2')).toBeVisible();
+    expect(screen.getByText('Zu verschenken')).toBeVisible();
+    expect(screen.getByRole('button', { name: '3 Artikel importieren' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Doppelte abwählen' }));
+    expect(screen.getByRole('button', { name: '2 Artikel importieren' })).toBeEnabled();
+    expect(screen.queryByText(/steht schon weiter oben/)).toBeNull();
+  });
+
+  it('names the missing column instead of a problem per row (#494)', async () => {
+    choose('Was;Kosten\nBall;3\nPuzzle;4\n');
+    expect(await screen.findByText(/Es fehlt eine Spalte für: Titel, Preis/)).toBeVisible();
+    expect(screen.queryByText(/Titel fehlt oder ist kürzer/)).toBeNull();
+    expect(screen.getByRole('button', { name: /importieren/ })).toBeDisabled();
+  });
+
+  it('says so when the file has no columns at all (#494)', async () => {
+    choose('Ball 3 Euro\nPuzzle 4 Euro\n');
+    expect(await screen.findByText(/Die Datei hat nur eine Spalte/)).toBeVisible();
+    expect(screen.queryByText(/Titel fehlt oder ist kürzer/)).toBeNull();
+  });
+
   it('takes the example file as it is', async () => {
     choose(toCsv(itemSampleRows(CATEGORIES)));
     expect(await screen.findByRole('button', { name: '2 Artikel importieren' })).toBeEnabled();

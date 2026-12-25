@@ -64,7 +64,7 @@ function PlacesLeft({ eventId }: { eventId: string }) {
  * all at once (#377). Nothing is typed again: the label leads to the item in the account.
  */
 export function TakeAlongPage() {
-  const { t } = useTranslation('seller');
+  const { t } = useTranslation(['seller', 'product']);
   const client = useApiClient();
   const [params, setParams] = useSearchParams();
   const products = useQuery(api.products.getMyProducts);
@@ -331,7 +331,9 @@ export function TakeAlongPage() {
                       </span>
                       {entry.price !== undefined && (
                         <span className="shrink-0 tabular-nums">
-                          {formatItemPrice(entry.price)}
+                          {entry.price === 0
+                            ? t('price.free', { ns: 'product' })
+                            : formatItemPrice(entry.price)}
                         </span>
                       )}
                       {entry.result === 'added' && (
