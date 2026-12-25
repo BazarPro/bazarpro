@@ -58,6 +58,7 @@ test('the bazaar menu follows the roadmap (#332)', async ({ page }) => {
     /Verkäufer/,
     /Helferplan/,
     /Artikel/,
+    /Reservierungen/,
     /Kasse/,
     /Abrechnung/,
     /Einstellungen/,
