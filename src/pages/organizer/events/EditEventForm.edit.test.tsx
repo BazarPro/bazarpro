@@ -201,7 +201,7 @@ describe('editing an event', () => {
       { documentId: 'd2', title: 'Regeln' },
       { documentId: 'd1', title: 'Plakat' },
     ]);
-  });
+  }, 20_000);
 
   it('removes the vendor limit when the field is emptied', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });

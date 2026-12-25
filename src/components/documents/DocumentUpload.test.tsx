@@ -41,8 +41,7 @@ const choose = (...files: File[]) =>
   fireEvent.change(screen.getByLabelText('Dateien auswählen', { selector: 'input' }), {
     target: { files },
   });
-const titles = () =>
-  screen.queryAllByRole<HTMLInputElement>('textbox').map((title) => title.value);
+const titles = () => screen.queryAllByRole<HTMLInputElement>('textbox').map((title) => title.value);
 
 describe('DocumentUpload', () => {
   beforeEach(() => {
@@ -145,7 +144,7 @@ describe('DocumentUpload', () => {
   });
 
   it('discards an upload that is removed, also while it is on its way', async () => {
-    let arrive = (_: unknown) => {};
+    let arrive: (uploaded: unknown) => void = () => {};
     uploadDocument.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
     render(<Form />);
     choose(pdf('a.pdf'));

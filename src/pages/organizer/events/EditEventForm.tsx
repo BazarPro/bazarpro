@@ -1413,7 +1413,7 @@ export function EditEventForm({
   const {
     handleSubmit,
     reset,
-    formState: { isSubmitting, isDirty },
+    formState: { isSubmitting, isDirty, defaultValues },
   } = methods;
   const directSale = methods.watch('features.directSale');
   const registrationOpen = useRegistrationOpen();
@@ -1970,7 +1970,7 @@ export function EditEventForm({
         }
 
         const documents = data.documents ?? [];
-        if (documentsChanged(documents, event?.documents)) {
+        if (documentsChanged(documents, (defaultValues?.documents ?? []) as DraftDocument[])) {
           editPayload.documents = documentArgs(documents);
         }
 

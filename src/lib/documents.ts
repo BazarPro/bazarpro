@@ -56,16 +56,9 @@ export const documentArgs = (drafts: DraftDocument[]): DocumentArgs[] =>
     title: title.trim(),
   }));
 
-/** Whether the form differs from what is saved: only then the documents are sent along. */
-export function documentsChanged(drafts: DraftDocument[], saved: DocumentView[] | undefined) {
-  const before = saved ?? [];
-  return (
-    drafts.length !== before.length ||
-    drafts.some(
-      (draft, index) =>
-        !!draft.fileId ||
-        draft.documentId !== before[index]._id ||
-        draft.title.trim() !== before[index].title
-    )
-  );
-}
+/**
+ * Whether the form was changed since `before`: only then the documents are sent along, so
+ * saving something else keeps what the rest of the team did to them meanwhile.
+ */
+export const documentsChanged = (drafts: DraftDocument[], before: DraftDocument[]) =>
+  JSON.stringify(documentArgs(drafts)) !== JSON.stringify(documentArgs(before));

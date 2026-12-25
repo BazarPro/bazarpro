@@ -31,6 +31,7 @@ export const APP_ROUTES = [
   '/my-products',
   '/my-products/take-along',
   '/my-sales',
+  '/messages/:messageId',
   '/products/new',
   '/products/edit/:productId',
   '/account',

@@ -30,17 +30,22 @@ describe('documents of a form', () => {
 
   it('knows when something changed', () => {
     const drafts = draftsOf(SAVED);
-    expect(documentsChanged(drafts, SAVED)).toBe(false);
-    expect(documentsChanged([], undefined)).toBe(false);
-    expect(documentsChanged([drafts[1], drafts[0]], SAVED)).toBe(true);
-    expect(documentsChanged([drafts[0]], SAVED)).toBe(true);
-    expect(documentsChanged([{ ...drafts[0], title: 'Plakat' }, drafts[1]], SAVED)).toBe(true);
-    expect(documentsChanged([{ ...drafts[0], fileId: 'f1' }, drafts[1]], SAVED)).toBe(true);
+    expect(documentsChanged(drafts, draftsOf(SAVED))).toBe(false);
+    expect(documentsChanged([], draftsOf(undefined))).toBe(false);
+    expect(documentsChanged([drafts[1], drafts[0]], drafts)).toBe(true);
+    expect(documentsChanged([drafts[0]], drafts)).toBe(true);
+    expect(documentsChanged([{ ...drafts[0], title: 'Plakat' }, drafts[1]], drafts)).toBe(true);
+    expect(documentsChanged([{ ...drafts[0], fileId: 'f1' }, drafts[1]], drafts)).toBe(true);
   });
 
   it('sends a saved document by its id and a new or replaced one by its upload', () => {
     const [flyer, map] = draftsOf(SAVED);
-    expect(documentArgs([{ ...flyer, title: ' Plakat ' }, { ...map, fileId: 'f1' }])).toEqual([
+    expect(
+      documentArgs([
+        { ...flyer, title: ' Plakat ' },
+        { ...map, fileId: 'f1' },
+      ])
+    ).toEqual([
       { documentId: 'd1', title: 'Plakat' },
       { fileId: 'f1', title: 'Lageplan' },
     ]);
