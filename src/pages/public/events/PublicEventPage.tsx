@@ -1,4 +1,3 @@
-import { VolunteerSignup } from '../../../components/helpers/VolunteerSignup';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
@@ -76,6 +75,12 @@ const EventRegistrationDialog = lazyDialog(
 const PostRegistrationSuccessDialog = lazyDialog(
   () => import('../../../components/events/PostRegistrationSuccessDialog'),
   'PostRegistrationSuccessDialog'
+);
+
+// Only for sellers of the bazaar
+const VolunteerSignup = lazyPart(
+  () => import('../../../components/helpers/VolunteerSignup'),
+  'VolunteerSignup'
 );
 const MyApplication = lazyPart(
   () => import('../../../components/applications/MyApplication'),
