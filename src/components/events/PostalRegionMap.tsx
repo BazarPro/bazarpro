@@ -98,6 +98,8 @@ export interface PostalRegionMapProps {
   overlay?: (map: MapOverlay) => ReactNode;
   /** A click or tap that hits no part of the overlay */
   onTap?: () => void;
+  /** Map units per pixel at the closest view, for places that are only roughly known */
+  closest?: number;
   /** Shown first instead of `focus`: where the user left the map */
   start?: View;
   /** The map came to rest elsewhere, by the user or by another `focus` */
@@ -140,6 +142,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
   label,
   overlay,
   onTap,
+  closest = 0,
   start,
   onRest,
   className,
@@ -198,7 +201,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
       upp: Math.max((maxX - minX) / size.width, (maxY - minY) / size.height) * 1.06,
     };
   }, [data.bounds, size.width, size.height]);
-  const minUpp = countryView ? Math.min(countryView.upp / 40, 4) : 1;
+  const minUpp = Math.max(countryView ? Math.min(countryView.upp / 40, 4) : 1, closest);
   const maxUpp = countryView ? countryView.upp * 1.6 : 1;
   const limits = useRef({ min: minUpp, max: maxUpp });
   limits.current = { min: minUpp, max: maxUpp };
@@ -671,7 +674,13 @@ export const PostalRegionMap = memo(function PostalRegionMap({
                 <rect width={px(3)} height={px(7)} className="fill-primary/45" />
               </pattern>
             </defs>
-            <MapShapes data={data} selected={selected} partial={partial} shown={shown} />
+            <MapShapes
+              data={data}
+              selected={selected}
+              partial={partial}
+              shown={shown}
+              soft={!!overlay}
+            />
             {hoveredArea && (
               <path
                 d={hoveredArea.d}
@@ -698,9 +707,9 @@ export const PostalRegionMap = memo(function PostalRegionMap({
                 />
                 <g transform={`translate(${circle.center[0]} ${circle.center[1] - circleRadius})`}>
                   <rect
-                    x={px(-24)}
+                    x={px(-28)}
                     y={px(-11)}
-                    width={px(48)}
+                    width={px(56)}
                     height={px(22)}
                     rx={px(11)}
                     className="fill-primary"
@@ -864,12 +873,15 @@ const MapShapes = memo(function MapShapes({
   selected,
   partial,
   shown,
+  soft,
 }: {
   data: MapData;
   selected: ReadonlySet<string>;
   partial: ReadonlySet<string>;
   /** minX, minY, maxX, maxY of the drawing */
   shown: readonly number[];
+  /** The areas are the ground for an overlay, not what the map is about */
+  soft: boolean;
 }) {
   const areas = useMemo(() => areasIn(data.areas, shown), [data, shown]);
   const regionBorders = useMemo(
@@ -914,7 +926,7 @@ const MapShapes = memo(function MapShapes({
                 d={paths[kind]}
                 data-areas={kind}
                 fill={kind === 'partial' ? 'url(#postal-partial)' : undefined}
-                className={AREA_FILL[kind]}
+                className={soft && kind === 'selected' ? 'fill-primary/20' : AREA_FILL[kind]}
                 vectorEffect="non-scaling-stroke"
               />
             )

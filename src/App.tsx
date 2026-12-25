@@ -282,7 +282,10 @@ function ScrollToTop() {
   useEffect(() => {
     // A link to a section lands on it, not at the top.
     if (location.hash) return scrollToHash(location.hash);
+    // Only what a part of the page shows was noted in the address, e.g. the map moved
+    if ((location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the state comes with the address
   }, [location.pathname, location.search, location.hash]);
 
   return null;

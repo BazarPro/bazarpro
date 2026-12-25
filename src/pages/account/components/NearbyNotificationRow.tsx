@@ -32,7 +32,7 @@ export function NearbyNotificationRow() {
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <Label htmlFor="notify-nearby" className="cursor-pointer font-medium">
+          <Label htmlFor="notify-nearby" className="cursor-pointer font-medium leading-snug">
             {t('notifications.categories.nearby.title')}
           </Label>
           <InfoTip>{t('notifications.categories.nearby.description')}</InfoTip>

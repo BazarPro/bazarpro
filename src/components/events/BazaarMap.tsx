@@ -28,6 +28,11 @@ type SearchEvent = Doc<'events'>;
 const MARKER_GAP_PX = 52;
 /** Without a place searched for the map shows at least this much around the bazaars */
 const MIN_RADIUS_KM = 40;
+/**
+ * As close as the map goes (map units per pixel): a postal code area fills about half a
+ * phone. Closer up its middle would look like an address
+ */
+const CLOSEST = 3;
 const NO_AREAS: ReadonlySet<string> = new Set();
 
 export interface BazaarMapProps {
@@ -123,7 +128,10 @@ export function BazaarMap({
   const marker = useRef<HTMLElement | null>(null);
   const chosenKey = selected.map(({ _id }) => _id).join();
   useEffect(() => {
-    if (chosenKey) card.current?.focus({ preventScroll: true });
+    if (!chosenKey) return;
+    card.current?.focus({ preventScroll: true });
+    // On phones the map can reach below the screen
+    card.current?.scrollIntoView?.({ block: 'nearest' });
   }, [chosenKey]);
   const close = () => {
     setChosen([]);
@@ -194,6 +202,7 @@ export function BazaarMap({
           here={center}
           circle={circle}
           focus={focus}
+          closest={CLOSEST}
           start={start}
           onRest={onRest}
           onTap={() => setChosen([])}

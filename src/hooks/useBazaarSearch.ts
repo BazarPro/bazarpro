@@ -81,7 +81,7 @@ export function useBazaarSearch<E extends Doc<'events'>>(
   );
   const unknown = !!places && !!query && !here && !origin;
 
-  const update = (changes: Record<string, string | undefined>) =>
+  const update = (changes: Record<string, string | undefined>, keepScroll = false) =>
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -91,7 +91,7 @@ export function useBazaarSearch<E extends Doc<'events'>>(
         }
         return next;
       },
-      { replace: true }
+      { replace: true, state: keepScroll ? { keepScroll } : null }
     );
 
   const now = useNow();
@@ -155,10 +155,11 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     reset: () => update({ only: undefined, cat: undefined, when: undefined }),
     /** The results as a list or on the map */
     display,
-    setDisplay: (value: 'list' | 'map') => update({ view: value === 'map' ? value : undefined }),
+    setDisplay: (value: 'list' | 'map') =>
+      update({ view: value === 'map' ? value : undefined }, true),
     mapView,
     setMapView: ({ x, y, upp }: MapView) =>
-      update({ pos: [x.toFixed(), y.toFixed(), upp.toFixed(1)].join() }),
+      update({ pos: [x.toFixed(), y.toFixed(), upp.toFixed(1)].join() }, true),
     placesFailed,
     retryPlaces: () => setPlacesFailed(false),
   };
