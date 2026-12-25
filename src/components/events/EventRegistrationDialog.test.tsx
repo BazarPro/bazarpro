@@ -62,6 +62,13 @@ describe('EventRegistrationDialog', () => {
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
   });
 
+  it('offers to confirm only once it is known that the profile is complete', () => {
+    answers.current['users.getMissinfProfileData'] = undefined;
+    renderDialog({});
+    expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it('names the time the registration opens', () => {
     // Before the bazaar starts: from then on nobody registers items, so it would never open
     const opensAt = Date.now() + 3_600_000;

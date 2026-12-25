@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from '../ui/dialog';
 import { Label } from '../ui/label';
+import { Skeleton } from '../ui/skeleton';
 import { CalendarClock, Users } from 'lucide-react';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
@@ -96,6 +97,8 @@ export function EventRegistrationDialog({
       : 'skip'
   );
   const hasMissingProfileData = !!missingProfileData?.length;
+  // Not known yet: the button to confirm must not flash up and give way to the profile form
+  const checkingProfile = user === undefined || (!!user && missingProfileData === undefined);
   // Excluded by the organizer, registration closed without an invitation, or all places
   // taken: nothing to do. The team joins any time; an invitation passes a closed
   // registration, and only a helper invitation passes the seller limit.
@@ -122,6 +125,8 @@ export function EventRegistrationDialog({
   const seller = admission !== 'team' && admission !== 'helperInvitation';
   // The team needs no access code
   const needsCode = hasAccessCode && !team;
+  const codeDone = !needsCode || !!accessCodeValid;
+  const ready = codeDone && !checkingProfile && !hasMissingProfileData;
   // A bazaar for its region (#304): an invitation and the team pass it, not the access code
   // (everyone needs that one once it is set)
   const region = postalRegion(conditions.features);
@@ -308,19 +313,20 @@ export function EventRegistrationDialog({
                 </div>
               )}
 
+              {codeDone && checkingProfile && <Skeleton className="h-40 w-full" />}
               {/* Check Account Info */}
-              {(!needsCode || accessCodeValid) && hasMissingProfileData && (
+              {codeDone && hasMissingProfileData && (
                 <ValidateProfileInformation missingProfileData={missingProfileData} user={user!} />
               )}
 
               {/* Join Event Button */}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
+              {ready && (
                 <SellerConditions
                   event={conditions}
                   className="rounded-lg border bg-muted/30 p-4"
                 />
               )}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && !assignedFeeGroup && (
+              {ready && !assignedFeeGroup && (
                 <FeeGroupChoice
                   event={conditions}
                   value={feeGroup}
@@ -329,7 +335,7 @@ export function EventRegistrationDialog({
                 />
               )}
               {/* The region let them in by the code in their profile: it stays, and is checked */}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && region && seller && (
+              {ready && region && seller && (
                 <Notice
                   variant="warning"
                   title={t('join.regionWarningTitle', { code: user?.zipCode ?? '' })}
@@ -337,7 +343,7 @@ export function EventRegistrationDialog({
                   {t('join.regionWarning')}
                 </Notice>
               )}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && askPrivateSeller && (
+              {ready && askPrivateSeller && (
                 <div className="flex items-start gap-3 rounded-lg border p-4">
                   <Checkbox
                     id="join-private-seller"
@@ -350,7 +356,7 @@ export function EventRegistrationDialog({
                   </Label>
                 </div>
               )}
-              {applies && (!needsCode || accessCodeValid) && !hasMissingProfileData && (
+              {applies && ready && (
                 <div className="space-y-1.5">
                   <Label htmlFor="application-message">{t('application.message')}</Label>
                   <Textarea
@@ -364,7 +370,7 @@ export function EventRegistrationDialog({
                   />
                 </div>
               )}
-              {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
+              {ready && (
                 <DialogFooter>
                   <Button
                     variant="outline"

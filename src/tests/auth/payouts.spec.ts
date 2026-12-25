@@ -70,7 +70,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   runBackend('seed.endEvent', { eventId, hoursAgo: 2 });
   await page.goto(`/events/view/${eventId}/cash`);
   const card = page.getByRole('region', { name: 'Auszahlungen vorbereiten' });
-  await expect(card).toContainText('noch nicht gewählt');
+  await expect(card).toContainText('1 Verkäufer fehlt hier');
   await card.scrollIntoViewIfNeeded();
   await shot(page, 'card');
   await card.getByRole('button', { name: 'Datei für die Bank' }).click();

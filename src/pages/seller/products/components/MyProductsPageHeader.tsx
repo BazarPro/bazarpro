@@ -49,7 +49,7 @@ export function MyProductsPageHeader({
       title={t('header.title')}
       actions={
         // One row on a phone: the new item wide, printing as an icon, the rest in a menu
-        <div className="flex gap-2 max-sm:w-full sm:flex-wrap">
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
           {leftoversPath && (
             <Button asChild size="lg" variant="outline" className="max-sm:hidden">
               <Link to={leftoversPath} title={t('page.open', { ns: 'leftovers' })}>
