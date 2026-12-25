@@ -41,7 +41,7 @@ export function DocumentUpload({
   /** The order matters, e.g. on the page of the bazaar */
   sortable?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('organizer');
   const client = useApiClient();
   const documentLink = useDocumentLink();
   const discardUploads = useMutation(api.documents.discardUploads);
@@ -69,7 +69,7 @@ export function DocumentUpload({
 
   const uploadFile = async (file: File) => {
     const pdf = looksLikePdf(file);
-    if (!pdf && !IMAGE_TYPES.includes(file.type)) throw new Error(t('documents.wrongType'));
+    if (!pdf && !IMAGE_TYPES.includes(file.type)) throw new Error(t('documentUpload.wrongType'));
     // Scaled down and without the metadata of the camera, like every picture
     const ready = pdf
       ? file
@@ -78,9 +78,10 @@ export function DocumentUpload({
           // Safari writes no WebP but PNG instead, far too large for a photo
           ...(file.type === 'image/jpeg' && { mimeType: 'image/jpeg' }),
         }).catch(() => {
-          throw new Error(t('documents.unreadable'));
+          throw new Error(t('documentUpload.unreadable'));
         });
-    if (ready.size > MAX_DOCUMENT_BYTES) throw new Error(t('documents.tooLarge', { max: MAX_MB }));
+    if (ready.size > MAX_DOCUMENT_BYTES)
+      throw new Error(t('documentUpload.tooLarge', { max: MAX_MB }));
     return { ...(await client.uploadDocument(ready)), file: ready };
   };
 
@@ -90,13 +91,13 @@ export function DocumentUpload({
       file,
       draft: {
         key: crypto.randomUUID(),
-        title: titleFromFileName(file.name, MAX_DOCUMENT_TITLE) || t('documents.untitled'),
+        title: titleFromFileName(file.name, MAX_DOCUMENT_TITLE) || t('documentUpload.untitled'),
         contentType: looksLikePdf(file) ? 'application/pdf' : file.type,
         size: file.size,
         uploading: true,
       } satisfies DraftDocument,
     }));
-    setErrors(files.length > room ? [t('documents.tooMany', { max })] : []);
+    setErrors(files.length > room ? [t('documentUpload.tooMany', { max })] : []);
     onChange((documents) => [...documents, ...chosen.map(({ draft }) => draft)]);
     for (const { file, draft } of chosen) await finish(draft.key, file, true);
   };
@@ -114,7 +115,7 @@ export function DocumentUpload({
         )
       );
       if (!isNew) discard(previous);
-      setAnnouncement(t('documents.uploaded', { name: file.name }));
+      setAnnouncement(t('documentUpload.uploaded', { name: file.name }));
     } catch (error) {
       setErrors((all) => [...all, `„${file.name}“: ${getUserFacingErrorMessage(error)}`]);
       onChange((documents) =>
@@ -143,7 +144,7 @@ export function DocumentUpload({
     removed.current.add(document.key);
     onChange((documents) => documents.filter(({ key }) => key !== document.key));
     discard(document.fileId);
-    setAnnouncement(t('documents.removed', { title: document.title }));
+    setAnnouncement(t('documentUpload.removed', { title: document.title }));
     focusNext.current = `${id}-add`;
   };
 
@@ -155,7 +156,9 @@ export function DocumentUpload({
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
-    setAnnouncement(t('documents.moved', { title, position: target + 1, count: value.length }));
+    setAnnouncement(
+      t('documentUpload.moved', { title, position: target + 1, count: value.length })
+    );
     // At the end of the list the button of this direction is off
     const direction = target === 0 ? 'down' : target === value.length - 1 ? 'up' : undefined;
     focusNext.current = `${id}-${key}-${direction ?? (by === 1 ? 'down' : 'up')}`;
@@ -182,13 +185,13 @@ export function DocumentUpload({
                   <DocumentIcon contentType={contentType} />
                   <div className="min-w-0 flex-1">
                     <label htmlFor={`${id}-${key}`} className="sr-only">
-                      {t('documents.title', { number: index + 1 })}
+                      {t('documentUpload.title', { number: index + 1 })}
                     </label>
                     <Input
                       id={`${id}-${key}`}
                       value={title}
                       maxLength={MAX_DOCUMENT_TITLE}
-                      placeholder={t('documents.titlePlaceholder')}
+                      placeholder={t('documentUpload.titlePlaceholder')}
                       aria-invalid={missingTitle}
                       aria-describedby={missingTitle ? `${id}-${key}-error` : undefined}
                       onChange={(event) => {
@@ -205,14 +208,16 @@ export function DocumentUpload({
                   </div>
                 </div>
                 {missingTitle && (
-                  <FieldError id={`${id}-${key}-error`}>{t('documents.titleMissing')}</FieldError>
+                  <FieldError id={`${id}-${key}-error`}>
+                    {t('documentUpload.titleMissing')}
+                  </FieldError>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
                   <span className="mr-auto pl-1 text-xs text-muted-foreground">
                     {uploading ? (
                       <span className="inline-flex items-center gap-1.5">
                         <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-                        {t('documents.uploading')}
+                        {t('documentUpload.uploading')}
                       </span>
                     ) : (
                       <DocumentFacts contentType={contentType} size={size} />
@@ -227,7 +232,7 @@ export function DocumentUpload({
                           variant="ghost"
                           size="icon"
                           disabled={index === 0}
-                          aria-label={t('documents.moveUp', { title })}
+                          aria-label={t('documentUpload.moveUp', { title })}
                           onClick={() => move(index, -1)}
                         >
                           <ArrowUp />
@@ -238,7 +243,7 @@ export function DocumentUpload({
                           variant="ghost"
                           size="icon"
                           disabled={index === value.length - 1}
-                          aria-label={t('documents.moveDown', { title })}
+                          aria-label={t('documentUpload.moveDown', { title })}
                           onClick={() => move(index, 1)}
                         >
                           <ArrowDown />
@@ -249,7 +254,7 @@ export function DocumentUpload({
                       <Button asChild variant="ghost" size="icon">
                         <a
                           {...documentLink({ ...document, _id: document.documentId })}
-                          aria-label={t('documents.view', { title })}
+                          aria-label={t('documentUpload.view', { title })}
                         >
                           <Eye />
                         </a>
@@ -260,7 +265,7 @@ export function DocumentUpload({
                         variant="ghost"
                         size="icon"
                         disabled={uploading}
-                        aria-label={t('documents.view', { title })}
+                        aria-label={t('documentUpload.view', { title })}
                         onClick={() => void openLocalFile(document)}
                       >
                         <Eye />
@@ -271,7 +276,7 @@ export function DocumentUpload({
                       variant="ghost"
                       size="icon"
                       disabled={uploading}
-                      aria-label={t('documents.replace', { title })}
+                      aria-label={t('documentUpload.replace', { title })}
                       onClick={() => {
                         replacing.current = key;
                         replaceInput.current?.click();
@@ -284,7 +289,7 @@ export function DocumentUpload({
                       variant="ghost"
                       size="icon"
                       className="text-muted-foreground hover:text-destructive"
-                      aria-label={t('documents.remove', { title })}
+                      aria-label={t('documentUpload.remove', { title })}
                       onClick={() => remove(document)}
                     >
                       <Trash2 />
@@ -304,7 +309,7 @@ export function DocumentUpload({
         )}
       >
         <input
-          {...getInputProps({ accept: ACCEPT, 'aria-label': t('documents.choose') })}
+          {...getInputProps({ accept: ACCEPT, 'aria-label': t('documentUpload.choose') })}
           disabled={full}
         />
         <Button
@@ -317,10 +322,10 @@ export function DocumentUpload({
           onClick={() => !full && open()}
         >
           <Upload />
-          {value.length ? t('documents.chooseMore') : t('documents.choose')}
+          {value.length ? t('documentUpload.chooseMore') : t('documentUpload.choose')}
         </Button>
         <p className="text-balance text-xs text-muted-foreground">
-          {full ? t('documents.full', { max }) : t('documents.hint', { max, mb: MAX_MB })}
+          {full ? t('documentUpload.full', { max }) : t('documentUpload.hint', { max, mb: MAX_MB })}
         </p>
       </div>
       <input

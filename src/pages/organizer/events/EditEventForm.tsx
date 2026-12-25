@@ -193,12 +193,12 @@ const buildEventSchema = (
         .optional()
         .refine(
           (documents) => !documents?.some((document) => document.uploading),
-          zodMessage('documents.stillUploading', 'common')
+          zodMessage('documentUpload.stillUploading', 'organizer')
         )
         // The field itself says which one
         .refine(
           (documents) => documentsReady(documents ?? []),
-          zodMessage('documents.titleMissing', 'common')
+          zodMessage('documentUpload.titleMissing', 'organizer')
         ),
       features: z.object({
         discounts: z.boolean(),

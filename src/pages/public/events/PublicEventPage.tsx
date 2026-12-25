@@ -21,7 +21,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -49,8 +49,6 @@ import type { StoredEventFeatures } from '../../../shared/eventFeatures';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
-import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
-import { DocumentList } from '../../../components/documents/DocumentList';
 import { MyRejections } from '../../../components/participation/MyRejections';
 import { useTranslation } from 'react-i18next';
 import { eventCategoryNames } from '../../../i18n/categories';
@@ -72,6 +70,15 @@ const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
+);
+// Visitors load neither the messages to sellers nor, without documents, their list
+const SellerBroadcasts = lazyPart(
+  () => import('../../../components/broadcasts/SellerBroadcasts'),
+  'SellerBroadcasts'
+);
+const DocumentList = lazyPart(
+  () => import('../../../components/documents/DocumentList'),
+  'DocumentList'
 );
 
 /**

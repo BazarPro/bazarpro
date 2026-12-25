@@ -75,7 +75,7 @@ describe('BroadcastDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
     expect(screen.getByLabelText('Betreff')).not.toBeVisible();
     expect(screen.getByText('Hier ist der Plan der Halle.', { selector: 'p' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^plan/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^plan/ })).toBeVisible();
 
     fireEvent.click(submit);
     await waitFor(() =>
@@ -94,7 +94,7 @@ describe('BroadcastDialog', () => {
 });
 
 describe('BroadcastList', () => {
-  it('lists messages; the team also sees the recipients', () => {
+  it('lists messages; the team also sees the recipients', async () => {
     vi.mocked(useQuery).mockImplementation(((query: unknown) =>
       getFunctionName(query as FunctionReference<'query'>) === 'broadcasts.listEventBroadcasts'
         ? [
@@ -116,7 +116,7 @@ describe('BroadcastList', () => {
     expect(screen.getByText('Wichtig')).toBeInTheDocument();
     expect(screen.getByText(/an 12 Verkäufer \(alle\)/)).toBeInTheDocument();
     expect(screen.getByText('Bitte am Bahnhof parken.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Parkplan/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^Parkplan/ })).toHaveAttribute(
       'href',
       '/api/documents/d1'
     );

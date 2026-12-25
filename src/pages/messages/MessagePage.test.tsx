@@ -21,7 +21,7 @@ function renderPage(message: unknown) {
 }
 
 describe('MessagePage', () => {
-  it('shows the message of the mail with its files and leads to the bazaar', () => {
+  it('shows the message of the mail with its files and leads to the bazaar', async () => {
     renderPage({
       _id: 'm1',
       eventId: 'e1',
@@ -33,7 +33,7 @@ describe('MessagePage', () => {
       attachments: [{ _id: 'd1', title: 'Plan', contentType: 'application/pdf', size: 2048 }],
     });
     expect(screen.getByText('Kinderbasar')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Plan/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^Plan/ })).toHaveAttribute(
       'href',
       '/api/documents/d1'
     );
