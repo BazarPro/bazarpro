@@ -103,8 +103,6 @@
     "offers_other": "{{count}} price offers",
     "questions_one": "{{count}} open question",
     "questions_other": "{{count}} open questions",
-    "payout": "Payout to you: {{amount}} €",
-    "receivedDirectly": "Received directly, less commission: {{amount}} €",
     "edit": "Edit",
     "delete": "Delete",
     "deleteTitle": "Delete “{{title}}”?",
@@ -118,10 +116,6 @@
     "duplicate": "Add a similar item",
     "size": "Size {{size}}",
     "labelMissing": "Label missing"
-  },
-  "discount": {
-    "button": "Discount",
-    "from": "Discount from {{time}}"
   },
   "bulkEvents": {
     "title_one": "Set bazaars for {{count}} item",
@@ -146,12 +140,9 @@
     "notFound": "Item not found",
     "editTitle": "Edit item",
     "newTitle": "Create new item",
-    "lockedHint": "Locked while the item is accepted at a bazaar or after it was sold. Once it is returned, you can edit it again.",
     "saveChanges": "Save changes",
     "create": "Create item",
     "delete": "Delete item",
-    "confirmTitle": "Are you sure?",
-    "confirmDelete": "This cannot be undone. The item is removed permanently from your catalogue and from all bazaars.",
     "deleteAction": "Delete",
     "name": "Item name *",
     "namePlaceholder": "e.g. Blue winter jacket, size 128",
@@ -203,44 +194,6 @@
     "createShort": "Create",
     "createAndNextShort": "+ Another item"
   },
-  "discountDialog": {
-    "title": "Adjust discount",
-    "description": "Adjust the discount for “{{title}}”. At most {{max}} % discount is allowed.",
-    "onlyIncrease": "For safety reasons a discount can later only be <b>increased</b>, <b>not reduced</b>.",
-    "atMaximum": "At {{current}} % the discount is already at the maximum of this bazaar ({{max}} %) and cannot be increased further.",
-    "discount": "Discount: {{percent}} %",
-    "originalPrice": "Original price:",
-    "newPrice": "New price:",
-    "save": "Save discount",
-    "confirmTitle": "Confirm the discount?",
-    "confirmText": "You are about to increase the discount for <b>{{title}}</b> to <b>{{percent}} %</b>.<br/><br/>The new price is <b>{{price}} €</b>. This change <b>cannot be undone</b> for the rest of the bazaar.",
-    "saving": "Saving…",
-    "apply": "Yes, apply discount"
-  },
-  "filters": {
-    "search": "Search…",
-    "hide": "Hide filters",
-    "show": "Show filters",
-    "multiSelect": "Multiple selection",
-    "event": "Bazaar",
-    "allEvents": "All bazaars",
-    "category": "Category",
-    "allCategories": "All categories",
-    "status": "Status",
-    "allStatus": "All statuses",
-    "available": "Available",
-    "sold": "Sold",
-    "choose": "Please choose",
-    "discount": "Discount (highest first)",
-    "name": "Name",
-    "priceAsc": "Price ascending",
-    "priceDesc": "Price descending",
-    "minPrice": "Min. price",
-    "maxPrice": "Max. price",
-    "sortBy": "Sort by:",
-    "newest": "Newest first",
-    "labelMissing": "Label missing"
-  },
   "complete": {
     "title": "Complete items ({{step}} of {{total}})",
     "needs_one": "{{events}} needs for every item: {{missing}}.",
@@ -284,9 +237,6 @@
     "printBasket": "Basket label",
     "basketHint": "Your sorting mark in large print to stick on your basket",
     "numbered": "With your seller number: these labels only work at this bazaar. You need new ones for other bazaars."
-  },
-  "price": {
-    "free": "Free"
   },
   "takeAlong": {
     "title": "Bring items along",

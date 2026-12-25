@@ -37,7 +37,7 @@ export function ProductPrice({
   showPercent?: boolean;
   className?: string;
 }) {
-  const { t } = useTranslation('seller');
+  const { t } = useTranslation('product');
   const main = size === 'sm' ? 'text-base font-semibold' : 'text-xl font-semibold';
   const aside = 'text-xs text-muted-foreground';
   const wrap = cn(
@@ -61,7 +61,7 @@ export function ProductPrice({
         <span className={main}>{formatItemPrice(sale.totalAmount)}</span>
         {showPayout && (
           <span className={cn(aside, 'mt-0.5')}>
-            {t(sale.directSale ? 'card.receivedDirectly' : 'card.payout', {
+            {t(sale.directSale ? 'price.receivedDirectly' : 'price.payout', {
               amount: formatPrice(sellerKeeps(sale)),
             })}
           </span>

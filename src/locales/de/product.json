@@ -40,7 +40,10 @@
     "title": "Dein Artikel",
     "edit": "Bearbeiten",
     "delete": "Löschen",
-    "adjustDiscount": "Rabatt anpassen"
+    "adjustDiscount": "Rabatt anpassen",
+    "lockedHint": "Gesperrt, solange der Artikel bei einem Basar angenommen ist oder wenn er verkauft wurde. Nach der Rückgabe kannst du ihn wieder bearbeiten.",
+    "confirmTitle": "Bist du sicher?",
+    "confirmDelete": "Diese Aktion kann nicht rückgängig gemacht werden. Der Artikel wird dauerhaft aus deinem Katalog und von allen Events entfernt."
   },
   "gallery": {
     "sold": "Verkauft",
@@ -104,5 +107,52 @@
     "ask": "Frage stellen",
     "loginToAsk": "Anmelden und Frage stellen",
     "opensAt": "Fragen zu diesem Artikel sind ab Basarbeginn möglich ({{date}})."
+  },
+  "price": {
+    "free": "Zu verschenken",
+    "payout": "Auszahlung an dich: {{amount}} €",
+    "receivedDirectly": "Direkt erhalten, abzüglich Provision: {{amount}} €"
+  },
+  "discount": {
+    "button": "Rabatt",
+    "from": "Rabatt ab {{time}} Uhr"
+  },
+  "discountDialog": {
+    "title": "Rabatt anpassen",
+    "description": "Passe den Rabatt für „{{title}}“ an. Maximal {{max}}% Rabatt sind erlaubt.",
+    "onlyIncrease": "Aus Sicherheitsgründen kann ein gewählter Rabatt später nur noch <b>erhöht</b>, aber <b>nicht mehr verringert werden</b>.",
+    "atMaximum": "Der Rabatt liegt mit {{current}} % bereits beim Maximum dieses Basars ({{max}} %) und kann nicht weiter erhöht werden.",
+    "discount": "Rabatt: {{percent}}%",
+    "originalPrice": "Originalpreis:",
+    "newPrice": "Neuer Preis:",
+    "save": "Rabatt speichern",
+    "confirmTitle": "Rabatt endgültig bestätigen?",
+    "confirmText": "Du bist dabei, den Rabatt für <b>{{title}}</b> auf <b>{{percent}} %</b> zu erhöhen.<br/><br/>Der neue Verkaufspreis beträgt <b>{{price}} €</b>. Diese Änderung kann für die Dauer des Basars <b>nicht mehr rückgängig gemacht werden</b>.",
+    "saving": "Wird gespeichert…",
+    "apply": "Ja, Rabatt anwenden"
+  },
+  "filters": {
+    "search": "Suchen…",
+    "hide": "Filter ausblenden",
+    "show": "Filter anzeigen",
+    "multiSelect": "Mehrfachauswahl",
+    "event": "Basar",
+    "allEvents": "Alle Basare",
+    "category": "Kategorie",
+    "allCategories": "Alle Kategorien",
+    "status": "Status",
+    "allStatus": "Alle Status",
+    "available": "Verfügbar",
+    "sold": "Verkauft",
+    "choose": "Bitte auswählen",
+    "discount": "Rabatt (höchster zuerst)",
+    "name": "Name",
+    "priceAsc": "Preis aufsteigend",
+    "priceDesc": "Preis absteigend",
+    "minPrice": "Min. Preis",
+    "maxPrice": "Max. Preis",
+    "sortBy": "Sortieren nach:",
+    "newest": "Neueste zuerst",
+    "labelMissing": "Etikett fehlt"
   }
 }

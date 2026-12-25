@@ -40,7 +40,10 @@
     "title": "Your item",
     "edit": "Edit",
     "delete": "Delete",
-    "adjustDiscount": "Adjust discount"
+    "adjustDiscount": "Adjust discount",
+    "lockedHint": "Locked while the item is accepted at a bazaar or after it was sold. Once it is returned, you can edit it again.",
+    "confirmTitle": "Are you sure?",
+    "confirmDelete": "This cannot be undone. The item is removed permanently from your catalogue and from all bazaars."
   },
   "gallery": {
     "sold": "Sold",
@@ -104,5 +107,52 @@
     "ask": "Ask question",
     "loginToAsk": "Log in to ask a question",
     "opensAt": "Questions about this item are possible once the bazaar starts ({{date}})."
+  },
+  "price": {
+    "free": "Free",
+    "payout": "Payout to you: {{amount}} €",
+    "receivedDirectly": "Received directly, less commission: {{amount}} €"
+  },
+  "discount": {
+    "button": "Discount",
+    "from": "Discount from {{time}}"
+  },
+  "discountDialog": {
+    "title": "Adjust discount",
+    "description": "Adjust the discount for “{{title}}”. At most {{max}} % discount is allowed.",
+    "onlyIncrease": "For safety reasons a discount can later only be <b>increased</b>, <b>not reduced</b>.",
+    "atMaximum": "At {{current}} % the discount is already at the maximum of this bazaar ({{max}} %) and cannot be increased further.",
+    "discount": "Discount: {{percent}} %",
+    "originalPrice": "Original price:",
+    "newPrice": "New price:",
+    "save": "Save discount",
+    "confirmTitle": "Confirm the discount?",
+    "confirmText": "You are about to increase the discount for <b>{{title}}</b> to <b>{{percent}} %</b>.<br/><br/>The new price is <b>{{price}} €</b>. This change <b>cannot be undone</b> for the rest of the bazaar.",
+    "saving": "Saving…",
+    "apply": "Yes, apply discount"
+  },
+  "filters": {
+    "search": "Search…",
+    "hide": "Hide filters",
+    "show": "Show filters",
+    "multiSelect": "Multiple selection",
+    "event": "Bazaar",
+    "allEvents": "All bazaars",
+    "category": "Category",
+    "allCategories": "All categories",
+    "status": "Status",
+    "allStatus": "All statuses",
+    "available": "Available",
+    "sold": "Sold",
+    "choose": "Please choose",
+    "discount": "Discount (highest first)",
+    "name": "Name",
+    "priceAsc": "Price ascending",
+    "priceDesc": "Price descending",
+    "minPrice": "Min. price",
+    "maxPrice": "Max. price",
+    "sortBy": "Sort by:",
+    "newest": "Newest first",
+    "labelMissing": "Label missing"
   }
 }

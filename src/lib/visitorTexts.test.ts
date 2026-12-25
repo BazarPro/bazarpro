@@ -2,14 +2,17 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TEAM_TEXTS } from '../i18n/teamTexts';
 
 /**
  * Pages for visitors show without the texts of the team's pages (loadTeamTexts in
  * src/i18n), so nothing they import statically may use those: the key would show instead.
  * Load such a part with `lazyPart` or `lazyDialog`, or move its text to another file.
  */
-const TEAM_NAMESPACE =
-  /(?:useTranslation|getFixedT)\([^)]*'(?:organizer|admin|onboarding|dashboard|leftovers)'|\bns:\s*\[?\s*'(?:organizer|admin|onboarding|dashboard|leftovers)'/;
+const TEAM = TEAM_TEXTS.join('|');
+const TEAM_NAMESPACE = new RegExp(
+  `(?:useTranslation|getFixedT)\\([^)]*'(?:${TEAM})'|\\bns:\\s*\\[?\\s*'(?:${TEAM})'|\\bns="(?:${TEAM})"|['"\`](?:${TEAM}):[a-z]`
+);
 /** Read by the tour only, which is loaded with the texts */
 const EXCEPTIONS = ['constants/onboardingSteps.ts'];
 

@@ -45,7 +45,7 @@ export function PublicProductOwnerActions({
     <ProductRolePanel icon={Store} title={t('owner.title')} testId="seller-panel">
       {isLocked && (
         <Notice variant="warning" icon={Lock}>
-          {t('form.lockedHint', { ns: 'seller' })}
+          {t('owner.lockedHint')}
         </Notice>
       )}
 
@@ -68,8 +68,8 @@ export function PublicProductOwnerActions({
                 {t('owner.delete')}
               </Button>
             }
-            title={t('form.confirmTitle', { ns: 'seller' })}
-            description={t('form.confirmDelete', { ns: 'seller' })}
+            title={t('owner.confirmTitle')}
+            description={t('owner.confirmDelete')}
             confirmLabel={t('owner.delete')}
             onConfirm={onDelete}
             destructive

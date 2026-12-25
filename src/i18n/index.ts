@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '../shared/constants';
+import { TEAM_TEXTS } from './teamTexts';
 import { isGermanContentPath, localeOfPath, splitLocalePrefix } from '../shared/localizedRoutes';
 
 /** Where the chosen language is remembered for visitors without account */
@@ -101,11 +102,7 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
 });
 
-/**
- * Texts only the pages of the team, the admins and signed-in sellers use, 60 % of all: loaded
- * with those pages.
- */
-const TEAM_TEXTS = /\/(organizer|admin|onboarding|dashboard|leftovers)\.json$/;
+const isTeamText = (path: string) => TEAM_TEXTS.some((file) => path.endsWith(`/${file}.json`));
 let teamTexts = false;
 
 /** Whether the texts are there that the open pages need. */
@@ -126,7 +123,7 @@ function loadPart(locale: Locale, team: boolean): Promise<void> {
     promise = Promise.all(
       Object.entries(files)
         .filter(([path]) => path.startsWith(`../locales/${locale}/`))
-        .filter(([path]) => TEAM_TEXTS.test(path) === team)
+        .filter(([path]) => isTeamText(path) === team)
         .map(async ([path, load]) => [path, await load()] as const)
     )
       .then((texts) => {

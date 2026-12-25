@@ -65,7 +65,7 @@ export function PublicProductSummary({
               price === 0 && 'text-success-soft-foreground'
             )}
           >
-            {price === 0 ? t('price.free', { ns: 'seller' }) : `${formatItemPrice(price)}`}
+            {price === 0 ? t('price.free') : `${formatItemPrice(price)}`}
           </span>
         )}
         {negotiable && !sold && (

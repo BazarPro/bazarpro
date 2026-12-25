@@ -484,7 +484,7 @@ export function ProductForm() {
 
           {isLocked && (
             <Notice variant="warning" className="mb-6" icon={Lock}>
-              {t('form.lockedHint')}
+              {t('owner.lockedHint', { ns: 'product' })}
             </Notice>
           )}
 
@@ -552,8 +552,8 @@ export function ProductForm() {
                         {t('form.delete')}
                       </Button>
                     }
-                    title={t('form.confirmTitle')}
-                    description={t('form.confirmDelete')}
+                    title={t('owner.confirmTitle', { ns: 'product' })}
+                    description={t('owner.confirmDelete', { ns: 'product' })}
                     confirmLabel={t('form.deleteAction')}
                     onConfirm={handleDelete}
                     destructive

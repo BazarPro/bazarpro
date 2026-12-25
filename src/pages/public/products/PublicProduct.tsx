@@ -9,15 +9,13 @@ import { areOffersOpen, discountedPrice } from '../../../shared/eventFeatures';
 import { ErrorState } from '../../../components/ui/error-state';
 import { PackageSearch } from 'lucide-react';
 import { PublicProductImageGallery } from './components/PublicProductImageGallery';
-import { PublicProductOwnerActions } from './components/PublicProductOwnerActions';
 import { PublicProductDetails, PublicProductSummary } from './components/PublicProductInfo';
 import { PublicProductVendorCard } from './components/PublicProductVendorCard';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { PublicProductOffer } from './components/PublicProductOffer';
-import { PublicProductOffersForSeller } from './components/PublicProductOffersForSeller';
-import { lazyPart } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart } from '../../../lib/lazyPage';
 import { PublicProductQuestions } from './components/PublicProductQuestions';
 import { ProductRolePanel, ProductRoleSwitch } from './components/ProductRolePanel';
 import { getProductViewMode } from '../../../lib/productViewMode';
@@ -29,7 +27,6 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { useDisconnected } from '../../../lib/offlineMode';
 import { usePendingChanges } from '../../../lib/pendingChanges';
 import { BackButton } from '../../../components/navigation/BackButton';
-import { ProductDiscountDialog } from '../../seller/products/components/ProductDiscountDialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { Seo } from '../../../components/seo/Seo';
@@ -41,7 +38,19 @@ import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
 import { areQuestionsOpen } from '../../../shared/eventFeatures';
 
-// Only the team sees these
+// Only the owner and the team see these
+const PublicProductOwnerActions = lazyPart(
+  () => import('./components/PublicProductOwnerActions'),
+  'PublicProductOwnerActions'
+);
+const PublicProductOffersForSeller = lazyPart(
+  () => import('./components/PublicProductOffersForSeller'),
+  'PublicProductOffersForSeller'
+);
+const ProductDiscountDialog = lazyDialog(
+  () => import('../../seller/products/components/ProductDiscountDialog'),
+  'ProductDiscountDialog'
+);
 const PublicProductOrganizerActions = lazyPart(
   () => import('./components/PublicProductOrganizerActions'),
   'PublicProductOrganizerActions'

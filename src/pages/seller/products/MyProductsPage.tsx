@@ -737,7 +737,9 @@ export function MyProductsPage() {
             <ProductFilters
               viewMode={viewMode}
               onViewModeChange={changeView}
-              extraSortOptions={[{ value: 'newest', label: t('filters.newest') }]}
+              extraSortOptions={[
+                { value: 'newest', label: t('filters.newest', { ns: 'product' }) },
+              ]}
               defaultSort="newest"
               searchTerm={searchTerm}
               onSearchChange={setSearchTerm}
