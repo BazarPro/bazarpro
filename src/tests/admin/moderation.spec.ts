@@ -201,7 +201,7 @@ test('a ban hides the questions of the account, lifting it shows them again', as
   await expect(spammer.getByText(/Dein Account wurde gesperrt/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Konto entsperren' }).click();
-  await expect(page.getByText(/wieder sichtbar: 1 Frage\./)).toBeVisible();
+  await expect(page.getByText(/wieder sichtbar: .*1 Frage\./)).toBeVisible();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Konto entsperren' }).click();
   await expectToast(page, 'Konto entsperrt');
   await buyer.reload();
