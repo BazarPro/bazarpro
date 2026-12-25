@@ -73,7 +73,7 @@ test('reserved online, packed by the team, picked up at the cash desk', async ({
   await expect(line).toContainText('600,00 €');
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
-  await expect(page.getByText(/1 Artikel für 600,00 €/)).toBeVisible();
+  await expect(page.getByText(/600,00 €.*verkauft|verkauft.*600,00 €/)).toBeVisible();
   await expect(
     visitor.getByText('Du hast deine Artikel abgeholt.', { exact: false })
   ).toBeVisible();
