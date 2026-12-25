@@ -24,6 +24,18 @@ describe('a rejected item in "My items"', () => {
   });
 });
 
+describe('the state of an item (#472)', () => {
+  it.each([
+    ['announced', 'Angemeldet'],
+    ['available', 'Angenommen'],
+    ['reserved', 'Reserviert'],
+    ['returned', 'Zurückgegeben'],
+  ] as const)('%s shows as %s', (status, text) => {
+    render(<MyProductFacts product={product} status={status} />);
+    expect(screen.getByText(text)).toBeVisible();
+  });
+});
+
 describe('the label of an item', () => {
   it('is missing until printed, then the hint goes', () => {
     const { rerender } = render(<MyProductFacts product={product} status="announced" />);

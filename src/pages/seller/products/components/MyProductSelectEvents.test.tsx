@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { FormProvider, useForm } from 'react-hook-form';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../../../lib/api/functions';
@@ -92,6 +93,42 @@ describe('bazaars of an item', () => {
     expect(onEventsChange).toHaveBeenLastCalledWith(['Läuft']);
   });
 
+  it('counts a changed tick as an unsaved change, ticked back as none (#465)', () => {
+    function Form() {
+      const methods = useForm({ defaultValues: { eventIds: ['Läuft'] } });
+      return (
+        <FormProvider {...methods}>
+          <MyProductSelectEvents announcedEvents={['Läuft']} />
+          <output>{methods.formState.isDirty ? 'geändert' : 'gleich'}</output>
+        </FormProvider>
+      );
+    }
+    render(<Form />);
+    expect(screen.getByText('gleich')).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bald/ }));
+    expect(screen.getByText('geändert')).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Bald/ }));
+    expect(screen.getByText('gleich')).toBeVisible();
+    // Off and on again changes the order at most
+    fireEvent.click(screen.getByRole('checkbox', { name: /Läuft/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Läuft/ }));
+    expect(screen.getByText('gleich')).toBeVisible();
+  });
+
+  it('leaves the bazaar to the team once it took the item in (#472)', () => {
+    const onEventsChange = vi.fn();
+    render(
+      <MyProductSelectEvents
+        selectedEvents={['Läuft']}
+        announcedEvents={['Läuft']}
+        statusAt={new Map([['Läuft', 'available' as const]])}
+        onEventsChange={onEventsChange}
+      />
+    );
+    expect(screen.getByRole('checkbox', { name: /Läuft/ })).toBeDisabled();
+    expect(screen.getByText('Angenommen')).toBeVisible();
+  });
+
   it('shows the places left at a chosen bazaar and which limit the items exceed (#426)', () => {
     places.current = {
       limit: 20,
@@ -103,6 +140,25 @@ describe('bazaars of an item', () => {
     expect(screen.queryByText(/Schuhe/)).toBeNull();
     rerender(<MyProductSelectEvents selectedEvents={['Bald']} {...props} />);
     expect(screen.getByText('noch 13 von 20 Artikeln möglich')).toBeVisible();
+    expect(screen.getByText('Schuhe: 1 zu viel (höchstens 3)')).toBeVisible();
+  });
+
+  it('counts the item of the form with its category (#426)', () => {
+    places.current = {
+      limit: 20,
+      taken: 5,
+      categories: [{ categoryId: 'shoes', limit: 3, taken: 3 }],
+    };
+    function Form() {
+      const methods = useForm({ defaultValues: { eventIds: ['Bald'], categoryId: 'boots' } });
+      return (
+        <FormProvider {...methods}>
+          <MyProductSelectEvents />
+        </FormProvider>
+      );
+    }
+    render(<Form />);
+    expect(screen.getByText('noch 14 von 20 Artikeln möglich')).toBeVisible();
     expect(screen.getByText('Schuhe: 1 zu viel (höchstens 3)')).toBeVisible();
   });
 });

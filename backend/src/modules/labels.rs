@@ -167,7 +167,7 @@ pub async fn outdate_foreign_label(
     sql_exec!(
         ctx.conn(),
         "UPDATE products SET label_printed_at = NULL
-         WHERE id = $1 AND label_printed_at IS NOT NULL
+         WHERE id = $1 AND label_text IS NOT NULL
            AND (label_seller_id IS DISTINCT FROM $2 OR label_donation_event <> $3)",
         product.id,
         numbered.map(|(seller, _)| seller),
@@ -185,7 +185,7 @@ pub async fn outdate_labels(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
         "UPDATE products p SET label_printed_at = NULL
          FROM event_products ep
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'announced'
-           AND p.label_printed_at IS NOT NULL
+           AND p.label_text IS NOT NULL
          RETURNING p.id, p.vendor_id",
         event
     );

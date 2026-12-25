@@ -8,7 +8,8 @@ import { Button } from '../../../../components/ui/button';
 import type { ReactNode } from 'react';
 import { Edit, Trash2, Lock, Percent, Store } from 'lucide-react';
 import { getDiscountButtonState } from '../../../../lib/discountRules';
-import type { DiscountRules } from '../../../../lib/api/types';
+import type { DiscountRules, ProductEventStatus } from '../../../../lib/api/types';
+import { ItemStatusBadge } from '../../../../components/products/ItemStatusBadge';
 import { ProductRolePanel } from './ProductRolePanel';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,9 @@ interface PublicProductOwnerActionsProps {
   isOngoingEvent?: boolean;
   isAvailable?: boolean;
   discountRules?: DiscountRules;
+  sold?: boolean;
+  /** The item at its bazaars, the one that matters now first */
+  statuses?: ProductEventStatus[];
   /** Further seller tools, e.g. open price offers */
   children?: ReactNode;
 }
@@ -30,6 +34,8 @@ export function PublicProductOwnerActions({
   isOngoingEvent = false,
   isAvailable = false,
   discountRules,
+  sold = false,
+  statuses = [],
   children,
 }: PublicProductOwnerActionsProps) {
   const { t } = useTranslation('product');
@@ -37,16 +43,30 @@ export function PublicProductOwnerActions({
 
   const isLocked = useQuery(api.eventProducts.isProductLockedForSeller, { productId });
 
-  const canEdit = !isLocked;
+  const gone = sold || statuses.some(({ status }) => status === 'donated');
+  // Those still to come; once all are over, where the last one left it
+  const current = statuses.filter(({ endDate }) => endDate >= Date.now());
+  const shown = current.length > 0 ? current : statuses.slice(0, 1);
+  const canEdit = !gone;
   const canDelete = !isLocked;
   const discountButton = getDiscountButtonState(discountRules);
 
   return (
     <ProductRolePanel icon={Store} title={t('owner.title')} testId="seller-panel">
-      {isLocked && (
-        <Notice variant="warning" icon={Lock}>
-          {t('owner.lockedHint')}
-        </Notice>
+      {shown.length > 0 && (
+        <ul aria-label={t('owner.status')} className="space-y-2 text-sm">
+          {shown.map(({ eventId, eventTitle, status }) => (
+            <li key={eventId} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+                {eventTitle}
+              </span>
+              <ItemStatusBadge status={status} className="shrink-0" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {(gone || isLocked) && (
+        <Notice icon={Lock}>{t(gone ? 'owner.goneHint' : 'owner.lockedHint')}</Notice>
       )}
 
       <div className="flex flex-col gap-3">

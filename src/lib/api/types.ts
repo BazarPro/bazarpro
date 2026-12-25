@@ -28,6 +28,7 @@ import type { FeeGroup } from '../../shared/feeGroups';
 import type {
   BroadcastAudience,
   EventProductStatus,
+  ItemStatus,
   HelperPermission,
   LabelMark,
   Locale,
@@ -775,6 +776,7 @@ export type ProductWithEvents = {
   unansweredQuestionCount?: number | undefined;
   isLocked: boolean;
   canDelete?: boolean | undefined;
+  /** Where the item is: its state at the bazaar that matters now */
   eventStatus?: string | undefined;
   isAvailable?: boolean | undefined;
   sale?: SaleInfo | undefined;
@@ -782,6 +784,14 @@ export type ProductWithEvents = {
   donated?: boolean | undefined;
   /** Bazaars that may keep it as a donation when it does not sell */
   donationEvents?: string[] | undefined;
+};
+
+/** The seller's item at one of its bazaars. */
+export type ProductEventStatus = {
+  eventId: Id<'events'>;
+  eventTitle: string;
+  status: ItemStatus;
+  endDate: number;
 };
 
 /** One of the seller's items at a bazaar with what happens to it unsold (#423). */
@@ -1482,7 +1492,7 @@ export interface Api {
       { eventId: Id<'events'> },
       {
         productId: Id<'products'>;
-        status: EventProductStatus;
+        status: ItemStatus;
         discountPercent: number | undefined;
         /** Left to the bazaar as a donation when it does not sell (#423) */
         donationReleased?: boolean | undefined;
@@ -1624,6 +1634,8 @@ export interface Api {
           locale?: 'de' | 'en' | undefined;
         } | null;
         locationLabel: string | undefined;
+        /** Taken in, and somebody reserved it or agreed a price */
+        reserved: boolean;
         _id: Id<'eventProducts'>;
         _creationTime: number;
         discountPercent?: number | undefined;
@@ -3830,7 +3842,7 @@ export interface Api {
     withdrawOffer: FunctionReference<'mutation', { offerId: Id<'productOffers'> }, null>;
     respondToOffer: FunctionReference<
       'mutation',
-      { offerId: Id<'productOffers'>; accept: boolean },
+      { offerId: Id<'productOffers'>; accept: boolean; amount?: number | undefined },
       null
     >;
     getOffersForProduct: FunctionReference<
@@ -3839,6 +3851,8 @@ export interface Api {
       {
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
@@ -3852,6 +3866,8 @@ export interface Api {
         offers: {
           _id: Id<'productOffers'>;
           amount: number;
+          /** What the buyer had proposed, when accepted at another price */
+          proposedAmount?: number | undefined;
           message: string | undefined;
           status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
           createdAt: number;
@@ -3866,6 +3882,8 @@ export interface Api {
       {
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
@@ -3881,6 +3899,8 @@ export interface Api {
         buyerName: string;
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
@@ -3964,6 +3984,8 @@ export interface Api {
         price: number;
         readyForSale: boolean;
         productId: Id<'products'>;
+        /** The bazaars it is announced for from now on; without it they stay */
+        eventIds?: Id<'events'>[] | undefined;
       },
       null
     >;
@@ -4032,7 +4054,8 @@ export interface Api {
           discountPercent?: number | undefined;
           discountRules?: DiscountRules | undefined;
           isLocked: boolean;
-          eventStatus?: string | undefined;
+          /** For its seller: the item at each of its bazaars, the one that matters now first */
+          eventStatuses?: ProductEventStatus[] | undefined;
           isAvailable?: boolean | undefined;
         })
       | null
@@ -4324,6 +4347,12 @@ export interface Api {
           description: string;
           images: Id<'_storage'>[];
           sale: SaleInfo;
+        }[];
+        /** What did not sell and is back with the seller or was donated */
+        unsold: {
+          productId: Id<'products'>;
+          title: string;
+          status: 'returned' | 'donated';
         }[];
         totals: {
           revenue: number;

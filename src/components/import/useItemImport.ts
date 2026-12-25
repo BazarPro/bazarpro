@@ -4,6 +4,7 @@ import { CONDITION_OPTIONS } from '../../constants/records';
 import {
   buildImportRows,
   guessTargets,
+  missingColumns,
   type CsvTable,
   type ImportProblem,
   type ImportTarget,
@@ -56,7 +57,8 @@ export function useItemImport(
   };
 
   const rows = useMemo(() => {
-    if (!table || !categories) return [];
+    // Without a title or price column every single row would complain about it
+    if (!table || !categories || missingColumns(targets).length > 0) return [];
     const titles = Object.fromEntries(
       PRODUCT_CONDITIONS.map((c) => [c, CONDITION_OPTIONS[c].title])
     ) as Record<ProductContitions, string>;
@@ -94,6 +96,8 @@ export function useItemImport(
     readError,
     onFile,
     reset,
+    /** Required columns the file lacks; there are no rows before they are chosen */
+    missing: table ? missingColumns(targets) : [],
     /** Rows that become items, with their line in the file */
     ready: rows.flatMap((row) => (row.item ? [{ line: row.line, item: row.item }] : [])),
     /** Rows that cannot, each with the reason */

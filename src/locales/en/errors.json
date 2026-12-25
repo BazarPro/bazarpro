@@ -246,6 +246,7 @@
     "notAllowed": "No price offers are possible for this item.",
     "notOpen": "This offer is no longer open.",
     "ownItem": "You cannot suggest a price for your own items.",
+    "counterRange": "Your price must be between the offer and the current price.",
     "youAccepted": "You have already accepted an offer for this item.",
     "notOpenYet": "Price offers are only possible once the item is accepted and the bazaar is running."
   },
@@ -287,6 +288,7 @@
     "unavailable": "The item is no longer available.",
     "walkInOnly": "Only items of sellers created on site can be recorded here.",
     "fieldRequired": "“{{event}}” requires the detail “{{field}}”.",
+    "handedInFixed": "The item is checked in at the bazaar. Until you get it back, you can only change the description, photos, negotiating and further bazaars.",
     "dataFixed": "Title, category, price and required details are fixed: the item was accepted at a running bazaar that keeps a record.",
     "importEmpty": "The list contains no items.",
     "importTooMany": "Import at most {{max}} items at once.",

@@ -24,8 +24,7 @@ import {
 } from '../../../../components/ui/dropdown-menu';
 import { getDiscountButtonState } from '../../../../lib/discountRules';
 import { cn, formatPrice } from '../../../../lib/utils';
-import { STATUS_OPTIONS } from '../../../../constants/records';
-import type { EventProductStatus } from '../../../../shared/constants';
+import { ItemStatusBadge } from '../../../../components/products/ItemStatusBadge';
 import { labelMissing } from '../../../../hooks/useMyProductsFilters';
 
 /** What a card or row of "My items" can do; missing callbacks hide their entry. */
@@ -38,16 +37,6 @@ export interface MyProductHandlers {
   onUpdateDiscount?: (id: Id<'products'>) => void;
 }
 
-// The same tones as the badges of the organizer's item list (ProductManagementList)
-const STATUS_TONE: Record<EventProductStatus, string> = {
-  announced: 'bg-input',
-  available: 'bg-success',
-  sold: 'bg-foreground',
-  returned: 'bg-warning-soft-foreground',
-  rejected: 'bg-destructive',
-  donated: 'bg-primary',
-};
-
 /** Small facts under the title: category, state at the bazaar, negotiation, open replies. */
 export function MyProductFacts({
   product,
@@ -57,14 +46,13 @@ export function MyProductFacts({
 }: {
   product: MyProductCardProduct;
   categoryLabel?: string;
-  /** State at the bazaar shown: the filtered one or the one running now */
+  /** State at the bazaar shown: the filtered one or the one that matters now */
   status?: string;
   className?: string;
 }) {
   const { t } = useTranslation('seller');
   // Donated at one bazaar, it is gone everywhere
   const shown = product.donated ? 'donated' : status;
-  const knownStatus = shown && shown in STATUS_TONE ? (shown as EventProductStatus) : null;
   const unassigned = !product.sold && (product.eventIds?.length ?? 0) === 0;
   return (
     <div
@@ -79,12 +67,7 @@ export function MyProductFacts({
         </span>
       )}
       {categoryLabel && <span className="truncate">{categoryLabel}</span>}
-      {knownStatus && !product.sold && (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_TONE[knownStatus])} />
-          {STATUS_OPTIONS[knownStatus].title}
-        </span>
-      )}
+      {!product.sold && <ItemStatusBadge status={shown} />}
       {/* Before the intake the label still has to be printed and attached */}
       {labelMissing({ ...product, eventStatus: status }) && (
         <span className="whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px font-semibold text-warning-soft-foreground">
@@ -183,7 +166,7 @@ export function MyProductMenu({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const discountButton = getDiscountButtonState(product.discountRules);
   const deletable = !!handlers.onDelete && (product.canDelete ?? !product.isLocked);
-  const editable = !hideEdit && !product.sold && !product.isLocked;
+  const editable = !hideEdit && !product.sold && !product.donated;
   const showDiscount =
     !product.sold &&
     canDiscount &&

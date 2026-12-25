@@ -560,8 +560,7 @@ pub async fn assert_vendor_not_paid_out(
     Ok(())
 }
 
-/// The first event of the list the user organizes; administrators get the item's latest
-/// event.
+/// The first event of the list the user organizes; administrators get the first of all.
 pub async fn find_organizer_event(
     conn: &mut PgConnection,
     events: &[Uuid],
@@ -579,10 +578,12 @@ pub async fn find_organizer_event(
     if organized.is_some() || events.is_empty() || !is_platform_admin(conn, Some(user)).await? {
         return Ok(organized);
     }
-    sqlx::query_scalar("SELECT id FROM events WHERE id = ANY($1) ORDER BY start_date DESC LIMIT 1")
-        .bind(events)
-        .fetch_optional(conn)
-        .await
+    sqlx::query_scalar(
+        "SELECT id FROM events WHERE id = ANY($1) ORDER BY array_position($1, id) LIMIT 1",
+    )
+    .bind(events)
+    .fetch_optional(conn)
+    .await
 }
 
 #[derive(Deserialize)]
@@ -604,7 +605,8 @@ async fn is_organizer_of_any_product_event(
     let events: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT event_id FROM event_products WHERE product_id = $1 ORDER BY created_at",
+        "SELECT ep.event_id FROM event_products ep JOIN events e ON e.id = ep.event_id
+         WHERE ep.product_id = $1 ORDER BY e.start_date DESC",
         args.product_id.0
     );
     Ok(find_organizer_event(ctx.conn(), &events, user.0).await?)

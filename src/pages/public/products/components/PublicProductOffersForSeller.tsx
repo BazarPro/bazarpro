@@ -1,20 +1,25 @@
-import { useMutation, useQuery } from '../../../../lib/api/react';
+import { useQuery } from '../../../../lib/api/react';
 import type { FunctionReturnType } from '../../../../lib/api/types';
-import { toast } from 'sonner';
-import { Check, HandCoins, X } from 'lucide-react';
+import { HandCoins } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
 import { formatPrice } from '../../../../lib/utils';
-import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { useTranslation } from 'react-i18next';
 import { dateLocale } from '../../../../i18n/format';
+import { OfferDecision } from './OfferDecision';
 
 type OfferView = FunctionReturnType<typeof api.offers.getOffersForProduct>[number];
 
 /** Seller side of online price offers: accept or reject open offers. */
-export function PublicProductOffersForSeller({ productId }: { productId: Id<'products'> }) {
+export function PublicProductOffersForSeller({
+  productId,
+  price,
+}: {
+  productId: Id<'products'>;
+  /** What the item costs now */
+  price: number;
+}) {
   const { t } = useTranslation('product');
   const offers = useQuery(api.offers.getOffersForProduct, { productId });
   if (!offers || offers.length === 0) return null;
@@ -22,7 +27,7 @@ export function PublicProductOffersForSeller({ productId }: { productId: Id<'pro
     <div className="space-y-3 border-t pt-4">
       <OfferListHeader count={offers.length} />
       <p className="text-sm text-muted-foreground">{t('sellerOffers.hint')}</p>
-      <OfferList offers={offers} canRespond />
+      <OfferList offers={offers} price={price} canRespond />
     </div>
   );
 }
@@ -41,18 +46,17 @@ export function OfferListHeader({ count }: { count: number }) {
 }
 
 /** Open and accepted offers; with `canRespond` they can be accepted or rejected. */
-export function OfferList({ offers, canRespond }: { offers: OfferView[]; canRespond: boolean }) {
+export function OfferList({
+  offers,
+  price,
+  canRespond,
+}: {
+  offers: OfferView[];
+  price: number;
+  canRespond: boolean;
+}) {
   const { t } = useTranslation('product');
-  const respond = useMutation(api.offers.respondToOffer);
-
-  const handle = async (offerId: Id<'productOffers'>, accept: boolean) => {
-    try {
-      await respond({ offerId, accept });
-      toast.success(accept ? t('sellerOffers.acceptedToast') : t('sellerOffers.rejectedToast'));
-    } catch (error) {
-      toast.error(t('offer.error'), { description: getUserFacingErrorMessage(error) });
-    }
-  };
+  const openOffers = offers.filter((offer) => offer.status === 'pending').length;
 
   return (
     <ul className="space-y-2">
@@ -66,6 +70,8 @@ export function OfferList({ offers, canRespond }: { offers: OfferView[]; canResp
                   name: offer.buyerName,
                   date: new Date(offer.createdAt).toLocaleDateString(dateLocale()),
                 })}
+                {offer.proposedAmount !== undefined &&
+                  ` · ${t('sellerOffers.proposed', { amount: formatPrice(offer.proposedAmount) })}`}
               </div>
             </div>
             {offer.status === 'accepted' ? (
@@ -73,21 +79,7 @@ export function OfferList({ offers, canRespond }: { offers: OfferView[]; canResp
             ) : !canRespond ? (
               <Badge variant="secondary">{t('sellerOffers.open')}</Badge>
             ) : (
-              <div className="flex gap-2">
-                <Button size="sm" className="gap-1" onClick={() => handle(offer._id, true)}>
-                  <Check className="h-4 w-4" />
-                  {t('sellerOffers.accept')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1"
-                  onClick={() => handle(offer._id, false)}
-                >
-                  <X className="h-4 w-4" />
-                  {t('sellerOffers.reject')}
-                </Button>
-              </div>
+              <OfferDecision offer={offer} price={price} hasOthers={openOffers > 1} />
             )}
           </div>
           {offer.message && (

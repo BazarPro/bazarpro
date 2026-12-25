@@ -1,11 +1,12 @@
-import type { EventProductStatus } from '../shared/constants';
+import type { ItemStatus } from '../shared/constants';
 import { STATUS_OPTIONS } from '../constants/records';
 
+export function isItemStatus(status: string | undefined): status is ItemStatus {
+  return status !== undefined && Object.prototype.hasOwnProperty.call(STATUS_OPTIONS, status);
+}
+
 export function getEventProductStatusTitle(status: string): string {
-  if (Object.prototype.hasOwnProperty.call(STATUS_OPTIONS, status)) {
-    return STATUS_OPTIONS[status as EventProductStatus].title;
-  }
-  return status;
+  return isItemStatus(status) ? STATUS_OPTIONS[status].title : status;
 }
 
 /**

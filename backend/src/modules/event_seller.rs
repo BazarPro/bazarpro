@@ -11,6 +11,7 @@ use super::donations;
 use super::event_applications;
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_invitations;
+use super::event_products::named_items;
 use super::event_roles::{self, Permission, Role};
 use super::events;
 use super::features::{postal_code_refused, registration_unavailable};
@@ -717,7 +718,7 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
         ctx.touch(Topic::Event(event));
     }
     if let Some(event) = settled_now {
-        notify_settled(ctx, &event, vendor, unsold.len() as i64).await?;
+        notify_settled(ctx, &event, vendor).await?;
     }
     Ok(Settled {
         returned: unsold.len() as i64,
@@ -725,13 +726,8 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
 }
 
 /// The seller's receipt of the settlement: what was sold, what was taken off, the money
-/// handed over and how many items went back.
-async fn notify_settled(
-    ctx: &mut Ctx,
-    event: &docs::Event,
-    vendor: Uuid,
-    returned_now: i64,
-) -> AppResult<()> {
+/// handed over and which items went back.
+async fn notify_settled(ctx: &mut Ctx, event: &docs::Event, vendor: Uuid) -> AppResult<()> {
     let Some(row) = docs::event_seller(ctx.conn(), event.id, vendor).await? else {
         return Ok(());
     };
@@ -746,17 +742,24 @@ async fn notify_settled(
         vendor
     );
     // Also the ones handed back or donated one by one before
-    let (returned, donated): (i64, i64) = sql_as!(
-        fetch_one,
+    let unsold: Vec<(String, String)> = sql_as!(
+        fetch_all,
         ctx.conn(),
-        "SELECT count(*) FILTER (WHERE ep.status = 'returned'),
-                count(*) FILTER (WHERE ep.status = 'donated')
+        "SELECT ep.status::text, p.title
          FROM event_products ep JOIN products p ON p.id = ep.product_id
-         WHERE ep.event_id = $1 AND p.vendor_id = $2",
+         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status IN ('returned', 'donated')
+         ORDER BY p.title, p.id",
         event.id,
         vendor
     );
-    let returned = returned.max(returned_now);
+    let with_status = |wanted: &str| -> Vec<String> {
+        unsold
+            .iter()
+            .filter(|(status, _)| status == wanted)
+            .map(|(_, title)| title.clone())
+            .collect()
+    };
+    let (returned, donated) = (with_status("returned"), with_status("donated"));
     let title = event.title.clone();
     let payout = row.payout_amount;
     notifications::notify_user(
@@ -794,11 +797,14 @@ async fn notify_settled(
                 format_euro(payout.abs()),
             ));
             let mut paragraphs = vec![t.t("settled.text", &[("event", &title)])];
-            if returned > 0 {
-                paragraphs.push(t.count("settled.returned", returned, &[]));
-            }
-            if donated > 0 {
-                paragraphs.push(t.count("settled.donated", donated, &[]));
+            for (key, titles) in [
+                ("settled.returned", &returned),
+                ("settled.donated", &donated),
+            ] {
+                if !titles.is_empty() {
+                    let items = named_items(t, titles);
+                    paragraphs.push(t.count(key, titles.len() as i64, &[("items", &items)]));
+                }
             }
             Content {
                 subject: t.t("settled.subject", &[("event", &title)]),

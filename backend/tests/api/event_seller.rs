@@ -796,7 +796,9 @@ async fn a_settlement_by_mistake_is_taken_back_with_its_items(db: PgPool) {
         assert!(
             sent[0]
                 .text
-                .contains("2 nicht verkaufte Artikel gingen an dich zurück.")
+                .contains("2 nicht verkaufte Artikel gingen an dich zurück: „Helm“, „Ski“."),
+            "{}",
+            sent[0].text
         );
     }
     // A second click settles nothing and mails nothing

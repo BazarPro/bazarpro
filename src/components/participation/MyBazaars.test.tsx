@@ -126,6 +126,20 @@ describe('my bazaars on the overview', () => {
     expect(within(mine).getByText('Abgabe:')).toBeTruthy();
   });
 
+  it('says how many items were taken in, without the rejected ones (#472)', () => {
+    mockQueries([MINE]);
+    const other = vi.mocked(useQuery).getMockImplementation()!;
+    vi.mocked(useQuery).mockImplementation(((query: FunctionReference<'query'>, args: unknown) =>
+      getFunctionName(query) === 'eventProducts.getMyEventProductStatuses'
+        ? ['announced', 'available', 'reserved', 'sold', 'rejected'].map((status, i) => ({
+            productId: `p${i}`,
+            status,
+          }))
+        : other(query as never, args as never)) as typeof useQuery);
+    renderPage();
+    expect(screen.getByText('3 von 4 Artikeln angenommen')).toBeVisible();
+  });
+
   it('shows what the team wrote for the seller, with the way to the page', () => {
     mockQueries([MINE], {}, [], {}, { text: 'Bitte die blaue Box mitnehmen' });
     renderPage();

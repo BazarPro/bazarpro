@@ -199,7 +199,7 @@ async function markAvailableAndSell(page: Page, productTitle: string) {
   await card.getByRole('button', { name: 'Annehmen' }).click();
   const acceptDialog = page.getByRole('alertdialog');
   await acceptDialog.getByRole('button', { name: 'Annehmen' }).click();
-  await expect(card.getByText('Erhältlich', { exact: true })).toBeVisible();
+  await expect(card.getByText('Angenommen', { exact: true })).toBeVisible();
 
   // The item joins the cash desk's cart and is sold there
   const itemsPage = page.url();
@@ -219,7 +219,7 @@ async function markAvailableAndReturn(page: Page, productTitle: string) {
   await card.getByRole('button', { name: 'Annehmen' }).click();
   const acceptDialog = page.getByRole('alertdialog');
   await acceptDialog.getByRole('button', { name: 'Annehmen' }).click();
-  await expect(card.getByText('Erhältlich', { exact: true })).toBeVisible();
+  await expect(card.getByText('Angenommen', { exact: true })).toBeVisible();
 
   await card.getByRole('button', { name: 'Zurückgeben' }).click();
   const returnDialog = page.getByRole('dialog', { name: 'Artikel zurückgeben' });

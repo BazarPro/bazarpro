@@ -45,6 +45,11 @@ describe('labels', () => {
     expect(labelPrice(1200)).toBe('1200');
   });
 
+  it('free items say so instead of a price of 0,00 (#494)', () => {
+    expect(labelPrice(0)).toBe('gratis');
+    expect(labelInfoLine({ title: 'Body', size: '104', price: 0 })).toBe('Gr. 104 · gratis');
+  });
+
   it('small labels: size next to the price, above it when both do not fit', () => {
     const title = 'Winterjacke mit Kapuze, gefüttert, dunkelblau';
     const texts = (size: string, price: number) => {

@@ -267,7 +267,11 @@ export function PublicProduct() {
     !!features?.priceOffers && !!product.acceptsOffers && !product.sold && !product.moderation;
   const offersOpen = !!product.activeListing && areOffersOpen(product.activeListing, Date.now());
   const canMakeOffer = mode.buyerActions && mayParticipate && sellerTakesOffers && offersOpen;
-  const eventList = closestEvent ? [closestEvent] : [];
+  // The team reads about its own bazaar, everybody else about the one it is on sale at
+  const shownEventId = mode.panel === 'organizer' ? product.organizerEventId : listing?.eventId;
+  const shownEvent = events?.find((event) => event._id === shownEventId) ?? closestEvent;
+  const eventList = shownEvent ? [shownEvent] : [];
+  const currentPrice = discountedPrice(product.price, product.discountPercent);
 
   return (
     <div>
@@ -324,7 +328,9 @@ export function PublicProduct() {
 
                 <div className="space-y-2">
                   <h2 className="text-sm font-medium text-muted-foreground">
-                    {product.sold ? t('page.offeredAt') : t('page.availableAt')}
+                    {product.sold || !listing || listing.eventId !== shownEvent?._id
+                      ? t('page.offeredAt')
+                      : t('page.availableAt')}
                   </h2>
                   <PublicProductVendorCard
                     events={eventList}
@@ -349,7 +355,7 @@ export function PublicProduct() {
                 {canMakeOffer && product.activeListing && (
                   <PublicProductOffer
                     productId={productId as Id<'products'>}
-                    currentPrice={discountedPrice(product.price, product.discountPercent)}
+                    currentPrice={currentPrice}
                     eventTitle={product.activeListing.eventTitle}
                     isLoggedIn={!!currentUser}
                   />
@@ -370,9 +376,14 @@ export function PublicProduct() {
                   isOngoingEvent={!!ongoingEvent}
                   isAvailable={product.isAvailable}
                   discountRules={product.discountRules}
+                  sold={product.sold}
+                  statuses={product.eventStatuses}
                 >
                   {showSellerOffers && (
-                    <PublicProductOffersForSeller productId={productId as Id<'products'>} />
+                    <PublicProductOffersForSeller
+                      productId={productId as Id<'products'>}
+                      price={currentPrice}
+                    />
                   )}
                 </PublicProductOwnerActions>
               )}
@@ -386,6 +397,7 @@ export function PublicProduct() {
                     <ProductNegotiationForStaff
                       productId={productId as Id<'products'>}
                       offersOpen={offersOpen}
+                      price={currentPrice}
                       minimumPrice={features?.minimumPrice ? product.minimumPrice : undefined}
                       acceptsOffers={!!features?.priceOffers && !!product.acceptsOffers}
                     />

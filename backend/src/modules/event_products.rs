@@ -35,6 +35,7 @@ use super::features::item_registration_is_open;
 use super::fee_groups;
 use super::notifications::{self, Area, Content, T};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
+use super::reservations;
 use super::sales::{self, SaleInfo};
 use super::seller_numbers::assert_item_limit;
 use super::seller_records::{assert_address_known, fixed_item_data, forget_offer, record_offers};
@@ -513,8 +514,13 @@ async fn set_product_events(ctx: &mut Ctx, args: SetEventsArgs) -> AppResult<Vec
         return Err(AppError::bad_request("product.soldNoEvents"));
     }
     let wanted: Vec<Uuid> = args.event_ids.iter().map(|id| id.0).collect();
-    let existing = relations_of_product(ctx.conn(), product.id).await?;
-    for relation in &existing {
+    withdraw_except(ctx, &product, &wanted).await?;
+    announce_at(ctx, &product, &wanted).await
+}
+
+/// Takes the item off all bazaars it is only announced for, except these.
+pub async fn withdraw_except(ctx: &mut Ctx, product: &Product, wanted: &[Uuid]) -> AppResult<()> {
+    for relation in relations_of_product(ctx.conn(), product.id).await? {
         if relation.status == "announced" && !wanted.contains(&relation.event_id) {
             close_offers_for_event_product(ctx, relation.id, &product.title, "removed").await?;
             sql_exec!(
@@ -525,12 +531,22 @@ async fn set_product_events(ctx: &mut Ctx, args: SetEventsArgs) -> AppResult<Vec
             touch_listing(ctx, relation.event_id, product.id, product.vendor_id);
         }
     }
+    Ok(())
+}
+
+/// Announces the item at these bazaars, where it is not yet.
+pub async fn announce_at(
+    ctx: &mut Ctx,
+    product: &Product,
+    wanted: &[Uuid],
+) -> AppResult<Vec<Uuid>> {
+    let existing = relations_of_product(ctx.conn(), product.id).await?;
     let mut ids = Vec::new();
-    for event_id in wanted {
+    for event_id in wanted.iter().copied() {
         if let Some(existing) = existing.iter().find(|r| r.event_id == event_id) {
             if existing.status == "rejected" {
                 // The event only for the message
-                return Err(rejected_here(&product, &event_of(ctx, event_id).await?));
+                return Err(rejected_here(product, &event_of(ctx, event_id).await?));
             }
             ids.push(existing.id);
             continue;
@@ -541,7 +557,7 @@ async fn set_product_events(ctx: &mut Ctx, args: SetEventsArgs) -> AppResult<Vec
         if event.end_date < Utc::now() {
             return Err(AppError::bad_request("product.pastNoLink"));
         }
-        ids.push(insert_announcement(ctx, &event, &product).await?);
+        ids.push(insert_announcement(ctx, &event, product).await?);
     }
     Ok(ids)
 }
@@ -635,6 +651,7 @@ async fn get_product_ids_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<
 #[serde(rename_all = "camelCase")]
 struct MyStatus {
     product_id: Uuid,
+    /// As stored, or `reserved` for an item taken in that somebody reserved
     status: String,
     discount_percent: Option<Decimal>,
     /// Left to the bazaar as a donation when it does not sell (#423)
@@ -644,15 +661,18 @@ struct MyStatus {
 async fn get_my_event_product_statuses(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<MyStatus>> {
     let user = ctx.require_user()?;
     ctx.read(Topic::Event(args.event_id.0));
+    ctx.read(Topic::Reservations(args.event_id.0));
     ctx.read(Topic::User(user));
     Ok(sql_as!(
         fetch_all,
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
-            "SELECT ep.product_id, ep.status::text AS status, ep.discount_percent,
+            "SELECT ep.product_id, CASE WHEN {} THEN 'reserved' ELSE ep.status::text END AS status,
+               ep.discount_percent,
                {} AS donation_released
              FROM event_products ep JOIN products p ON p.id = ep.product_id
              WHERE ep.event_id = $1 AND p.vendor_id = $2 ORDER BY ep.created_at, ep.id",
+            reservations::RESERVED,
             donations::RELEASED
         )),
         args.event_id.0,
@@ -921,6 +941,8 @@ struct EventProductDetails {
     product: Product,
     vendor: Option<User>,
     location_label: Option<String>,
+    /// Taken in, and somebody reserved it or agreed a price
+    reserved: bool,
 }
 
 async fn get_event_product(
@@ -950,7 +972,12 @@ async fn get_event_product(
         }
         None => None,
     };
+    ctx.read(Topic::Reservations(relation.event_id));
+    let reserved = reservations::reserved_among(ctx.conn(), &[relation.id])
+        .await?
+        .contains(&relation.id);
     Ok(Some(EventProductDetails {
+        reserved,
         relation,
         product,
         vendor,
@@ -1499,6 +1526,20 @@ struct Rejected {
 /// Titles named in the mail; more are only counted
 const MAX_TITLES_IN_MAIL: usize = 20;
 
+/// "„Ski“, „Helm“ and 3 more": the items a mail is about.
+pub fn named_items(t: T, titles: &[String]) -> String {
+    let named = titles
+        .iter()
+        .take(MAX_TITLES_IN_MAIL)
+        .map(|title| t.t("participation.rejected.item", &[("title", title)]))
+        .collect::<Vec<_>>()
+        .join(", ");
+    match titles.len().saturating_sub(MAX_TITLES_IN_MAIL) as i64 {
+        0 => named,
+        more => t.count("participation.rejected.more", more, &[("items", &named)]),
+    }
+}
+
 /// The team turns down announced items the sellers did not hand in on time, for the whole
 /// bazaar or one seller. Helpers with the intake right may do it too. Each seller gets one
 /// mail for all of their items. Sellers already paid out are left alone: their settlement
@@ -1559,25 +1600,14 @@ async fn notify_rejected(
     titles: &[String],
 ) -> AppResult<()> {
     let count = titles.len() as i64;
-    let more = titles.len().saturating_sub(MAX_TITLES_IN_MAIL) as i64;
     let (event_title, path) = (event.title.clone(), format!("/public-events/{}", event.id));
     notifications::notify_user_at_event(
         ctx,
         vendor,
         |t: T| {
             let values = [("event", event_title.as_str())];
-            let named = titles
-                .iter()
-                .take(MAX_TITLES_IN_MAIL)
-                .map(|title| t.t("participation.rejected.item", &[("title", title)]))
-                .collect::<Vec<_>>()
-                .join(", ");
             let mut paragraphs = vec![t.count("participation.rejected.text", count, &values)];
-            paragraphs.push(if more > 0 {
-                t.count("participation.rejected.more", more, &[("items", &named)])
-            } else {
-                named
-            });
+            paragraphs.push(named_items(t, titles));
             paragraphs.push(t.count("participation.rejected.final", count, &[]));
             Content {
                 subject: t.count("participation.rejected.subject", count, &values),

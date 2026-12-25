@@ -225,7 +225,7 @@ async fn set_released(ctx: &mut Ctx, args: ReleaseArgs) -> AppResult<Updated> {
     sql_exec!(
         ctx.conn(),
         "UPDATE products SET label_printed_at = NULL
-         WHERE id = ANY($1) AND label_printed_at IS NOT NULL
+         WHERE id = ANY($1) AND label_text IS NOT NULL
            AND (label_donation_event IS NOT DISTINCT FROM $2) <> $3",
         &to_print,
         event.id,

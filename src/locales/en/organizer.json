@@ -1402,6 +1402,12 @@
       "otherFile": "Other file",
       "readFailed": "The file could not be read.",
       "noRows": "The file contains no items.",
+      "missing": {
+        "text": "There is no column for: {{columns}}. Map it above, then the items appear here.",
+        "single": "The file has only one column. Save it with separate columns for title and price, e.g. as an Excel file.",
+        "title": "Title",
+        "price": "Price"
+      },
       "columns": "Map columns",
       "column": "Column",
       "example": "Example",
@@ -1429,6 +1435,7 @@
       "problems": {
         "titleTooShort": "Title missing or shorter than 3 characters",
         "priceMissing": "Price “{{value}}” is not a number",
+        "priceNegative": "Price “{{value}}” must be at least 0",
         "priceTooHigh": "Price too high for the label",
         "categoryUnknown": "Category “{{value}}” does not exist",
         "categoryIsMain": "“{{value}}” has sub-categories. Use one of them.",

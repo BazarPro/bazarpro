@@ -250,6 +250,7 @@
     "leftovers": "What happens to unsold items?",
     "printLabels": "Print labels",
     "myItemsCount": "My items ({{count}})",
+    "acceptedItems": "{{accepted}} of {{total}} items checked in",
     "toOverview": "In my overview"
   },
   "filters": {
@@ -353,7 +354,8 @@
   "preview": {
     "offers": "Items",
     "sold": "Sold",
-    "all": "View all {{count}} items",
+    "all_one": "View {{count}} item",
+    "all_other": "View all {{count}} items",
     "comingSoon": "The offers appear here once items are handed in."
   },
   "conditions": {

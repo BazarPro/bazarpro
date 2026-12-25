@@ -23,8 +23,12 @@
       "description": "Dieser Artikel wurde auf der Basar angemeldet."
     },
     "available": {
-      "title": "Erhältlich",
+      "title": "Angenommen",
       "description": "Dieser Artikel wurde vor Ort gescannt und kann gekauft werden."
+    },
+    "reserved": {
+      "title": "Reserviert",
+      "description": "Der Artikel ist beim Basar angenommen, und jemand hat ihn reserviert oder einen Preis dafür vereinbart."
     },
     "sold": {
       "title": "Verkauft",

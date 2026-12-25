@@ -229,6 +229,12 @@
       "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name, the agreed price is stored there.",
       "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name, the agreed price is stored there."
     },
+    "countered": {
+      "subject": "Agreed for {{amount}}: “{{title}}”",
+      "heading": "The seller names another price",
+      "text": "You offered {{proposed}} for “{{title}}”. The seller lets you have the item for {{amount}}.",
+      "free": "You do not have to buy anything. If the price does not suit you, simply do not come or withdraw the offer on the item's page."
+    },
     "rejected": {
       "subject": "Your price offer for “{{title}}” was declined",
       "heading": "Offer declined",
@@ -585,10 +591,10 @@
     "paidOut": "Paid out",
     "transferred": "Transferred",
     "feePaid": "Paid by you",
-    "returned_one": "{{count}} unsold item went back to you.",
-    "returned_other": "{{count}} unsold items went back to you.",
-    "donated_one": "You donated {{count}} item. Thank you!",
-    "donated_other": "You donated {{count}} items. Thank you!",
+    "returned_one": "{{count}} unsold item went back to you: {{items}}.",
+    "returned_other": "{{count}} unsold items went back to you: {{items}}.",
+    "donated_one": "You donated {{count}} item: {{items}}. Thank you!",
+    "donated_other": "You donated {{count}} items: {{items}}. Thank you!",
     "footnote": "Something is not right? Please contact the organizer.",
     "undone": {
       "subject": "Settlement taken back: {{event}}",
