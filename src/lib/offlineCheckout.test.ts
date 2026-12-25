@@ -10,6 +10,7 @@ import {
   isOfflineCheckoutAvailable,
   loadOfflineState,
   lookupOffline,
+  reservationsInCopy,
   resetOfflineCheckout,
   type CheckoutSnapshot,
   type OfflineSale,
@@ -139,6 +140,38 @@ describe('offline cash desk', () => {
     await downloadSnapshot(client, 'evt');
     state = await loadOfflineState('evt');
     expect(lookupOffline(state.snapshot, 'a')?.status).toBe('sold');
+  });
+
+  it('knows the reservations of the copy, and frees what a pickup left behind', async () => {
+    const held = (id: string, reservation: object) => ({
+      ...item(id),
+      reservation: { _id: 'r1', number: 7, name: 'Erika', until: 5_000, ...reservation },
+    });
+    const copy = {
+      takenAt: 1_000,
+      items: [
+        held('a', {}),
+        held('b', {}),
+        held('c', { _id: 'r2', number: 3 }),
+        // Not confirmed yet: nobody can call it up
+        held('d', { _id: 'r3', number: undefined }),
+      ],
+    } as unknown as CheckoutSnapshot;
+    await downloadSnapshot(fakeClient({ query: () => copy }), 'evt1');
+    const inCopy = async (at = 2_000) =>
+      reservationsInCopy((await loadOfflineState('evt1')).snapshot, at);
+    expect((await inCopy()).map(({ number, productIds }) => [number, productIds])).toEqual([
+      [3, ['c']],
+      [7, ['a', 'b']],
+    ]);
+    expect(await inCopy(5_000)).toEqual([]);
+
+    const pickup = sale('s1', 'a');
+    pickup.items[0].reservationId = 'r1' as never;
+    await enqueueSale('evt1', pickup);
+    expect((await inCopy()).map(({ number }) => number)).toEqual([3]);
+    const found = lookupOffline((await loadOfflineState('evt1')).snapshot, 'b');
+    expect(found).toMatchObject({ status: 'available', reservation: undefined });
   });
 
   it('lowers the fee cap of the sellers of a queued direct sale, until it is booked', async () => {

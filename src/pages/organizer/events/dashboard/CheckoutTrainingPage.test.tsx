@@ -103,6 +103,8 @@ describe('CheckoutTrainingPage (#442)', () => {
     // An empty cart of its own, marked as practice
     expect(screen.queryByTestId('checkout-line')).not.toBeInTheDocument();
     expect(screen.getByText(/Übung · Schritt 1 von 4/)).toBeInTheDocument();
+    // Real reservations stay out of it (#430)
+    expect(screen.queryByRole('button', { name: /Reservierung/ })).not.toBeInTheDocument();
     type(labelUrl(TRAINING_ITEMS[0].id));
     type('test2');
     expect(screen.getByText('11,50 € erhalten')).toBeInTheDocument();
