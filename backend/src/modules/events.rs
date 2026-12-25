@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use super::access::{active_admins, is_platform_admin, require_admin};
 use super::category_fields::{self, requirable_fields};
+use super::category_limits;
 use super::docs::{self, Event};
 use super::event_exclusions::{exclusion, has_handed_in};
 use super::event_roles::{
@@ -832,6 +833,9 @@ struct FeaturesArgs {
     /// Some(None) (null) clears it; left out, the stored value stays (older apps)
     #[serde(default, with = "serde_with::rust::double_option")]
     max_items_total: Option<Option<f64>>,
+    /// Limits per seller for single categories (#426), by category id; empty clears them,
+    /// left out (older apps) the stored ones stay
+    max_items_per_category: Option<BTreeMap<Uuid, f64>>,
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
@@ -1240,6 +1244,16 @@ fn sanitize_features(
                 .max_items_total
                 .unwrap_or_else(|| previous_number("maxItemsTotal"))
         )?),
+    );
+    put(
+        "maxItemsPerCategory",
+        match features.max_items_per_category {
+            Some(limits) => category_limits::sanitize(limits)?,
+            None => previous
+                .and_then(|p| p.get("maxItemsPerCategory"))
+                .cloned()
+                .unwrap_or_default(),
+        },
     );
     put(
         "labelFormat",
@@ -1797,10 +1811,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     .await?;
     let public = args.visibility == "public" && !single;
     let known = requirable_keys(ctx).await?;
-    let features = args
+    let mut features = args
         .features
         .map(|f| sanitize_features(f, None, &known))
         .transpose()?;
+    if let Some(features) = &mut features {
+        let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
+        category_limits::keep_accepted(ctx.conn(), features, &accepted).await?;
+    }
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
     let start = time_arg(args.start_date, "startDate")?;
@@ -1995,10 +2013,12 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         return Err(AppError::bad_request("event.publishAfterStart"));
     }
     let known = requirable_keys(ctx).await?;
-    let features = match args.features {
+    let mut features = match args.features {
         Some(features) => sanitize_features(features, event.features.as_ref(), &known)?,
         None => event.features.clone().unwrap_or_else(|| json!({})),
     };
+    let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
+    category_limits::keep_accepted(ctx.conn(), &mut features, &accepted).await?;
     let resolved = features::resolve(Some(&features));
     if !resolved.volunteer_plan {
         super::volunteers::assert_unused(ctx, event.id).await?;
@@ -2062,7 +2082,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
                 .and_then(Value::as_f64)
                 .unwrap_or(f64::INFINITY)
         };
-        if limit(Some(&features)) < limit(event.features.as_ref()) {
+        if limit(Some(&features)) < limit(event.features.as_ref())
+            || category_limits::stricter(&event.resolved_features(), &resolved)
+        {
             return Err(AppError::bad_request("event.limitOnlyHigher"));
         }
         check_fee_groups_lock(&event.resolved_features(), &resolved, commission, running)?;

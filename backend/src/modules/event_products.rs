@@ -21,6 +21,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::category_fields::{self, CategoryField};
+use super::category_limits;
 use super::docs::{self, EVENT_PRODUCT_COLUMNS, Event, EventProduct, Product, User};
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_roles::{
@@ -388,6 +389,14 @@ async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) ->
     }
     assert_ready_for_event(ctx.conn(), product, event).await?;
     assert_item_limit(ctx, event, product.vendor_id, 1).await?;
+    category_limits::assert_space(
+        ctx,
+        event,
+        product.vendor_id,
+        product.product_category,
+        None,
+    )
+    .await?;
     let id = sql_scalar!(
         fetch_one,
         ctx.conn(),
@@ -1499,6 +1508,14 @@ async fn undo_rejection(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success>
     }
     assert_ready_for_event(ctx.conn(), &product, &event).await?;
     assert_item_limit(ctx, &event, product.vendor_id, 1).await?;
+    category_limits::assert_space(
+        ctx,
+        &event,
+        product.vendor_id,
+        product.product_category,
+        None,
+    )
+    .await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE event_products SET status = 'announced', rejected_at = NULL, rejected_by = NULL
