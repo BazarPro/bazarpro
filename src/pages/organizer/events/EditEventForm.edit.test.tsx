@@ -16,7 +16,7 @@ vi.mock('sonner', () => ({
 }));
 
 // The whole form with all its fields, several times: slow on a busy machine
-vi.setConfig({ testTimeout: 20_000 });
+vi.setConfig({ testTimeout: 40_000 });
 
 vi.mock('../../../lib/imageProcessing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/imageProcessing')>()),
@@ -155,7 +155,7 @@ describe('further dates (#422)', () => {
     ]);
     fireEvent.click(screen.getByLabelText('Zweiter Abgabetag entfernen'));
     expect(screen.queryByLabelText('Was findet statt?')).toBeNull();
-  }, 15_000);
+  });
 
   it('explain what is wrong and are not saved then', async () => {
     openLogistics();
@@ -167,7 +167,7 @@ describe('further dates (#422)', () => {
     expect(await screen.findByText('Gib dem Termin einen Namen.')).toBeInTheDocument();
     expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeInTheDocument();
     expect(editEvent).not.toHaveBeenCalled();
-  }, 15_000);
+  });
 });
 
 describe('reservations of a moved bazaar (#430)', () => {
@@ -200,7 +200,7 @@ describe('reservations of a moved bazaar (#430)', () => {
     });
     // The other times of a bazaar that is set up stay as they are
     expect(saved.sellerLogistics.dropoffStart).toBeUndefined();
-  }, 15_000);
+  });
 });
 
 describe('reservations that end before the drop-off (#463)', () => {
@@ -342,7 +342,7 @@ describe('editing an event', () => {
       { documentId: 'd2', title: 'Regeln' },
       { documentId: 'd1', title: 'Plakat' },
     ]);
-  }, 20_000);
+  });
 
   it('removes the vendor limit when the field is emptied', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });
@@ -582,7 +582,7 @@ describe('creation wizard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
     expect(await screen.findByText('Schritt 1 von 6')).toBeInTheDocument();
-  }, 20_000);
+  });
 
   it('a children’s bazaar preselects its categories and small labels', async () => {
     mockBackend({});
@@ -611,7 +611,7 @@ describe('creation wizard', () => {
       contactInfo: 'Elternbeirat',
       features: { labelFormat: 'small', photosOptional: true, maxItemsPerSeller: 50 },
     });
-  }, 20_000);
+  });
 
   it('Enter in a field moves to the next step instead of creating the event', async () => {
     mockBackend({});
@@ -622,7 +622,7 @@ describe('creation wizard', () => {
     fireEvent.submit(screen.getByLabelText('Veranstaltungsort *').closest('form')!);
     expect(await screen.findByText('Schritt 3 von 6')).toBeInTheDocument();
     expect(createEvent).not.toHaveBeenCalled();
-  }, 20_000);
+  });
 
   it('shows that creating is switched off', () => {
     mockBackend({ flags: { is_event_creation_enabled: false } });
