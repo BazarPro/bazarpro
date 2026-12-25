@@ -384,6 +384,7 @@
     "intakeFee": "Annahmegebühr",
     "feeCap": "Zurück durch den Gebühren-Deckel",
     "paidOut": "Ausgezahlt",
+    "transferred": "Überwiesen",
     "feePaid": "Von dir bezahlt",
     "returned_one": "{{count}} nicht verkaufter Artikel ging an dich zurück.",
     "returned_other": "{{count}} nicht verkaufte Artikel gingen an dich zurück.",

@@ -42,6 +42,7 @@ struct Stored {
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
     card_payments: Option<bool>,
+    bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
@@ -144,6 +145,8 @@ pub struct EventFeatures {
     pub fixed_seller_data: bool,
     /// The cash desk can mark a sale as paid by card (the organizer's own terminal)
     pub card_payments: bool,
+    /// Sellers choose between cash and a bank transfer for their payout (modules::payouts)
+    pub bank_transfer: bool,
     /// Buyers pay the seller at the item; the cash desk books the sale and takes only the
     /// commission from the seller, so nothing is paid out after the bazaar
     pub direct_sale: bool,
@@ -286,6 +289,9 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         private_sellers_only: stored.private_sellers_only.unwrap_or(false),
         fixed_seller_data: stored.fixed_seller_data.unwrap_or(false),
         card_payments: stored.card_payments.unwrap_or(false),
+        // A direct sale pays the seller at the item
+        bank_transfer: stored.bank_transfer.unwrap_or(false)
+            && !stored.direct_sale.unwrap_or(false),
         direct_sale: stored.direct_sale.unwrap_or(false),
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),

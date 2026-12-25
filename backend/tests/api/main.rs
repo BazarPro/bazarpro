@@ -29,6 +29,7 @@ mod notifications;
 mod offers;
 mod offline;
 mod participation;
+mod payouts;
 mod product_questions;
 mod products;
 mod promos;

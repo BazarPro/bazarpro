@@ -17,7 +17,8 @@
 //!
 //! Besides: deleted accounts are anonymized (#168), walk-in sellers lose their contact,
 //! contact messages, reports, the moderation log, the team's offline actions and the
-//! exclusions of sellers (after the settlement) and expired sign-ins are cleaned up.
+//! exclusions of sellers and the bank details for payouts (both after the settlement) and
+//! expired sign-ins are cleaned up.
 //!
 //! Every step works in batches, each in its own transaction, and is idempotent. When a
 //! step had a full batch, the job schedules itself again right away.
@@ -33,6 +34,7 @@ use super::account_deletion::{self, ANONYMIZE_STEP};
 use super::docs::{self, Event};
 use super::event_products::return_leftover_items;
 use super::event_seller::settle_sellers_without_money;
+use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
 use crate::AppState;
 use crate::config::Retention;
@@ -363,7 +365,7 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 15] = [
+    let statements: [(&str, Option<i32>); 17] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
@@ -399,6 +401,11 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
              WHERE e.id = x.event_id AND e.end_date < now() - make_interval(days => $1)",
             Some(SETTLEMENT_DAYS as i32),
         ),
+        (
+            payouts::DELETE_BANK_DETAILS_SQL,
+            Some(SETTLEMENT_DAYS as i32),
+        ),
+        (payouts::DELETE_PAYERS_SQL, Some(SETTLEMENT_DAYS as i32)),
         // Offline actions of the team (item titles, notes) are settled with the bazaar
         (
             "DELETE FROM offline_actions a USING events e

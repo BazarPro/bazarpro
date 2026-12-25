@@ -618,6 +618,8 @@ pub struct VendorWithCalculations {
     /// Direct sales: what the seller got from the buyers and keeps, so it is not in the payout
     pub received_directly: Decimal,
     pub paid: bool,
+    /// Paid out by bank transfer instead of cash
+    pub paid_by_transfer: bool,
     pub settlement: Settlement,
     /// Sales to pay out or fees to collect, settled already or not: these sellers count in
     /// the progress of the settlement
@@ -863,6 +865,9 @@ pub async fn load_vendors_with_calculations(
             payout,
             received_directly,
             paid,
+            paid_by_transfer: seller
+                .as_ref()
+                .is_some_and(|seller| paid && seller.paid_by_transfer),
             settlement,
             has_money,
             gross_revenue,

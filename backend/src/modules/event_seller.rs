@@ -15,6 +15,7 @@ use super::features::{postal_code_refused, registration_unavailable};
 use super::fee_groups;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
+use super::payouts;
 use super::reminders;
 use super::sales::{self, intake_fee_for_seller};
 use super::seller_numbers::{next_seller_number, number_is_free};
@@ -644,6 +645,8 @@ async fn notify_settled(
                 t.t(
                     if payout < Decimal::ZERO {
                         "settled.feePaid"
+                    } else if row.paid_by_transfer {
+                        "settled.transferred"
                     } else {
                         "settled.paidOut"
                     },
@@ -789,13 +792,16 @@ async fn write_payout(
         return Ok(false);
     }
     let credit = (!credit.is_zero()).then_some(credit);
+    let by_transfer =
+        payout > Decimal::ZERO && payouts::paid_by_transfer(ctx.conn(), event, vendor).await?;
     match row {
         Some(row) => {
             sql_exec!(
                 ctx.conn(),
                 "UPDATE event_sellers SET commission_fee = $2, payout_amount = $3, intake_fee = $4,
                    intake_fee_items = $5, fee_cap_credit = $6, fee_group_label = $7,
-                   commission_percent = $8, min_commission = $9, payout_received = true
+                   commission_percent = $8, min_commission = $9, payout_received = true,
+                   paid_by_transfer = $10
                  WHERE id = $1",
                 row.id,
                 commission,
@@ -805,7 +811,8 @@ async fn write_payout(
                 credit,
                 &group,
                 fees.commission,
-                fees.min_commission
+                fees.min_commission,
+                by_transfer
             );
         }
         None => {
@@ -856,7 +863,7 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> App
     let undone: Option<Uuid> = sql_scalar!(
         fetch_optional,
         ctx.conn(),
-        "UPDATE event_sellers SET payout_received = false, commission_fee = 0, payout_amount = 0,
+        "UPDATE event_sellers SET payout_received = false, paid_by_transfer = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
            fee_group_label = NULL, commission_percent = NULL, min_commission = NULL
          WHERE event_id = $1 AND user_id = $2 AND payout_received
