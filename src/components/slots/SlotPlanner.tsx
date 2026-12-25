@@ -181,7 +181,6 @@ function PurposeSection({
 /** Time, places taken as a bar, and how many of them are here already. */
 function SlotTile({ slot, over, onOpen }: { slot: TeamSlot; over: boolean; onOpen: () => void }) {
   const { t } = useTranslation('organizer', { keyPrefix: 'slots' });
-  const full = slot.taken >= slot.capacity;
   return (
     <button
       type="button"
@@ -197,10 +196,7 @@ function SlotTile({ slot, over, onOpen }: { slot: TeamSlot; over: boolean; onOpe
       </span>
       <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
         <span
-          className={cn(
-            'block h-full rounded-full',
-            full ? 'bg-warning-soft-foreground' : 'bg-primary'
-          )}
+          className="block h-full rounded-full bg-primary"
           style={{ width: `${Math.min(100, (slot.taken / slot.capacity) * 100)}%` }}
         />
       </span>

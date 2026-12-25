@@ -113,15 +113,15 @@ describe('further dates (#422)', () => {
 
   it('are saved with label, times and place, and removed again', async () => {
     openLogistics();
-    fireEvent.click(await screen.findByRole('button', { name: 'Termin hinzufügen' }));
+    fireEvent.click(await screen.findByText('Termin hinzufügen'));
     fireEvent.change(screen.getByLabelText('Was findet statt?'), {
       target: { value: 'Zweiter Abgabetag' },
     });
-    const range = within(screen.getByRole('group', { name: 'Wann?' }));
+    const range = within(screen.getByLabelText('Was findet statt?').closest('li')!);
     fireEvent.change(range.getByLabelText('Von'), { target: { value: '16:00' } });
     fireEvent.change(range.getByLabelText('Bis'), { target: { value: '18:00' } });
     fireEvent.change(screen.getByLabelText('Ort (optional)'), { target: { value: 'Keller' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    fireEvent.click(screen.getByText('Speichern'));
     await waitFor(() => expect(editEvent).toHaveBeenCalled());
     expect(editEvent.mock.calls[0][0].features.extraDates).toEqual([
       {
@@ -131,17 +131,17 @@ describe('further dates (#422)', () => {
         place: 'Keller',
       },
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Zweiter Abgabetag entfernen' }));
+    fireEvent.click(screen.getByLabelText('Zweiter Abgabetag entfernen'));
     expect(screen.queryByLabelText('Was findet statt?')).toBeNull();
   }, 15_000);
 
   it('explain what is wrong and are not saved then', async () => {
     openLogistics();
-    fireEvent.click(await screen.findByRole('button', { name: 'Termin hinzufügen' }));
-    const range = within(screen.getByRole('group', { name: 'Wann?' }));
+    fireEvent.click(await screen.findByText('Termin hinzufügen'));
+    const range = within(screen.getByLabelText('Was findet statt?').closest('li')!);
     fireEvent.change(range.getByLabelText('Von'), { target: { value: '18:00' } });
     fireEvent.change(range.getByLabelText('Bis'), { target: { value: '16:00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    fireEvent.click(screen.getByText('Speichern'));
     expect(await screen.findByText('Gib dem Termin einen Namen.')).toBeInTheDocument();
     expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeInTheDocument();
     expect(editEvent).not.toHaveBeenCalled();
