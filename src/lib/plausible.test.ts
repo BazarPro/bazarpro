@@ -24,6 +24,10 @@ describe('trackedUrl', () => {
       `${APP}/events/view/:eventId/checkout`
     );
     expect(trackedUrl(`${APP}/invite/secret`, APP)).toBe(`${APP}/invite/:token`);
+    expect(trackedUrl(`${APP}/volunteer/secret`, APP)).toBe(`${APP}/volunteer/:token`);
+    expect(trackedUrl(`${APP}/volunteer/confirm/secret`, APP)).toBe(
+      `${APP}/volunteer/confirm/:token`
+    );
     expect(trackedUrl(`${APP}/my-products`, APP)).toBe(`${APP}/my-products`);
   });
 

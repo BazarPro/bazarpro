@@ -1,6 +1,6 @@
-//! Messages of an organizer to the sellers of their bazaar.
+//! Messages of an organizer to the sellers and helpers of their bazaar.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, Duration, Utc};
 use regex::Regex;
@@ -10,9 +10,12 @@ use std::sync::LazyLock;
 use uuid::Uuid;
 
 use super::docs::{self, Event};
-use super::event_roles::{Role, TEAM, has_any_role_or_admin, has_role, has_role_or_admin};
+use super::event_roles::{
+    self, Permission, Role, TEAM, has_any_role_or_admin, has_role, has_role_or_admin,
+};
 use super::notifications::{self, Area, Category, Content, T};
 use crate::error::{AppError, AppResult};
+use crate::i18n::Locale;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -46,8 +49,10 @@ enum Audience {
     Pickup,
     /// Sellers who have not announced any item yet (#304), e.g. "Bitte bis Freitag anmelden"
     WithoutItems,
-    /// Sellers signed up for a shift or a supply list
+    /// Everybody signed up for a shift or a supply list
     Volunteers,
+    /// Who is signed up for the chosen shifts and supply lists, and the cash desk team
+    Helpers,
 }
 
 impl Audience {
@@ -58,13 +63,111 @@ impl Audience {
             Self::Pickup => "pickup",
             Self::WithoutItems => "withoutItems",
             Self::Volunteers => "volunteers",
+            Self::Helpers => "helpers",
         }
     }
 }
 
-async fn recipients(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Result<Vec<Uuid>> {
+/// Whom a message goes to, each person once.
+#[derive(Default)]
+struct Recipients {
+    users: Vec<Uuid>,
+    /// Helpers without an account, who signed up with their address (`volunteer_guests`)
+    guests: Vec<(String, Locale)>,
+    /// Sign-ups in the volunteer plan of people nobody can write to
+    without_address: usize,
+}
+
+impl Recipients {
+    fn count(&self) -> usize {
+        self.users.len() + self.guests.len()
+    }
+}
+
+/// Looked up anew when the message goes out: who withdrew or lost a right gets none.
+async fn recipients(
+    ctx: &mut Ctx,
+    event: Uuid,
+    audience: Audience,
+    chosen: &Chosen,
+) -> sqlx::Result<Recipients> {
+    match audience {
+        Audience::Volunteers => helpers(ctx, event, None, false).await,
+        Audience::Helpers => helpers(ctx, event, Some(&chosen.tasks), chosen.checkout_team).await,
+        _ => Ok(Recipients {
+            users: sellers(ctx, event, audience).await?,
+            ..Recipients::default()
+        }),
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct SignedUp {
+    user_id: Option<Uuid>,
+    email: Option<String>,
+    locale: Option<Locale>,
+}
+
+/// The people in the volunteer plan, of the given tasks or of all, and the cash desk team.
+async fn helpers(
+    ctx: &mut Ctx,
+    event: Uuid,
+    tasks: Option<&[Uuid]>,
+    checkout_team: bool,
+) -> sqlx::Result<Recipients> {
+    let team = if checkout_team {
+        event_roles::helpers_with(ctx.conn(), event, Permission::Sale).await?
+    } else {
+        Vec::new()
+    };
+    // Those with an account first: a guest with the same address is the same person
+    let people: Vec<SignedUp> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "WITH people AS (
+           SELECT m.user_id, NULL::uuid AS guest_id, NULL::uuid AS entry, m.n
+           FROM unnest($3::uuid[]) WITH ORDINALITY AS m(user_id, n)
+           UNION ALL
+           SELECT v.user_id, v.guest_id, v.id, NULL FROM volunteer_entries v
+           WHERE v.event_id = $1 AND ($2::uuid[] IS NULL OR v.task_id = ANY($2))
+             AND (v.user_id IS NULL OR EXISTS (SELECT 1 FROM event_roles r
+                  WHERE r.event_id = $1 AND r.user_id = v.user_id AND r.role = 'seller'))
+             AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                             WHERE x.event_id = $1 AND x.user_id = v.user_id))
+         SELECT p.user_id, g.locale,
+                COALESCE(g.email, lower(btrim(COALESCE(u.email, u.contact_email)))) AS email
+         FROM people p
+         LEFT JOIN volunteer_guests g ON g.id = p.guest_id
+         LEFT JOIN users u ON u.id = p.user_id AND u.status IS DISTINCT FROM 'deleted'
+                                               AND u.status IS DISTINCT FROM 'banned'
+         ORDER BY p.user_id IS NULL, p.n, p.entry",
+        event,
+        tasks,
+        team
+    );
+    let mut found = Recipients::default();
+    let mut users = BTreeSet::new();
+    let mut addresses = BTreeSet::new();
+    for person in people {
+        let Some(email) = person.email else {
+            found.without_address += 1;
+            continue;
+        };
+        let new_address = addresses.insert(email.clone());
+        match person.user_id {
+            Some(user) if users.insert(user) => found.users.push(user),
+            None if new_address => found
+                .guests
+                .push((email, person.locale.unwrap_or_default())),
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
+async fn sellers(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Result<Vec<Uuid>> {
     let items = match audience {
-        Audience::All => "true",
+        Audience::All | Audience::Volunteers | Audience::Helpers => "true",
         Audience::Accepted => {
             "EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                      WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id
@@ -77,10 +180,6 @@ async fn recipients(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Res
                             OR (ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL)))"
         }
         Audience::WithoutItems => super::event_seller::WITHOUT_ITEMS,
-        Audience::Volunteers => {
-            "EXISTS (SELECT 1 FROM volunteer_entries v
-                     WHERE v.event_id = r.event_id AND v.user_id = r.user_id)"
-        }
     };
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT r.user_id FROM event_roles r WHERE r.event_id = $1 AND r.role = 'seller' AND {items}
@@ -119,23 +218,42 @@ async fn sent_today(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<(i64, i64)> {
 struct PreviewArgs {
     event_id: Id,
     audience: Audience,
+    #[serde(default)]
+    chosen: Chosen,
 }
 
+/// For `Audience::Helpers`: whom the organizer picked
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Chosen {
+    #[serde(default)]
+    tasks: Vec<Uuid>,
+    /// The helpers who may use the cash desk
+    #[serde(default)]
+    checkout_team: bool,
+}
+
+#[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Preview {
     recipients: usize,
+    /// Sign-ups without an address, for messages to helpers
+    without_address: Option<usize>,
     left: i64,
     important_left: i64,
 }
 
-/// For the send dialog: how many sellers get it and what is left of today's limit.
+/// For the send dialog: how many people get it and what is left of today's limit.
 async fn get_broadcast_preview(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Preview> {
     require_organizer(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
     let (all, important) = sent_today(ctx, args.event_id.0).await?;
+    let found = recipients(ctx, args.event_id.0, args.audience, &args.chosen).await?;
+    let to_helpers = matches!(args.audience, Audience::Volunteers | Audience::Helpers);
     Ok(Preview {
-        recipients: recipients(ctx, args.event_id.0, args.audience).await?.len(),
+        recipients: found.count(),
+        without_address: to_helpers.then_some(found.without_address),
         left: (MAX_BROADCASTS_PER_DAY - all).max(0),
         important_left: (MAX_IMPORTANT_PER_DAY - important).max(0),
     })
@@ -148,7 +266,32 @@ struct SendArgs {
     subject: String,
     body: String,
     audience: Audience,
+    #[serde(default)]
+    chosen: Chosen,
     important: bool,
+}
+
+/// The titles of the chosen tasks for the log, each once; refuses those of other bazaars.
+async fn chosen_titles(ctx: &mut Ctx, event: Uuid, chosen: &Chosen) -> AppResult<Vec<String>> {
+    let rows: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id, title FROM volunteer_tasks WHERE event_id = $1 AND id = ANY($2)
+         ORDER BY starts, title, id",
+        event,
+        &chosen.tasks
+    );
+    let ids: BTreeSet<Uuid> = chosen.tasks.iter().copied().collect();
+    if rows.len() != ids.len() {
+        return Err(AppError::bad_request("broadcast.taskGone"));
+    }
+    let mut titles: Vec<String> = Vec::new();
+    for (_, title) in rows {
+        if !titles.contains(&title) {
+            titles.push(title);
+        }
+    }
+    Ok(titles)
 }
 
 /// Emails the organizer's message to the sellers, text only. "Important" messages ignore
@@ -182,27 +325,37 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
     if args.important && important >= MAX_IMPORTANT_PER_DAY {
         return Err(AppError::too_many_requests("broadcast.importantSent"));
     }
-    let recipients = recipients(ctx, event.id, args.audience).await?;
-    if recipients.is_empty() {
+    let (titles, checkout_team) = if args.audience == Audience::Helpers {
+        let titles = chosen_titles(ctx, event.id, &args.chosen).await?;
+        (titles, args.chosen.checkout_team)
+    } else {
+        (Vec::new(), false)
+    };
+    let recipients = recipients(ctx, event.id, args.audience, &args.chosen).await?;
+    if recipients.count() == 0 {
         return Err(AppError::bad_request("broadcast.noRecipients"));
     }
     let broadcast: Uuid = sql_scalar!(
         fetch_one,
         ctx.conn(),
-        "INSERT INTO event_broadcasts (event_id, sender_id, subject, body, audience, important)
-         VALUES ($1, $2, $3, $4, $5::broadcast_audience, $6) RETURNING id",
+        "INSERT INTO event_broadcasts
+           (event_id, sender_id, subject, body, audience, important, tasks, checkout_team, guest_count)
+         VALUES ($1, $2, $3, $4, $5::broadcast_audience, $6, $7, $8, $9) RETURNING id",
         event.id,
         user,
         &subject,
         &body,
         args.audience.as_str(),
-        args.important
+        args.important,
+        titles,
+        checkout_team,
+        recipients.guests.len() as i32
     );
     sql_exec!(
         ctx.conn(),
         "INSERT INTO event_broadcast_recipients (broadcast_id, user_id) SELECT $1, unnest($2::uuid[])",
         broadcast,
-        &recipients
+        &recipients.users
     );
     ctx.touch(Topic::Event(event.id));
 
@@ -215,43 +368,49 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
         format!("/public-events/{}", event.id),
         args.important,
     );
-    for (index, recipient) in recipients.iter().enumerate() {
-        add_message_notice(ctx, *recipient, event.id).await?;
-        notifications::notify_user(
-            ctx,
-            *recipient,
-            |t: T| {
-                let mut all = vec![t.t("broadcast.intro", &[("event", &title)])];
-                all.extend(paragraphs.iter().cloned());
-                Content {
-                    subject: if important {
-                        t.t(
-                            "broadcast.subjectImportant",
-                            &[("subject", &subject), ("event", &title)],
-                        )
-                    } else {
-                        t.t(
-                            "broadcast.subject",
-                            &[("subject", &subject), ("event", &title)],
-                        )
-                    },
-                    heading: if important {
-                        t.t("broadcast.headingImportant", &[("subject", &subject)])
-                    } else {
-                        subject.clone()
-                    },
-                    paragraphs: all,
-                    link: t.link("broadcast.link", path.clone()),
-                    category: (!important).then_some(Category::Organizer),
-                    ..Content::default()
-                }
+    let mail = |t: T| {
+        let mut all = vec![t.t("broadcast.intro", &[("event", &title)])];
+        all.extend(paragraphs.iter().cloned());
+        Content {
+            subject: if important {
+                t.t(
+                    "broadcast.subjectImportant",
+                    &[("subject", &subject), ("event", &title)],
+                )
+            } else {
+                t.t(
+                    "broadcast.subject",
+                    &[("subject", &subject), ("event", &title)],
+                )
             },
-            None,
-            Duration::milliseconds(index as i64 * SEND_GAP_MS),
-        )
-        .await?;
+            heading: if important {
+                t.t("broadcast.headingImportant", &[("subject", &subject)])
+            } else {
+                subject.clone()
+            },
+            paragraphs: all,
+            link: t.link("broadcast.link", path.clone()),
+            category: (!important).then_some(Category::Organizer),
+            ..Content::default()
+        }
+    };
+    let gap = |index: usize| Duration::milliseconds(index as i64 * SEND_GAP_MS);
+    for (index, recipient) in recipients.users.iter().enumerate() {
+        add_message_notice(ctx, *recipient, event.id).await?;
+        notifications::notify_user(ctx, *recipient, mail, None, gap(index)).await?;
     }
-    Ok(recipients.len())
+    // Without an account there is no page to open and no setting to switch off
+    let guest_mail = |t: T| Content {
+        link: None,
+        category: None,
+        footnote: Some(t.t("broadcast.guest", &[("event", &title)])),
+        ..mail(t)
+    };
+    for (index, (email, locale)) in recipients.guests.iter().enumerate() {
+        let delay = gap(recipients.users.len() + index);
+        notifications::notify_address_later(ctx, email.clone(), *locale, guest_mail, delay).await?;
+    }
+    Ok(recipients.count())
 }
 
 /// Red marker on "Events" and the bazaar card, also for sellers who switched the emails
@@ -315,6 +474,9 @@ struct BroadcastView {
     created_at: DateTime<Utc>,
     /// Only for the organizer team
     audience: Option<String>,
+    /// Only for the organizer team: the chosen shifts and supply lists
+    tasks: Option<Vec<String>>,
+    checkout_team: Option<bool>,
     recipient_count: Option<i64>,
 }
 
@@ -334,7 +496,8 @@ async fn list_event_broadcasts(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<
     ctx.read(Topic::Event(event));
     if has_any_role_or_admin(ctx.conn(), event, user, &TEAM).await? {
         return Ok(sql_as!(fetch_all, ctx.conn(), "SELECT b.id, b.subject, b.body, b.important, b.created_at, b.audience::text AS audience,
-                    (SELECT count(*) FROM event_broadcast_recipients r WHERE r.broadcast_id = b.id) AS recipient_count
+                    b.tasks, b.checkout_team,
+                    b.guest_count + (SELECT count(*) FROM event_broadcast_recipients r WHERE r.broadcast_id = b.id) AS recipient_count
              FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50", event));
     }
     if !has_role(ctx.conn(), event, user, Role::Seller).await? {
@@ -342,6 +505,7 @@ async fn list_event_broadcasts(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<
     }
     Ok(sql_as!(fetch_all, ctx.conn(), "SELECT * FROM (
            SELECT b.id, b.subject, b.body, b.important, b.created_at, NULL::text AS audience,
+                  NULL::text[] AS tasks, NULL::boolean AS checkout_team,
                   NULL::bigint AS recipient_count
            FROM event_broadcasts b WHERE b.event_id = $1 ORDER BY b.created_at DESC LIMIT 50
          ) latest

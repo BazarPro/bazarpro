@@ -2,7 +2,9 @@ import { useState } from 'react';
 import {
   ChevronRight,
   Clock,
+  EyeOff,
   Gift,
+  Link2,
   Mail,
   Megaphone,
   Plus,
@@ -48,6 +50,7 @@ import { NativeSelect } from '../ui/native-select';
 import { PageHeader } from '../ui/page-header';
 import { SearchInput } from '../ui/search-input';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
+import { GuestLinkDialog } from './GuestLinkDialog';
 import { HelperPickerDialog } from './HelperPickerDialog';
 import { HelperRoleDialog, type HelperAction } from './HelperRoleDialog';
 import { VolunteerTeam } from './VolunteerTeam';
@@ -72,6 +75,7 @@ export function VolunteerPlanner({
   vendors: VendorWithCalculations[];
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const locale = sharedLocale();
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: true });
@@ -81,7 +85,9 @@ export function VolunteerPlanner({
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string>();
   const [editor, setEditor] = useState<Editor>();
-  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  /** The message being written: to all, or to the helpers of one task */
+  const [broadcast, setBroadcast] = useState<{ open: boolean; tasks?: string[] }>({ open: false });
+  const [linkOpen, setLinkOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
@@ -171,7 +177,7 @@ export function VolunteerPlanner({
               <Button
                 variant="outline"
                 aria-label={t('message')}
-                onClick={() => setBroadcastOpen(true)}
+                onClick={() => setBroadcast({ open: true })}
               >
                 <Megaphone />
                 <span className="max-sm:sr-only">{t('message')}</span>
@@ -233,13 +239,20 @@ export function VolunteerPlanner({
               leftText={t('free', { count: free })}
               fullText={t('full')}
             />
-            {/* Lower fees for helpers are set with the other fees */}
-            <Button asChild variant="outline" size="sm" className="sm:ml-auto">
-              <Link to={`/events/view/${event._id}/settings?tab=fees`}>
-                <Gift />
-                {steps ? t('bonusLevels', { count: steps }) : t('bonus')}
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2 sm:ml-auto">
+              {!over && (
+                <Button variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
+                  <Link2 /> {tPlan('link.button')}
+                </Button>
+              )}
+              {/* Lower fees for helpers are set with the other fees */}
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/events/view/${event._id}/settings?tab=fees`}>
+                  <Gift />
+                  {steps ? t('bonusLevels', { count: steps }) : t('bonus')}
+                </Link>
+              </Button>
+            </div>
           </section>
 
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -361,6 +374,19 @@ export function VolunteerPlanner({
             setOpenId(undefined);
             setEditor({ supplies: opened.supplies, task: opened });
           }}
+          onMessage={() => {
+            setOpenId(undefined);
+            setBroadcast({ open: true, tasks: [opened.id] });
+          }}
+        />
+      )}
+      {linkOpen && (
+        <GuestLinkDialog
+          event={event}
+          tasks={tasks}
+          save={save}
+          busy={busy}
+          onClose={() => setLinkOpen(false)}
         />
       )}
       {editor && (
@@ -396,9 +422,10 @@ export function VolunteerPlanner({
       />
       <BroadcastDialog
         eventId={event._id}
-        initialAudience="volunteers"
-        open={broadcastOpen}
-        onOpenChange={setBroadcastOpen}
+        initialAudience={broadcast.tasks ? 'helpers' : 'volunteers'}
+        initialTasks={broadcast.tasks}
+        open={broadcast.open}
+        onOpenChange={(open) => setBroadcast((current) => ({ ...current, open }))}
       />
     </div>
   );
@@ -422,6 +449,7 @@ function TaskRow({
   onOpen: () => void;
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const free = freePlaces(task);
   return (
     <button
@@ -440,6 +468,20 @@ function TaskRow({
               <ShieldCheck
                 role="img"
                 aria-label={t('hasRights')}
+                className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
+              />
+            )}
+            {task.external && (
+              <Link2
+                role="img"
+                aria-label={tPlan('isExternal')}
+                className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
+              />
+            )}
+            {!task.sellers && (
+              <EyeOff
+                role="img"
+                aria-label={tPlan('notForSellers')}
                 className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
               />
             )}

@@ -49,7 +49,8 @@
     "subjectImportant": "Wichtig: {{subject}} – {{event}}",
     "headingImportant": "Wichtig: {{subject}}",
     "intro": "Nachricht vom Veranstalter von „{{event}}“:",
-    "link": "Zum Basar"
+    "link": "Zum Basar",
+    "guest": "Du bekommst diese E-Mail, weil du bei „{{event}}“ als Helfer zugesagt hast."
   },
   "moderation": {
     "reason": "Begründung: {{reason}}",
@@ -288,6 +289,7 @@
       "heading": "Danke, dass du mithilfst!",
       "text": "Bald ist es so weit. Das hast du für „{{event}}“ zugesagt:",
       "cannot": "Dir ist etwas dazwischengekommen? Trag dich bis zum Beginn auf der Basar-Seite aus, dann kann jemand anderes einspringen.",
+      "cannotGuest": "Dir ist etwas dazwischengekommen? Sag bis zum Beginn über den Link in der E-Mail ab, mit der du deine Zusage bestätigt hast. Dann kann jemand anderes einspringen.",
       "link": "Meine Zusagen ansehen"
     },
     "itemsUntil": "Artikel anmelden bis",
@@ -348,6 +350,14 @@
     "when": "Wann",
     "link": "Einladung ansehen",
     "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach."
+  },
+  "volunteerGuest": {
+    "subject": "Bitte bestätige: Du hilfst bei „{{event}}“ mit",
+    "heading": "Bestätige deine Zusage",
+    "text": "Schön, dass du bei „{{event}}“ mithelfen möchtest! Dein Platz ist erst sicher, wenn du die Zusage bestätigst.",
+    "keep": "Heb diese E-Mail auf: Über denselben Link siehst du, was du zugesagt hast, und kannst bis zum Beginn wieder absagen.",
+    "link": "Zusage bestätigen",
+    "footnote": "Das warst nicht du? Dann ignoriere diese E-Mail einfach. Ohne Bestätigung löschen wir die Angaben nach wenigen Tagen."
   },
   "invitationList": {
     "heading": "Du bist wieder eingeladen",

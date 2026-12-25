@@ -431,6 +431,29 @@ pub async fn remove_role(ctx: &mut Ctx, event: Uuid, user: Uuid, role: Role) -> 
     touch_roles(ctx, event, user).await
 }
 
+/// The helpers of the event with a right, given in person or by a released shift. Without the
+/// organizers, who may do everything.
+pub async fn helpers_with(
+    conn: &mut PgConnection,
+    event: Uuid,
+    permission: Permission,
+) -> sqlx::Result<Vec<Uuid>> {
+    Ok(sql_scalar!(
+        fetch_all,
+        conn,
+        "SELECT r.user_id FROM event_roles r
+         WHERE r.event_id = $1 AND r.role = 'coorganizer'
+           AND (r.permissions IS NULL OR $2 = ANY(r.permissions) OR $2 = ANY(r.shift_permissions))
+           AND NOT EXISTS (SELECT 1 FROM event_roles o WHERE o.event_id = r.event_id
+                           AND o.user_id = r.user_id AND o.role = 'organizer')
+           AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                           WHERE x.event_id = r.event_id AND x.user_id = r.user_id)
+         ORDER BY r.created_at, r.user_id",
+        event,
+        permission.as_str()
+    ))
+}
+
 /// Whether the organizer appointed the user as helper. Rights that only go with a shift
 /// make no such helper: they do not lower the fees (#302).
 pub async fn is_appointed(conn: &mut PgConnection, event: Uuid, user: Uuid) -> sqlx::Result<bool> {

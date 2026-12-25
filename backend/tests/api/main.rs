@@ -50,4 +50,5 @@ mod slots;
 mod storage;
 mod sumup;
 mod users;
+mod volunteer_guests;
 mod walk_in_sellers;

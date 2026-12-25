@@ -259,6 +259,20 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         user,
         &email
     );
+    // Shifts they promised without their account
+    if let Some(email) = &email {
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM volunteer_entries
+             WHERE guest_id IN (SELECT id FROM volunteer_guests WHERE email = $1)",
+            email
+        );
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM volunteer_guests WHERE email = $1",
+            email
+        );
+    }
     // Mails and other work still waiting for the user, e.g. starter items
     sql_exec!(
         ctx.conn(),

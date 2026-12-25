@@ -72,8 +72,8 @@ export function helpersOf({
   }
   for (const entry of entries) {
     const title = tasks.find((task) => task.id === entry.taskId)?.title;
-    // The same guest in two shifts is one person
-    const key = entry.userId ?? `guest ${entry.guest?.toLowerCase()}`;
+    // The same guest in two shifts is one person: by address, or by the name written down
+    const key = entry.userId ?? `guest ${entry.guestEmail ?? entry.guest?.toLowerCase()}`;
     const vendor = vendors.find((v) => v._id === entry.userId);
     const helper = add(key, entryName(entry, vendors), vendor);
     if (title && !helper.tasks.includes(title)) helper.tasks.push(title);

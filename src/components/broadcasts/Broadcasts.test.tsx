@@ -13,7 +13,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const EVENT = 'evt1' as Id<'events'>;
 const send = vi.fn();
-let preview = { recipients: 12, left: 5, importantLeft: 1 };
+let preview: { recipients: number; left: number; importantLeft: number; withoutAddress?: number };
 
 describe('BroadcastDialog', () => {
   beforeEach(() => {
@@ -46,6 +46,47 @@ describe('BroadcastDialog', () => {
       })
     );
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('writes to single shifts and the cash desk team, and counts who has no address', async () => {
+    preview = { recipients: 3, left: 5, importantLeft: 1, withoutAddress: 2 };
+    const day = { starts: Date.UTC(2099, 8, 19, 8), ends: Date.UTC(2099, 8, 19, 10) };
+    const plan = {
+      tasks: [
+        { id: 'a', title: 'Aufbau', taken: 2, ...day },
+        { id: 'b', title: 'Abbau', taken: 1, ...day },
+      ],
+      entries: [],
+    };
+    vi.mocked(useQuery).mockImplementation(((ref: never) =>
+      getFunctionName(ref) === 'volunteers.plan' ? plan : preview) as unknown as typeof useQuery);
+    const tasks = ['a'];
+    render(
+      <BroadcastDialog
+        eventId={EVENT}
+        open
+        onOpenChange={vi.fn()}
+        initialAudience="helpers"
+        initialTasks={tasks}
+      />
+    );
+    expect(screen.getByText(/^2 Zusagen ohne E-Mail-Adresse/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /^Aufbau/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Abbau/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Kassenteam/ }));
+    fireEvent.change(screen.getByLabelText('Betreff'), { target: { value: 'Treffpunkt' } });
+    fireEvent.change(screen.getByLabelText('Nachricht'), {
+      target: { value: 'Wir treffen uns hinten.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'An 3 Personen senden' }));
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          audience: 'helpers',
+          chosen: { tasks: ['a', 'b'], checkoutTeam: true },
+        })
+      )
+    );
   });
 
   it('shows when the daily limit is used up', () => {

@@ -15,8 +15,9 @@ import {
   BOOK_SALE,
   PENDING_BAZAAR,
   REJECTED_BAZAAR,
+  answerWith,
 } from './fixtures';
-import { VISUAL_BROWSER_NOW } from './clock';
+import { VISUAL_BROWSER_NOW, VISUAL_NOW } from './clock';
 
 /**
  * The organizer's side: every page of the running kids' bazaar with its tabs and dialogs,
@@ -68,6 +69,68 @@ test('volunteer planning', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Helferplan', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Helferplan erstellen' })).toBeEnabled();
   await snap(page, 'organizer-volunteers');
+});
+
+test('volunteer plan with helpers who have no account', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  const at = (hours: number) => VISUAL_NOW + 7 * 86_400_000 + hours * 3_600_000;
+  const id = (digit: number) => `00000000-0000-4000-8000-00000000000${digit}`;
+  const task = {
+    capacity: 4,
+    taken: 0,
+    counts: {},
+    supplies: false,
+    instructions: '',
+    variants: {},
+    permissions: [],
+    sellers: true,
+    external: true,
+  };
+  await answerWith(page, 'volunteers.plan', {
+    tasks: [
+      { ...task, id: id(1), title: 'Aufbau', starts: at(-3), ends: at(-1), taken: 2 },
+      {
+        ...task,
+        id: id(2),
+        title: 'Kasse',
+        starts: at(-1),
+        ends: at(2),
+        capacity: 2,
+        permissions: ['sale'],
+        external: false,
+      },
+      { ...task, id: id(3), title: 'Tresor bewachen', starts: at(2), ends: at(3), sellers: false },
+    ],
+    entries: ['Eva Beispiel', 'Paul Muster'].map((guest, index) => ({
+      id: guest,
+      taskId: id(1),
+      userId: null,
+      guest,
+      guestEmail: index ? null : 'eva@example.org',
+      variant: null,
+      confirmed: false,
+      released: false,
+    })),
+  });
+  await answerWith(page, 'volunteerGuests.getLink', { token: 'beispiel', open: true });
+  await answerWith(page, 'broadcasts.getBroadcastPreview', { recipients: 1, withoutAddress: 1 });
+  await page.goto(`${bazaar}/volunteers`);
+  await expect(page.getByRole('button', { name: /Aufbau/ })).toBeVisible();
+  await snap(page, 'organizer-volunteers-planned');
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Link für Helfer ohne Konto' }),
+    'organizer-volunteers-link'
+  );
+  await page.getByRole('button', { name: /Tresor/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.getByLabel('Aufgabe', { exact: true })).toHaveValue('Tresor bewachen');
+  await snap(page, 'organizer-volunteers-task', { viewport: true });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Aufbau/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Nachricht' }).click();
+  await expect(page.getByText('1 Person bekommt die Nachricht.')).toBeVisible();
+  await snap(page, 'organizer-volunteers-message', { viewport: true });
 });
 
 test('sellers', async ({ page, isPhone }) => {

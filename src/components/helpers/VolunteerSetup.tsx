@@ -21,8 +21,11 @@ import {
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { InfoTip } from '../ui/info-tip';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
+import { Switch } from '../ui/switch';
 
 type Props = { event: PlanningEvent; save: SaveVolunteerChange; busy: boolean };
 
@@ -58,6 +61,7 @@ export function TaskEditorDialog({
   onClose,
 }: Props & { task?: VolunteerTask; supplies: boolean; onClose: () => void }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const [preset, setPreset] = useState<Preset>('custom');
   const [title, setTitle] = useState(task?.title ?? '');
@@ -67,6 +71,8 @@ export function TaskEditorDialog({
   const [capacity, setCapacity] = useState<number | undefined>(task?.capacity);
   const [minutes, setMinutes] = useState(0);
   const [permissions, setPermissions] = useState<HelperPermission[]>(task?.permissions ?? []);
+  const [sellers, setSellers] = useState(task?.sellers ?? true);
+  const [external, setExternal] = useState(task?.external ?? false);
   const sum = variants.reduce((total, [, limit]) => total + limit, 0);
   const places = capacity ?? (variants.length ? Math.min(999, sum) : 4);
   const locked = !!task?.taken;
@@ -100,6 +106,8 @@ export function TaskEditorDialog({
               ends: locked ? task.ends : localTime(read('ends')),
               supplies,
               permissions,
+              sellers,
+              external,
               variants: Object.fromEntries(variants.map(([v, n]) => [v.trim(), n])),
             };
             const tasks = minutes ? splitTask(data, minutes) : [data];
@@ -179,7 +187,9 @@ export function TaskEditorDialog({
               defaultValue={toLocalValue(task?.ends ?? event.endDate)}
             />
           </label>
-          {locked && <p className="text-sm text-muted-foreground sm:col-span-2">{t('locked')}</p>}
+          {locked && (
+            <p className="text-sm text-muted-foreground sm:col-span-2">{tPlan('locked')}</p>
+          )}
           {supplies && (
             <fieldset disabled={locked} className="min-w-0 space-y-2 sm:col-span-2">
               {variants.map(([name, limit], i) => (
@@ -231,7 +241,7 @@ export function TaskEditorDialog({
                 <Plus /> {t('more')}
               </Button>
               {variants.length > 0 && !task && (
-                <p className="text-xs text-muted-foreground">{t('totalHint')}</p>
+                <p className="text-xs text-muted-foreground">{tPlan('totalHint')}</p>
               )}
             </fieldset>
           )}
@@ -244,11 +254,29 @@ export function TaskEditorDialog({
             {t(supplies ? 'listNote' : 'note')}
             <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
           </label>
+          <fieldset className="min-w-0 space-y-3 rounded-lg bg-muted p-3 text-sm sm:col-span-2">
+            <legend className="sr-only">{tPlan('whoSigns')}</legend>
+            <p aria-hidden className="font-medium">
+              {tPlan('whoSigns')}
+            </p>
+            <SwitchRow
+              label={tPlan('whoSellers')}
+              info={tPlan('whoSellersInfo')}
+              checked={sellers}
+              onChange={setSellers}
+            />
+            <SwitchRow
+              label={tPlan('whoExternal')}
+              info={tPlan('whoExternalInfo')}
+              checked={external}
+              onChange={setExternal}
+            />
+          </fieldset>
           {!supplies && (
             <fieldset className="min-w-0 space-y-2 rounded-lg bg-muted p-3 text-sm sm:col-span-2">
-              <legend className="sr-only">{t('shiftRights')}</legend>
+              <legend className="sr-only">{tPlan('shiftRights')}</legend>
               <p aria-hidden className="font-medium">
-                {t('shiftRights')}
+                {tPlan('shiftRights')}
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {HELPER_PERMISSIONS.map((right) => (
@@ -268,7 +296,7 @@ export function TaskEditorDialog({
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {t(task?.taken ? 'shiftRightsChange' : 'shiftRightsHint')}
+                {tPlan(task?.taken ? 'shiftRightsChange' : 'shiftRightsHint')}
               </p>
             </fieldset>
           )}
@@ -286,9 +314,35 @@ export function TaskEditorDialog({
   );
 }
 
+function SwitchRow({
+  label,
+  info,
+  checked,
+  onChange,
+}: {
+  label: string;
+  info: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 leading-snug">
+        <Label htmlFor={id} className="inline cursor-pointer font-normal leading-snug">
+          {label}
+        </Label>{' '}
+        <InfoTip className="-my-1">{info}</InfoTip>
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={(on) => onChange(!!on)} />
+    </div>
+  );
+}
+
 /** The start of an empty plan: a proposal from the bazaar's times or an earlier bazaar. */
 export function Templates({ event, save, busy }: Props) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
   const id = useId();
   const [source, setSource] = useState('');
@@ -297,7 +351,11 @@ export function Templates({ event, save, busy }: Props) {
   const sources =
     events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? [];
   const previous = sources.find((e) => e._id === source);
-  const plan = useQuery(api.volunteers.plan, previous ? { eventId: previous._id } : 'skip');
+  // The whole plan: without `roster` the tasks kept from the sellers would be missing
+  const plan = useQuery(
+    api.volunteers.plan,
+    previous ? { eventId: previous._id, roster: true } : 'skip'
+  );
   const [minutes, setMinutes] = useState(0);
   const base = previous
     ? plan
@@ -334,7 +392,7 @@ export function Templates({ event, save, busy }: Props) {
         <div>
           <h2 className="text-lg font-semibold">{t('proposal')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {previous ? t('proposalCopied', { event: previous.title }) : t('proposalText')}
+            {previous ? tPlan('proposalCopied', { event: previous.title }) : tPlan('proposalText')}
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
@@ -423,7 +481,7 @@ export function Templates({ event, save, busy }: Props) {
       <div className="space-y-2 border-t p-4 text-sm sm:px-5">
         {previous && plan && !base.length && <p>{t('empty')}</p>}
         {invalid && <p role="alert">{t('invalidCapacity')}</p>}
-        {tooMany && <p role="alert">{t('tooMany')}</p>}
+        {tooMany && <p role="alert">{tPlan('tooMany')}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span aria-live="polite" className="text-muted-foreground">
             {t('summary', { count: tasks.length, places: t('places', { count }) })}

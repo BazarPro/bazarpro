@@ -30,6 +30,10 @@ export type TaskDetails = {
   variants: Record<string, number>;
   /** What who does the shift may do in the app */
   permissions: HelperPermission[];
+  /** Sellers see it and sign up alone */
+  sellers: boolean;
+  /** People without an account sign up through the link of the plan */
+  external: boolean;
 };
 export type VolunteerTask = TaskDetails & {
   id: string;
@@ -41,6 +45,8 @@ export type VolunteerEntry = {
   taskId: string;
   userId: Id<'users'> | null;
   guest: string | null;
+  /** Of a guest who signed up through the link; none when the team wrote them down */
+  guestEmail?: string | null;
   variant: string | null;
   confirmed: boolean;
   /** The rights of the shift apply: put down by the organizer, or released by them */
@@ -56,7 +62,46 @@ export type VolunteerAction =
   | { type: 'delete' | 'leave'; id: string }
   | { type: 'join'; id: string; seller?: string; guest?: string; variant?: string }
   | { type: 'confirm'; id: string; confirmed: boolean }
-  | { type: 'release'; id: string; released: boolean };
+  | { type: 'release'; id: string; released: boolean }
+  | { type: 'external'; ids: string[]; external: boolean };
+
+/** The bazaar as somebody with only a link sees it */
+export type GuestEvent = { title: string; place: string; startDate: number; endDate: number };
+/** A task opened to people without an account: times and places left, nobody's name */
+export type GuestTask = {
+  id: string;
+  title: string;
+  starts: number;
+  ends: number;
+  supplies: boolean;
+  free: number;
+  /** Left of each variety */
+  variants: Record<string, number>;
+};
+export type GuestPlan = { event: GuestEvent; open: boolean; tasks: GuestTask[] };
+export type GuestWish = { task: string; variant?: string };
+export type GuestEntry = {
+  id: string;
+  title: string;
+  starts: number;
+  ends: number;
+  supplies: boolean;
+  instructions: string;
+  variant: string | null;
+  confirmed: boolean;
+};
+/** What the link in the mail to a guest shows */
+export type GuestSignup = {
+  event: GuestEvent;
+  contact: string;
+  name: string;
+  email: string;
+  /** Not confirmed yet */
+  wishes: (GuestTask & { variant: string | null; possible: boolean })[];
+  entries: GuestEntry[];
+  /** The link of the plan, while it is open */
+  link: string | null;
+};
 
 /** How many of a variety are promised already */
 export function takenOf(task: VolunteerTask, variant: string): number {
@@ -82,14 +127,14 @@ export function staffing(tasks: VolunteerTask[]) {
 }
 
 /** "9:00–11:00", with the days when it goes past midnight */
-export function taskTime(task: Pick<TaskDetails, 'starts' | 'ends'>, locale: Locale): string {
+export function taskTime(task: { starts: number; ends: number }, locale: Locale): string {
   return formatBerlinDate(task.starts) === formatBerlinDate(task.ends)
     ? `${formatBerlinTime(task.starts)}–${formatBerlinTime(task.ends)}`
     : formatBerlinRange(task.starts, task.ends, locale);
 }
 
 /** The tasks in order, one group per day */
-export function byDay<T extends TaskDetails>(tasks: T[], locale: Locale) {
+export function byDay<T extends { starts: number }>(tasks: T[], locale: Locale) {
   const days: { day: string; tasks: T[] }[] = [];
   for (const task of tasks) {
     const day = formatBerlinDate(task.starts, locale);
@@ -148,6 +193,8 @@ export function suggestedTasks(
         variants: {},
         permissions: [],
         supplies: false,
+        sellers: true,
+        external: false,
       });
   }
   add(labels.setup, direct ? intake : intake - hour, direct ? (l?.dropoffEnd ?? start) : intake, 4);
@@ -196,5 +243,7 @@ export function copyTasks(plan: VolunteerPlan, source: number, target: number): 
     instructions: task.instructions,
     capacity: task.capacity,
     permissions: task.permissions,
+    sellers: task.sellers,
+    external: task.external,
   }));
 }

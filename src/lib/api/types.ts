@@ -1,4 +1,3 @@
-import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 import type { ExtraDate } from '../../shared/eventFeatures';
 import type {
   Attendee,
@@ -9,6 +8,13 @@ import type {
   SlotReservation,
   TeamSlot,
 } from '../../shared/timeSlots';
+import type {
+  GuestPlan,
+  GuestSignup,
+  GuestWish,
+  VolunteerAction,
+  VolunteerPlan,
+} from '../../shared/volunteers';
 /**
  * Types of the backend functions and documents, the contract between app and backend
  * (backend/src/modules). Generated once from the former Convex definitions; keep it in
@@ -19,7 +25,13 @@ import type {
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, HelperPermission, LabelMark } from '../../shared/constants';
+import type {
+  BroadcastAudience,
+  EventProductStatus,
+  HelperPermission,
+  LabelMark,
+  Locale,
+} from '../../shared/constants';
 
 export type TableName =
   | '_storage'
@@ -338,7 +350,7 @@ export interface Docs {
     senderId: Id<'users'>;
     subject: string;
     body: string;
-    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+    audience: BroadcastAudience;
     important: boolean;
     recipientIds: Id<'users'>[];
     createdAt: number;
@@ -385,8 +397,14 @@ export interface Docs {
   };
 }
 
+/** For the audience `helpers`: these shifts and supply lists, and who may use the cash desk */
+export type ChosenHelpers = { tasks: string[]; checkoutTeam: boolean };
+
 export type BroadcastView = {
-  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers' | undefined;
+  audience?: BroadcastAudience | undefined;
+  /** For the team: titles of the chosen shifts and supply lists */
+  tasks?: string[] | undefined;
+  checkoutTeam?: boolean | undefined;
   recipientCount?: number | undefined;
   subject: string;
   body: string;
@@ -1043,6 +1061,24 @@ export interface Api {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
     change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
   };
+  /** Signing up for the volunteer plan without an account */
+  volunteerGuests: {
+    getLink: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { token: string; open: boolean } | null
+    >;
+    setLink: FunctionReference<'mutation', { eventId: Id<'events'>; open: boolean }, null>;
+    getByLink: FunctionReference<'query', { token: string }, GuestPlan | null>;
+    signUp: FunctionReference<
+      'mutation',
+      { token: string; name: string; email: string; wishes: GuestWish[]; locale?: Locale },
+      null
+    >;
+    getMine: FunctionReference<'query', { token: string }, GuestSignup | null>;
+    confirm: FunctionReference<'mutation', { token: string }, { joined: number; missed: string[] }>;
+    withdraw: FunctionReference<'mutation', { token: string; entryId: string }, null>;
+  };
   auth: {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
   };
@@ -1058,9 +1094,16 @@ export interface Api {
       'query',
       {
         eventId: Id<'events'>;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+        audience: BroadcastAudience;
+        chosen?: ChosenHelpers;
       },
-      { recipients: number; left: number; importantLeft: number }
+      {
+        recipients: number;
+        /** For messages to helpers: sign-ups of people nobody can write to */
+        withoutAddress?: number;
+        left: number;
+        importantLeft: number;
+      }
     >;
     sendSellerBroadcast: FunctionReference<
       'mutation',
@@ -1068,7 +1111,8 @@ export interface Api {
         eventId: Id<'events'>;
         subject: string;
         body: string;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+        audience: BroadcastAudience;
+        chosen?: ChosenHelpers;
         important: boolean;
       },
       number

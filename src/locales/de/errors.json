@@ -3,6 +3,11 @@
     "invalid": "Bitte prüfe die Angaben im Helferplan.",
     "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt.",
     "off": "Der Helferplan ist für diesen Basar ausgeschaltet.",
+    "linkGone": "Dieser Link gilt nicht mehr.",
+    "linkClosed": "Die Anmeldung über diesen Link ist gerade geschlossen.",
+    "guestName": "Bitte gib deinen Namen an.",
+    "guestTaken": "Einer dieser Plätze ist gerade vergeben worden. Bitte wähle noch einmal.",
+    "guestLimit": "Gerade gab es sehr viele Anmeldungen. Bitte versuche es morgen noch einmal oder frag beim Veranstalter nach.",
     "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind."
   },
   "slots": {
@@ -46,7 +51,8 @@
   "broadcast": {
     "bodyLength": "Die Nachricht braucht 10 bis {{max}} Zeichen.",
     "importantSent": "Heute wurde schon eine wichtige Nachricht verschickt.",
-    "noRecipients": "Keine Verkäufer, die diese Nachricht bekommen würden.",
+    "noRecipients": "Diese Nachricht würde gerade niemanden erreichen.",
+    "taskGone": "Eine der ausgewählten Schichten gibt es nicht mehr. Bitte wähle noch einmal.",
     "perDay": "Höchstens {{max}} Nachrichten pro Tag. Versuche es morgen wieder.",
     "subjectLength": "Der Betreff braucht 3 bis {{max}} Zeichen."
   },

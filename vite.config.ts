@@ -42,9 +42,9 @@ export default defineConfig({
             // compresses better
             {
               name: 'shared',
-              // Not the select list and the QR codes: many pages of the team have them, but
-              // no public one needs them to show (#295)
-              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib(?!\/qrCode\.)|shared|hooks|i18n)\//,
+              // Not the select list and QR codes: many pages of the team have them, but no
+              // public one (#295)
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode)\.)|lib(?!\/(?:qrCode|eventQrImage)\.)|shared|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },

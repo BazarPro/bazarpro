@@ -156,8 +156,11 @@
       "pickup": "mit abzuholenden Artikeln",
       "unsettled": "noch nicht abgerechnet",
       "withoutItems": "ohne angemeldete Artikel",
-      "volunteers": "eingetragene Helfer"
+      "volunteers": "alle im Helferplan"
     },
+    "checkoutTeam": "Kassenteam",
+    "toHelpers_one": " · an {{count}} Person ({{audience}})",
+    "toHelpers_other": " · an {{count}} Personen ({{audience}})",
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",
     "new": "Neu",

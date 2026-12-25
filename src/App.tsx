@@ -53,6 +53,14 @@ const ReservationPage = visitorPage(
   () => import('./pages/public/slots/ReservationPage'),
   'ReservationPage'
 );
+const VolunteerLinkPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerLinkPage'),
+  'VolunteerLinkPage'
+);
+const VolunteerConfirmPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerConfirmPage'),
+  'VolunteerConfirmPage'
+);
 const LoginPage = visitorPage(
   () => import('./pages/public/auth/LoginPage'),
   'LoginPage',
@@ -414,6 +422,11 @@ function App() {
                           <Route path="/invite/:token" element={<InvitePage />} />
                           <Route path="/reservation/:token" element={<ReservationPage />} />
                           <Route path="/public-events/:eventId/entry" element={<EntryPage />} />
+                          <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
+                          <Route
+                            path="/volunteer/confirm/:token"
+                            element={<VolunteerConfirmPage />}
+                          />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />

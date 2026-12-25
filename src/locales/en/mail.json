@@ -49,7 +49,8 @@
     "subjectImportant": "Important: {{subject}} – {{event}}",
     "headingImportant": "Important: {{subject}}",
     "intro": "Message from the organizer of “{{event}}”:",
-    "link": "Go to the bazaar"
+    "link": "Go to the bazaar",
+    "guest": "You receive this email because you signed up to help at “{{event}}”."
   },
   "moderation": {
     "reason": "Reason: {{reason}}",
@@ -288,6 +289,7 @@
       "heading": "Thank you for helping!",
       "text": "It is almost time. This is what you signed up for at “{{event}}”:",
       "cannot": "Something came up? Withdraw on the bazaar page before it starts, so someone else can step in.",
+      "cannotGuest": "Something came up? Withdraw before it starts, through the link in the email you confirmed your sign-up with. Then someone else can step in.",
       "link": "View my sign-ups"
     },
     "itemsUntil": "Register items until",
@@ -348,6 +350,14 @@
     "when": "When",
     "link": "View invitation",
     "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email."
+  },
+  "volunteerGuest": {
+    "subject": "Please confirm: you are helping at “{{event}}”",
+    "heading": "Confirm your sign-up",
+    "text": "Great that you want to help at “{{event}}”! Your place is only yours once you confirm.",
+    "keep": "Keep this email: the same link shows what you signed up for and lets you withdraw until it starts.",
+    "link": "Confirm sign-up",
+    "footnote": "This was not you? Just ignore this email. Without a confirmation we delete the details after a few days."
   },
   "invitationList": {
     "heading": "You are invited again",

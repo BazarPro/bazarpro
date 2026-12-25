@@ -5,6 +5,9 @@
 //! who signs up alone once the organizer releases them (`event_roles::sync_shift_rights`).
 //! Fee groups with the assignment `Shifts` lower the fees by confirmed entries
 //! (`volunteer_bonuses`).
+//!
+//! People without an account sign up through a link (`volunteer_guests`); every way into the
+//! plan goes through `take_place`, so the limits hold for all of them together.
 use super::{
     berlin_time::evening_before,
     docs, event_exclusions,
@@ -50,18 +53,26 @@ struct Details {
     /// What who does the shift may do in the app
     #[serde(default)]
     permissions: Vec<Permission>,
+    /// Sellers see it and sign up alone
+    #[serde(default)]
+    sellers: Option<bool>,
+    /// People without an account sign up through the link
+    #[serde(default)]
+    external: Option<bool>,
 }
 #[derive(sqlx::FromRow, Serialize)]
-struct Task {
-    id: Uuid,
-    title: String,
-    starts: i64,
-    ends: i64,
-    capacity: i32,
-    supplies: bool,
-    variants: Json<BTreeMap<String, i32>>,
-    instructions: String,
-    permissions: Vec<String>,
+pub struct Task {
+    pub id: Uuid,
+    pub title: String,
+    pub starts: i64,
+    pub ends: i64,
+    pub capacity: i32,
+    pub supplies: bool,
+    pub variants: Json<BTreeMap<String, i32>>,
+    pub instructions: String,
+    pub permissions: Vec<String>,
+    pub sellers: bool,
+    pub external: bool,
 }
 #[derive(sqlx::FromRow, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,17 +81,37 @@ struct Entry {
     task_id: Uuid,
     user_id: Option<Uuid>,
     guest: Option<String>,
+    /// Of who signed up through the link
+    guest_email: Option<String>,
     variant: Option<String>,
     confirmed: bool,
     /// The rights of the shift apply
     released: bool,
 }
 #[derive(Serialize)]
-struct Slot {
+pub struct Slot {
     #[serde(flatten)]
-    task: Task,
-    taken: usize,
-    counts: BTreeMap<String, usize>,
+    pub task: Task,
+    pub taken: usize,
+    pub counts: BTreeMap<String, usize>,
+}
+impl Slot {
+    /// Places left of a variety, or in total
+    pub fn left(&self, variant: Option<&str>) -> i64 {
+        let total = i64::from(self.task.capacity) - self.taken as i64;
+        let taken = |name: &str| self.counts.get(name).copied().unwrap_or(0) as i64;
+        let left = |name: &str, limit: i32| (i64::from(limit) - taken(name)).max(0);
+        let variants = &self.task.variants;
+        match variant {
+            Some(name) => variants
+                .get(name)
+                .map_or(0, |limit| total.min(left(name, *limit))),
+            None if variants.is_empty() => total,
+            // Less than the total when the varieties together allow less
+            None => total.min(variants.iter().map(|(name, n)| left(name, *n)).sum()),
+        }
+        .max(0)
+    }
 }
 #[derive(Serialize, Default)]
 struct Plan {
@@ -99,10 +130,10 @@ async fn access(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, bool)> {
 fn denied() -> AppError {
     AppError::forbidden("auth.forbidden")
 }
-fn invalid() -> AppError {
+pub fn invalid() -> AppError {
     AppError::bad_request("volunteers.invalid")
 }
-fn conflict() -> AppError {
+pub fn conflict() -> AppError {
     AppError::bad_request("volunteers.conflict")
 }
 
@@ -117,21 +148,34 @@ async fn plan(ctx: &mut Ctx, args: Args) -> AppResult<Plan> {
     if !on {
         return Ok(Plan::default());
     }
-    let tasks: Vec<Task> = sql_as!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT * FROM volunteer_tasks WHERE event_id=$1 ORDER BY starts,title,id",
-        event
-    );
+    let whole = manager && args.roster;
     // Even an organizer who is also selling sees just their own commitments
     // on the seller page. Never load other names for a seller's request.
     let entries: Vec<Entry> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT * FROM volunteer_entries WHERE event_id=$1 AND ($2 OR user_id=$3) ORDER BY id",
+        "SELECT e.*, g.email AS guest_email FROM volunteer_entries e
+         LEFT JOIN volunteer_guests g ON g.id=e.guest_id
+         WHERE e.event_id=$1 AND ($2 OR e.user_id=$3) ORDER BY e.id",
         event,
-        manager && args.roster,
+        whole,
         uid
+    );
+    let mut tasks = slots(ctx, event).await?;
+    // A task kept from the sellers shows only to who was put down for it
+    tasks.retain(|slot| {
+        whole || slot.task.sellers || entries.iter().any(|entry| entry.task_id == slot.task.id)
+    });
+    Ok(Plan { tasks, entries })
+}
+
+/// The tasks of a bazaar in order, with how many places are taken.
+pub async fn slots(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<Slot>> {
+    let tasks: Vec<Task> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT * FROM volunteer_tasks WHERE event_id=$1 ORDER BY starts,title,id",
+        event
     );
     let counts: Vec<(Uuid, Option<String>, i64)> = sql_as!(
         fetch_all,
@@ -157,10 +201,109 @@ async fn plan(ctx: &mut Ctx, args: Args) -> AppResult<Plan> {
             }
         }
     }
-    Ok(Plan {
-        tasks: slots,
-        entries,
-    })
+    Ok(slots)
+}
+
+/// The task, locked: who takes a place in it waits for who came first.
+pub async fn lock_task(ctx: &mut Ctx, event: Uuid, id: Uuid) -> sqlx::Result<Option<Task>> {
+    Ok(sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT * FROM volunteer_tasks WHERE event_id=$1 AND id=$2 FOR UPDATE",
+        event,
+        id
+    ))
+}
+
+/// Who takes a place in the plan.
+pub enum Helper<'a> {
+    Seller(Uuid),
+    /// Written down by the team, without an account
+    Name(&'a str),
+    /// Signed up through the link, with an address that is theirs
+    Guest {
+        id: Uuid,
+        name: &'a str,
+        email: &'a str,
+    },
+}
+
+/// The one way into the plan: checks the places left, in total and of the variety, and that
+/// the person is not busy at that time. False when it does not fit. The task has to be locked.
+pub async fn take_place(
+    ctx: &mut Ctx,
+    event: Uuid,
+    task: &Task,
+    helper: Helper<'_>,
+    variant: Option<&str>,
+    alone: bool,
+    released: bool,
+) -> AppResult<bool> {
+    let limit = match variant {
+        Some(v) => *task.variants.get(v).ok_or_else(invalid)?,
+        None if task.variants.is_empty() => task.capacity,
+        None => return Err(invalid()),
+    };
+    let (user, guest, guest_id, email) = match helper {
+        Helper::Seller(user) => {
+            let email: Option<String> = sql_scalar!(
+                fetch_one,
+                ctx.conn(),
+                "SELECT lower(btrim(email)) FROM users WHERE id=$1",
+                user
+            );
+            (Some(user), None, None, email)
+        }
+        Helper::Name(name) => (None, Some(name), None, None),
+        Helper::Guest { id, name, email } => (None, Some(name), Some(id), Some(email.to_owned())),
+    };
+    let (total, selected): (i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT count(*),count(*) FILTER(WHERE variant IS NOT DISTINCT FROM $2) FROM volunteer_entries WHERE task_id=$1",
+        task.id,
+        variant
+    );
+    // Names written down by hand are one person each; with an address, the address counts,
+    // also when the same person signed up once with and once without their account
+    let busy: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS(SELECT FROM volunteer_entries e JOIN volunteer_tasks t ON t.id=e.task_id
+         LEFT JOIN users u ON u.id=e.user_id LEFT JOIN volunteer_guests g ON g.id=e.guest_id
+         WHERE e.event_id=$1
+           AND (e.user_id=$2 OR g.email=$8 OR lower(btrim(u.email))=$8
+                OR ($8 IS NULL AND e.guest_id IS NULL AND lower(e.guest)=lower($3)))
+           AND (t.id=$4 OR (NOT t.supplies AND NOT $5 AND t.starts<$6 AND t.ends>$7)))",
+        event,
+        user,
+        guest,
+        task.id,
+        task.supplies,
+        task.ends,
+        task.starts,
+        &email
+    );
+    if busy || total >= i64::from(task.capacity) || selected >= i64::from(limit) {
+        return Ok(false);
+    }
+    // Who signs up the evening before knows it already; who is put down by the
+    // organizer still gets the mail
+    let starts = DateTime::from_timestamp_millis(task.starts).ok_or_else(invalid)?;
+    let reminded_for = (alone && Utc::now() >= evening_before(starts)).then_some(task.starts);
+    sql_exec!(
+        ctx.conn(),
+        "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,guest_id,variant,reminded_for,released) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        event,
+        task.id,
+        user,
+        guest,
+        guest_id,
+        variant,
+        reminded_for,
+        released
+    );
+    Ok(true)
 }
 
 #[derive(Deserialize)]
@@ -199,9 +342,14 @@ enum Action {
         id: Uuid,
         released: bool,
     },
+    /// Opens tasks to people without an account, or closes them
+    External {
+        ids: Vec<Uuid>,
+        external: bool,
+    },
 }
 
-fn valid_name(s: &str) -> bool {
+pub fn valid_name(s: &str) -> bool {
     !s.trim().is_empty() && s.trim() == s && s.chars().count() <= 100
 }
 fn validate(t: &Details) -> AppResult<()> {
@@ -262,7 +410,7 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                 validate(&t)?;
                 sql_exec!(
                     ctx.conn(),
-                    "INSERT INTO volunteer_tasks(event_id,title,starts,ends,capacity,supplies,variants,instructions,permissions) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+                    "INSERT INTO volunteer_tasks(event_id,title,starts,ends,capacity,supplies,variants,instructions,permissions,sellers,external) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
                     event,
                     t.title,
                     t.starts,
@@ -271,7 +419,9 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                     t.supplies,
                     Json(t.variants),
                     t.instructions,
-                    event_roles::permission_names(&t.permissions)
+                    event_roles::permission_names(&t.permissions),
+                    t.sellers.unwrap_or(true),
+                    t.external.unwrap_or(false)
                 );
             }
         }
@@ -282,14 +432,15 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                 fetch_optional, ctx.conn(),
                 "UPDATE volunteer_tasks
                  SET title=$3, starts=$4, ends=$5, capacity=$6, supplies=$7, variants=$8, instructions=$9,
-                   permissions=$10
+                   permissions=$10, sellers=COALESCE($11,sellers),
+                   external=COALESCE($12,external)
                  WHERE event_id=$1 AND id=$2
                    AND $6::integer >= (SELECT count(*) FROM volunteer_entries WHERE task_id=$2)
                    AND ((starts=$4 AND ends=$5 AND supplies=$7 AND variants=$8)
                         OR NOT EXISTS(SELECT FROM volunteer_entries WHERE task_id=$2))
                  RETURNING id",
                 event,id,t.title,t.starts,t.ends,t.capacity,t.supplies,Json(t.variants),t.instructions,
-                event_roles::permission_names(&t.permissions)
+                event_roles::permission_names(&t.permissions),t.sellers,t.external
             );
             updated.ok_or_else(conflict)?;
             // Who is released for the shift has its new rights at once
@@ -318,69 +469,28 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             guest,
             variant,
         } => {
-            let task: Task = sql_as!(
-                fetch_optional,
-                ctx.conn(),
-                "SELECT * FROM volunteer_tasks WHERE event_id=$1 AND id=$2 FOR UPDATE",
-                event,
-                id
-            )
-            .ok_or_else(invalid)?;
-            if !manager && task.starts <= Utc::now().timestamp_millis() {
+            let task = lock_task(ctx, event, id).await?.ok_or_else(invalid)?;
+            if !manager && (!task.sellers || task.starts <= Utc::now().timestamp_millis()) {
                 return Err(conflict());
             }
-            let user = if let Some(name) = &guest {
-                if seller.is_some() || !valid_name(name) {
-                    return Err(invalid());
+            let user = seller.unwrap_or(uid);
+            let helper = match &guest {
+                Some(name) if seller.is_none() && valid_name(name) => Helper::Name(name),
+                Some(_) => return Err(invalid()),
+                None => {
+                    if !event_roles::has_role(ctx.conn(), event, user, Role::Seller).await? {
+                        return Err(invalid());
+                    }
+                    event_exclusions::assert_not_excluded(ctx.conn(), event, user).await?;
+                    rights.insert(user);
+                    Helper::Seller(user)
                 }
-                None
-            } else {
-                let user = seller.unwrap_or(uid);
-                if !event_roles::has_role(ctx.conn(), event, user, Role::Seller).await? {
-                    return Err(invalid());
-                }
-                event_exclusions::assert_not_excluded(ctx.conn(), event, user).await?;
-                Some(user)
             };
-            let limit = match &variant {
-                Some(v) => *task.variants.get(v).ok_or_else(invalid)?,
-                None if task.variants.is_empty() => task.capacity,
-                _ => return Err(invalid()),
-            };
-            let (total, selected): (i64, i64) = sql_as!(
-                fetch_one,
-                ctx.conn(),
-                "SELECT count(*),count(*) FILTER(WHERE variant IS NOT DISTINCT FROM $2) FROM volunteer_entries WHERE task_id=$1",
-                id,
-                &variant
-            );
-            let busy: bool = sql_scalar!(
-                fetch_one,ctx.conn(),
-                "SELECT EXISTS(SELECT FROM volunteer_entries e JOIN volunteer_tasks t ON t.id=e.task_id
-                 WHERE e.event_id=$1 AND (e.user_id=$2 OR lower(e.guest)=lower($3))
-                   AND (t.id=$4 OR (NOT t.supplies AND NOT $5 AND t.starts<$6 AND t.ends>$7)))",
-                event,user,&guest,id,task.supplies,task.ends,task.starts
-            );
-            if busy || total >= i64::from(task.capacity) || selected >= i64::from(limit) {
+            let alone = guest.is_none() && user == uid;
+            let variant = variant.as_deref();
+            if !take_place(ctx, event, &task, helper, variant, alone, manager).await? {
                 return Err(conflict());
             }
-            // Who signs up the evening before knows it already; who is put down by the
-            // organizer still gets the mail
-            let starts = DateTime::from_timestamp_millis(task.starts).ok_or_else(invalid)?;
-            let reminded_for =
-                (user == Some(uid) && Utc::now() >= evening_before(starts)).then_some(task.starts);
-            sql_exec!(
-                ctx.conn(),
-                "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,variant,reminded_for,released) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-                event,
-                id,
-                user,
-                guest,
-                variant,
-                reminded_for,
-                manager
-            );
-            rights.extend(user);
         }
         Action::Leave { id } => {
             let removed: Option<Option<Uuid>> = sql_scalar!(
@@ -421,6 +531,19 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             let user = user.ok_or_else(invalid)?;
             event_exclusions::assert_not_excluded(ctx.conn(), event, user).await?;
             rights.insert(user);
+        }
+        Action::External { ids, external } => {
+            let ids: BTreeSet<Uuid> = ids.into_iter().collect();
+            let changed = sql_exec!(
+                ctx.conn(),
+                "UPDATE volunteer_tasks SET external=$3 WHERE event_id=$1 AND id=ANY($2)",
+                event,
+                ids.iter().copied().collect::<Vec<_>>(),
+                external
+            );
+            if changed.rows_affected() != ids.len() as u64 {
+                return Err(invalid());
+            }
         }
     }
     for user in rights {

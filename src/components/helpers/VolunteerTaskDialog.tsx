@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Check,
   Mail,
+  Megaphone,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -60,6 +61,7 @@ export function VolunteerTaskDialog({
   busy,
   onClose,
   onEdit,
+  onMessage,
 }: {
   event: PlanningEvent;
   task: VolunteerTask;
@@ -70,6 +72,8 @@ export function VolunteerTaskDialog({
   busy: boolean;
   onClose: () => void;
   onEdit: () => void;
+  /** Writes to everybody in this task */
+  onMessage: () => void;
 }) {
   const { t } = useTranslation(['events', 'organizer']);
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
@@ -119,7 +123,7 @@ export function VolunteerTaskDialog({
                 {entries.map((entry) => {
                   const vendor = vendors.find((v) => v._id === entry.userId);
                   const name = entryName(entry, vendors);
-                  const mail = vendor?.email ?? vendor?.contactEmail;
+                  const mail = vendor?.email ?? vendor?.contactEmail ?? entry.guestEmail;
                   // Rights need an account; the owner has them all
                   const canHaveRights =
                     vendor && !vendor.managedByEventId && vendor._id !== event.organizerId;
@@ -171,7 +175,7 @@ export function VolunteerTaskDialog({
                           size="sm"
                           variant="soft"
                           disabled={busy}
-                          title={t('volunteers.releaseHint')}
+                          title={t('volunteerPlan.releaseHint', { ns: 'organizer' })}
                           aria-label={t('volunteers.releaseFor', { name })}
                           onClick={() => release(true)}
                         >
@@ -258,8 +262,10 @@ export function VolunteerTaskDialog({
                 })}
               </ul>
             )}
-            {entries.some((entry) => entry.userId) && task.starts > now && (
-              <p className="text-xs text-muted-foreground">{t('volunteers.reminderHint')}</p>
+            {entries.some((entry) => entry.userId || entry.guestEmail) && task.starts > now && (
+              <p className="text-xs text-muted-foreground">
+                {t('volunteerPlan.reminderHint', { ns: 'organizer' })}
+              </p>
             )}
           </section>
 
@@ -283,6 +289,11 @@ export function VolunteerTaskDialog({
                   void save({ type: 'delete', id: task.id }).then((done) => done && onClose())
                 }
               />
+            )}
+            {entries.length > 0 && (
+              <Button variant="outline" onClick={onMessage}>
+                <Megaphone /> {t('volunteerPlan.messageTask', { ns: 'organizer' })}
+              </Button>
             )}
             <Button variant="outline" onClick={onEdit}>
               <Pencil /> {t('volunteers.edit')}

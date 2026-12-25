@@ -365,10 +365,14 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 18] = [
+    let statements: [(&str, Option<i32>); 19] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
+        ),
+        (
+            super::volunteer_guests::CLEAN_UP_SQL,
+            Some(retention.walk_in_contact_days),
         ),
         // Only the last day counts (`invitation_lists::MAX_PER_DAY`)
         (
