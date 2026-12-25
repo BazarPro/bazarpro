@@ -934,9 +934,9 @@ pub async fn store_numbers_until(
 /// show it; the others only help and get no number (#471).
 pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -> AppResult<()> {
     require_organizer(ctx, from).await?;
-    let helpers: Vec<(Uuid, Option<Vec<String>>, bool, Option<i32>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT user_id, permissions, sells, number FROM (
+    type Helper = (Uuid, Option<Vec<String>>, bool, Option<i32>);
+    let helpers: Vec<Helper> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT user_id, permissions, sells, number FROM (
                SELECT h.user_id, h.permissions,
                  EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = $1
                            AND r.user_id = h.user_id AND {SELLS}) AS sells,
@@ -944,11 +944,11 @@ pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -
                   WHERE s.event_id = $1 AND s.user_id = h.user_id) AS number, h.created_at
                FROM (SELECT r.* {TEAM_SQL}) h) helpers
              ORDER BY number NULLS LAST, created_at"
-        )))
-        .bind(from)
-        .bind(viewer)
-        .fetch_all(ctx.conn())
-        .await?;
+    )))
+    .bind(from)
+    .bind(viewer)
+    .fetch_all(ctx.conn())
+    .await?;
     let numbered = keeps_seller_numbers(event);
     let highest = helpers
         .iter()

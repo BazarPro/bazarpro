@@ -12,7 +12,8 @@ import { OverviewShortcuts } from './OverviewShortcuts';
 const connection = vi.hoisted(() => ({ connected: true }));
 vi.mock('../../../../../lib/api/react', () => ({
   // The earlier bazaars, for the shortcut to the comparison
-  useQuery: (_: unknown, args: unknown) => (args === 'skip' ? undefined : [{ _id: 'earlier' }]),
+  useOptionalQuery: (_: unknown, args: unknown) =>
+    args === 'skip' ? undefined : [{ _id: 'earlier' }],
   useConnected: () => connection.connected,
   useApiClient: () => ({
     answeredAt: () => new Date('2026-12-05T10:12:00').getTime(),
