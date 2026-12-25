@@ -134,13 +134,26 @@ async fn not_once_the_item_is_sold_handed_back_or_settled(db: PgPool) {
         undo(&desk, returned).await.body["code"],
         "product.undoAcceptReturned"
     );
-    // The cron returned it, nobody saw it: it may never have been there
-    exec!(
-        &db,
-        "UPDATE event_products SET auto_returned_at = now() WHERE id = $1",
-        returned
-    );
-    undo(&desk, returned).await.ok();
+    // The cron returned it, nobody saw it: it may never have been there. Until somebody hands
+    // it back after all (#468)
+    for handed_back in [true, false] {
+        exec!(
+            &db,
+            "UPDATE event_products SET auto_returned_at = now() WHERE id = $1",
+            returned
+        );
+        if handed_back {
+            set_status(&desk, returned, "returned", &desk.team)
+                .await
+                .ok();
+            assert_eq!(
+                undo(&desk, returned).await.body["code"],
+                "product.undoAcceptReturned"
+            );
+        } else {
+            undo(&desk, returned).await.ok();
+        }
+    }
 
     // Only who may take items in
     let (_, left) = desk.item("Rad", 80.0).await;
