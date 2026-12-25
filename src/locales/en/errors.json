@@ -357,6 +357,10 @@
     "noNumbers": "Seller numbers are only reserved if this bazaar prints them on its labels.",
     "numbersUntil": "Please choose a time in the future and before the bazaar ends."
   },
+  "bazaarAlert": {
+    "unknownPlace": "We don’t know this place. Try the postal code.",
+    "radius": "Please choose a radius from the list."
+  },
   "helper": {
     "intake": "The organizer has not allowed you to do the intake.",
     "sale": "The organizer has not allowed you to use the cash desk.",

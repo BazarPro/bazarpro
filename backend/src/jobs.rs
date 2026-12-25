@@ -436,6 +436,13 @@ pub const CRONS: &[CronJob] = &[
         kind: "invitationLists.sendDue",
         payload: || serde_json::json!({}),
     },
+    // Newly opened registrations near a saved place (#445): soon, places can be few
+    CronJob {
+        name: "opened registrations",
+        schedule: "*/5 * * * *",
+        kind: "bazaarAlerts.sendOpened",
+        payload: || serde_json::json!({}),
+    },
     // Totals of users and items for the admin overview
     CronJob {
         name: "platform stats",

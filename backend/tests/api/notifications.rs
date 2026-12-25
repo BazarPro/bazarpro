@@ -42,7 +42,7 @@ async fn all_categories_are_on_by_default_and_can_be_switched_off(db: PgPool) {
         .await;
     assert_eq!(
         prefs.body["value"],
-        json!({ "buyer": true, "offers": true, "organizer": true, "questions": true, "reminders": true, "sales": true })
+        json!({ "buyer": true, "nearby": true, "offers": true, "organizer": true, "questions": true, "reminders": true, "sales": true })
     );
     assert_eq!(
         app.query("notifications.getMyNotificationPrefs", json!({}), None)

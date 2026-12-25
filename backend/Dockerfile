@@ -31,6 +31,7 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
     && cargo build --release --target "$(cat /rust-target)" && rm -rf src
 COPY src/locales /app/src/locales
 COPY src/shared/*.json /app/src/shared/
+COPY src/assets/postal-centroids.json /app/src/assets/postal-centroids.json
 COPY backend/migrations ./migrations
 COPY backend/src ./src
 RUN touch src/main.rs src/lib.rs && cargo build --release --target "$(cat /rust-target)" \

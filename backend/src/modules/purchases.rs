@@ -496,8 +496,8 @@ async fn notify_seller(
                 .collect(),
                 detail_style,
                 link: t.link("sale.one.link", "/my-products"),
-                more: None,
                 footnote: Some(t.t(footnote_key, &[])),
+                ..Content::default()
             },
             Some(Area::Sales),
             Duration::zero(),
@@ -540,8 +540,8 @@ async fn notify_seller(
                 details,
                 detail_style,
                 link: t.link("sale.many.link", "/my-sales"),
-                more: None,
                 footnote: Some(t.t(footnote_key, &[])),
+                ..Content::default()
             }
         },
         Some(Area::Sales),

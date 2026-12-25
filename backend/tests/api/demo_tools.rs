@@ -420,12 +420,22 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         .await;
     assert_eq!(past.body["code"], "join.past");
 
+    exec!(
+        &db,
+        "INSERT INTO bazaar_openings (event_id) VALUES ($1)",
+        event
+    );
     // And back again: the reminders are due once more
     app.mutation("demoTools.shiftEvent", shift(5 * 24 * 60), None)
         .await
         .ok();
     let after = dates(&db, event).await;
     assert_eq!((after.0, after.1, after.5), (before.0, before.1, None));
+    let announced: i64 = sqlx::query_scalar("SELECT count(*) FROM bazaar_openings")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(announced, 0, "its opening is news again");
     assert_eq!(published().await, start - Duration::days(2));
     let row: (i64, Option<i64>) = sqlx::query_as(shifts).fetch_one(&db).await.unwrap();
     assert_eq!(row, (ms(start), None));

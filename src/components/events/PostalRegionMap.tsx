@@ -1,5 +1,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from 'react';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
@@ -24,7 +28,8 @@ export type MapData = Pick<
 /** What the map shows in full: the circle around a point, or all of the map. */
 export type MapFocus = { center: Point; km: number } | 'country';
 
-interface View {
+/** Which part of the map shows */
+export interface View {
   /** Centre of the view in map units */
   x: number;
   y: number;
@@ -61,13 +66,44 @@ const OVERSCAN = 0.4;
 const MAX_STRETCH = 2.5;
 /** Quiet time after the last zoom by touchpad or wheel before the map is drawn sharp */
 const WHEEL_SETTLE_MS = 160;
+/** How far an arrow key moves the map */
+const KEY_STEP_PX = 80;
+const KEY_DIRECTIONS: Record<string, Point | undefined> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** What an overlay needs to place itself on the drawing. */
+export interface MapOverlay {
+  /** Map units per pixel of the drawing */
+  upp: number;
+  /** Where a point lies, in pixels of the overlay; `shown`: within the frame */
+  place: (point: Point) => { left: number; top: number; shown: boolean };
+  /** Glides to the points; false when they stay less than `gap` pixels apart up close */
+  zoomTo: (points: readonly Point[], gap: number) => boolean;
+}
 
 export interface PostalRegionMapProps {
   data: MapData;
   /** Keys of the areas, e.g. "DE:890" */
   selected: ReadonlySet<string>;
   partial: ReadonlySet<string>;
-  onToggle: (key: string) => void;
+  /** Without it no areas are picked: the map only shows */
+  onToggle?: (key: string) => void;
+  /** What the map is, for screen readers */
+  label?: string;
+  /** Drawn on top, e.g. markers; with it the map moves by keyboard as well */
+  overlay?: (map: MapOverlay) => ReactNode;
+  /** A click or tap that hits no part of the overlay */
+  onTap?: () => void;
+  /** Map units per pixel at the closest view, for places that are only roughly known */
+  closest?: number;
+  /** Shown first instead of `focus`: where the user left the map */
+  start?: View;
+  /** The map came to rest elsewhere, by the user or by another `focus` */
+  onRest?: (view: View) => void;
   /** The bazaar's place */
   venue?: Point;
   venueLabel?: string;
@@ -103,9 +139,15 @@ export const PostalRegionMap = memo(function PostalRegionMap({
   here,
   circle,
   focus,
+  label,
+  overlay,
+  onTap,
+  closest = 0,
+  start,
+  onRest,
   className,
 }: PostalRegionMapProps) {
-  const { t } = useTranslation('organizer');
+  const { t } = useTranslation('events');
   const frame = useRef<HTMLDivElement>(null);
   /** Wraps the SVG: a transform on the SVG itself makes Chrome paint all of it again */
   const layer = useRef<HTMLDivElement>(null);
@@ -159,7 +201,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
       upp: Math.max((maxX - minX) / size.width, (maxY - minY) / size.height) * 1.06,
     };
   }, [data.bounds, size.width, size.height]);
-  const minUpp = countryView ? Math.min(countryView.upp / 40, 4) : 1;
+  const minUpp = Math.max(countryView ? Math.min(countryView.upp / 40, 4) : 1, closest);
   const maxUpp = countryView ? countryView.upp * 1.6 : 1;
   const limits = useRef({ min: minUpp, max: maxUpp });
   limits.current = { min: minUpp, max: maxUpp };
@@ -193,7 +235,24 @@ export const PostalRegionMap = memo(function PostalRegionMap({
     previousTarget.current = target;
   }, [target]);
 
-  const drawnView = view ?? target;
+  // Where the user left the map, kept until it moves for the first time
+  const startView = useMemo((): View | null => {
+    if (!start || !countryView) return null;
+    const [minX, minY, maxX, maxY] = data.bounds;
+    return {
+      x: Math.min(Math.max(start.x, minX), maxX),
+      y: Math.min(Math.max(start.y, minY), maxY),
+      upp: Math.min(Math.max(start.upp, minUpp), maxUpp),
+    };
+    // Only what it starts with counts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!countryView]);
+  /** The focus `startView` stands for: only another one moves the map */
+  const startedFor = useRef<View | null>(null);
+
+  const drawnView = view ?? (target && (startView ?? target));
+  const onRestRef = useRef(onRest);
+  onRestRef.current = onRest;
 
   /**
    * Moving the map without React: `live` is the view on screen, `drawn` the one the SVG
@@ -246,7 +305,47 @@ export const PostalRegionMap = memo(function PostalRegionMap({
       moving(false);
     };
     const clamp = (upp: number) => Math.min(Math.max(upp, limits.current.min), limits.current.max);
-    return { live, drawn, animation, show, draw, fits, moving, stop, follow, settle, clamp };
+    /** Settled by the user or a glide, not for the first time */
+    const rest = (next: View) => {
+      settle(next);
+      onRestRef.current?.(next);
+    };
+    const glide = (to: View) => {
+      const from = live.current;
+      if (!from || typeof requestAnimationFrame === 'undefined') {
+        settle(to);
+        return;
+      }
+      const keep = (next: View) => {
+        if (!fits(next)) draw(envelope(next, to, sizeRef.current));
+      };
+      stop();
+      keep(from);
+      moving(true);
+      // From the first frame on: its time may lie before now
+      let begin: number | undefined;
+      const step = (now: number) => {
+        begin ??= now;
+        const progress = Math.min(Math.max((now - begin) / ANIMATION_MS, 0), 1);
+        if (progress >= 1) {
+          animation.current = null;
+          rest(to);
+          return;
+        }
+        const ease = 1 - (1 - progress) ** 3;
+        // Zoom evenly on the log scale
+        const next = {
+          x: from.x + (to.x - from.x) * ease,
+          y: from.y + (to.y - from.y) * ease,
+          upp: Math.exp(Math.log(from.upp) + (Math.log(to.upp) - Math.log(from.upp)) * ease),
+        };
+        keep(next);
+        show(next);
+        animation.current = requestAnimationFrame(step);
+      };
+      animation.current = requestAnimationFrame(step);
+    };
+    return { live, drawn, moving, stop, follow, show, settle, rest, glide, clamp };
   }, []);
 
   // The SVG is drawn for a new view: the transform now starts from there
@@ -259,42 +358,16 @@ export const PostalRegionMap = memo(function PostalRegionMap({
   // Glide to the new focus, e.g. while the radius grows
   useEffect(() => {
     if (!target) return;
+    if (startView && (startedFor.current ??= target) === target) return;
     const from = map.live.current;
     const there = from && from.x === target.x && from.y === target.y && from.upp === target.upp;
-    if (!from || there || typeof requestAnimationFrame === 'undefined') {
+    if (!from || there) {
       map.settle(target);
       return;
     }
-    const keep = (next: View) => {
-      if (!map.fits(next)) map.draw(envelope(next, target, sizeRef.current));
-    };
-    map.stop();
-    keep(from);
-    map.moving(true);
-    // From the first frame on: its time may lie before now
-    let start: number | undefined;
-    const step = (now: number) => {
-      start ??= now;
-      const progress = Math.min(Math.max((now - start) / ANIMATION_MS, 0), 1);
-      if (progress >= 1) {
-        map.animation.current = null;
-        map.settle(target);
-        return;
-      }
-      const ease = 1 - (1 - progress) ** 3;
-      // Zoom evenly on the log scale
-      const next = {
-        x: from.x + (target.x - from.x) * ease,
-        y: from.y + (target.y - from.y) * ease,
-        upp: Math.exp(Math.log(from.upp) + (Math.log(target.upp) - Math.log(from.upp)) * ease),
-      };
-      keep(next);
-      map.show(next);
-      map.animation.current = requestAnimationFrame(step);
-    };
-    map.animation.current = requestAnimationFrame(step);
+    map.glide(target);
     return map.stop;
-  }, [map, target]);
+  }, [map, target, startView]);
 
   // A pinch on the touchpad, or Ctrl and the wheel, zooms; the plain wheel scrolls the page
   useEffect(() => {
@@ -319,7 +392,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
         upp,
       });
       clearTimeout(timer);
-      timer = setTimeout(() => map.live.current && map.settle(map.live.current), WHEEL_SETTLE_MS);
+      timer = setTimeout(() => map.live.current && map.rest(map.live.current), WHEEL_SETTLE_MS);
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => {
@@ -414,7 +487,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
         return;
       }
     }
-    if (event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse' || !onToggle) return;
     // The tooltip follows the mouse without React; a render only for another area
     const box = boxOfFrame();
     if (box) {
@@ -435,18 +508,20 @@ export const PostalRegionMap = memo(function PostalRegionMap({
         gesture.current = { kind: 'drag', id, ...point, view: map.live.current, moved: true };
       } else if (rest.length === 0) {
         gesture.current = null;
-        if (map.live.current) map.settle(map.live.current);
+        if (map.live.current) map.rest(map.live.current);
       }
       return;
     }
     if (!current || current.id !== event.pointerId) return;
     gesture.current = null;
     if (current.moved) {
-      if (map.live.current) map.settle(map.live.current);
+      if (map.live.current) map.rest(map.live.current);
       return;
     }
-    const key = tap ? areaUnder(current.x, current.y) : null;
-    if (key) onToggle(key);
+    if (!tap) return;
+    onTap?.();
+    const key = onToggle ? areaUnder(current.x, current.y) : null;
+    if (key) onToggle?.(key);
   };
 
   const placeTooltip = useCallback((element: HTMLDivElement | null) => {
@@ -455,6 +530,48 @@ export const PostalRegionMap = memo(function PostalRegionMap({
     element.style.left = `${hoverAt.current.x}px`;
     element.style.top = `${hoverAt.current.y}px`;
   }, []);
+
+  const zoom = (factor: number) => {
+    const current = map.live.current;
+    if (current) map.rest({ ...current, upp: map.clamp(current.upp * factor) });
+  };
+  const zoomTo = (points: readonly Point[], gap: number): boolean => {
+    const current = map.live.current;
+    const { min } = limits.current;
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const [minX, maxX] = [Math.min(...xs), Math.max(...xs)];
+    const [minY, maxY] = [Math.min(...ys), Math.max(...ys)];
+    const apart = Math.max(maxX - minX, maxY - minY) / min >= gap;
+    if (!current || !apart || current.upp <= min * 1.01) return false;
+    const { width, height } = sizeRef.current;
+    const fit = Math.max((maxX - minX) / width, (maxY - minY) / height) / 0.6;
+    map.glide({
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+      upp: map.clamp(Math.min(fit, current.upp / 1.6)),
+    });
+    // The marker pressed goes away: the keyboard stays on the map
+    frame.current?.focus({ preventScroll: true });
+    return true;
+  };
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    const current = map.live.current;
+    if (!current || event.ctrlKey || event.metaKey || event.altKey) return;
+    const direction = KEY_DIRECTIONS[event.key];
+    if (direction) {
+      const step = KEY_STEP_PX * current.upp;
+      map.stop();
+      map.rest({
+        ...current,
+        x: current.x + direction[0] * step,
+        y: current.y + direction[1] * step,
+      });
+    } else if (event.key === '+' || event.key === '=') zoom(1 / 1.6);
+    else if (event.key === '-') zoom(1.6);
+    else return;
+    event.preventDefault();
+  };
 
   const order = useMemo(() => labelOrder(data), [data]);
   const areaOrder = useMemo(
@@ -507,8 +624,9 @@ export const PostalRegionMap = memo(function PostalRegionMap({
   return (
     <div
       ref={frame}
+      {...(overlay && { role: 'group', tabIndex: 0, 'aria-label': label, onKeyDown })}
       className={cn(
-        'relative overflow-hidden rounded-xl border bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] [background-size:14px_14px] bg-muted/30 select-none',
+        'relative overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-ring rounded-xl border bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] [background-size:14px_14px] bg-muted/30 select-none',
         className
       )}
     >
@@ -525,7 +643,9 @@ export const PostalRegionMap = memo(function PostalRegionMap({
         >
           <svg
             role="img"
-            aria-label={t('region.mapLabel')}
+            // With an overlay the frame has the name
+            aria-hidden={!!overlay || undefined}
+            aria-label={label ?? t('map.mapLabel')}
             viewBox={viewBox.join(' ')}
             width={fullWidth}
             height={fullHeight}
@@ -554,7 +674,13 @@ export const PostalRegionMap = memo(function PostalRegionMap({
                 <rect width={px(3)} height={px(7)} className="fill-primary/45" />
               </pattern>
             </defs>
-            <MapShapes data={data} selected={selected} partial={partial} shown={shown} />
+            <MapShapes
+              data={data}
+              selected={selected}
+              partial={partial}
+              shown={shown}
+              soft={!!overlay}
+            />
             {hoveredArea && (
               <path
                 d={hoveredArea.d}
@@ -581,9 +707,9 @@ export const PostalRegionMap = memo(function PostalRegionMap({
                 />
                 <g transform={`translate(${circle.center[0]} ${circle.center[1] - circleRadius})`}>
                   <rect
-                    x={px(-24)}
+                    x={px(-28)}
                     y={px(-11)}
-                    width={px(48)}
+                    width={px(56)}
                     height={px(22)}
                     rx={px(11)}
                     className="fill-primary"
@@ -595,7 +721,7 @@ export const PostalRegionMap = memo(function PostalRegionMap({
                     fontWeight={600}
                     className="fill-primary-foreground"
                   >
-                    {t('region.km', { km: circle.km })}
+                    {t('map.km', { km: circle.km })}
                   </text>
                 </g>
               </g>
@@ -637,6 +763,20 @@ export const PostalRegionMap = memo(function PostalRegionMap({
               </g>
             )}
           </svg>
+          {overlay?.({
+            upp,
+            zoomTo,
+            place: ([x, y]) => {
+              const at = { left: (x - left) / upp, top: (y - top) / upp };
+              const inset = { left: size.width * OVERSCAN, top: size.height * OVERSCAN };
+              const shown =
+                at.left >= inset.left &&
+                at.left <= inset.left + size.width &&
+                at.top >= inset.top &&
+                at.top <= inset.top + size.height;
+              return { ...at, shown };
+            },
+          })}
         </div>
       )}
 
@@ -645,9 +785,9 @@ export const PostalRegionMap = memo(function PostalRegionMap({
           ref={placeTooltip}
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+12px)] whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background shadow-md"
         >
-          {areaName(hovered, t('region.areaTooltip', { prefix: splitKey(hovered).prefix }))}
+          {areaName(hovered, t('map.areaTooltip', { prefix: splitKey(hovered).prefix }))}
           {' · '}
-          {selected.has(hovered) ? t('region.areaRemove') : t('region.areaAdd')}
+          {selected.has(hovered) ? t('map.areaRemove') : t('map.areaAdd')}
           {hoveredArea?.n?.length ? (
             <span className="block font-normal opacity-80">{hoveredArea.n.join(', ')}</span>
           ) : null}
@@ -655,28 +795,13 @@ export const PostalRegionMap = memo(function PostalRegionMap({
       )}
 
       <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-lg border bg-card/95 shadow-sm backdrop-blur">
-        <MapButton
-          label={t('region.zoomIn')}
-          onClick={() => {
-            const current = map.live.current;
-            if (current) map.settle({ ...current, upp: map.clamp(current.upp / 1.6) });
-          }}
-        >
+        <MapButton label={t('map.zoomIn')} onClick={() => zoom(1 / 1.6)}>
           <Plus className="h-4 w-4" />
         </MapButton>
-        <MapButton
-          label={t('region.zoomOut')}
-          onClick={() => {
-            const current = map.live.current;
-            if (current) map.settle({ ...current, upp: map.clamp(current.upp * 1.6) });
-          }}
-        >
+        <MapButton label={t('map.zoomOut')} onClick={() => zoom(1.6)}>
           <Minus className="h-4 w-4" />
         </MapButton>
-        <MapButton
-          label={t('region.wholeMap')}
-          onClick={() => countryView && map.settle(countryView)}
-        >
+        <MapButton label={t('map.wholeMap')} onClick={() => countryView && map.rest(countryView)}>
           <Maximize2 className="h-3.5 w-3.5" />
         </MapButton>
       </div>
@@ -748,12 +873,15 @@ const MapShapes = memo(function MapShapes({
   selected,
   partial,
   shown,
+  soft,
 }: {
   data: MapData;
   selected: ReadonlySet<string>;
   partial: ReadonlySet<string>;
   /** minX, minY, maxX, maxY of the drawing */
   shown: readonly number[];
+  /** The areas are the ground for an overlay, not what the map is about */
+  soft: boolean;
 }) {
   const areas = useMemo(() => areasIn(data.areas, shown), [data, shown]);
   const regionBorders = useMemo(
@@ -798,7 +926,7 @@ const MapShapes = memo(function MapShapes({
                 d={paths[kind]}
                 data-areas={kind}
                 fill={kind === 'partial' ? 'url(#postal-partial)' : undefined}
-                className={AREA_FILL[kind]}
+                className={soft && kind === 'selected' ? 'fill-primary/20' : AREA_FILL[kind]}
                 vectorEffect="non-scaling-stroke"
               />
             )

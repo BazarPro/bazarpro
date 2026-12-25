@@ -11,6 +11,7 @@ import { InfoTip } from '../../../components/ui/info-tip';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { FORM_ROWS, FormSection } from '../../../components/ui/form-section';
 import { Label } from '../../../components/ui/label';
+import { NearbyNotificationRow } from './NearbyNotificationRow';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 
 /** The other categories explain themselves by their title */
@@ -49,6 +50,7 @@ export function NotificationsCard() {
     >
       {prefs
         ? NOTIFICATION_CATEGORIES.map((category) => {
+            if (category === 'nearby') return <NearbyNotificationRow key={category} />;
             const description = NOTIFICATION_HINTS.includes(category)
               ? t(`notifications.categories.${category}.description` as never)
               : null;

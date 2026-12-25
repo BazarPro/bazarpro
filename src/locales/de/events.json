@@ -697,6 +697,46 @@
       "past": "schon vorbei, die letzten zuerst"
     },
     "allUnknown": "– alle, nach Datum",
-    "over": "Vorbei"
+    "over": "Vorbei",
+    "display": {
+      "label": "Ansicht",
+      "list": "Liste",
+      "map": "Karte"
+    },
+    "onMap": {
+      "label": "Karte der gefundenen Basare. Mit den Pfeiltasten verschieben, mit Plus und Minus zoomen. Dieselben Basare stehen in der Liste.",
+      "approximate": "Die Lage ist ungefähr: eingezeichnet ist das Gebiet der Postleitzahl, nicht die Adresse.",
+      "group_one": "{{count}} Basar zeigen",
+      "group_other": "{{count}} Basare zeigen",
+      "selected": "Ausgewählte Basare",
+      "open": "Zum Basar",
+      "unplaced_one": "{{count}} Basar ohne bekannten Ort steht nur in der Liste.",
+      "unplaced_other": "{{count}} Basare ohne bekannten Ort stehen nur in der Liste.",
+      "toList": "Liste zeigen",
+      "failed": "Die Karte konnte nicht geladen werden. Hier ist die Liste."
+    }
+  },
+  "alert": {
+    "button": "Benachrichtigen",
+    "buttonOn": "{{place}} · {{km}} km",
+    "buttonOnLabel": "Mails zu neuen Basaren: {{place}}, {{km}} km. Ändern",
+    "title": "Neue Basare per E-Mail",
+    "text": "Du bekommst eine Mail, sobald du dich bei einem Basar im Umkreis als Verkäufer anmelden kannst.",
+    "notHere": "Deinen Standort speichern wir nicht. Gib stattdessen PLZ oder Ort ein.",
+    "enable": "E-Mails einschalten",
+    "remove": "Nicht mehr benachrichtigen",
+    "forget": "Ort löschen",
+    "saved": "Wir schreiben dir, sobald in der Nähe eine Anmeldung öffnet.",
+    "removed": "Du bekommst keine Mails zu neuen Basaren mehr."
+  },
+  "map": {
+    "mapLabel": "Karte der Postleitzahlgebiete",
+    "areaTooltip": "PLZ {{prefix}}…",
+    "areaAdd": "antippen zum Hinzufügen",
+    "areaRemove": "antippen zum Entfernen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "wholeMap": "Ganze Karte zeigen",
+    "km": "{{km}} km"
   }
 }

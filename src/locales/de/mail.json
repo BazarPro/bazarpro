@@ -12,7 +12,8 @@
     "questions": "Fragen",
     "buyer": "Meine Vorschläge und Fragen",
     "reminders": "Erinnerungen zum Basar",
-    "organizer": "Nachrichten vom Veranstalter"
+    "organizer": "Nachrichten vom Veranstalter",
+    "nearby": "Neue Anmeldungen in deiner Nähe"
   },
   "common": {
     "unknown": "Unbekannt",
@@ -430,6 +431,20 @@
       "text": "Lege als Nächstes deine Artikel an. Danach druckst du unter „Meine Artikel“ die Etiketten.",
       "textClosed": "Alles Weitere findest du auf der Seite des Basars.",
       "link": "Artikel anlegen"
+    }
+  },
+  "nearby": {
+    "one": {
+      "subject": "Anmeldung offen: {{event}}",
+      "heading": "Neuer Basar in deiner Nähe",
+      "text": "Bei „{{event}}“ kannst du dich ab jetzt als Verkäufer anmelden.",
+      "link": "Zum Basar"
+    },
+    "many": {
+      "subject": "{{count}} Basare in deiner Nähe: Anmeldung offen",
+      "heading": "Neue Basare in deiner Nähe",
+      "text": "Bei {{count}} Basaren kannst du dich ab jetzt als Verkäufer anmelden:",
+      "link": "Alle in der Suche ansehen"
     }
   },
   "application": {

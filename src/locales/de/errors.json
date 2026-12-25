@@ -357,6 +357,10 @@
     "noNumbers": "Verkäufernummern werden nur reserviert, wenn sie bei diesem Basar auf den Etiketten stehen.",
     "numbersUntil": "Bitte wähle einen Zeitpunkt in der Zukunft und vor dem Ende des Basars."
   },
+  "bazaarAlert": {
+    "unknownPlace": "Diesen Ort kennen wir nicht. Versuch es mit der Postleitzahl.",
+    "radius": "Bitte wähle einen Umkreis aus der Liste."
+  },
   "helper": {
     "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",
     "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben.",

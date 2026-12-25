@@ -12,7 +12,8 @@
     "questions": "Questions",
     "buyer": "My offers and questions",
     "reminders": "Bazaar reminders",
-    "organizer": "Messages from the organizer"
+    "organizer": "Messages from the organizer",
+    "nearby": "New registrations near you"
   },
   "common": {
     "unknown": "Unknown",
@@ -430,6 +431,20 @@
       "text": "Add your items next. Then print the labels under “My items”.",
       "textClosed": "You find everything else on the bazaar page.",
       "link": "Add items"
+    }
+  },
+  "nearby": {
+    "one": {
+      "subject": "Registration open: {{event}}",
+      "heading": "New bazaar near you",
+      "text": "You can now register as a seller at “{{event}}”.",
+      "link": "Open bazaar"
+    },
+    "many": {
+      "subject": "{{count}} bazaars near you: registration open",
+      "heading": "New bazaars near you",
+      "text": "You can now register as a seller at {{count}} bazaars:",
+      "link": "See all in the search"
     }
   },
   "application": {

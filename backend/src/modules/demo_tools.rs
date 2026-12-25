@@ -468,6 +468,14 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         args.minutes as i32
     );
     ctx.touch(Topic::Slots(event.id));
+    if forgets {
+        // Mailed to who waits for bazaars nearby once its registration opens again
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM bazaar_openings WHERE event_id = $1",
+            event.id
+        );
+    }
     // Single invitations have no plan, they only wait for the publication. Mails already sent
     // get older with the bazaar, so the reminder comes due
     sql_exec!(

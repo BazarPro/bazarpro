@@ -8,6 +8,7 @@ mod common;
 
 mod account_deletion;
 mod auth;
+mod bazaar_alerts;
 mod broadcasts;
 mod categories;
 mod demo;
