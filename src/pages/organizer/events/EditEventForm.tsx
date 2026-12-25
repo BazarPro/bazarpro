@@ -36,6 +36,7 @@ import {
   MAX_EXTRA_DATE_TEXT,
   itemRegistrationClosesAt,
   resolveEventFeatures,
+  type EventFeatures,
   type StoredEventFeatures,
 } from '../../../shared/eventFeatures';
 import {
@@ -286,6 +287,10 @@ const buildEventSchema = (
         cardPayments: z.boolean(),
         bankTransfer: z.boolean(),
         directSale: z.boolean(),
+        reservations: z.boolean(),
+        reservationsStartAt: z.string(),
+        reservationsEndAt: z.string(),
+        reservationsPickupUntil: z.string(),
         purchaseProofs: z.object({
           mode: z.enum(['off', 'request', 'suggest', 'all']),
           minimum: z.number().min(0).nullish(),
@@ -437,6 +442,25 @@ const buildEventSchema = (
       {
         ...zodMessage('form.discountInEvent', 'organizer'),
         path: ['features', 'discountStartsAt'],
+      }
+    )
+    .refine(
+      ({ features, startDate, endDate }) => {
+        const start = new Date(startDate).getTime();
+        const end = new Date(endDate).getTime();
+        if (!takesReservations(features) || Number.isNaN(start) || Number.isNaN(end)) return true;
+        const time = (value: string, otherwise: number) =>
+          value ? new Date(value).getTime() : otherwise;
+        const closes = time(features.reservationsEndAt, start);
+        const until = time(features.reservationsPickupUntil, end);
+        // Same rule as `check_times` in the backend
+        return (
+          time(features.reservationsStartAt, -Infinity) < closes && closes <= until && until <= end
+        );
+      },
+      {
+        ...zodMessage('features.reservationTimes', 'organizer'),
+        path: ['features', 'reservationsEndAt'],
       }
     )
     .refine(
@@ -677,6 +701,16 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     cardPayments: features.cardPayments,
     bankTransfer: features.bankTransfer,
     directSale: features.directSale,
+    reservations: features.reservations,
+    reservationsStartAt: features.reservationsStartAt
+      ? formatForDateTimeLocal(features.reservationsStartAt)
+      : '',
+    reservationsEndAt: features.reservationsEndAt
+      ? formatForDateTimeLocal(features.reservationsEndAt)
+      : '',
+    reservationsPickupUntil: features.reservationsPickupUntil
+      ? formatForDateTimeLocal(features.reservationsPickupUntil)
+      : '',
     purchaseProofs: features.purchaseProofs ?? {
       mode: 'off',
       minimum: 250,
@@ -793,6 +827,13 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     // Nothing is paid out at a direct sale
     bankTransfer: features.bankTransfer && !features.directSale,
     directSale: features.directSale,
+    reservations: takesReservations(features),
+    reservationsStartAt: timeFromForm(takesReservations(features), features.reservationsStartAt),
+    reservationsEndAt: timeFromForm(takesReservations(features), features.reservationsEndAt),
+    reservationsPickupUntil: timeFromForm(
+      takesReservations(features),
+      features.reservationsPickupUntil
+    ),
     purchaseProofs: features.purchaseProofs,
     // Sent in full: without a time the window is gone
     registrationOpen: features.registrationOpen,
@@ -825,6 +866,13 @@ function storedFeatures({
     minCommission: minCommission ?? undefined,
     eventType: eventType ?? undefined,
   } satisfies StoredEventFeatures;
+}
+
+/** The switch is off for everybody without the online list, and with a direct sale. */
+function takesReservations(
+  features: Pick<EventFeatures, 'reservations' | 'publicCatalog' | 'directSale'>
+): boolean {
+  return features.reservations && features.publicCatalog && !features.directSale;
 }
 
 /** A datetime-local value as timestamp; nothing while its switch is off. */
@@ -890,7 +938,7 @@ function formatForDateTimeLocal(timestamp: number): string {
  */
 const SECTION_FIELDS = {
   basics: ['title', 'location', 'address', 'startDate', 'endDate'],
-  sale: ['features.maxDiscountPercent', 'features.discountStartsAt'],
+  sale: ['features.maxDiscountPercent', 'features.discountStartsAt', 'features.reservationsEndAt'],
   items: [
     'categories',
     'features.maxItemsPerSeller',
@@ -1559,6 +1607,9 @@ export function EditEventForm({
         registrationEndsAt: features.registrationEndsAt ?? '',
         itemRegistrationEndsAt: features.itemRegistrationEndsAt ?? '',
         discountStartsAt: features.discountStartsAt ?? '',
+        reservationsStartAt: features.reservationsStartAt ?? '',
+        reservationsEndAt: features.reservationsEndAt ?? '',
+        reservationsPickupUntil: features.reservationsPickupUntil ?? '',
       });
       if (!changes) return;
       const extraDates = followExtraDates(
@@ -1573,7 +1624,10 @@ export function EditEventForm({
           key === 'registrationStartsAt' ||
           key === 'registrationEndsAt' ||
           key === 'itemRegistrationEndsAt' ||
-          key === 'discountStartsAt'
+          key === 'discountStartsAt' ||
+          key === 'reservationsStartAt' ||
+          key === 'reservationsEndAt' ||
+          key === 'reservationsPickupUntil'
             ? (`features.${key}` as const)
             : (`sellerLogistics.${key as 'dropoffStart'}` as const);
         methods.setValue(field, value, { shouldDirty: true });

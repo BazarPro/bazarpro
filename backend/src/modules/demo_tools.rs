@@ -51,12 +51,15 @@ const MAX_SHIFT_DAYS: i64 = 300;
 const MAX_SELLERS: usize = 20;
 const MAX_ITEMS: usize = 20;
 /// The dates kept in `events.features`, see `features::Stored`
-const FEATURE_DATES: [&str; 5] = [
+const FEATURE_DATES: [&str; 8] = [
     "registrationStartsAt",
     "registrationEndsAt",
     "sellerNumbersUntil",
     "itemRegistrationEndsAt",
     "discountStartsAt",
+    "reservationsStartAt",
+    "reservationsEndAt",
+    "reservationsPickupUntil",
 ];
 
 pub fn register(registry: &mut Registry) {
@@ -476,6 +479,14 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
             event.id
         );
     }
+    // Not confirmed yet: the time left for it stays the same distance from the bazaar
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reservations SET confirm_by = confirm_by + make_interval(mins => $2)
+         WHERE event_id = $1 AND confirmed_at IS NULL AND closed_at IS NULL",
+        event.id,
+        args.minutes as i32
+    );
     // Single invitations have no plan, they only wait for the publication. Mails already sent
     // get older with the bazaar, so the reminder comes due
     sql_exec!(

@@ -46,6 +46,7 @@ mod query_counts;
 mod receipts;
 mod regional_sellers;
 mod reminders;
+mod reservations;
 mod retention;
 mod sale_snapshots;
 mod seed;

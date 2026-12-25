@@ -8,6 +8,17 @@ export interface CartEntry {
   productId: Id<'products'>;
   choice: PriceChoice;
   negotiatedInput: string;
+  /** Called up with this reservation (#430); `count`: how many items it held then */
+  pickup?: CartPickup;
+  /** Held by this reservation, but the team sells it to somebody else on purpose */
+  releaseFrom?: Id<'reservations'>;
+}
+
+export interface CartPickup {
+  id: Id<'reservations'>;
+  number: number;
+  name: string;
+  count: number;
 }
 
 const CHECKOUT_SOUND_STORAGE_KEY = 'bazarpro:checkout:sound-enabled';

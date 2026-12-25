@@ -763,6 +763,82 @@ describe('CheckoutPage', () => {
     );
   });
 
+  describe('reserved items (#430)', () => {
+    const RESERVATION = {
+      _id: 'r1',
+      number: 7,
+      name: 'Erika Muster',
+      until: Date.now() + 86_400_000,
+      productIds: ['jacke0000000000000001', 'hose00000000000000002'],
+    };
+    const ANSWER = [RESERVATION];
+    const held: Record<string, object> = Object.fromEntries(
+      RESERVATION.productIds.map((id) => [id, { ...ITEMS[id], reservation: RESERVATION }])
+    );
+
+    beforeEach(() => {
+      const others = vi.mocked(useQuery).getMockImplementation()!;
+      vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+        const name = getFunctionName(query as FunctionReference<'query'>);
+        if (name === 'purchases.getCheckoutItem' && args !== 'skip') {
+          return held[(args as { productId: string }).productId] ?? null;
+        }
+        if (name === 'reservations.getForDesk' && args !== 'skip') return ANSWER;
+        return (others as (q: unknown, a: unknown) => unknown)(query, args);
+      }) as typeof useQuery);
+    });
+
+    const sold = async () => {
+      await waitFor(() => expect(received()).toBeEnabled());
+      fireEvent.click(received());
+      fireEvent.click(finish());
+      await waitFor(() => expect(sellProducts).toHaveBeenCalled());
+      return (sellProducts.mock.calls[0][0] as { items: object[] }).items;
+    };
+
+    it('come into the cart by the pickup number and are sold with it', async () => {
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: /Reservierung abrufen/ }));
+      const search = screen.getByLabelText('Abholnummer oder Name');
+      fireEvent.change(search, { target: { value: '8' } });
+      expect(screen.getByText(/Keine offene Reservierung mit „8“/)).toBeInTheDocument();
+      fireEvent.change(search, { target: { value: '7' } });
+      fireEvent.submit(search);
+      expect(screen.getByText('Abholung 7 · Erika Muster: alle 2 Artikel')).toBeInTheDocument();
+      expect(await sold()).toEqual([
+        expect.objectContaining({ eventProductId: 'ep1', reservationId: 'r1' }),
+        expect.objectContaining({ eventProductId: 'ep2', reservationId: 'r1' }),
+      ]);
+    });
+
+    it('block the sale to somebody else until the desk decides so', async () => {
+      renderPage();
+      scan('jack');
+      const line = screen.getByTestId('checkout-line');
+      expect(within(line).getByText('Reserviert für Nr. 7 (Erika Muster)')).toBeInTheDocument();
+      expect(received()).toBeDisabled();
+      fireEvent.click(within(line).getByRole('button', { name: 'Trotzdem verkaufen' }));
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Trotzdem verkaufen' })
+      );
+      expect(
+        screen.getByText('Wird trotz der Reservierung von Erika Muster verkauft')
+      ).toBeInTheDocument();
+      expect(await sold()).toEqual([
+        expect.objectContaining({ eventProductId: 'ep1', releaseReservationId: 'r1' }),
+      ]);
+    });
+
+    it('scanned one by one, the rest comes along on request', () => {
+      renderPage();
+      scan('jack');
+      fireEvent.click(screen.getByRole('button', { name: 'Nr. 7 abrufen' }));
+      expect(screen.getAllByTestId('checkout-line')).toHaveLength(2);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Aus dem Warenkorb' })[0]);
+      expect(screen.getByText(/Erika Muster: 1 von 2 Artikeln/)).toBeInTheDocument();
+    });
+  });
+
   it('a sold item blocks the sale until it is removed', () => {
     renderPage();
     scan('jack');

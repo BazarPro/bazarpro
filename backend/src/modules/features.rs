@@ -46,6 +46,10 @@ struct Stored {
     card_payments: Option<bool>,
     bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
+    reservations: Option<bool>,
+    reservations_start_at: Option<f64>,
+    reservations_end_at: Option<f64>,
+    reservations_pickup_until: Option<f64>,
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
@@ -157,6 +161,14 @@ pub struct EventFeatures {
     /// Buyers pay the seller at the item; the cash desk books the sale and takes only the
     /// commission from the seller, so nothing is paid out after the bazaar
     pub direct_sale: bool,
+    /// Visitors reserve items of the online list for pickup (reservations.rs, #430)
+    pub reservations: bool,
+    /// From then on; none: right away
+    pub reservations_start_at: Option<DateTime<Utc>>,
+    /// Until then; none: until the bazaar starts
+    pub reservations_end_at: Option<DateTime<Utc>>,
+    /// Not picked up until then, the items are free again; none: the end of the bazaar
+    pub reservations_pickup_until: Option<DateTime<Utc>>,
     /// Sellers may join; off, only invited people get in
     pub registration_open: bool,
     /// Joining is possible from / until then; either may be missing
@@ -312,6 +324,10 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         bank_transfer: stored.bank_transfer.unwrap_or(false)
             && !stored.direct_sale.unwrap_or(false),
         direct_sale: stored.direct_sale.unwrap_or(false),
+        reservations: stored.reservations.unwrap_or(false),
+        reservations_start_at: stored.reservations_start_at.and_then(from_ms),
+        reservations_end_at: stored.reservations_end_at.and_then(from_ms),
+        reservations_pickup_until: stored.reservations_pickup_until.and_then(from_ms),
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),
         registration_ends_at: stored.registration_ends_at.and_then(from_ms),

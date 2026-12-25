@@ -11,7 +11,12 @@ import {
   saveCachedCart,
   type CartEntry,
 } from '../../../../../lib/checkout';
-import { enqueueSale, lookupOffline, useOfflineCheckout } from '../../../../../lib/offlineCheckout';
+import {
+  enqueueSale,
+  lookupOffline,
+  reservationsInCopy,
+  useOfflineCheckout,
+} from '../../../../../lib/offlineCheckout';
 import { useOfflinePreparation } from '../../../../../lib/offlinePrefetch';
 import { useSumUpSolo } from '../../../../../lib/sumupSolo';
 import { trainingItemOf } from '../../../../../lib/trainingLabels';
@@ -101,12 +106,21 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
     };
   }, [eventId, isOffline, disconnected, available, snapshot]);
 
+  // Also while the switch is off: what was confirmed before is still picked up
+  const live = useQuery(api.reservations.getForDesk, isOffline ? 'skip' : { eventId });
+  const reservations = useMemo(
+    () => (isOffline ? reservationsInCopy(snapshot, Date.now()) : (live ?? [])),
+    [isOffline, snapshot, live]
+  );
+  const takesReservations = !!event && resolveEventFeatures(event).reservations;
+
   return {
     eventId,
     training: false,
     event,
     read,
     useItem,
+    reservations: takesReservations || reservations.length > 0 ? reservations : null,
     offline,
     connected,
     card: cardPayments ? { sumUp, solo } : null,

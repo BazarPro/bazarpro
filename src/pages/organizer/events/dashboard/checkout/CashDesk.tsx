@@ -65,7 +65,8 @@ import { selectProofs, type Choices } from '../components/proofSelection';
 import { SumUpPanel, SumUpUnclearDialog } from '../components/SumUpPanel';
 import { SumUpSoloPanel } from '../components/SumUpSoloPanel';
 import { CartLine } from './CartLine';
-import type { Desk, ReadyLine, ResolvedLine, SellRequest, SoldCart } from './desk';
+import { CalledUp, CallUpReservation } from './CallUpReservation';
+import type { Desk, DeskReservation, ReadyLine, ResolvedLine, SellRequest, SoldCart } from './desk';
 
 /** The same code stays in front of the camera for a moment: ignore repeats meanwhile. */
 const REPEAT_SCAN_MS = 2500;
@@ -235,6 +236,31 @@ export function CashDesk({
     },
     [read, refuse, onStep, t]
   );
+
+  /** The items of a reservation join the cart as normal lines, whatever is in there already */
+  const callUp = (reservation: DeskReservation) => {
+    const { _id: id, number, name, productIds } = reservation;
+    const pickup = { id, number, name, count: productIds.length };
+    setLastSale(null);
+    setScan({
+      text: t('checkout.reservation.calledUp', { number, count: productIds.length }),
+      shown: false,
+      at: Date.now(),
+    });
+    setCart((current) => [
+      ...current.map((entry) =>
+        productIds.includes(entry.productId) ? { ...entry, pickup, releaseFrom: undefined } : entry
+      ),
+      ...productIds
+        .filter((productId) => !current.some((entry) => entry.productId === productId))
+        .map((productId) => ({
+          productId,
+          choice: 'list' as const,
+          negotiatedInput: '',
+          pickup,
+        })),
+    ]);
+  };
 
   // The new line is the first one: into view when the cart was scrolled, unless someone is
   // filling in an older line, which then stays where it is
@@ -479,6 +505,7 @@ export function CashDesk({
           paid: line.price,
           priceSource: line.source,
           offerId: line.request.offerId,
+          reservationId: line.request.reservationId,
         })),
       },
       feeCapSpent,
@@ -1094,6 +1121,13 @@ export function CashDesk({
               </Button>
             </form>
           </div>
+          {desk.reservations && (
+            <CallUpReservation
+              reservations={desk.reservations}
+              onCallUp={callUp}
+              returnFocus={handScanner ? focusCode : undefined}
+            />
+          )}
           {cameraOn && !paying && (
             <QRCodeScanner
               onScanSuccess={addCode}
@@ -1188,6 +1222,7 @@ export function CashDesk({
                   </Button>
                 )}
               </div>
+              <CalledUp cart={cart} />
               {/* The newest first: right below the scanner, not at the end of a long cart */}
               <ul ref={cartList} className="divide-y rounded-xl border bg-card">
                 {[...cart].reverse().map((entry) => (
@@ -1200,6 +1235,11 @@ export function CashDesk({
                     directSale={directSale}
                     commissionPercent={commissionPercent}
                     commission={commissionOfLine.get(entry.productId)}
+                    returnFocus={handScanner ? focusCode : undefined}
+                    onCallUp={(id) => {
+                      const held = desk.reservations?.find(({ _id }) => _id === id);
+                      if (held) callUp(held);
+                    }}
                     onChange={(change) => updateEntry(entry.productId, change)}
                     onRemove={() => removeEntry(entry.productId)}
                     onResolved={onResolved}

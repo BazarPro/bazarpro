@@ -147,10 +147,7 @@ fn code(reply: &Reply) -> &str {
 }
 
 fn token(mail: &str) -> String {
-    let start = mail
-        .find("/reservation/")
-        .expect("a link to the reservation")
-        + 13;
+    let start = mail.find("/slot/").expect("a link to the reservation") + "/slot/".len();
     mail[start..start + 43].to_owned()
 }
 

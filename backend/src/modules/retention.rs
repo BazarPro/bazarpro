@@ -17,7 +17,8 @@
 //!
 //! Besides: deleted accounts are anonymized (#168), walk-in sellers lose their contact,
 //! contact messages, reports, the moderation log, the team's offline actions and the
-//! exclusions of sellers and the bank details for payouts (both after the settlement) and
+//! exclusions of sellers and the bank details for payouts (both after the settlement),
+//! names and addresses of reservations and
 //! expired sign-ins are cleaned up.
 //!
 //! Every step works in batches, each in its own transaction, and is idempotent. When a
@@ -368,7 +369,7 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 20] = [
+    let statements: [(&str, Option<i32>); 21] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
@@ -379,6 +380,10 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
         ),
         // Who is in stands in the sellers; the others' applications matter until the end
         (super::event_applications::CLEAN_UP_SQL, None),
+        (
+            super::reservations::CLEAN_UP_SQL,
+            Some(super::reservations::KEPT_DAYS),
+        ),
         // Only the last day counts (`invitation_lists::MAX_PER_DAY`)
         (
             "DELETE FROM invitation_mails WHERE sent_at < now() - make_interval(days => $1)",

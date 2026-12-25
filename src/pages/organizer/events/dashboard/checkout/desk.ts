@@ -32,6 +32,8 @@ export type ResolvedLine =
         eventProductId: Id<'eventProducts'>;
         offerId?: Id<'productOffers'>;
         negotiatedPrice?: number;
+        reservationId?: Id<'reservations'>;
+        releaseReservationId?: Id<'reservations'>;
       };
     }
   | { ok: false; problem: string; title?: string };
@@ -49,6 +51,12 @@ export type DeskItem = {
   /** No connection and no copy: looked up once it is back */
   waits?: boolean;
 };
+
+/** A reservation the desk can call up by its pickup number (#430). */
+export type DeskReservation = Omit<
+  FunctionReturnType<typeof api.reservations.getForDesk>[number],
+  'packed'
+>;
 
 /** What a training run follows; the real desk does not listen. */
 export type DeskStep = 'scanned' | 'duplicate' | 'removed';
@@ -79,6 +87,8 @@ export interface Desk {
   read: (code: string) => { productId: Id<'products'> } | { refused: string };
   /** A hook: the same one for as long as the desk is open */
   useItem: (productId: Id<'products'>) => DeskItem;
+  /** What visitors reserved online; null: this desk hands out none, as in a training run */
+  reservations: DeskReservation[] | null;
   offline: Omit<ReturnType<typeof useOfflineCheckout>, 'sync'>;
   connected: boolean;
   /** Card payments over SumUp; null: the desk takes cash only */

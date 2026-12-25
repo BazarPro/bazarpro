@@ -23,7 +23,7 @@ import { slotQrValue } from '../../../shared/timeSlots';
  * Behind the link in the mail to a visitor: the code for the entrance and cancelling. Only
  * the button cancels: mail programs open links ahead.
  */
-export function ReservationPage() {
+export function SlotBookingPage() {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const { token = '' } = useParams<{ token: string }>();
   const reservation = usePublicQuery(api.slots.byToken, { token });

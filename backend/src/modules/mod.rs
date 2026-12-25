@@ -41,6 +41,7 @@ pub mod promos;
 pub mod purchases;
 pub mod receipts;
 pub mod reminders;
+pub mod reservations;
 pub mod retention;
 pub mod sales;
 pub mod seed;
@@ -100,6 +101,7 @@ pub fn register_all() -> Registry {
     purchases::register(&mut registry);
     receipts::register(&mut registry);
     reminders::register(&mut registry);
+    reservations::register(&mut registry);
     retention::register(&mut registry);
     seed::register(&mut registry);
     seller_notes::register(&mut registry);

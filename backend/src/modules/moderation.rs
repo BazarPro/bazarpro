@@ -716,6 +716,7 @@ async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
         admin,
         &reason
     );
+    super::reservations::products_gone(ctx, &[product.id]).await?;
     touch_product(ctx, product.id, product.vendor_id).await?;
     log_action(
         ctx,

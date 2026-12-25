@@ -906,6 +906,11 @@ struct FeaturesArgs {
     card_payments: Option<bool>,
     bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
+    /// Absent (older apps): switch and times stay as stored
+    reservations: Option<bool>,
+    reservations_start_at: Option<f64>,
+    reservations_end_at: Option<f64>,
+    reservations_pickup_until: Option<f64>,
     /// Absent (older apps): switch and window stay as stored
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
@@ -1453,16 +1458,43 @@ fn sanitize_features(
                 .unwrap_or(false)
         ),
     );
-    put(
-        "directSale",
-        json!(
-            features
-                .direct_sale
-                .or(previous_bool("directSale"))
-                .unwrap_or(false)
-        ),
-    );
+    let direct_sale = features
+        .direct_sale
+        .or(previous_bool("directSale"))
+        .unwrap_or(false);
+    put("directSale", json!(direct_sale));
     let previous_time = |key: &str| previous.and_then(|p| p.get(key)).and_then(Value::as_f64);
+    // Reservations need the online list, and a desk that takes the money for the items (#430)
+    let reservations = match features.reservations {
+        Some(on) => (
+            on,
+            [
+                ("reservationsStartAt", features.reservations_start_at),
+                ("reservationsEndAt", features.reservations_end_at),
+                (
+                    "reservationsPickupUntil",
+                    features.reservations_pickup_until,
+                ),
+            ],
+        ),
+        None => (
+            previous_bool("reservations").unwrap_or(false),
+            [
+                "reservationsStartAt",
+                "reservationsEndAt",
+                "reservationsPickupUntil",
+            ]
+            .map(|key| (key, previous_time(key))),
+        ),
+    };
+    let (on, times) = reservations;
+    put("reservations", json!(on && public_catalog && !direct_sale));
+    for (key, time) in times {
+        if time.is_some_and(|ms| from_ms(ms).is_none()) {
+            return Err(invalid(key));
+        }
+        put(key, json!(time));
+    }
     let sent_window = (
         features.registration_starts_at,
         features.registration_ends_at,
@@ -1998,6 +2030,7 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         end,
         logistics.and_then(|l| l.dropoff_end),
     )?;
+    super::reservations::check_times(&features::resolve(features.as_ref()), start, end)?;
     let publish_at = publication(args.held_back, args.publish_at, start)?;
     let address = sanitize_address(args.address)?;
     let welcome = sanitize_welcome(args.welcome_text.as_deref().unwrap_or_default())?;
@@ -2292,6 +2325,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         .as_deref()
         .map(sanitize_welcome)
         .transpose()?;
+    super::reservations::check_times(&resolved, start, end)?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
     sqlx::query(
@@ -2542,6 +2576,7 @@ async fn delete_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<()> {
         ));
     }
     super::slots::tell_event_deleted(ctx, &event).await?;
+    super::reservations::event_deleted(ctx, &event).await?;
     // Items, roles, sellers, messages and offers of the event go with it (foreign keys)
     sql_exec!(ctx.conn(), "DELETE FROM events WHERE id = $1", event.id);
     touch_event(ctx, event.id);
@@ -2795,7 +2830,8 @@ pub async fn events_crossing_time_boundaries(
            LATERAL (SELECT ARRAY(
              SELECT to_timestamp((features->>key)::double precision / 1000)
              FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt',
-                               'itemRegistrationEndsAt']) key
+                               'itemRegistrationEndsAt', 'reservationsStartAt',
+                               'reservationsEndAt', 'reservationsPickupUntil']) key
              WHERE jsonb_typeof(features->key) = 'number'
            ) AS times) f
          WHERE (start_date > $1 AND start_date <= $2)

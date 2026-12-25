@@ -443,6 +443,13 @@ pub const CRONS: &[CronJob] = &[
         kind: "bazaarAlerts.sendOpened",
         payload: || serde_json::json!({}),
     },
+    // Reservations nobody confirmed or picked up in time free their items (#430)
+    CronJob {
+        name: "reservations",
+        schedule: "* * * * *",
+        kind: "reservations.sweep",
+        payload: || serde_json::json!({}),
+    },
     // Totals of users and items for the admin overview
     CronJob {
         name: "platform stats",

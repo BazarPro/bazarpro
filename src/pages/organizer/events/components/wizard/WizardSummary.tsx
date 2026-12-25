@@ -52,6 +52,7 @@ interface SummaryValues {
   contactInfo?: string;
   features?: {
     directSale?: boolean;
+    reservations?: boolean;
     publicCatalog?: boolean;
     discounts?: boolean;
     maxDiscountPercent?: number;
@@ -164,6 +165,10 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
         ? t('wizard.summary.feat.discountsUpTo', { percent })
         : t('wizard.summary.feat.discounts')),
     features.publicCatalog && features.priceOffers && t('wizard.summary.feat.priceOffers'),
+    features.publicCatalog &&
+      !features.directSale &&
+      features.reservations &&
+      t('wizard.summary.feat.reservations'),
     features.minimumPrice && t('wizard.summary.feat.minimumPrice'),
     features.publicCatalog && features.questions && t('wizard.summary.feat.questions'),
   ].filter(Boolean) as string[];

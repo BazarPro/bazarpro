@@ -50,9 +50,9 @@ import { lazyPage, lazyPart, preloadPages, visitorPage } from './lib/lazyPage';
 // the texts of the team's pages (lib/visitorTexts.test.ts)
 const InvitePage = visitorPage(() => import('./pages/public/invite/InvitePage'), 'InvitePage');
 const EntryPage = visitorPage(() => import('./pages/public/slots/EntryPage'), 'EntryPage');
-const ReservationPage = visitorPage(
-  () => import('./pages/public/slots/ReservationPage'),
-  'ReservationPage'
+const SlotBookingPage = visitorPage(
+  () => import('./pages/public/slots/SlotBookingPage'),
+  'SlotBookingPage'
 );
 const VolunteerLinkPage = visitorPage(
   () => import('./pages/public/volunteer/VolunteerLinkPage'),
@@ -119,6 +119,7 @@ const TakeAlongPage = lazyPage(
   'TakeAlongPage'
 );
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
+const ReservationPage = lazyPage(() => import('./pages/ReservationPage'), 'ReservationPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MessagePage = lazyPage(() => import('./pages/messages/MessagePage'), 'MessagePage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
@@ -197,6 +198,10 @@ const AdminLegalPagesPage = lazyPage(
 const SlotsPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SlotsPage'),
   'SlotsPage'
+);
+const ReservationsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ReservationsPage'),
+  'ReservationsPage'
 );
 const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
@@ -416,6 +421,7 @@ function App() {
                       <Suspense fallback={<PageSkeleton />}>
                         <Routes>
                           <Route path="/proof" element={<PurchaseProofPage />} />
+                          <Route path="/reservation" element={<ReservationPage />} />
                           <Route path="/login" element={<LoginRoute />} />
                           <Route path="/" element={<HomePage landing={visitorStart()} />} />
                           {Capacitor.isNativePlatform() && (
@@ -435,7 +441,7 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
-                          <Route path="/reservation/:token" element={<ReservationPage />} />
+                          <Route path="/slot/:token" element={<SlotBookingPage />} />
                           <Route path="/public-events/:eventId/entry" element={<EntryPage />} />
                           <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
                           <Route
@@ -540,6 +546,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/applications"
                               element={<ApplicationsPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/reservations"
+                              element={<ReservationsPage />}
                             />
                             <Route
                               path="/events/view/:eventId/regulars"

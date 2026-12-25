@@ -147,6 +147,45 @@
       "answer": "Antwort: „{{answer}}“"
     }
   },
+  "reservation": {
+    "number": "Abholnummer",
+    "bazaar": "Basar",
+    "until": "Abholen bis",
+    "total": "Zu zahlen",
+    "deadline": "{{date}}, {{time}} Uhr",
+    "confirm": {
+      "subject": "Bestätige deine Reservierung bei „{{event}}“",
+      "heading": "Reservierung bestätigen",
+      "text_one": "Bei „{{event}}“ wurde mit dieser E-Mail-Adresse {{count}} Artikel ausgesucht.",
+      "text_other": "Bei „{{event}}“ wurden mit dieser E-Mail-Adresse {{count}} Artikel ausgesucht.",
+      "until": "Bestätige bis {{time}} Uhr, sonst sind die Artikel wieder für alle frei. Danach bekommst du deine Abholnummer.",
+      "link": "Reservierung bestätigen",
+      "footnote": "Du hast nichts ausgesucht? Dann ignoriere diese E-Mail einfach."
+    },
+    "confirmed": {
+      "subject": "Abholnummer {{number}} bei „{{event}}“",
+      "heading": "Deine Abholnummer: {{number}}",
+      "text": "Deine Artikel liegen bei „{{event}}“ für dich bereit. Nenne an der Kasse deine Abholnummer, bezahlt wird vor Ort.",
+      "link": "Reservierung ansehen",
+      "footnote": "Du brauchst die Artikel doch nicht? Über den Link kannst du absagen, dann freut sich jemand anderes."
+    },
+    "over": {
+      "subject": "Deine Reservierung bei „{{event}}“ ist aufgehoben",
+      "heading": "Reservierung aufgehoben",
+      "team": "Das Team von „{{event}}“ hat deine Reservierung mit der Abholnummer {{number}} aufgehoben. Die Artikel sind nicht mehr für dich zurückgelegt.",
+      "deleted": "„{{event}}“ wurde gelöscht. Deine Reservierung mit der Abholnummer {{number}} gilt damit nicht mehr."
+    },
+    "lost": {
+      "subject": "Änderung an deiner Reservierung bei „{{event}}“",
+      "heading_one": "Ein Artikel ist nicht mehr da",
+      "heading_other": "{{count}} Artikel sind nicht mehr da",
+      "text_one": "Dieser Artikel ist leider nicht mehr zu haben: {{titles}}. Bitte entschuldige.",
+      "text_other": "Diese Artikel sind leider nicht mehr zu haben: {{titles}}. Bitte entschuldige.",
+      "left_one": "{{count}} Artikel ist weiter unter der Abholnummer {{number}} für dich reserviert.",
+      "left_other": "{{count}} Artikel sind weiter unter der Abholnummer {{number}} für dich reserviert.",
+      "none": "Damit ist deine Reservierung mit der Abholnummer {{number}} beendet, du musst nichts tun."
+    }
+  },
   "offer": {
     "new": {
       "subject": "Neuer Preisvorschlag für „{{title}}“",

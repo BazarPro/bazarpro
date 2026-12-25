@@ -6,6 +6,7 @@ import type { Doc, DocumentView } from '../../../../../lib/api/types';
 import {
   itemRegistrationClosesAt,
   registrationClosesAt,
+  getReservationState,
   resolveEventFeatures,
 } from '../../../../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
@@ -108,6 +109,8 @@ export function EventSettingsSummary({
     t('summary.maxDiscount', { percent: features.maxDiscountPercent }),
   ].join(', ');
 
+  const reservationTimes = getReservationState(event, 0);
+
   const feature = (on: boolean, title: string, detail?: string) => (
     <Feature key={title} on={on} title={title} detail={detail} />
   );
@@ -140,6 +143,14 @@ export function EventSettingsSummary({
             : undefined
         )}
         {feature(features.publicCatalog, t('summary.publicCatalog'))}
+        {feature(
+          features.reservations,
+          t('summary.reservations'),
+          t('summary.reservationTimes', {
+            until: timeFormat.format(reservationTimes.closesAt),
+            pickup: timeFormat.format(reservationTimes.pickupUntil),
+          })
+        )}
         {feature(features.cardPayments, t('summary.cardPayments'))}
         {feature(features.bankTransfer, t('summary.bankTransfer'))}
       </Features>,

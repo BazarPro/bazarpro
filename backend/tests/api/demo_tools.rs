@@ -299,7 +299,8 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
            features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint,
              'sellerNumbersUntil', $2::bigint,
              'extraDates', jsonb_build_array(
-               jsonb_build_object('label', 'Kuchen', 'start', $2::bigint, 'end', $2::bigint + 1000)))
+               jsonb_build_object('label', 'Kuchen', 'start', $2::bigint, 'end', $2::bigint + 1000)),
+             'reservationsEndAt', $2::bigint)
          WHERE id = $1",
     )
     .bind(event)
@@ -393,6 +394,7 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
             .await
             .unwrap();
     assert_eq!(slot, (after.0, after.1));
+    assert_eq!(after.4["reservationsEndAt"], after.4["registrationEndsAt"]);
     assert_eq!(after.5, Some(after.0), "the reminder still counts as sent");
     assert_eq!(published().await, start + by - Duration::days(2));
     assert_eq!(

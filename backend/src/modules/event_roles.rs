@@ -210,6 +210,11 @@ impl SellerView {
         }
     }
 
+    /// Addresses and phone numbers, also of who reserved items
+    pub fn shows_contact(self) -> bool {
+        self.contact
+    }
+
     /// Without what the viewer may not see
     pub fn user(self, user: User) -> User {
         if self.contact {

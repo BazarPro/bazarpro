@@ -66,6 +66,8 @@
     "uploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es noch einmal."
   },
   "checkout": {
+    "reserved": "Reserviert für Abholnummer {{number}}. Rufe die Reservierung ab oder verkaufe den Artikel bewusst trotzdem.",
+    "beingReserved": "Jemand reserviert den Artikel gerade online. Bis {{time}} Uhr ist er festgehalten, wenn du ihn nicht bewusst trotzdem verkaufst.",
     "duplicate": "Ein Artikel liegt doppelt im Warenkorb.",
     "empty": "Der Warenkorb ist leer.",
     "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse für den Beleg ein.",
@@ -109,6 +111,7 @@
     "notYet": "Rabatte sind erst ab der vom Veranstalter festgelegten Uhrzeit möglich."
   },
   "event": {
+    "reservationTimes": "Prüfe die Zeiten der Reservierung: Der Beginn muss vor dem Ende liegen, die Abholfrist nach dem Ende und vor dem Schluss des Basars.",
     "feeCapRange": "Der Gebühren-Deckel muss zwischen 0 und 10.000 € liegen.",
     "full": "„{{event}}“ ist voll: Alle {{limit}} Plätze für Artikel sind vergeben.",
     "blocked": "Dieser Basar wurde von der Moderation gesperrt.",
@@ -219,7 +222,19 @@
     "tooMany": "Höchstens {{max}} Offline-Aktionen auf einmal nachholen.",
     "wrongEvent": "Die Aktion betrifft einen Artikel eines anderen Basars."
   },
+  "reservation": {
+    "closed": "Bei diesem Basar kann gerade nichts reserviert werden.",
+    "name": "Bitte gib deinen Namen ein.",
+    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "empty": "Wähle zuerst Artikel aus.",
+    "limit": "Du kannst bei einem Basar höchstens {{max}} Artikel auf einmal reservieren.",
+    "tooMany": "Das waren gerade zu viele Reservierungen. Bitte versuche es später noch einmal.",
+    "itemsGone": "Nicht mehr zu haben: {{titles}}. Nimm das aus deiner Auswahl und versuche es noch einmal.",
+    "unknown": "Diese Reservierung gibt es nicht (mehr).",
+    "over": "Diese Reservierung ist schon beendet."
+  },
   "offer": {
+    "reserved": "Der Artikel ist gerade reserviert, dafür sind keine Preisvorschläge möglich.",
     "alreadyAcceptedOther": "Der Verkäufer hat bereits einen anderen Vorschlag angenommen.",
     "alreadyAcceptedYours": "Der Verkäufer hat bereits einen Vorschlag von dir angenommen.",
     "belowPrice": "Dein Vorschlag muss unter dem aktuellen Preis liegen.",

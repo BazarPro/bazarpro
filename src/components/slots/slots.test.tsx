@@ -5,7 +5,7 @@ import { getFunctionName } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
 import type { Doc, Id } from '../../lib/api/types';
 import { EntryPage } from '../../pages/public/slots/EntryPage';
-import { ReservationPage } from '../../pages/public/slots/ReservationPage';
+import { SlotBookingPage } from '../../pages/public/slots/SlotBookingPage';
 import { EventSchedule } from './EventSchedule';
 import { SellerSlots } from './SellerSlots';
 import { SlotPlanner } from './SlotPlanner';
@@ -198,7 +198,7 @@ describe('EntryPage', () => {
   });
 });
 
-describe('ReservationPage', () => {
+describe('SlotBookingPage', () => {
   it('shows the code and cancels only by the button', async () => {
     answers['slots.byToken'] = {
       ...slot('a', 'entry', 10, 0),
@@ -209,9 +209,9 @@ describe('ReservationPage', () => {
       event: { ...event, place: 'Ulm' },
     };
     render(
-      <MemoryRouter initialEntries={['/reservation/geheim']}>
+      <MemoryRouter initialEntries={['/slot/geheim']}>
         <Routes>
-          <Route path="/reservation/:token" element={<ReservationPage />} />
+          <Route path="/slot/:token" element={<SlotBookingPage />} />
         </Routes>
       </MemoryRouter>
     );

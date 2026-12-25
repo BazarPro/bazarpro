@@ -447,7 +447,7 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
     let link = match (news, token) {
         (News::EventDeleted, _) => None,
         (News::Removed, _) => t.link("slot.again", booking_path(event.id, booking.purpose)),
-        (_, Some(token)) => t.link("slot.manage", format!("/reservation/{token}")),
+        (_, Some(token)) => t.link("slot.manage", format!("/slot/{token}")),
         _ => t.link("slot.manage", booking_path(event.id, booking.purpose)),
     };
     Content {

@@ -90,6 +90,10 @@ Die Nachweise einschließlich Freigabezeitpunkt, Version der Einwilligung und ge
 
 **Kontaktformular:** Schreiben Sie uns über das Kontaktformular, verarbeiten wir Name, E-Mail-Adresse und Nachricht, um Ihre Anfrage zu beantworten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um Ihre Nutzung der Plattform geht, sonst unser berechtigtes Interesse an der Beantwortung (Art. 6 Abs. 1 lit. f DSGVO). Wie lange wir Nachrichten speichern, steht in Abschnitt 16.
 
+### Reservierungen aus dem Katalog
+
+Wenn der Veranstalter Reservierungen anbietet, können Besucher Artikel ohne Konto zur Abholung reservieren. Dafür verarbeiten wir Name, E-Mail-Adresse, die ausgewählten Artikel und die Abholnummer, um die Reservierung per E-Mail bestätigen zu lassen, sie bereitzulegen und an der Kasse aufzurufen (Art. 6 Abs. 1 lit. b DSGVO). Namen, Abholnummer und Artikel sieht das Team des Basars, die E-Mail-Adresse nur, wer dort Kontaktdaten sehen darf. Verkäufer und andere Besucher erfahren nicht, wer reserviert hat. Geräte an der Kasse speichern Name, Abholnummer und Artikel für den Betrieb ohne Internet. Über den Link in der E-Mail lässt sich die Reservierung jederzeit stornieren.
+
 ## 9. Veröffentlichte Inhalte und Funktionen bei Veranstaltungen
 
 Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen. Je nach Auswahl werden folgende Daten verarbeitet:
@@ -198,6 +202,7 @@ Ein automatischer Löschlauf prüft täglich diese Fristen:
 | Helfer ohne Konto: E-Mail-Adresse                                                                                                            | 3 Monate nach dem Basar, unbestätigte Anmeldungen nach 2 Tagen; der Name im Helferplan wird mit der Seite des Basars gelöscht                         |
 | Verbindung eines Veranstalters mit SumUp (Händlernummer, Zugangsschlüssel)                                                                   | bis der Veranstalter die Verbindung trennt oder sein Konto löscht                                                                                     |
 | Bankverbindung für die Auszahlung (Kontoinhaber, IBAN) und Konto des Veranstalters dafür                                                     | 3 Monate nach dem Basar, früher, wenn Sie den Basar verlassen, Bargeld wählen oder Ihr Konto löschen                                                  |
+| Reservierungen aus dem Katalog (Name, E-Mail-Adresse, Artikel, Abholnummer)                                                                  | 14 Tage nach dem Basar, nicht bestätigte 1 Tag nach Ablauf der Bestätigungsfrist                                                                      |
 | Einladungen per E-Mail mit der angegebenen Adresse                                                                                           | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                     |
 | Liste der Stammverkäufer (Name, E-Mail-Adresse, Verkäufernummer, Antwort)                                                                    | mit dem Ende des Basars                                                                                                                               |
 | Buchungen von Zeitfenstern (Name, E-Mail-Adresse, Zeitfenster, Ankunft)                                                                      | spätestens einen Tag nach dem Basar                                                                                                                   |

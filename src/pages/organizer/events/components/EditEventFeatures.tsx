@@ -42,6 +42,7 @@ import {
   Percent,
   Printer,
   ShieldCheck,
+  ShoppingBag,
   UserCheck,
   UserPlus,
   type LucideIcon,
@@ -63,6 +64,7 @@ type FeatureKey =
   | 'privateSellersOnly'
   | 'fixedSellerData'
   | 'directSale'
+  | 'reservations'
   | 'registrationOpen'
   | 'applications'
   | 'itemRegistrationOpen'
@@ -82,6 +84,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   privateSellersOnly: UserCheck,
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
+  reservations: ShoppingBag,
   registrationOpen: UserPlus,
   applications: Inbox,
   itemRegistrationOpen: PackagePlus,
@@ -363,6 +366,39 @@ function RegistrationWindowFields() {
   );
 }
 
+/** From when until when visitors reserve items, and how long they are kept; all optional. */
+function ReservationTimeFields() {
+  const { t } = useTranslation('organizer');
+  const {
+    register,
+    formState: { errors },
+  } = useFormContext();
+  const error = (errors.features as { reservationsEndAt?: { message?: string } } | undefined)
+    ?.reservationsEndAt;
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {(['reservationsStartAt', 'reservationsEndAt', 'reservationsPickupUntil'] as const).map(
+          (key) => (
+            <div key={key} className="space-y-2">
+              <LabelWithInfo htmlFor={key} info={t(`features.${key}Hint`)}>
+                {t(`features.${key}`)}
+              </LabelWithInfo>
+              <Input
+                id={key}
+                type="datetime-local"
+                aria-invalid={!!error}
+                {...register(`features.${key}`)}
+              />
+            </div>
+          )
+        )}
+      </div>
+      {error && <FieldError>{error.message}</FieldError>}
+    </div>
+  );
+}
+
 /** A fee in €, read-only while the bazaar runs. */
 function EuroField({
   name,
@@ -540,8 +576,8 @@ export function EditEventFeatures({
   const discounts = watch('features.discounts') as boolean;
   const priceOnLabel = watch('features.priceOnLabel') as boolean;
   const labelMark = watch('features.labelMark') as string;
-  const directSale = watch('features.directSale') as boolean;
   const publicCatalog = watch('features.publicCatalog') as boolean;
+  const directSale = watch('features.directSale') as boolean;
   const registrationOpen = watch('features.registrationOpen') as boolean;
   const itemRegistrationOpen = watch('features.itemRegistrationOpen') as boolean;
   const needsCatalog = publicCatalog === false ? t('features.needsCatalog') : undefined;
@@ -631,6 +667,17 @@ export function EditEventFeatures({
               title={t('features.questionsDuringEvent')}
               description={t('features.questionsDuringEventText')}
             />
+          </FeatureToggle>
+
+          <FeatureToggle
+            name="reservations"
+            title={t('features.reservations')}
+            description={t('features.reservationsText')}
+            disabledHint={
+              needsCatalog ?? (directSale ? t('features.notWithDirectSale') : undefined)
+            }
+          >
+            <ReservationTimeFields />
           </FeatureToggle>
 
           <FeatureToggle

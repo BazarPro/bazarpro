@@ -159,6 +159,14 @@ async fn withdraw_offers(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
 /// recorded of them stays (offer_records). Sold items stay for the deadlines of
 /// modules::retention.
 async fn delete_unsold_products(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
+    let unsold: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id FROM products p WHERE p.vendor_id = $1
+           AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.product_id = p.id)",
+        user
+    );
+    super::reservations::products_gone(ctx, &unsold).await?;
     // The images are left to the cleanup of orphaned uploads
     let deleted: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -285,6 +293,7 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         &email
     );
     if let Some(email) = &email {
+        super::reservations::forget_address(ctx, email).await?;
         crate::auth::rate_limit::forget(ctx.conn(), email).await?;
         sql_exec!(
             ctx.conn(),

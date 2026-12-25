@@ -26,6 +26,7 @@ use super::offers::{
     OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
 use super::receipts::receipt_number;
+use super::reservations::{self, AtSale, Hold};
 use super::sales::{self, IntakeFee, SaleInfo, intake_fee_for_seller};
 use super::seller_records::snapshot_seller;
 use crate::error::{AppError, AppResult};
@@ -73,6 +74,10 @@ struct SaleRequest {
     event_product_id: Id,
     offer_id: Option<Id>,
     negotiated_price: Option<f64>,
+    /// The reservation the item is picked up with (#430)
+    reservation_id: Option<Id>,
+    /// Held by this reservation, but the team sells it to somebody else
+    release_reservation_id: Option<Id>,
 }
 
 struct SoldItem {
@@ -338,6 +343,12 @@ async fn sell_event_product(
     desk_sale: DeskSale,
 ) -> AppResult<(Event, SoldItem)> {
     let item = sellable(ctx, event, request.event_product_id.0).await?;
+    let desk = AtSale {
+        pickup: request.reservation_id.map(|id| id.0),
+        release: request.release_reservation_id.map(|id| id.0),
+        offline: false,
+    };
+    reservations::at_sale(ctx, &item.relation, desk).await?;
     let price = online_price(ctx, &item, request).await?;
     let direct = item.event.resolved_features().direct_sale;
     book(ctx, item, price, desk_sale, direct).await
@@ -687,6 +698,8 @@ async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
         event_product_id: args.event_product_id,
         offer_id: args.offer_id,
         negotiated_price: args.negotiated_price,
+        reservation_id: None,
+        release_reservation_id: None,
     };
     let event = selling_event(ctx, request.event_product_id.0).await?;
     let sale = DeskSale::now(Uuid::new_v4(), PaymentMethod::Cash);
@@ -801,6 +814,12 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
         }
     }
     let event = event.ok_or_else(|| AppError::bad_request("checkout.empty"))?;
+    let pickups: Vec<Uuid> = args
+        .items
+        .iter()
+        .filter_map(|item| item.reservation_id.map(|id| id.0))
+        .collect();
+    reservations::picked_up(ctx, &pickups).await?;
     notify_sellers(ctx, &event, &sold).await?;
     let proof_token = proofs::create(ctx, &event, &sold, args.proofs.as_deref()).await?;
     let result = CartResult {
@@ -859,6 +878,8 @@ struct CheckoutItem {
     commission_percent: Option<Decimal>,
     /// The seller's least commission in € per sold item (#362): their group's or the bazaar's
     min_commission: Option<Decimal>,
+    /// Held for somebody who picks it up (#430)
+    reservation: Option<Hold>,
 }
 
 /// What the desk needs of each seller's fees: the commission when it is not the bazaar's
@@ -927,6 +948,7 @@ async fn get_checkout_item(
     };
     ctx.read(Topic::Event(event_id));
     ctx.read(Topic::Product(product_id.0));
+    ctx.read(Topic::Reservations(event_id));
     let (Some(event), Some(product), Some(relation)) = (
         docs::event(ctx.conn(), event_id).await?,
         docs::product(ctx.conn(), product_id.0).await?,
@@ -953,6 +975,7 @@ async fn get_checkout_item(
         None => None,
     };
     let commission_percent = Some(fees.commission).filter(|percent| *percent != event.commission);
+    let reservation = reservations::hold_of(ctx, relation.id).await?;
     Ok(Some(CheckoutItem {
         category_id: product.product_category,
         event_product_id: relation.id,
@@ -970,6 +993,7 @@ async fn get_checkout_item(
         fee_cap_left,
         commission_percent,
         min_commission: fees.min_commission,
+        reservation,
         title: product.title,
     }))
 }
@@ -1032,6 +1056,7 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
     );
     let index = category_fields::FieldIndex::load(ctx.conn()).await?;
     let mut offers = accepted_offers_of_event(ctx, event_id).await?;
+    let mut holds = reservations::holds_of_event(ctx, event_id).await?;
     let desk_fees = DeskFees::load(ctx.conn(), &event).await?;
     let mut items = Vec::with_capacity(relations.len());
     for relation in relations {
@@ -1065,6 +1090,7 @@ async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Ch
                 fee_cap_left: desk_fees.cap_left(product.vendor_id),
                 commission_percent: desk_fees.commission_percent(product.vendor_id),
                 min_commission: desk_fees.book.get(product.vendor_id).min_commission,
+                reservation: holds.remove(&relation.id),
             },
         });
     }
@@ -1093,6 +1119,8 @@ struct OfflineItem {
     paid: f64,
     price_source: PriceSource,
     offer_id: Option<Id>,
+    /// Picked up with this reservation, called up from the copy
+    reservation_id: Option<Id>,
 }
 
 #[derive(Deserialize)]
@@ -1236,6 +1264,13 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             };
             match checked {
                 Ok((item, price)) => {
+                    // The buyer has the item: the sale counts, whoever reserved it since
+                    let desk = AtSale {
+                        pickup: request.reservation_id.map(|id| id.0),
+                        offline: true,
+                        ..AtSale::default()
+                    };
+                    reservations::at_sale(ctx, &item.relation, desk).await?;
                     let direct = sale
                         .direct_sale
                         .unwrap_or_else(|| item.event.resolved_features().direct_sale);
@@ -1247,6 +1282,12 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
                 }
             }
         }
+        let pickups: Vec<Uuid> = sale
+            .items
+            .iter()
+            .filter_map(|item| item.reservation_id.map(|id| id.0))
+            .collect();
+        reservations::picked_up(ctx, &pickups).await?;
         if !sold.is_empty() {
             let event = docs::event(ctx.conn(), event_id)
                 .await?

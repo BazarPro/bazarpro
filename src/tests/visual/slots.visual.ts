@@ -113,7 +113,7 @@ test('reserving an entry as a visitor', async ({ page }) => {
     code: 'AB23CD',
     arrived: false,
   });
-  await page.goto('/reservation/beispiel');
+  await page.goto('/slot/beispiel');
   await expect(page.getByText('AB23CD')).toBeVisible();
   await snap(page, 'slots-reservation');
 });

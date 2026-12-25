@@ -607,7 +607,7 @@ impl Demo<'_> {
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
                    to_jsonb((extract(epoch FROM least($2 + ($3 - $2) / 2, $9::timestamptz - interval '30 minutes')) * 1000)::bigint))
-                 ELSE features END - 'itemRegistrationEndsAt',
+                 ELSE features END - 'itemRegistrationEndsAt' - 'reservationsEndAt',
                created_at = least($2, $9::timestamptz) - interval '45 days',
                approved_at = CASE WHEN approved_at IS NULL THEN NULL ELSE least($2, $9::timestamptz) - interval '44 days' END
              WHERE id = $1", event, start, end, dropoff_start, dropoff_end, pickup_start, pickup_end, note, now);

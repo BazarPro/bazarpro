@@ -58,6 +58,9 @@ export interface FollowingDates {
   registrationEndsAt: string;
   itemRegistrationEndsAt: string;
   discountStartsAt: string;
+  reservationsStartAt: string;
+  reservationsEndAt: string;
+  reservationsPickupUntil: string;
 }
 
 /**
@@ -104,6 +107,9 @@ export function followEventDates(
   follow('registrationEndsAt', startDelta);
   follow('itemRegistrationEndsAt', startDelta);
   follow('discountStartsAt', endDelta);
+  follow('reservationsStartAt', startDelta);
+  follow('reservationsEndAt', startDelta);
+  follow('reservationsPickupUntil', endDelta);
   return changes;
 }
 

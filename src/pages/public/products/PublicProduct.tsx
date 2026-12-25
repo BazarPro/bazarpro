@@ -35,6 +35,7 @@ import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { Seo } from '../../../components/seo/Seo';
 import { buildSeoDescription, toAbsoluteUrl } from '../../../lib/seo';
 import { Footer } from '../../../components/layout/Footer';
+import { ReserveOnProductPage } from '../../../components/reservations/ReserveOnProductPage';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
@@ -328,6 +329,13 @@ export function PublicProduct() {
                     </p>
                   )}
                 </div>
+
+                {listing?.features.reservations &&
+                  mode.buyerActions &&
+                  mayParticipate &&
+                  !product.moderation && (
+                    <ReserveOnProductPage product={product} listing={listing} />
+                  )}
 
                 {canMakeOffer && product.activeListing && (
                   <PublicProductOffer

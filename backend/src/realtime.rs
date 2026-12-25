@@ -30,6 +30,9 @@ pub enum Topic {
     /// A sale or undo changes only the sold flags in this event.
     Sale(uuid::Uuid),
     Product(uuid::Uuid),
+    /// Which items of an event are reserved for pickup: apart from the event, so a
+    /// reservation does not reload the whole catalogue of every visitor (#430)
+    Reservations(uuid::Uuid),
     /// Texts of the promo page of an event: only its team reads them, so saving does not
     /// reload the event page of every visitor
     Promo(uuid::Uuid),
@@ -51,6 +54,7 @@ impl Topic {
         match self {
             Self::Event(id) | Self::Sale(id) => format!("event:{id}"),
             Self::Product(id) => format!("product:{id}"),
+            Self::Reservations(id) => format!("reservations:{id}"),
             Self::Promo(id) => format!("promo:{id}"),
             Self::Slots(id) => format!("slots:{id}"),
             Self::User(id) => format!("user:{id}"),

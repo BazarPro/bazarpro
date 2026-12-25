@@ -14,6 +14,7 @@ import {
   getDiscountAvailability,
   getItemRegistrationState,
   getRegistrationState,
+  getReservationState,
   missingInfoLabel,
   resolveEventFeatures,
 } from './eventFeatures';
@@ -235,5 +236,33 @@ describe('getItemRegistrationState', () => {
   test('switched off', () => {
     const closed = { ...event, features: { itemRegistrationOpen: false } };
     expect(getItemRegistrationState(closed, now).open).toBe(false);
+  });
+});
+
+describe('getReservationState', () => {
+  const now = Date.UTC(2026, 2, 1, 10);
+  const hour = 3_600_000;
+  const event = { startDate: now + hour, endDate: now + 9 * hour };
+  const state = (features: Record<string, unknown>, time = now) =>
+    getReservationState({ ...event, features: { reservations: true, ...features } }, time);
+
+  test('only where the bazaar offers it', () => {
+    expect(getReservationState(event, now).open).toBe(false);
+    expect(state({}).open).toBe(true);
+  });
+
+  test('until the bazaar starts, to be picked up until it ends', () => {
+    expect(state({})).toMatchObject({ closesAt: event.startDate, pickupUntil: event.endDate });
+    expect(state({}, event.startDate).open).toBe(false);
+  });
+
+  test("the organizer's times, but nothing past the pickup or the bazaar", () => {
+    expect(state({ reservationsStartAt: now + 1 }).open).toBe(false);
+    expect(state({ reservationsStartAt: now }).open).toBe(true);
+    const pickupUntil = now + 3 * hour;
+    const late = { reservationsEndAt: now + 5 * hour, reservationsPickupUntil: pickupUntil };
+    expect(state(late)).toMatchObject({ closesAt: pickupUntil, pickupUntil });
+    // The bazaar was shortened after the times were set
+    expect(state({ reservationsPickupUntil: now + 99 * hour }).pickupUntil).toBe(event.endDate);
   });
 });
