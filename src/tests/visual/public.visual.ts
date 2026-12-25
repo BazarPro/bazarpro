@@ -134,8 +134,14 @@ test('bazaar search: the map', async ({ page }) => {
   // The point of the place searched for pulses a few times
   await page.waitForLoadState('networkidle');
   await snap(page, 'public-search-map');
-  await page.locator('[aria-pressed="false"].absolute').first().click();
-  await expect(page.getByRole('region', { name: 'Ausgewählte Basare' })).toBeVisible();
+  // A marker of several bazaars first goes closer to them
+  const marker = page.locator('[aria-pressed="false"].absolute:not([aria-hidden])').first();
+  await expect(async () => {
+    await marker.click();
+    await expect(page.getByRole('region', { name: 'Ausgewählte Basare' })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
   await snap(page, 'public-search-map-card');
 });
 
