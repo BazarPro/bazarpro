@@ -239,9 +239,12 @@ export function BazaarMap({
                     {placeOf(event)}
                   </p>
                   <Button asChild size="sm" className="mt-1.5">
-                    <Link to={`/public-events/${event._id}`} state={{ from }}>
+                    <Link
+                      to={`/public-events/${event._id}`}
+                      state={{ from }}
+                      aria-label={`${t('finder.onMap.open')}: ${event.title}`}
+                    >
                       {t('finder.onMap.open')}
-                      <span className="sr-only">: {event.title}</span>
                     </Link>
                   </Button>
                 </li>

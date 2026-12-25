@@ -59,7 +59,7 @@ test('mails about new registrations nearby are switched on, changed and off', as
 
   // The same in the account, where a switch pauses them
   await page.goto('/account#notifications');
-  const toggle = page.getByRole('switch', { name: 'Neue Anmeldungen in deiner Nähe' });
+  const toggle = page.getByRole('checkbox', { name: 'Neue Anmeldungen in deiner Nähe' });
   await expect(toggle).toBeChecked();
   await toggle.click();
   await expect(toggle).not.toBeChecked();
