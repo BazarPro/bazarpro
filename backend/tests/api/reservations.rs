@@ -904,3 +904,42 @@ async fn a_moved_bazaar_keeps_reservations_open(db: PgPool) {
     let (ski, _) = desk.item("Ski", 50.0).await;
     reserve(&desk, &[ski], "erika@example.org").await.ok();
 }
+
+/// Whoever comes by the label or a shared link reserves on the page of the item (#462).
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_item_page_knows_the_reservation_times(db: PgPool) {
+    let desk = desk(db).await;
+    let (ski, _) = desk.item("Ski", 50.0).await;
+    let at = |hours: i64| (Utc::now() + Duration::hours(hours)).timestamp_millis();
+    let (start, end, until) = (at(-2), at(2), at(3));
+    let listed = async || {
+        desk.app
+            .query("products.getProduct", json!({ "productId": ski }), None)
+            .await
+            .ok()
+            .body["value"]["activeListing"]["features"]
+            .clone()
+    };
+    exec!(
+        &desk.db,
+        "UPDATE events SET features = features || $2 WHERE id = $1",
+        desk.event,
+        json!({ "reservationsStartAt": start, "reservationsEndAt": end,
+                "reservationsPickupUntil": until })
+    );
+    let features = listed().await;
+    assert_eq!(features["reservations"], true, "{features}");
+    let time = |key: &str| features[key].as_f64().unwrap() as i64;
+    assert_eq!(time("reservationsStartAt"), start);
+    assert_eq!(time("reservationsEndAt"), end);
+    assert_eq!(time("reservationsPickupUntil"), until);
+
+    exec!(
+        &desk.db,
+        "UPDATE events SET features = '{\"publicCatalog\": true}' WHERE id = $1",
+        desk.event
+    );
+    let features = listed().await;
+    assert_eq!(features["reservations"], false);
+    assert!(features.get("reservationsEndAt").is_none(), "{features}");
+}

@@ -705,8 +705,19 @@ fn features_json(event: &Event) -> Value {
         "privateSellersOnly": f.private_sellers_only,
         "fixedSellerData": f.fixed_seller_data,
         "cardPayments": f.card_payments,
+        "reservations": f.reservations,
     });
     let map = value.as_object_mut().expect("object");
+    // The item page offers to reserve at the same times as the catalogue
+    for (key, at) in [
+        ("reservationsStartAt", f.reservations_start_at),
+        ("reservationsEndAt", f.reservations_end_at),
+        ("reservationsPickupUntil", f.reservations_pickup_until),
+    ] {
+        if let Some(at) = at {
+            map.insert(key.into(), serde_json::json!(crate::shape::to_ms(&at)));
+        }
+    }
     if let Some(start) = f.discount_starts_at {
         map.insert(
             "discountStartsAt".into(),

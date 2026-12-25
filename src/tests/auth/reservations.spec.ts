@@ -18,6 +18,11 @@ async function reserve(page: Page, eventId: string, titles: string[], email: str
   for (const title of titles) {
     await page.getByRole('button', { name: `„${title}“ zum Reservieren auswählen` }).click();
   }
+  await sendReservation(page, email);
+}
+
+/** The form for what is chosen, in the public list. */
+async function sendReservation(page: Page, email: string) {
   await page.getByRole('button', { name: 'Reservieren', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Dein Name').fill('Erika Muster');
@@ -77,6 +82,20 @@ test('reserved online, packed by the team, picked up at the cash desk', async ({
   await expect(
     visitor.getByText('Du hast deine Artikel abgeholt.', { exact: false })
   ).toBeVisible();
+  await visitor.context().close();
+});
+
+test('reserved from the page of the item, where the label leads', async ({ browser }, testInfo) => {
+  const { products } = createShowcase(testInfo, 'Artikelseite');
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`/products/view/${products.folding}`);
+  await visitor.getByRole('button', { name: `„${FOLDING}“ zum Reservieren auswählen` }).click();
+  await visitor.getByRole('link', { name: /Zur Auswahl/ }).click();
+  await sendReservation(visitor, 'label@example.org');
+
+  await visitor.goto(`/products/view/${products.folding}`);
+  await expect(visitor.getByText('Reserviert', { exact: true })).toBeVisible();
+  await expect(visitor.getByRole('button', { name: /zum Reservieren auswählen/ })).toHaveCount(0);
   await visitor.context().close();
 });
 
