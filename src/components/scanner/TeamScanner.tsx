@@ -190,6 +190,7 @@ export function TeamScanner({
                     : {}),
                 });
               }}
+              onShowReceipt={() => finish(`/events/view/${eventId}/receipts?item=${scanned._id}`)}
               onOpenList={() => finish(`${productsPath}?q=${encodeURIComponent(scanned._id)}`)}
             />
           )}

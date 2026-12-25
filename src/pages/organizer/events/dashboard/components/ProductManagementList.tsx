@@ -12,6 +12,7 @@ import {
   StickyNote,
   Pencil,
   Trash2,
+  Receipt,
   PackageX,
   MoonStar,
   Filter,
@@ -66,6 +67,8 @@ interface ProductManagementListProps {
   /** Sold at the cash desk, with the buyer's other items */
   onAddToCheckout: (product: ProductWithStatus) => void;
   onNavigateToProduct: (productId: Id<'products'>) => void;
+  /** The purchase a sold item was bought with */
+  onShowReceipt: (productId: Id<'products'>) => void;
   onSelectVendor: (vendorId: Id<'users'>) => void;
   /** Items of walk-in sellers: the organizer edits and deletes them for the seller */
   onEditWalkInProduct: (product: ProductWithStatus) => void;
@@ -117,6 +120,7 @@ export function ProductManagementList({
   onTriggerConfirm,
   onAddToCheckout,
   onNavigateToProduct,
+  onShowReceipt,
   onSelectVendor,
   onEditWalkInProduct,
   onDeleteWalkInProduct,
@@ -225,6 +229,7 @@ export function ProductManagementList({
                     onTriggerConfirm={onTriggerConfirm}
                     onAddToCheckout={onAddToCheckout}
                     onNavigateToProduct={onNavigateToProduct}
+                    onShowReceipt={onShowReceipt}
                     onSelectVendor={onSelectVendor}
                     onEditWalkInProduct={onEditWalkInProduct}
                     onDeleteWalkInProduct={onDeleteWalkInProduct}
@@ -258,6 +263,7 @@ function ProductRow({
   onTriggerConfirm,
   onAddToCheckout,
   onNavigateToProduct,
+  onShowReceipt,
   onSelectVendor,
   onEditWalkInProduct,
   onDeleteWalkInProduct,
@@ -273,6 +279,7 @@ function ProductRow({
   onTriggerConfirm: ProductManagementListProps['onTriggerConfirm'];
   onAddToCheckout: ProductManagementListProps['onAddToCheckout'];
   onNavigateToProduct: (productId: Id<'products'>) => void;
+  onShowReceipt: (productId: Id<'products'>) => void;
   onSelectVendor: (vendorId: Id<'users'>) => void;
   onEditWalkInProduct: (product: ProductWithStatus) => void;
   onDeleteWalkInProduct: (product: ProductWithStatus) => void;
@@ -476,6 +483,17 @@ function ProductRow({
 
           {product.status === 'sold' && product.pendingPaid === undefined && (
             <>
+              {(can('sale') || can('cashSummary')) && (
+                <Button
+                  variant="ghost"
+                  className="flex-1 gap-2"
+                  onClick={() => onShowReceipt(product._id)}
+                  aria-label={t('receipts.show')}
+                  title={t('receipts.show')}
+                >
+                  <Receipt className="h-4 w-4" /> {t('receipts.file')}
+                </Button>
+              )}
               {isUndoInventoryActionsEnabled && !isVendorPaid && can('sale') && (
                 <Button
                   variant="ghost"

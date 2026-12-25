@@ -1,5 +1,6 @@
 import type { NextStep } from '../components/ui/next-steps';
-import type { VendorWithCalculations } from './api/types';
+import type { EventOverview } from './api/types';
+import { eventPhase } from '../shared/eventPhase';
 
 /**
  * At most one step is due now: the first one marked. Two rules may hold at once, e.g. no
@@ -22,13 +23,39 @@ export interface OrganizerStepState {
   lapsed?: boolean;
 }
 
-/** How far the settlement is: only sellers with sales or fees count (#330). */
-export function settlementProgress(vendors: Pick<VendorWithCalculations, 'hasMoney' | 'paid'>[]) {
-  const withMoney = vendors.filter((vendor) => vendor.hasMoney);
+/** What `organizerStepStates` needs of the overview's figures. */
+export function stepFigures({ promoted, sellers, toSettle, settled, items }: EventOverview) {
   return {
-    toSettle: withMoney.length,
-    settled: withMoney.filter((vendor) => vendor.paid).length,
+    promoted,
+    sellers,
+    toSettle,
+    settled,
+    products: items.total,
+    waiting: items.announced,
   };
+}
+
+export type FiguresPhase = 'prepare' | 'intake' | 'sale' | 'wrapUp';
+
+/**
+ * Which figures matter now on the bazaar's overview (#431). By the start and end like
+ * everywhere; before the start the intake runs once its drop-off has begun or the first
+ * item was taken in, at bazaars without drop-off times.
+ */
+export function figuresPhase(
+  event: {
+    startDate: number;
+    endDate: number;
+    sellerLogistics?: { dropoffStart?: number | undefined } | undefined;
+  },
+  accepted: number,
+  now: number
+): FiguresPhase {
+  const phase = eventPhase(event, now);
+  if (phase === 'ended') return 'wrapUp';
+  if (phase === 'running') return 'sale';
+  const dropoff = event.sellerLogistics?.dropoffStart;
+  return accepted > 0 || (dropoff !== undefined && dropoff <= now) ? 'intake' : 'prepare';
 }
 
 /**

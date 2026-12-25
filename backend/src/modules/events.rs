@@ -2466,9 +2466,11 @@ async fn get_event_financial_summary(
     let payout_soll: Decimal = purchases.iter().map(|p| p.payout_amount).sum();
     let (card_sales, card): (i64, Decimal) = sqlx::query_as(
         // What the desk took by card: at a direct sale only the commission
-        "SELECT count(*),
-           COALESCE(sum(CASE WHEN direct_sale THEN commission_amount ELSE total_amount END), 0)
-         FROM purchases WHERE event_id = $1 AND payment_method = 'card'",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT count(*), COALESCE(sum({}), 0)
+             FROM purchases p WHERE event_id = $1 AND payment_method = 'card'",
+            docs::TAKEN_SQL
+        )),
     )
     .bind(event)
     .fetch_one(ctx.conn())

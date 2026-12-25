@@ -8,11 +8,13 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { ArrowRight, Banknote, CloudUpload, CreditCard, Users } from 'lucide-react';
+import { ArrowRight, Banknote, CloudUpload, CreditCard, Receipt, Users } from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
 import { useTranslation } from 'react-i18next';
+import { CashiersCard } from './components/CashiersCard';
+import { ComparisonCard } from './components/ComparisonCard';
 import { ProofOfOffersCard } from './components/ProofOfOffersCard';
 import { SettlementExportCard } from './components/SettlementExportCard';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
@@ -35,6 +37,7 @@ export function CashReconciliationPage() {
     api.events.getEventFinancialSummary,
     can('cashSummary') ? { eventId: eventId as Id<'events'> } : 'skip'
   );
+  const event = useQuery(api.events.getEvent, { id: eventId as Id<'events'> });
   // Sold on this device and not booked yet: in the box, but not in the backend's sum
   const { sales: waiting, takings } = usePendingChanges(eventId);
   const disconnected = useDisconnected();
@@ -81,7 +84,17 @@ export function CashReconciliationPage() {
 
   return (
     <div className="page-wide space-y-6 pb-10">
-      <PageHeader title={t('cash.title')} />
+      <PageHeader
+        title={t('cash.title')}
+        actions={
+          <Button asChild variant="outline">
+            <Link to={`/events/view/${eventId}/receipts`}>
+              <Receipt className="h-4 w-4" />
+              {t('receipts.title')}
+            </Link>
+          </Button>
+        }
+      />
 
       {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
 
@@ -351,6 +364,9 @@ export function CashReconciliationPage() {
           )}
         </CardContent>
       </Card>
+
+      <CashiersCard eventId={eventId as Id<'events'>} />
+      {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
 
       {/* Both list the sellers with name, address and revenue */}
       {can('sellerData') && (

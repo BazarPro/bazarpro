@@ -16,6 +16,7 @@ import {
   PENDING_BAZAAR,
   REJECTED_BAZAAR,
 } from './fixtures';
+import { VISUAL_BROWSER_NOW } from './clock';
 
 /**
  * The organizer's side: every page of the running kids' bazaar with its tabs and dialogs,
@@ -199,6 +200,55 @@ test('settlement', async ({ page }) => {
 
   await page.getByRole('button', { name: 'So kommt der Betrag zustande' }).click();
   await snap(page, 'organizer-settlement-explained');
+});
+
+test('comparison with an earlier bazaar', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  // No earlier bazaar in the demo data belongs to the same organizer
+  const start = Date.parse('2027-03-13T08:00:00Z');
+  const back = Date.parse('2026-09-19T12:00:00Z');
+  const hour = 3_600_000;
+  const answers: Record<string, unknown> = {
+    getEarlierEvents: [{ _id: 'autumn', title: 'Herbstbasar Kita Sonnenschein', startDate: back }],
+    compare: {
+      asOf: VISUAL_BROWSER_NOW,
+      current: {
+        title: KIDS_BAZAAR,
+        startDate: start,
+        endDate: start + 10 * hour,
+        until: VISUAL_BROWSER_NOW,
+        sales: { revenue: 405.4, items: 21, purchases: 9, unassignedItems: 0 },
+      },
+      earlier: {
+        title: 'Herbstbasar Kita Sonnenschein',
+        startDate: back,
+        endDate: back + 5 * hour,
+        until: back + VISUAL_BROWSER_NOW - start,
+        sales: { revenue: 312.5, items: 24, purchases: 9, unassignedItems: 0 },
+      },
+      earlierFinal: { revenue: 1284.5, items: 143, purchases: 61, unassignedItems: 0 },
+      openConflicts: 0,
+    },
+  };
+  await page.route(/\/api\/query\/insights\.(getEarlierEvents|compare)/, (route) =>
+    route.fulfill({
+      json: { topics: [], value: answers[route.request().url().split('insights.')[1]] },
+    })
+  );
+  await page.goto(`${bazaar}/cash`);
+  await expect(page.getByText('30 % mehr')).toBeVisible();
+  await snap(page, 'organizer-comparison');
+});
+
+test('purchases and receipts', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/receipts`);
+  await expect(page.getByText('7 Einkäufe', { exact: true })).toBeVisible();
+  await snap(page, 'organizer-receipts');
+
+  await page.getByRole('link', { name: /Kinderfahrrad 16 Zoll/ }).click();
+  await expect(page.getByTestId('receipt')).toBeVisible();
+  await snap(page, 'organizer-receipt');
 });
 
 test('promotion', async ({ page }) => {

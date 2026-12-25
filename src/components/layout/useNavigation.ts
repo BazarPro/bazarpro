@@ -240,6 +240,7 @@ export function useNavigation({
                 icon: Banknote,
                 label: t('menu.cash'),
                 page: `/events/view/${eventId}/cash`,
+                alsoActiveOn: `/events/view/${eventId}/receipts`,
                 tab: ended || !allows('sale'),
                 current: at('settle'),
               },

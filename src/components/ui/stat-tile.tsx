@@ -69,9 +69,9 @@ export function StatStrip({ items }: { items: StatItem[] }) {
       // Columns as wide as their figure needs, the rest shared: "2.349,00 €" stays whole
       style={{ gridTemplateColumns: `repeat(${items.length}, auto)` }}
     >
-      {items.map(({ icon: Icon, label, value, hint, to, urgent }) => (
+      {items.map(({ icon: Icon, label, value, hint, to, urgent }, index) => (
         <Link
-          key={to}
+          key={index}
           to={to}
           className="group min-w-0 px-2.5 py-3 transition-colors min-[360px]:px-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 sm:py-4"
         >
@@ -84,10 +84,11 @@ export function StatStrip({ items }: { items: StatItem[] }) {
           >
             {value}
           </span>
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground min-[360px]:text-sm">
-            <Icon className="size-4 shrink-0" aria-hidden />
-            <span className="truncate">{label}</span>
-            <ChevronRight className="ml-auto size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden" />
+          <span className="mt-0.5 flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground min-[360px]:text-sm">
+            <Icon className="size-4 shrink-0 min-[360px]:mt-0.5" aria-hidden />
+            {/* Three in a row on a phone: two words go below each other, none is cut off */}
+            <span className="min-w-0 hyphens-auto">{label}</span>
+            <ChevronRight className="ml-auto mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden" />
           </span>
           {hint && (
             <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{hint}</span>

@@ -467,6 +467,99 @@ export type PurchaseProof = {
   withdrawn?: boolean;
   buyer?: { name: string; email: string; address: string };
 };
+/** What was sold; a purchase is what one buyer took home, however many items */
+export type SalesTotals = {
+  revenue: number;
+  items: number;
+  purchases: number;
+  /** Items from before purchases were recorded: which were bought together is not known */
+  unassignedItems: number;
+};
+export type EventOverview = {
+  promoted: boolean;
+  /** Everyone in the seller list, and of them those who are no helpers */
+  sellers: number;
+  sellersOnly: number;
+  /** Only with a seller limit */
+  placesTaken?: number;
+  places?: number;
+  /** As the tabs of the item list count them */
+  items: { total: number; announced: number; available: number; sold: number; returned: number };
+  toSettle: number;
+  settled: number;
+  purchases: number;
+  itemsSold: number;
+  unassignedItems: number;
+  /** Missing without the right to the cash summary */
+  revenue?: number;
+  /** Items of offline sales that could not be booked: in no figure yet */
+  openConflicts: number;
+};
+export type CashierTakings = {
+  userId?: Id<'users'>;
+  /** Missing once the account is deleted */
+  name?: string;
+  purchases: number;
+  items: number;
+  unassignedItems: number;
+  /** What came into the till; of a direct sale only the commission */
+  cash: number;
+  card: number;
+  /** When the last booking arrived, not when the buyer paid */
+  lastBookingAt?: number;
+};
+export type ComparedEvent = {
+  title: string;
+  startDate: number;
+  endDate: number;
+  /** Sales up to here count; missing: all of them */
+  until?: number;
+  sales: SalesTotals;
+};
+export type SalesComparison = {
+  asOf: number;
+  current: ComparedEvent;
+  earlier: ComparedEvent;
+  /** While the bazaar runs: how the earlier one ended */
+  earlierFinal?: SalesTotals;
+  openConflicts: number;
+};
+/** One purchase in the list of a bazaar (receipts.list) */
+export type ReceiptRow = {
+  _id: string;
+  number: string;
+  /** An item from before purchases were recorded */
+  single: boolean;
+  soldAt: number;
+  cashier?: string;
+  items: number;
+  cancelled: number;
+  /** The first few */
+  titles: string[];
+  total: number;
+};
+export type PurchaseReceipt = {
+  _id: string;
+  number: string;
+  eventTitle: string;
+  eventPlace: string;
+  soldAt: number;
+  paymentMethod: PaymentMethod;
+  cashier?: string;
+  single: boolean;
+  items: {
+    title: string;
+    /** For the team; not on the buyer's print */
+    sellerNumber?: number;
+    amount: number;
+    directSale: boolean;
+    cancelledAt?: number;
+  }[];
+  /** Without what was undone */
+  total: number;
+  /** Paid at an offline desk, but not booked: the team still has to settle it */
+  unbooked: { title: string; amount: number }[];
+};
 export type ProofSelection = { productId: string; coding?: string };
 export type EventFeatures = {
   purchaseProofs?: ProofSettings;
@@ -2424,6 +2517,36 @@ export interface Api {
     move: FunctionReference<'mutation', { name: string; up: boolean }, null>;
     delete: FunctionReference<'mutation', { name: string }, null>;
   };
+  insights: {
+    getOverview: FunctionReference<'query', { eventId: Id<'events'> }, EventOverview>;
+    getCashiers: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        cashiers: CashierTakings[];
+        /** Sales whose cashier is not known */
+        unassigned?: CashierTakings;
+        totalCash: number;
+        totalCard: number;
+        openConflicts: number;
+      }
+    >;
+    getEarlierEvents: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { _id: Id<'events'>; title: string; startDate: number }[]
+    >;
+    compare: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        earlierEventId: Id<'events'>;
+        /** Asks again every minute: the earlier figures go on too */
+        minute?: number | undefined;
+      },
+      SalesComparison
+    >;
+  };
   instance: {
     checkSystem: FunctionReference<
       'mutation',
@@ -3312,6 +3435,29 @@ export interface Api {
           payout: number;
         };
       }[]
+    >;
+  };
+  receipts: {
+    list: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        search?: string | undefined;
+        cashierId?: Id<'users'> | undefined;
+        unassigned?: boolean | undefined;
+        page?: number | undefined;
+      },
+      { total: number; purchases: number; pageSize: number; receipts: ReceiptRow[] }
+    >;
+    get: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        receiptId?: string | undefined;
+        /** The purchase this item was sold with */
+        productId?: Id<'products'> | undefined;
+      },
+      PurchaseReceipt | null
     >;
   };
   sellerNumbers: {

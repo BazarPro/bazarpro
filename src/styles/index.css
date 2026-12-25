@@ -408,3 +408,17 @@ html [data-sonner-toaster] [data-sonner-toast] [data-title] {
     }
   }
 }
+
+/* What stands in a `print-only` element at the end of the page is printed instead of the
+   page, e.g. a receipt without the menu and what only the team may see. */
+.print-only {
+  display: none;
+}
+@media print {
+  body:has(> .print-only) > :not(.print-only) {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+}

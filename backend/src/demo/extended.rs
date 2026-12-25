@@ -619,6 +619,11 @@ impl Demo<'_> {
             "UPDATE products p SET created_at = ep.created_at, updated_at = ep.created_at
                FROM event_products ep WHERE ep.product_id = p.id AND ep.event_id = $1",
             "UPDATE purchases SET created_at = $2 + random() * ($3 - $2) WHERE event_id = $1",
+            // The items of one cart were sold at the same time
+            "UPDATE desk_sales SET sold_at = $2 + random() * ($3 - $2) WHERE event_id = $1",
+            "UPDATE desk_sales SET created_at = sold_at WHERE event_id = $1",
+            "UPDATE purchases p SET created_at = d.sold_at FROM desk_sales d
+               WHERE d.id = p.desk_sale_id AND p.event_id = $1",
             "UPDATE purchases SET payout_date = $3 + interval '30 minutes' + random() * interval '90 minutes'
                WHERE event_id = $1 AND payout_status",
             "UPDATE product_offers SET created_at = $2 + random() * ($3 - $2) * 0.6 WHERE event_id = $1",

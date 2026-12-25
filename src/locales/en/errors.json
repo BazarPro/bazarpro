@@ -299,6 +299,9 @@
     "cashSummary": "The organizer has not allowed you to see the cash summary.",
     "sellerData": "The organizer has not allowed you to see the sellers' data."
   },
+  "insights": {
+    "notEarlier": "You can only compare with an earlier bazaar."
+  },
   "exclusion": {
     "hasItems": "The seller still has announced items at this bazaar. Reject them as not handed in first.",
     "past": "Nobody can be excluded once the bazaar is over.",

@@ -1174,6 +1174,7 @@ export function ProductManagementPage() {
           });
         }}
         onNavigateToProduct={(id) => navigate(`/products/view/${id}`, { state: { eventId } })}
+        onShowReceipt={(id) => navigate(`/events/view/${eventId}/receipts?item=${id}`)}
         onSelectVendor={setSelectedVendorId}
         onEditWalkInProduct={setEditingWalkIn}
         onDeleteWalkInProduct={setDeletingWalkIn}

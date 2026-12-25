@@ -220,6 +220,7 @@
     "proof": "Kaufnachweise öffnen (30 Tage)",
     "contact": "Freigegebene Käuferdaten",
     "purpose": "Nur für den Kaufnachweis und zur Kontaktaufnahme bei einem Fund verwenden. Bitte sicher aufbewahren und löschen, sobald die Angaben nicht mehr benötigt werden.",
+    "number": "Belegnummer: {{number}}",
     "reference": "Kaufnummer",
     "heading": "Vielen Dank für deinen Einkauf",
     "item": "Artikel",

@@ -7,6 +7,7 @@ import {
   List,
   MoreHorizontal,
   PackageX,
+  Receipt,
   ShoppingCart,
   StickyNote,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ export function ScannedItemCard({
   onLocationChange,
   onAccepted,
   onCheckout,
+  onShowReceipt,
   onOpenList,
 }: {
   event: Doc<'events'> | null | undefined;
@@ -71,6 +73,7 @@ export function ScannedItemCard({
   onLocationChange: (location: string | null) => void;
   onAccepted: () => void;
   onCheckout: () => void;
+  onShowReceipt: () => void;
   onOpenList: () => void;
 }) {
   const { t } = useTranslation('organizer');
@@ -288,10 +291,18 @@ export function ScannedItemCard({
           <ShoppingCart className="size-5" /> {t('list.sell')}
         </Button>
       ) : (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
-          {getEventProductStatusTitle(status)}
-          {paid && ` · ${t('products.settledBadge')}`}
-        </p>
+        <>
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
+            {getEventProductStatusTitle(status)}
+            {paid && ` · ${t('products.settledBadge')}`}
+          </p>
+          {/* Not while it waits on this device: the backend has no receipt yet */}
+          {status === 'sold' && !sold && (can('sale') || can('cashSummary')) && (
+            <Button size="lg" variant="outline" className="h-12 w-full" onClick={onShowReceipt}>
+              <Receipt className="size-5" /> {t('receipts.show')}
+            </Button>
+          )}
+        </>
       )}
 
       <ConfirmDialog

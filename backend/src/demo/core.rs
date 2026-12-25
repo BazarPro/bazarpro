@@ -214,9 +214,13 @@ pub async fn insert_feature_showcase(
            -> AppResult<()> {
         let total = Decimal::from(total);
         let commission = (total * Decimal::from(COMMISSION) / Decimal::from(100)).cents();
-        sql_exec!(ctx.conn(), "INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount,
-               payout_amount, payout_status, payout_date, list_price, price_source, discount_percent, offer_id)
-             VALUES ($1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10)", product, event_id, seller, total, commission, total - commission, Decimal::from(list_price), source, discount.map(Decimal::from), offer);
+        sql_exec!(ctx.conn(), "WITH sale AS (
+               INSERT INTO desk_sales (id, event_id, user_id, sold_at)
+               VALUES (gen_random_uuid(), $2, $11, now()) RETURNING id)
+             INSERT INTO purchases (product_id, event_id, seller_id, total_amount, commission_amount,
+               payout_amount, payout_status, payout_date, list_price, price_source, discount_percent, offer_id,
+               desk_sale_id)
+             SELECT $1, $2, $3, $4, $5, $6, false, 'epoch', $7, $8::purchase_price_source, $9, $10, id FROM sale", product, event_id, seller, total, commission, total - commission, Decimal::from(list_price), source, discount.map(Decimal::from), offer, users.organizer);
         Ok(())
     };
 

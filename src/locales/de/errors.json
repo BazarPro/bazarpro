@@ -299,6 +299,9 @@
     "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben.",
     "sellerData": "Die Daten der Verkäufer hat dir der Veranstalter nicht freigegeben."
   },
+  "insights": {
+    "notEarlier": "Der Vergleich geht nur mit einem früheren Basar."
+  },
   "exclusion": {
     "hasItems": "Der Verkäufer hat noch angemeldete Artikel bei diesem Basar. Lehne sie zuerst als nicht abgegeben ab.",
     "past": "Nach dem Basar kann niemand mehr ausgeschlossen werden.",

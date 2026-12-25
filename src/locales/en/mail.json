@@ -220,6 +220,7 @@
     "proof": "Open purchase records (30 days)",
     "contact": "Shared buyer details",
     "purpose": "Use only to document this sale and to contact the buyer if the item is found. Keep secure and delete when no longer needed.",
+    "number": "Receipt number: {{number}}",
     "reference": "Purchase ID",
     "heading": "Thank you for your purchase",
     "item": "Item",
