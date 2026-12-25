@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs;
+use super::donations;
 use super::event_exclusions::assert_not_excluded;
 use super::event_invitations;
 use super::event_roles::{self, Permission, Role};
@@ -539,15 +540,26 @@ async fn mark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppResu
         .map(|_| ())
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SettleArgs {
+    event_id: Id,
+    vendor_user_id: Id,
+    /// Of the unsold items those the team keeps as a donation (#423)
+    #[serde(default)]
+    donated_product_ids: Vec<Id>,
+}
+
 #[derive(Serialize)]
 struct Settled {
     returned: i64,
 }
 
 /// Settles a seller in one step at the end of the event: their unsold items go back to
-/// them (available → returned) and the payout is marked as done. Organizers and helpers
-/// with the payout right; with unsold items left also the return right.
-async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
+/// them (available → returned), except those they left as a donation and the team keeps,
+/// and the payout is marked as done. Organizers and helpers with the payout right; with
+/// unsold items left also the return right.
+async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
     let (event, vendor) = (args.event_id.0, args.vendor_user_id.0);
     let has_unsold: bool = sql_scalar!(
         fetch_one,
@@ -557,7 +569,7 @@ async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
         event,
         vendor
     );
-    if has_unsold {
+    if has_unsold || !args.donated_product_ids.is_empty() {
         event_roles::require_permission_or(
             ctx,
             event,
@@ -567,6 +579,14 @@ async fn settle_vendor(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Settled> {
         .await?;
     }
     let settled_now = record_payout(ctx, event, vendor).await?;
+    if !args.donated_product_ids.is_empty() {
+        let by = ctx.require_user()?;
+        let event = docs::event(ctx.conn(), event)
+            .await?
+            .ok_or_else(|| AppError::not_found("notFound.event"))?;
+        let donated: Vec<Uuid> = args.donated_product_ids.iter().map(|id| id.0).collect();
+        donations::donate(ctx, &event, &donated, by, Some(vendor)).await?;
+    }
     let unsold: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned', returned_by_settlement = true FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
          RETURNING ep.id, p.id, p.title", event, vendor);
@@ -607,12 +627,14 @@ async fn notify_settled(
         event.id,
         vendor
     );
-    // Also the ones handed back one by one before
-    let returned: i64 = sql_scalar!(
+    // Also the ones handed back or donated one by one before
+    let (returned, donated): (i64, i64) = sql_as!(
         fetch_one,
         ctx.conn(),
-        "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
-         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'returned'",
+        "SELECT count(*) FILTER (WHERE ep.status = 'returned'),
+                count(*) FILTER (WHERE ep.status = 'donated')
+         FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE ep.event_id = $1 AND p.vendor_id = $2",
         event.id,
         vendor
     );
@@ -654,6 +676,9 @@ async fn notify_settled(
             let mut paragraphs = vec![t.t("settled.text", &[("event", &title)])];
             if returned > 0 {
                 paragraphs.push(t.count("settled.returned", returned, &[]));
+            }
+            if donated > 0 {
+                paragraphs.push(t.count("settled.donated", donated, &[]));
             }
             Content {
                 subject: t.t("settled.subject", &[("event", &title)]),
@@ -730,13 +755,13 @@ async fn record_payout(
     Ok(written.then_some(event))
 }
 
-/// Sellers whose items were handed in and are all back with them, with nothing sold and
+/// Sellers whose items were handed in and are all back with them or donated, with nothing sold and
 /// not settled yet: candidates for `settle_sellers_without_money`.
 const WITHOUT_MONEY_CANDIDATES: &str = "SELECT p.vendor_id FROM event_products ep
      JOIN products p ON p.id = ep.product_id
      WHERE ep.event_id = $1
      GROUP BY p.vendor_id
-     HAVING bool_or(ep.status = 'returned') AND NOT bool_or(ep.status IN ('available', 'sold'))
+     HAVING bool_or(ep.status IN ('returned', 'donated')) AND NOT bool_or(ep.status IN ('available', 'sold'))
        AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.event_id = $1 AND pu.seller_id = p.vendor_id)
        AND NOT EXISTS (SELECT 1 FROM event_sellers s
                        WHERE s.event_id = $1 AND s.user_id = p.vendor_id AND s.payout_received)
@@ -867,15 +892,17 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> App
     if undone.is_none() {
         return Ok(Unsettled { restored: 0 });
     }
-    // Without `restore_items` they stay returned, and this settlement is forgotten
+    // Without `restore_items` they stay returned or donated, and this settlement is forgotten
     let items: Vec<(Uuid, Uuid, String)> = sql_as!(
         fetch_all,
         ctx.conn(),
         "UPDATE event_products ep SET returned_by_settlement = false,
-           status = CASE WHEN $3 THEN 'available' ELSE ep.status END
+           status = CASE WHEN $3 THEN 'available' ELSE ep.status END,
+           donated_at = CASE WHEN NOT $3 THEN ep.donated_at END,
+           donated_by = CASE WHEN NOT $3 THEN ep.donated_by END
          FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2
-           AND ep.returned_by_settlement AND ep.status = 'returned'
+           AND ep.returned_by_settlement AND ep.status IN ('returned', 'donated')
          RETURNING ep.id, p.id, p.title",
         event.id,
         vendor,

@@ -10,6 +10,7 @@ use std::sync::LazyLock;
 use uuid::Uuid;
 
 use super::docs::{self, Event};
+use super::donations::{NOT_HANDED_BACK, RELEASED};
 use super::event_roles::{Role, TEAM, has_any_role_or_admin, has_role, has_role_or_admin};
 use super::notifications::{self, Area, Category, Content, T};
 use crate::error::{AppError, AppResult};
@@ -63,6 +64,12 @@ impl Audience {
 }
 
 async fn recipients(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Result<Vec<Uuid>> {
+    // What a seller leaves as a donation (#423) nobody has to pick up
+    let pickup = format!(
+        "EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+                 WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id
+                   AND {NOT_HANDED_BACK} AND NOT {RELEASED})"
+    );
     let items = match audience {
         Audience::All => "true",
         Audience::Accepted => {
@@ -70,12 +77,7 @@ async fn recipients(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Res
                      WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id
                        AND ep.status NOT IN ('announced', 'rejected'))"
         }
-        Audience::Pickup => {
-            "EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
-                     WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id
-                       AND (ep.status = 'available'
-                            OR (ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL)))"
-        }
+        Audience::Pickup => &pickup,
         Audience::WithoutItems => super::event_seller::WITHOUT_ITEMS,
         Audience::Volunteers => {
             "EXISTS (SELECT 1 FROM volunteer_entries v

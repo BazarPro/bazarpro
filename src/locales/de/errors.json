@@ -331,6 +331,29 @@
   "leftovers": {
     "notOver": "Übrige Artikel können erst nach dem Basar gesammelt zurückgegeben werden."
   },
+  "donation": {
+    "off": "Bei diesem Basar gibt es keine Spenden.",
+    "purposeMissing": "Bitte gib an, wofür die gespendeten Artikel sind.",
+    "decided": "Über „{{title}}“ ist schon entschieden, das lässt sich nicht mehr ändern.",
+    "notReleased": "„{{title}}“ ist nicht zur Spende freigegeben und geht zurück an den Verkäufer.",
+    "notAccepted": "„{{title}}“ wurde nicht angenommen und kann nicht gespendet werden.",
+    "handedBack": "„{{title}}“ wurde schon zurückgegeben.",
+    "elsewhere": "„{{title}}“ ist schon bei einem anderen Basar abgegeben.",
+    "donated": "Der Artikel ist als gespendet vermerkt.",
+    "notDonated": "Der Artikel ist nicht als gespendet vermerkt.",
+    "gone": "„{{title}}“ wurde gespendet und kann nicht mehr angemeldet werden.",
+    "tooMany": "Höchstens {{max}} Artikel auf einmal."
+  },
+  "pickup": {
+    "unknown": "Dieser Abholschein gilt nicht für diesen Basar.",
+    "used": "Dieser Abholschein wurde schon eingelöst.",
+    "revoked": "Dieser Abholschein wurde zurückgezogen.",
+    "expired": "Dieser Abholschein ist abgelaufen.",
+    "changed": "Die offenen Artikel haben sich gerade geändert. Bitte sieh noch einmal nach.",
+    "nothingLeft": "Es ist nichts mehr zurückzugeben.",
+    "nothingThere": "Es liegen keine Artikel von dir beim Basar, die jemand abholen könnte.",
+    "tooMany": "Zu viele Abholscheine in kurzer Zeit. Bitte versuch es später noch einmal."
+  },
   "featureFlags": {
     "unknown": "Diesen Schalter gibt es nicht."
   },

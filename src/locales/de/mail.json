@@ -387,6 +387,8 @@
     "feePaid": "Von dir bezahlt",
     "returned_one": "{{count}} nicht verkaufter Artikel ging an dich zurück.",
     "returned_other": "{{count}} nicht verkaufte Artikel gingen an dich zurück.",
+    "donated_one": "{{count}} Artikel hast du gespendet. Danke!",
+    "donated_other": "{{count}} Artikel hast du gespendet. Danke!",
     "footnote": "Stimmt etwas nicht? Wende dich bitte an den Veranstalter.",
     "undone": {
       "subject": "Abrechnung zurückgenommen: {{event}}",
@@ -395,5 +397,12 @@
       "restored_one": "{{count}} Artikel ist wieder im Verkauf.",
       "restored_other": "{{count}} Artikel sind wieder im Verkauf."
     }
+  },
+  "pickedUp": {
+    "subject": "Deine Restware wurde abgeholt: {{event}}",
+    "heading": "Deine Restware wurde abgeholt",
+    "text_one": "Beim Basar „{{event}}“ wurde {{count}} nicht verkaufter Artikel mit deinem Abholschein abgeholt. Der Schein ist damit eingelöst.",
+    "text_other": "Beim Basar „{{event}}“ wurden {{count}} nicht verkaufte Artikel mit deinem Abholschein abgeholt. Der Schein ist damit eingelöst.",
+    "payout": "Geld wurde dabei nicht ausgezahlt."
   }
 }

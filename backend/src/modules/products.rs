@@ -15,6 +15,7 @@ use super::access::is_platform_admin;
 use super::categories::assert_for_items;
 use super::category_fields::{self, Attribute};
 use super::docs::{self, Event, EventProduct, Product};
+use super::donations;
 use super::event_products::{
     Events, are_relations_locked, assert_category_allowed, fields_of, is_product_locked,
     missing_for_event, missing_label, pick_active_listing, relations_of_product,
@@ -473,7 +474,7 @@ async fn set_product_ready_for_sale(ctx: &mut Ctx, args: ReadyArgs) -> AppResult
     Ok(())
 }
 
-/// Items handed in or sold at a bazaar stay until it has ended; returned items are back
+/// Items handed in, sold or donated at a bazaar stay until it has ended; returned items are back
 /// with the seller and may go right away.
 async fn can_delete(
     conn: &mut PgConnection,
@@ -685,6 +686,7 @@ fn features_json(event: &Event) -> Value {
         "questionsDuringEventOnly": f.questions_during_event_only,
         "photosOptional": f.photos_optional,
         "volunteerPlan": f.volunteer_plan,
+        "donations": f.donations,
         "publicCatalog": f.public_catalog,
         "labelFormat": f.label_format,
         "priceOnLabel": f.price_on_label,
@@ -900,6 +902,10 @@ struct ProductWithEvents {
     can_delete: Option<bool>,
     event_status: Option<String>,
     is_available: Option<bool>,
+    /// Kept by a bazaar as a donation (#423): like a sold item it is gone
+    donated: Option<bool>,
+    /// Bazaars that may keep it as a donation when it does not sell
+    donation_events: Vec<Uuid>,
     /// Sold items: price, fee and payout of the sale
     sale: Option<SaleInfo>,
 }
@@ -969,6 +975,8 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
                 can_delete: Some(can_delete),
                 event_status: None,
                 is_available: None,
+                donated: None,
+                donation_events: Vec::new(),
                 sale: purchase.as_ref().map(sales::sale_info),
                 product,
             });
@@ -976,6 +984,15 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         }
         let is_locked = are_relations_locked(ctx.conn(), &relations, &mut events, now).await?;
         let running = running_event_info(ctx.conn(), &relations, &mut events, now).await?;
+        let mut donation_events = Vec::new();
+        for relation in &relations {
+            if relation.donation_released_at.is_some()
+                && let Some(event) = events.get(ctx.conn(), relation.event_id).await?
+                && donations::released_at(relation, event, now)
+            {
+                donation_events.push(relation.event_id);
+            }
+        }
         result.push(ProductWithEvents {
             event_ids,
             discount_percent: running.discount_percent,
@@ -986,6 +1003,8 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
             can_delete: Some(can_delete),
             event_status: running.event_status,
             is_available: running.is_available,
+            donated: donations::is_donated(&relations).then_some(true),
+            donation_events,
             sale: None,
             product,
         });

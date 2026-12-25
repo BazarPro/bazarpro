@@ -825,6 +825,9 @@ struct FeaturesArgs {
     photos_optional: Option<bool>,
     /// Absent (older apps): stays as stored
     volunteer_plan: Option<bool>,
+    /// Absent (older apps): switch and purpose stay as stored
+    donations: Option<bool>,
+    donation_purpose: Option<String>,
     public_catalog: Option<bool>,
     #[serde(default, with = "serde_with::rust::double_option")]
     required_fields: Option<Option<Vec<String>>>,
@@ -865,6 +868,8 @@ struct FeaturesArgs {
     allowed_postal_codes: Option<Option<BTreeMap<String, Vec<String>>>>,
 }
 
+/// Characters of what the donations are for, e.g. "Kleiderkammer der Gemeinde"
+const MAX_DONATION_PURPOSE: usize = 120;
 /// Most prefixes a bazaar's region may have; the map joins whole areas to shorter ones
 const MAX_POSTAL_PREFIXES: usize = 500;
 
@@ -1395,6 +1400,29 @@ fn sanitize_features(
     }
     put("feeGroups", fee_groups);
     put("volunteerPlan", json!(volunteer_plan));
+    let donations = features
+        .donations
+        .or(previous_bool("donations"))
+        .unwrap_or(false);
+    let purpose = match features.donation_purpose {
+        Some(purpose) => purpose.trim().to_owned(),
+        None => previous
+            .and_then(|p| p.get("donationPurpose"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+    };
+    if purpose.chars().count() > MAX_DONATION_PURPOSE {
+        return Err(invalid("donationPurpose"));
+    }
+    // Sellers decide by what becomes of their items
+    if donations && purpose.is_empty() {
+        return Err(AppError::bad_request("donation.purposeMissing"));
+    }
+    put("donations", json!(donations));
+    if !purpose.is_empty() {
+        put("donationPurpose", json!(purpose));
+    }
     let previous_postal = |key: &str| previous.and_then(|p| p.get(key)).cloned();
     let postal_codes = match features.allowed_postal_codes {
         Some(region) => sanitize_postal_region(region.unwrap_or_default())?,

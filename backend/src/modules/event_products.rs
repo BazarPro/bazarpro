@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use super::category_fields::{self, CategoryField};
 use super::docs::{self, EVENT_PRODUCT_COLUMNS, Event, EventProduct, Product, User};
+use super::donations;
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
@@ -200,7 +201,7 @@ pub async fn find_active_listing(
 }
 
 /// Locked for the seller while handed in at a running or upcoming bazaar, and for good
-/// once sold. Returned items are back with the seller; items still available after a
+/// once sold or donated. Returned items are back with the seller; items still available after a
 /// bazaar ended (never booked back) do not lock either.
 pub async fn are_relations_locked(
     conn: &mut PgConnection,
@@ -209,7 +210,7 @@ pub async fn are_relations_locked(
     now: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
     for relation in relations {
-        if relation.status == "sold" {
+        if relation.status == "sold" || relation.status == "donated" {
             return Ok(true);
         }
         if relation.status != "available" {
@@ -376,6 +377,13 @@ pub fn touch_listing(ctx: &mut Ctx, event: Uuid, product: Uuid, vendor: Uuid) {
 /// registration window and the seller limit are checked. Items have a deadline of their own.
 async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) -> AppResult<Uuid> {
     assert_not_excluded(ctx.conn(), event.id, product.vendor_id).await?;
+    if donations::is_donated(&relations_of_product(ctx.conn(), product.id).await?) {
+        return Err(AppError::coded(
+            axum::http::StatusCode::BAD_REQUEST,
+            "donation.gone",
+            &[("title", &product.title)],
+        ));
+    }
     if !has_role(ctx.conn(), event.id, product.vendor_id, Role::Seller).await? {
         return Err(AppError::bad_request("product.notRegistered"));
     }
@@ -619,6 +627,8 @@ struct MyStatus {
     product_id: Uuid,
     status: String,
     discount_percent: Option<Decimal>,
+    /// Left to the bazaar as a donation when it does not sell (#423)
+    donation_released: bool,
 }
 
 async fn get_my_event_product_statuses(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<MyStatus>> {
@@ -628,9 +638,13 @@ async fn get_my_event_product_statuses(ctx: &mut Ctx, args: EventArgs) -> AppRes
     Ok(sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT ep.product_id, ep.status::text AS status, ep.discount_percent
-         FROM event_products ep JOIN products p ON p.id = ep.product_id
-         WHERE ep.event_id = $1 AND p.vendor_id = $2 ORDER BY ep.created_at, ep.id",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT ep.product_id, ep.status::text AS status, ep.discount_percent,
+               {} AS donation_released
+             FROM event_products ep JOIN products p ON p.id = ep.product_id
+             WHERE ep.event_id = $1 AND p.vendor_id = $2 ORDER BY ep.created_at, ep.id",
+            donations::RELEASED
+        )),
         args.event_id.0,
         user
     ))
@@ -717,6 +731,10 @@ pub struct ListedProduct {
     pub auto_returned_at: Option<DateTime<Utc>>,
     /// Returned by settling the seller: taking that back can put it on sale again (#411)
     pub returned_by_settlement: Option<bool>,
+    /// The seller leaves it to the bazaar as a donation when it does not sell (#423)
+    pub donation_released: Option<bool>,
+    /// The label shows another choice; the current one counts
+    pub donation_label_outdated: Option<bool>,
 }
 
 async fn listed_products(
@@ -825,6 +843,8 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             sale: None,
             auto_returned_at: None,
             returned_by_settlement: None,
+            donation_released: None,
+            donation_label_outdated: None,
         })
         .collect())
 }
@@ -837,6 +857,9 @@ async fn get_products_for_event_management(
     let event_id = args.event_id.0;
     require_team(ctx, event_id).await?;
     ctx.read(Topic::Event(event_id));
+    let donations = docs::event(ctx.conn(), event_id)
+        .await?
+        .is_some_and(|event| event.resolved_features().donations);
     // What was actually paid: offers and negotiated prices differ from the label
     let purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
     let mut by_product = HashMap::new();
@@ -853,6 +876,9 @@ async fn get_products_for_event_management(
                 .then(|| by_product.get(&product.id).copied())
                 .flatten()
                 .map(sales::sale_info);
+            let released = donations && relation.donation_released_at.is_some();
+            let label_outdated = donations
+                && donations::label_outdated(event_id, released, product.label_donation_event);
             ListedProduct {
                 product,
                 event_product_id: relation.id,
@@ -864,6 +890,8 @@ async fn get_products_for_event_management(
                 sale,
                 auto_returned_at: relation.auto_returned_at,
                 returned_by_settlement: relation.returned_by_settlement.then_some(true),
+                donation_released: released.then_some(true),
+                donation_label_outdated: label_outdated.then_some(true),
             }
         })
         .collect())
@@ -1095,6 +1123,10 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     if relation.status == "rejected" {
         return Err(AppError::bad_request("product.rejected"));
     }
+    // Kept by the bazaar; only donations.undo brings it back
+    if relation.status == "donated" {
+        return Err(AppError::bad_request("donation.donated"));
+    }
     // Only purchases.undoSale takes a sale back: it also deletes the purchase, otherwise
     // the item could be sold and paid out twice
     if relation.status == "sold" {
@@ -1256,7 +1288,8 @@ struct LeftoversReturned {
 
 /// After the bazaar the team returns all items still available at once (#305), instead
 /// of scanning each. Sold, announced and rejected items stay as they are; so do the items
-/// of sellers already paid out, whose settlement is done.
+/// of sellers already paid out, whose settlement is done, and what sellers left to the
+/// bazaar as a donation: a person confirms that (`donations.confirm`).
 async fn return_leftovers(ctx: &mut Ctx, args: LeftoverArgs) -> AppResult<LeftoversReturned> {
     let event_id = args.event_id.0;
     require_permission(ctx, event_id, Permission::Return).await?;
@@ -1286,14 +1319,19 @@ pub async fn return_leftover_items(
     let returned: Vec<(Uuid, Uuid, Uuid, String)> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "UPDATE event_products ep SET status = 'returned',
+        // Donations nobody confirmed the cron returns as well, so nothing stays open for
+        // good; marked as they are, the team can still confirm them
+        sqlx::AssertSqlSafe(format!(
+            "UPDATE event_products ep SET status = 'returned',
            auto_returned_at = CASE WHEN $3 THEN now() END
          FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'available'
-           AND ($2::uuid[] IS NULL OR p.id = ANY($2))
+           AND ($2::uuid[] IS NULL OR p.id = ANY($2)) AND ($3 OR NOT {})
            AND NOT EXISTS (SELECT 1 FROM event_sellers s
              WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received)
          RETURNING ep.id, p.id, p.vendor_id, p.title",
+            donations::RELEASED
+        )),
         event,
         products,
         auto

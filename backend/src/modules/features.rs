@@ -50,6 +50,7 @@ struct Stored {
     item_registration_ends_at: Option<f64>,
     fee_groups: Option<Vec<StoredFeeGroup>>,
     volunteer_plan: Option<bool>,
+    donations: Option<bool>,
     /// `{"DE": ["89"], "AT": ["6"]}`
     allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
 }
@@ -160,6 +161,8 @@ pub struct EventFeatures {
     pub fee_groups: Vec<FeeGroup>,
     /// Sellers sign up for shifts and supplies (volunteers.rs)
     pub volunteer_plan: bool,
+    /// Sellers may leave unsold items to the bazaar as a donation (modules::donations)
+    pub donations: bool,
     /// Only sellers from these postal codes join on their own (#304); none: everyone
     pub postal_codes: Option<PostalCodes>,
 }
@@ -321,6 +324,7 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
             })
             .collect(),
         volunteer_plan: stored.volunteer_plan.unwrap_or(false),
+        donations: stored.donations.unwrap_or(false),
         postal_codes: stored.allowed_postal_codes.and_then(|stored| {
             let countries: Vec<(String, Vec<String>)> = COUNTRIES
                 .iter()

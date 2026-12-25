@@ -457,6 +457,36 @@ struct ExportQuestion {
     created_at: DateTime<Utc>,
 }
 
+/// Items left to a bazaar as a donation (#423)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportDonation {
+    event: String,
+    product: String,
+    #[serde(with = "ms_opt")]
+    released_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    donated_at: Option<DateTime<Utc>>,
+}
+
+/// Passes for somebody else to pick up the unsold items (#420)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportPickupPass {
+    event: String,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+    #[serde(with = "ms")]
+    valid_until: DateTime<Utc>,
+    #[serde(with = "ms_opt")]
+    revoked_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    used_at: Option<DateTime<Utc>>,
+    returned_count: Option<i32>,
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct ExportRole {
@@ -476,12 +506,14 @@ struct Export {
     seller_participations: Vec<ExportParticipation>,
     offers: Vec<ExportOffer>,
     questions: Vec<ExportQuestion>,
+    donations: Vec<ExportDonation>,
+    pickup_passes: Vec<ExportPickupPass>,
     event_roles: Vec<ExportRole>,
     export_date: String,
 }
 
 /// The own data for download (GDPR, Art. 15 and 20): profile, items, organized events,
-/// sales and payouts, offers, questions and roles.
+/// sales and payouts, offers, questions, donations, pickup passes and roles.
 async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let (id, user) = me(ctx).await?;
     let products = sql_as!(
@@ -524,6 +556,26 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let questions = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, q.question, q.answer, q.created_at
          FROM product_questions q JOIN events e ON e.id = q.event_id JOIN products p ON p.id = q.product_id
          WHERE q.asker_id = $1 ORDER BY q.created_at", id);
+    let donations = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, p.title AS product, ep.donation_released_at AS released_at,
+                ep.donated_at
+         FROM event_products ep JOIN events e ON e.id = ep.event_id
+         JOIN products p ON p.id = ep.product_id
+         WHERE p.vendor_id = $1 AND ep.donation_released_at IS NOT NULL
+         ORDER BY ep.donation_released_at, ep.id",
+        id
+    );
+    let pickup_passes = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, w.created_at, w.valid_until, w.revoked_at, w.used_at,
+                w.returned_count
+         FROM pickup_passes w JOIN events e ON e.id = w.event_id
+         WHERE w.user_id = $1 ORDER BY w.created_at",
+        id
+    );
     let event_roles = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -551,6 +603,8 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         seller_participations,
         offers,
         questions,
+        donations,
+        pickup_passes,
         event_roles,
         export_date: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     })
