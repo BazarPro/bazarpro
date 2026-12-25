@@ -145,7 +145,8 @@ test('account', async ({ page }) => {
   await snap(page, 'seller-account');
 
   await page.getByRole('button', { name: 'Ausweis anzeigen' }).click();
-  await snap(page, 'seller-account-id');
+  // How long the code is valid counts down
+  await snap(page, 'seller-account-id', { mask: [page.getByText(/^Gültig für/).locator('../..')] });
 
   await openAndSnap(
     page,
