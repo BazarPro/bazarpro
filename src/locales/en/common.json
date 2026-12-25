@@ -149,6 +149,41 @@
     "url": "Item URL:",
     "downloadLabel": "Label as PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Image",
+    "open": "Open",
+    "download": "Download",
+    "choose": "Choose files",
+    "chooseMore": "More files",
+    "hint": "Images or PDF, at most {{max}} files of {{mb}} MB each",
+    "full": "No more than {{max}} files are possible. Remove one first.",
+    "title": "Title of file {{number}}",
+    "titlePlaceholder": "Title, e.g. site plan",
+    "titleMissing": "Please give the file a title.",
+    "untitled": "File",
+    "uploading": "Uploading…",
+    "stillUploading": "Please wait until all files are uploaded.",
+    "uploaded": "“{{name}}” is uploaded.",
+    "removed": "“{{title}}” is removed.",
+    "moved": "“{{title}}” is now number {{position}} of {{count}}.",
+    "view": "View “{{title}}”",
+    "replace": "Replace “{{title}}” with another file",
+    "remove": "Remove “{{title}}”",
+    "moveUp": "Move “{{title}}” up",
+    "moveDown": "Move “{{title}}” down",
+    "wrongType": "Only images (JPG, PNG, WEBP) and PDF files are allowed.",
+    "unreadable": "The image cannot be read.",
+    "tooLarge": "The file is too large. At most {{max}} MB are allowed.",
+    "tooMany": "At most {{max}} files are allowed. The others were not uploaded."
+  },
+  "message": {
+    "title": "Message from the organizer",
+    "toEvent": "Go to the bazaar",
+    "missing": "This message cannot be shown here",
+    "missingText": "It may no longer exist, or it went to another address. Sign in with the account that received the email.",
+    "toStart": "To the overview"
+  },
   "broadcasts": {
     "audience": {
       "all": "all",

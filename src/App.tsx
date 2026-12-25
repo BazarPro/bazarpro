@@ -106,6 +106,7 @@ const TakeAlongPage = lazyPage(
 );
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
+const MessagePage = lazyPage(() => import('./pages/messages/MessagePage'), 'MessagePage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
 const ProductForm = lazyPage(() => import('./pages/seller/products/ProductForm'), 'ProductForm');
 const EventManagementDashboard = lazyPage(
@@ -472,6 +473,7 @@ function App() {
                             <Route path="/my-products" element={<MyProductsPage />} />
                             <Route path="/my-products/take-along" element={<TakeAlongPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
+                            <Route path="/messages/:messageId" element={<MessagePage />} />
                             <Route path="/products/new" element={<ProductForm />} />
                             <Route path="/products/edit/:productId" element={<ProductForm />} />
                             <Route path="/account" element={<AccountPage />} />

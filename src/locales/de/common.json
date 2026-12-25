@@ -149,6 +149,41 @@
     "url": "Artikel-URL:",
     "downloadLabel": "Etikett als PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Bild",
+    "open": "Öffnen",
+    "download": "Herunterladen",
+    "choose": "Dateien auswählen",
+    "chooseMore": "Weitere Dateien",
+    "hint": "Bilder oder PDF, höchstens {{max}} Dateien mit je {{mb}} MB",
+    "full": "Mehr als {{max}} Dateien gehen nicht. Entferne zuerst eine.",
+    "title": "Titel der Datei {{number}}",
+    "titlePlaceholder": "Titel, z. B. Lageplan",
+    "titleMissing": "Bitte gib der Datei einen Titel.",
+    "untitled": "Datei",
+    "uploading": "Wird hochgeladen…",
+    "stillUploading": "Bitte warte, bis alle Dateien hochgeladen sind.",
+    "uploaded": "„{{name}}“ ist hochgeladen.",
+    "removed": "„{{title}}“ ist entfernt.",
+    "moved": "„{{title}}“ steht jetzt an Stelle {{position}} von {{count}}.",
+    "view": "„{{title}}“ ansehen",
+    "replace": "„{{title}}“ durch eine andere Datei ersetzen",
+    "remove": "„{{title}}“ entfernen",
+    "moveUp": "„{{title}}“ nach oben",
+    "moveDown": "„{{title}}“ nach unten",
+    "wrongType": "Erlaubt sind nur Bilder (JPG, PNG, WEBP) und PDF-Dateien.",
+    "unreadable": "Das Bild lässt sich nicht lesen.",
+    "tooLarge": "Die Datei ist zu groß. Erlaubt sind höchstens {{max}} MB.",
+    "tooMany": "Erlaubt sind höchstens {{max}} Dateien. Die übrigen wurden nicht hochgeladen."
+  },
+  "message": {
+    "title": "Nachricht vom Veranstalter",
+    "toEvent": "Zum Basar",
+    "missing": "Diese Nachricht ist hier nicht zu sehen",
+    "missingText": "Vielleicht gibt es sie nicht mehr, oder sie ging an eine andere Adresse. Melde dich mit dem Konto an, an das die Mail kam.",
+    "toStart": "Zur Übersicht"
+  },
   "broadcasts": {
     "audience": {
       "all": "alle",

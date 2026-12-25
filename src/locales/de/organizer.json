@@ -126,6 +126,17 @@
     "image": "Lageplan / Karte (Bild)",
     "categories": "Standortkategorien"
   },
+  "documents": {
+    "title": "Dokumente",
+    "info": "Zum Beispiel Flyer, Regeln oder eine Packanleitung. Besucher finden sie auf der Basarseite unter der Beschreibung.",
+    "seenBy": {
+      "public": "Alle, die die Basarseite öffnen, können diese Dateien sehen, auch ohne Konto.",
+      "logged-in": "Alle, die bei {{brand}} angemeldet sind, können diese Dateien sehen.",
+      "approved": "Alle, die den Link zur Basarseite haben, können diese Dateien sehen, auch ohne Zugangscode."
+    },
+    "notYet": "Bis der Basar veröffentlicht ist, sieht sie nur euer Team.",
+    "copied": "Vom letzten Basar übernommen: Prüfe, ob Datum und Angaben noch stimmen."
+  },
   "categories": {
     "title": "Kategorien & Services",
     "allowed": "Erlaubte Artikelkategorien *",
@@ -924,6 +935,13 @@
     "subject": "Betreff",
     "subjectPlaceholder": "z. B. Abgabe erst ab 9 Uhr",
     "body": "Nachricht",
+    "files": "Dateien",
+    "filesInfo": "Zum Beispiel ein Lageplan oder Fotos von Fundsachen. Öffnen können sie nur die Empfänger und euer Team, nach dem Anmelden.",
+    "filesNoAccount_one": "{{count}} Empfänger hat kein Konto: Die Mail kommt an, die Dateien lassen sich aber nicht öffnen.",
+    "filesNoAccount_other": "{{count}} Empfänger haben kein Konto: Die Mail kommt an, die Dateien lassen sich aber nicht öffnen.",
+    "preview": "Vorschau",
+    "previewText": "So sehen die Verkäufer deine Nachricht.",
+    "backToEdit": "Bearbeiten",
     "important": "Wichtig",
     "importantText": "Erreicht auch Verkäufer, die Nachrichten vom Veranstalter abbestellt haben, und ist in der Mail markiert. Höchstens eine wichtige Nachricht pro Tag{{suffix}}.",
     "alreadySent": " – heute schon verschickt",
@@ -1443,7 +1461,7 @@
       "own": "Eigenes Bild",
       "map": "Lageplan",
       "mapText": "Zeigt Besuchern, wo sie Stände, Kasse und Eingang finden.",
-      "locked": "Eigenes Titelbild und Lageplan kannst du nach dem Anmelden hochladen – dein Basar bleibt erhalten.",
+      "locked": "Eigenes Titelbild, Lageplan und Dokumente kannst du nach dem Anmelden hochladen – dein Basar bleibt erhalten.",
       "login": "Anmelden und hochladen",
       "noCover": "Kein Titelbild",
       "coverCopied": "Bild vom letzten Basar"

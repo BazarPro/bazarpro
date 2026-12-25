@@ -126,6 +126,17 @@
     "image": "Site map (picture)",
     "categories": "Location categories"
   },
+  "documents": {
+    "title": "Documents",
+    "info": "For example a flyer, rules or packing instructions. Visitors find them on the bazaar page below the description.",
+    "seenBy": {
+      "public": "Everyone who opens the bazaar page can see these files, even without an account.",
+      "logged-in": "Everyone signed in to {{brand}} can see these files.",
+      "approved": "Everyone with the link to the bazaar page can see these files, even without the access code."
+    },
+    "notYet": "Until the bazaar is published, only your team sees them.",
+    "copied": "Taken over from the last bazaar: check that dates and details are still right."
+  },
   "categories": {
     "title": "Categories & services",
     "allowed": "Allowed item categories *",
@@ -924,6 +935,13 @@
     "subject": "Subject",
     "subjectPlaceholder": "e.g. Drop-off only from 9 am",
     "body": "Message",
+    "files": "Files",
+    "filesInfo": "For example a site plan or photos of lost property. Only the recipients and your team can open them, after signing in.",
+    "filesNoAccount_one": "{{count}} recipient has no account: the email arrives, but the files cannot be opened.",
+    "filesNoAccount_other": "{{count}} recipients have no account: the email arrives, but the files cannot be opened.",
+    "preview": "Preview",
+    "previewText": "This is how sellers see your message.",
+    "backToEdit": "Edit",
     "important": "Important",
     "importantText": "Also reaches sellers who unsubscribed from organizer messages and is marked in the email. At most one important message per day{{suffix}}.",
     "alreadySent": " – already sent today",
@@ -1443,7 +1461,7 @@
       "own": "Your own picture",
       "map": "Site plan",
       "mapText": "Shows visitors where to find stalls, cash desk and entrance.",
-      "locked": "You can upload your own cover and site plan after signing in – your bazaar is kept.",
+      "locked": "You can upload your own cover, site plan and documents after signing in – your bazaar is kept.",
       "login": "Log in and upload",
       "noCover": "No cover picture",
       "coverCopied": "Picture of the last bazaar"

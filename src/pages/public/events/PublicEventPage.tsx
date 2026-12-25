@@ -50,6 +50,7 @@ import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
 import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
+import { DocumentList } from '../../../components/documents/DocumentList';
 import { MyRejections } from '../../../components/participation/MyRejections';
 import { useTranslation } from 'react-i18next';
 import { eventCategoryNames } from '../../../i18n/categories';
@@ -493,6 +494,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                   />
                 </a>
               </div>
+            )}
+
+            {!!event.documents?.length && (
+              <section className="bg-card rounded-xl border p-5 sm:p-6">
+                <h2 className="text-lg font-semibold mb-3">{t('page.documents')}</h2>
+                <DocumentList documents={event.documents} />
+              </section>
             )}
 
             {isSeller && !exclusion && <VolunteerSignup event={event} />}

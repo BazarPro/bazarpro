@@ -2,7 +2,7 @@ import { formatRegion, postalRegion } from '../../../../../shared/postalCodes';
 import { countryName } from '../../../../../i18n/countries';
 import type { ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react';
-import type { Doc } from '../../../../../lib/api/types';
+import type { Doc, DocumentView } from '../../../../../lib/api/types';
 import {
   itemRegistrationClosesAt,
   registrationClosesAt,
@@ -21,9 +21,10 @@ import { api } from '../../../../../lib/api/functions';
 import { useQuery } from '../../../../../lib/api/react';
 import { formatEventPlace } from '../../../../../shared/eventJsonLd';
 import { toAbsoluteUrl } from '../../../../../lib/seo';
+import { DocumentList } from '../../../../../components/documents/DocumentList';
 import { SETTINGS_TABS, type SettingsTab } from '../../settingsTabs';
 
-type EventWithLabels = Doc<'events'> & { categoryLabels: string[] };
+type EventWithLabels = Doc<'events'> & { categoryLabels: string[]; documents?: DocumentView[] };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -118,6 +119,11 @@ export function EventSettingsSummary({
       <Row key="location" label={t('summary.location')}>
         {formatEventPlace(event)}
       </Row>,
+      !!event.documents?.length && (
+        <Row key="documents" label={t('documents.title')}>
+          <DocumentList documents={event.documents} />
+        </Row>
+      ),
     ],
     sale: [
       <Features key="features" label={t('summary.features')}>
