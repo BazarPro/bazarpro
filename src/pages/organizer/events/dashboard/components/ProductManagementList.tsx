@@ -18,12 +18,21 @@ import {
   MoonStar,
   Filter,
   List,
+  MoreHorizontal,
+  Printer,
+  SearchX,
   type LucideProps,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Badge } from '../../../../../components/ui/badge';
 import { Button } from '../../../../../components/ui/button';
 import { Notice } from '../../../../../components/ui/notice';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../../../components/ui/dropdown-menu';
 import { StorageImage } from '../../../../../components/ui/StorageImage';
 import type { Id } from '../../../../../lib/api/types';
 import { discountedPrice } from '../../../../../shared/eventFeatures';
@@ -55,6 +64,10 @@ interface ProductManagementListProps {
   /** Paid-out sellers are settled: their items can no longer be sold, returned or undone */
   isVendorPaid: (vendorId: Id<'users'>) => boolean;
   isSubmitting: boolean;
+  /** Offline in the browser: not even the intake is kept (#492) */
+  intakeBlocked: boolean;
+  /** Offline: whatever the device does not keep waits for the connection */
+  disconnected: boolean;
   isUndoInventoryActionsEnabled: boolean;
   /** What the viewer may do (useEventAccess); buttons for the rest are left out */
   can: (permission: HelperPermission) => boolean;
@@ -82,6 +95,11 @@ interface ProductManagementListProps {
   awaitsDonation: (product: ProductWithStatus) => boolean;
   /** For a seller without an account: release an item as a donation, or take that back */
   onReleaseDonation?: (product: ProductWithStatus) => void;
+  /** Nobody finds an unsold item, or it turned up again (#495) */
+  onSetMissing: (product: ProductWithStatus, missing: boolean) => void;
+  /** What the bazaar gives donations to, and the list to hand over with them (#423) */
+  donationPurpose?: string;
+  onPrintDonations: (items: ProductWithStatus[]) => void;
   /** Changes with the search, so the list starts on page 1 again */
   filterKey: string;
   /** The "Rückgabe" tab shows only what the cron returned after the bazaar (#305) */
@@ -116,6 +134,10 @@ const STATUS_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']
 };
 
 /** Neither sold, handed back nor donated: the seller's choice still counts */
+/** Unsold and nobody handed it back in person, so it should still lie somewhere */
+const shouldBeHere = (product: ProductWithStatus) =>
+  isStillThere(product) || (product.status === 'returned' && !!product.returnedBySettlement);
+
 const isUndecided = (product: ProductWithStatus) =>
   product.status === 'announced' || isStillThere(product);
 
@@ -126,6 +148,8 @@ export function ProductManagementList({
   isWalkInVendor,
   isVendorPaid,
   isSubmitting,
+  intakeBlocked,
+  disconnected,
   isUndoInventoryActionsEnabled,
   can,
   activeTab,
@@ -140,6 +164,9 @@ export function ProductManagementList({
   onUndoRejection,
   awaitsDonation,
   onReleaseDonation,
+  onSetMissing,
+  donationPurpose,
+  onPrintDonations,
   filterKey,
   autoReturnedOnly,
   onAutoReturnedOnlyChange,
@@ -230,6 +257,29 @@ export function ProductManagementList({
                 {t('list.autoReturnedText')}
               </Notice>
             )}
+            {/* Whom they are for and a list to go with them */}
+            {tab.value === 'donated' && filtered.length > 0 && (
+              <Notice
+                icon={Gift}
+                title={
+                  donationPurpose
+                    ? t('team.purpose', { ns: 'leftovers', purpose: donationPurpose })
+                    : t('team.listTitle', { ns: 'leftovers' })
+                }
+                data-testid="donation-list"
+                action={
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => onPrintDonations(filtered)}
+                  >
+                    <Printer className="h-4 w-4" /> {t('team.printList', { ns: 'leftovers' })}
+                  </Button>
+                }
+              >
+                {t('team.listText', { ns: 'leftovers' })}
+              </Notice>
+            )}
             {filtered.length === 0 ? (
               <EmptyState title={t('list.empty')} />
             ) : (
@@ -242,6 +292,8 @@ export function ProductManagementList({
                     isWalkInVendor={isWalkInVendor(product.vendorId)}
                     isVendorPaid={isVendorPaid(product.vendorId)}
                     isSubmitting={isSubmitting}
+                    intakeBlocked={intakeBlocked}
+                    disconnected={disconnected}
                     isUndoInventoryActionsEnabled={isUndoInventoryActionsEnabled}
                     can={can}
                     onTriggerConfirm={onTriggerConfirm}
@@ -254,6 +306,7 @@ export function ProductManagementList({
                     onUndoRejection={onUndoRejection}
                     awaitsDonation={awaitsDonation(product)}
                     onReleaseDonation={onReleaseDonation}
+                    onSetMissing={onSetMissing}
                   />
                 ))}
               </ul>
@@ -278,6 +331,8 @@ function ProductRow({
   isWalkInVendor,
   isVendorPaid,
   isSubmitting,
+  intakeBlocked,
+  disconnected,
   isUndoInventoryActionsEnabled,
   can,
   onTriggerConfirm,
@@ -290,12 +345,15 @@ function ProductRow({
   onUndoRejection,
   awaitsDonation,
   onReleaseDonation,
+  onSetMissing,
 }: {
   product: ProductWithStatus;
   vendorName: string;
   isWalkInVendor: boolean;
   isVendorPaid: boolean;
   isSubmitting: boolean;
+  intakeBlocked: boolean;
+  disconnected: boolean;
   isUndoInventoryActionsEnabled: boolean;
   can: ProductManagementListProps['can'];
   onTriggerConfirm: ProductManagementListProps['onTriggerConfirm'];
@@ -308,6 +366,7 @@ function ProductRow({
   onUndoRejection: (product: ProductWithStatus) => void;
   awaitsDonation: boolean;
   onReleaseDonation: ProductManagementListProps['onReleaseDonation'];
+  onSetMissing: ProductManagementListProps['onSetMissing'];
 }) {
   const { t } = useTranslation('organizer');
   // Sellers without account cannot fix their items themselves
@@ -316,6 +375,9 @@ function ProductRow({
     isWalkInVendor &&
     !isVendorPaid &&
     (product.status === 'announced' || product.status === 'available');
+  // Rarely needed, so behind the "…": taken in by mistake (#469), not to be found (#495)
+  const canUndoAcceptance = isStillThere(product) && !isVendorPaid && can('intake');
+  const canMarkMissing = can('return') && (product.missing || shouldBeHere(product));
   const trigger = (type: InventoryActionType) =>
     onTriggerConfirm(
       type,
@@ -371,6 +433,14 @@ function ProductRow({
                 <MoonStar className="h-3 w-3" /> {t('list.autoReturnedBadge')}
               </Badge>
             )}
+            {product.missing && (
+              <Badge
+                variant="outline"
+                className="shrink-0 gap-1 bg-warning-soft text-warning-soft-foreground"
+              >
+                <SearchX className="h-3 w-3" /> {t('missing.badge')}
+              </Badge>
+            )}
             {product.donationReleased && isUndecided(product) && (
               <Badge
                 variant="outline"
@@ -397,6 +467,7 @@ function ProductRow({
                 <button
                   type="button"
                   onClick={() => onEditWalkInProduct(product)}
+                  disabled={disconnected}
                   className="flex items-center gap-1 hover:text-primary hover:underline"
                 >
                   <Pencil className="h-3 w-3" /> {t('list.edit')}
@@ -404,6 +475,7 @@ function ProductRow({
                 <button
                   type="button"
                   onClick={() => onDeleteWalkInProduct(product)}
+                  disabled={disconnected}
                   className="flex items-center gap-1 hover:text-destructive hover:underline"
                 >
                   <Trash2 className="h-3 w-3" /> {t('list.delete')}
@@ -475,7 +547,7 @@ function ProductRow({
 
         {/* Phones: the rest of the row; below the price where a high one or large text
             leaves too little room */}
-        <div className="flex justify-end gap-2 max-sm:flex-1 sm:w-44 sm:shrink-0">
+        <div className="flex justify-end gap-2 max-sm:flex-1 sm:w-56 sm:shrink-0">
           {isVendorPaid && product.status !== 'sold' && !(awaitsDonation && can('return')) && (
             <span className="self-center text-xs text-muted-foreground">{t('list.settled')}</span>
           )}
@@ -485,7 +557,7 @@ function ProductRow({
               variant="soft"
               className="flex-1 gap-2"
               onClick={() => trigger('markAvailable')}
-              disabled={isSubmitting}
+              disabled={isSubmitting || intakeBlocked}
             >
               <CheckCircle2 className="h-4 w-4" /> {t('list.accept')}
             </Button>
@@ -496,7 +568,7 @@ function ProductRow({
               variant="ghost"
               className="flex-1 gap-2"
               onClick={() => onUndoRejection(product)}
-              disabled={isSubmitting}
+              disabled={isSubmitting || disconnected}
             >
               <Undo2 className="h-4 w-4" /> {t('list.undoRejection')}
             </Button>
@@ -532,7 +604,7 @@ function ProductRow({
                   variant="outline"
                   size="icon"
                   onClick={() => trigger('return')}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || intakeBlocked}
                   title={t('list.return')}
                   aria-label={t('list.return')}
                 >
@@ -561,6 +633,7 @@ function ProductRow({
                   variant="ghost"
                   size="icon"
                   onClick={() => trigger('undoSale')}
+                  disabled={disconnected}
                   title={t('list.cancelSale')}
                   aria-label={t('list.cancelSale')}
                   className="text-destructive hover:bg-danger-soft hover:text-danger-soft-foreground"
@@ -580,6 +653,7 @@ function ProductRow({
                 variant="ghost"
                 className="flex-1 gap-2"
                 onClick={() => trigger('undoReturn')}
+                disabled={disconnected}
               >
                 <Undo2 className="h-4 w-4" /> {t('list.undo')}
               </Button>
@@ -593,10 +667,44 @@ function ProductRow({
                 variant="ghost"
                 className="flex-1 gap-2"
                 onClick={() => trigger('undoDonation')}
+                disabled={disconnected}
               >
                 <Undo2 className="h-4 w-4" /> {t('list.undo')}
               </Button>
             )}
+
+          {(canUndoAcceptance || canMarkMissing) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label={t('list.moreFor', { title: product.title })}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canUndoAcceptance && (
+                  <DropdownMenuItem
+                    disabled={isSubmitting || intakeBlocked}
+                    onSelect={() => trigger('undoAcceptance')}
+                  >
+                    <Undo2 /> {t('list.undoAcceptance')}
+                  </DropdownMenuItem>
+                )}
+                {canMarkMissing && (
+                  <DropdownMenuItem
+                    disabled={disconnected}
+                    onSelect={() => onSetMissing(product, !product.missing)}
+                  >
+                    <SearchX /> {t(product.missing ? 'missing.foundAgain' : 'missing.notFound')}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
     </li>

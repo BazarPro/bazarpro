@@ -14,11 +14,14 @@ const MAX_LISTED_ITEMS = 8;
 export function DonateLeftoversDialog({
   eventId,
   items,
+  purpose,
   open,
   onOpenChange,
 }: {
   eventId: Id<'events'>;
   items: ProductWithStatus[];
+  /** What the bazaar gives them to */
+  purpose?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -52,6 +55,7 @@ export function DonateLeftoversDialog({
       disabled={items.length === 0}
       onConfirm={handleConfirm}
     >
+      {purpose && <p className="break-words text-sm">{t('team.purpose', { purpose })}</p>}
       <ul className="space-y-1 text-sm text-muted-foreground">
         {items.slice(0, MAX_LISTED_ITEMS).map((item) => (
           <li key={item._id} className="truncate">

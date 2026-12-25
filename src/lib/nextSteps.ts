@@ -1,6 +1,7 @@
 import type { NextStep } from '../components/ui/next-steps';
 import type { EventOverview } from './api/types';
 import { eventPhase } from '../shared/eventPhase';
+import { intakeStart } from './intakeTime';
 
 /**
  * At most one step is due now: the first one marked. Two rules may hold at once, e.g. no
@@ -39,8 +40,8 @@ export type FiguresPhase = 'prepare' | 'intake' | 'sale' | 'wrapUp';
 
 /**
  * Which figures matter now on the bazaar's overview (#431). By the start and end like
- * everywhere; before the start the intake runs once its drop-off has begun or the first
- * item was taken in, at bazaars without drop-off times.
+ * everywhere; before the start the intake runs once its time has come, not with the first
+ * item taken in: that may be weeks before (#490).
  */
 export function figuresPhase(
   event: {
@@ -48,14 +49,12 @@ export function figuresPhase(
     endDate: number;
     sellerLogistics?: { dropoffStart?: number | undefined } | undefined;
   },
-  accepted: number,
   now: number
 ): FiguresPhase {
   const phase = eventPhase(event, now);
   if (phase === 'ended') return 'wrapUp';
   if (phase === 'running') return 'sale';
-  const dropoff = event.sellerLogistics?.dropoffStart;
-  return accepted > 0 || (dropoff !== undefined && dropoff <= now) ? 'intake' : 'prepare';
+  return intakeStart(event) <= now ? 'intake' : 'prepare';
 }
 
 /**

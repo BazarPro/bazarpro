@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Check, Gift, Image as ImageIcon, TicketCheck, UserCircle } from 'lucide-react';
+import { Check, Gift, Image as ImageIcon, SearchX, TicketCheck, UserCircle } from 'lucide-react';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQueryResult } from '../../lib/api/react';
@@ -129,6 +129,14 @@ export function PickupPassCard({
             </ul>
           </>
         )}
+        {!!pass.missingTitles?.length && (
+          <div className="flex items-start gap-2 text-sm text-warning-soft-foreground">
+            <SearchX className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <p className="min-w-0 break-words">
+              {t('scan.missing', { titles: pass.missingTitles.join(', ') })}
+            </p>
+          </div>
+        )}
         {pass.donationCount > 0 && (
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Gift className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -172,6 +180,8 @@ export function PickupPassCard({
               ? t('scan.titleSeller', { number: pass.sellerNumber })
               : t('scan.title')}
           </p>
+          {/* To compare with the ID of whoever stands there; the bazaar is the one open here */}
+          {pass?.sellerName && <p className="break-words font-medium">{pass.sellerName}</p>}
           {pass && <p className="truncate text-sm text-muted-foreground">{pass.eventTitle}</p>}
         </div>
         {pass && (

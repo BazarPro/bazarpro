@@ -1,7 +1,7 @@
 import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { useState } from 'react';
-import { Banknote, Gift, Info, Landmark, PackageOpen } from 'lucide-react';
+import { Banknote, Gift, Info, Landmark, PackageOpen, SearchX } from 'lucide-react';
 import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
@@ -29,13 +29,15 @@ interface VendorSettlementProps {
   vendor: VendorWithCalculations;
   commissionPercent: number;
   /** Unsold items still at the bazaar: back to the seller, or a donation they released (#423) */
-  itemsToReturn: { _id: string; title: string; donationReleased?: boolean }[];
+  itemsToReturn: { _id: string; title: string; donationReleased?: boolean; missing?: boolean }[];
   soldCount: number;
   returnedCount: number;
   donatedCount?: number;
   /** Registered items that were never handed in. */
   notHandedInCount: number;
   isSubmitting: boolean;
+  /** Without a connection nothing can be settled (#492) */
+  disconnected?: boolean;
   /** With the items that stay as a donation */
   onSettle: (donatedProductIds: string[]) => Promise<void>;
   /** `restoreItems`: also put what this settlement returned back on sale */
@@ -61,6 +63,7 @@ export function VendorSettlement({
   donatedCount = 0,
   notHandedInCount,
   isSubmitting,
+  disconnected = false,
   onSettle,
   onUndo,
   runningUntil,
@@ -103,6 +106,7 @@ export function VendorSettlement({
           variant="ghost"
           size="sm"
           className="text-muted-foreground"
+          disabled={disconnected}
           onClick={() => {
             setMoneyBack(false);
             setRestoreItems(true);
@@ -128,7 +132,7 @@ export function VendorSettlement({
           }
           confirmLabel={t('settle.undoConfirm')}
           loading={isSubmitting}
-          disabled={hasMoney && !moneyBack}
+          disabled={disconnected || (hasMoney && !moneyBack)}
           onConfirm={async (e) => {
             e.preventDefault();
             await onUndo(restorableCount > 0 && restoreItems);
@@ -218,8 +222,17 @@ export function VendorSettlement({
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {itemsToReturn.slice(0, MAX_LISTED_ITEMS).map((item) => (
                   <li key={item._id} className="flex items-center gap-2">
-                    <PackageOpen className="h-3.5 w-3.5 shrink-0" />
+                    {item.missing ? (
+                      <SearchX className="h-3.5 w-3.5 shrink-0 text-warning-soft-foreground" />
+                    ) : (
+                      <PackageOpen className="h-3.5 w-3.5 shrink-0" />
+                    )}
                     <span className="truncate">{item.title}</span>
+                    {item.missing && (
+                      <span className="shrink-0 text-warning-soft-foreground">
+                        {t('missing.short')}
+                      </span>
+                    )}
                   </li>
                 ))}
                 {returnCount > MAX_LISTED_ITEMS && (
@@ -279,7 +292,7 @@ export function VendorSettlement({
         size="lg"
         className="w-full gap-2 md:w-auto"
         onClick={() => setConfirmOpen(true)}
-        disabled={isSubmitting}
+        disabled={isSubmitting || disconnected}
       >
         <Banknote className="h-5 w-5" /> {t('settle.finish')}
       </Button>
@@ -323,6 +336,7 @@ export function VendorSettlement({
         }
         confirmLabel={isSubmitting ? t('settle.saving') : t('settle.done')}
         loading={isSubmitting}
+        disabled={disconnected}
         onConfirm={async (e) => {
           e.preventDefault();
           await onSettle(donations.map((item) => item._id));

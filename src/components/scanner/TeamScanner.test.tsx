@@ -1,6 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../lib/api/functions';
 import type { FunctionReference, Id } from '../../lib/api/types';
@@ -16,16 +15,32 @@ const state = vi.hoisted(() => ({
   permissions: ['intake', 'sale'],
   event: {} as object,
   donate: vi.fn(),
+  undoDonation: vi.fn(),
+  setMissing: vi.fn(),
+  blocked: false,
+  vendor: {} as object,
 }));
 vi.mock('../../lib/api/react', () => ({
   useApiClient: () => ({ query: state.query }),
   useMutation: (ref: FunctionReference<'mutation'>) =>
-    getFunctionName(ref) === 'donations.confirm' ? state.donate : vi.fn(),
+    ({
+      'donations.confirm': state.donate,
+      'donations.undo': state.undoDonation,
+      'eventProducts.setMissing': state.setMissing,
+    })[getFunctionName(ref)] ?? vi.fn(),
+  useConnected: () => true,
+  useQueryResult: () => ({ value: { allow_undo_inventory_actions: true }, loading: false }),
   useQuery: (ref: FunctionReference<'query'>) =>
     ({
       'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000, ...state.event },
       'eventRoles.getVendorsForEvent': [
-        { _id: 'v1', name: 'Erika Muster', sellerNumber: 7, detailsRecorded: true },
+        {
+          _id: 'v1',
+          name: 'Erika Muster',
+          sellerNumber: 7,
+          detailsRecorded: true,
+          ...state.vendor,
+        },
         { _id: 'v2', name: 'Paul Beispiel', sellerNumber: 8 },
       ],
       'eventProducts.getProductsForEventManagement': state.products,
@@ -39,7 +54,7 @@ vi.mock('../../lib/pendingChanges', () => ({
   usePendingChanges: () => ({ sold: new Set() }),
 }));
 vi.mock('../../lib/offlineActions', () => ({
-  useOfflineIntake: () => ({ run: state.run, offline: false }),
+  useOfflineIntake: () => ({ run: state.run, offline: false, blocked: state.blocked }),
 }));
 vi.mock('../ui/StorageImage', () => ({ StorageImage: () => null }));
 vi.mock('../ui/QRCodeScanner', () => ({
@@ -72,6 +87,8 @@ beforeEach(() => {
   localStorage.clear();
   state.permissions = ['intake', 'sale'];
   state.event = {};
+  state.vendor = {};
+  state.blocked = false;
   state.run.mockResolvedValue({ queued: false });
   state.query.mockResolvedValue(null);
   state.products = Array.from({ length: 10 }, (_, n) => ({
@@ -129,18 +146,131 @@ describe('TeamScanner (#412)', () => {
     expect(screen.queryByRole('button', { name: /annehmen/i })).toBeNull();
   });
 
-  it('says what a label of the cash desk training is, without asking the backend', () => {
+  it('says what a label of the cash desk training is, without asking the backend', async () => {
     renderScanner();
     state.scan(labelUrl(TRAINING_ITEMS[0].id));
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Das ist ein Testetikett/));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Das ist ein Testetikett/);
     expect(state.query).not.toHaveBeenCalled();
   });
 
-  it('reports a label of another bazaar', async () => {
+  it('reports a label of another bazaar in place of the item before (#495)', async () => {
     renderScanner();
+    state.scan(label(1));
+    expect(await screen.findByText('Artikel 1')).toBeInTheDocument();
     state.scan(label(99));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    // Inside the dialog, where the team looks
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('nicht zugeordnet');
     expect(screen.queryByTestId('scanned-item')).toBeNull();
+    state.scan(label(2));
+    expect(await screen.findByText('Artikel 2')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says that an item was taken in before (#495)', async () => {
+    state.products[4].status = 'available';
+    renderScanner();
+    state.scan(label(4));
+    expect(await screen.findByText('Schon angenommen')).toBeInTheDocument();
+  });
+
+  it('takes an acceptance back right after it (#469)', async () => {
+    renderScanner();
+    state.scan(label(1));
+    fireEvent.click(await screen.findByRole('button', { name: /annehmen/i }));
+    await screen.findByText(/^Angenommen\./);
+    state.products = state.products.map((product, n) =>
+      n === 1 ? { ...product, status: 'available' } : product
+    );
+    // Any change draws the live list again
+    fireEvent.change(screen.getByLabelText('Manuell'), { target: { value: 'x' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() =>
+      expect(state.run.mock.lastCall?.[0].args).toEqual({
+        eventProductId: 'ep1',
+        status: 'announced',
+      })
+    );
+  });
+
+  it('asks once before taking in days before the drop-off (#490)', async () => {
+    const day = 24 * 3_600_000;
+    state.event = {
+      startDate: Date.now() + 40 * day,
+      endDate: Date.now() + 41 * day,
+      sellerLogistics: { dropoffStart: Date.now() + 39 * day },
+    };
+    renderScanner();
+    state.scan(label(1));
+    fireEvent.click(await screen.findByRole('button', { name: 'Annehmen' }));
+    expect(await screen.findByText('Liegt dir der Artikel schon vor?')).toBeInTheDocument();
+    expect(screen.getByText(/Die Abgabe beginnt erst am/)).toBeInTheDocument();
+    expect(state.run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, annehmen' }));
+    await waitFor(() => expect(state.run).toHaveBeenCalledTimes(1));
+    state.scan(label(2));
+    expect(await screen.findByText('Artikel 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Annehmen' }));
+    await waitFor(() => expect(state.run).toHaveBeenCalledTimes(2));
+  });
+
+  it('locks the acceptance without a connection in the browser (#492)', async () => {
+    state.blocked = true;
+    renderScanner();
+    state.scan(label(1));
+    expect(await screen.findByRole('button', { name: 'Annehmen' })).toBeDisabled();
+    expect(screen.getByTestId('intake-offline')).toHaveTextContent('installierten App');
+  });
+
+  it('waits for the address of a seller without an account (#473)', async () => {
+    state.event = { features: { fixedSellerData: true } };
+    state.vendor = { managedByEventId: 'e1', detailsRecorded: false, firstName: 'Erika' };
+    renderScanner();
+    state.scan(label(1));
+    expect(await screen.findByRole('button', { name: 'Annehmen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Anschrift eintragen' })).toBeEnabled();
+  });
+
+  describe('after any bazaar (#468)', () => {
+    beforeEach(() => {
+      state.permissions = ['return', 'sale'];
+      state.event = { endDate: Date.now() - 1000 };
+    });
+
+    it.each([
+      ['still on sale', { status: 'available' }],
+      ['returned by the cron only', { status: 'returned', autoReturnedAt: 1 }],
+    ])('gives back an item %s, without donations', async (_, item) => {
+      Object.assign(state.products[2], item);
+      renderScanner();
+      state.scan(label(2));
+      expect(await screen.findByText('Nicht verkauft: geht zurück')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Zurückgeben' }));
+      await waitFor(() =>
+        expect(state.run.mock.calls[0][0].args).toEqual({
+          eventProductId: 'ep2',
+          status: 'returned',
+        })
+      );
+    });
+
+    it('does not offer it again once somebody handed it back', async () => {
+      state.products[2].status = 'returned';
+      renderScanner();
+      state.scan(label(2));
+      expect(await screen.findByText('Zurückgegeben')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Zurückgeben' })).toBeNull();
+    });
+
+    it('tells that an item nobody found is there after all (#495)', async () => {
+      Object.assign(state.products[2], { status: 'available', missing: true });
+      renderScanner();
+      state.scan(label(2));
+      fireEvent.click(await screen.findByRole('button', { name: 'Gefunden' }));
+      await waitFor(() =>
+        expect(state.setMissing).toHaveBeenCalledWith({ eventProductId: 'ep2', missing: false })
+      );
+    });
   });
 
   describe('sorting back after a bazaar with donations (#423)', () => {
@@ -157,12 +287,23 @@ describe('TeamScanner (#412)', () => {
       Object.assign(state.products[1], { donationReleased: true });
       renderScanner();
       state.scan(label(1));
-      fireEvent.click(await screen.findByRole('button', { name: 'Als Spende einsortiert' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Als Spende behalten' }));
       await waitFor(() =>
         expect(state.donate).toHaveBeenCalledWith({ eventId: 'e1', productIds: [id(1)] })
       );
       expect(screen.getByText('Für: Kleiderkammer')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Zurückgeben' })).toBeNull();
+    });
+
+    it('takes a donation back on the same card (#495)', async () => {
+      state.products[1].status = 'donated';
+      renderScanner();
+      state.scan(label(1));
+      expect(await screen.findByText('Gespendet')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+      await waitFor(() =>
+        expect(state.undoDonation).toHaveBeenCalledWith({ eventProductId: 'ep1' })
+      );
     });
 
     it('sends every other item back', async () => {
@@ -219,10 +360,8 @@ describe('TeamScanner finding a seller (#434)', () => {
   it('says so for a label of another bazaar, and goes on scanning', async () => {
     renderFinder();
     state.scan(label(99));
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        expect.stringContaining('gehört zu niemandem bei diesem Basar')
-      )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'gehört zu niemandem bei diesem Basar'
     );
     expect(onSeller).not.toHaveBeenCalled();
     expect(screen.getByText('camera')).toBeInTheDocument();
@@ -234,7 +373,7 @@ describe('TeamScanner finding a seller (#434)', () => {
     state.query.mockResolvedValue({ _id: 'elsewhere', name: 'Fremd' });
     renderFinder();
     state.scan('bazarpro://user/token123');
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(onSeller).not.toHaveBeenCalled();
 
     state.query.mockResolvedValue({ _id: 'v2', name: 'Paul Beispiel' });

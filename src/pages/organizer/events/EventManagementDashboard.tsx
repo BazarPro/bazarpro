@@ -3,6 +3,7 @@ import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { OverviewFigures } from './dashboard/components/OverviewFigures';
 import { OverviewShortcuts } from './dashboard/components/OverviewShortcuts';
 import { type NextStep } from '../../../components/ui/next-steps';
+import { intakeStart } from '../../../lib/intakeTime';
 import { figuresPhase, organizerStepStates, stepFigures } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
 import { StatTile } from '../../../components/ui/stat-tile';
@@ -61,7 +62,7 @@ export function EventManagementDashboard() {
   const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
   // The figures and the due step change with these times, without a reload
   const now = useNowPassing([
-    event?.sellerLogistics?.dropoffStart,
+    event && intakeStart(event),
     event?.startDate,
     event && event.endDate + 1,
   ]);
@@ -91,7 +92,7 @@ export function EventManagementDashboard() {
   const base = `/events/view/${eventId}`;
   const { items } = overview;
   const { promoted, sellers, toSettle, settled, products, waiting } = stepFigures(overview);
-  const phase = figuresPhase(event, items.available, now);
+  const phase = figuresPhase(event, now);
   const state = organizerStepStates({
     now,
     startDate: event.startDate,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,10 +10,13 @@ import {
   MoreHorizontal,
   PackageX,
   Receipt,
+  SearchX,
   ShoppingCart,
   StickyNote,
+  Undo2,
 } from 'lucide-react';
 import i18n from '../../i18n';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useInventoryActions } from '../../hooks/useInventoryActions';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { api } from '../../lib/api/functions';
@@ -21,13 +24,17 @@ import { useMutation } from '../../lib/api/react';
 import type { Doc, FunctionReturnType, Id, VendorWithCalculations } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { getEventProductStatusTitle } from '../../lib/eventProductStatus';
+import { earlyIntake } from '../../lib/intakeTime';
 import { useOfflineIntake } from '../../lib/offlineActions';
 import { formatItemPrice } from '../../lib/productDisplay';
 import type { HelperPermission } from '../../shared/constants';
 import { awaitsDonation, isStillThere } from '../../lib/donations';
+import { settlementEndsAt } from '../../lib/settlementTime';
+import { lacksAddress } from '../../lib/walkInDetails';
 import { discountedPrice, resolveEventFeatures } from '../../shared/eventFeatures';
 import { FeeGroupCheck } from '../sellers/FeeGroupCheck';
 import { SellerIdCheck } from '../sellers/SellerIdCheck';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import {
@@ -39,6 +46,8 @@ import {
 import { Input } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { StorageImage } from '../ui/StorageImage';
+import { EarlyIntakeDialog } from './EarlyIntakeDialog';
+import { IntakeOfflineNotice } from './IntakeOfflineNotice';
 
 export type ScannedItem = FunctionReturnType<
   typeof api.eventProducts.getProductsForEventManagement
@@ -59,6 +68,8 @@ export function ScannedItemCard({
   locations,
   location,
   onLocationChange,
+  earlyConfirmed,
+  onEarlyConfirmed,
   onAccepted,
   onCheckout,
   onShowReceipt,
@@ -74,6 +85,9 @@ export function ScannedItemCard({
   /** Kept from item to item: a pile usually goes to the same place */
   location: string | null;
   onLocationChange: (location: string | null) => void;
+  /** Days before the drop-off the first acceptance asks whether the item is really there */
+  earlyConfirmed: boolean;
+  onEarlyConfirmed: () => void;
   onAccepted: () => void;
   onCheckout: () => void;
   onShowReceipt: () => void;
@@ -83,11 +97,14 @@ export function ScannedItemCard({
   const intake = useOfflineIntake(event?._id);
   const { performAction, isSubmitting } = useInventoryActions(intake);
   const reject = useMutation(api.eventProducts.rejectNotHandedIn);
+  const setMissing = useMutation(api.eventProducts.setMissing);
+  const { isUndoInventoryActionsEnabled } = useFeatureFlags();
   const [accepted, setAccepted] = useState<'online' | 'offline' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [earlyOpen, setEarlyOpen] = useState(false);
   const now = useNowPassing([event?.endDate]);
 
   const status = sold ? 'sold' : item.status;
@@ -96,17 +113,25 @@ export function ScannedItemCard({
   // The intake compares the details with the ID card and checks a self-declared group first
   const idCheck = announced && vendor?.detailsRecorded === false;
   const groupCheck = announced && !!vendor?.feeGroup?.pending;
-  // Sorting back after a bazaar that takes donations (#423): every item gets a clear answer
+  // Everything but the queue of the app needs the backend (#492)
+  const disconnected = intake.offline || intake.blocked;
+  // After the bazaar every item gets a clear answer: back to the seller (#468) or, where the
+  // bazaar takes them, a donation (#423)
   const features = event ? resolveEventFeatures(event) : undefined;
   const mayDonate = !sold && can('return') && awaitsDonation(item, event?.endDate, now);
   const goesBack =
-    !!features?.donations &&
     !!event &&
     event.endDate < now &&
-    status === 'available' &&
-    !item.donationReleased &&
+    settlementEndsAt(event.endDate) > now &&
+    !sold &&
+    isStillThere(item) &&
+    !mayDonate &&
     !paid &&
     can('return');
+  // Taken in by mistake: while nothing came of it yet; the backend also asks for reservations
+  const canUndoAcceptance = !sold && isStillThere(item) && !paid && can('intake');
+  const canUndoDonation =
+    status === 'donated' && !paid && can('return') && isUndoInventoryActionsEnabled;
   const released =
     !sold && !!item.donationReleased && (status === 'announced' || isStillThere(item));
   const chosen = locations.some((l) => l._id === location) ? location : null;
@@ -137,6 +162,7 @@ export function ScannedItemCard({
     }
   };
 
+  const early = earlyIntake(event, now);
   const accept = async () => {
     const { success, queued } = await performAction('markAvailable', {
       eventProductId: item.eventProductId,
@@ -149,12 +175,32 @@ export function ScannedItemCard({
     await saveNote();
   };
 
+  const undoAcceptance = async () => {
+    const { success, queued } = await performAction('undoAcceptance', {
+      eventProductId: item.eventProductId,
+      label: item.title,
+    });
+    if (!success) return;
+    setAccepted(null);
+    toast.success(t(queued ? 'products.offline.saved' : 'scanner.acceptanceUndone'));
+  };
+
+  const found = async () => {
+    try {
+      await setMissing({ eventProductId: item.eventProductId, missing: false });
+    } catch (error) {
+      toast.error(getUserFacingErrorMessage(error));
+    }
+  };
+
   const donate = () =>
     performAction('donate', {
       eventId: event?._id,
       productId: item._id,
       label: item.title,
     });
+  const undoDonation = () =>
+    performAction('undoDonation', { eventProductId: item.eventProductId, label: item.title });
   const giveBack = async () => {
     const { queued } = await performAction('return', {
       eventProductId: item.eventProductId,
@@ -217,17 +263,34 @@ export function ScannedItemCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setNote(item.internalNote ?? '')}>
+            <DropdownMenuItem
+              disabled={intake.blocked}
+              onSelect={() => setNote(item.internalNote ?? '')}
+            >
               <StickyNote /> {t('confirm.note')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onOpenList}>
               <List /> {t('scanner.showInList')}
             </DropdownMenuItem>
+            {/* A late buyer: the card offers the way back first */}
+            {goesBack && status === 'available' && can('sale') && (
+              <DropdownMenuItem onSelect={onCheckout}>
+                <ShoppingCart /> {t('list.sell')}
+              </DropdownMenuItem>
+            )}
+            {canUndoAcceptance && (
+              <DropdownMenuItem
+                disabled={intake.blocked || isSubmitting}
+                onSelect={() => void undoAcceptance()}
+              >
+                <Undo2 /> {t('list.undoAcceptance')}
+              </DropdownMenuItem>
+            )}
             {announced && !!event && event.endDate >= now && (
               <DropdownMenuItem
                 className="text-destructive"
                 // The seller is told by mail, so not from the queue
-                disabled={intake.offline}
+                disabled={disconnected}
                 onSelect={() => setRejectOpen(true)}
               >
                 <PackageX /> {t('products.rejectConfirm')}
@@ -237,7 +300,10 @@ export function ScannedItemCard({
         </DropdownMenu>
       </div>
 
-      {idCheck && <SellerIdCheck seller={vendor} />}
+      {intake.blocked && <IntakeOfflineNotice />}
+      {event && idCheck && (
+        <SellerIdCheck eventId={event._id} seller={vendor} withContact={can('sellerData')} />
+      )}
       {groupCheck && event && (
         <FeeGroupCheck
           eventId={event._id}
@@ -268,11 +334,32 @@ export function ScannedItemCard({
             size="icon"
             className="shrink-0"
             loading={savingNote}
+            disabled={savingNote || intake.blocked}
             aria-label={t('scanner.saveNote')}
           >
             {!savingNote && <Check className="size-4" />}
           </Button>
         </form>
+      )}
+
+      {item.missing && (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <p className="flex min-w-0 items-start gap-2 text-warning-soft-foreground">
+            <SearchX className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {t('missing.wasMissing')}
+          </p>
+          {can('return') && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              disabled={disconnected}
+              onClick={() => void found()}
+            >
+              {t('missing.found')}
+            </Button>
+          )}
+        </div>
       )}
 
       {(mayDonate || goesBack || released || item.donationLabelOutdated) && (
@@ -293,7 +380,9 @@ export function ScannedItemCard({
           {goesBack && (
             <p className="flex items-start gap-2 font-medium">
               <HandHelping className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {t('team.goesBack', { ns: 'leftovers' })}
+              {features?.donations
+                ? t('team.goesBack', { ns: 'leftovers' })
+                : t('scanner.goesBack')}
             </p>
           )}
           {item.donationLabelOutdated && (status === 'announced' || isStillThere(item)) && (
@@ -316,7 +405,7 @@ export function ScannedItemCard({
             className="h-12 w-full"
             loading={isSubmitting}
             // Only the backend knows what the seller wants by now
-            disabled={isSubmitting || intake.offline}
+            disabled={isSubmitting || disconnected}
             onClick={() => void donate()}
           >
             {!isSubmitting && <Gift className="size-5" />} {t('team.confirm', { ns: 'leftovers' })}
@@ -325,10 +414,9 @@ export function ScannedItemCard({
       ) : goesBack ? (
         <Button
           size="lg"
-          variant="outline"
           className="h-12 w-full"
           loading={isSubmitting}
-          disabled={isSubmitting}
+          disabled={isSubmitting || intake.blocked}
           onClick={() => void giveBack()}
         >
           {!isSubmitting && <HandHelping className="size-5" />} {t('list.return')}
@@ -360,30 +448,39 @@ export function ScannedItemCard({
             size="lg"
             className="h-12 min-w-36 flex-[4]"
             loading={isSubmitting}
-            disabled={groupCheck || isSubmitting}
-            onClick={() => void accept()}
+            disabled={groupCheck || lacksAddress(vendor) || isSubmitting || intake.blocked}
+            onClick={() => (early && !earlyConfirmed ? setEarlyOpen(true) : void accept())}
           >
             {!isSubmitting && <Check className="size-5" />} {t('confirm.acceptAction')}
           </Button>
         </div>
       ) : accepted ? (
-        <p
-          role="status"
-          className="flex min-h-12 items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-sm font-medium text-success-soft-foreground"
+        <StatusLine
+          done
+          undo={canUndoAcceptance ? () => void undoAcceptance() : undefined}
+          undoing={isSubmitting}
         >
-          <Check className="size-5 shrink-0" />
           {t(accepted === 'offline' ? 'scanner.acceptedOffline' : 'scanner.accepted')}
-        </p>
-      ) : status === 'available' && !paid && can('sale') ? (
-        <Button size="lg" variant="outline" className="h-12 w-full" onClick={onCheckout}>
-          <ShoppingCart className="size-5" /> {t('list.sell')}
-        </Button>
+        </StatusLine>
       ) : (
         <>
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">
-            {getEventProductStatusTitle(status)}
+          <StatusLine
+            done={status === 'available' || (status === 'returned' && !paid)}
+            undo={canUndoDonation ? () => void undoDonation() : undefined}
+            undoing={isSubmitting}
+            undoBlocked={disconnected}
+          >
+            {status === 'available'
+              ? t('scanner.alreadyAccepted')
+              : getEventProductStatusTitle(status)}
+            {status === 'available' && item.locationLabel && ` · ${item.locationLabel}`}
             {paid && ` · ${t('products.settledBadge')}`}
-          </p>
+          </StatusLine>
+          {status === 'available' && !paid && can('sale') && (
+            <Button size="lg" variant="outline" className="h-12 w-full" onClick={onCheckout}>
+              <ShoppingCart className="size-5" /> {t('list.sell')}
+            </Button>
+          )}
           {/* Not while it waits on this device: the backend has no receipt yet */}
           {status === 'sold' && !sold && (can('sale') || can('cashSummary')) && (
             <Button size="lg" variant="outline" className="h-12 w-full" onClick={onShowReceipt}>
@@ -410,6 +507,56 @@ export function ScannedItemCard({
           {t('products.rejectMail', { count: 1 })} {t('products.rejectUndoHint')}
         </p>
       </ConfirmDialog>
+      <EarlyIntakeDialog
+        early={early}
+        open={earlyOpen}
+        onOpenChange={setEarlyOpen}
+        onConfirm={() => {
+          onEarlyConfirmed();
+          void accept();
+        }}
+      />
     </section>
+  );
+}
+
+/** What became of the item, with the way back where there is one. */
+function StatusLine({
+  done,
+  undo,
+  undoing,
+  undoBlocked,
+  children,
+}: {
+  done?: boolean;
+  undo?: () => void;
+  undoing?: boolean;
+  undoBlocked?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation('organizer');
+  return (
+    <div
+      className={cn(
+        'flex min-h-12 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+        done ? 'bg-success-soft text-success-soft-foreground' : 'bg-muted'
+      )}
+    >
+      {done && <Check className="size-5 shrink-0" aria-hidden />}
+      <p role="status" className="min-w-0 flex-1">
+        {children}
+      </p>
+      {undo && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 text-foreground"
+          disabled={undoing || undoBlocked}
+          onClick={undo}
+        >
+          <Undo2 className="size-4" /> {t('list.undo')}
+        </Button>
+      )}
+    </div>
   );
 }

@@ -123,9 +123,9 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   const card = page.getByTestId('scanned-item');
   await expect(card).toContainText('Zur Spende freigegeben');
   await shot(page, 'scan-donation');
-  await card.getByRole('button', { name: 'Als Spende einsortiert' }).click();
+  await card.getByRole('button', { name: 'Als Spende behalten' }).click();
   await expect(card).toContainText('Gespendet');
-  await expect(card.getByRole('button', { name: 'Als Spende einsortiert' })).toBeHidden();
+  await expect(card.getByRole('button', { name: 'Als Spende behalten' })).toBeHidden();
 
   // ... and hands the rest over against the pass
   await scan(page, link);

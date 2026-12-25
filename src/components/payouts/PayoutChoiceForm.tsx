@@ -18,12 +18,15 @@ export function PayoutChoiceForm({
   account: initialAccount,
   onSave,
   onCancel,
+  label,
 }: {
   method?: PayoutMethod;
   account: BankAccount;
   /** Shows its own errors */
   onSave: (choice: PayoutChoice) => Promise<void>;
   onCancel?: () => void;
+  /** For the team; without it the form speaks to the seller */
+  label?: string;
 }) {
   const { t } = useTranslation(['organizer', 'common']);
   const id = useId();
@@ -61,7 +64,7 @@ export function PayoutChoiceForm({
       <RadioGroup
         value={method ?? ''}
         onValueChange={(value) => setMethod(value as PayoutMethod)}
-        aria-label={t('payoutChoice.title')}
+        aria-label={label ?? t('payoutChoice.title')}
         className="gap-2 sm:grid-cols-2 sm:gap-4"
         disabled={saving}
       >

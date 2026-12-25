@@ -6,6 +6,7 @@ import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Id, SellerPayoutChoice as Choice } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
+import { useDisconnected } from '../../lib/offlineMode';
 import { formatDateTimeDE, formatPrice } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -26,6 +27,7 @@ export function SellerPayoutChoice({
 }) {
   const { t } = useTranslation('organizer');
   const save = useMutation(api.payouts.setForSeller);
+  const disconnected = useDisconnected();
   const [open, setOpen] = useState(false);
   const { method, holder, iban, exportedAt, exportedAmount, notedBy } = choice;
   const Icon = !method ? CircleHelp : method === 'cash' ? Banknote : Landmark;
@@ -63,7 +65,13 @@ export function SellerPayoutChoice({
             )}
           </div>
         </div>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          disabled={disconnected}
+          onClick={() => setOpen(true)}
+        >
           {t(method ? 'payouts.choice.change' : 'payouts.choice.set')}
         </Button>
       </div>
@@ -87,6 +95,7 @@ export function SellerPayoutChoice({
             account={{ holder: holder ?? name, iban: '' }}
             onSave={onSave}
             onCancel={() => setOpen(false)}
+            label={t('payouts.choice.dialogTitle', { name })}
           />
         </DialogContent>
       </Dialog>

@@ -246,10 +246,10 @@ test('items', async ({ page, isPhone }) => {
   }
 
   for (const [name, tab] of [
-    ['check-in', /^Annahme/],
-    ['on-sale', /^Im Verkauf/],
+    ['check-in', /^Angemeldet/],
+    ['on-sale', /^Angenommen/],
     ['sold', /^Verkauft/],
-    ['return', /^Rückgabe/],
+    ['return', /^Zurückgegeben/],
   ] as const) {
     await selectTab(page, tab);
     await snap(page, `organizer-items-${name}`);
@@ -293,7 +293,7 @@ test('cash desk', async ({ page }) => {
   // Three items in the cart, as if scanned: "Zur Kasse" in the list of items
   for (let i = 0; i < 3; i++) {
     await page.goto(`${bazaar}/products`);
-    await selectTab(page, /^Im Verkauf/);
+    await selectTab(page, /^Angenommen/);
     await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
     await page.waitForURL(/\/checkout$/);
   }

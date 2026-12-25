@@ -45,7 +45,7 @@ test('the team returns what is left after the bazaar at once', async ({ page }, 
   await expect(page.getByRole('menuitem').first()).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Alle übrigen zurückgeben/ })).toBeHidden();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: /Rückgabe/ }).click();
+  await page.getByRole('tab', { name: /Zurückgegeben/ }).click();
   await expect(page.getByTestId('auto-returned-notice')).toBeHidden();
 });
 

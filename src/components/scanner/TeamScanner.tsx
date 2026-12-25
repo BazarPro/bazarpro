@@ -16,6 +16,7 @@ import { trainingItemOf } from '../../lib/trainingLabels';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { Skeleton } from '../ui/skeleton';
 import { QRCodeScanner } from '../ui/QRCodeScanner';
 import { PickupPassCard } from './PickupPassCard';
@@ -52,7 +53,11 @@ export function TeamScanner({
   const [scannedId, setScannedId] = useState<string | null>(null);
   /** A scanned pickup pass (#420); it and an item take each other's place */
   const [passToken, setPassToken] = useState<string | null>(null);
+  /** Why the last scan led to nothing; it takes the place of the card before (#495) */
+  const [problem, setProblem] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
+  /** Asked once per opened scanner, not at every label (#490) */
+  const [earlyConfirmed, setEarlyConfirmed] = useState(false);
   const args = open ? { eventId } : ('skip' as const);
   const { can } = useEventAccess(eventId);
   const event = useQuery(api.events.getEvent, open ? { id: eventId } : 'skip');
@@ -73,6 +78,8 @@ export function TeamScanner({
     if (!next) {
       setScannedId(null);
       setPassToken(null);
+      setProblem(null);
+      setEarlyConfirmed(false);
     }
     onOpenChange(next);
   };
@@ -84,11 +91,18 @@ export function TeamScanner({
     if (message) toast.success(message);
   };
 
+  // The item before is gone: its card would answer for the label in front of the camera
+  const fail = (message: string) => {
+    setProblem(message);
+    setScannedId(null);
+    setPassToken(null);
+  };
+
   const findSeller = (id: Id<'users'>, name?: string | null) => {
     if (onSeller) {
       // Only who takes part here; an ID may be of a seller at another bazaar
       if (vendors && !vendors.some((vendor) => vendor._id === id)) {
-        toast.error(t('scanner.sellerUnknown'));
+        fail(t('scanner.sellerUnknown'));
         return;
       }
       close(false);
@@ -107,6 +121,7 @@ export function TeamScanner({
   const show = (productId: string) => {
     setScannedId(productId);
     setPassToken(null);
+    setProblem(null);
     setCode('');
   };
 
@@ -119,7 +134,7 @@ export function TeamScanner({
     if (lastScan.current?.code === value && now - lastScan.current.at < REPEAT_SCAN_MS) return;
     lastScan.current = { code: value, at: now };
     if (trainingItemOf(value)) {
-      toast.error(t('training.labelAtDesk'));
+      fail(t('training.labelAtDesk'));
       return;
     }
     busy.current = true;
@@ -128,12 +143,13 @@ export function TeamScanner({
       if (pass) {
         setPassToken(pass);
         setScannedId(null);
+        setProblem(null);
         setCode('');
         return;
       }
       const seller = await sellerOfId(client, eventId, value);
       if (seller === 'unknown') {
-        toast.error(t('products.idUnknownOffline'));
+        fail(t('products.idUnknownOffline'));
         return;
       }
       if (seller) {
@@ -151,12 +167,12 @@ export function TeamScanner({
         // Not loaded yet, or a label from before the current IDs: the backend knows both
         try {
           const item = await client.query(api.purchases.getCheckoutItem, { eventId, productId });
-          if (!item) toast.error(unknown);
+          if (!item) fail(unknown);
           else if (onSeller) findSeller(item.sellerId);
           else show(item.productId);
         } catch (error) {
           if (!isNetworkError(error)) throw error;
-          toast.error(t('scanner.itemUnknownOffline'));
+          fail(t('scanner.itemUnknownOffline'));
         }
         return;
       }
@@ -165,9 +181,9 @@ export function TeamScanner({
         .query(api.users.getUserByCheckInToken, { token: value, eventId })
         .catch(() => null);
       if (user) findSeller(user._id, user.name);
-      else toast.error(unknown);
+      else fail(unknown);
     } catch {
-      toast.error(unknown);
+      fail(unknown);
     } finally {
       busy.current = false;
     }
@@ -196,10 +212,15 @@ export function TeamScanner({
           <QRCodeScanner
             onScanSuccess={(value) => void process(value)}
             fullOnPhones
-            hint={onSeller ? t('scanner.sellerHint') : !scannedId && !passToken}
+            hint={onSeller ? t('scanner.sellerHint') : !scannedId && !passToken && !problem}
           />
         )}
         <div className="space-y-3 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20">
+          {problem && (
+            <Notice variant="destructive" data-testid="scan-problem">
+              {problem}
+            </Notice>
+          )}
           {passToken && (
             <PickupPassCard
               key={passToken}
@@ -222,6 +243,8 @@ export function TeamScanner({
               locations={places ?? []}
               location={place}
               onLocationChange={setPlace}
+              earlyConfirmed={earlyConfirmed}
+              onEarlyConfirmed={() => setEarlyConfirmed(true)}
               // The next label of a hand scanner goes into the field again
               onAccepted={() => {
                 if (window.innerWidth >= DESKTOP_WIDTH) input.current?.focus();

@@ -8,8 +8,9 @@ import {
   DialogDescription,
 } from '../ui/dialog';
 import { Button } from '../ui/button';
-import { CheckCircle2, HandHelping, Package } from 'lucide-react';
+import { CheckCircle2, HandHelping, Package, SearchX } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
+import { IntakeOfflineNotice } from '../scanner/IntakeOfflineNotice';
 
 interface UnifiedReturnDialogProps {
   open: boolean;
@@ -18,6 +19,10 @@ interface UnifiedReturnDialogProps {
   vendorName?: string;
   onConfirmReturn: () => Promise<boolean>;
   isSubmitting: boolean;
+  /** Notes that nobody finds the item (#495); without it, or once noted, not offered */
+  onMissing?: () => Promise<void>;
+  /** The connection was lost and the device does not keep the return (#492) */
+  blocked?: boolean;
 }
 
 export function UnifiedReturnDialog({
@@ -27,6 +32,8 @@ export function UnifiedReturnDialog({
   vendorName,
   onConfirmReturn,
   isSubmitting,
+  onMissing,
+  blocked = false,
 }: UnifiedReturnDialogProps) {
   const { t } = useTranslation('organizer');
   const [returnSuccess, setReturnSuccess] = useState(false);
@@ -107,8 +114,22 @@ export function UnifiedReturnDialog({
               <span className="text-sm font-medium">{t('returnDialog.handOver')}</span>
             </div>
           </div>
+          {onMissing && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">{t('missing.question')}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void onMissing()}
+                disabled={isSubmitting}
+              >
+                <SearchX className="h-4 w-4" /> {t('missing.notFound')}
+              </Button>
+            </div>
+          )}
         </div>
 
+        {blocked && <IntakeOfflineNotice />}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t('actions.cancel', { ns: 'common' })}
@@ -116,7 +137,7 @@ export function UnifiedReturnDialog({
           <Button
             loading={isSubmitting}
             onClick={handleReturn}
-            disabled={isSubmitting}
+            disabled={isSubmitting || blocked}
             className="gap-2"
           >
             {isSubmitting ? t('returnDialog.saving') : t('returnDialog.finish')}

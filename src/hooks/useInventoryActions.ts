@@ -11,12 +11,20 @@ export type InventoryActionType =
   | 'undoSale'
   | 'undoReturn'
   | 'markAvailable'
+  | 'undoAcceptance'
   | 'donate'
   | 'undoDonation';
 
+/** What the app on the device keeps and sends later; the rest needs the backend (#492) */
+export const WORKS_OFFLINE: readonly InventoryActionType[] = [
+  'markAvailable',
+  'undoAcceptance',
+  'return',
+];
+
 /**
- * The team's actions on an item. With `intake` (useOfflineIntake) accepting and returning
- * also work offline: they are queued and replayed once online.
+ * The team's actions on an item. With `intake` (useOfflineIntake) accepting, taking that
+ * back and returning also work offline: they are queued and replayed once online.
  */
 export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,16 +54,20 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
     let queued = false;
     try {
       switch (type) {
-        case 'return': {
+        case 'return':
+        case 'undoAcceptance': {
           if (!args.eventProductId) throw new Error('Missing ID');
-          const returned = { eventProductId: args.eventProductId, status: 'returned' as const };
+          const changed = {
+            eventProductId: args.eventProductId,
+            status: type === 'return' ? ('returned' as const) : ('announced' as const),
+          };
           if (intake) {
             ({ queued } = await intake.run(
-              { name: 'eventProducts.updateProductStatus', args: returned },
+              { name: 'eventProducts.updateProductStatus', args: changed },
               args.label ?? ''
             ));
           } else {
-            await updateStatusMutation(returned);
+            await updateStatusMutation(changed);
           }
           break;
         }

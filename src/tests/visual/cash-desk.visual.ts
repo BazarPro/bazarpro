@@ -31,7 +31,7 @@ test('training at the cash desk', async ({ page, isPhone }) => {
 test('emptying the cart and amounts for the sum', async ({ page, isPhone }) => {
   await login(page, USERS.organizer, 'organizer');
   await page.goto(`/events/view/${eventId(KIDS_BAZAAR)}/products`);
-  await selectTab(page, /^Im Verkauf/);
+  await selectTab(page, /^Angenommen/);
   await page.getByRole('button', { name: 'Zur Kasse' }).first().click();
   await page.waitForURL(/\/checkout$/);
   await expect(page.getByTestId('checkout-line')).toHaveCount(1);

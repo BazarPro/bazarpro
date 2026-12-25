@@ -21,6 +21,7 @@ const valid = {
   eventTitle: 'Herbstbasar',
   sellerId: 'v1',
   sellerNumber: 17,
+  sellerName: 'Erika Muster',
   validUntil: Date.now() + DAY,
   items: [
     { productId: 'p1', title: 'Mantel', locationLabel: 'Tisch 4' },
@@ -60,6 +61,13 @@ describe('PickupPassCard (#420)', () => {
       token: 'abc',
       productIds: ['p1', 'p2'],
     });
+  });
+
+  it('names the seller and what nobody found, which is not handed over (#495)', () => {
+    state.pass = { ...valid, missingTitles: ['Roller'] };
+    render(card());
+    expect(screen.getByText('Erika Muster')).toBeVisible();
+    expect(screen.getByText('Nicht auffindbar: Roller')).toBeVisible();
   });
 
   it('cannot confirm without a connection, even with an answer from before', () => {

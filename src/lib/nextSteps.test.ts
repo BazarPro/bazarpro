@@ -16,17 +16,19 @@ const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
   }).settle;
 
 describe('figuresPhase (#431)', () => {
-  const event = { startDate: 10 * HOUR, endDate: 20 * HOUR };
+  const event = { startDate: 100 * HOUR, endDate: 110 * HOUR };
   it('follows the start and the end of the bazaar', () => {
-    expect(figuresPhase(event, 0, 9 * HOUR)).toBe('prepare');
-    expect(figuresPhase(event, 0, 10 * HOUR)).toBe('sale');
-    expect(figuresPhase(event, 5, 21 * HOUR)).toBe('wrapUp');
+    expect(figuresPhase(event, 70 * HOUR)).toBe('prepare');
+    expect(figuresPhase(event, 100 * HOUR)).toBe('sale');
+    expect(figuresPhase(event, 111 * HOUR)).toBe('wrapUp');
   });
-  it('is the intake once the drop-off has begun or an item was accepted', () => {
-    const withDropoff = { ...event, sellerLogistics: { dropoffStart: 5 * HOUR } };
-    expect(figuresPhase(withDropoff, 0, 4 * HOUR)).toBe('prepare');
-    expect(figuresPhase(withDropoff, 0, 5 * HOUR)).toBe('intake');
-    expect(figuresPhase(event, 1, 9 * HOUR)).toBe('intake');
+  it('is the intake by the time of the drop-off, not with a first item weeks before (#490)', () => {
+    const withDropoff = { ...event, sellerLogistics: { dropoffStart: 50 * HOUR } };
+    expect(figuresPhase(withDropoff, 49 * HOUR)).toBe('prepare');
+    expect(figuresPhase(withDropoff, 50 * HOUR)).toBe('intake');
+    // Without times for it: the day before
+    expect(figuresPhase(event, 75 * HOUR)).toBe('prepare');
+    expect(figuresPhase(event, 76 * HOUR)).toBe('intake');
   });
 });
 

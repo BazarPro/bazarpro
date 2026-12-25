@@ -58,7 +58,7 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
   const bazaar = await bazaarPath(page, BIKE_MARKET);
   for (let i = 0; i < 2; i++) {
     await page.goto(`${bazaar}/products`);
-    await selectTab(page, /^Im Verkauf/);
+    await selectTab(page, /^Angenommen/);
     await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
     await page.waitForURL(/\/checkout$/);
   }
@@ -177,7 +177,7 @@ test('card payment with a paired Solo', async ({ page, isPhone }) => {
   await login(page, USERS.bikeOrganizer, 'organizer');
   const bazaar = await bazaarPath(page, BIKE_MARKET);
   await page.goto(bazaar + '/products');
-  await selectTab(page, /^Im Verkauf/);
+  await selectTab(page, /^Angenommen/);
   await page.getByRole('button', { name: 'Zur Kasse' }).first().click();
   await page.waitForURL(/\/checkout$/);
   if (isPhone) await page.getByRole('button', { name: 'Kassieren', exact: true }).click();
