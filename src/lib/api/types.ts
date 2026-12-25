@@ -900,6 +900,8 @@ export type SaleInfo = {
 
 export type TargetInfo = {
   label: string;
+  /** The item a question was asked about */
+  productTitle?: string | undefined;
   path?: string | undefined;
   ownerId?: Id<'users'> | undefined;
   ownerName?: string | undefined;
@@ -3393,6 +3395,7 @@ export interface Api {
       'mutation',
       {
         email?: string | undefined;
+        locale?: 'de' | 'en' | undefined;
         reason: 'illegal' | 'fraud' | 'offensive' | 'personalData' | 'spam' | 'other';
         targetType: 'user' | 'event' | 'product' | 'question';
         targetId: string;
@@ -3433,6 +3436,7 @@ export interface Api {
         resolvedAt?: number | undefined;
         resolvedBy?: Id<'users'> | undefined;
         resolutionNote?: string | undefined;
+        reporterMessage?: string | undefined;
         status: 'open' | 'resolved' | 'dismissed';
         reason: 'illegal' | 'fraud' | 'offensive' | 'personalData' | 'spam' | 'other';
         createdAt: number;
@@ -3445,6 +3449,7 @@ export interface Api {
       'mutation',
       {
         note?: string | undefined;
+        reporterMessage?: string | undefined;
         status: 'resolved' | 'dismissed';
         reportId: Id<'reports'>;
       },
@@ -3455,6 +3460,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         productId: Id<'products'>;
       },
       null
@@ -3465,6 +3471,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         eventId: Id<'events'>;
       },
       null
@@ -3475,6 +3482,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         questionId: Id<'productQuestions'>;
       },
       null
@@ -3484,6 +3492,9 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
+        /** Hides the items and public questions of the account too */
+        hideContent?: boolean | undefined;
         userId: Id<'users'>;
       },
       null
@@ -3530,6 +3541,8 @@ export interface Api {
           answer?: string | undefined;
           answeredBy?: Id<'users'> | undefined;
           answeredAt?: number | undefined;
+          /** Hidden with the ban of the asker */
+          hiddenAt?: number | undefined;
           eventId: Id<'events'>;
           productId: Id<'products'>;
           createdAt: number;
@@ -3559,6 +3572,12 @@ export interface Api {
         questionCount: number;
         sellerEventCount: number;
         reportCount: number;
+        /** What a ban can hide, and the open reports about it */
+        visibleQuestionCount: number;
+        openContentReportCount: number;
+        /** What lifting the ban shows again */
+        banHidProducts: number;
+        banHidQuestions: number;
         history: {
           _id: Id<'moderationLog'>;
           _creationTime: number;

@@ -6,11 +6,13 @@ import { MessageCircleQuestion, Trash2 } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { Button } from '../../../../components/ui/button';
+import { Notice } from '../../../../components/ui/notice';
 import { Textarea } from '../../../../components/ui/text-area';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { ReportButton } from '../../../../components/moderation/ReportDialog';
 import type { ModerationRequest } from '../../../../components/moderation/ModerationActionDialog';
 import { lazyPart } from '../../../../lib/lazyPage';
+import { hasContactDetails } from '../../../../lib/contactDetails';
 import { loginPath } from '../../../../lib/loginRedirect';
 import { useTranslation } from 'react-i18next';
 import { dateLocale } from '../../../../i18n/format';
@@ -32,6 +34,18 @@ interface PublicProductQuestionsProps {
   canManage: boolean;
   /** Administrator view: remove questions as moderation. */
   canModerate: boolean;
+}
+
+/** Before sending: everybody can read this, so think twice about phone numbers and links. */
+function ContactDetailsHint({ text }: { text: string }) {
+  const { t } = useTranslation('product');
+  return (
+    <div role="status">
+      {hasContactDetails(text) && (
+        <Notice variant="warning">{t('questions.contactDetails')}</Notice>
+      )}
+    </div>
+  );
 }
 
 function AnswerForm({
@@ -70,6 +84,7 @@ function AnswerForm({
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
+      <ContactDetailsHint text={text} />
       <Button size="sm" onClick={submit} disabled={isSaving || !text.trim()}>
         {initial ? t('questions.changeAnswer') : t('questions.answer')}
       </Button>
@@ -230,6 +245,7 @@ export function PublicProductQuestions({
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
+              <ContactDetailsHint text={text} />
               <Button
                 loading={isSaving}
                 onClick={submit}

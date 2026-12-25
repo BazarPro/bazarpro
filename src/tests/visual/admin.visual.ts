@@ -95,6 +95,10 @@ test('dialogs', async ({ page }) => {
   await login(page, USERS.admin, 'administrator');
   await page.goto('/admin/users');
   await openAndSnap(page, page.getByRole('button', { name: 'Nora Neu' }), 'admin-users-details');
+  await page.getByRole('button', { name: 'Nora Neu' }).click();
+  await page.getByRole('button', { name: 'Konto sperren' }).click();
+  await expect(page.locator('#moderation-reason')).toBeVisible();
+  await snap(page, 'admin-users-ban', { viewport: true });
 
   await page.goto('/admin/categories');
   await openAndSnap(
@@ -108,6 +112,11 @@ test('dialogs', async ({ page }) => {
     page,
     page.getByRole('button', { name: 'Artikel ausblenden' }).first(),
     'admin-reports-hide'
+  );
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Verstoß, anders gelöst' }).first(),
+    'admin-reports-handled'
   );
 
   await page.goto('/admin/events');

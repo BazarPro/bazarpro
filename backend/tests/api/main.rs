@@ -32,6 +32,7 @@ mod invitation_lists;
 mod item_import;
 mod leftovers;
 mod moderation;
+mod moderation_bans;
 mod notifications;
 mod offers;
 mod offline;

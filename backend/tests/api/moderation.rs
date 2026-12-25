@@ -69,6 +69,12 @@ impl Setup {
         );
         mails
     }
+
+    async fn mails_to(&self, to: &str) -> Vec<Value> {
+        let mut mails = self.mails().await;
+        mails.retain(|mail| mail["to"] == to);
+        mails
+    }
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -91,7 +97,7 @@ async fn reports_from_users_and_anonymous_reporters(db: PgPool) {
         StatusCode::OK
     );
     // One mail to the admin with the content and the reason
-    let mails = s.mails().await;
+    let mails = s.mails_to("admin@test.example").await;
     assert_eq!(mails.len(), 1);
     assert_eq!(mails[0]["to"], "admin@test.example");
     assert_eq!(mails[0]["subject"], "Neue Meldung: Ski");
@@ -109,7 +115,7 @@ async fn reports_from_users_and_anonymous_reporters(db: PgPool) {
         "report.youReported"
     );
     // Further reports about the same content only raise the badge
-    assert!(s.mails().await.is_empty());
+    assert!(s.mails_to("admin@test.example").await.is_empty());
     let short = s.app.mutation("moderation.reportContent", json!({ "targetType": "event", "targetId": s.event, "reason": "spam", "details": "kurz" }), Some(&user)).await;
     assert_eq!(short.body["code"], "report.detailsRequired");
 
@@ -156,7 +162,7 @@ async fn a_flood_of_anonymous_reports_is_stopped(db: PgPool) {
         StatusCode::OK
     );
     // Admins got ten mails, not thirty-one
-    assert_eq!(s.mails().await.len(), 10);
+    assert_eq!(s.mails_to("admin@test.example").await.len(), 10);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { runBackend } from '../utils';
+import { test, expect, type Page } from '@playwright/test';
+import { isOverview, runBackend } from '../utils';
 import { BUYER, SELLER, createShowcase, expectToast, login, loginAs } from '../helpers/features';
 
 /**
@@ -9,9 +9,11 @@ import { BUYER, SELLER, createShowcase, expectToast, login, loginAs } from '../h
  */
 
 const ADMIN = 'admin@bazarpro.de';
+const NEW_PASSWORD = 'Testpassword1!';
 
 test.beforeAll(() => {
   runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
+  runBackend('featureFlags.set', { key: 'is_registration_enabled', value: true });
 });
 
 test.describe.configure({ timeout: 120_000 });
@@ -158,3 +160,102 @@ test('admin deletes a question and blocks an event', async ({ page, browser }, t
     page.getByRole('row').filter({ hasText: `Gefälschte Veranstaltung ${showcase.title}` })
   ).toBeVisible();
 });
+
+test('a ban hides the questions of the account, lifting it shows them again', async ({
+  page,
+}, testInfo) => {
+  const showcase = createShowcase(testInfo, 'Ban');
+  const productPath = `/products/view/${showcase.products.trekking}`;
+  const { email, page: spammer } = await registerAccount(page, 'ban');
+  const question = `Ruf mich an ${showcase.title}`;
+
+  await spammer.goto(productPath);
+  const input = spammer.getByPlaceholder(/Deine Frage an den Verkäufer/);
+  await input.fill(`${question} 0171 1234567`);
+  await expect(spammer.getByText(/Lass Telefonnummern/)).toBeVisible();
+  await input.fill(question);
+  await expect(spammer.getByText(/Lass Telefonnummern/)).toBeHidden();
+  await spammer.getByRole('button', { name: 'Frage stellen' }).click();
+  await expect(spammer.getByText(question)).toBeVisible();
+
+  await login(page, ADMIN);
+  await page.goto('/admin/users');
+  await page.getByPlaceholder('Name, E-Mail oder Telefon').fill(email);
+  await page.getByRole('button', { name: 'Details' }).or(page.getByText(email)).first().click();
+  await page.getByRole('button', { name: 'Konto sperren' }).click();
+  await page.locator('#moderation-reason').fill(`Werbung ${showcase.title}`);
+  await expect(page.getByLabel('Artikel und Fragen dieses Kontos ausblenden')).toBeChecked();
+  await page.getByRole('button', { name: 'Sperren', exact: true }).click();
+  await expectToast(page, 'Nutzer gesperrt');
+
+  const buyer = await loginAs(page, BUYER);
+  await buyer.goto(productPath);
+  await expect(buyer.getByPlaceholder(/Deine Frage an den Verkäufer/)).toBeVisible();
+  await expect(buyer.getByText(question)).toHaveCount(0);
+
+  // The ban is named, also when asking for a new password
+  await spammer.goto('/login');
+  await spammer.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await spammer.locator('#resetEmail').fill(email);
+  await spammer.getByRole('button', { name: 'Code anfordern' }).click();
+  await expect(spammer.getByText(/Dein Account wurde gesperrt/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Konto entsperren' }).click();
+  await expect(page.getByText(/wieder sichtbar: .*1 Frage\./)).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Konto entsperren' }).click();
+  await expectToast(page, 'Konto entsperrt');
+  await buyer.reload();
+  await expect(buyer.getByText(question)).toBeVisible();
+
+  await buyer.context().close();
+  await spammer.context().close();
+});
+
+test('a violation can be closed without hiding the item', async ({ page }, testInfo) => {
+  const showcase = createShowcase(testInfo, 'Otherwise');
+  const productPath = `/products/view/${showcase.products.city}`;
+  const buyer = await loginAs(page, BUYER);
+  await buyer.goto(productPath);
+  await buyer.getByTestId('report-product').click();
+  await buyer.getByText('Betrug oder Fälschung').click();
+  await buyer.locator('#report-details').fill(`Falsche Angabe ${showcase.title}`);
+  await buyer.getByRole('button', { name: 'Meldung senden' }).click();
+  await expectToast(buyer, 'Danke für deine Meldung');
+
+  await login(page, ADMIN);
+  await page.goto('/admin/reports');
+  const report = page.getByTestId('admin-report').filter({ hasText: showcase.title });
+  await report.getByRole('button', { name: 'Verstoß, anders gelöst' }).click();
+  await page.locator('#moderation-reason').fill('Verkäufer angeschrieben');
+  await page
+    .getByLabel('Text an die meldende Person (freiwillig)')
+    .fill('Die Angabe ist jetzt richtig.');
+  await page.getByRole('button', { name: 'Abschließen', exact: true }).click();
+  await expectToast(page, 'Meldung erledigt');
+  await page.getByRole('tab', { name: 'Erledigt' }).click();
+  await expect(report).toContainText('Verkäufer angeschrieben');
+  await expect(report).toContainText('Die Angabe ist jetzt richtig.');
+
+  await buyer.reload();
+  await expect(buyer.getByTestId('report-product')).toBeVisible();
+  await buyer.context().close();
+});
+
+/** A fresh account in its own browser, so that banning it disturbs no other test. */
+async function registerAccount(page: Page, name: string) {
+  const email = `e2e-${name}-${Date.now()}@bazarpro.de`;
+  const context = await page.context().browser()!.newContext();
+  const other = await context.newPage();
+  await other.goto('/register');
+  await other.getByTestId('register-emailfield').fill(email);
+  await other.getByTestId('register-password').fill(NEW_PASSWORD);
+  await other.getByTestId('register-button-submit').click();
+  await expect(other.getByTestId('form-email-verification')).toBeVisible();
+  runBackend('users.confirmEmailForE2E', { email });
+  await other.goto('/login');
+  await other.getByRole('textbox', { name: 'E-Mail-Adresse' }).fill(email);
+  await other.getByRole('textbox', { name: 'Passwort' }).fill(NEW_PASSWORD);
+  await other.getByTestId('button-login-submit').click();
+  await other.waitForURL(isOverview);
+  return { email, page: other };
+}

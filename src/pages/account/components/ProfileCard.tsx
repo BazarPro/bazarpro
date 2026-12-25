@@ -15,12 +15,19 @@ import type { Doc } from '../../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { personNameLimit } from '../../../lib/personName';
 import { isPostalCodeValid } from '../../../shared/constants';
 
-function buildProfileSchema(t: TFunction<'account'>) {
+function buildProfileSchema(t: TFunction<'account'>, user: Doc<'users'>) {
   const schema = z.object({
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
+    firstName: z
+      .string()
+      .optional()
+      .refine(...personNameLimit(user.firstName)),
+    lastName: z
+      .string()
+      .optional()
+      .refine(...personNameLimit(user.lastName)),
     phone: z
       .string()
       .optional()
@@ -46,7 +53,7 @@ interface ProfileCardProps {
 
 export function ProfileCard({ user }: ProfileCardProps) {
   const { t } = useTranslation('account');
-  const profileSchema = useMemo(() => buildProfileSchema(t), [t]);
+  const profileSchema = useMemo(() => buildProfileSchema(t, user), [t, user]);
   const updateProfile = useMutation(api.users.update);
   // A bazaar keeps a record of the seller: name and address stay as registered
   const fixed = useQuery(api.users.isMyProfileFixed) === true;

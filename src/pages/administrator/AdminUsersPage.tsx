@@ -319,10 +319,35 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
                 </Button>
               )}
               {summary.status === 'banned' && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={async () => {
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="secondary" size="sm">
+                      {t('users.unban')}
+                    </Button>
+                  }
+                  title={t('users.unbanTitle')}
+                  description={[
+                    t('users.unbanText'),
+                    summary.banHidProducts + summary.banHidQuestions > 0 &&
+                      t('users.unbanContent', {
+                        what: [
+                          summary.banHidProducts > 0 &&
+                            t('moderate.ban.products', { count: summary.banHidProducts }),
+                          summary.banHidQuestions > 0 &&
+                            t('moderate.ban.questions', { count: summary.banHidQuestions }),
+                        ]
+                          .filter(Boolean)
+                          .join(t('moderate.ban.and')),
+                      }),
+                    summary.hiddenProductCount > summary.banHidProducts &&
+                      t('users.unbanStaysHidden', {
+                        count: summary.hiddenProductCount - summary.banHidProducts,
+                      }),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  confirmLabel={t('users.unban')}
+                  onConfirm={async () => {
                     try {
                       await unbanUser({ userId: summary._id });
                       toast.success(t('users.unbanned'));
@@ -332,9 +357,7 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
                       });
                     }
                   }}
-                >
-                  {t('users.unban')}
-                </Button>
+                />
               )}
               {viewer?._id !== summary._id && (
                 <Button variant="danger" size="sm" onClick={() => setDeleting(true)}>

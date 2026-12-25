@@ -222,6 +222,17 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
     );
     withdraw_offers(ctx, user).await?;
     delete_unsold_products(ctx, user).await?;
+    // Their first name stands at their questions, on open pages and in shared answers. Not
+    // through the topic of the user: visitors would get the id of the account with it.
+    let asked_about: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT product_id FROM product_questions WHERE asker_id = $1",
+        user
+    );
+    for product in asked_about {
+        ctx.touch(Topic::Product(product));
+    }
 
     // Sign-ins (their codes go with the accounts), sessions and what only the user saw
     for table in [

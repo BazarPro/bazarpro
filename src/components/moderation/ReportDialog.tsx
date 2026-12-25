@@ -18,7 +18,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Textarea } from '../ui/text-area';
-import { getUserFacingErrorMessage } from '../../lib/errors';
+import { apiErrorCode, getUserFacingErrorMessage } from '../../lib/errors';
 import { REPORT_REASON_LABELS, REPORT_TARGET_LABELS } from '../../lib/moderation';
 import { cn } from '../../lib/utils';
 import { Trans, useTranslation } from 'react-i18next';
@@ -75,7 +75,7 @@ function ReportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t } = useTranslation('moderation');
+  const { t, i18n } = useTranslation('moderation');
   const { isAuthenticated } = useAuthState();
   const report = useMutation(api.moderation.reportContent);
   const [reason, setReason] = useState<ReportReason | ''>('');
@@ -96,12 +96,20 @@ function ReportDialog({
         reason,
         details,
         email: isAuthenticated ? undefined : email,
+        locale: i18n.language.startsWith('en') ? 'en' : 'de',
       });
       toast.success(t('report.thanks'), {
         description: t('report.thanksText'),
       });
       onOpenChange(false);
     } catch (error) {
+      // Nothing left to do in the form
+      const code = apiErrorCode(error);
+      if (code === 'report.youReported' || code === 'report.alreadyReported') {
+        toast.info(getUserFacingErrorMessage(error));
+        onOpenChange(false);
+        return;
+      }
       toast.error(t('report.failed'), { description: getUserFacingErrorMessage(error) });
     } finally {
       setIsSending(false);

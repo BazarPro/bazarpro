@@ -1194,6 +1194,7 @@ async fn send(
                 link: content.link,
                 more: content.more,
                 footnote: content.footnote,
+                moderation: content.moderation,
                 locale: *locale,
                 unsubscribe: None,
             },

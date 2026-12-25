@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { EventApprovalBadge } from '../../../../components/events/EventApprovalBadge';
 import { EventPublicationBadge } from '../../../../components/events/EventPublicationBadge';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
+import { EventReviewNotice } from '../../../../components/moderation/EventReviewNotice';
 import { eventApproval } from '../../../../lib/eventApproval';
 import { Trash2 } from 'lucide-react';
 import { EditEventForm } from '../EditEventForm';
@@ -71,13 +72,18 @@ export function SettingsPage() {
       <EventPublicationBadge event={event} />
     </span>
   );
-  const approvalNotice = (isRejected || isPending) && (
-    <Notice variant={isRejected ? 'destructive' : 'default'} title={t('settingsPage.approval')}>
-      {isRejected
-        ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
-        : t('settingsPage.reviewing')}
-    </Notice>
-  );
+  const approvalNotice =
+    isPending && isAdmin ? (
+      <EventReviewNotice eventId={eventId} />
+    ) : (
+      (isRejected || isPending) && (
+        <Notice variant={isRejected ? 'destructive' : 'default'} title={t('settingsPage.approval')}>
+          {isRejected
+            ? event.rejectionReason && t('settingsPage.reason', { reason: event.rejectionReason })
+            : t('settingsPage.reviewing')}
+        </Notice>
+      )
+    );
 
   // The last thing on the page, quiet: deleting is rare and cannot be undone
   const deletion = isOrganizer && (

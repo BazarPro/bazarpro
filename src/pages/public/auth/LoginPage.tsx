@@ -9,6 +9,7 @@ import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { useRedirectAfterLogin, OVERVIEW_PATH } from '../../../hooks/useRedirectAfterLogin';
 import { useEffect } from 'react';
 import { EmailVerificationForm } from './components/EmailVerificationForm';
+import { AccountBanned } from './components/AccountBanned';
 import { ForgotPasswordForm } from './components/ForgotPasswordForm';
 import { OAuthButtons } from './components/OAuthButtons';
 import { DemoAccounts } from './components/DemoAccounts';
@@ -134,17 +135,7 @@ export function LoginPage() {
           setError(t('errors.deleted'));
           setShowReactivation(true);
         } else if (code === 'ACCOUNT_BANNED') {
-          setError(
-            <Trans
-              i18nKey="errors.banned"
-              ns="auth"
-              components={{
-                support: (
-                  <a href="mailto:support@bazarpro.de" className="underline hover:text-primary" />
-                ),
-              }}
-            />
-          );
+          setError(<AccountBanned />);
         } else {
           setError(
             code === 'INVALID_CREDENTIALS'
@@ -186,17 +177,7 @@ export function LoginPage() {
           setShowReactivation(true);
           setVerificationEmail(null);
         } else if (code === 'ACCOUNT_BANNED') {
-          setError(
-            <Trans
-              i18nKey="errors.banned"
-              ns="auth"
-              components={{
-                support: (
-                  <a href="mailto:support@bazarpro.de" className="underline hover:text-primary" />
-                ),
-              }}
-            />
-          );
+          setError(<AccountBanned />);
           setVerificationEmail(null);
         } else {
           setError(code === 'INVALID_CODE' ? t('verify.codeInvalid') : t('errors.unexpected'));

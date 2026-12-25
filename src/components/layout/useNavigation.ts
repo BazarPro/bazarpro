@@ -150,8 +150,9 @@ export function useNavigation({
   ];
 
   const adminItems: NavItem[] = [
-    // The overview shows the admin overview in this role (src/pages/dashboard)
-    overview,
+    // The overview shows the admin overview in this role (src/pages/dashboard); /admin is
+    // the same page under its own address
+    { ...overview, alsoActiveOn: ['/admin'] },
     {
       icon: Flag,
       label: t('menu.reports'),

@@ -15,15 +15,18 @@ use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::access::{active_admins, is_platform_admin, require_admin};
+use super::berlin_time::format_range;
 use super::docs::{self, Moderation};
 use super::instance::{EMAIL_PATTERN, brand_name, site_settings};
 use super::notifications::{self, Area, Content, T};
-use super::offers::display_name;
+use super::offers::{close_offers_for_event_product, display_name, reopen_closed_offers};
+use super::reservations;
 use super::users::revoke_sessions;
 use crate::AppState;
+use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
-use crate::mail::Detail;
+use crate::mail::{Detail, Link};
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -157,6 +160,8 @@ impl Reason {
 #[serde(rename_all = "camelCase")]
 struct TargetInfo {
     label: String,
+    /// The item a question was asked about
+    product_title: Option<String>,
     /// App path to look at the content
     path: Option<String>,
     /// Account responsible for the content, notified about decisions
@@ -174,6 +179,7 @@ fn name_or_email(user: Option<&docs::User>) -> Option<String> {
 async fn describe_target(ctx: &mut Ctx, target: Target, id: Uuid) -> AppResult<TargetInfo> {
     let missing = TargetInfo {
         label: "Gelöschter Inhalt".into(),
+        product_title: None,
         path: None,
         owner_id: None,
         owner_name: None,
@@ -191,6 +197,7 @@ async fn describe_target(ctx: &mut Ctx, target: Target, id: Uuid) -> AppResult<T
                     owner_name: name_or_email(owner.as_ref()),
                     is_restricted: product.moderation.is_some(),
                     exists: true,
+                    product_title: None,
                     label: product.title,
                 }
             }
@@ -205,27 +212,30 @@ async fn describe_target(ctx: &mut Ctx, target: Target, id: Uuid) -> AppResult<T
                     owner_name: name_or_email(owner.as_ref()),
                     is_restricted: event.moderation.is_some(),
                     exists: true,
+                    product_title: None,
                     label: event.title,
                 }
             }
         },
         Target::Question => {
-            let question: Option<(String, Uuid, Uuid)> = sql_as!(
+            let question: Option<(String, Uuid, Uuid, bool, String)> = sql_as!(
                 fetch_optional,
                 ctx.conn(),
-                "SELECT question, product_id, asker_id FROM product_questions WHERE id = $1",
+                "SELECT q.question, q.product_id, q.asker_id, q.hidden_at IS NOT NULL, p.title
+                 FROM product_questions q JOIN products p ON p.id = q.product_id WHERE q.id = $1",
                 id
             );
             match question {
                 None => missing,
-                Some((question, product, asker)) => {
+                Some((question, product, asker, hidden, title)) => {
                     let owner = docs::user(ctx.conn(), asker).await?;
                     TargetInfo {
                         label: format!("„{question}“"),
+                        product_title: Some(title),
                         path: Some(format!("/products/view/{product}")),
                         owner_id: Some(asker),
                         owner_name: name_or_email(owner.as_ref()),
-                        is_restricted: false,
+                        is_restricted: hidden,
                         exists: true,
                     }
                 }
@@ -239,6 +249,7 @@ async fn describe_target(ctx: &mut Ctx, target: Target, id: Uuid) -> AppResult<T
                     .clone()
                     .or_else(|| user.email.clone())
                     .unwrap_or_else(|| "Unbekannt".into()),
+                product_title: None,
                 path: None,
                 owner_id: Some(user.id),
                 owner_name: name_or_email(Some(&user)),
@@ -257,18 +268,73 @@ fn require_reason(reason: &str) -> AppResult<String> {
     Ok(text.chars().take(MAX_REASON_LENGTH).collect())
 }
 
+/// The optional text to the person who reported.
+fn reporter_message(message: Option<&str>) -> Option<String> {
+    message
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(|text| text.chars().take(MAX_REASON_LENGTH).collect())
+}
+
+/// The way to object, below every decision.
+fn contact_link(t: T) -> Option<Link> {
+    t.link("moderation.contact", "/contact")
+}
+
+/// How a report ended.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    /// The reported content is hidden, deleted or its account banned
+    Restricted,
+    /// Against the rules, but dealt with in another way
+    HandledOtherwise,
+    Dismissed,
+}
+
+/// What the admin wrote when closing a report: the reason is for the log and the person
+/// reported, only the message goes to the person who reported.
+#[derive(Clone, Copy, Default)]
+struct Texts<'a> {
+    reason: Option<&'a str>,
+    to_reporter: Option<&'a str>,
+}
+
+/// The rows of a mail that say what was reported.
+fn report_details(target: &TargetInfo, t: T) -> Vec<Detail> {
+    let mut details = vec![Detail {
+        label: t.t("report.closed.target", &[]),
+        value: target.label.clone(),
+    }];
+    if let Some(title) = &target.product_title {
+        details.push(Detail {
+            label: t.t("report.product", &[]),
+            value: title.clone(),
+        });
+    }
+    details
+}
+
+/// Target, account, address and language of whoever reported.
+type Reporter = (String, Uuid, Option<Uuid>, Option<String>, Option<Locale>);
+
 /// Closes a report after a decision and tells the reporter the outcome.
 async fn close_report(
     ctx: &mut Ctx,
     admin: Uuid,
     report: Uuid,
-    status: &str,
-    note: Option<&str>,
+    outcome: Outcome,
+    texts: Texts<'_>,
 ) -> AppResult<()> {
-    let row: Option<(String, Uuid, Option<Uuid>, Option<String>)> = sql_as!(fetch_optional, ctx.conn(), "UPDATE reports SET status = $2::report_status, resolved_at = now(), resolved_by = $3, resolution_note = $4
+    let status = match outcome {
+        Outcome::Dismissed => "dismissed",
+        _ => "resolved",
+    };
+    let message = reporter_message(texts.to_reporter);
+    let row: Option<Reporter> = sql_as!(fetch_optional, ctx.conn(), "UPDATE reports SET status = $2::report_status, resolved_at = now(), resolved_by = $3, resolution_note = $4,
+           reporter_message = $5
          WHERE id = $1 AND status = 'open'
-         RETURNING target_type::text, target_id, reporter_id, reporter_email", report, status, admin, note);
-    let Some((target_type, target_id, reporter, email)) = row else {
+         RETURNING target_type::text, target_id, reporter_id, reporter_email, reporter_locale", report, status, admin, texts.reason, &message);
+    let Some((target_type, target_id, reporter, email, locale)) = row else {
         return Ok(());
     };
     ctx.touch(Topic::Admin);
@@ -278,28 +344,24 @@ async fn close_report(
         target_id,
     )
     .await?;
-    let resolved = status == "resolved";
-    let note = note.map(str::to_owned);
     let content = |t: T| {
         let mut paragraphs = vec![t.t(
-            if resolved {
-                "report.closed.resolved"
-            } else {
-                "report.closed.dismissed"
+            match outcome {
+                Outcome::Restricted => "report.closed.resolved",
+                Outcome::HandledOtherwise => "report.closed.handled",
+                Outcome::Dismissed => "report.closed.dismissed",
             },
             &[],
         )];
-        if let Some(note) = &note {
-            paragraphs.push(t.t("moderation.reason", &[("reason", note)]));
-        }
+        paragraphs.extend(message.clone());
+        paragraphs.push(t.t("moderation.appeal", &[]));
         Content {
             subject: t.t("report.closed.subject", &[]),
             heading: t.t("report.closed.heading", &[]),
             paragraphs,
-            details: vec![Detail {
-                label: t.t("report.closed.target", &[]),
-                value: target.label.clone(),
-            }],
+            details: report_details(&target, t),
+            link: contact_link(t),
+            moderation: true,
             ..Content::default()
         }
     };
@@ -307,19 +369,20 @@ async fn close_report(
         (Some(reporter), _) => {
             notifications::notify_user(ctx, reporter, content, None, Duration::zero()).await
         }
-        (None, Some(email)) => notifications::notify_address(ctx, email, Locale::De, content).await,
+        (None, Some(email)) => {
+            notifications::notify_address(ctx, email, locale.unwrap_or_default(), content).await
+        }
         _ => Ok(()),
     }
 }
 
-/// Closes all open reports about the same content after a decision.
+/// Closes all open reports about the same content once it is restricted.
 async fn close_reports_for_target(
     ctx: &mut Ctx,
     admin: Uuid,
     target: Target,
     id: Uuid,
-    status: &str,
-    note: Option<&str>,
+    texts: Texts<'_>,
 ) -> AppResult<()> {
     let reports: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -329,9 +392,47 @@ async fn close_reports_for_target(
         id
     );
     for report in reports {
-        close_report(ctx, admin, report, status, note).await?;
+        close_report(ctx, admin, report, Outcome::Restricted, texts).await?;
     }
     Ok(())
+}
+
+/// Tells the person who reported that the report arrived, with the content and the date.
+/// Their own words stay out: without an account the address could be anybody's.
+async fn confirm_report(
+    ctx: &mut Ctx,
+    target: &TargetInfo,
+    email: Option<String>,
+    locale: Locale,
+) -> AppResult<()> {
+    let now = Utc::now();
+    let content = |t: T| {
+        let mut details = report_details(target, t);
+        details.push(Detail {
+            label: t.t("report.received.date", &[]),
+            value: format_range(now, None, t.0),
+        });
+        Content {
+            subject: t.t("report.received.subject", &[]),
+            heading: t.t("report.received.heading", &[]),
+            paragraphs: vec![t.t("report.received.text", &[])],
+            details,
+            moderation: true,
+            ..Content::default()
+        }
+    };
+    match (ctx.user, email) {
+        (Some(user), _) => {
+            notifications::notify_user(ctx, user, content, None, Duration::zero()).await
+        }
+        (None, Some(email)) => {
+            if rate_limit::may_mail(ctx.conn(), "reportMail", &email.to_lowercase()).await? {
+                notifications::notify_address(ctx, email, locale, content).await?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
 }
 
 async fn brand(ctx: &mut Ctx) -> sqlx::Result<String> {
@@ -339,7 +440,12 @@ async fn brand(ctx: &mut Ctx) -> sqlx::Result<String> {
     Ok(brand_name(&ctx.state.config, settings.as_ref()))
 }
 
-async fn notify_admins_about_report(ctx: &mut Ctx, label: &str, reason: &str) -> AppResult<()> {
+async fn notify_admins_about_report(
+    ctx: &mut Ctx,
+    target: &TargetInfo,
+    reason: &str,
+) -> AppResult<()> {
+    let label = target.label.as_str();
     let brand = brand(ctx).await?;
     for admin in active_admins(ctx.conn()).await? {
         notifications::notify_user(
@@ -349,16 +455,13 @@ async fn notify_admins_about_report(ctx: &mut Ctx, label: &str, reason: &str) ->
                 subject: t.t("report.new.subject", &[("label", label)]),
                 heading: t.t("report.new.heading", &[]),
                 paragraphs: vec![t.t("report.new.text", &[("brand", &brand)])],
-                details: vec![
-                    Detail {
-                        label: t.t("report.new.content", &[]),
-                        value: label.to_owned(),
-                    },
-                    Detail {
+                details: report_details(target, t)
+                    .into_iter()
+                    .chain([Detail {
                         label: t.t("report.new.reason", &[]),
                         value: reason.to_owned(),
-                    },
-                ],
+                    }])
+                    .collect(),
                 link: t.link("report.new.link", "/admin/reports"),
                 footnote: Some(t.t("report.new.footnote", &[("brand", &brand)])),
                 ..Content::default()
@@ -379,6 +482,8 @@ struct ReportArgs {
     reason: Reason,
     details: String,
     email: Option<String>,
+    /// For the answers to a reporter without an account
+    locale: Option<Locale>,
 }
 
 /// Reports content to the administrators. Signed-in users report with their account,
@@ -413,6 +518,10 @@ async fn report_content(ctx: &mut Ctx, args: ReportArgs) -> AppResult<()> {
     if !target.exists {
         return Err(AppError::not_found("notFound.content"));
     }
+    let (email, locale) = match user {
+        Some(_) => (None, None),
+        None => (email, args.locale),
+    };
     let (last_hour, anonymous_last_hour): (i64, i64) = sql_as!(
         fetch_one,
         ctx.conn(),
@@ -439,12 +548,13 @@ async fn report_content(ctx: &mut Ctx, args: ReportArgs) -> AppResult<()> {
     if mine >= MAX_OPEN_REPORTS_PER_REPORTER {
         return Err(AppError::bad_request("report.tooManyOpen"));
     }
-    sql_exec!(ctx.conn(), "INSERT INTO reports (target_type, target_id, reason, details, reporter_id, reporter_email, status)
-         VALUES ($1::report_target, $2, $3::report_reason, $4, $5, $6, 'open')", args.target_type.as_str(), target_id, args.reason.as_str(), &details, user, if user.is_some() { None } else { email });
+    sql_exec!(ctx.conn(), "INSERT INTO reports (target_type, target_id, reason, details, reporter_id, reporter_email, reporter_locale, status)
+         VALUES ($1::report_target, $2, $3::report_reason, $4, $5, $6, $7, 'open')", args.target_type.as_str(), target_id, args.reason.as_str(), &details, user, &email, locale);
     ctx.touch(Topic::Admin);
+    confirm_report(ctx, &target, email, locale.unwrap_or_default()).await?;
     // Further reports about the same content and floods only raise the badge count
     if open_for_target == 0 && last_hour < MAX_REPORT_MAILS_PER_HOUR {
-        notify_admins_about_report(ctx, &target.label, args.reason.label()).await?;
+        notify_admins_about_report(ctx, &target, args.reason.label()).await?;
     }
     Ok(())
 }
@@ -533,6 +643,7 @@ struct ReportRow {
     resolved_at: Option<DateTime<Utc>>,
     resolved_by: Option<Uuid>,
     resolution_note: Option<String>,
+    reporter_message: Option<String>,
 }
 
 #[skip_serializing_none]
@@ -556,6 +667,7 @@ struct ReportView {
     resolved_at: Option<DateTime<Utc>>,
     resolved_by: Option<Uuid>,
     resolution_note: Option<String>,
+    reporter_message: Option<String>,
     target: TargetInfo,
     report_count: i64,
     reporter_label: String,
@@ -579,7 +691,7 @@ async fn list_reports(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Vec<ReportVi
     }
     ctx.read(Topic::Admin);
     let reports: Vec<ReportRow> = sql_as!(fetch_all, ctx.conn(), "SELECT id, created_at, target_type::text AS target_type, target_id, reason::text AS reason, details,
-                reporter_id, reporter_email, status::text AS status, resolved_at, resolved_by, resolution_note
+                reporter_id, reporter_email, status::text AS status, resolved_at, resolved_by, resolution_note, reporter_message
          FROM reports WHERE status = $1::report_status ORDER BY created_at DESC LIMIT $2", &args.status, LIST_LIMIT);
     let mut views = Vec::new();
     for report in reports {
@@ -626,6 +738,7 @@ async fn list_reports(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Vec<ReportVi
             resolved_at: report.resolved_at,
             resolved_by: report.resolved_by,
             resolution_note: report.resolution_note,
+            reporter_message: report.reporter_message,
             target,
             report_count: count,
         });
@@ -638,10 +751,13 @@ async fn list_reports(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Vec<ReportVi
 struct ResolveArgs {
     report_id: Id,
     status: String,
+    /// For the log, not for the reporter
     note: Option<String>,
+    reporter_message: Option<String>,
 }
 
-/// Closes a report without touching the content, e.g. after deciding it is fine.
+/// Closes a report without touching the content: it is fine ("dismissed"), or it was dealt
+/// with already or in another way ("resolved").
 async fn resolve_report(ctx: &mut Ctx, args: ResolveArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
     if args.status != "resolved" && args.status != "dismissed" {
@@ -674,7 +790,16 @@ async fn resolve_report(ctx: &mut Ctx, args: ResolveArgs) -> AppResult<()> {
         target_id,
     )
     .await?;
-    close_report(ctx, admin, args.report_id.0, &args.status, note.as_deref()).await?;
+    let outcome = match args.status.as_str() {
+        "dismissed" => Outcome::Dismissed,
+        _ if target.is_restricted => Outcome::Restricted,
+        _ => Outcome::HandledOtherwise,
+    };
+    let texts = Texts {
+        reason: note.as_deref(),
+        to_reporter: args.reporter_message.as_deref(),
+    };
+    close_report(ctx, admin, args.report_id.0, outcome, texts).await?;
     log_action(
         ctx,
         LogEntry {
@@ -701,6 +826,7 @@ struct HideProductArgs {
     product_id: Id,
     reason: String,
     report_id: Option<Id>,
+    reporter_message: Option<String>,
 }
 
 async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
@@ -711,13 +837,14 @@ async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
     let reason = require_reason(&args.reason)?;
     sql_exec!(
         ctx.conn(),
-        "UPDATE products SET hidden_at = now(), hidden_by = $2, hidden_reason = $3 WHERE id = $1",
+        "UPDATE products SET hidden_at = now(), hidden_by = $2, hidden_reason = $3,
+           hidden_with_ban = false WHERE id = $1",
         product.id,
         admin,
         &reason
     );
-    super::reservations::products_gone(ctx, &[product.id]).await?;
-    touch_product(ctx, product.id, product.vendor_id).await?;
+    end_dealings(ctx, &[product.id]).await?;
+    touch_products(ctx, &[product.id], product.vendor_id).await?;
     log_action(
         ctx,
         LogEntry {
@@ -747,6 +874,8 @@ async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
                 t.t("moderation.appeal", &[]),
             ],
             link: t.link("moderation.viewProduct", path.clone()),
+            more: contact_link(t),
+            moderation: true,
             ..Content::default()
         },
         Some(Area::Products),
@@ -758,24 +887,68 @@ async fn hide_product(ctx: &mut Ctx, args: HideProductArgs) -> AppResult<()> {
         admin,
         Target::Product,
         product.id,
-        "resolved",
-        Some(&reason),
+        Texts {
+            reason: Some(&reason),
+            to_reporter: args.reporter_message.as_deref(),
+        },
     )
     .await
 }
 
-async fn touch_product(ctx: &mut Ctx, product: Uuid, vendor: Uuid) -> sqlx::Result<()> {
-    ctx.touch(Topic::Product(product));
+async fn touch_products(ctx: &mut Ctx, products: &[Uuid], vendor: Uuid) -> sqlx::Result<()> {
+    for product in products {
+        ctx.touch(Topic::Product(*product));
+    }
     ctx.touch(Topic::User(vendor));
     ctx.touch(Topic::Table("products"));
     let events: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT event_id FROM event_products WHERE product_id = $1",
-        product
+        "SELECT DISTINCT event_id FROM event_products WHERE product_id = ANY($1)",
+        products
     );
     for event in events {
         ctx.touch(Topic::Event(event));
+    }
+    Ok(())
+}
+
+/// Nobody can ask for a hidden item any more, so what buyers have running on it ends and
+/// they are told: reservations and offers. An item already taken in stays in the bazaar;
+/// the team still finds it, sells it at the desk and settles it.
+async fn end_dealings(ctx: &mut Ctx, products: &[Uuid]) -> AppResult<()> {
+    let offered: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT ep.id, p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
+         JOIN events e ON e.id = ep.event_id
+         WHERE ep.product_id = ANY($1) AND e.end_date >= now()
+           AND EXISTS (SELECT 1 FROM product_offers o WHERE o.event_product_id = ep.id
+                         AND o.status IN ('pending', 'accepted'))",
+        products
+    );
+    for (relation, title) in offered {
+        close_offers_for_event_product(ctx, relation, &title, "removed").await?;
+    }
+    reservations::products_gone(ctx, products).await
+}
+
+/// The items are visible again: offers that ended with `end_dealings` count again while the
+/// item is still for sale. Reservations do not come back, somebody else may have it.
+async fn resume_offers(ctx: &mut Ctx, products: &[Uuid]) -> AppResult<()> {
+    let offered: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT ep.id, p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
+         JOIN events e ON e.id = ep.event_id
+         WHERE ep.product_id = ANY($1) AND ep.status = 'available' AND NOT p.sold
+           AND e.start_date <= now() AND e.end_date >= now()
+           AND EXISTS (SELECT 1 FROM product_offers o WHERE o.event_product_id = ep.id
+                         AND o.status = 'rejected' AND o.closed_by = 'removed')",
+        products
+    );
+    for (relation, title) in offered {
+        reopen_closed_offers(ctx, relation, &title, "removed").await?;
     }
     Ok(())
 }
@@ -796,10 +969,12 @@ async fn restore_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<()> {
     }
     sql_exec!(
         ctx.conn(),
-        "UPDATE products SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL WHERE id = $1",
+        "UPDATE products SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL,
+           hidden_with_ban = false WHERE id = $1",
         product.id
     );
-    touch_product(ctx, product.id, product.vendor_id).await?;
+    resume_offers(ctx, &[product.id]).await?;
+    touch_products(ctx, &[product.id], product.vendor_id).await?;
     log_action(
         ctx,
         LogEntry {
@@ -825,6 +1000,7 @@ async fn restore_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<()> {
             heading: t.t("moderation.productRestored.heading", &[]),
             paragraphs: vec![t.t("moderation.productRestored.text", &[])],
             link: t.link("moderation.viewProduct", path.clone()),
+            moderation: true,
             ..Content::default()
         },
         Some(Area::Products),
@@ -839,6 +1015,7 @@ struct HideEventArgs {
     event_id: Id,
     reason: String,
     report_id: Option<Id>,
+    reporter_message: Option<String>,
 }
 
 /// Hides an event from everybody except its team; works for every visibility.
@@ -883,6 +1060,8 @@ async fn hide_event(ctx: &mut Ctx, args: HideEventArgs) -> AppResult<()> {
                 t.t("moderation.appeal", &[]),
             ],
             link: t.link("moderation.openEvent", path.clone()),
+            more: contact_link(t),
+            moderation: true,
             ..Content::default()
         },
         Some(Area::Events),
@@ -894,8 +1073,10 @@ async fn hide_event(ctx: &mut Ctx, args: HideEventArgs) -> AppResult<()> {
         admin,
         Target::Event,
         event.id,
-        "resolved",
-        Some(&reason),
+        Texts {
+            reason: Some(&reason),
+            to_reporter: args.reporter_message.as_deref(),
+        },
     )
     .await
 }
@@ -943,6 +1124,7 @@ async fn restore_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
             heading: t.t("moderation.eventRestored.heading", &[]),
             paragraphs: vec![t.t("moderation.eventRestored.text", &[])],
             link: t.link("moderation.openEvent", path.clone()),
+            moderation: true,
             ..Content::default()
         },
         Some(Area::Events),
@@ -957,6 +1139,7 @@ struct DeleteQuestionArgs {
     question_id: Id,
     reason: String,
     report_id: Option<Id>,
+    reporter_message: Option<String>,
 }
 
 async fn delete_question(ctx: &mut Ctx, args: DeleteQuestionArgs) -> AppResult<()> {
@@ -976,8 +1159,10 @@ async fn delete_question(ctx: &mut Ctx, args: DeleteQuestionArgs) -> AppResult<(
         admin,
         Target::Question,
         args.question_id.0,
-        "resolved",
-        Some(&reason),
+        Texts {
+            reason: Some(&reason),
+            to_reporter: args.reporter_message.as_deref(),
+        },
     )
     .await?;
     sql_exec!(
@@ -1019,11 +1204,14 @@ async fn delete_question(ctx: &mut Ctx, args: DeleteQuestionArgs) -> AppResult<(
                     None => t.t("moderation.questionDeleted.text", &[]),
                 },
                 t.t("moderation.reason", &[("reason", &reason)]),
+                t.t("moderation.appeal", &[]),
             ],
             details: vec![Detail {
                 label: t.t("moderation.questionDeleted.question", &[]),
                 value: question.clone(),
             }],
+            link: contact_link(t),
+            moderation: true,
             ..Content::default()
         },
         None,
@@ -1038,6 +1226,10 @@ struct BanArgs {
     user_id: Id,
     reason: String,
     report_id: Option<Id>,
+    reporter_message: Option<String>,
+    /// Hides the items and public questions of the account too
+    #[serde(default)]
+    hide_content: bool,
 }
 
 async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
@@ -1053,25 +1245,6 @@ async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
         return Err(AppError::bad_request("moderation.noBanAdmin"));
     }
     let reason = require_reason(&args.reason)?;
-    // Tell the user before the ban: notifications skip banned accounts
-    let brand = brand(ctx).await?;
-    notifications::notify_user(
-        ctx,
-        target,
-        |t: T| Content {
-            subject: t.t("moderation.banned.subject", &[("brand", &brand)]),
-            heading: t.t("moderation.banned.heading", &[]),
-            paragraphs: vec![
-                t.t("moderation.banned.text", &[]),
-                t.t("moderation.reason", &[("reason", &reason)]),
-                t.t("moderation.banned.appeal", &[]),
-            ],
-            ..Content::default()
-        },
-        None,
-        Duration::zero(),
-    )
-    .await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE users SET status = 'banned' WHERE id = $1",
@@ -1079,6 +1252,32 @@ async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
     );
     revoke_sessions(ctx.conn(), target).await?;
     ctx.touch(Topic::User(target));
+    let brand = brand(ctx).await?;
+    notifications::notify_user(
+        ctx,
+        target,
+        |t: T| {
+            let mut paragraphs = vec![
+                t.t("moderation.banned.text", &[]),
+                t.t("moderation.reason", &[("reason", &reason)]),
+            ];
+            if args.hide_content {
+                paragraphs.push(t.t("moderation.banned.content", &[]));
+            }
+            paragraphs.push(t.t("moderation.appeal", &[]));
+            Content {
+                subject: t.t("moderation.banned.subject", &[("brand", &brand)]),
+                heading: t.t("moderation.banned.heading", &[]),
+                paragraphs,
+                link: contact_link(t),
+                moderation: true,
+                ..Content::default()
+            }
+        },
+        None,
+        Duration::zero(),
+    )
+    .await?;
     let label = user
         .name
         .clone()
@@ -1097,8 +1296,69 @@ async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
         },
     )
     .await?;
-    close_reports_for_target(ctx, admin, Target::User, target, "resolved", Some(&reason)).await
+    let texts = Texts {
+        reason: Some(&reason),
+        to_reporter: args.reporter_message.as_deref(),
+    };
+    if args.hide_content {
+        hide_content_of(ctx, admin, target, &reason, texts).await?;
+    }
+    close_reports_for_target(ctx, admin, Target::User, target, texts).await
 }
+
+/// Hides the items and questions of a banned account and closes the reports about them.
+/// Reported ones lose the marker of the ban, so they stay hidden when it is lifted.
+async fn hide_content_of(
+    ctx: &mut Ctx,
+    admin: Uuid,
+    user: Uuid,
+    reason: &str,
+    texts: Texts<'_>,
+) -> AppResult<()> {
+    let products: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE products p SET hidden_at = now(), hidden_by = $2, hidden_reason = $3,
+           hidden_with_ban = NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'product'
+                                           AND r.target_id = p.id AND r.status = 'open')
+         WHERE p.vendor_id = $1 AND p.hidden_at IS NULL RETURNING p.id",
+        user,
+        admin,
+        reason
+    );
+    let asked_about: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE product_questions q SET hidden_at = now(),
+           hidden_with_ban = NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'question'
+                                           AND r.target_id = q.id AND r.status = 'open')
+         WHERE q.asker_id = $1 AND q.hidden_at IS NULL RETURNING q.product_id",
+        user
+    );
+    for product in asked_about {
+        ctx.touch(Topic::Product(product));
+    }
+    end_dealings(ctx, &products).await?;
+    touch_products(ctx, &products, user).await?;
+    let reports: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT r.id {CONTENT_REPORTS} ORDER BY r.created_at"
+        )),
+        user
+    );
+    for report in reports {
+        close_report(ctx, admin, report, Outcome::Restricted, texts).await?;
+    }
+    Ok(())
+}
+
+/// Open reports about items and questions of the account $1
+const CONTENT_REPORTS: &str = "FROM reports r WHERE r.status = 'open' AND (
+       r.target_type = 'product' AND r.target_id IN (SELECT id FROM products WHERE vendor_id = $1)
+    OR r.target_type = 'question'
+       AND r.target_id IN (SELECT id FROM product_questions WHERE asker_id = $1))";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -1119,6 +1379,23 @@ async fn unban_user(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
          SET status = CASE WHEN deletion_requested_at IS NULL THEN 'active' ELSE 'deleted' END::user_status
          WHERE id = $1", user.id);
     ctx.touch(Topic::User(user.id));
+    show_content_of(ctx, user.id).await?;
+    let brand = brand(ctx).await?;
+    notifications::notify_user(
+        ctx,
+        user.id,
+        |t: T| Content {
+            subject: t.t("moderation.unbanned.subject", &[("brand", &brand)]),
+            heading: t.t("moderation.unbanned.heading", &[]),
+            paragraphs: vec![t.t("moderation.unbanned.text", &[])],
+            link: t.link("moderation.unbanned.link", "/login"),
+            moderation: true,
+            ..Content::default()
+        },
+        None,
+        Duration::zero(),
+    )
+    .await?;
     let label = user
         .name
         .clone()
@@ -1137,6 +1414,32 @@ async fn unban_user(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
         },
     )
     .await?;
+    Ok(())
+}
+
+/// Shows again what only the ban hid. Items an admin hid on their own or that were reported
+/// stay hidden, they are decided one by one.
+async fn show_content_of(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
+    let products: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE products SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL,
+           hidden_with_ban = false
+         WHERE vendor_id = $1 AND hidden_with_ban RETURNING id",
+        user
+    );
+    let asked_about: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE product_questions SET hidden_at = NULL, hidden_with_ban = false
+         WHERE asker_id = $1 AND hidden_with_ban RETURNING product_id",
+        user
+    );
+    for product in asked_about {
+        ctx.touch(Topic::Product(product));
+    }
+    resume_offers(ctx, &products).await?;
+    touch_products(ctx, &products, user).await?;
     Ok(())
 }
 
@@ -1296,6 +1599,9 @@ struct AdminQuestion {
     created_at: DateTime<Utc>,
     #[serde(with = "ms_opt")]
     answered_at: Option<DateTime<Utc>>,
+    /// Hidden with the ban of the asker
+    #[serde(with = "ms_opt")]
+    hidden_at: Option<DateTime<Utc>>,
     #[sqlx(default)]
     product_title: String,
     #[sqlx(default)]
@@ -1318,7 +1624,7 @@ async fn list_questions(
          WHERE ($1::uuid IS NULL OR q.asker_id = $1) AND ($2::text IS NULL OR q.question ILIKE $2 OR q.answer ILIKE $2)", args.asker_id.map(|id| id.0), term.map(like));
     let (page, total_pages, offset) = content_page(args.page, total);
     let mut questions: Vec<AdminQuestion> = sql_as!(fetch_all, ctx.conn(), "SELECT q.id, q.created_at AS creation_time, q.event_id, q.product_id, q.asker_id, q.question, q.answer,
-                q.answered_by, q.created_at, q.answered_at, COALESCE(p.title, 'Gelöschter Artikel') AS product_title
+                q.answered_by, q.created_at, q.answered_at, q.hidden_at, COALESCE(p.title, 'Gelöschter Artikel') AS product_title
          FROM product_questions q LEFT JOIN products p ON p.id = q.product_id
          WHERE ($1::uuid IS NULL OR q.asker_id = $1) AND ($2::text IS NULL OR q.question ILIKE $2 OR q.answer ILIKE $2)
          ORDER BY q.created_at DESC, q.id DESC LIMIT $3 OFFSET $4", args.asker_id.map(|id| id.0), term.map(like), CONTENT_PAGE_SIZE, offset);
@@ -1389,6 +1695,12 @@ struct UserSummary {
     question_count: i64,
     seller_event_count: i64,
     report_count: i64,
+    /// What a ban can hide: items and questions still visible, open reports about them
+    visible_question_count: i64,
+    open_content_report_count: i64,
+    /// What lifting the ban shows again
+    ban_hid_products: i64,
+    ban_hid_questions: i64,
     history: Vec<LogView>,
 }
 
@@ -1408,6 +1720,17 @@ async fn get_user_summary(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<Use
                 (SELECT count(*) FROM product_questions WHERE asker_id = $1),
                 (SELECT count(*) FROM event_roles WHERE user_id = $1 AND role = 'seller'),
                 (SELECT count(*) FROM reports WHERE target_type = 'user' AND target_id = $1)",
+        user.id
+    );
+    let (visible_questions, content_reports, ban_products, ban_questions): (i64, i64, i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT (SELECT count(*) FROM product_questions WHERE asker_id = $1 AND hidden_at IS NULL),
+                    (SELECT count(*) {CONTENT_REPORTS}),
+                    (SELECT count(*) FROM products WHERE vendor_id = $1 AND hidden_with_ban),
+                    (SELECT count(*) FROM product_questions WHERE asker_id = $1 AND hidden_with_ban)"
+        )),
         user.id
     );
     let events: Vec<(Uuid, String, bool)> = sql_as!(
@@ -1443,6 +1766,10 @@ async fn get_user_summary(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<Use
         question_count: questions,
         seller_event_count: seller_events,
         report_count: reports,
+        visible_question_count: visible_questions,
+        open_content_report_count: content_reports,
+        ban_hid_products: ban_products,
+        ban_hid_questions: ban_questions,
         history,
     }))
 }

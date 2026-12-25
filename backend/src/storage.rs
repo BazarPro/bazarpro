@@ -5,13 +5,15 @@
 //! table holds their metadata; tables reference it with foreign keys, so a referenced
 //! file cannot be deleted.
 //!
-//! Pictures are public to whoever has their address. Private files (attachments and
+//! Pictures are public to whoever has their address, except those of items hidden by the
+//! moderation. Private files (attachments and
 //! documents, see `modules::documents`) are never served here.
 
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::extract::{DefaultBodyLimit, OptionalFromRequestParts, Path, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -236,16 +238,52 @@ pub async fn store_upload(
     Ok(id)
 }
 
-async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Response> {
+/// Whether a user still sees the picture of a hidden item: the seller, the team of its
+/// bazaars and the administrators.
+async fn sees_hidden_image(conn: &mut PgConnection, file: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $2 AND system_role = 'admin')
+             OR EXISTS (SELECT 1 FROM product_images i JOIN products p ON p.id = i.product_id
+                        WHERE i.file_id = $1 AND p.vendor_id = $2)
+             OR EXISTS (SELECT 1 FROM product_images i
+                        JOIN event_products ep ON ep.product_id = i.product_id
+                        JOIN event_roles r ON r.event_id = ep.event_id
+                        WHERE i.file_id = $1 AND r.user_id = $2 AND r.role <> 'seller')",
+        file,
+        user
+    ))
+}
+
+async fn download(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    mut parts: Parts,
+) -> AppResult<Response> {
     let not_found = || AppError::not_found("notFound.page");
     let id = Uuid::parse_str(&id).map_err(|_| not_found())?;
-    let row: Option<(String, Option<String>, Option<i64>)> = sql_as!(
+    // A copied item shares its pictures; one visible copy keeps them public
+    let row: Option<(String, Option<String>, Option<i64>, bool)> = sql_as!(
         fetch_optional,
         &state.db,
-        "SELECT storage_key, content_type, size_bytes FROM files WHERE id = $1 AND NOT private",
+        "SELECT storage_key, content_type, size_bytes,
+                COALESCE((SELECT bool_and(p.hidden_at IS NOT NULL) FROM product_images i
+                          JOIN products p ON p.id = i.product_id WHERE i.file_id = f.id), false)
+         FROM files f WHERE id = $1 AND NOT private",
         id
     );
-    let (key, content_type, size) = row.ok_or_else(not_found)?;
+    let (key, content_type, size, hidden) = row.ok_or_else(not_found)?;
+    if hidden {
+        let user = <AuthUser as OptionalFromRequestParts<AppState>>::from_request_parts(
+            &mut parts, &state,
+        )
+        .await?
+        .ok_or_else(not_found)?;
+        if !sees_hidden_image(&mut *state.db.acquire().await?, id, user.user_id).await? {
+            return Err(not_found());
+        }
+    }
     let mut headers = HeaderMap::new();
     let content_type = content_type.unwrap_or_else(|| "application/octet-stream".to_owned());
     headers.insert(
@@ -259,7 +297,11 @@ async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppR
     // A file never changes under its ID
     headers.insert(
         header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=31536000, immutable"),
+        HeaderValue::from_static(if hidden {
+            "private, no-store"
+        } else {
+            "public, max-age=31536000, immutable"
+        }),
     );
     // Imported files may be of any type
     respond(&state, &key, headers).await

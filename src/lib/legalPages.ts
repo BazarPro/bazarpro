@@ -22,6 +22,17 @@ export interface LegalPageInfo {
   template: string;
 }
 
+/**
+ * Whether admins still have to write or finish a page. A self-hosted instance must publish
+ * its own texts; bazarpro.de falls back to the built-in ones.
+ */
+export function isLegalPageIncomplete(
+  page: { version?: number | null; hasPlaceholders: boolean },
+  isSingle: boolean
+): boolean {
+  return page.hasPlaceholders || (isSingle && !page.version);
+}
+
 /** Adds the translated texts as getters, so they follow the current language. */
 function withTexts(
   slug: SitePageSlug,

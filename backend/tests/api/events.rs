@@ -340,6 +340,11 @@ async fn a_rejection_is_mailed_to_the_organizer_who_can_resubmit(db: PgPool) {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].to, "orga@test.example");
         assert!(sent[0].subject.contains("Flohmarkt"));
+        assert!(
+            sent[0]
+                .html
+                .contains("deinen öffentlichen Basar „Flohmarkt“ geprüft")
+        );
         assert!(sent[0].html.contains("Begründung: Kein Impressum"));
         assert!(
             sent[0]

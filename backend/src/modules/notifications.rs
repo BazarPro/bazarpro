@@ -137,6 +137,8 @@ pub struct Content {
     pub footnote: Option<String>,
     /// Kind of email the user can switch off; without, the email is always sent
     pub category: Option<Category>,
+    /// A decision of the moderation or the answer to a report: banned accounts get it too
+    pub moderation: bool,
 }
 
 /// Translator for one language, passed to the content builders: `t("sale.subject", &[…])`.
@@ -215,8 +217,10 @@ pub fn wants_email(prefs: &Value, category: Option<Category>) -> bool {
 }
 
 /// Where notifications for a user go: login email, or the contact email of a walk-in seller.
-fn address(recipient: &Recipient) -> Option<String> {
-    if is_blocked(recipient.status.as_deref()) {
+/// Banned accounts only hear of decisions of the moderation.
+fn address(recipient: &Recipient, moderation: bool) -> Option<String> {
+    let status = recipient.status.as_deref();
+    if is_blocked(status) && !(moderation && status == Some("banned")) {
         return None;
     }
     recipient
@@ -319,10 +323,10 @@ fn prepare(
     recipient: &Recipient,
     content: &impl Fn(T) -> Content,
 ) -> Option<NotificationMail> {
-    let to = address(recipient)?;
     let locale = recipient.locale.unwrap_or_default();
     let t = T(locale);
     let mail = content(t);
+    let to = address(recipient, mail.moderation)?;
     if !wants_email(&recipient.notification_prefs, mail.category) {
         return None;
     }
@@ -346,6 +350,7 @@ fn prepare(
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,
+        moderation: mail.moderation,
         locale,
         unsubscribe,
     })
@@ -426,6 +431,7 @@ async fn queue(
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,
+        moderation: mail.moderation,
         locale,
         unsubscribe,
     };

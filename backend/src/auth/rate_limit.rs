@@ -148,6 +148,8 @@ pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
             format!("slotMailDay:{email}"),
             format!("reservationMail:{email}"),
             format!("reservationMailDay:{email}"),
+            format!("reportMail:{email}"),
+            format!("reportMailDay:{email}"),
         ],
         format!("password:{email}|"),
         format!("code:{email}|")

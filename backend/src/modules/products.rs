@@ -961,7 +961,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         fetch_all,
         ctx.conn(),
         "SELECT product_id, count(*) FROM product_questions
-         WHERE product_id = ANY($1) AND answer IS NULL GROUP BY product_id",
+         WHERE product_id = ANY($1) AND answer IS NULL AND hidden_at IS NULL GROUP BY product_id",
         &ids
     );
     let unanswered: HashMap<Uuid, i64> = unanswered.into_iter().collect();

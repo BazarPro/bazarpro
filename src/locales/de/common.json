@@ -66,11 +66,16 @@
     "participant": "Verkaufen",
     "admin": "Admin",
     "badge": {
-      "notifications": "{{count}} neue Benachrichtigungen",
-      "sales": "{{count}} neue Verkäufe",
-      "reports": "{{count}} offene Meldungen",
-      "approvals": "{{count}} Basare warten auf Freigabe",
-      "messages": "{{count}} offene Kontaktanfragen"
+      "notifications_one": "{{count}} neue Benachrichtigung",
+      "notifications_other": "{{count}} neue Benachrichtigungen",
+      "sales_one": "{{count}} neuer Verkauf",
+      "sales_other": "{{count}} neue Verkäufe",
+      "reports_one": "{{count}} offene Meldung",
+      "reports_other": "{{count}} offene Meldungen",
+      "approvals_one": "{{count}} Basar wartet auf Freigabe",
+      "approvals_other": "{{count}} Basare warten auf Freigabe",
+      "messages_one": "{{count}} offene Kontaktanfrage",
+      "messages_other": "{{count}} offene Kontaktanfragen"
     },
     "categories": "Kategorien & Services",
     "allBazaars": "Alle Basare",

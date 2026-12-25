@@ -43,6 +43,17 @@ describe('ForgotPasswordForm', () => {
       expect(signIn).not.toHaveBeenCalled();
     });
 
+    it('says that the account is banned instead of asking to try again', async () => {
+      signIn.mockRejectedValue(apiError('ACCOUNT_BANNED'));
+      render(<ForgotPasswordForm />);
+      type('E-Mail-Adresse', EMAIL);
+      fireEvent.click(screen.getByRole('button', { name: 'Code anfordern' }));
+
+      expect(await screen.findByText(/Dein Account wurde gesperrt/)).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Support' })).toBeVisible();
+      expect(screen.queryByText(/versuche es erneut/)).toBeNull();
+    });
+
     it('moves on to the new password, without saying whether an account exists', async () => {
       render(<ForgotPasswordForm />);
       type('E-Mail-Adresse', EMAIL);
