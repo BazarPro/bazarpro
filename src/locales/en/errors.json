@@ -291,6 +291,10 @@
     "notPublished": "The bazaar is not published yet. Invitations go out after that.",
     "sellsAlready": "This person already sells at this bazaar or has accepted their invitation."
   },
+  "bazaarAlert": {
+    "unknownPlace": "We don’t know this place. Try the postal code.",
+    "radius": "Please choose a radius from the list."
+  },
   "helper": {
     "intake": "The organizer has not allowed you to do the intake.",
     "sale": "The organizer has not allowed you to use the cash desk.",

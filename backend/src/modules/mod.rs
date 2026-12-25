@@ -3,6 +3,7 @@
 pub mod access;
 pub mod account_deletion;
 pub mod auth_providers;
+pub mod bazaar_alerts;
 pub mod berlin_time;
 pub mod broadcasts;
 pub mod categories;
@@ -27,6 +28,7 @@ pub mod moderation;
 pub mod notifications;
 pub mod offers;
 pub mod offline;
+pub mod places;
 pub mod product_questions;
 pub mod products;
 pub mod promos;
@@ -53,6 +55,7 @@ pub fn register_all() -> Registry {
     let mut registry = Registry::default();
     account_deletion::register(&mut registry);
     auth_providers::register(&mut registry);
+    bazaar_alerts::register(&mut registry);
     broadcasts::register(&mut registry);
     categories::register(&mut registry);
     demo_tools::register(&mut registry);

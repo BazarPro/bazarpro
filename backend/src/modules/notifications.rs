@@ -12,7 +12,9 @@ use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
-use crate::mail::{Detail, DetailStyle, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe};
+use crate::mail::{
+    Detail, DetailStyle, Entry, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe,
+};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
@@ -40,16 +42,19 @@ pub enum Category {
     Buyer,
     Reminders,
     Organizer,
+    /// Newly opened registrations near the place the user saved (`bazaar_alerts`)
+    Nearby,
 }
 
 impl Category {
-    pub const ALL: [Category; 6] = [
+    pub const ALL: [Category; 7] = [
         Self::Sales,
         Self::Offers,
         Self::Questions,
         Self::Buyer,
         Self::Reminders,
         Self::Organizer,
+        Self::Nearby,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -60,6 +65,7 @@ impl Category {
             Self::Buyer => "buyer",
             Self::Reminders => "reminders",
             Self::Organizer => "organizer",
+            Self::Nearby => "nearby",
         }
     }
 
@@ -72,6 +78,7 @@ impl Category {
             Self::Buyer => "Meine Vorschläge und Fragen",
             Self::Reminders => "Erinnerungen zum Basar",
             Self::Organizer => "Nachrichten vom Veranstalter",
+            Self::Nearby => "Neue Anmeldungen in deiner Nähe",
         }
     }
 
@@ -122,6 +129,8 @@ pub struct Content {
     pub paragraphs: Vec<String>,
     pub details: Vec<Detail>,
     pub detail_style: DetailStyle,
+    /// Several things the mail is about, each with its own link
+    pub entries: Vec<Entry>,
     pub link: Option<Link>,
     /// A second way on, shown as a plain link
     pub more: Option<Link>,
@@ -267,6 +276,16 @@ pub async fn notify_users(
     content: impl Fn(T) -> Content,
     gap: Duration,
 ) -> AppResult<()> {
+    notify_each(ctx, users, |_, t| content(t), gap).await
+}
+
+/// `notify_users` with a mail of their own for each: `content` gets the index in `users`.
+pub async fn notify_each(
+    ctx: &mut Ctx,
+    users: &[Uuid],
+    content: impl Fn(usize, T) -> Content,
+    gap: Duration,
+) -> AppResult<()> {
     if users.is_empty() {
         return Ok(());
     }
@@ -286,7 +305,7 @@ pub async fn notify_users(
         .iter()
         .enumerate()
         .filter_map(|(index, user)| {
-            let mail = prepare(*user, recipients.get(user)?, &content)?;
+            let mail = prepare(*user, recipients.get(user)?, &|t| content(index, t))?;
             Some((mail, now + gap * index as i32))
         })
         .collect();
@@ -323,6 +342,7 @@ fn prepare(
         paragraphs: mail.paragraphs,
         details: mail.details,
         detail_style: mail.detail_style,
+        entries: mail.entries,
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,
@@ -391,6 +411,7 @@ async fn queue(
         paragraphs: mail.paragraphs,
         details: mail.details,
         detail_style: mail.detail_style,
+        entries: mail.entries,
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,

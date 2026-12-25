@@ -291,6 +291,10 @@
     "notPublished": "Der Basar ist noch nicht veröffentlicht. Einladungen gehen erst danach raus.",
     "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen."
   },
+  "bazaarAlert": {
+    "unknownPlace": "Diesen Ort kennen wir nicht. Versuch es mit der Postleitzahl.",
+    "radius": "Bitte wähle einen Umkreis aus der Liste."
+  },
   "helper": {
     "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",
     "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben.",

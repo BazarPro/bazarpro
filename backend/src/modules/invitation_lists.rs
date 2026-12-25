@@ -976,6 +976,7 @@ async fn send(
                 paragraphs: content.paragraphs,
                 details: content.details,
                 detail_style: content.detail_style,
+                entries: content.entries,
                 link: content.link,
                 more: content.more,
                 footnote: content.footnote,

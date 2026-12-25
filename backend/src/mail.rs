@@ -464,6 +464,13 @@ pub struct Link {
     pub path: String,
 }
 
+/// One of several things a mail is about, with its own way there.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Entry {
+    pub link: Link,
+    pub text: String,
+}
+
 /// Links to switch a category of emails off without logging in.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -505,6 +512,9 @@ pub struct NotificationMail {
     pub details: Vec<Detail>,
     #[serde(default)]
     pub detail_style: DetailStyle,
+    /// Below the text and the details
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<Entry>,
     pub link: Option<Link>,
     /// A second way on, shown as a plain link
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -566,6 +576,19 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
     } else {
         format!("{paragraphs}{table}")
     };
+    let entries: String = mail
+        .entries
+        .iter()
+        .map(|entry| {
+            format!(
+                r#"
+            <p style="margin: 0 0 16px;"><a href="{site}{}" style="color: #1d4ed8; font-weight: 600;">{}</a><br>{}</p>"#,
+                escape_html(&entry.link.path),
+                escape_html(&entry.link.label),
+                escape_html(&entry.text)
+            )
+        })
+        .collect();
     let button = mail
         .link
         .as_ref()
@@ -616,7 +639,7 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
     let content = format!(
         r#"
             <div style="text-align: left;">
-            <h1>{}</h1>{body}
+            <h1>{}</h1>{body}{entries}
             {button}
             {more}
             {footnote}
@@ -640,6 +663,12 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
         parts.extend(mail.paragraphs.iter().cloned());
         parts.push(details);
     }
+    parts.extend(mail.entries.iter().map(|entry| {
+        format!(
+            "{}\n{}\n{site}{}",
+            entry.link.label, entry.text, entry.link.path
+        )
+    }));
     parts.extend(mail.link.iter().chain(&mail.more).map(link_line));
     parts.extend(mail.footnote.clone());
     parts.extend(mail.unsubscribe.as_ref().map(|links| {
@@ -789,6 +818,7 @@ mod tests {
                 row("Auszahlung", "90,00 €"),
             ],
             detail_style: DetailStyle::Sum,
+            entries: Vec::new(),
             link: Some(Link {
                 label: "Meine Verkäufe".into(),
                 path: "/my-sales".into(),
