@@ -122,7 +122,7 @@ export function SellerManagementPage() {
   const details = useSellerParam();
   const [scannerOpen, setScannerOpen] = useState(false);
   // Several sellers for one fee group; outlives a change of the filter
-  const [selecting, setSelecting] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<Id<'users'>>>(new Set());
   const [assignOpen, setAssignOpen] = useState(false);
 
@@ -248,6 +248,7 @@ export function SellerManagementPage() {
 
   // Shift groups are earned by finished shifts, nobody is put into them
   const canAssign = canBroadcast && feeGroups.some((group) => group.assignment !== 'shifts');
+  const selecting = selectMode && canAssign;
   const selected = (vendors ?? []).filter((v) => selectedIds.has(v._id));
   const shownSelected = filteredVendors.filter((v) => selectedIds.has(v._id)).length;
   const toggle = (vendorId: Id<'users'>) =>
@@ -257,7 +258,7 @@ export function SellerManagementPage() {
       return next;
     });
   const stopSelecting = () => {
-    setSelecting(false);
+    setSelectMode(false);
     setSelectedIds(new Set());
   };
 
@@ -528,7 +529,7 @@ export function SellerManagementPage() {
                 aria-label={t('sellerSelection.start')}
                 title={t('sellerSelection.startHint')}
                 className={cn(selecting && 'border-primary bg-primary/10 text-primary')}
-                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                onClick={() => (selecting ? stopSelecting() : setSelectMode(true))}
               >
                 <ListChecks className="h-4 w-4" />
               </Button>
@@ -756,7 +757,7 @@ export function SellerManagementPage() {
         </div>
       </div>
 
-      {selecting && canAssign && (
+      {selecting && (
         <SellerSelectionBar
           count={selected.length}
           hidden={selected.length - shownSelected}

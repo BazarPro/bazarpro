@@ -9,11 +9,15 @@ import { MyBazaars } from './MyBazaars';
 
 const leaveEvent = vi.hoisted(() => vi.fn());
 
-vi.mock('../../lib/api/react', () => ({
-  useQuery: vi.fn(),
-  useMutation: () => leaveEvent,
-  useAuthState: () => ({}),
-}));
+vi.mock('../../lib/api/react', () => {
+  const useQuery = vi.fn();
+  return {
+    useQuery,
+    useOptionalQuery: useQuery,
+    useMutation: () => leaveEvent,
+    useAuthState: () => ({}),
+  };
+});
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../components/ui/image-with-fallback', () => ({ ImageWithFallback: () => null }));
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,7 +48,8 @@ function mockQueries(
   registered: unknown[] | undefined,
   unread: Record<string, unknown> = {},
   excluded: unknown[] = [],
-  notices: Record<string, number> = {}
+  notices: Record<string, number> = {},
+  teamNote: { text: string } | null = null
 ) {
   vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
     if (!query || args === 'skip') return undefined;
@@ -61,6 +66,8 @@ function mockQueries(
         return excluded;
       case 'notifications.getUnreadNoticeCounts':
         return notices;
+      case 'sellerNotes.getMine':
+        return teamNote;
       default:
         return undefined;
     }
@@ -114,6 +121,15 @@ describe('my bazaars on the overview', () => {
     expect(within(mine).getByText(/Nr\. 12/)).toBeTruthy();
     expect(within(mine).getByRole('link', { name: 'Meine Artikel (4)' })).toBeTruthy();
     expect(within(mine).getByText('Abgabe:')).toBeTruthy();
+  });
+
+  it('shows what the team wrote for the seller, with the way to the page', () => {
+    mockQueries([MINE], {}, [], {}, { text: 'Bitte die blaue Box mitnehmen' });
+    renderPage();
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Hinweis vom Team: Bitte die blaue Box mitnehmen' })
+    );
+    expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
   });
 
   it('leaves out a hand-in that is already over', () => {

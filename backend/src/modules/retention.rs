@@ -144,7 +144,8 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 
 /// Settlement over: sold items go with their images, questions and offers; the sales keep
 /// title, category and seller (#167). So do the questions and offers of returned items,
-/// the notes on sellers and the record of accepted items unless the bazaar keeps one (fixedSellerData).
+/// the notes on sellers and the record of accepted items unless the bazaar keeps one
+/// (fixedSellerData).
 async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<Uuid> = sql_scalar!(
         fetch_all,
