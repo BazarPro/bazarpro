@@ -21,7 +21,7 @@ use super::event_roles::{
 use super::features::discounted_price;
 use super::fee_groups::{self, FeeBook};
 use super::instance::EMAIL_PATTERN;
-use super::notifications::{self, Area, Category, Content, T, format_euro};
+use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::{
     OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
@@ -30,7 +30,7 @@ use super::seller_records::snapshot_seller;
 use crate::error::{AppError, AppResult};
 use crate::flags;
 use crate::i18n::Locale;
-use crate::mail::Detail;
+use crate::mail::{Detail, DetailStyle};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
@@ -445,6 +445,12 @@ async fn notify_seller(
     } else {
         ("sale.commission", "sale.footnote")
     };
+    // The direct sale has no result to work out: the commission is a second payment
+    let (deducted, detail_style): (fn(Decimal) -> String, _) = if direct {
+        (format_euro, DetailStyle::Plain)
+    } else {
+        (format_deduction, DetailStyle::Sum)
+    };
     if let [item] = items {
         let (product, total, commission, payout) = (
             item.product.title.clone(),
@@ -467,7 +473,7 @@ async fn notify_seller(
                     }),
                     Some(Detail {
                         label: t.t(commission_key, &[]),
-                        value: format_euro(commission),
+                        value: deducted(commission),
                     }),
                     (!direct).then(|| Detail {
                         label: t.t("sale.payout", &[]),
@@ -477,7 +483,9 @@ async fn notify_seller(
                 .into_iter()
                 .flatten()
                 .collect(),
+                detail_style,
                 link: t.link("sale.one.link", "/my-products"),
+                more: None,
                 footnote: Some(t.t(footnote_key, &[])),
             },
             Some(Area::Sales),
@@ -505,7 +513,7 @@ async fn notify_seller(
                 .collect();
             details.push(Detail {
                 label: t.t(commission_key, &[]),
-                value: format_euro(commission),
+                value: deducted(commission),
             });
             if !direct {
                 details.push(Detail {
@@ -519,7 +527,9 @@ async fn notify_seller(
                 heading: t.count("sale.many.heading", count, &[]),
                 paragraphs: vec![t.count("sale.many.text", count, &[("event", &title)])],
                 details,
+                detail_style,
                 link: t.link("sale.many.link", "/my-sales"),
+                more: None,
                 footnote: Some(t.t(footnote_key, &[])),
             }
         },
@@ -592,7 +602,7 @@ async fn send_receipt(
                     .and_then(|token| t.link("receipt.proof", format!("/proof#{token}")))
                     .or_else(|| t.link("moderation.viewProduct", path.clone())),
                 footnote: Some(t.t("receipt.footnote", &[])),
-                category: None,
+                ..Content::default()
             }
         })
         .await;
@@ -621,6 +631,7 @@ async fn send_receipt(
             link: proof_token.and_then(|token| t.link("receipt.proof", format!("/proof#{token}"))),
             paragraphs: vec![t.t("receipt.many.text", &[("event", &title)])],
             details,
+            detail_style: DetailStyle::Sum,
             footnote: Some(t.t("receipt.footnote", &[])),
             ..Content::default()
         }
@@ -1423,8 +1434,7 @@ struct EventArgs {
 }
 
 async fn get_purchases_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<docs::Purchase>> {
-    require_team(ctx, args.event_id.0).await?;
-    ctx.read(Topic::Event(args.event_id.0));
+    require_permission(ctx, args.event_id.0, Permission::SellerData).await?;
     Ok(docs::purchases_where(ctx.conn(), "event_id = $1", args.event_id.0).await?)
 }
 

@@ -61,7 +61,7 @@ function BadgeContent({ group }: { group: NonNullable<VendorWithCalculations['fe
 export function FeeGroupSubMenu({
   eventId,
   vendor,
-  groups,
+  groups: all,
 }: {
   eventId: Id<'events'>;
   vendor: VendorWithCalculations;
@@ -70,6 +70,8 @@ export function FeeGroupSubMenu({
   const { t } = useTranslation('organizer');
   const assign = useMutation(api.feeGroups.assignFeeGroup);
   const [busy, setBusy] = useState(false);
+  // Finished shifts earn their lower fees, nobody is put into them
+  const groups = all.filter((group) => group.assignment !== 'shifts');
   if (groups.length === 0 || vendor.paid) return null;
   const current = vendor.feeGroup?.byRole
     ? (vendor.feeGroup.chosen ?? 'none')

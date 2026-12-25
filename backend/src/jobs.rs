@@ -429,6 +429,13 @@ pub const CRONS: &[CronJob] = &[
         kind: "events.touchTimeBoundaries",
         payload: || serde_json::json!({}),
     },
+    // Planned invitations to regular sellers (#376)
+    CronJob {
+        name: "planned invitations",
+        schedule: "* * * * *",
+        kind: "invitationLists.sendDue",
+        payload: || serde_json::json!({}),
+    },
     // Totals of users and items for the admin overview
     CronJob {
         name: "platform stats",

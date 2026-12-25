@@ -1,5 +1,5 @@
-# Build stage
-FROM node:24-slim AS builder
+# Build stage, once on the build machine: its output is the same for every architecture
+FROM --platform=$BUILDPLATFORM node:24-slim AS builder
 
 WORKDIR /app
 

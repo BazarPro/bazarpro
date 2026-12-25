@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { EmptyState } from '../../components/ui/empty-state';
 import { PageHeader } from '../../components/ui/page-header';
 import { useState, type ReactNode } from 'react';
@@ -5,7 +6,6 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
-  AlertTriangle,
   Calendar,
   CalendarPlus,
   FilePen,
@@ -36,6 +36,7 @@ import { cn, formatDateRangeDE, formatDateTimeDE, formatPrice } from '../../lib/
 import { AdminOverviewPage } from '../administrator/AdminOverviewPage';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { EventApprovalBadge } from '../../components/events/EventApprovalBadge';
+import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
@@ -111,12 +112,7 @@ function Greeting({ name }: { name?: string }) {
     <div className="space-y-3">
       <PageHeader title={name ? t('greeting', { name }) : t('greetingAnonymous')} />
       {/* The banner of the landing page would push the page under the sidebar */}
-      {isDemoMode && (
-        <p className="flex items-center gap-2 rounded-lg bg-warning-soft text-warning-soft-foreground  px-3 py-2 text-sm">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          {t('header.demoMode', { ns: 'common' })}
-        </p>
-      )}
+      {isDemoMode && <Notice variant="warning">{t('header.demoMode', { ns: 'common' })}</Notice>}
     </div>
   );
 }
@@ -310,6 +306,7 @@ function OrganizerOverview({ canCreate }: { canCreate: boolean }) {
         badges={
           <>
             <EventApprovalBadge event={selected} onlyOpen />
+            <EventPublicationBadge event={selected} />
             {isHelper(selected) && (
               <Badge variant="outline">{t('myEvents.helper', { ns: 'organizer' })}</Badge>
             )}
@@ -425,6 +422,7 @@ function EventList({
                   <span>{formatDateRangeDE(event.startDate, event.endDate)}</span>
                   <EventPhaseBadge event={event} />
                   <EventApprovalBadge event={event} onlyOpen />
+                  <EventPublicationBadge event={event} />
                   {isHelper(event) && (
                     <Badge variant="outline">{t('myEvents.helper', { ns: 'organizer' })}</Badge>
                   )}
@@ -451,20 +449,13 @@ function ApprovalNote({ event }: { event: Doc<'events'> }) {
   const approval = eventApproval(event);
   if (approval === 'rejected' && event.rejectionReason) {
     return (
-      <div className="rounded-md border border-destructive/40 bg-danger-soft px-3 py-2 text-danger-soft-foreground">
-        <div className="text-xs font-medium uppercase tracking-wide text-destructive">
-          {t('myEvents.rejected', { ns: 'organizer' })}
-        </div>
-        <div className="mt-1 text-sm whitespace-pre-line">{event.rejectionReason}</div>
-      </div>
+      <Notice variant="destructive" title={t('myEvents.rejected', { ns: 'organizer' })}>
+        <span className="whitespace-pre-line">{event.rejectionReason}</span>
+      </Notice>
     );
   }
   if (approval === 'pending') {
-    return (
-      <div className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
-        {t('myEvents.reviewing', { ns: 'organizer' })}
-      </div>
-    );
+    return <Notice>{t('myEvents.reviewing', { ns: 'organizer' })}</Notice>;
   }
   return null;
 }

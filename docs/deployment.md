@@ -37,6 +37,16 @@ uvx --from ansible-core ansible-playbook -i ansible/inventory ansible/site.yml -
 uvx --from ansible-core ansible-playbook -i ansible/inventory ansible/site.yml --check --diff
 ```
 
+### Host keys of the servers
+
+Production and review jobs connect through the restricted `jump` account. Store two
+OpenSSH known_hosts lines in the `SSH_KNOWN_HOSTS` repository secret, one for the
+gateway hostname and one for the private target IPv4 address. Both use port 22.
+The demo job uses the direct connection and the `DEMO_SSH_HOST_KEY` variable.
+
+After a host change, verify the new public key on the server console before updating
+the corresponding entry. On OpenSSH servers, run `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub`.
+
 ### Administrators and data from Convex
 
 ```bash

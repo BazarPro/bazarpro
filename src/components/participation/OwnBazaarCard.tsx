@@ -1,3 +1,4 @@
+import { VolunteerCardLines } from '../helpers/VolunteerSignup';
 import { Ban, Check, Clock, LogOut, Megaphone, PackagePlus, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -123,6 +124,7 @@ export function OwnBazaarCard({
                   </span>
                 </li>
               ))}
+              {!over && !exclusion && <VolunteerCardLines event={event} page={page} from={from} />}
             </ul>
           )
         }

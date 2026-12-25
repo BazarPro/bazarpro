@@ -310,6 +310,10 @@ test.describe('organizer tools', () => {
     const showcase = createShowcase(testInfo, 'OrganizerBox');
     await login(page, ORGANIZER);
     await page.goto(`/events/view/${showcase.eventId}`);
+    // The item page shows the tools of the role this page switches to once it has rendered
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('userRole')))
+      .toBe('organizer');
     await page.goto(`/products/view/${showcase.products.trekking}`);
 
     const box = page.getByRole('heading', { name: 'Veranstalter-Verwaltung' }).locator('../..');

@@ -3,6 +3,7 @@ import type { CategoryTranslations } from '../../lib/api/types';
 import { CategorySelectItems } from './CategorySelectItems';
 import { SlidersHorizontal, CheckSquare } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
+import { amountText } from '../../lib/amountText';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -207,21 +208,25 @@ export function ProductFilters({
 
           {onMinPriceChange && (
             <Input
-              type="number"
+              inputMode="decimal"
               placeholder={t('filters.minPrice')}
               value={minPrice}
-              onChange={(e) => onMinPriceChange(e.target.value)}
-              min="0"
+              onChange={(e) => {
+                const text = amountText(e.target.value);
+                if (text !== null) onMinPriceChange(text);
+              }}
             />
           )}
 
           {onMaxPriceChange && (
             <Input
-              type="number"
+              inputMode="decimal"
               placeholder={t('filters.maxPrice')}
               value={maxPrice}
-              onChange={(e) => onMaxPriceChange(e.target.value)}
-              min="0"
+              onChange={(e) => {
+                const text = amountText(e.target.value);
+                if (text !== null) onMaxPriceChange(text);
+              }}
             />
           )}
         </div>

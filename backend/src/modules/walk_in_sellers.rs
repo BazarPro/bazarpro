@@ -80,17 +80,35 @@ struct CreateArgs {
 
 async fn create_walk_in_seller(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     let event = require_open_event_manager(ctx, args.event_id.0).await?;
-    let (first, last) = (args.first_name.trim(), args.last_name.trim());
+    insert_seller(
+        ctx,
+        &event,
+        &args.first_name,
+        &args.last_name,
+        args.contact_email.as_deref(),
+        args.phone.as_deref(),
+        None,
+    )
+    .await
+}
+
+/// A seller without an account; `number` was checked to be free, without one the next is taken.
+pub async fn insert_seller(
+    ctx: &mut Ctx,
+    event: &Event,
+    first_name: &str,
+    last_name: &str,
+    contact_email: Option<&str>,
+    phone: Option<&str>,
+    number: Option<i32>,
+) -> AppResult<Uuid> {
+    let (first, last) = (first_name.trim(), last_name.trim());
     if first.is_empty() || last.is_empty() {
         return Err(AppError::bad_request("profile.nameRequired"));
     }
     super::text_limits::check("personName", first, None)?;
     super::text_limits::check("personName", last, None)?;
-    let email = args
-        .contact_email
-        .as_deref()
-        .map(str::trim)
-        .filter(|e| !e.is_empty());
+    let email = contact_email.map(str::trim).filter(|e| !e.is_empty());
     if email.is_some_and(|e| !EMAIL_PATTERN.is_match(e)) {
         return Err(AppError::bad_request("common.invalidEmail"));
     }
@@ -103,14 +121,14 @@ async fn create_walk_in_seller(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uui
         format!("{first} {last}"),
         first,
         last,
-        args.phone
-            .as_deref()
-            .map(str::trim)
-            .filter(|p| !p.is_empty()),
+        phone.map(str::trim).filter(|p| !p.is_empty()),
         email,
         event.id
     );
-    let number = next_seller_number(ctx, event.id).await?;
+    let number = match number {
+        Some(number) => number,
+        None => next_seller_number(ctx, event.id).await?,
+    };
     sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount, payout_received, number)
          VALUES ($1, $2, 0, 0, 0, false, $3)", event.id, user, number);
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;

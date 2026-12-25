@@ -29,6 +29,9 @@ runs:
         mkdir -p ~/.ssh
         printf '%s' "$DEPLOY_KEY" | base64 -d > ~/.ssh/deploy
         printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+        for host in "$GATEWAY" "$TARGET"; do
+          ssh-keygen -F "$host" -f ~/.ssh/known_hosts > /dev/null
+        done
         cat > ~/.ssh/config <<CONFIG
         Host deployment-target
             HostName $TARGET

@@ -21,7 +21,7 @@ import { Textarea } from '../ui/text-area';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useTranslation } from 'react-i18next';
 
-const AUDIENCES: BroadcastAudience[] = ['all', 'withoutItems', 'accepted', 'pickup'];
+const AUDIENCES: BroadcastAudience[] = ['all', 'withoutItems', 'accepted', 'pickup', 'volunteers'];
 
 /** Organizer writes to the sellers of the bazaar, e.g. "Abgabe erst ab 9 Uhr". */
 export function BroadcastDialog({

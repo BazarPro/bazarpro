@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
-use crate::mail::{Detail, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe};
+use crate::mail::{Detail, DetailStyle, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
@@ -121,7 +121,10 @@ pub struct Content {
     pub heading: String,
     pub paragraphs: Vec<String>,
     pub details: Vec<Detail>,
+    pub detail_style: DetailStyle,
     pub link: Option<Link>,
+    /// A second way on, shown as a plain link
+    pub more: Option<Link>,
     pub footnote: Option<String>,
     /// Kind of email the user can switch off; without, the email is always sent
     pub category: Option<Category>,
@@ -151,6 +154,16 @@ impl T {
 /// "12,50 €"
 pub fn format_euro(amount: Decimal) -> String {
     format!("{:.2} €", amount.cents()).replace('.', ",")
+}
+
+/// An amount taken off in a calculation, e.g. "−12,50 €".
+pub fn format_deduction(amount: Decimal) -> String {
+    let text = format_euro(amount);
+    if amount.is_zero() {
+        text
+    } else {
+        format!("−{text}")
+    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -309,7 +322,9 @@ fn prepare(
         heading: mail.heading,
         paragraphs: mail.paragraphs,
         details: mail.details,
+        detail_style: mail.detail_style,
         link: mail.link,
+        more: mail.more,
         footnote: mail.footnote,
         locale,
         unsubscribe,
@@ -375,7 +390,9 @@ async fn queue(
         heading: mail.heading,
         paragraphs: mail.paragraphs,
         details: mail.details,
+        detail_style: mail.detail_style,
         link: mail.link,
+        more: mail.more,
         footnote: mail.footnote,
         locale,
         unsubscribe,
@@ -628,6 +645,8 @@ mod tests {
     fn euros_with_comma() {
         assert_eq!(format_euro(Decimal::new(1250, 2)), "12,50 €");
         assert_eq!(format_euro(Decimal::new(3, 0)), "3,00 €");
+        assert_eq!(format_deduction(Decimal::new(7580, 2)), "−75,80 €");
+        assert_eq!(format_deduction(Decimal::ZERO), "0,00 €");
     }
 
     #[test]

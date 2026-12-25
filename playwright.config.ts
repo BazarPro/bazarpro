@@ -36,6 +36,7 @@ const backendPort = process.env.E2E_BACKEND_PORT ?? '3100';
 // The backend CLI and server of the tests use the same settings
 process.env.DATABASE_URL = databaseUrl;
 process.env.ALLOW_REMOVE_ALL_DATA = 'true';
+process.env.DEMO_TOOLS = 'true';
 process.env.SITE_URL = 'http://127.0.0.1:5173';
 process.env.STORAGE_DIR ??= 'test-results/e2e-files';
 process.env.LISTEN_ADDR = `127.0.0.1:${backendPort}`;
@@ -62,6 +63,8 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   /* Opt out of parallel tests on CI. */
   workers: undefined,
+  /* On a busy CI runner a big page of the Vite dev server takes over 5 s, the default limit */
+  ...(isCI && { timeout: 60_000, expect: { timeout: 15_000 } }),
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [['junit', { outputFile: 'test-results/junit.xml' }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */

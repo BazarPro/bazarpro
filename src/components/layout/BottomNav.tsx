@@ -7,7 +7,7 @@ import { useSidebar } from '../../context/SidebarContext';
 import { useEventAccess } from '../../hooks/useEventAccess';
 import type { Id } from '../../lib/api/types';
 import { cn } from '../../lib/utils';
-import { TeamScanner } from '../scanner/TeamScanner';
+import { TeamScanner } from '../scanner/LazyTeamScanner';
 import { isActivePage, useNavigation, type NavItem } from './useNavigation';
 
 const TAB_CLASS =

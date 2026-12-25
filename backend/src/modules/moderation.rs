@@ -361,7 +361,7 @@ async fn notify_admins_about_report(ctx: &mut Ctx, label: &str, reason: &str) ->
                 ],
                 link: t.link("report.new.link", "/admin/reports"),
                 footnote: Some(t.t("report.new.footnote", &[("brand", &brand)])),
-                category: None,
+                ..Content::default()
             },
             None,
             Duration::zero(),

@@ -47,6 +47,16 @@ afterEach(() => {
 });
 
 describe('QRCodeScanner', () => {
+  it.each([
+    ['NotFoundError', /keine Kamera/i],
+    ['NotAllowedError', /erlaub|Zugriff/i],
+    ['NotReadableError', /andere/i],
+  ])('says what keeps the camera from starting: %s', async (name, text) => {
+    getUserMedia.mockRejectedValue(new DOMException('no', name));
+    render(<QRCodeScanner onScanSuccess={vi.fn()} />);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('reads the whole camera picture and reports every code', async () => {
     const { track, stream } = fakeCamera();
     getUserMedia.mockResolvedValue(stream);

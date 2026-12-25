@@ -1,16 +1,19 @@
 import { useState, type ReactNode } from 'react';
-import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Plus, Trash2, Users } from 'lucide-react';
+import { ChevronDown, HandHeart, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { NativeSelect } from '../../../../components/ui/native-select';
 import { FieldError } from '../../../../components/ui/field-error';
 import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { cn, formatPrice } from '../../../../lib/utils';
-import { feeGroupAdvantages, type FeeLock } from '../../../../lib/sellerFees';
+import { feeGroupAdvantages, feeGroupLabel, type FeeLock } from '../../../../lib/sellerFees';
 import {
+  isForHelpers,
   MAX_FEE_GROUPS,
+  MAX_SHIFT_STEPS,
   newFeeGroupId,
   type FeeGroupAssignment,
 } from '../../../../shared/feeGroups';
@@ -26,34 +29,31 @@ export interface FeeGroupForm {
   maxItemsPerSeller?: number;
   assignment: FeeGroupAssignment;
   proofHint: string;
+  /** Steps for finished shifts */
+  minimum?: number;
+  supplies?: boolean;
 }
 
 const given = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** A number field with its unit inside, like the bazaar's own fees. */
-function UnitInput({
-  id,
+/** A whole number, like the bazaar's own limits. */
+function CountInput({ readOnly, ...props }: React.ComponentProps<typeof Input>) {
+  return <Input type="number" min={0} readOnly={readOnly} aria-readonly={readOnly} {...props} />;
+}
+
+/** An amount with its unit inside, like the bazaar's own fees. */
+function UnitAmount({
   unit,
   readOnly,
   ...props
-}: React.ComponentProps<typeof Input> & { unit?: string }) {
+}: React.ComponentProps<typeof AmountInput> & { unit: string }) {
   return (
     <div className="relative">
-      <Input
-        id={id}
-        type="number"
-        min={0}
-        readOnly={readOnly}
-        aria-readonly={readOnly}
-        className={cn(unit && 'pr-8')}
-        {...props}
-      />
-      {unit && (
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-          {unit}
-        </span>
-      )}
+      <AmountInput readOnly={readOnly} aria-readonly={readOnly} className="pr-8" {...props} />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+        {unit}
+      </span>
     </div>
   );
 }
@@ -84,10 +84,13 @@ function Field({
 
 type GroupErrors = Partial<Record<keyof FeeGroupForm, { message?: string }>>;
 
+/** Whether helpers pay less, and by what: one way only, so the two never meet */
+type HelperFees = 'none' | 'helpers' | 'shifts';
+
 /**
- * Fee groups of the bazaar (#302): own fees for club members, helpers and others. Each
- * group is a row with its fees in short; one opens to change it. Once sellers registered,
- * a group that existed then cannot be removed and its fees only go down.
+ * Lower fees for helpers, by role or in steps by finished shifts, and the fee groups of the bazaar (#302): own fees for club members
+ * and others. Each group is a row with its fees in short; one opens to change it. Once
+ * sellers registered, a group that existed then cannot be removed and its fees only go down.
  */
 export function EditEventFeeGroups({
   feeLock,
@@ -101,8 +104,10 @@ export function EditEventFeeGroups({
   const {
     control,
     register,
+    setValue,
     formState: { errors },
   } = useFormContext();
+  const volunteerPlan = !!useWatch({ control, name: 'features.volunteerPlan' });
   const { fields, append, remove } = useFieldArray({ control, name: 'features.feeGroups' });
   const groups = (useWatch({ control, name: 'features.feeGroups' }) ?? []) as FeeGroupForm[];
   const commission = useWatch({ control, name: 'commission' }) as number;
@@ -118,7 +123,7 @@ export function EditEventFeeGroups({
     errors.features as { feeGroups?: GroupErrors[] & { message?: string } } | undefined
   )?.feeGroups;
 
-  const add = () => {
+  const create = (assignment: FeeGroupAssignment, values?: Partial<FeeGroupForm>) => {
     const id = newFeeGroupId();
     append({
       id,
@@ -128,10 +133,69 @@ export function EditEventFeeGroups({
       intakeFee: NaN,
       maxFeesPerSeller: NaN,
       maxItemsPerSeller: NaN,
-      assignment: 'selfDeclared',
+      assignment,
       proofHint: '',
+      ...values,
     } satisfies FeeGroupForm);
     setOpen(id);
+  };
+
+  const has = (assignment: FeeGroupAssignment) =>
+    groups.some((group) => group.assignment === assignment);
+  const indexes = (match: (group: FeeGroupForm) => boolean) =>
+    fields.flatMap((field, index) =>
+      match(groups[index] ?? (field as unknown as FeeGroupForm)) ? [index] : []
+    );
+  const helperFees: HelperFees = has('helpers')
+    ? 'helpers'
+    : has('shifts') && volunteerPlan
+      ? 'shifts'
+      : 'none';
+  const steps = indexes((group) => group.assignment === 'shifts');
+  const others = indexes((group) => !isForHelpers(group));
+  // Sellers registered with these lower fees: they stay
+  const helperFeesFixed =
+    running ||
+    (!!feeLock && groups.some((group) => isForHelpers(group) && registeredIds.includes(group.id)));
+  /** The fees every step starts with, to be lowered; the shifts change only what they say */
+  const bazaarFees = { minCommission: eventLeast, intakeFee: eventIntakeFee };
+  /** A start to change: half of what the step before pays */
+  const half = (value: number | undefined) => (given(value) ? Math.floor(value / 2) : 0);
+
+  const chooseHelperFees = (next: HelperFees) => {
+    if (next === helperFees) return;
+    // Steps kept while the plan was off count again
+    const back = next === 'shifts' && has('shifts');
+    const old = indexes((group) => (back ? group.assignment === 'helpers' : isForHelpers(group)));
+    if (old.length > 0) remove(old);
+    if (next === 'shifts') {
+      setValue('features.volunteerPlan', true, { shouldDirty: true });
+      if (!back) {
+        create('shifts', {
+          ...bazaarFees,
+          minimum: 1,
+          supplies: false,
+          commission: half(commission),
+        });
+      }
+    } else if (next === 'helpers') {
+      create('helpers', { label: t('helperFees.groupName'), commission: half(commission) });
+    }
+  };
+  const addStep = () => {
+    const last = groups[steps[steps.length - 1]];
+    const reached = steps.flatMap((index) =>
+      groups[index].supplies ? [] : [groups[index].minimum].filter(given)
+    );
+    create('shifts', {
+      minCommission: last?.minCommission,
+      intakeFee: last?.intakeFee,
+      maxFeesPerSeller: last?.maxFeesPerSeller,
+      maxItemsPerSeller: last?.maxItemsPerSeller,
+      minimum: Math.max(0, ...reached) + 1,
+      supplies: false,
+      commission: half(last?.commission),
+    });
   };
 
   // Only what the group changes against the bazaar, as sellers will read it
@@ -156,240 +220,311 @@ export function EditEventFeeGroups({
         maxItemsPerSeller: given(group.maxItemsPerSeller) ? group.maxItemsPerSeller : undefined,
         assignment: group.assignment,
       }),
-      t(`feeGroups.assignment.${group.assignment}Short`),
-    ].join(' · ');
+      // The name of a step says it already
+      group.assignment !== 'shifts' && t(`feeGroups.assignment.${group.assignment}Short`),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  /** One group: its fees in short, open to change them */
+  const groupRow = (index: number) => {
+    const group = groups[index] ?? (fields[index] as unknown as FeeGroupForm);
+    const isOpen = open === group.id;
+    const error = groupErrors?.[index];
+    const hasError = !!error && Object.keys(error).length > 0;
+    const fixed = !!feeLock && registeredIds.includes(group.id);
+    const prefix = `features.feeGroups.${index}`;
+    const domId = `fee-group-${index}`;
+    const step = group.assignment === 'shifts';
+    const name = feeGroupLabel(group);
+    // The last step goes with the choice whether helpers pay less
+    const removable = step ? steps.length > 1 : group.assignment !== 'helpers';
+    return (
+      <li key={fields[index].id}>
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-expanded={isOpen || hasError}
+          aria-controls={`${domId}-panel`}
+          onClick={() => setOpen(isOpen ? null : group.id)}
+        >
+          <span
+            aria-hidden
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+          >
+            {isForHelpers(group) ? (
+              <HandHeart className="h-4 w-4" />
+            ) : (
+              <Users className="h-4 w-4" />
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span
+              className={cn(
+                'block truncate text-sm font-medium',
+                !name && 'text-muted-foreground italic'
+              )}
+            >
+              {name || t('feeGroups.unnamed')}
+            </span>
+            <span className="block text-xs text-muted-foreground sm:truncate">
+              {summary(group)}
+            </span>
+          </span>
+          {hasError && !isOpen && (
+            <span className="text-xs text-destructive">{t('feeGroups.hasError')}</span>
+          )}
+          <ChevronDown
+            className={cn(
+              'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+              (isOpen || hasError) && 'rotate-180'
+            )}
+          />
+        </button>
+        {(isOpen || hasError) && (
+          <div
+            id={`${domId}-panel`}
+            className="space-y-4 border-t bg-muted/20 px-3 py-4 animate-in fade-in slide-in-from-top-1 duration-200"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                htmlFor={`${domId}-label`}
+                label={t(step ? 'helperFees.stepName' : 'feeGroups.label')}
+                error={error?.label?.message}
+              >
+                <Input
+                  id={`${domId}-label`}
+                  placeholder={
+                    step ? feeGroupLabel({ ...group, label: '' }) : t('feeGroups.labelPlaceholder')
+                  }
+                  maxLength={60}
+                  {...register(`${prefix}.label`)}
+                />
+              </Field>
+              {(group.assignment === 'selfDeclared' || group.assignment === 'manual') && (
+                <Field
+                  htmlFor={`${domId}-assignment`}
+                  label={t('feeGroups.assignmentLabel')}
+                  info={t(`feeGroups.assignment.${group.assignment}Hint`)}
+                  error={error?.assignment?.message}
+                >
+                  <NativeSelect
+                    id={`${domId}-assignment`}
+                    disabled={fixed || running}
+                    {...register(`${prefix}.assignment`)}
+                  >
+                    <option value="selfDeclared">{t('feeGroups.assignment.selfDeclared')}</option>
+                    <option value="manual">{t('feeGroups.assignment.manual')}</option>
+                  </NativeSelect>
+                </Field>
+              )}
+              {step && (
+                <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3">
+                  <Field htmlFor={`${domId}-minimum`} label={t('helperFees.from')}>
+                    <CountInput
+                      id={`${domId}-minimum`}
+                      min={1}
+                      max={250}
+                      readOnly={running}
+                      {...register(`${prefix}.minimum`, { valueAsNumber: true })}
+                    />
+                  </Field>
+                  <Field htmlFor={`${domId}-kind`} label={t('helperFees.kind')}>
+                    <Controller
+                      control={control}
+                      name={`${prefix}.supplies`}
+                      render={({ field }) => (
+                        <NativeSelect
+                          id={`${domId}-kind`}
+                          disabled={running || fixed}
+                          value={String(!!field.value)}
+                          onChange={(e) => field.onChange(e.target.value === 'true')}
+                        >
+                          <option value="false">{t('helperFees.kindShifts')}</option>
+                          <option value="true">{t('helperFees.kindSupplies')}</option>
+                        </NativeSelect>
+                      )}
+                    />
+                  </Field>
+                  {error?.minimum?.message && (
+                    <div className="col-span-2 mt-2">
+                      <FieldError>{error.minimum.message}</FieldError>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
+              <Field
+                htmlFor={`${domId}-commission`}
+                label={t('feeGroups.commission')}
+                error={error?.commission?.message}
+              >
+                <UnitAmount
+                  id={`${domId}-commission`}
+                  name={`${prefix}.commission`}
+                  unit="%"
+                  readOnly={running}
+                  decimals={0}
+                />
+              </Field>
+              <Field
+                htmlFor={`${domId}-minCommission`}
+                label={t('feeGroups.minCommission')}
+                info={t('feeGroups.minCommissionHint')}
+                error={error?.minCommission?.message}
+              >
+                <UnitAmount
+                  id={`${domId}-minCommission`}
+                  name={`${prefix}.minCommission`}
+                  unit="€"
+                  placeholder={t('features.none')}
+                  readOnly={running}
+                />
+              </Field>
+              <Field
+                htmlFor={`${domId}-intakeFee`}
+                label={t('feeGroups.intakeFee')}
+                error={error?.intakeFee?.message}
+              >
+                <UnitAmount
+                  id={`${domId}-intakeFee`}
+                  name={`${prefix}.intakeFee`}
+                  unit="€"
+                  placeholder={t('features.none')}
+                  readOnly={running}
+                />
+              </Field>
+              <Field
+                htmlFor={`${domId}-cap`}
+                label={t('feeGroups.cap')}
+                info={t('feeGroups.capHint')}
+                error={error?.maxFeesPerSeller?.message}
+              >
+                <UnitAmount
+                  id={`${domId}-cap`}
+                  name={`${prefix}.maxFeesPerSeller`}
+                  unit="€"
+                  placeholder={
+                    given(eventCap)
+                      ? t('feeGroups.likeBazaar', { value: `${formatPrice(eventCap)} €` })
+                      : t('features.noCap')
+                  }
+                  readOnly={running}
+                />
+              </Field>
+              <Field
+                htmlFor={`${domId}-items`}
+                label={t('feeGroups.items')}
+                info={t('feeGroups.itemsHint')}
+                error={error?.maxItemsPerSeller?.message}
+              >
+                <CountInput
+                  id={`${domId}-items`}
+                  min={1}
+                  placeholder={
+                    given(eventItems)
+                      ? t('feeGroups.likeBazaar', { value: eventItems })
+                      : t('features.unlimited')
+                  }
+                  {...register(`${prefix}.maxItemsPerSeller`, { valueAsNumber: true })}
+                />
+              </Field>
+            </div>
+            {group.assignment === 'selfDeclared' && (
+              <Field
+                htmlFor={`${domId}-proof`}
+                label={t('feeGroups.proofHint')}
+                info={t('feeGroups.proofHintInfo')}
+                error={error?.proofHint?.message}
+              >
+                <Input
+                  id={`${domId}-proof`}
+                  placeholder={t('feeGroups.proofHintPlaceholder')}
+                  maxLength={200}
+                  {...register(`${prefix}.proofHint`)}
+                />
+              </Field>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{fixed && t('feeGroups.fixed')}</p>
+              {removable && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={fixed || running}
+                  onClick={() => {
+                    remove(index);
+                    setOpen(null);
+                  }}
+                >
+                  <Trash2 className="mr-1.5 h-4 w-4" />{' '}
+                  {t(step ? 'helperFees.removeStep' : 'feeGroups.remove')}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
-    <div className="space-y-3 border-t pt-5 sm:col-span-2">
-      <div className="flex items-center gap-1">
-        <p className="text-sm font-medium">{t('feeGroups.title')}</p>
-        <InfoTip>{t('feeGroups.hint')}</InfoTip>
+    <>
+      <div className="space-y-3 border-t pt-5 sm:col-span-2">
+        <div className="max-w-md">
+          <Field htmlFor="helperFees" label={t('helperFees.label')} info={t('helperFees.info')}>
+            <NativeSelect
+              id="helperFees"
+              value={helperFees}
+              disabled={helperFeesFixed}
+              onChange={(e) => chooseHelperFees(e.target.value as HelperFees)}
+            >
+              <option value="none">{t('helperFees.none')}</option>
+              <option value="helpers">{t('helperFees.helpers')}</option>
+              <option value="shifts">{t('helperFees.shifts')}</option>
+            </NativeSelect>
+          </Field>
+        </div>
+        {helperFeesFixed && helperFees !== 'none' && !running && (
+          <p className="text-xs text-muted-foreground">{t('helperFees.fixed')}</p>
+        )}
+        {helperFees === 'helpers' && (
+          <ul className="divide-y rounded-lg border">
+            {indexes((group) => group.assignment === 'helpers').map(groupRow)}
+          </ul>
+        )}
+        {helperFees === 'shifts' && (
+          <div className="space-y-3">
+            <ul className="divide-y rounded-lg border">{steps.map(groupRow)}</ul>
+            {!running && steps.length < MAX_SHIFT_STEPS && (
+              <Button type="button" variant="outline" size="sm" onClick={addStep}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t('helperFees.addStep')}
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">{t('helperFees.stepsHint')}</p>
+          </div>
+        )}
       </div>
-      {fields.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('feeGroups.empty')}</p>
-      )}
-      {fields.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {fields.map((field, index) => {
-            const group = groups[index] ?? (field as unknown as FeeGroupForm);
-            const isOpen = open === group.id;
-            const error = groupErrors?.[index];
-            const hasError = !!error && Object.keys(error).length > 0;
-            const fixed = !!feeLock && registeredIds.includes(group.id);
-            const prefix = `features.feeGroups.${index}`;
-            const domId = `fee-group-${index}`;
-            return (
-              <li key={field.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-expanded={isOpen || hasError}
-                  aria-controls={`${domId}-panel`}
-                  onClick={() => setOpen(isOpen ? null : group.id)}
-                >
-                  <span
-                    aria-hidden
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                  >
-                    <Users className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        'block truncate text-sm font-medium',
-                        !group.label.trim() && 'text-muted-foreground italic'
-                      )}
-                    >
-                      {group.label.trim() || t('feeGroups.unnamed')}
-                    </span>
-                    <span className="block text-xs text-muted-foreground sm:truncate">
-                      {summary(group)}
-                    </span>
-                  </span>
-                  {hasError && !isOpen && (
-                    <span className="text-xs text-destructive">{t('feeGroups.hasError')}</span>
-                  )}
-                  <ChevronDown
-                    className={cn(
-                      'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
-                      (isOpen || hasError) && 'rotate-180'
-                    )}
-                  />
-                </button>
-                {(isOpen || hasError) && (
-                  <div
-                    id={`${domId}-panel`}
-                    className="space-y-4 border-t bg-muted/20 px-3 py-4 animate-in fade-in slide-in-from-top-1 duration-200"
-                  >
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field
-                        htmlFor={`${domId}-label`}
-                        label={t('feeGroups.label')}
-                        error={error?.label?.message}
-                      >
-                        <Input
-                          id={`${domId}-label`}
-                          placeholder={t('feeGroups.labelPlaceholder')}
-                          maxLength={60}
-                          {...register(`${prefix}.label`)}
-                        />
-                      </Field>
-                      <Field
-                        htmlFor={`${domId}-assignment`}
-                        label={t('feeGroups.assignmentLabel')}
-                        info={t(`feeGroups.assignment.${group.assignment}Hint`)}
-                        error={error?.assignment?.message}
-                      >
-                        <NativeSelect
-                          id={`${domId}-assignment`}
-                          disabled={fixed || running}
-                          {...register(`${prefix}.assignment`)}
-                        >
-                          <option value="selfDeclared">
-                            {t('feeGroups.assignment.selfDeclared')}
-                          </option>
-                          {/* Helpers are in their group by role: one such group per bazaar */}
-                          <option
-                            value="helpers"
-                            disabled={groups.some(
-                              (other, i) => i !== index && other.assignment === 'helpers'
-                            )}
-                          >
-                            {t('feeGroups.assignment.helpers')}
-                          </option>
-                          <option value="manual">{t('feeGroups.assignment.manual')}</option>
-                        </NativeSelect>
-                      </Field>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
-                      <Field
-                        htmlFor={`${domId}-commission`}
-                        label={t('feeGroups.commission')}
-                        error={error?.commission?.message}
-                      >
-                        <UnitInput
-                          id={`${domId}-commission`}
-                          unit="%"
-                          step={0.5}
-                          max={100}
-                          readOnly={running}
-                          {...register(`${prefix}.commission`, { valueAsNumber: true })}
-                        />
-                      </Field>
-                      <Field
-                        htmlFor={`${domId}-minCommission`}
-                        label={t('feeGroups.minCommission')}
-                        info={t('feeGroups.minCommissionHint')}
-                        error={error?.minCommission?.message}
-                      >
-                        <UnitInput
-                          id={`${domId}-minCommission`}
-                          unit="€"
-                          step={0.1}
-                          max={100}
-                          placeholder={t('features.none')}
-                          readOnly={running}
-                          {...register(`${prefix}.minCommission`, { valueAsNumber: true })}
-                        />
-                      </Field>
-                      <Field
-                        htmlFor={`${domId}-intakeFee`}
-                        label={t('feeGroups.intakeFee')}
-                        error={error?.intakeFee?.message}
-                      >
-                        <UnitInput
-                          id={`${domId}-intakeFee`}
-                          unit="€"
-                          step={0.5}
-                          max={100}
-                          placeholder={t('features.none')}
-                          readOnly={running}
-                          {...register(`${prefix}.intakeFee`, { valueAsNumber: true })}
-                        />
-                      </Field>
-                      <Field
-                        htmlFor={`${domId}-cap`}
-                        label={t('feeGroups.cap')}
-                        info={t('feeGroups.capHint')}
-                        error={error?.maxFeesPerSeller?.message}
-                      >
-                        <UnitInput
-                          id={`${domId}-cap`}
-                          unit="€"
-                          step={0.01}
-                          max={10_000}
-                          placeholder={
-                            given(eventCap)
-                              ? t('feeGroups.likeBazaar', { value: `${formatPrice(eventCap)} €` })
-                              : t('features.noCap')
-                          }
-                          readOnly={running}
-                          {...register(`${prefix}.maxFeesPerSeller`, { valueAsNumber: true })}
-                        />
-                      </Field>
-                      <Field
-                        htmlFor={`${domId}-items`}
-                        label={t('feeGroups.items')}
-                        info={t('feeGroups.itemsHint')}
-                        error={error?.maxItemsPerSeller?.message}
-                      >
-                        <UnitInput
-                          id={`${domId}-items`}
-                          min={1}
-                          placeholder={
-                            given(eventItems)
-                              ? t('feeGroups.likeBazaar', { value: eventItems })
-                              : t('features.unlimited')
-                          }
-                          {...register(`${prefix}.maxItemsPerSeller`, { valueAsNumber: true })}
-                        />
-                      </Field>
-                    </div>
-                    {group.assignment === 'selfDeclared' && (
-                      <Field
-                        htmlFor={`${domId}-proof`}
-                        label={t('feeGroups.proofHint')}
-                        info={t('feeGroups.proofHintInfo')}
-                        error={error?.proofHint?.message}
-                      >
-                        <Input
-                          id={`${domId}-proof`}
-                          placeholder={t('feeGroups.proofHintPlaceholder')}
-                          maxLength={200}
-                          {...register(`${prefix}.proofHint`)}
-                        />
-                      </Field>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        {fixed && t('feeGroups.fixed')}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        disabled={fixed || running}
-                        onClick={() => {
-                          remove(index);
-                          setOpen(null);
-                        }}
-                      >
-                        <Trash2 className="mr-1.5 h-4 w-4" /> {t('feeGroups.remove')}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {groupErrors?.message && <FieldError>{groupErrors.message}</FieldError>}
-      {!running && fields.length < MAX_FEE_GROUPS && (
-        <Button type="button" variant="outline" size="sm" onClick={add}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('feeGroups.add')}
-        </Button>
-      )}
-    </div>
+      <div className="space-y-3 border-t pt-5 sm:col-span-2">
+        <div className="flex items-center gap-1">
+          <p className="text-sm font-medium">{t('feeGroups.title')}</p>
+          <InfoTip>{t('feeGroups.hint', { max: MAX_FEE_GROUPS })}</InfoTip>
+        </div>
+        {others.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t('feeGroups.empty')}</p>
+        )}
+        {others.length > 0 && (
+          <ul className="divide-y rounded-lg border">{others.map(groupRow)}</ul>
+        )}
+        {groupErrors?.message && <FieldError>{groupErrors.message}</FieldError>}
+        {!running && others.length < MAX_FEE_GROUPS && (
+          <Button type="button" variant="outline" size="sm" onClick={() => create('selfDeclared')}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('feeGroups.add')}
+          </Button>
+        )}
+      </div>
+    </>
   );
 }

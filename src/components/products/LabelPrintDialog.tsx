@@ -1,8 +1,8 @@
+import { Notice } from '../../components/ui/notice';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, Printer } from 'lucide-react';
-import { Alert, AlertDescription } from '../ui/alert';
+import { Printer } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,8 @@ import { useApiClient, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Doc, Id } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
-import { LABEL_LAYOUTS, downloadLabelsPdf } from '../../lib/productQRCodePdf';
+import type { LabelFormat } from '../../shared/constants';
+import { LABEL_LAYOUTS, clampStart, downloadLabelsPdf } from '../../lib/productQRCodePdf';
 import { formatDateDE } from '../../lib/utils';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 
@@ -62,7 +63,7 @@ export function LabelPrintDialog({
   const client = useApiClient();
   const [choice, setChoice] = useState<string>(ALL);
   const [isCreating, setIsCreating] = useState(false);
-  const [startInput, setStartInput] = useState('1');
+  const [startInputs, setStartInputs] = useState<Partial<Record<LabelFormat, string>>>({});
 
   const available = useMemo(() => products.filter((p) => !p.sold), [products]);
 
@@ -83,14 +84,14 @@ export function LabelPrintDialog({
     if (!open) return;
     const preselected = bazaars.find((bazaar) => bazaar.event._id === eventId);
     setChoice(preselected?.event._id ?? bazaars[0]?.event._id ?? ALL);
-    setStartInput('1');
+    setStartInputs({});
   }, [open, eventId, bazaars]);
 
   const bazaar = selection ? undefined : bazaars.find((entry) => entry.event._id === choice);
   const ids = selection ?? (bazaar ? bazaar.ids : available.map((p) => p._id));
   const targetEvent = bazaar?.event._id ?? (selection ? (eventId as Id<'events'>) : undefined);
 
-  // Without a chosen bazaar the backend knows the sheet; the first page of items tells it
+  // Without a chosen bazaar the backend knows the sheets; the first page of items tells them
   const loaded = useQuery(
     api.labels.getLabelData,
     open && !bazaar && ids.length > 0
@@ -98,11 +99,28 @@ export function LabelPrintDialog({
       : 'skip'
   );
   const format = bazaar?.event.features?.labelFormat ?? loaded?.format ?? 'standard';
-  const { cols, rows } = LABEL_LAYOUTS[format];
-  const perPage = cols * rows;
-  const startAt = Math.min(Math.max(Math.trunc(Number(startInput)) || 1, 1), perPage);
-  const pages = Math.ceil((ids.length + startAt - 1) / perPage);
+  // Items of bazaars with different sheets: each format on its own pages
+  const formats = new Map<LabelFormat, number>();
+  if (!bazaar) {
+    for (const label of loaded?.labels ?? []) {
+      const own = label.format ?? format;
+      formats.set(own, (formats.get(own) ?? 0) + 1);
+    }
+  }
+  const sections = (formats.size > 1 ? [...formats] : [[format, ids.length] as const]).map(
+    ([format, count]) => {
+      const { cols, rows } = LABEL_LAYOUTS[format];
+      const perPage = cols * rows;
+      const startAt = clampStart(Number(startInputs[format] ?? 1), format);
+      return { format, count, perPage, startAt, pages: Math.ceil((count + startAt - 1) / perPage) };
+    }
+  );
+  const mixed = sections.length > 1;
   const mark = bazaar && resolveEventFeatures(bazaar.event).labelMark;
+  // Given items: the labels themselves tell
+  const numbered =
+    mark === 'sellerNumber' ||
+    (!bazaar && !!loaded?.labels.some((label) => label.sellerNumber !== undefined));
 
   // Another seller of this bazaar has the same pattern, the labels differ by the extra letter only
   const clashes = useQuery(
@@ -114,7 +132,14 @@ export function LabelPrintDialog({
   const create = async () => {
     setIsCreating(true);
     try {
-      const count = await downloadLabelsPdf(client, ids, targetEvent, startAt);
+      const count = await downloadLabelsPdf(
+        client,
+        ids,
+        targetEvent,
+        mixed
+          ? Object.fromEntries(sections.map(({ format, startAt }) => [format, startAt]))
+          : sections[0].startAt
+      );
       toast.success(t('labels.created', { count }));
       onCreated?.(count);
       onOpenChange(false);
@@ -155,37 +180,54 @@ export function LabelPrintDialog({
           )}
 
           <div className="rounded-lg border bg-muted/40 p-3 text-sm space-y-1">
-            <p className="font-medium">{t('labels.summary', { count: ids.length, pages })}</p>
-            <p className="text-muted-foreground">
-              {t(format === 'small' ? 'labels.formatSmall' : 'labels.formatStandard', { perPage })}
-            </p>
+            {sections.map(({ format, count, pages, perPage }) => (
+              <div key={format} className="space-y-1 not-first:pt-1.5">
+                <p className="font-medium">
+                  {t('labels.summary', {
+                    labels: t('labels.labelCount', { count }),
+                    pages: t('labels.pageCount', { count: pages }),
+                  })}
+                </p>
+                <p className="text-muted-foreground">
+                  {t(format === 'small' ? 'labels.formatSmall' : 'labels.formatStandard', {
+                    perPage,
+                  })}
+                </p>
+              </div>
+            ))}
             {mark === 'universal' && (
               <p className="text-muted-foreground">{t('labels.reusableUniversal')}</p>
             )}
             {mark === 'none' && <p className="text-muted-foreground">{t('labels.reusable')}</p>}
           </div>
 
-          {clash && (
-            <Alert variant="warning">
-              <AlertTriangle />
-              <AlertDescription>{t('labels.clash')}</AlertDescription>
-            </Alert>
-          )}
+          {numbered && <Notice variant="warning">{t('labels.numbered')}</Notice>}
+          {clash && <Notice variant="warning">{t('labels.clash')}</Notice>}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="label-start">{t('labels.startAt')}</Label>
-            <Input
-              id="label-start"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={perPage}
-              className="max-w-24"
-              value={startInput}
-              onChange={(e) => setStartInput(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">{t('labels.startAtHint', { perPage })}</p>
-          </div>
+          {sections.map(({ format, perPage }) => (
+            <div key={format} className="space-y-1.5">
+              <Label htmlFor={`label-start-${format}`}>
+                {!mixed
+                  ? t('labels.startAt')
+                  : t(format === 'small' ? 'labels.startAtSmall' : 'labels.startAtStandard')}
+              </Label>
+              <Input
+                id={`label-start-${format}`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={perPage}
+                className="max-w-24"
+                value={startInputs[format] ?? '1'}
+                onChange={(e) =>
+                  setStartInputs((inputs) => ({ ...inputs, [format]: e.target.value }))
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('labels.startAtHint', { perPage })}
+              </p>
+            </div>
+          ))}
         </div>
 
         <DialogFooter>

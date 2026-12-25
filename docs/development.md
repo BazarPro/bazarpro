@@ -68,6 +68,25 @@ All demo accounts use the password `123456`, e.g. `admin@bazarpro.de`, `user1@ba
 `sarah.miller@example.org` (English) / `sabine.krause@example.org` (German), the organizer of the
 running kids' bazaar.
 
+### Demo tools
+
+Review apps and the public demo have a panel for trying things out: the flask in the header, or
+`Ctrl+K` / `⌘K` on every page. Locally, start the backend with `DEMO_TOOLS=true` on the demo data.
+
+- **Account**: change between admin, organizer, helper, seller and visitor with one click.
+- **Time**: move a bazaar by hours, days or straight to a phase (registration, drop-off, running,
+  ended, …). The clock stays real; all dates of the bazaar move together, its shifts included.
+  Reminders normally go out within the hour, "Send due emails now" sends them at once.
+- **Data**: register sellers with items, take the items in, sell half of them, fill the volunteer
+  plan.
+- **Switches**: registration and approval of the bazaar, the features of the instance.
+
+The tools need `DEMO_TOOLS=true` in the server's environment _and_ the demo mode, so nobody can turn
+them on in a production instance from the admin area. Accounts can only be switched to while they
+have the public password `123456`. Everything but switching needs an admin, or an instance whose
+`admin@bazarpro.de` still has that password. The public demo gives its admin another one
+(`DEMO_ADMIN_PASSWORD`), so visitors there switch between organizers and sellers only.
+
 ### Dev Container
 
 The repository includes a Dev Container for VS Code with Node.js 22 and the extensions for ESLint,

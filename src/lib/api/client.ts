@@ -343,6 +343,11 @@ export class ApiClient {
     return this.persisted?.has(keyOf(getFunctionName(fn), args)) ?? false;
   }
 
+  /** When the answer kept on the device arrived; undefined if it is not in memory. */
+  answeredAt(fn: FunctionReference<'query'>, args: Record<string, unknown>): number | undefined {
+    return this.persisted?.get(keyOf(getFunctionName(fn), args))?.at;
+  }
+
   /** The last known answer of a query, loaded now or kept on the device; undefined if none. */
   answer<Query extends FunctionReference<'query'>>(
     fn: Query,
@@ -893,6 +898,14 @@ export class ApiClient {
     if (result.token) this.app?.setToken(result.token);
     if (result.signingIn) await this.refreshSession();
     return { signingIn: result.signingIn };
+  }
+
+  /** Demo and review instances: signs in as another demo account (modules::demo_tools). */
+  async switchDemoAccount(userId: string): Promise<void> {
+    const response = await this.post('/api/auth/demo-switch', { userId });
+    const { token } = (await response.json()) as { token?: string };
+    if (token) this.app?.setToken(token);
+    await this.refreshSession();
   }
 
   /** The app's OAuth deep link `bazarpro://auth?code=…` came back. */

@@ -26,7 +26,7 @@ export const LABEL_FORMATS = ['standard', 'small'] as const;
 export type LabelFormat = (typeof LABEL_FORMATS)[number];
 
 /** What tells sellers' items apart on labels: the lasting code or nothing, never a number of one bazaar */
-export const LABEL_MARKS = ['universal', 'none'] as const;
+export const LABEL_MARKS = ['universal', 'sellerNumber', 'none'] as const;
 export type LabelMark = (typeof LABEL_MARKS)[number];
 
 export const SYSTEM_ROLES = ['admin', 'user'] as const; // leave admin always on position SYSTEM_ROLES[0]!!
@@ -72,7 +72,14 @@ export type EventRoles = (typeof EVENT_ROLES)[number];
  * What a helper may do at a bazaar; the organizer chooses per helper. Organizers and
  * admins may always do everything (backend: event_roles::Permission).
  */
-export const HELPER_PERMISSIONS = ['intake', 'sale', 'return', 'payout', 'cashSummary'] as const;
+export const HELPER_PERMISSIONS = [
+  'intake',
+  'sale',
+  'return',
+  'payout',
+  'cashSummary',
+  'sellerData',
+] as const;
 export type HelperPermission = (typeof HELPER_PERMISSIONS)[number];
 
 /**
@@ -189,7 +196,13 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
  * Who gets a message from the organizer: everyone, sellers with accepted items, sellers
  * with unsold items still to pick up, or sellers who have not announced an item (#304).
  */
-export const BROADCAST_AUDIENCES = ['all', 'accepted', 'pickup', 'withoutItems'] as const;
+export const BROADCAST_AUDIENCES = [
+  'all',
+  'accepted',
+  'pickup',
+  'withoutItems',
+  'volunteers',
+] as const;
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
 
 /** Languages of the app. German is the source language; more can be added here. */

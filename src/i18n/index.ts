@@ -2,7 +2,6 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '../shared/constants';
 import { isGermanContentPath, localeOfPath, splitLocalePrefix } from '../shared/localizedRoutes';
-import { resources } from './resources';
 
 /** Where the chosen language is remembered for visitors without account */
 export const LANGUAGE_STORAGE_KEY = 'bazarpro.language';
@@ -75,8 +74,18 @@ export function detectLocale(pathname: string, signedIn: boolean): Locale {
   return pageLocale(pathname, signedIn) ?? storedLocale() ?? browserLocale() ?? DEFAULT_LOCALE;
 }
 
+/**
+ * The texts, each language its own chunk (vite.config.ts): a visitor downloads the one they
+ * read. Without the mail texts, which only the mail preview needs (src/shared/i18n.ts).
+ */
+const files = import.meta.glob<Record<string, unknown>>(
+  ['../locales/*/*.json', '!../locales/*/mail.json'],
+  { import: 'default' }
+);
+
+// Starts without texts: `textsReady` brings those of the first language
 void i18n.use(initReactI18next).init({
-  resources,
+  resources: {},
   lng: detectLocale(
     typeof window === 'undefined' ? '/' : window.location.pathname,
     rememberedSignIn()
@@ -85,15 +94,97 @@ void i18n.use(initReactI18next).init({
   // "en-US" means English
   nonExplicitSupportedLngs: true,
   load: 'languageOnly',
-  fallbackLng: DEFAULT_LOCALE,
+  // Every key exists in every language (locales.test.ts), so there is no second one to load
+  fallbackLng: false,
   defaultNS: 'common',
   interpolation: { escapeValue: false },
+  initAsync: false,
 });
+
+/** Texts only the pages of the team and the admins use, 60 % of all: loaded with those pages. */
+const TEAM_TEXTS = /\/(organizer|admin|onboarding)\.json$/;
+let teamTexts = false;
+
+/** Whether the texts are there that the open pages need. */
+export function hasTexts(locale: Locale): boolean {
+  return (
+    i18n.hasResourceBundle(locale, 'common') &&
+    (!teamTexts || i18n.hasResourceBundle(locale, 'organizer'))
+  );
+}
+
+const loading = new Map<string, Promise<void>>();
+
+function loadPart(locale: Locale, team: boolean): Promise<void> {
+  if (i18n.hasResourceBundle(locale, team ? 'organizer' : 'common')) return Promise.resolve();
+  const key = `${locale}:${team}`;
+  let promise = loading.get(key);
+  if (!promise) {
+    promise = Promise.all(
+      Object.entries(files)
+        .filter(([path]) => path.startsWith(`../locales/${locale}/`))
+        .filter(([path]) => TEAM_TEXTS.test(path) === team)
+        .map(async ([path, load]) => [path, await load()] as const)
+    )
+      .then((texts) => {
+        for (const [path, text] of texts) {
+          i18n.addResourceBundle(locale, path.replace(/^.*\/|\.json$/g, ''), text);
+        }
+      })
+      // Also after a failure, so the next call tries again
+      .finally(() => loading.delete(key));
+    loading.set(key, promise);
+  }
+  return promise;
+}
+
+/** Loads the texts of a language, without switching to it. */
+export async function loadTexts(locale: Locale): Promise<void> {
+  // Again when a page of the team opened meanwhile
+  while (!hasTexts(locale)) {
+    await Promise.all([loadPart(locale, false), teamTexts && loadPart(locale, true)]);
+  }
+}
+
+/** Before a page of the team shows; from then on every language comes with these texts. */
+export async function loadTeamTexts(): Promise<void> {
+  teamTexts = true;
+  // Again when the language changed meanwhile
+  while (!hasTexts(currentLocale())) await loadTexts(currentLocale());
+}
+
+let wanted: Locale | null = null;
+
+/**
+ * Switches the language once its texts are there; without connection the current one stays.
+ * Of several calls the last one counts.
+ */
+export async function showLocale(locale: Locale): Promise<void> {
+  wanted = locale;
+  if (!hasTexts(locale)) {
+    try {
+      await loadTexts(locale);
+    } catch (error) {
+      console.warn(`Texts of ${locale} unavailable`, error);
+      return;
+    }
+    if (wanted !== locale) return;
+  }
+  await i18n.changeLanguage(locale);
+}
+
+/** Before the first render: the texts of the language the page starts in. */
+export async function textsReady(): Promise<void> {
+  const locale = currentLocale();
+  await loadTexts(locale);
+  // Sets `resolvedLanguage`, which i18next only does for a language with texts
+  await i18n.changeLanguage(locale);
+}
 
 function applyDocumentLanguage(language: string) {
   if (typeof document !== 'undefined') document.documentElement.lang = language;
 }
-applyDocumentLanguage(i18n.resolvedLanguage ?? DEFAULT_LOCALE);
+applyDocumentLanguage(i18n.language);
 i18n.on('languageChanged', applyDocumentLanguage);
 
 /** The current language as one of LOCALES. */

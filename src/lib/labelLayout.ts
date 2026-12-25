@@ -32,6 +32,8 @@ export interface LabelText {
   title: string;
   /** The seller's lasting code for sorting the items back; none on QR-only labels */
   sortCode?: number;
+  /** The seller's number at this bazaar, where its labels show that instead of the code */
+  sellerNumber?: number;
   size?: string;
   /** Only when the bazaar prints prices; with discounts the starting price */
   price?: number;
@@ -119,7 +121,9 @@ const MARK_SPACE = 11.5;
 export const MM_PER_PT = 0.3528;
 const capHeight = (pt: number) => pt * MM_PER_PT * 0.72;
 
-/** Centered from top to bottom: QR code, title, sorting mark, size and price. */
+const numberText = (number: number) => `Nr. ${number}`;
+
+/** Centered from top to bottom: QR code, title, sorting mark or number, size and price. */
 function planStandard(label: LabelText, measure: MeasureText): LabelPlan {
   const { width, height } = labelSize('standard');
   const padding = 2.5;
@@ -127,7 +131,8 @@ function planStandard(label: LabelText, measure: MeasureText): LabelPlan {
   const bottom = height - padding;
   const info = labelInfoLine(label);
   const infoHeight = info ? 5 : 0;
-  const markSpace = label.sortCode !== undefined ? MARK_SPACE : 0;
+  const marked = label.sortCode !== undefined || label.sellerNumber !== undefined;
+  const markSpace = marked ? MARK_SPACE : 0;
   const titleHeight = 8;
   const qrSize = Math.min(
     width - 2 * padding,
@@ -164,6 +169,18 @@ function planStandard(label: LabelText, measure: MeasureText): LabelPlan {
       width: markWidth,
       height: MARK_HEIGHT,
     };
+  } else if (label.sellerNumber !== undefined) {
+    const text = numberText(label.sellerNumber);
+    const pt = fitFontSize(measure, text, width - 2 * padding, 28);
+    const middle = qrY + qrSize + titleHeight + MARK_SPACE / 2;
+    texts.push({
+      text,
+      x: centerX,
+      y: middle + capHeight(pt) / 2,
+      pt,
+      bold: true,
+      align: 'center',
+    });
   }
   if (info) texts.push({ text: info, x: centerX, y: bottom, pt: 10, bold: true, align: 'center' });
   return { width, height, qr: { x: centerX - qrSize / 2, y: qrY, size: qrSize }, mark, texts };
@@ -182,7 +199,7 @@ function fitFontSize(
 }
 
 /**
- * QR code on the left; on the right the sorting mark, up to two title lines and at the
+ * QR code on the left; on the right the sorting mark or number, up to two title lines and at the
  * bottom size (large, left) and price (right, without "€"). When both do not fit next to
  * each other, the size moves above the price; the title gives way to them.
  */
@@ -201,6 +218,11 @@ function planSmall(label: LabelText, measure: MeasureText): LabelPlan {
     const markHeight = Math.min(textWidth / MARK_RATIO, height / 2);
     mark = { x: textX, y: markBottom, width: markHeight * MARK_RATIO, height: markHeight };
     markBottom += markHeight;
+  } else if (label.sellerNumber !== undefined) {
+    const text = numberText(label.sellerNumber);
+    const pt = fitFontSize(measure, text, textWidth, 20);
+    markBottom += capHeight(pt);
+    texts.push({ text, x: textX, y: markBottom, pt, bold: true, align: 'left' });
   }
 
   const baseline = height - padding - 0.3;

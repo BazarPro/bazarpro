@@ -178,9 +178,10 @@ async fn the_hourly_job_picks_due_bazaars_only(db: PgPool) {
         &db,
         "UPDATE events SET start_date = now() + interval '47 hours', end_date = now() + interval '53 hours'"
     );
+    // Only the reminder for sellers without items, whose deadline is closer than two days
     assert_eq!(
         soon.due().await,
-        json!({ "dayBefore": [], "pickup": [], "export": [] })
+        json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [], "noItems": [soon.event] })
     );
 
     // Ended an hour ago: pickup reminder; once sent: nothing
@@ -213,7 +214,7 @@ async fn nothing_for_bazaars_that_are_not_approved(db: PgPool) {
         );
         assert_eq!(
             s.due().await,
-            json!({ "dayBefore": [], "pickup": [], "export": [] })
+            json!({ "dayBefore": [], "pickup": [], "export": [], "shifts": [], "noItems": [] })
         );
     }
 }
@@ -287,6 +288,8 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         moderation: None,
         organizer_id: Uuid::nil(),
         leftovers_returned_at: None,
+        held_back: false,
+        publish_at: None,
     };
     let unsold: Vec<String> = (1..=12).map(|i| format!("Teil {i}")).collect();
     let content = pickup_reminder(
@@ -349,12 +352,36 @@ async fn label_data_for_sellers_and_the_team(db: PgPool) {
     assert_eq!(data["format"], "small");
     assert_eq!(
         data["labels"][0],
-        json!({ "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0 })
+        json!({ "format": "small", "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0 })
     );
     assert_eq!(
         data["labels"][1],
-        json!({ "productId": loose, "title": "Ohne Basar", "sortCode": code })
+        json!({ "format": "small", "productId": loose, "title": "Ohne Basar", "sortCode": code })
     );
+
+    // A bazaar with large labels as well: each item keeps the sheet of its own
+    let bikes = fixtures::event(
+        &db,
+        EventSpec {
+            features: json!({ "labelFormat": "standard" }),
+            ..EventSpec::new("Fahrradbörse", organizer)
+        },
+    )
+    .await;
+    let bike = fixtures::product(&db, seller, "Rad", 90.0).await;
+    fixtures::event_product(&db, bikes, bike, "announced").await;
+    let mixed = app
+        .query(
+            "labels.getLabelData",
+            json!({ "productIds": [jacket, bike, loose] }),
+            Some(&as_seller),
+        )
+        .await
+        .body["value"]
+        .clone();
+    assert_eq!(mixed["format"], "standard");
+    let formats: Vec<_> = (0..3).map(|i| &mixed["labels"][i]["format"]).collect();
+    assert_eq!(formats, ["small", "standard", "standard"]);
 
     let team = fixtures::session(&db, organizer).await;
     let for_event = app
@@ -421,6 +448,10 @@ async fn the_bazaar_decides_what_marks_the_seller_on_labels(db: PgPool) {
 
     let none = label_for(json!({ "labelMark": "none" })).await;
     assert!(none.get("sellerNumber").is_none() && none.get("sortCode").is_none());
+
+    let numbered = label_for(json!({ "labelMark": "sellerNumber" })).await;
+    assert_eq!(numbered["sellerNumber"], 12);
+    assert!(numbered.get("sortCode").is_none());
 
     // Universal in both formats, also where a bazaar still has the seller number stored
     for features in [
@@ -692,4 +723,241 @@ async fn organizers_are_reminded_to_export_the_settlement_once_per_deadline(db: 
     end_days_ago(&db, s.event, 370).await;
     exec!(&db, "UPDATE events SET export_reminder_sent_for = NULL");
     assert_eq!(export(s.due().await), json!([]));
+}
+
+/// 12:00 in Berlin, `days` from today: far enough from midnight for every test below.
+fn noon_in(days: i64) -> i64 {
+    let day = Utc::now()
+        .with_timezone(&chrono_tz::Europe::Berlin)
+        .date_naive()
+        + chrono::Duration::days(days);
+    day.and_hms_opt(12, 0, 0)
+        .unwrap()
+        .and_local_timezone(chrono_tz::Europe::Berlin)
+        .unwrap()
+        .timestamp_millis()
+}
+
+async fn shift(db: &PgPool, event: Uuid, title: &str, starts: i64, note: &str) -> Uuid {
+    sqlx::query_scalar(
+        "INSERT INTO volunteer_tasks
+           (event_id, title, starts, ends, capacity, supplies, variants, instructions)
+         VALUES ($1, $2, $3, $3 + 7200000, 5, false, '{}', $4) RETURNING id",
+    )
+    .bind(event)
+    .bind(title)
+    .bind(starts)
+    .bind(note)
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+async fn sign_up(db: &PgPool, event: Uuid, task: Uuid, user: Uuid) {
+    exec!(
+        db,
+        "INSERT INTO volunteer_entries (event_id, task_id, user_id) VALUES ($1, $2, $3)",
+        event,
+        task,
+        user
+    );
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn volunteers_get_one_mail_with_everything_due_and_none_twice(db: PgPool) {
+    let s = setup(db.clone(), 60).await;
+    let soon = Utc::now().timestamp_millis() + 600_000;
+    let desk = shift(&db, s.event, "Kasse", soon, "Treffpunkt am Eingang").await;
+    let cafe = shift(&db, s.event, "Kuchentheke", soon + 60_000, "").await;
+    let later = shift(&db, s.event, "Abbau", noon_in(5), "").await;
+    let past = shift(&db, s.event, "Aufbau", soon - 9_000_000, "").await;
+    assert_eq!(s.due().await["shifts"], json!([]));
+    for task in [desk, cafe, later, past] {
+        sign_up(&db, s.event, task, s.anna).await;
+    }
+    exec!(
+        &db,
+        "INSERT INTO volunteer_entries (event_id, task_id, guest) VALUES ($1, $2, 'Eva')",
+        s.event,
+        desk
+    );
+    assert_eq!(s.due().await["shifts"], json!([s.event]));
+    assert_eq!(s.run("reminders.sendShiftReminders").await, 1);
+    let mails = s.mails().await;
+    assert_eq!(mails[0]["to"], "anna@test.example");
+    assert_eq!(
+        mails[0]["subject"],
+        "Erinnerung: Du hilfst bei „Fahrradbörse“ mit"
+    );
+    let labels: Vec<&Value> = mails[0]["details"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| &d["label"])
+        .collect();
+    assert_eq!(labels, ["Kasse", "Kuchentheke", "Ort"]);
+    assert!(
+        mails[0]["paragraphs"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Kasse: Treffpunkt am Eingang"))
+    );
+    // The guest without account leaves nothing due
+    assert_eq!(s.due().await["shifts"], json!([]));
+    assert_eq!(s.run("reminders.sendShiftReminders").await, 0);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn no_shift_reminder_after_withdrawal_exclusion_or_when_switched_off(db: PgPool) {
+    let s = setup(db.clone(), 60).await;
+    let soon = Utc::now().timestamp_millis() + 600_000;
+    let desk = shift(&db, s.event, "Kasse", soon, "").await;
+    sign_up(&db, s.event, desk, s.anna).await;
+    exec!(
+        &db,
+        "INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)",
+        s.event,
+        s.anna
+    );
+    assert_eq!(s.due().await["shifts"], json!([]));
+    exec!(&db, "DELETE FROM event_exclusions");
+    assert_eq!(s.due().await["shifts"], json!([s.event]));
+    exec!(&db, "UPDATE events SET approval_status = 'pending'");
+    assert_eq!(s.due().await["shifts"], json!([]));
+
+    exec!(
+        &db,
+        "UPDATE users SET notification_prefs = '{\"reminders\": false}' WHERE id = $1",
+        s.anna
+    );
+    s.run("reminders.sendShiftReminders").await;
+    assert_eq!(s.mails().await.len(), 0);
+
+    exec!(&db, "UPDATE users SET notification_prefs = '{}'");
+    exec!(&db, "DELETE FROM volunteer_entries");
+    assert_eq!(s.run("reminders.sendShiftReminders").await, 0);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn only_who_was_put_down_by_the_organizer_is_reminded_of_a_shift_starting_soon(db: PgPool) {
+    let s = setup(db.clone(), 60).await;
+    exec!(
+        &db,
+        "UPDATE events SET features = '{\"volunteerPlan\": true}'"
+    );
+    let soon = Utc::now().timestamp_millis() + 600_000;
+    let desk = shift(&db, s.event, "Kasse", soon, "").await;
+    let (organizer, dora): (Uuid, Uuid) = sqlx::query_as(
+        "SELECT e.organizer_id, u.id FROM events e, users u WHERE e.id = $1 AND u.email = 'dora@test.example'",
+    )
+    .bind(s.event)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    fixtures::event_seller(&db, s.event, dora, 8, false).await;
+    for (user, seller) in [(s.anna, None), (organizer, Some(dora))] {
+        let session = fixtures::session(&db, user).await;
+        s.app
+            .mutation(
+                "volunteers.change",
+                json!({ "eventId": s.event, "action": { "type": "join", "id": desk, "seller": seller } }),
+                Some(&session),
+            )
+            .await
+            .ok();
+    }
+    assert_eq!(s.run("reminders.sendShiftReminders").await, 1);
+    assert_eq!(s.mails().await[0]["to"], "dora@test.example");
+}
+
+/// The organizer moves the bazaar, which starts at `from`.
+async fn rpc_move(s: &Setup, from: chrono::DateTime<Utc>, to: chrono::DateTime<Utc>) {
+    exec!(
+        &s.db,
+        "UPDATE events SET start_date = $2, end_date = $2 + interval '6 hours' WHERE id = $1",
+        s.event,
+        from
+    );
+    let organizer: Uuid = sqlx::query_scalar("SELECT organizer_id FROM events WHERE id = $1")
+        .bind(s.event)
+        .fetch_one(&s.db)
+        .await
+        .unwrap();
+    let session = fixtures::session(&s.db, organizer).await;
+    let mut args = crate::events::edit_args(&s.app, &session, s.event).await;
+    args["startDate"] = json!(to.timestamp_millis());
+    args["endDate"] = json!((to + chrono::Duration::hours(6)).timestamp_millis());
+    s.app
+        .mutation("events.editEvent", args, Some(&session))
+        .await
+        .ok();
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_plan_moves_with_the_bazaar_to_another_day(db: PgPool) {
+    let s = setup(db.clone(), 60).await;
+    let desk = shift(&db, s.event, "Kasse", noon_in(3), "").await;
+    let day = |days| chrono::DateTime::from_timestamp_millis(noon_in(days)).unwrap();
+    // Over both clock changes of a year the shift stays at noon
+    for (from, to, expected) in [(3, 203, 203), (203, 103, 103)] {
+        rpc_move(&s, day(from), day(to)).await;
+        let starts: i64 = sqlx::query_scalar("SELECT starts FROM volunteer_tasks WHERE id = $1")
+            .bind(desk)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(starts, noon_in(expected));
+    }
+    // Only the time of day changed: the plan stays
+    rpc_move(&s, day(103), day(103) + chrono::Duration::hours(1)).await;
+    let starts: i64 = sqlx::query_scalar("SELECT starts FROM volunteer_tasks WHERE id = $1")
+        .bind(desk)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(starts, noon_in(103));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sellers_without_items_hear_of_the_deadline_once(db: PgPool) {
+    let s = setup(db.clone(), 72).await;
+    let deadline = async |hours: i32| {
+        exec!(
+            &db,
+            "UPDATE events SET features = jsonb_build_object('itemRegistrationEndsAt',
+               extract(epoch FROM date_trunc('second', now()) + make_interval(hours => $2)) * 1000)
+             WHERE id = $1",
+            s.event,
+            hours
+        );
+    };
+    exec!(
+        &db,
+        "UPDATE event_roles SET created_at = now() - interval '3 days'"
+    );
+    deadline(60).await;
+    assert_eq!(s.due().await["noItems"], json!([]));
+    deadline(40).await;
+    assert_eq!(s.due().await["noItems"], json!([s.event]));
+    // Only Ben has nothing registered
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 1);
+    let mails = s.mails().await;
+    assert_eq!(mails[0]["to"], "ben@test.example");
+    assert_eq!(mails[0]["subject"], "Noch keine Artikel für „Fahrradbörse“");
+    assert_eq!(s.due().await["noItems"], json!([]));
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 0);
+
+    // Moved: a new deadline. Who joined just now has read it in the confirmation
+    deadline(30).await;
+    assert_eq!(s.due().await["noItems"], json!([s.event]));
+    exec!(&db, "UPDATE event_roles SET created_at = now()");
+    assert_eq!(s.run("reminders.sendNoItemsReminder").await, 0);
+
+    // Registration switched off: nothing to remind of
+    deadline(20).await;
+    exec!(
+        &db,
+        "UPDATE events SET features = features || '{\"itemRegistrationOpen\": false}'"
+    );
+    assert_eq!(s.due().await["noItems"], json!([]));
 }

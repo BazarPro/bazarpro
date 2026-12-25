@@ -55,7 +55,7 @@
     "reason": "Reason: {{reason}}",
     "appeal": "If you think the decision is wrong, reply via the contact form. We will review it again.",
     "viewProduct": "View item",
-    "openEvent": "Open event",
+    "openEvent": "Open bazaar",
     "productHidden": {
       "subject": "Your item “{{title}}” was hidden",
       "heading": "Item hidden",
@@ -67,14 +67,14 @@
       "text": "We lifted the restriction. Your item is visible to everyone again."
     },
     "eventHidden": {
-      "subject": "Your event “{{title}}” was blocked",
-      "heading": "Event blocked",
-      "text": "Our moderation team blocked your event. Visitors and sellers can no longer see it; you and your team can still manage it."
+      "subject": "Your bazaar “{{title}}” was blocked",
+      "heading": "Bazaar blocked",
+      "text": "Our moderation team blocked your bazaar. Visitors and sellers can no longer see it; you and your team can still manage it."
     },
     "eventRestored": {
-      "subject": "Your event “{{title}}” is visible again",
+      "subject": "Your bazaar “{{title}}” is visible again",
       "heading": "Block lifted",
-      "text": "We lifted the block on your event."
+      "text": "We lifted the block on your bazaar."
     },
     "questionDeleted": {
       "subject": "Your question was removed",
@@ -115,6 +115,16 @@
       "text": "We reviewed your public bazaar and unfortunately cannot publish it like this.",
       "resubmit": "You can adjust the bazaar and submit it for review again in the settings.",
       "link": "Open bazaar"
+    },
+    "approved": {
+      "subject": "Your bazaar “{{title}}” is now public",
+      "subjectHeld": "Your bazaar “{{title}}” is approved",
+      "heading": "Bazaar approved",
+      "text": "We reviewed and approved “{{title}}”. The bazaar is listed from now on, and sellers can find it there.",
+      "textHeld": "We reviewed and approved “{{title}}”. It is listed as soon as you publish it.",
+      "promo": "You find a poster, flyers and texts to share under “Promotion”.",
+      "link": "View bazaar",
+      "promoLink": "Open promotion"
     }
   },
   "question": {
@@ -146,7 +156,7 @@
       "heading": "Offer accepted",
       "text": "The seller agrees to {{amount}} for “{{title}}”.",
       "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name, the agreed price is stored there.",
-      "payAtEvent": "You pay on site at the event. Tell the cash desk your name, the agreed price is stored there."
+      "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name, the agreed price is stored there."
     },
     "rejected": {
       "subject": "Your price offer for “{{title}}” was declined",
@@ -217,12 +227,12 @@
     "footnote": "Please keep this email as your receipt. Your address was only used for this receipt and was not stored.",
     "one": {
       "subject": "Your receipt: {{title}}",
-      "text": "You bought the following item at “{{event}}”. It is sold by a private person; the event only arranges the sale."
+      "text": "You bought the following item at “{{event}}”. It is sold by a private person; the bazaar only arranges the sale."
     },
     "many": {
       "subject_one": "Your receipt: {{count}} item at {{event}}",
       "subject_other": "Your receipt: {{count}} items at {{event}}",
-      "text": "You bought the following items at “{{event}}”. They are sold by private persons; the event only arranges the sale."
+      "text": "You bought the following items at “{{event}}”. They are sold by private persons; the bazaar only arranges the sale."
     }
   },
   "reminder": {
@@ -236,13 +246,10 @@
     "dayBefore": {
       "subject": "Almost time: {{event}}",
       "heading": "Everything you need for “{{event}}”",
-      "items_one": "You registered {{count}} item. Print the labels beforehand (My products → Labels as PDF) and attach them to the items.",
-      "items_other": "You registered {{count}} items. Print the labels beforehand (My products → Labels as PDF) and attach them to the items.",
-      "dropoff": "Bring your items to the hand-in: {{dropoff}}.",
-      "setup": "Set up your stand: {{dropoff}}.",
       "digitalId": "Show the digital ID from your account at the hand-in, it makes things faster.",
       "digitalIdSetup": "Show the digital ID from your account at setup, it makes things faster.",
-      "link": "My products"
+      "link": "My items",
+      "labels": "Print the labels under “My items” beforehand and attach them to the items."
     },
     "pickup": {
       "subject": "Pickup: {{event}}",
@@ -274,7 +281,21 @@
       "deadline": "Deadline",
       "link": "Export settlement"
     },
-    "previewTitle": "Your bazaar"
+    "previewTitle": "Your bazaar",
+    "shift": {
+      "subject": "Reminder: you are helping at “{{event}}”",
+      "heading": "Thank you for helping!",
+      "text": "It is almost time. This is what you signed up for at “{{event}}”:",
+      "cannot": "Something came up? Withdraw on the bazaar page before it starts, so someone else can step in.",
+      "link": "View my sign-ups"
+    },
+    "itemsUntil": "Register items until",
+    "noItems": {
+      "subject": "No items yet for “{{event}}”",
+      "heading": "Register your items now",
+      "text": "You signed up as a seller for “{{event}}” but have not registered any items yet. Soon it will be too late.",
+      "leave": "Changed your mind? Leave on the bazaar page, so somebody else can have the place."
+    }
   },
   "invitation": {
     "subject": "Invitation to the bazaar: {{event}}",
@@ -285,6 +306,23 @@
     "when": "When",
     "link": "View invitation",
     "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email."
+  },
+  "invitationList": {
+    "heading": "You are invited again",
+    "headingName": "Hello {{firstName}}, are you in again?",
+    "first": {
+      "subject": "Invitation to the bazaar: {{event}}",
+      "text": "{{name}} invites you to take part in “{{event}}” as a seller again."
+    },
+    "reminder": {
+      "subject": "Are you in? {{event}}",
+      "text": "{{name}} would like to know whether you take part in “{{event}}” as a seller. You have not answered yet."
+    },
+    "number": "Your seller number {{number}} is reserved for you.",
+    "early": "You can register right now. Registration opens for everyone else on {{date}}.",
+    "next": "Follow the link to accept with a free account or to decline with one click.",
+    "link": "Accept or decline",
+    "footnote": "{{name}} entered your address for this invitation. If you decline via the link, you will not get a reminder."
   },
   "participation": {
     "openEvent": "Open bazaar",
@@ -327,6 +365,35 @@
       "message": "Message from the organizer: {{message}}",
       "join": "You can register again while places are left.",
       "joinClosed": "Registration is closed at the moment. If you would still like to take part, ask the organizer."
+    },
+    "joined": {
+      "subject": "You are in: {{event}}",
+      "heading": "You are selling at “{{event}}”",
+      "text": "Add your items next. Then print the labels under “My items”.",
+      "textClosed": "You find everything else on the bazaar page.",
+      "link": "Add items"
+    }
+  },
+  "settled": {
+    "subject": "Your settlement: {{event}}",
+    "heading": "Your settlement",
+    "text": "The organizer settled “{{event}}” with you:",
+    "sold_one": "{{count}} item sold",
+    "sold_other": "{{count}} items sold",
+    "direct": "Received directly from buyers",
+    "intakeFee": "Intake fee",
+    "feeCap": "Back through the fee cap",
+    "paidOut": "Paid out",
+    "feePaid": "Paid by you",
+    "returned_one": "{{count}} unsold item went back to you.",
+    "returned_other": "{{count}} unsold items went back to you.",
+    "footnote": "Something is not right? Please contact the organizer.",
+    "undone": {
+      "subject": "Settlement taken back: {{event}}",
+      "heading": "Your settlement was taken back",
+      "text": "The organizer took back your settlement for “{{event}}”. The last mail about it no longer applies; you get a new one after the next settlement.",
+      "restored_one": "{{count}} item is on sale again.",
+      "restored_other": "{{count}} items are on sale again."
     }
   }
 }

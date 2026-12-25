@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 import type { Id } from './api/types';
+import { helveticaWidth } from './labelFontMetrics';
+import { MM_PER_PT, planLabel } from './labelLayout';
 import {
+  buildLabelSheets,
   buildLabelsPdf,
   downloadLabelsPdf,
   labelInfoLine,
@@ -63,6 +66,27 @@ describe('labels', () => {
     expect(sizeStack.y).toBeLessThan(priceStack.y);
   });
 
+  it('prints the seller number instead of the sorting mark, on both sheets', () => {
+    for (const format of ['small', 'standard'] as const) {
+      for (const sellerNumber of [7, 99_999]) {
+        const label = { productId: id(1), title: 'Winterjacke', sellerNumber, size: '104' };
+        const plan = planLabel({ ...label, price: 8.5 }, format, (text, pt, bold) => {
+          return helveticaWidth(text, bold) * pt * MM_PER_PT;
+        });
+        expect(plan.mark).toBeUndefined();
+        const number = plan.texts.find(({ text }) => text === `Nr. ${sellerNumber}`)!;
+        const width = helveticaWidth(number.text, true) * number.pt * MM_PER_PT;
+        // Large enough to sort by, within the label and above the row with the size
+        expect(number.pt).toBeGreaterThan(9);
+        expect(width).toBeLessThan(format === 'small' ? 19 : 58);
+        const below = plan.texts.filter(({ text }) => text.includes('104'));
+        expect(below.length).toBe(1);
+        expect(number.y).toBeLessThan(below[0].y);
+        if (format === 'small') expect(number.x + width).toBeLessThan(plan.width - 1);
+      }
+    }
+  });
+
   it('wraps long titles to the given lines and shortens the rest', () => {
     const doc = new jsPDF({ unit: 'mm' });
     doc.setFontSize(8);
@@ -108,6 +132,29 @@ describe('labels', () => {
     const ids = Array.from({ length: 1201 }, (_, i) => id(i));
     expect(await downloadLabelsPdf({ query } as never, ids, 'event1' as Id<'events'>)).toBe(3);
     expect(query.mock.calls.map(([, args]) => args.productIds.length)).toEqual([500, 500, 201]);
+  });
+
+  it('puts items of bazaars with different sheets on separate pages', async () => {
+    const label = (n: number, format: 'small' | 'standard') => ({
+      productId: id(n),
+      title: `Teil ${n}`,
+      format,
+    });
+    // 40 small ones from place 2 need two pages, the large one its own
+    const small = Array.from({ length: 40 }, (_, i) => label(i, 'small'));
+    const sheets = buildLabelSheets([
+      { format: 'small', labels: small, startAt: 2 },
+      { format: 'standard', labels: [label(99, 'standard')] },
+    ]);
+    expect(sheets.getNumberOfPages()).toBe(3);
+
+    const query = vi.fn().mockResolvedValue({
+      format: 'standard',
+      labels: [label(1, 'small'), label(2, 'standard'), label(3, 'small')],
+    });
+    const ids = [id(1), id(2), id(3)];
+    const start = { small: 2, standard: 5 };
+    expect(await downloadLabelsPdf({ query } as never, ids, undefined, start)).toBe(3);
   });
 
   it('compresses the labels of a whole bazaar', () => {

@@ -240,6 +240,12 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         "UPDATE event_products SET internal_note = NULL WHERE event_id = ANY($1)",
         &ids
     );
+    // Names of helpers without an account; sellers' entries stay, their fees hang on them
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM volunteer_entries WHERE guest IS NOT NULL AND event_id = ANY($1)",
+        &ids
+    );
     let files = events
         .iter()
         .flat_map(|(_, cover, map, region)| [*cover, *map, *region])
@@ -357,9 +363,14 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 14] = [
+    let statements: [(&str, Option<i32>); 15] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
+            Some(super::event_invitations::CLOSED_DAYS),
+        ),
+        // Only the last day counts (`invitation_lists::MAX_PER_DAY`)
+        (
+            "DELETE FROM invitation_mails WHERE sent_at < now() - make_interval(days => $1)",
             Some(super::event_invitations::CLOSED_DAYS),
         ),
         (

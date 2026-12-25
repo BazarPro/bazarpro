@@ -7,13 +7,15 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
-use super::events::{EventDetails, details};
+use super::events::{EventDetails, details, is_published};
+use super::features::{FeeGroup, keeps_seller_numbers};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Content, T};
 use crate::auth::users::normalize_email;
@@ -31,11 +33,17 @@ pub const MAX_INVITATIONS_PER_DAY: i64 = 30;
 pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventInvitations.send" => send);
     register!(registry, Mutation "eventInvitations.revoke" => revoke);
+    register!(registry, Mutation "eventInvitations.decline" => decline);
     register!(registry, Query "eventInvitations.listOpen" => list_open);
     register!(registry, Query "eventInvitations.getByToken" => get_by_token);
 }
 
-fn token_hash(token: &str) -> Vec<u8> {
+/// The secret in the link of a mail; only its hash is stored.
+pub fn new_token() -> String {
+    URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>())
+}
+
+pub fn token_hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.trim().as_bytes()).to_vec()
 }
 
@@ -52,7 +60,14 @@ struct Success {
     success: bool,
 }
 
-async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
+#[derive(Serialize)]
+struct Sent {
+    success: bool,
+    /// The mail goes out once the bazaar is published
+    waits: bool,
+}
+
+async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     let event_id = args.event_id.0;
     let viewer = ctx.require_user()?;
     if !event_roles::has_role_or_admin(ctx.conn(), event_id, viewer, Role::Organizer).await? {
@@ -87,25 +102,70 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
         fetch_one,
         ctx.conn(),
         "SELECT count(*) FROM event_invitations
-         WHERE event_id = $1 AND created_at > now() - interval '1 day'",
+         WHERE event_id = $1 AND NOT from_list AND created_at > now() - interval '1 day'",
         event_id
     );
     if sent >= MAX_INVITATIONS_PER_DAY {
         return Err(AppError::too_many_requests("invitation.limit"));
     }
 
-    sql_exec!(
+    // On the list of regulars already: that entry holds their number and gets its own mail
+    let on_list: bool = sql_scalar!(
+        fetch_one,
         ctx.conn(),
-        "UPDATE event_invitations SET closed_at = now()
-         WHERE event_id = $1 AND email = $2 AND closed_at IS NULL",
+        "SELECT EXISTS (SELECT 1 FROM event_invitations
+                        WHERE event_id = $1 AND email = $2 AND from_list AND closed_at IS NULL)",
         event_id,
         &email
     );
-    let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
+    if on_list && !args.helper {
+        return Err(AppError::bad_request("invitation.onList"));
+    }
+    // Sellers hear of the bazaar once it is published (#376); helpers prepare it
+    let waits = !args.helper && !is_published(&event);
+    if waits {
+        let sells: bool = sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM users u JOIN event_roles r ON r.user_id = u.id
+                            WHERE r.event_id = $1
+                              AND lower(btrim(COALESCE(u.email, u.contact_email))) = $2)",
+            event_id,
+            &email
+        );
+        if sells {
+            return Err(AppError::bad_request("invitation.sellsAlready"));
+        }
+    }
+
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO event_invitations (event_id, email, helper, invited_by, token_hash)
-         VALUES ($1, $2, $3, $4, $5)",
+        "UPDATE event_invitations SET closed_at = now()
+         WHERE event_id = $1 AND email = $2 AND NOT from_list AND closed_at IS NULL",
+        event_id,
+        &email
+    );
+    if waits {
+        // No link yet: `invitationLists.sendDue` makes it with the mail
+        sql_exec!(
+            ctx.conn(),
+            "INSERT INTO event_invitations (event_id, email, helper, invited_by, send_at)
+             VALUES ($1, $2, false, $3, now())",
+            event_id,
+            &email,
+            viewer
+        );
+        ctx.touch(Topic::Event(event_id));
+        return Ok(Sent {
+            success: true,
+            waits: true,
+        });
+    }
+    let token = new_token();
+    sql_exec!(
+        ctx.conn(),
+        "INSERT INTO event_invitations (event_id, email, helper, invited_by, token_hash, sent_at)
+         VALUES ($1, $2, $3, $4, $5, now())",
         event_id,
         &email,
         args.helper,
@@ -127,51 +187,49 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Success> {
     )
     .flatten()
     .unwrap_or_default();
-    let path = format!("/invite/{token}");
-    let when = format_range(event.start_date, Some(event.end_date), locale);
-    let place = [
-        Some(event.location.clone()).filter(|text| !text.is_empty()),
-        event.city.clone(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(", ");
-    let title = event.title.clone();
     notifications::notify_address(ctx, email, locale, |t: T| {
-        let values = [("event", title.as_str()), ("name", inviter_name.as_str())];
-        let mut rows = vec![
-            Detail {
-                label: t.t("reminder.bazaar", &[]),
-                value: title.clone(),
-            },
-            Detail {
-                label: t.t("invitation.when", &[]),
-                value: when.clone(),
-            },
-        ];
-        if !place.is_empty() {
-            rows.push(Detail {
-                label: t.t("reminder.location", &[]),
-                value: place.clone(),
-            });
-        }
-        let role = if args.helper { "helper" } else { "seller" };
-        Content {
-            subject: t.t("invitation.subject", &values),
-            heading: t.t("invitation.heading", &values),
-            paragraphs: vec![
-                t.t(&format!("invitation.{role}"), &values),
-                t.t("invitation.next", &[]),
-            ],
-            details: rows,
-            link: t.link("invitation.link", path.clone()),
-            footnote: Some(t.t("invitation.footnote", &[])),
-            category: None,
-        }
+        mail(&event, args.helper, &inviter_name, &token, t)
     })
     .await?;
-    Ok(Success { success: true })
+    Ok(Sent {
+        success: true,
+        waits: false,
+    })
+}
+
+/// The mail to a single person, now or once the bazaar is published.
+pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T) -> Content {
+    let values = [("event", event.title.as_str()), ("name", inviter)];
+    let mut details = vec![
+        Detail {
+            label: t.t("reminder.bazaar", &[]),
+            value: event.title.clone(),
+        },
+        Detail {
+            label: t.t("invitation.when", &[]),
+            value: format_range(event.start_date, Some(event.end_date), t.0),
+        },
+    ];
+    let place = event.place();
+    if !place.is_empty() {
+        details.push(Detail {
+            label: t.t("reminder.location", &[]),
+            value: place,
+        });
+    }
+    let role = if helper { "helper" } else { "seller" };
+    Content {
+        subject: t.t("invitation.subject", &values),
+        heading: t.t("invitation.heading", &values),
+        paragraphs: vec![
+            t.t(&format!("invitation.{role}"), &values),
+            t.t("invitation.next", &[]),
+        ],
+        details,
+        link: t.link("invitation.link", format!("/invite/{token}")),
+        footnote: Some(t.t("invitation.footnote", &[])),
+        ..Content::default()
+    }
 }
 
 #[derive(Deserialize)]
@@ -211,6 +269,8 @@ struct OpenInvitation {
     id: Uuid,
     email: String,
     helper: bool,
+    /// Written, but the mail goes out once the bazaar is published
+    waits: bool,
     #[serde(with = "ms")]
     sent_at: chrono::DateTime<chrono::Utc>,
 }
@@ -222,19 +282,20 @@ async fn list_open(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<OpenInvitati
         return Err(AppError::forbidden("auth.forbidden"));
     }
     ctx.read(Topic::Event(args.event_id.0));
-    let rows: Vec<(Uuid, String, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
+    let rows: Vec<(Uuid, String, bool, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT id, email, helper, created_at FROM event_invitations
-         WHERE event_id = $1 AND closed_at IS NULL ORDER BY created_at DESC",
+        "SELECT id, email, helper, sent_at IS NULL, created_at FROM event_invitations
+         WHERE event_id = $1 AND closed_at IS NULL AND NOT from_list ORDER BY created_at DESC",
         args.event_id.0
     );
     Ok(rows
         .into_iter()
-        .map(|(id, email, helper, sent_at)| OpenInvitation {
+        .map(|(id, email, helper, waits, sent_at)| OpenInvitation {
             id,
             email,
             helper,
+            waits,
             sent_at,
         })
         .collect())
@@ -246,76 +307,161 @@ struct TokenArgs {
     token: String,
 }
 
+#[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct InvitationView {
     /// Whoever holds the link got it at this address
     email: String,
     helper: bool,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    /// Kept for them: they had it at the bazaars before
+    seller_number: Option<i32>,
+    /// The fee group the organizer put them in
+    fee_group: Option<String>,
+    /// They said no; the link still lets them change their mind
+    declined: bool,
     event: EventDetails,
 }
 
 /// What the invited person sees; the link alone opens it, without an account yet. Also for
 /// bazaars that visitors cannot see otherwise. Nothing once used, taken back or over.
 async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<InvitationView>> {
-    let row: Option<(Uuid, String, bool)> = sql_as!(
-        fetch_optional,
-        ctx.conn(),
-        "SELECT event_id, email, helper FROM event_invitations
-         WHERE token_hash = $1 AND closed_at IS NULL",
-        token_hash(&args.token)
-    );
-    let Some((event_id, email, helper)) = row else {
+    let row: Option<Invitation> = by_token(ctx, &args.token).await?;
+    let Some(invitation) = row else {
         return Ok(None);
     };
-    ctx.read(Topic::Event(event_id));
-    let Some(event) = docs::event(ctx.conn(), event_id).await? else {
+    ctx.read(Topic::Event(invitation.event_id));
+    let Some(event) = docs::event(ctx.conn(), invitation.event_id).await? else {
         return Ok(None);
     };
     if event.moderation.is_some() || event.end_date < chrono::Utc::now() {
         return Ok(None);
     }
+    let fee_group = invitation.group_of(&event).map(|group| group.label);
+    let seller_number = invitation.number_at(&event);
     Ok(Some(InvitationView {
-        email,
-        helper,
+        email: invitation.email,
+        helper: invitation.helper,
+        first_name: invitation.first_name,
+        last_name: invitation.last_name,
+        seller_number,
+        fee_group,
+        declined: invitation.declined_at.is_some(),
         event: details(ctx, event, false).await?,
     }))
 }
 
-/// Whether the link fits this event and account; the answer is whether it makes a helper.
-pub async fn check(ctx: &mut Ctx, event: Uuid, token: &str, user: Uuid) -> AppResult<bool> {
-    let row: Option<(String, bool)> = sql_as!(
-        fetch_optional,
-        ctx.conn(),
-        "SELECT email, helper FROM event_invitations
-         WHERE token_hash = $1 AND event_id = $2 AND closed_at IS NULL",
-        token_hash(token),
+/// An invitation that is still open.
+#[derive(Clone, sqlx::FromRow)]
+pub struct Invitation {
+    pub id: Uuid,
+    pub event_id: Uuid,
+    pub email: String,
+    pub helper: bool,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub seller_number: Option<i32>,
+    pub fee_group_id: Option<String>,
+    pub invited_by: Option<Uuid>,
+    pub declined_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+const INVITATION_COLUMNS: &str = "id, event_id, email, helper, first_name, last_name,
+    seller_number, fee_group_id, invited_by, declined_at";
+
+impl Invitation {
+    /// The number kept for them, while the labels of the bazaar show it.
+    pub fn number_at(&self, event: &docs::Event) -> Option<i32> {
+        self.seller_number.filter(|_| keeps_seller_numbers(event))
+    }
+
+    /// The fee group they were put in, while the bazaar still has it.
+    pub fn group_of(&self, event: &docs::Event) -> Option<FeeGroup> {
+        let id = self.fee_group_id.as_ref()?;
         event
+            .resolved_features()
+            .fee_groups
+            .into_iter()
+            .find(|group| &group.id == id)
+    }
+}
+
+/// The open invitation behind a link, from its first mail or the reminder.
+async fn by_token(ctx: &mut Ctx, token: &str) -> sqlx::Result<Option<Invitation>> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {INVITATION_COLUMNS} FROM event_invitations
+         WHERE (token_hash = $1 OR reminder_token_hash = $1) AND closed_at IS NULL"
+    )))
+    .bind(token_hash(token))
+    .fetch_optional(ctx.conn())
+    .await
+}
+
+/// The entry on the list of regulars for someone who joins without their link: their number
+/// and fee group wait for them all the same, also when they left and come back.
+pub async fn reserved_for(
+    ctx: &mut Ctx,
+    event: Uuid,
+    user: Uuid,
+) -> sqlx::Result<Option<Invitation>> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {INVITATION_COLUMNS} FROM event_invitations
+         WHERE event_id = $1 AND from_list
+           AND (joined_by = $2 OR (closed_at IS NULL AND email =
+                (SELECT lower(btrim(u.email)) FROM users u WHERE u.id = $2)))
+         ORDER BY closed_at NULLS FIRST LIMIT 1"
+    )))
+    .bind(event)
+    .bind(user)
+    .fetch_optional(ctx.conn())
+    .await
+}
+
+/// The person says no: no reminder, and the organizer sees it. The link stays valid, so they
+/// can still change their mind.
+async fn decline(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Success> {
+    let invitation = by_token(ctx, &args.token)
+        .await?
+        .ok_or_else(|| AppError::bad_request("invitation.invalid"))?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET declined_at = COALESCE(declined_at, now()) WHERE id = $1",
+        invitation.id
     );
-    let (email, helper) = row.ok_or_else(|| AppError::bad_request("invitation.invalid"))?;
+    ctx.touch(Topic::Event(invitation.event_id));
+    Ok(Success { success: true })
+}
+
+/// Whether the link fits this event and account; the answer is the invitation.
+pub async fn check(ctx: &mut Ctx, event: Uuid, token: &str, user: Uuid) -> AppResult<Invitation> {
+    let invitation = by_token(ctx, token)
+        .await?
+        .filter(|invitation| invitation.event_id == event)
+        .ok_or_else(|| AppError::bad_request("invitation.invalid"))?;
     let account = docs::user(ctx.conn(), user)
         .await?
         .and_then(|user| user.email);
-    if account.as_deref().map(normalize_email).as_deref() != Some(email.as_str()) {
+    if account.as_deref().map(normalize_email).as_ref() != Some(&invitation.email) {
         return Err(AppError::forbidden("invitation.otherAccount"));
     }
-    Ok(helper)
+    Ok(invitation)
 }
 
 /// After joining: the link is used up, and a helper invitation takes effect.
-pub async fn redeem(
-    ctx: &mut Ctx,
-    event: Uuid,
-    token: &str,
-    user: Uuid,
-    helper: bool,
-) -> AppResult<()> {
+pub async fn redeem(ctx: &mut Ctx, invitation: &Invitation, user: Uuid) -> AppResult<()> {
+    let event = invitation.event_id;
     sql_exec!(
         ctx.conn(),
-        "UPDATE event_invitations SET closed_at = now() WHERE token_hash = $1",
-        token_hash(token)
+        "UPDATE event_invitations SET closed_at = COALESCE(closed_at, now()), joined_by = $2,
+           declined_at = NULL
+         WHERE id = $1",
+        invitation.id,
+        user
     );
-    if helper && !event_roles::has_role(ctx.conn(), event, user, Role::Organizer).await? {
+    if invitation.helper && !event_roles::has_role(ctx.conn(), event, user, Role::Organizer).await?
+    {
         event_roles::add_role(ctx, event, user, Role::Coorganizer).await?;
         // Helpers may pay the fees of a helper group (#302)
         super::fee_groups::after_role_change(ctx, event, user).await?;
@@ -326,6 +472,7 @@ pub async fn redeem(
 
 /// Used by the retention job: addresses of people who may never have answered.
 pub const CLEAN_UP_SQL: &str = "DELETE FROM event_invitations i USING events e
-     WHERE e.id = i.event_id AND (e.end_date < now() OR i.closed_at < now() - make_interval(days => $1))";
-/// Closed rows only count for the daily limit
+     WHERE e.id = i.event_id AND (e.end_date < now() OR NOT i.from_list AND i.closed_at < now() - make_interval(days => $1))";
+/// Closed single invitations only count for the daily limit. The list of regulars stays until
+/// the bazaar is over: it shows who joined and keeps the numbers.
 pub const CLOSED_DAYS: i32 = 2;

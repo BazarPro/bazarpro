@@ -31,16 +31,16 @@ jobs:
           postgres:17-alpine -c fsync=off > /tmp/postgres.log 2>&1 &)
       # development, the target of the pull request; right after a release it holds the
       # released code
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: development
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: backend
       - name: Build the backend
         run: cargo build --manifest-path backend/Cargo.toml
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -48,7 +48,7 @@ jobs:
       # The image model of the photo suggestions (scripts/fetch-photo-model.ts): fetched from
       # Hugging Face once and shared, not by every job and push
       - name: Cache the photo model
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models
           key: photo-model-${{ hashFiles('src/lib/photoSuggestions/model.ts') }}

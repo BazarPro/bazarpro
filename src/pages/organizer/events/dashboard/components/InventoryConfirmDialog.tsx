@@ -23,6 +23,8 @@ interface InventoryConfirmDialogProps {
   productTitle?: string;
   /** For “undo sale” only: what the buyer paid and gets back. */
   saleAmount?: number;
+  /** For “undo sale” only: the bazaar takes price offers, which open again */
+  priceOffers?: boolean;
   /** For “accept product” only: event location categories (empty / undefined = no dropdown). */
   locationCategories?: Doc<'eventLocationCategories'>[] | undefined;
   /** For “accept product” only: current organizer note (e.g. key board hook). */
@@ -44,6 +46,7 @@ export function InventoryConfirmDialog({
   type,
   productTitle,
   saleAmount,
+  priceOffers,
   locationCategories,
   initialNote,
   idCheck,
@@ -69,13 +72,16 @@ export function InventoryConfirmDialog({
       case 'undoSale':
         return {
           title: t('confirm.undoSaleTitle'),
-          description: t('confirm.undoSaleText', {
-            title: productTitle,
-            money:
-              saleAmount !== undefined
-                ? t('confirm.theAmount', { amount: formatPrice(saleAmount) })
-                : t('confirm.theirMoney'),
-          }),
+          description: [
+            t('confirm.undoSaleText', {
+              title: productTitle,
+              money:
+                saleAmount !== undefined
+                  ? t('confirm.theAmount', { amount: formatPrice(saleAmount) })
+                  : t('confirm.theirMoney'),
+            }),
+            ...(priceOffers ? [t('confirm.undoSaleOffers')] : []),
+          ].join(' '),
           actionLabel: t('confirm.undoSaleAction'),
         };
       case 'undoReturn':

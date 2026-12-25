@@ -16,8 +16,15 @@ export const BAZAAR_TYPE_PAGES = {
 /** BazarPro next to other bazaar software, for searches like "Basarlino Alternative". */
 export const COMPARISON_PAGE = '/vergleich';
 
+/** How to move to BazarPro from other bazaar software or a spreadsheet. */
+export const SWITCH_PAGE = '/umstieg';
+
 /** The pages above, written for search engines. */
-export const SEARCH_PAGE_ROUTES: string[] = [...Object.values(BAZAAR_TYPE_PAGES), COMPARISON_PAGE];
+export const SEARCH_PAGE_ROUTES: string[] = [
+  ...Object.values(BAZAAR_TYPE_PAGES),
+  COMPARISON_PAGE,
+  SWITCH_PAGE,
+];
 
 /** Advertising for BazarPro itself: pages of the marketing site (apps/site), not of the app. */
 export const MARKETING_ROUTES = [

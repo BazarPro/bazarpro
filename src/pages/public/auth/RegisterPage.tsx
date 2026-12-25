@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { CREATE_DRAFT_PATH } from '../../../lib/eventDraft';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/constants';
@@ -11,13 +12,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { useRedirectAfterLogin, BROWSE_EVENTS_PATH } from '../../../hooks/useRedirectAfterLogin';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { AuthFormSkeleton } from '../../../components/ui/loading';
 import { useEffect, useMemo, useState } from 'react';
 import { EmailVerificationForm } from './components/EmailVerificationForm';
 import { OAuthButtons } from './components/OAuthButtons';
 import { AuthPage } from './components/AuthPage';
 import { useResendLimit } from './useResendLimit';
+import { usePendingVerification } from './usePendingVerification';
 import { toast } from 'sonner';
 import { useLocation } from 'react-router-dom';
 import { apiErrorCode, appErrorData, getUserFacingErrorMessage } from '../../../lib/errors';
@@ -48,7 +49,9 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = usePendingVerification();
+  /** Registering again with an address that has an account: the way to the login */
+  const [existingEmail, setExistingEmail] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [verificationSucceeded, setVerificationSucceeded] = useState(false);
@@ -71,11 +74,15 @@ export function RegisterPage() {
 
   useEffect(() => {
     // Coming from the wizard the choice is made: the user is creating a bazaar
-    if (!redirectAfterLogin || verificationEmail || joinEventId || returnTo === CREATE_DRAFT_PATH) {
+    if (!redirectAfterLogin || isVerifying || joinEventId || returnTo === CREATE_DRAFT_PATH) {
       return;
     }
     setFlowSelectionOnboardingPending();
-  }, [redirectAfterLogin, verificationEmail, joinEventId, returnTo]);
+  }, [redirectAfterLogin, isVerifying, joinEventId, returnTo]);
+
+  useEffect(() => {
+    if (redirectAfterLogin && !isVerifying) setVerificationEmail(null);
+  }, [redirectAfterLogin, isVerifying, setVerificationEmail]);
 
   const {
     register,
@@ -119,7 +126,7 @@ export function RegisterPage() {
         setVerificationEmail(null);
         setVerificationCode('');
         setVerificationSucceeded(true);
-        toast.success(i18n.t('verify.confirmed', { ns: 'auth' }));
+        // "Erfolgreich angemeldet" follows on its own (useRedirectAfterLogin)
       })
       .catch(() => {
         setError(i18n.t('register.linkInvalid', { ns: 'auth' }));
@@ -127,13 +134,14 @@ export function RegisterPage() {
       .finally(() => {
         setIsVerifying(false);
       });
-  }, [location.search, signIn]);
+  }, [location.search, setVerificationEmail, signIn]);
 
   const onSubmit = async (data: RegisterFormData) => {
     if (!isRegistrationEnabled) return;
 
     setError('');
     setInfo('');
+    setExistingEmail(null);
 
     try {
       const result = await signIn('password', {
@@ -154,7 +162,7 @@ export function RegisterPage() {
       console.error(err);
       const code = apiErrorCode(err);
       if (code === 'ACCOUNT_ALREADY_EXISTS') {
-        setError(t('register.exists'));
+        setExistingEmail(data.email);
       } else if (code === 'ACCOUNT_DELETED' || code === 'ACCOUNT_BANNED') {
         setError(t('register.deletedOrBanned'));
       } else {
@@ -183,7 +191,6 @@ export function RegisterPage() {
         setVerificationEmail(null);
         setVerificationCode('');
         setVerificationSucceeded(true);
-        toast.success(t('verify.confirmed'));
       })
       .catch((err) => {
         setError(
@@ -225,7 +232,8 @@ export function RegisterPage() {
     return <AuthFormSkeleton />;
   }
 
-  if (redirectAfterLogin && !verificationEmail) {
+  // Signed in elsewhere meanwhile, e.g. by the link in the mail: no code needed anymore
+  if (redirectAfterLogin && !isVerifying) {
     return <Navigate to={postAuthRedirectPath} replace />;
   }
 
@@ -256,7 +264,20 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthPage testId="register-form">
+    <AuthPage
+      testId="register-form"
+      // The code entry comes back after a reload, so it needs a way out
+      {...(verificationEmail
+        ? {
+            onBack: () => {
+              setVerificationEmail(null);
+              setVerificationCode('');
+              setError('');
+              setInfo('');
+            },
+          }
+        : {})}
+    >
       {!verificationEmail ? (
         <div className="space-y-4 sm:space-y-6">
           <div className="sm:space-y-1">
@@ -266,17 +287,32 @@ export function RegisterPage() {
             <p className="text-sm text-muted-foreground sm:text-base">{t('register.subtitle')}</p>
           </div>
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+          {error && <Notice variant="destructive">{error}</Notice>}
+          {existingEmail && (
+            <Notice
+              variant="warning"
+              role="alert"
+              title={t('register.exists')}
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    navigate(
+                      loginPath(joinEventId ? postAuthRedirectPath : (returnTo ?? undefined)),
+                      { state: { email: existingEmail } }
+                    )
+                  }
+                >
+                  {t('register.toLoginShort')}
+                </Button>
+              }
+            >
+              {t('register.existsHint')}
+            </Notice>
           )}
 
-          {info && (
-            <Alert>
-              <AlertDescription>{info}</AlertDescription>
-            </Alert>
-          )}
+          {info && <Notice role="status">{info}</Notice>}
 
           <OAuthButtons returnTo={postAuthRedirectPath} disabled={!isRegistrationEnabled} />
 

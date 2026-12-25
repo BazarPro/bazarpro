@@ -5,6 +5,8 @@
 //! The user document leaves out the secrets (verification, check-in and unsubscribe
 //! tokens), which would otherwise reach organizers in seller lists.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Serialize;
@@ -185,6 +187,12 @@ pub struct Event {
     /// The cron returned the items left over after the bazaar (#305)
     #[serde(with = "ms_opt")]
     pub leftovers_returned_at: Option<DateTime<Utc>>,
+    /// Not published before `publish_at`, without one until the organizer does it (#376);
+    /// see `events::is_published`
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub held_back: bool,
+    #[serde(with = "ms_opt")]
+    pub publish_at: Option<DateTime<Utc>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -234,6 +242,8 @@ struct EventRow {
     hidden_reason: Option<String>,
     organizer_id: Uuid,
     leftovers_returned_at: Option<DateTime<Utc>>,
+    held_back: bool,
+    publish_at: Option<DateTime<Utc>>,
 }
 
 impl From<EventRow> for Event {
@@ -299,6 +309,8 @@ impl From<EventRow> for Event {
             moderation: moderation(row.hidden_at, row.hidden_by, row.hidden_reason),
             organizer_id: row.organizer_id,
             leftovers_returned_at: row.leftovers_returned_at,
+            held_back: row.held_back,
+            publish_at: row.publish_at,
         }
     }
 }
@@ -342,7 +354,7 @@ pub const EVENT_COLUMNS: &str = concat!(
     e.commission, e.sale_fee_fixed, e.sale_fee_percentage, e.features, e.dropoff_start,
     e.dropoff_end, e.pickup_start, e.pickup_end, e.logistics_note, e.reminder_day_before_sent_for,
     e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id,
-    e.leftovers_returned_at"
+    e.leftovers_returned_at, e.held_back, e.publish_at"
 );
 
 pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Event>> {
@@ -540,11 +552,14 @@ pub struct EventProduct {
     /// Returned by the cron after the bazaar, not by a person (#305)
     #[serde(with = "ms_opt")]
     pub auto_returned_at: Option<DateTime<Utc>>,
+    /// Returned by settling the seller (#411)
+    #[serde(skip)]
+    pub returned_by_settlement: bool,
 }
 
 pub const EVENT_PRODUCT_COLUMNS: &str = "ep.id, ep.created_at, ep.event_id, ep.product_id,
     ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note,
-    ep.auto_returned_at";
+    ep.auto_returned_at, ep.returned_by_settlement";
 
 #[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]
@@ -573,6 +588,8 @@ pub struct EventSeller {
     pub fee_cap_credit: Option<Decimal>,
     /// Fee group the seller chose or the team put them in (#302)
     pub fee_group_id: Option<String>,
+    #[serde(skip)]
+    pub bonuses: Vec<String>,
     /// When the team confirmed, assigned or took away the group
     #[serde(with = "ms_opt")]
     pub fee_group_decided_at: Option<DateTime<Utc>>,
@@ -590,7 +607,9 @@ pub struct EventSeller {
 pub const EVENT_SELLER_COLUMNS: &str =
     "id, created_at, event_id, user_id, total_fee, commission_fee,
     sale_fee_fixed, sale_fee_percentage, payout_amount, payout_received, number, intake_fee,
-    intake_fee_items, fee_cap_credit, fee_group_id, fee_group_decided_at, fee_group_label,
+    intake_fee_items, fee_cap_credit, fee_group_id,
+    COALESCE((SELECT b.groups FROM volunteer_bonuses b WHERE b.event_id=event_sellers.event_id
+      AND b.user_id=event_sellers.user_id), '{}') AS bonuses, fee_group_decided_at, fee_group_label,
     commission_percent, min_commission, private_seller_confirmed_at, seller_snapshot";
 
 pub async fn event_seller(
@@ -606,6 +625,25 @@ pub async fn event_seller(
     .bind(user_id)
     .fetch_optional(conn)
     .await
+}
+
+/// The seller rows of an event, by user.
+pub async fn event_sellers(
+    conn: &mut PgConnection,
+    event_id: Uuid,
+) -> sqlx::Result<HashMap<Uuid, EventSeller>> {
+    let sellers: Vec<EventSeller> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_SELLER_COLUMNS} FROM event_sellers WHERE event_id = $1"
+        )),
+        event_id
+    );
+    Ok(sellers
+        .into_iter()
+        .map(|seller| (seller.user_id, seller))
+        .collect())
 }
 
 #[skip_serializing_none]

@@ -1,14 +1,21 @@
 {
   "purchaseProof": {
     "title": "Kaufnachweise",
-    "off": "Deaktiviert",
-    "request": "Auf Wunsch",
-    "suggest": "Nach Preis oder Kategorie vorauswählen",
-    "all": "Für alle Artikel erstellen",
-    "notice": "Der Käufer erhält den Namen des Verkäufers. Vorab alle Verkäufer informieren und ihre Beauftragung sicherstellen, auch bei Anmeldung vor Ort.",
-    "minimum": "Ab Verkaufspreis in € oder für ausgewählte Kategorien",
+    "info": "An der Kasse entsteht ein Beleg mit Artikel, Preis, Angaben wie der Rahmennummer und dem Namen des Verkäufers. Der Käufer öffnet ihn 30 Tage lang per QR-Code oder über den Link in der Belegmail.",
+    "notice": "Der Käufer erfährt den Namen des Verkäufers. Informiert vorab alle Verkäufer und lasst euch beauftragen, auch bei einer Anmeldung vor Ort.",
+    "mode": "Für welche Artikel?",
+    "modeInfo": "An der Kasse lässt sich die Auswahl für jeden Artikel ändern, außer bei „Immer“.",
+    "request": "Auf Wunsch des Käufers",
+    "suggest": "Nach Preis oder Kategorie",
+    "all": "Immer, für alle Artikel",
+    "minimum": "Ab diesem Verkaufspreis",
+    "minimumInfo": "Artikel ab diesem Preis sind an der Kasse vorausgewählt, egal aus welcher Kategorie. Leer: Der Preis zählt nicht.",
+    "categories": "Immer bei diesen Kategorien",
+    "categoriesInfo": "Artikel daraus sind vorausgewählt, auch wenn sie weniger kosten. Zur Wahl stehen die Kategorien, die der Basar annimmt.",
     "address": "Anschrift des Verkäufers aufnehmen",
-    "contact": "Käufer können dem jeweiligen Verkäufer ihre Daten freiwillig übermitteln",
+    "addressInfo": "Im Nachweis steht dann neben dem Namen auch die Anschrift, z. B. für den Kaufvertrag bei einem Fahrrad.",
+    "contact": "Käufer dürfen dem Verkäufer ihre Daten schicken",
+    "contactInfo": "Auf der Seite des Nachweises kann der Käufer freiwillig Name, E-Mail-Adresse und Anschrift freigeben. Der Verkäufer sieht sie in seinem Nachweis. Die Einwilligung lässt sich widerrufen.",
     "offline": "Nach dem Abgleich kommt der Link per E-Mail. Ohne E-Mail muss der Käufer den QR-Code dann an dieser Kasse scannen.",
     "delivery": "Ausgewählte Nachweise sind 30 Tage per QR-Code und über die Belegmail abrufbar. Die E-Mail-Adresse vor dem Kassieren prüfen.",
     "coding": "Fahrradcodierung (optional, nur im Nachweis)",
@@ -18,23 +25,13 @@
     "synced": "Kaufnachweise nach dem Abgleich",
     "pending": "Der QR-Code ist nach dem Abgleich an dieser Kasse abrufbar."
   },
-  "offlineChanges": {
-    "back": "Zurück zur Artikelliste",
-    "pending": "Noch nicht synchronisiert ({{count}})",
-    "local": "Nur auf diesem Gerät",
-    "sale": "Verkauf",
-    "note": "Teamnotiz geändert",
-    "intake": "Sammelannahme",
-    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
-    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter."
-  },
   "form": {
     "titleShort": "Titel muss mindestens 3 Zeichen haben",
     "descriptionShort": "Beschreibung muss mindestens 10 Zeichen haben",
     "locationRequired": "Ort ist erforderlich",
-    "invalidStart": "Ungültiges Startdatum",
+    "invalidStart": "Bitte ein Datum wählen",
     "startInFuture": "Startdatum muss in der Zukunft liegen (frühestens morgen)",
-    "invalidEnd": "Ungültiges Enddatum",
+    "invalidEnd": "Bitte ein Enddatum wählen",
     "categoryRequired": "Mindestens eine Kategorie wählen",
     "contactRequired": "Kontaktinfo erforderlich",
     "maxDiscountRequired": "Bitte einen Höchstrabatt angeben",
@@ -47,22 +44,22 @@
     "noteMax": "Höchstens 2000 Zeichen",
     "endAfterStart": "Enddatum muss nach dem Startdatum liegen",
     "discountInEvent": "Der Rabattbeginn muss innerhalb des Basars liegen",
-    "templateApplied": "Daten von Vorlage übernommen. Bitte Daten anpassen.",
+    "templateApplied": "Alles aus „{{event}}“ übernommen. Wähle nur noch den Termin.",
     "updated": "Basar gespeichert",
     "created": "Basar angelegt",
     "saveFailed": "Basar konnte nicht gespeichert werden",
     "notFound": "Basar nicht gefunden",
     "newTitle": "Neuen Basar anlegen",
-    "template": "Daten übernehmen",
-    "templateHint": "Oder nimm einen deiner vergangenen Basare als Vorlage.",
-    "chooseTemplate": "Vorlage wählen…",
+    "template": "Wie beim letzten Mal?",
+    "templateHint": "Einstellungen, Bild, Team und Stammverkäufer kommen mit.",
+    "chooseTemplate": "Basar wählen…",
     "creationDisabled": "Die Erstellung neuer Basare ist derzeit deaktiviert.",
     "running": "Der Basar läuft: Datum, Provision und Sichtbarkeit sind bis zum Ende gesperrt.",
     "locked": "Gesperrt",
     "adminUnlocked": "Du bist Admin: Du kannst alle Einstellungen ändern, auch die, die für Veranstalter gesperrt sind (z. B. Datum, Provision und Gebühren während des Basars oder nach der Anmeldung der ersten Verkäufer). Prüfe Änderungen an Gebühren und Direktverkauf gut, sie wirken sich auf die Abrechnung aus.",
     "creating": "Wird erstellt…",
     "draftSaved": "Entwurf gespeichert",
-    "draftSavedHint": "Du findest ihn auf deiner Startseite und machst dort weiter, wo du aufgehört hast.",
+    "draftSavedHint": "Du findest ihn unter „Alle Basare“ und machst dort weiter, wo du aufgehört hast.",
     "continueLater": "Später weitermachen",
     "draftSaveFailed": "Entwurf konnte nicht gespeichert werden",
     "draftDiscardFailed": "Entwurf konnte nicht verworfen werden",
@@ -181,6 +178,10 @@
     "questions": "Fragen an den Verkäufer",
     "questionsText": "Käufer stellen öffentlich Fragen zu einem Artikel, der Verkäufer antwortet. Die Antworten sehen alle, das spart doppelte Fragen.",
     "photosOptional": "Artikel ohne Foto erlauben",
+    "volunteerPlan": "Helferplan",
+    "volunteerPlanText": "Plane Schichten und Mitbringlisten. Verkäufer tragen sich auf der Basarseite selbst ein. Der Helferplan steht danach im Menü des Basars. Ausschalten geht nur, solange niemand eingetragen ist.",
+    "volunteerPlanOff": "Der Helferplan ist für diesen Basar ausgeschaltet. Mit ihm planst du Schichten und Mitbringlisten, für die sich Verkäufer selbst eintragen.",
+    "volunteerPlanOpen": "In den Einstellungen einschalten",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
     "publicCatalog": "Artikel online zeigen",
     "publicCatalogText": "Besucher sehen die Artikel online mit Preis und Fotos, sobald sie abgegeben sind; verkaufte verschwinden. Ausgeschaltet gibt es keine Online-Liste – vor Ort zeigt das QR-Etikett trotzdem den Preis. Preisvorschläge und Fragen gibt es nur mit Online-Liste.",
@@ -263,7 +264,10 @@
       "connectedText": "Dein SumUp-Konto ist verbunden.",
       "connectShort": "Einmal verbinden, dann kassieren alle Kassen deines Teams damit.",
       "soloNone": "Noch kein SumUp Solo gekoppelt."
-    }
+    },
+    "labelMarkSellerNumber": "Verkäufernummer dieses Basars",
+    "labelMarkSellerNumberHint": "Helfer sortieren nach der Nummer zurück. Stammverkäufer behalten ihre Nummer, auch beim Import aus einem anderen Programm.",
+    "labelMarkSellerNumberWarning": "Diese Etiketten gelten nur bei diesem Basar. Für jeden anderen müssen Verkäufer neue drucken. Mit Universal-Etiketten entfällt das."
   },
   "logistics": {
     "title": "Abgabe & Abholung",
@@ -310,14 +314,14 @@
     "resubmitted": "Prüfungsanfrage wurde erneut gesendet",
     "resubmitFailed": "Fehler beim Senden der Anfrage",
     "rejectedTitle": "Basar wurde abgelehnt",
-    "reviewTitle": "Basar wird geprüft",
+    "reviewTitle": "Basar wird geprüft.",
     "rejectedText": "Dein Basar wurde leider abgelehnt. Grund: <strong>{{reason}}</strong>",
     "resubmit": "Erneut einreichen",
     "resubmitTitle": "Basar erneut zur Prüfung einreichen?",
     "resubmitText": "Bitte stelle sicher, dass du die oben genannten Ablehnungsgründe behoben hast, bevor du den Basar erneut einreichst.",
     "sending": "Wird gesendet…",
     "resubmitConfirm": "Ja, erneut einreichen",
-    "reviewText": "Dieser öffentliche Basar wird derzeit von einem Administrator geprüft. Sobald er freigegeben wurde, ist er für alle sichtbar.",
+    "reviewText": "Sobald wir ihn freigegeben haben, ist er für alle sichtbar.",
     "publicView": "Öffentliche Ansicht",
     "products": "Artikel",
     "participants": "Teilnehmer",
@@ -357,7 +361,13 @@
     "sellersTile": "Verkäufer",
     "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
     "qrShort": "QR-Code",
-    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
+    "volunteersTile": "Helferplan",
+    "again": {
+      "title": "Bereit für den nächsten?",
+      "text": "Einstellungen, Team und Stammverkäufer kommen mit, du wählst nur den neuen Termin.",
+      "action": "Nächsten Basar anlegen"
+    }
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -428,7 +438,8 @@
     "maxFees": "Höchstens {{amount}} € Gebühren pro Verkäufer",
     "feeGroups_one": "Gebührengruppe: {{groups}}",
     "feeGroups_other": "Gebührengruppen: {{groups}}",
-    "cardPayments": "Kartenzahlung an der Kasse"
+    "cardPayments": "Kartenzahlung an der Kasse",
+    "labelMarkSellerNumber": "Etikett mit Verkäufernummer, nur für diesen Basar"
   },
   "sellers": {
     "sortSheets": "Sortierblätter",
@@ -441,6 +452,7 @@
     "broadcast": "Nachricht an Verkäufer",
     "walkIn": "Verkäufer ohne Konto",
     "search": "Name, E-Mail oder Nummer",
+    "searchName": "Name oder Nummer",
     "all": "Alle",
     "open": "Offen",
     "paid": "Bezahlt",
@@ -462,11 +474,11 @@
     "appointHelper": "Helfer ernennen",
     "revoke": "Rechte entziehen",
     "appointText": "Was darf <b>{{name}}</b> bei diesem Basar tun?",
-    "revokeText": "Möchtest du <b>{{name}}</b> die Helfer-Rechte wirklich entziehen? Der Nutzer hat danach nur noch Zugriff auf seine eigenen Verkäufer-Funktionen.",
+    "revokeText": "Möchtest du <b>{{name}}</b> die Helfer-Rechte wirklich entziehen? Danach bleiben nur die eigenen Verkäufer-Funktionen und Rechte aus Schichten im Helferplan.",
     "appoint": "Als Helfer ernennen",
     "noAccess": "Keine Berechtigung",
     "addHelper": "Helfer hinzufügen",
-    "noHelpers": "Noch keine Helfer. Über „Helfer hinzufügen“ ernennst du Teilnehmer zu Helfern.",
+    "noHelpers": "Noch keine Helfer. Ernenne Teilnehmer über „Hinzufügen“ oder trage sie im Helferplan ein.",
     "sortClash_one": "{{count}} Korb hat dasselbe Muster wie ein anderer und unterscheidet sich nur im Zusatzbuchstaben.",
     "sortClash_other": "{{count}} Körbe haben dasselbe Muster wie ein anderer und unterscheiden sich nur im Zusatzbuchstaben. Die Sortierblätter weisen darauf hin.",
     "sortClashNote": "Achtung: Ein anderer Korb hat dasselbe Muster. Achte auf das dunkle Kästchen mit dem Zusatzbuchstaben: Etiketten ohne Kästchen gehören in den Korb ohne Kästchen.",
@@ -478,6 +490,7 @@
     "invitations": "Offene Einladungen",
     "invitationHelper": "Helfer",
     "invitationSeller": "Verkäufer",
+    "invitationWaits": "E-Mail geht raus, sobald der Basar veröffentlicht ist",
     "revokeInvitation": "Einladung zurückziehen",
     "invitationRevoked": "Einladung zurückgezogen",
     "editPermissions": "Helfer-Rechte ändern",
@@ -485,13 +498,14 @@
     "savePermissions": "Speichern",
     "permissionsSaved": "Rechte von {{name}} gespeichert",
     "permissionsLegend": "Helfer-Rechte",
-    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer.",
+    "permissionsAlways": "Artikel und Teilnehmer ansehen sowie Etiketten und Belege drucken dürfen alle Helfer. Von den Teilnehmern sehen sie Name, Nummer und Stand der Abrechnung.",
     "permissions": {
       "intake": "Warenannahme: Artikel annehmen, Verkäufer vor Ort anlegen",
       "sale": "Kasse: Verkäufe erfassen und stornieren",
       "return": "Rückgabe: Artikel an Verkäufer zurückgeben",
       "payout": "Abrechnung und Auszahlung an Verkäufer",
-      "cashSummary": "Kassensturz und Abrechnungs-Export einsehen"
+      "cashSummary": "Kassensturz einsehen, mit Verkäuferdaten auch den Abrechnungs-Export",
+      "sellerData": "Verkäuferdaten: Kontakt, Adresse und Umsatz der Verkäufer sehen"
     },
     "exclude": "Vom Basar ausschließen",
     "excludeTitle": "{{name}} vom Basar ausschließen?",
@@ -525,7 +539,23 @@
     "unregisterConfirm_other": "{{count}} Verkäufer abmelden",
     "unregistered_one": "{{count}} Verkäufer abgemeldet",
     "unregistered_other": "{{count}} Verkäufer abgemeldet",
-    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet."
+    "unregisteredNone": "Inzwischen haben alle Artikel angemeldet – niemand wurde abgemeldet.",
+    "allRoles": "Alle Rollen",
+    "filterRole": "Nach Rolle filtern",
+    "roleRights": "Rechte in der App",
+    "roleTasks": "Helferplan",
+    "allRights": "Alle Rechte",
+    "byShift": "{{right}} (Schicht)",
+    "shiftRightsStay": "Durch den Helferplan zusätzlich: {{rights}}. Das ändert sich nur über die Schicht.",
+    "roleShort": {
+      "intake": "Warenannahme",
+      "sale": "Kasse",
+      "return": "Rückgabe",
+      "payout": "Auszahlung",
+      "cashSummary": "Kassensturz",
+      "sellerData": "Verkäuferdaten"
+    },
+    "regulars": "Stammverkäufer einladen"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -570,7 +600,13 @@
     "done": "Erledigt, abschließen",
     "feeCap": "Gebühren-Deckel",
     "commissionGroup": "Provision ({{percent}} %, {{group}})",
-    "commissionGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})"
+    "commissionGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})",
+    "running": "Der Basar läuft noch bis {{time}} Uhr",
+    "stillOnSale_one": "{{count}} Artikel ist noch im Verkauf und gilt danach als zurückgegeben.",
+    "stillOnSale_other": "{{count}} Artikel sind noch im Verkauf und gelten danach als zurückgegeben.",
+    "undoAgain": "Danach kannst du Verkäufe und Rückgaben wieder korrigieren und rechnest am Ende erneut ab.",
+    "restoreItems_one": "Auch den {{count}} Artikel wieder in den Verkauf nehmen",
+    "restoreItems_other": "Auch die {{count}} Artikel wieder in den Verkauf nehmen"
   },
   "cash": {
     "title": "Abrechnung",
@@ -609,11 +645,17 @@
     "openCount": "{{count}} offen",
     "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen die Differenz bei der Abrechnung.",
     "keepsInfo": "Provision und Annahmegebühren bleiben beim Veranstalter.",
-    "breakdown": "So setzt sich das zusammen"
+    "breakdown": "So setzt sich das zusammen",
+    "waiting_one": "+ {{amount}} € bar aus {{count}} Verkauf, der noch nicht übertragen ist.",
+    "waiting_other": "+ {{amount}} € bar aus {{count}} Verkäufen, die noch nicht übertragen sind.",
+    "waitingCard": "Dazu {{amount}} € mit Karte.",
+    "withWaiting": "Zusammen {{amount}} € in der Kasse",
+    "waitingFirst": "Abrechnen und Export gehen erst, wenn die Verkäufe dieses Geräts übertragen sind. Das passiert von selbst, sobald Internet da ist.",
+    "showWaiting": "Verkäufe ansehen",
+    "allDesksOnline": "Offline-Verkäufe anderer Geräte fehlen hier. Öffne vor dem Abrechnen alle Kassen einmal online."
   },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
-    "productFound": "Artikel „{{title}}“ gefunden",
     "scanUnknown": "Scan konnte nicht zugeordnet werden",
     "idUnknownOffline": "Ausweis auf diesem Gerät unbekannt. Mit Internet scannen oder auf der Übersicht des Basars „Jetzt laden“ tippen.",
     "allAccepted": "Alle Artikel als verfügbar markiert",
@@ -695,7 +737,9 @@
     "returnLeftoversUndo": "Einzelne Rückgaben kannst du im Reiter „Rückgabe“ rückgängig machen.",
     "returnLeftoversConfirm": "Zurückgeben",
     "leftoversReturned_one": "{{count}} Artikel zurückgegeben",
-    "leftoversReturned_other": "{{count}} Artikel zurückgegeben"
+    "leftoversReturned_other": "{{count}} Artikel zurückgegeben",
+    "unsettledRestored_one": "Abrechnung zurückgenommen, {{count}} Artikel ist wieder im Verkauf",
+    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf"
   },
   "list": {
     "all": "Alle",
@@ -727,7 +771,8 @@
   },
   "confirm": {
     "undoSaleTitle": "Verkauf wirklich stornieren?",
-    "undoSaleText": "Der Verkauf von „{{title}}“ wird gelöscht und der Artikel ist wieder verfügbar. Gib dem Käufer {{money}} zurück und nimm den Artikel wieder entgegen. Preisvorschläge, die durch den Verkauf geschlossen wurden, gelten wieder; die Käufer bekommen eine Mail.",
+    "undoSaleText": "Der Verkauf von „{{title}}“ wird gelöscht und der Artikel ist wieder verfügbar. Gib dem Käufer {{money}} zurück und nimm den Artikel wieder entgegen.",
+    "undoSaleOffers": "Preisvorschläge, die durch den Verkauf geschlossen wurden, gelten wieder; die Käufer bekommen eine Mail.",
     "theAmount": "die {{amount}} €",
     "theirMoney": "sein Geld",
     "undoSaleAction": "Ja, Verkauf stornieren",
@@ -750,14 +795,24 @@
   "scanner": {
     "title": "QR-Code-Scanner",
     "manual": "Manuell",
-    "placeholder": "QR-Code-Inhalt oder Token…",
+    "placeholder": "Code eingeben",
     "process": "Verarbeiten",
-    "cameraFailed": "Kamera konnte nicht gestartet werden. Bitte Berechtigungen prüfen.",
     "cameraStarting": "Kamera wird gestartet…",
     "retry": "Erneut versuchen",
     "hint": "QR-Code mittig im Quadrat platzieren. Er wird automatisch erkannt.",
     "torchOn": "Taschenlampe einschalten",
-    "torchOff": "Taschenlampe ausschalten"
+    "torchOff": "Taschenlampe ausschalten",
+    "cameraFailed": {
+      "none": "Auf diesem Gerät wurde keine Kamera gefunden. Du kannst den Code eintippen.",
+      "denied": "Die Kamera ist für diese Seite nicht erlaubt. Gib sie in den Einstellungen des Browsers frei.",
+      "busy": "Die Kamera wird gerade von einer anderen App benutzt. Schließe sie und versuche es erneut.",
+      "other": "Die Kamera konnte nicht gestartet werden."
+    },
+    "itemUnknownOffline": "Dieser Artikel ist auf dem Gerät unbekannt. Mit Internet noch einmal scannen.",
+    "showInList": "In der Liste zeigen",
+    "saveNote": "Notiz speichern",
+    "accepted": "Angenommen. Du kannst gleich das nächste Etikett scannen.",
+    "acceptedOffline": "Angenommen und offline gespeichert. Du kannst gleich das nächste Etikett scannen."
   },
   "returnDialog": {
     "done": "Rückgabe erfolgreich!",
@@ -803,10 +858,10 @@
     "deleteText": "Der Artikel und seine Fotos werden endgültig gelöscht. Ein schon gedrucktes Etikett ist danach ungültig.",
     "deleted": "„{{title}}“ gelöscht",
     "import": {
-      "button": "Aus CSV-Datei importieren",
+      "button": "Aus Excel oder CSV importieren",
       "title": "Artikel für {{name}} importieren",
-      "text": "Lade eine CSV-Datei hoch, z. B. die Artikelliste eines Geschäfts. Die erste Zeile enthält die Spaltennamen. Die Artikel werden als „angemeldet“ angelegt.",
-      "file": "CSV-Datei",
+      "text": "Wähle eine Excel- oder CSV-Datei, z. B. die Artikelliste eines Geschäfts. Die erste Zeile enthält die Spaltennamen. Die Artikel werden als „angemeldet“ angelegt.",
+      "file": "Excel- oder CSV-Datei",
       "chooseFile": "Datei auswählen",
       "otherFile": "Andere Datei",
       "readFailed": "Die Datei konnte nicht gelesen werden.",
@@ -854,7 +909,8 @@
       "importing": "Wird importiert…",
       "done_one": "{{count}} Artikel importiert",
       "done_other": "{{count}} Artikel importiert",
-      "failed": "Import fehlgeschlagen, es wurde nichts angelegt"
+      "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
+      "oldExcel": "Dieses Excel-Format kann BazarPro nicht lesen (alte .xls-Datei oder Passwortschutz). Speichere die Datei in Excel als .xlsx oder CSV ohne Passwort."
     }
   },
   "broadcast": {
@@ -878,7 +934,8 @@
     "sendTo": "An {{count}} Verkäufer senden",
     "send": "Senden",
     "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln",
-    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel"
+    "withoutItems": "Nur Verkäufer ohne angemeldete Artikel",
+    "volunteers": "Nur eingetragene Helfer (mit Konto)"
   },
   "staff": {
     "negotiate": "Verhandeln",
@@ -970,8 +1027,8 @@
       "pending_other": "{{count}} Verkäufe warten aufs Nachbuchen.",
       "noCopyTitle": "Offline – ohne Artikelstand",
       "noCopy": "Offline und kein Artikelstand auf diesem Gerät. Verkaufen geht erst wieder mit Internet. Tipp: Kasse vor dem Basar einmal online öffnen.",
-      "browserTitle": "Keine Verbindung zum Server",
-      "browser": "Keine Verbindung zum Server. Für Offline-Verkäufe installiere die Web-App und lade den Basar vorher mit Internet.",
+      "browserTitle": "Keine Verbindung. Bitte noch kein Geld annehmen.",
+      "browser": "Für Verkäufe ohne Internet installiere die Web-App und öffne den Basar dort vorher einmal mit Internet.",
       "ready": "Offline bereit · Stand {{time}} Uhr",
       "loading": "Artikelstand für offline wird geladen…",
       "syncing_one": "{{count}} Verkauf wird nachgebucht",
@@ -981,10 +1038,8 @@
       "queued_other": "<b>{{count}} Artikel verkauft</b> für {{total}} € – offline gespeichert, wird nachgebucht.",
       "queuedDirect_one": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
       "queuedDirect_other": "<b>{{count}} Artikel verkauft</b>, {{total}} € Provision kassiert – offline gespeichert, wird nachgebucht.",
-      "synced_one": "{{count}} Offline-Verkauf nachgebucht",
-      "synced_other": "{{count}} Offline-Verkäufe nachgebucht",
-      "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
-      "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
+      "browserText": "Der Warenkorb bleibt. Weiter geht es, sobald die Verbindung wieder da ist.",
+      "itemWaits": "Wird geladen, sobald die Verbindung wieder da ist."
     },
     "received": "{{total}} € erhalten",
     "receivedCard": "{{total}} € mit Karte bezahlt",
@@ -1092,6 +1147,10 @@
       "step1": "Den Solo einschalten und mit WLAN oder Mobilfunk verbinden.",
       "step2": "Falls angemeldet: auf dem Solo vom SumUp-Konto abmelden.",
       "step3": "Auf dem Solo Verbindungen → API → Verbinden öffnen und den Code hier eingeben. Er gilt fünf Minuten."
+    },
+    "unanswered": {
+      "title": "Der Verkauf ist noch nicht bestätigt",
+      "text": "Die Antwort des Servers fehlt. Lass den Warenkorb so, der Verkauf wird gleich noch einmal geprüft und nicht doppelt gebucht."
     }
   },
   "proof": {
@@ -1181,7 +1240,8 @@
     "direct": "direkt bezahlt",
     "feeCap": "Gebühren-Deckel (€)",
     "feeGroup": "Gebührengruppe",
-    "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO)."
+    "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO).",
+    "incomplete": "Geht erst, wenn alle Verkäufe dieses Geräts übertragen sind."
   },
   "wizard": {
     "back": "Zurück",
@@ -1351,7 +1411,8 @@
       "feeCap": "Höchstens {{fee}} Gebühren pro Verkäufer",
       "feeCapExample": "Gebühren-Deckel {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
-      "example": "Rechenbeispiel"
+      "example": "Rechenbeispiel",
+      "labelNumbered": "Mit Verkäufernummer: Das Etikett gilt nur bei diesem Basar."
     },
     "short": {
       "type": "Art",
@@ -1384,7 +1445,8 @@
       "mapText": "Zeigt Besuchern, wo sie Stände, Kasse und Eingang finden.",
       "locked": "Eigenes Titelbild und Lageplan kannst du nach dem Anmelden hochladen – dein Basar bleibt erhalten.",
       "login": "Anmelden und hochladen",
-      "noCover": "Kein Titelbild"
+      "noCover": "Kein Titelbild",
+      "coverCopied": "Bild vom letzten Basar"
     },
     "advanced": "Erweitert",
     "advancedHint": "Brauchen die meisten Basare nicht.",
@@ -1399,6 +1461,15 @@
         "text": "Was es kostet und wer mitmachen darf.",
         "short": "Gebühren & Anmeldung"
       }
+    },
+    "takeOver": {
+      "title": "Aus „{{event}}“ mitnehmen",
+      "team_one": "{{count}} Helfer",
+      "team_other": "{{count}} Helfer",
+      "teamHint": "Sofort dabei, mit denselben Rechten.",
+      "sellers_one": "{{count}} Stammverkäufer",
+      "sellers_other": "{{count}} Stammverkäufer",
+      "sellersHint": "Eingeladen wird erst, wenn du es auslöst."
     }
   },
   "eventTypes": {
@@ -1482,7 +1553,8 @@
     "consent": "Lade nur Personen ein, die damit rechnen.",
     "alreadyIn": "Diese Person ist schon dabei.",
     "send": "Einladung senden",
-    "sent": "Einladung an {{email}} verschickt"
+    "sent": "Einladung an {{email}} verschickt",
+    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist"
   },
   "promo": {
     "title": "Werbung",
@@ -1578,6 +1650,7 @@
     },
     "content": {
       "hours": "{{from}}–{{to}} Uhr",
+      "daysHours": "{{start}}, {{from}} Uhr – {{end}}, {{to}} Uhr",
       "timeFrom": "{{day}} ab {{from}} Uhr",
       "timeRange": "{{day}}, {{from}}–{{to}} Uhr",
       "kicker": {
@@ -1701,10 +1774,29 @@
     "limit_one": "Höchstens ein Artikel",
     "limit_other": "Höchstens {{count}} Artikel"
   },
+  "helperFees": {
+    "label": "Zahlen Helfer weniger Gebühren?",
+    "info": "Helfer zahlen entweder durch ihre App-Rechte weniger oder durch geleistete Schichten, nie durch beides. Rechte, die jemand nur durch eine Schicht hat, senken die Gebühren nicht.",
+    "none": "Nein, wie alle",
+    "helpers": "Ja, alle mit App-Rechten",
+    "shifts": "Ja, nach geleisteten Schichten",
+    "groupName": "Helfer",
+    "fixed": "Verkäufer haben sich mit dieser Regelung angemeldet: Sie bleibt und kann nur günstiger werden.",
+    "from": "Ab",
+    "kind": "Was zählt",
+    "kindShifts": "Schichten",
+    "kindSupplies": "Mitbringlisten",
+    "addStep": "Stufe hinzufügen",
+    "removeStep": "Stufe entfernen",
+    "stepName": "Name der Stufe (optional)",
+    "stepsHint": "Es zählen nur Einsätze, die du im Helferplan bestätigt hast. Erreicht jemand mehrere Stufen, gilt die mit der niedrigsten Provision.",
+    "stepNumber": "Gib eine ganze Zahl von 1 bis 250 ein.",
+    "stepTwice": "Diese Stufe gibt es schon."
+  },
   "feeGroups": {
-    "title": "Gebührengruppen (optional)",
-    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 % oder Helfer ohne Provision. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu 4 Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
-    "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder oder Helfer weniger.",
+    "title": "Weitere Gebührengruppen (optional)",
+    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 %. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu {{max}} Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
+    "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder weniger.",
     "unnamed": "Neue Gruppe",
     "hasError": "Bitte prüfen",
     "label": "Name der Gruppe",
@@ -1712,11 +1804,10 @@
     "assignmentLabel": "Wer gehört dazu?",
     "assignment": {
       "selfDeclared": "Angabe bei der Anmeldung",
-      "helpers": "Helfer des Basars",
       "selfDeclaredShort": "Angabe bei der Anmeldung",
       "helpersShort": "Helfer",
+      "shiftsShort": "nach geleisteten Schichten",
       "selfDeclaredHint": "Verkäufer wählen die Gruppe bei der Anmeldung selbst. Bei der Abgabe prüft das Team den Nachweis und bestätigt die Gruppe oder entfernt sie. Vorher kann kein Artikel angenommen werden. Bis dahin gelten die normalen Gebühren und das normale Artikellimit.",
-      "helpersHint": "Gilt automatisch für alle mit einer Helferrolle, solange sie sie haben. Du kannst auch Helfer ohne Rechte zuordnen. Nur eine Gruppe kann für die Helfer gelten.",
       "manual": "Nur vom Veranstalter",
       "manualShort": "vom Veranstalter vergeben",
       "manualHint": "Verkäufer können die Gruppe nicht selbst wählen. Du ordnest sie in der Verkäuferliste oder beim Verkäufer zu, z. B. Kuchenspender oder Vorstand."
@@ -1804,5 +1895,220 @@
     "required": "Bitte wähle mindestens ein Postleitzahlgebiet oder schalte die Region aus.",
     "short": "Nur aus PLZ {{codes}}",
     "summaryRow": "Region"
+  },
+  "regulars": {
+    "title": "Stammverkäufer",
+    "text": "Wer schon dabei war, kann sich vor allen anderen anmelden.",
+    "fromFile": "Excel- oder CSV-Liste importieren",
+    "fromPast": "Aus früherem Basar übernehmen",
+    "empty": "Noch keine Stammverkäufer",
+    "emptyText": "Importiere deine bisherige Verkäuferliste oder übernimm sie aus einem früheren Basar. Verschickt wird erst, wenn du es auslöst.",
+    "emptyOver": "Für diesen Basar gab es keine Stammverkäufer-Liste.",
+    "nothingSent": "Damit wird noch keine Einladung verschickt.",
+    "added_one": "{{count}} Person übernommen",
+    "added_other": "{{count}} Personen übernommen",
+    "addedWithout_one": "{{count}} davon ohne E-Mail als Verkäufer ohne Konto.",
+    "addedWithout_other": "{{count}} davon ohne E-Mail als Verkäufer ohne Konto.",
+    "addedKnown_one": "{{count}} war schon dabei.",
+    "addedKnown_other": "{{count}} waren schon dabei.",
+    "addedRenumbered_one": "{{count}} Nummer war vergeben: Die Person bekommt eine neue.",
+    "addedRenumbered_other": "{{count}} Nummern waren vergeben: Diese Personen bekommen eine neue.",
+    "addedExcluded_one": "{{count}} ist ausgeschlossen und fehlt.",
+    "addedExcluded_other": "{{count}} sind ausgeschlossen und fehlen.",
+    "addedNoEmail_one": "{{count}} hat keine E-Mail-Adresse und fehlt.",
+    "addedNoEmail_other": "{{count}} haben keine E-Mail-Adresse und fehlen.",
+    "remind_one": "{{count}} erinnern",
+    "remind_other": "{{count}} erinnern",
+    "remindTitle_one": "{{count}} Person erinnern?",
+    "remindTitle_other": "{{count}} Personen erinnern?",
+    "remindText": "Eine kurze E-Mail an alle, die seit mindestens drei Tagen nicht geantwortet haben. Jede Person wird nur einmal erinnert.",
+    "remindConfirm": "Erinnerung senden",
+    "reminded": "Erinnerung wird verschickt",
+    "remindedAt": "erinnert {{date}}",
+    "sentAt": "am {{date}}",
+    "remove": "Entfernen",
+    "removeName": "{{name}} entfernen",
+    "removeTitle": "{{name}} entfernen?",
+    "removeText": "Die Person bekommt keine Einladung. Du kannst sie später wieder hinzufügen.",
+    "removeSentText": "Die verschickte Einladung gilt dann nicht mehr.",
+    "removed": "Entfernt",
+    "noneShown": "Niemand passt zu dieser Auswahl.",
+    "filter": {
+      "all": "Alle",
+      "waiting": "Wartet",
+      "invited": "Eingeladen",
+      "joined": "Dabei",
+      "declined": "Abgesagt"
+    },
+    "status": {
+      "waiting": "Wartet",
+      "invited": "Eingeladen",
+      "joined": "Dabei",
+      "left": "Abgemeldet",
+      "declined": "Abgesagt"
+    },
+    "bar": {
+      "waiting_one": "{{count}} Person wartet auf die Einladung",
+      "waiting_other": "{{count}} Personen warten auf die Einladung",
+      "planned_one": "{{count}} Einladung geht am {{time}} raus",
+      "planned_other": "{{count}} Einladungen gehen am {{time}} raus",
+      "joined": "{{joined}} von {{total}} dabei",
+      "plan": "Einladen",
+      "offer": "Schon eine Verkäuferliste?",
+      "offerText": "Aus Excel oder deinem bisherigen Programm",
+      "import": "Übernehmen"
+    },
+    "plan": {
+      "title": "Wer sich wann anmelden kann",
+      "regulars": "Stammverkäufer",
+      "everyone": "Alle anderen",
+      "allSent": "Alle eingeladen.",
+      "notPlanned_one": "{{count}} Person wartet. Noch kein Termin gewählt.",
+      "notPlanned_other": "{{count}} Personen warten. Noch kein Termin gewählt.",
+      "afterApproval_one": "{{count}} Einladung geht raus, sobald der Basar freigegeben ist.",
+      "afterApproval_other": "{{count}} Einladungen gehen raus, sobald der Basar freigegeben ist.",
+      "sending_one": "{{count}} Einladung wird gerade verschickt.",
+      "sending_other": "{{count}} Einladungen werden gerade verschickt.",
+      "sendsAt_one": "{{count}} Einladung geht am {{time}} raus.",
+      "sendsAt_other": "{{count}} Einladungen gehen am {{time}} raus.",
+      "openNow": "Anmeldung offen bis {{time}}.",
+      "opensAt": "Anmeldung öffnet am {{time}}.",
+      "invitationOnly": "Nur mit Einladung.",
+      "invite": "Einladen",
+      "change": "Ändern",
+      "cancel": "Planung aufheben",
+      "cancelled": "Planung aufgehoben",
+      "places_zero": "Kein Platz mehr frei, aber {{people}} auf der Liste.",
+      "places_one": "Nur noch {{count}} Platz frei für {{people}} auf der Liste.",
+      "places_other": "Nur noch {{count}} Plätze frei für {{people}} auf der Liste.",
+      "placesAction": "Platzzahl ändern",
+      "afterPublication_one": "{{count}} Einladung geht raus, sobald der Basar veröffentlicht ist.",
+      "afterPublication_other": "{{count}} Einladungen gehen raus, sobald der Basar veröffentlicht ist.",
+      "withPublication": "Anmeldung öffnet, sobald der Basar veröffentlicht ist."
+    },
+    "schedule": {
+      "time": "Uhrzeit",
+      "past": "Dieser Zeitpunkt ist schon vorbei.",
+      "tooLate": "Das ist zu spät für diesen Basar.",
+      "zone": "Zeitzone: {{zone}}"
+    },
+    "send": {
+      "title_one": "{{count}} Person einladen",
+      "title_other": "{{count}} Personen einladen",
+      "text": "Jede Person bekommt eine E-Mail und kann zu- oder absagen.",
+      "now": "Jetzt",
+      "nowHint": "Bei vielen Einladungen dauert es einige Minuten, bis alle raus sind.",
+      "approvalHint": "Die E-Mails gehen raus, sobald der Basar freigegeben ist.",
+      "nowSubmit": "Jetzt einladen",
+      "later": "Zu einem Termin",
+      "laterHint": "BazarPro verschickt sie dann von selbst.",
+      "laterSubmit": "Einplanen",
+      "sentNow": "Einladungen werden verschickt",
+      "sentAfterApproval": "Eingeplant: Die Einladungen warten auf die Freigabe",
+      "planned": "Einladungen gehen am {{time}} raus",
+      "publicationHint": "Die E-Mails gehen raus, sobald der Basar veröffentlicht ist.",
+      "sentAfterPublication": "Eingeplant: Die Einladungen warten auf die Veröffentlichung"
+    },
+    "open": {
+      "title": "Anmeldung für alle öffnen",
+      "text": "Wer eine Einladung hat, kann sich auch vorher anmelden.",
+      "now": "Jetzt",
+      "nowHint": "Alle können sich sofort anmelden.",
+      "nowSubmit": "Jetzt öffnen",
+      "later": "Zu einem Termin",
+      "laterHint": "Bis dahin kommen nur eingeladene Personen hinein.",
+      "laterSubmit": "Speichern",
+      "openedNow": "Anmeldung ist für alle offen",
+      "planned": "Anmeldung öffnet am {{time}}"
+    },
+    "fromEvent": {
+      "title": "Aus früherem Basar übernehmen",
+      "text": "Mit Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
+      "event": "Basar",
+      "who": "Wen übernehmen?",
+      "sellers": "Alle Verkäufer",
+      "active": "Nur wer etwas abgegeben hat",
+      "notYours": "Verkäufer kann nur der Veranstalter dieses Basars übernehmen.",
+      "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
+      "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
+      "submit_one": "{{count}} Person übernehmen",
+      "submit_other": "{{count}} Personen übernehmen",
+      "textNumbered": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei."
+    },
+    "import": {
+      "title": "Verkäuferliste importieren",
+      "text": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle.",
+      "file": "Excel- oder CSV-Datei",
+      "fileHint": "Hilfreich sind Spalten für Name und E-Mail. Die Reihenfolge ist egal.",
+      "noRows": "Die Datei enthält keine Verkäufer.",
+      "recognized": "Erkannt: {{columns}}",
+      "columnsEdit": "Anpassen",
+      "columnsDone": "Fertig",
+      "targets": {
+        "number": "Nummer",
+        "firstName": "Vorname",
+        "lastName": "Nachname",
+        "name": "Vor- und Nachname",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "feeGroup": "Gebührengruppe",
+        "ignore": "Nicht übernehmen"
+      },
+      "ready_one": "{{count}} Person bereit",
+      "ready_other": "{{count}} Personen bereit",
+      "noEmail_one": "{{count}} Person ohne E-Mail trotzdem anlegen",
+      "noEmail_other": "{{count}} Personen ohne E-Mail trotzdem anlegen",
+      "noEmailHint": "Sie sind sofort als Verkäufer ohne Konto dabei. Ihre Artikel erfasst du für sie.",
+      "repeated_one": "{{count}} Nummer kommt doppelt vor: Die zweite Person bekommt eine neue.",
+      "repeated_other": "{{count}} Nummern kommen doppelt vor: Die jeweils spätere Person bekommt eine neue.",
+      "problems": {
+        "emailInvalid": "„{{value}}“ ist keine E-Mail-Adresse",
+        "numberInvalid": "„{{value}}“ ist keine Nummer zwischen 1 und 99999",
+        "twice": "{{value}} kommt doppelt vor",
+        "nameTooLong": "Name länger als {{max}} Zeichen",
+        "nobody": "Weder E-Mail noch vollständiger Name"
+      },
+      "tooMany": "Höchstens {{max}} Personen. Teile die Datei auf oder lass Zeilen weg.",
+      "more_one": "… und {{count}} weitere",
+      "more_other": "… und {{count}} weitere",
+      "submit_one": "{{count}} Person übernehmen",
+      "submit_other": "{{count}} Personen übernehmen",
+      "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
+      "submitNone": "Übernehmen",
+      "textNumbered": "Aus deinem bisherigen Programm oder deiner eigenen Tabelle. Nummern bleiben erhalten.",
+      "fileHintNumbered": "Hilfreich sind Spalten für Nummer, Name und E-Mail. Die Reihenfolge ist egal.",
+      "numbersLeftOut": "Die alten Verkäufernummern kommen nicht mit, weil sie bei diesem Basar nicht auf den Etiketten stehen. Das änderst du vor dem Import unter Einstellungen → „Verkäufer auf dem Etikett“."
+    },
+    "textNumbered": "Wer schon dabei war, behält seine Nummer und kann sich vor allen anderen anmelden.",
+    "textTogether": "Lade ein, wer schon dabei war. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
+    "textTogetherNumbered": "Wer schon dabei war, behält seine Nummer. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
+    "removeSentTextNumbered": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei."
+  },
+  "publication": {
+    "badge": {
+      "planned": "Geplant",
+      "held": "Noch nicht veröffentlicht"
+    },
+    "planned": "Wird am {{time}} veröffentlicht.",
+    "held": "Noch nicht veröffentlicht.",
+    "teamOnly": "Bis dahin sieht ihn nur dein Team, und Einladungen an Verkäufer warten.",
+    "pending": "Er wird gerade noch geprüft und erst sichtbar, wenn er freigegeben ist.",
+    "cancel": "Planung aufheben",
+    "cancelled": "Planung aufgehoben. Der Basar bleibt unveröffentlicht.",
+    "publish": "Veröffentlichen",
+    "change": "Ändern",
+    "schedule": "Termin wählen",
+    "dialogTitle": "Wann veröffentlichen?",
+    "dialogText": "Ab dann finden Verkäufer und Besucher den Basar.",
+    "now": "Sofort",
+    "nowHint": "Einladungen, die schon warten, gehen gleich mit raus.",
+    "nowApproval": "Sobald wir den Basar geprüft und freigegeben haben.",
+    "nowCreate": "Sobald der Basar angelegt ist.",
+    "later": "Zu einem Termin",
+    "laterHint": "Bis dahin sieht ihn nur dein Team. Einladungen an Verkäufer gehen erst danach raus.",
+    "laterSubmit": "Einplanen",
+    "done": "Basar veröffentlicht",
+    "doneApproval": "Der Basar wird nach der Freigabe veröffentlicht",
+    "incomplete": "Bitte wähle Tag und Uhrzeit."
   }
 }

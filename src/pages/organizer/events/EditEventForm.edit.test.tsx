@@ -126,7 +126,7 @@ describe('editing an event', () => {
     mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
     renderAt('/events/edit/event1?tab=fees');
     const commission = await screen.findByLabelText(/Provision/);
-    await waitFor(() => expect(commission).toHaveValue(15));
+    await waitFor(() => expect(commission).toHaveValue('15'));
     fireEvent.change(commission, { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -134,7 +134,7 @@ describe('editing an event', () => {
     expect(editEvent).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Event-Dashboard')).not.toBeInTheDocument();
     // Not back to the old value while the saved bazaar is on its way
-    expect(commission).toHaveValue(12);
+    expect(commission).toHaveValue('12');
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   });
 
@@ -204,7 +204,7 @@ describe('editing an event', () => {
     mockBackend({ event: storedEvent(Date.now() + 24 * HOUR), feeLocked: true });
     renderAt('/events/edit/event1');
     const commission = await screen.findByLabelText(/Provision/);
-    await waitFor(() => expect(commission).toHaveValue(15));
+    await waitFor(() => expect(commission).toHaveValue('15'));
     fireEvent.change(commission, { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -225,7 +225,7 @@ describe('editing an event', () => {
     });
     renderAt('/events/edit/event1?tab=fees');
     const least = await screen.findByLabelText(/^Mindestprovision in/);
-    await waitFor(() => expect(least).toHaveValue(1));
+    await waitFor(() => expect(least).toHaveValue('1'));
     fireEvent.change(least, { target: { value: '0.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
@@ -239,7 +239,7 @@ describe('editing an event', () => {
     });
     renderAt('/events/edit/event1?tab=fees');
     const least = await screen.findByLabelText(/^Mindestprovision in/);
-    await waitFor(() => expect(least).toHaveValue(1));
+    await waitFor(() => expect(least).toHaveValue('1'));
     fireEvent.change(least, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
@@ -302,7 +302,7 @@ describe('editing an event', () => {
     expect(screen.queryByText(/Der Basar läuft:/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Beginn')).not.toHaveAttribute('readonly');
     const commission = screen.getByLabelText(/Provision/);
-    await waitFor(() => expect(commission).toHaveValue(15));
+    await waitFor(() => expect(commission).toHaveValue('15'));
     fireEvent.change(commission, { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 

@@ -447,7 +447,7 @@ struct OwnCheckInVersion {
 }
 
 /// The running or coming bazaars the user sells at, the next first, with their key version.
-/// Rejected, pending or hidden ones take no place (is_event_approved): four of them
+/// Rejected, pending, unpublished or hidden ones take no place (events::is_live): four of them
 /// starting earlier would push out the one running today.
 async fn own_check_in_events(ctx: &mut Ctx, user: Uuid) -> sqlx::Result<Vec<OwnCheckInVersion>> {
     sqlx::query_as(
@@ -455,6 +455,7 @@ async fn own_check_in_events(ctx: &mut Ctx, user: Uuid) -> sqlx::Result<Vec<OwnC
          FROM events e JOIN event_roles r ON r.event_id = e.id
          WHERE r.user_id = $1 AND r.role = 'seller' AND e.end_date >= now()
            AND e.hidden_at IS NULL
+           AND (NOT e.held_back OR e.publish_at <= now())
            AND (e.approval_status = 'approved'
                 OR (e.approval_status IS NULL AND e.is_approved IS DISTINCT FROM false))
          ORDER BY e.start_date, e.id LIMIT $2",

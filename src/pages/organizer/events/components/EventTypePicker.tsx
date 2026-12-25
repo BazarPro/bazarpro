@@ -30,6 +30,30 @@ export function EventTypePicker({
 
   return (
     <div className="space-y-6">
+      {pastEvents && pastEvents.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Copy className="h-5 w-5 text-muted-foreground" />
+            <div>
+              <div className="font-medium">{t('form.template')}</div>
+              <div className="text-xs text-muted-foreground">{t('form.templateHint')}</div>
+            </div>
+          </div>
+          <Select onValueChange={onCopy}>
+            <SelectTrigger className="w-full bg-background sm:w-[250px]">
+              <SelectValue placeholder={t('form.chooseTemplate')} />
+            </SelectTrigger>
+            <SelectContent>
+              {pastEvents.map((event) => (
+                <SelectItem key={event._id} value={event._id}>
+                  {event.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         {EVENT_TYPES.map((type) => {
           const active = selected === type.id;
@@ -76,30 +100,6 @@ export function EventTypePicker({
           );
         })}
       </div>
-
-      {pastEvents && pastEvents.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <Copy className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <div className="font-medium">{t('form.template')}</div>
-              <div className="text-xs text-muted-foreground">{t('form.templateHint')}</div>
-            </div>
-          </div>
-          <Select onValueChange={onCopy}>
-            <SelectTrigger className="w-full bg-background sm:w-[250px]">
-              <SelectValue placeholder={t('form.chooseTemplate')} />
-            </SelectTrigger>
-            <SelectContent>
-              {pastEvents.map((event) => (
-                <SelectItem key={event._id} value={event._id}>
-                  {event.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
     </div>
   );
 }

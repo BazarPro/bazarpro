@@ -5,8 +5,9 @@ import { TextLength } from '../../../../components/ui/text-length';
 import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/text-area';
-import { Input } from '../../../../components/ui/input';
-import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
+import { AmountInput } from '../../../../components/ui/amount-input';
+import { feeLockHint, feeLockShort } from '../../../../lib/feeLock';
+import type { FeeLock } from '../../../../lib/sellerFees';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LabelWithInfo } from '../../../../components/ui/info-tip';
@@ -58,14 +59,13 @@ export function EditEventContact({
             {t('contact.commission')}
           </LabelWithInfo>
           <div className="relative max-w-40">
-            <Input
+            <AmountInput
               id="commission"
-              type="number"
-              step="0.5"
+              name="commission"
+              decimals={0}
               readOnly={lockCommission}
               aria-readonly={lockCommission}
               className="pr-8"
-              {...register('commission', { valueAsNumber: true })}
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
               %

@@ -31,6 +31,35 @@ export default defineConfig({
     // This is required for camera access on mobile devices (Secure Context).
     //basicSsl(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // The texts of a language as two chunks, for visitors and for the team's
+          // pages, instead of a request per file (src/i18n)
+          groups: [
+            // What many pages use: one file instead of dozens of tiny ones, which also
+            // compresses better
+            {
+              name: 'shared',
+              // Not the select list: many pages of the team have it, but no public one (#295)
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib|shared|hooks|i18n)\//,
+              minShareCount: 12,
+              priority: 1,
+            },
+            {
+              test: /\/src\/locales\/[^/]+\/(?!mail\.json)[^/]+\.json$/,
+              name: (id: string) => {
+                const [, locale, file] = id.match(/\/locales\/([^/]+)\/([^/]+)\.json$/) ?? [];
+                const team = ['organizer', 'admin', 'onboarding'].includes(file);
+                return `texts-${locale}${team ? '-team' : ''}`;
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     open: true,

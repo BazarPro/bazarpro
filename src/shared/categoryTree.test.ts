@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chosenTree,
   collapseSubcategories,
   compactSelection,
   expandCategories,
@@ -20,6 +21,14 @@ const categories = [
 ];
 
 describe('category tree', () => {
+  it('keeps the chosen categories with their main category, to choose among them', () => {
+    const ids = (chosen: string[]) => chosenTree(chosen, categories).map((c) => c._id);
+    expect(ids(['cargo'])).toEqual(['bikes', 'cargo']);
+    expect(ids(['bikes'])).toEqual(['bikes', 'cargo', 'trailers']);
+    // A bazaar without a list takes everything
+    expect(ids([])).toEqual(categories.map((c) => c._id));
+  });
+
   it('groups sub-categories under their main category, one level deep', () => {
     const groups = groupCategories(categories).map(({ category, children }) => [
       category._id,

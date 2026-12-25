@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { SystemCheck } from './SystemCheck';
 import { PageHeader } from '../../components/ui/page-header';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -311,7 +312,7 @@ export function AdminSettingsPage() {
           </p>
         </section>
 
-        <div className="flex items-center gap-1.5 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+        <Notice>
           <Trans
             i18nKey="settings.mode"
             ns="admin"
@@ -324,7 +325,7 @@ export function AdminSettingsPage() {
           <InfoTip>
             <Trans i18nKey="settings.modeHint" ns="admin" components={{ code: <code /> }} />
           </InfoTip>
-        </div>
+        </Notice>
       </div>
       {/* Long form: saving stays in reach at the lower edge, like the other forms */}
       <FormSaveBar

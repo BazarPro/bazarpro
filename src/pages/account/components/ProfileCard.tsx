@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +15,6 @@ import type { Doc } from '../../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { isPostalCodeValid } from '../../../shared/constants';
 
 function buildProfileSchema(t: TFunction<'account'>) {
@@ -95,18 +95,8 @@ export function ProfileCard({ user }: ProfileCardProps) {
   return (
     <FormSection icon={User} title={t('profile.title')}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        {fixed && (
-          <Alert>
-            <Lock className="h-4 w-4" />
-            <AlertDescription>{t('profile.fixed')}</AlertDescription>
-          </Alert>
-        )}
-        {regionFixed && !fixed && (
-          <Alert>
-            <Lock className="h-4 w-4" />
-            <AlertDescription>{t('profile.postalCodeFixed')}</AlertDescription>
-          </Alert>
-        )}
+        {fixed && <Notice icon={Lock}>{t('profile.fixed')}</Notice>}
+        {regionFixed && !fixed && <Notice icon={Lock}>{t('profile.postalCodeFixed')}</Notice>}
         <div className="space-y-4">
           <ProfileNameFields register={register} errors={errors} readOnly={fixed} />
         </div>

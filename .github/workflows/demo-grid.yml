@@ -6,7 +6,8 @@ on:
         description: Alle Stufen, Hardwarevergleich oder einzelne Stufe (Artikel-Besucher)
         type: choice
         default: all
-        options: [all, hardware, '75-1000', '75-1500', '75-2000', '2025-1000', '2025-1500', '2025-2000']
+        options:
+          [all, hardware, '75-1000', '75-1500', '75-2000', '2025-1000', '2025-1500', '2025-2000']
 permissions:
   contents: read
 concurrency:
@@ -22,10 +23,10 @@ jobs:
       matrix:
         worker: [0, 1, 2, 3]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
       - name: Install Chromium and k6
@@ -41,6 +42,7 @@ jobs:
       - name: Basartag
         env:
           DEMO_HOST: ${{ vars.DEMO_HOST }}
+          HOST_KEY: ${{ vars.DEMO_SSH_HOST_KEY }}
           PRIVATE_KEY: ${{ secrets.DEMO_SSH_PRIVATE_KEY }}
           PROFILE: ${{ inputs.profile }}
           GRID_ID: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -50,11 +52,11 @@ jobs:
           mkdir -p ~/.ssh
           echo "$PRIVATE_KEY" | base64 -d > ~/.ssh/bazarpro_demo
           unset PRIVATE_KEY
-          echo "$DEMO_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDWW570Fc8dn3BO0F//ieyoQW9x1pA6hZKsKH4tEiEiP" >> ~/.ssh/known_hosts
+          echo "$DEMO_HOST $HOST_KEY" >> ~/.ssh/known_hosts
           backend/bench/demo/grid.sh
       - if: always() && matrix.worker == 0
         run: cat backend/bench/results/*/report.md >> "$GITHUB_STEP_SUMMARY" || echo 'Kein vollständiger Bericht'
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.worker == 0
         with:
           name: demo-grid

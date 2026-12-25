@@ -53,7 +53,7 @@ describe('WalkInImportDialog', () => {
       'Import.csv',
       { type: 'text/csv' }
     );
-    fireEvent.change(screen.getByLabelText('CSV-Datei'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Excel- oder CSV-Datei'), { target: { files: [file] } });
 
     // Without a category nothing is ready yet
     expect(await screen.findByText('0 Artikel bereit')).toBeInTheDocument();

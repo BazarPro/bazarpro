@@ -1,7 +1,7 @@
 import { formatPrice } from './utils';
 import { commissionOf, leastCommissionApplies } from '../shared/commission';
 import { feeCapCredit } from '../shared/feeCap';
-import { compareFees, eventFees, groupFees, type FeeGroup } from '../shared/feeGroups';
+import { compareFees, eventFees, groupFees, isStepName, type FeeGroup } from '../shared/feeGroups';
 import { resolveEventFeatures, type StoredEventFeatures } from '../shared/eventFeatures';
 import { formatBerlinRange, formatBerlinTime } from '../shared/berlinTime';
 import { feeExampleFor, type FeeExampleCase } from './eventTypes';
@@ -47,15 +47,6 @@ export interface SellerConditionsEvent {
 
 /** Why fees cannot change freely: the bazaar runs (fixed), or sellers registered (only down). */
 export type FeeLock = 'running' | 'sellers' | null;
-
-export function feeLockHint(lock: 'running' | 'sellers'): string {
-  return i18n.t(`feeLock.${lock}` as never, { ns: 'organizer' }) as string;
-}
-
-/** The lock in two words under the field; the reason stands in its (i) */
-export function feeLockShort(lock: 'running' | 'sellers'): string {
-  return i18n.t(`feeLock.${lock}Short` as never, { ns: 'organizer' }) as string;
-}
 
 export interface FeeExample {
   /**
@@ -173,9 +164,9 @@ export function describeSellerFees(event: SellerConditionsEvent): {
     const own = exampleFees(groupFees(event, group), kind).total;
     // A group dearer than the bazaar pays the bazaar's fees (appliedGroup)
     const dearer = compareFees(eventFees(event), groupFees(event, group)) < 0;
-    return own === total || dearer || !group.label.trim()
+    return own === total || dearer || !feeGroupLabel(group)
       ? []
-      : [text('exampleGroup', { label: group.label.trim(), amount: euro(own) })];
+      : [text('exampleGroup', { label: feeGroupLabel(group), amount: euro(own) })];
   });
   return { lines, example: { text: exampleText, total, least: leastExample(fees), groups } };
 }
@@ -186,6 +177,15 @@ export interface FeeGroupTerms {
   fees: string;
   /** How one gets in: the proof to bring, or "for helpers" */
   how: string;
+}
+
+/** The group's name; a step for finished shifts without one is called by what it needs. */
+export function feeGroupLabel(group: FeeGroup): string {
+  const label = group.label.trim();
+  if (group.assignment !== 'shifts' || (label && !isStepName(label))) return label;
+  return text(group.supplies ? 'stepLists' : 'stepShifts', {
+    count: givenNumber(group.minimum) ?? 1,
+  });
 }
 
 /**
@@ -295,11 +295,13 @@ export function describeFeeGroups(event: SellerConditionsEvent): FeeGroupTerms[]
     how:
       group.assignment === 'helpers'
         ? text('groupHelpers')
-        : group.assignment === 'manual'
-          ? text('groupManual')
-          : group.proofHint
-            ? text('groupProof', { hint: group.proofHint })
-            : text('groupChecked'),
+        : group.assignment === 'shifts'
+          ? text('groupShifts')
+          : group.assignment === 'manual'
+            ? text('groupManual')
+            : group.proofHint
+              ? text('groupProof', { hint: group.proofHint })
+              : text('groupChecked'),
   }));
 }
 

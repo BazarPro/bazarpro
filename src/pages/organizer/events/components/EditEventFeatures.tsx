@@ -1,20 +1,24 @@
+import { Notice } from '../../../../components/ui/notice';
 import { FormSection, FORM_ROWS } from '../../../../components/ui/form-section';
 import { NativeSelect } from '../../../../components/ui/native-select';
 import { EVENT_TYPES } from '../../../../lib/eventTypes';
 import { FieldError } from '../../../../components/ui/field-error';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { Checkbox } from '../../../../components/ui/checkbox';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
 import { MAX_DISCOUNT_PERCENT } from '../../../../shared/eventFeatures';
 import { getCategoryFields } from '../../../../shared/categoryFields';
-import { expandCategories } from '../../../../shared/categoryTree';
+import { chosenTree, expandCategories } from '../../../../shared/categoryTree';
+import type { ProofSettings } from '../../../../shared/eventFeatures';
+import { CategoryTreePicker } from './CategoryTreePicker';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
-import { feeLockHint, feeLockShort, type FeeLock } from '../../../../lib/sellerFees';
-import { categoryName } from '../../../../i18n/categories';
+import { feeLockHint, feeLockShort } from '../../../../lib/feeLock';
+import type { FeeLock } from '../../../../lib/sellerFees';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
 import { useTranslation } from 'react-i18next';
 import type { Id } from '../../../../lib/api/types';
@@ -23,7 +27,9 @@ import {
   BadgeEuro,
   CreditCard,
   Globe,
+  FileCheck,
   HandCoins,
+  HandHeart,
   Handshake,
   ImageOff,
   Lock,
@@ -46,6 +52,7 @@ type FeatureKey =
   | 'minimumPrice'
   | 'questions'
   | 'photosOptional'
+  | 'volunteerPlan'
   | 'publicCatalog'
   | 'priceOnLabel'
   | 'privateSellersOnly'
@@ -61,6 +68,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   minimumPrice: Handshake,
   questions: MessageCircleQuestion,
   photosOptional: ImageOff,
+  volunteerPlan: HandHeart,
   publicCatalog: Globe,
   priceOnLabel: Printer,
   privateSellersOnly: UserCheck,
@@ -72,28 +80,31 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
 };
 
 /**
- * One switch: icon, title and the switch in a row, the explanation behind an (i). What the
- * switch opens up (e.g. the highest discount) appears below while it is on.
+ * One setting with a switch: icon, title and the switch in a row, the explanation behind an
+ * (i). What the switch opens up (e.g. the highest discount) appears below while it is on.
  */
-function FeatureToggle({
-  name,
+function SwitchRow({
+  id,
+  icon: Icon,
   title,
   description,
+  checked,
+  onCheckedChange,
   disabledHint,
   children,
 }: {
-  name: FeatureKey;
+  id: string;
+  icon: LucideIcon;
   title: string;
   description: ReactNode;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
   /** Set while another switch rules this one out; shows unchecked with this reason */
   disabledHint?: string;
   children?: ReactNode;
 }) {
-  const { control, watch } = useFormContext();
   const disabled = !!disabledHint;
-  const enabled = !disabled && (watch(`features.${name}`) as boolean);
-  const id = `feature-${name}`;
-  const Icon = FEATURE_ICONS[name];
+  const enabled = !disabled && checked;
 
   return (
     <div className={disabled ? 'opacity-60' : undefined}>
@@ -120,18 +131,7 @@ function FeatureToggle({
           </Label>{' '}
           <InfoTip className="-my-1">{description}</InfoTip>
         </div>
-        <Controller
-          name={`features.${name}`}
-          control={control}
-          render={({ field }) => (
-            <Switch
-              id={id}
-              checked={!disabled && !!field.value}
-              disabled={disabled}
-              onCheckedChange={(checked: boolean | string) => field.onChange(!!checked)}
-            />
-          )}
-        />
+        <Switch id={id} checked={enabled} disabled={disabled} onCheckedChange={onCheckedChange} />
       </div>
       {disabledHint && <p className="mt-1 pl-11 text-xs text-muted-foreground">{disabledHint}</p>}
       {enabled && children && (
@@ -143,35 +143,62 @@ function FeatureToggle({
   );
 }
 
-/** A plain checkbox with title and explanation, e.g. inside a switched-on feature. */
-function CheckboxField({
+/** The switch of one feature of the bazaar. */
+function FeatureToggle({
+  name,
+  ...props
+}: {
+  name: FeatureKey;
+  title: string;
+  description: ReactNode;
+  disabledHint?: string;
+  children?: ReactNode;
+}) {
+  const { control } = useFormContext();
+  return (
+    <Controller
+      name={`features.${name}`}
+      control={control}
+      render={({ field }) => (
+        <SwitchRow
+          id={`feature-${name}`}
+          icon={FEATURE_ICONS[name]}
+          checked={!!field.value}
+          onCheckedChange={field.onChange}
+          {...props}
+        />
+      )}
+    />
+  );
+}
+
+/** A smaller choice inside a switched-on feature: title, explanation and its switch. */
+function SwitchField({
   name,
   title,
   description,
 }: {
   name: string;
   title: string;
-  description?: string;
+  description: string;
 }) {
   const { control } = useFormContext();
   const id = `field-${name.replace(/\W/g, '-')}`;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 leading-snug">
+        <Label htmlFor={id} className="inline cursor-pointer font-normal leading-snug">
+          {title}
+        </Label>{' '}
+        <InfoTip className="-my-1">{description}</InfoTip>
+      </div>
       <Controller
         name={name}
         control={control}
         render={({ field }) => (
-          <Checkbox
-            id={id}
-            checked={!!field.value}
-            onCheckedChange={(checked: boolean | string) => field.onChange(!!checked)}
-          />
+          <Switch id={id} checked={!!field.value} onCheckedChange={field.onChange} />
         )}
       />
-      <Label htmlFor={id} className="cursor-pointer font-normal">
-        {title}
-      </Label>
-      {description && <InfoTip>{description}</InfoTip>}
     </div>
   );
 }
@@ -332,8 +359,6 @@ function EuroField({
   label,
   info,
   placeholder,
-  max,
-  step = 0.5,
   feeLock,
   error,
 }: {
@@ -341,12 +366,9 @@ function EuroField({
   label: string;
   info: string;
   placeholder: string;
-  max: number;
-  step?: number;
   feeLock: FeeLock;
   error?: string;
 }) {
-  const { register } = useFormContext();
   const running = feeLock === 'running';
   return (
     <div className="space-y-2">
@@ -354,17 +376,13 @@ function EuroField({
         {label}
       </LabelWithInfo>
       <div className="relative max-w-40">
-        <Input
+        <AmountInput
           id={name}
-          type="number"
-          min={0}
-          max={max}
-          step={step}
+          name={`features.${name}`}
           className="pr-8"
           placeholder={placeholder}
           readOnly={running}
           aria-readonly={running}
-          {...register(`features.${name}`, { valueAsNumber: true })}
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
           €
@@ -385,77 +403,96 @@ function EuroField({
 export type FeaturePart = 'sale' | 'items' | 'registration' | 'fees';
 const ALL_PARTS: FeaturePart[] = ['sale', 'items', 'registration', 'fees'];
 
+/**
+ * Proofs of purchase: whether, for which items and with which details. Comes after the
+ * categories of the bazaar, as only those can be chosen here.
+ */
 function ProofSettingsEditor() {
   const { t } = useTranslation('organizer');
   const { watch, register, control } = useFormContext();
   const list = useQuery(api.categories.getAllCategories);
-  const mode = watch('features.purchaseProofs.mode');
-  const categories = expandCategories(watch('categories') ?? [], list);
+  const mode = watch('features.purchaseProofs.mode') as ProofSettings['mode'] | undefined;
+  // Switched off and on again, the choice made before comes back
+  const lastMode = useRef<ProofSettings['mode']>('request');
+  if (mode && mode !== 'off') lastMode.current = mode;
+  const categories = chosenTree((watch('categories') as string[] | undefined) ?? [], list ?? []);
   return (
-    <fieldset className="space-y-3 rounded-xl border p-4">
-      <legend className="px-1 font-semibold">{t('purchaseProof.title')}</legend>
-      <NativeSelect
-        aria-label={t('purchaseProof.title')}
-        {...register('features.purchaseProofs.mode')}
-      >
-        {(['off', 'request', 'suggest', 'all'] as const).map((m) => (
-          <option key={m} value={m}>
-            {t(`purchaseProof.${m}`)}
-          </option>
-        ))}
-      </NativeSelect>
-      {mode && mode !== 'off' && (
-        <>
-          <p className="text-sm text-muted-foreground">{t('purchaseProof.notice')}</p>
+    <Controller
+      control={control}
+      name="features.purchaseProofs.mode"
+      render={({ field }) => (
+        <SwitchRow
+          id="purchase-proofs"
+          icon={FileCheck}
+          title={t('purchaseProof.title')}
+          description={t('purchaseProof.info')}
+          checked={!!mode && mode !== 'off'}
+          onCheckedChange={(on) => field.onChange(on ? lastMode.current : 'off')}
+        >
+          <Notice variant="warning">{t('purchaseProof.notice')}</Notice>
+          <div className="space-y-2">
+            <LabelWithInfo htmlFor="purchase-proof-mode" info={t('purchaseProof.modeInfo')}>
+              {t('purchaseProof.mode')}
+            </LabelWithInfo>
+            <NativeSelect id="purchase-proof-mode" {...register('features.purchaseProofs.mode')}>
+              {(['request', 'suggest', 'all'] as const).map((m) => (
+                <option key={m} value={m}>
+                  {t(`purchaseProof.${m}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
           {mode === 'suggest' && (
             <>
-              <label className="block text-sm">
-                {t('purchaseProof.minimum')}
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  {...register('features.purchaseProofs.minimum', {
-                    setValueAs: (v) => (v === '' ? null : Number(v)),
-                  })}
-                />
-              </label>
+              <div className="space-y-2">
+                <LabelWithInfo
+                  htmlFor="purchase-proof-minimum"
+                  info={t('purchaseProof.minimumInfo')}
+                >
+                  {t('purchaseProof.minimum')}
+                </LabelWithInfo>
+                <div className="relative max-w-40">
+                  <AmountInput
+                    id="purchase-proof-minimum"
+                    name="features.purchaseProofs.minimum"
+                    empty={null}
+                    className="pr-8"
+                    placeholder={t('features.none')}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                    €
+                  </span>
+                </div>
+              </div>
               <Controller
                 control={control}
                 name="features.purchaseProofs.categories"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-3 text-sm">
-                    {list
-                      ?.filter((c) => categories.includes(c._id))
-                      .map((c) => (
-                        <label key={c._id} className="flex items-center gap-2">
-                          <Checkbox
-                            checked={field.value?.includes(c._id) ?? false}
-                            onCheckedChange={(on) =>
-                              field.onChange(
-                                on
-                                  ? [...field.value, c._id]
-                                  : field.value.filter((id: string) => id !== c._id)
-                              )
-                            }
-                          />
-                          {categoryName(c)}
-                        </label>
-                      ))}
-                  </div>
+                render={({ field: chosen }) => (
+                  <CategoryTreePicker
+                    idPrefix="proof"
+                    label={t('purchaseProof.categories')}
+                    info={t('purchaseProof.categoriesInfo')}
+                    categoryList={categories}
+                    value={chosen.value ?? []}
+                    onChange={chosen.onChange}
+                  />
                 )}
               />
             </>
           )}
-          {(['address', 'contact'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" {...register(`features.purchaseProofs.${k}`)} />
-              {t(`purchaseProof.${k}`)}
-            </label>
-          ))}
-        </>
+          <SwitchField
+            name="features.purchaseProofs.address"
+            title={t('purchaseProof.address')}
+            description={t('purchaseProof.addressInfo')}
+          />
+          <SwitchField
+            name="features.purchaseProofs.contact"
+            title={t('purchaseProof.contact')}
+            description={t('purchaseProof.contactInfo')}
+          />
+        </SwitchRow>
       )}
-    </fieldset>
+    />
   );
 }
 
@@ -525,7 +562,6 @@ export function EditEventFeatures({
             description={t('features.directSaleText')}
           />
 
-          <ProofSettingsEditor />
           <FeatureToggle
             name="publicCatalog"
             title={t('features.publicCatalog')}
@@ -579,7 +615,7 @@ export function EditEventFeatures({
             description={t('features.questionsText')}
             disabledHint={needsCatalog}
           >
-            <CheckboxField
+            <SwitchField
               name="features.questionsDuringEventOnly"
               title={t('features.questionsDuringEvent')}
               description={t('features.questionsDuringEventText')}
@@ -624,11 +660,7 @@ export function EditEventFeatures({
                 />
               </div>
             </FeatureToggle>
-            {!itemRegistrationOpen && (
-              <p className="pl-11 text-xs text-muted-foreground">
-                {t('features.itemRegistrationClosedHint')}
-              </p>
-            )}
+            {!itemRegistrationOpen && <Notice>{t('features.itemRegistrationClosedHint')}</Notice>}
           </div>
 
           <RequiredFieldsPicker />
@@ -685,26 +717,38 @@ export function EditEventFeatures({
                 info={t(
                   labelMark === 'none'
                     ? 'features.labelMarkNoneHint'
-                    : 'features.labelMarkUniversalHint'
+                    : labelMark === 'sellerNumber'
+                      ? 'features.labelMarkSellerNumberHint'
+                      : 'features.labelMarkUniversalHint'
                 )}
               >
                 {t('features.labelMark')}
               </LabelWithInfo>
               <NativeSelect id="labelMark" {...register('features.labelMark')}>
                 <option value="universal">{t('features.labelMarkUniversal')}</option>
+                <option value="sellerNumber">{t('features.labelMarkSellerNumber')}</option>
                 <option value="none">{t('features.labelMarkNone')}</option>
               </NativeSelect>
             </div>
+            {labelMark === 'sellerNumber' && (
+              <Notice variant="warning" className="sm:col-span-2">
+                {t('features.labelMarkSellerNumberWarning')}
+              </Notice>
+            )}
           </div>
 
-          <FeatureToggle
-            name="priceOnLabel"
-            title={t('features.priceOnLabel')}
-            description={t('features.priceOnLabelText')}
-          />
-          {priceOnLabel && discounts && (
-            <p className="text-sm text-muted-foreground">{t('features.priceOnLabelDiscounts')}</p>
-          )}
+          {/* The notice belongs to its switch: one row, no line between them */}
+          <div className="space-y-3">
+            <FeatureToggle
+              name="priceOnLabel"
+              title={t('features.priceOnLabel')}
+              description={t('features.priceOnLabelText')}
+            />
+            {priceOnLabel && discounts && (
+              <Notice variant="warning">{t('features.priceOnLabelDiscounts')}</Notice>
+            )}
+          </div>
+          <ProofSettingsEditor />
         </>
       )}
 
@@ -721,15 +765,22 @@ export function EditEventFeatures({
                 <RegistrationWindowFields />
               </FeatureToggle>
               {!(registrationOpen && itemRegistrationOpen) && (
-                <p className="pl-11 text-xs text-muted-foreground">
+                <Notice>
                   {t(
                     registrationOpen
                       ? 'features.registrationItemsClosedHint'
                       : 'features.registrationClosedHint'
                   )}
-                </p>
+                </Notice>
               )}
             </div>
+          )}
+          {basic && (
+            <FeatureToggle
+              name="volunteerPlan"
+              title={t('features.volunteerPlan')}
+              description={t('features.volunteerPlanText')}
+            />
           )}
 
           {expert && (
@@ -758,8 +809,6 @@ export function EditEventFeatures({
               label={t('features.minCommission')}
               info={`${t('features.minCommissionHint')} ${feeLock ? feeLockHint(feeLock) : t('features.minCommissionLater')}`}
               placeholder={t('features.none')}
-              max={100}
-              step={0.1}
               feeLock={feeLock}
               error={featureErrors?.minCommission?.message}
             />
@@ -770,7 +819,6 @@ export function EditEventFeatures({
               label={t('features.intakeFee')}
               info={feeLock ? feeLockHint(feeLock) : t('features.intakeFeeHint')}
               placeholder={t('features.none')}
-              max={100}
               feeLock={feeLock}
               error={featureErrors?.intakeFee?.message}
             />
@@ -781,9 +829,7 @@ export function EditEventFeatures({
               label={t('features.maxFees')}
               info={`${t('features.maxFeesHint')} ${feeLock ? feeLockHint(feeLock) : t('features.maxFeesLater')}`}
               placeholder={t('features.noCap')}
-              max={10_000}
               // Amounts in cents are allowed, like the backend takes them
-              step={0.01}
               feeLock={feeLock}
               error={featureErrors?.maxFeesPerSeller?.message}
             />

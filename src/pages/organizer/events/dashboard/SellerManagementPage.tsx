@@ -1,3 +1,5 @@
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Notice } from '../../../../components/ui/notice';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
 import { clashingSortCodes } from '../../../../shared/sortCode';
@@ -25,6 +27,7 @@ import {
 } from '../../../../components/ui/table';
 import {
   CheckCircle2,
+  History,
   Mail,
   Phone,
   ChevronRight,
@@ -34,11 +37,9 @@ import {
   Megaphone,
   Plus,
   Printer,
-  AlertTriangle,
   BadgePercent,
 } from 'lucide-react';
-import { Alert, AlertDescription } from '../../../../components/ui/alert';
-import { formatPrice } from '../../../../lib/utils';
+import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Button } from '../../../../components/ui/button';
@@ -59,13 +60,20 @@ import {
   HelperRoleDialog,
   type HelperAction,
 } from '../../../../components/helpers/HelperRoleDialog';
+import { HelperRoles } from '../../../../components/helpers/HelperRoles';
+import { rightsOf } from '../../../../components/helpers/volunteerNames';
 import { InviteDialog } from '../../../../components/invitations/InviteDialog';
 import { OpenInvitations } from '../../../../components/invitations/OpenInvitations';
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
+import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
-import type { BroadcastAudience } from '../../../../shared/constants';
+import {
+  HELPER_PERMISSIONS,
+  type BroadcastAudience,
+  type HelperPermission,
+} from '../../../../shared/constants';
 
 const NO_LABELS: Id<'products'>[] = [];
 
@@ -73,6 +81,9 @@ type SellerFilter = 'all' | 'open' | 'paid' | 'helpers' | 'withoutItems';
 
 /** All sellers, those without a group, or the id of one fee group */
 type GroupFilter = 'all' | 'none' | (string & {});
+
+/** All helpers, those with one right in the app, or those with one task of the volunteer plan */
+type RoleFilter = 'all' | `right:${HelperPermission}` | `task:${string}`;
 
 export function SellerManagementPage() {
   const { t } = useTranslation('organizer');
@@ -85,6 +96,7 @@ export function SellerManagementPage() {
     () => (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all'
   );
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [walkInDialogOpen, setWalkInDialogOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastAudience, setBroadcastAudience] = useState<BroadcastAudience>('all');
@@ -133,19 +145,58 @@ export function SellerManagementPage() {
       ? groupFilter
       : 'all';
 
+  // Who helps at what: rights in the app and tasks of the volunteer plan
+  const plan = useQuery(
+    api.volunteers.plan,
+    canBroadcast ? { eventId: eventId as Id<'events'>, roster: true } : 'skip'
+  );
+  const tasksBySeller = useMemo(() => {
+    const titles = new Map(plan?.tasks.map((task) => [task.id, task.title]));
+    const sellers = new Map<string, string[]>();
+    for (const { userId, taskId } of plan?.entries ?? []) {
+      const title = titles.get(taskId);
+      if (!userId || !title) continue;
+      const own = sellers.get(userId) ?? [];
+      if (!own.includes(title)) sellers.set(userId, [...own, title]);
+    }
+    return sellers;
+  }, [plan]);
+  const taskTitles = [...new Set([...tasksBySeller.values()].flat())].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  // A task nobody does any more filters nothing
+  const shownRoleFilter =
+    roleFilter.startsWith('task:') && !taskTitles.includes(roleFilter.slice(5))
+      ? 'all'
+      : roleFilter;
+
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
 
-    let result = vendors;
+    // By number, as the baskets stand at the bazaar; those without one last
+    let result = [...vendors].sort(
+      (a, b) => (a.sellerNumber ?? Infinity) - (b.sellerNumber ?? Infinity) || 0
+    );
 
     if (activeFilter === 'open') result = result.filter((v) => v.settlement === 'due');
     // With nothing left to do, whether marked as settled or not
     if (activeFilter === 'paid') {
       result = result.filter((v) => v.settlement === 'settled' || v.settlement === 'clear');
     }
-    if (activeFilter === 'helpers') result = result.filter((v) => v.isHelper);
+    if (activeFilter === 'helpers') {
+      result = result.filter((v) => {
+        const tasks = tasksBySeller.get(v._id) ?? [];
+        if (shownRoleFilter === 'all') return v.isHelper || tasks.length > 0;
+        return shownRoleFilter.startsWith('task:')
+          ? tasks.includes(shownRoleFilter.slice(5))
+          : rightsOf(v).some((right) => shownRoleFilter === `right:${right}`);
+      });
+    }
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
-    if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    // The helpers are filtered by role instead
+    if (activeFilter === 'helpers') {
+      // Nothing more to filter
+    } else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -166,7 +217,7 @@ export function SellerManagementPage() {
     }
 
     return result;
-  }, [vendors, searchTerm, activeFilter, shownGroupFilter]);
+  }, [vendors, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const withoutItems = (vendors ?? []).filter((v) => v.withoutItems).length;
   const openBroadcast = (audience: BroadcastAudience) => {
@@ -179,9 +230,11 @@ export function SellerManagementPage() {
   };
 
   const pendingGroups =
-    shownGroupFilter === 'all' || shownGroupFilter === 'none' ? 0 : pendingIn(shownGroupFilter);
+    activeFilter === 'helpers' || shownGroupFilter === 'all' || shownGroupFilter === 'none'
+      ? 0
+      : pendingIn(shownGroupFilter);
   const emptyText =
-    activeFilter === 'helpers' && !searchTerm && shownGroupFilter === 'all'
+    activeFilter === 'helpers' && !searchTerm && shownRoleFilter === 'all'
       ? t('sellers.noHelpers')
       : undefined;
 
@@ -189,7 +242,12 @@ export function SellerManagementPage() {
   if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
 
   // The role column only when someone in the list has one: else it stays empty
-  const showRoles = filteredVendors.some((v) => v.isHelper || event?.organizerId === v._id);
+  // Helpers without the right to them get neither contact details nor amounts
+  const showData = can('sellerData');
+  const showAmounts = !vendors?.some((v) => v.amountsHidden);
+  const showRoles = filteredVendors.some(
+    (v) => v.isHelper || event?.organizerId === v._id || activeFilter === 'helpers'
+  );
 
   return (
     <div className="page-wide space-y-6 pb-20">
@@ -265,6 +323,14 @@ export function SellerManagementPage() {
                     <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
                   </DropdownMenuItem>
                 )}
+                {canManageHelpers && (
+                  <DropdownMenuItem
+                    disabled={!!event && event.endDate < Date.now()}
+                    onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                  >
+                    <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -279,13 +345,20 @@ export function SellerManagementPage() {
         />
       )}
 
+      {canBroadcast && (
+        <RegularsBar
+          eventId={eventId as Id<'events'>}
+          offer={
+            !!event &&
+            event.startDate > Date.now() &&
+            !!vendors &&
+            !vendors.some((vendor) => !vendor.isHelper)
+          }
+        />
+      )}
+
       {clashingCodes.size > 0 && (
-        <Alert variant="warning">
-          <AlertTriangle />
-          <AlertDescription>
-            {t('sellers.sortClash', { count: clashingCodes.size })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -312,7 +385,33 @@ export function SellerManagementPage() {
         </Tabs>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          {feeGroups.length > 0 && (
+          {activeFilter === 'helpers' && (
+            <NativeSelect
+              aria-label={t('sellers.filterRole')}
+              className="w-full sm:w-52"
+              value={shownRoleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
+            >
+              <option value="all">{t('sellers.allRoles')}</option>
+              <optgroup label={t('sellers.roleRights')}>
+                {HELPER_PERMISSIONS.map((right) => (
+                  <option key={right} value={`right:${right}`}>
+                    {t(`sellers.roleShort.${right}`)}
+                  </option>
+                ))}
+              </optgroup>
+              {taskTitles.length > 0 && (
+                <optgroup label={t('sellers.roleTasks')}>
+                  {taskTitles.map((title) => (
+                    <option key={title} value={`task:${title}`}>
+                      {title}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </NativeSelect>
+          )}
+          {activeFilter !== 'helpers' && feeGroups.length > 0 && (
             <NativeSelect
               aria-label={t('sellerFeeGroup.filter')}
               className="w-full sm:w-52"
@@ -335,7 +434,7 @@ export function SellerManagementPage() {
           )}
           <SearchInput
             className="w-full sm:w-72"
-            placeholder={t('sellers.search')}
+            placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -353,12 +452,9 @@ export function SellerManagementPage() {
       )}
 
       {pendingGroups > 0 && (
-        <Alert variant="warning" role="status">
-          <BadgePercent />
-          <AlertDescription>
-            {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
-          </AlertDescription>
-        </Alert>
+        <Notice variant="warning" role="status" icon={BadgePercent}>
+          {t('sellerFeeGroup.pendingCount', { count: pendingGroups })}
+        </Notice>
       )}
 
       {/* Table only where it fits; the side menu takes room on tablets, too */}
@@ -368,8 +464,10 @@ export function SellerManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t('sellers.participant')}</TableHead>
-                <TableHead>{t('sellers.details')}</TableHead>
-                <TableHead className="text-right">{t('sellers.revenue')}</TableHead>
+                {showData && <TableHead>{t('sellers.details')}</TableHead>}
+                {showAmounts && (
+                  <TableHead className="text-right">{t('sellers.revenue')}</TableHead>
+                )}
                 <TableHead className="text-center">{t('sellers.status')}</TableHead>
                 {showRoles && <TableHead className="text-center">{t('sellers.role')}</TableHead>}
                 <TableHead className="w-[50px]"></TableHead>
@@ -379,10 +477,14 @@ export function SellerManagementPage() {
               {filteredVendors.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={showRoles ? 6 : 5}
+                    colSpan={3 + [showData, showAmounts, showRoles].filter(Boolean).length}
                     className="h-32 text-center text-muted-foreground italic"
                   >
-                    {emptyText ?? t('sellers.noneForFilter')}
+                    {vendors ? (
+                      (emptyText ?? t('sellers.noneForFilter'))
+                    ) : (
+                      <Skeleton className="h-20 w-full" />
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -416,30 +518,34 @@ export function SellerManagementPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-normal">
-                        <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                          {(v.email ?? v.contactEmail) && (
-                            <div className="flex items-center gap-1.5">
-                              <Mail className="h-3 w-3" /> {v.email ?? v.contactEmail}
-                            </div>
-                          )}
-                          {v.phone && (
-                            <div className="flex items-center gap-1.5">
-                              <Phone className="h-3 w-3" /> {v.phone}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="font-medium tabular-nums">
-                          {formatPrice(v.totalRevenue)} €
-                        </div>
-                      </TableCell>
+                      {showData && (
+                        <TableCell className="whitespace-normal">
+                          <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            {(v.email ?? v.contactEmail) && (
+                              <div className="flex items-center gap-1.5">
+                                <Mail className="h-3 w-3" /> {v.email ?? v.contactEmail}
+                              </div>
+                            )}
+                            {v.phone && (
+                              <div className="flex items-center gap-1.5">
+                                <Phone className="h-3 w-3" /> {v.phone}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                      )}
+                      {showAmounts && (
+                        <TableCell className="text-right">
+                          <div className="font-medium tabular-nums">
+                            {formatPrice(v.totalRevenue)} €
+                          </div>
+                        </TableCell>
+                      )}
                       <TableCell className="text-center">
                         <SettlementBadge vendor={v} />
                       </TableCell>
                       {showRoles && (
-                        <TableCell className="text-center">
+                        <TableCell className="min-w-40 whitespace-normal text-center">
                           {isOwner ? (
                             <Badge variant="default" className="bg-primary hover:bg-primary gap-1">
                               <Crown className="h-3 w-3" /> {t('sellers.owner')}
@@ -449,6 +555,13 @@ export function SellerManagementPage() {
                               <ShieldCheck className="h-3 w-3" /> {t('sellers.helpers')}
                             </Badge>
                           ) : null}
+                          {activeFilter === 'helpers' && (
+                            <HelperRoles
+                              vendor={v}
+                              tasks={tasksBySeller.get(v._id)}
+                              className="mt-1 @4xl:justify-center"
+                            />
+                          )}
                         </TableCell>
                       )}
                       <TableCell>
@@ -465,7 +578,7 @@ export function SellerManagementPage() {
         <div className="grid gap-4 @2xl:grid-cols-2 @4xl:hidden">
           {filteredVendors.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground bg-card border rounded-xl italic @2xl:col-span-2">
-              {emptyText ?? t('sellers.none')}
+              {vendors ? (emptyText ?? t('sellers.none')) : <Skeleton className="h-20 w-full" />}
             </div>
           ) : (
             filteredVendors.map((v) => {
@@ -496,19 +609,28 @@ export function SellerManagementPage() {
                         <div className="break-all text-xs text-muted-foreground">
                           {v.managedByEventId ? t('sellers.walkInCreated') : v.email}
                         </div>
+                        {activeFilter === 'helpers' && (
+                          <HelperRoles
+                            vendor={v}
+                            tasks={tasksBySeller.get(v._id)}
+                            className="mt-1"
+                          />
+                        )}
                       </div>
                     </div>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 pt-2 border-t">
-                    <div>
-                      <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
-                      <div className="text-base font-semibold tabular-nums">
-                        {formatPrice(v.totalRevenue)} €
+                    {showAmounts && (
+                      <div>
+                        <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
+                        <div className="text-base font-semibold tabular-nums">
+                          {formatPrice(v.totalRevenue)} €
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right">
+                    )}
+                    <div className={cn(showAmounts && 'text-right')}>
                       <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
                       <SettlementBadge vendor={v} />
                     </div>

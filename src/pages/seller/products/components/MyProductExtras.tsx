@@ -3,6 +3,7 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
 import { fieldMaxLength, getCategoryFields } from '../../../../shared/categoryFields';
+import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
@@ -92,7 +93,6 @@ export function MyProductCategoryFields({
 export function MyProductNegotiation({ allowOffers = true }: { allowOffers?: boolean }) {
   const { t } = useTranslation('seller');
   const {
-    register,
     control,
     formState: { errors },
   } = useFormContext();
@@ -129,15 +129,10 @@ export function MyProductNegotiation({ allowOffers = true }: { allowOffers?: boo
       )}
       <div className="space-y-2">
         <Label htmlFor="minimumPrice">{t('form.minimumPrice')}</Label>
-        <Input
+        <AmountInput
           id="minimumPrice"
-          type="number"
-          min="0"
-          step="0.01"
+          name="minimumPrice"
           placeholder={t('form.minimumPlaceholder')}
-          {...register('minimumPrice', {
-            setValueAs: (value) => (value === '' || value === null ? undefined : Number(value)),
-          })}
         />
         <p className="text-xs text-muted-foreground">{t('form.minimumHint')}</p>
         {errors.minimumPrice && <FieldError>{errors.minimumPrice.message as string}</FieldError>}

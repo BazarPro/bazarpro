@@ -15,7 +15,7 @@ const type = (label: string, value: string) =>
 const submitForm = (control: HTMLElement) => fireEvent.submit(control.closest('form')!);
 
 /** Opens the form as the link in the reset email does. */
-function renderFromLink(search = `?resetCode=ABC123&email=${EMAIL}`) {
+function renderFromLink(search = `?resetCode=123456&email=${EMAIL}`) {
   window.history.pushState({}, '', `/login${search}`);
   render(<ForgotPasswordForm />);
 }
@@ -75,7 +75,7 @@ describe('ForgotPasswordForm', () => {
       renderFromLink();
       expect(screen.getByRole('heading', { name: 'Passwort neu setzen' })).toBeInTheDocument();
       expect(screen.getByText(/Reset-Link erkannt/)).toBeInTheDocument();
-      expect(screen.getByLabelText('Verifizierungscode')).toHaveValue('ABC123');
+      expect(screen.getByLabelText('Verifizierungscode')).toHaveValue('123456');
       expect(screen.getByText(new RegExp(EMAIL))).toBeInTheDocument();
     });
 
@@ -89,8 +89,8 @@ describe('ForgotPasswordForm', () => {
   describe('setting the new password', () => {
     it('saves code and password', async () => {
       renderFromLink();
-      type('Verifizierungscode', 'xyz789');
-      expect(screen.getByLabelText('Verifizierungscode')).toHaveValue('XYZ789');
+      type('Verifizierungscode', '987654');
+      expect(screen.getByLabelText('Verifizierungscode')).toHaveValue('987654');
       type('Neues Passwort', 'kinderbasar');
       fireEvent.click(screen.getByRole('button', { name: 'Passwort speichern' }));
 
@@ -101,7 +101,7 @@ describe('ForgotPasswordForm', () => {
       );
       expect(signIn).toHaveBeenCalledWith('password', {
         email: EMAIL,
-        code: 'XYZ789',
+        code: '987654',
         newPassword: 'kinderbasar',
         flow: 'reset-verification',
       });

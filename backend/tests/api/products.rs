@@ -1797,3 +1797,73 @@ async fn labels_are_missing_until_printed_and_again_after_a_change(db: PgPool) {
     exec!(&db, "UPDATE products SET price = 41 WHERE id = $1", id);
     assert!(!label_printed(&app, &erika).await);
 }
+
+/// A number printed for one bazaar means nothing at another one.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn labels_with_a_seller_number_fit_their_bazaar_only(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = seller(&db, "Orga").await;
+    let erika = seller(&db, "Erika").await;
+    let bazaar = async |title: &str, mark: &str| {
+        let event = fixtures::event(
+            &db,
+            EventSpec {
+                features: json!({ "labelMark": mark, "photosOptional": true }),
+                ..EventSpec::new(title, organizer.id)
+            },
+        )
+        .await;
+        takes_part(&app, event, &erika).await;
+        event
+    };
+    let numbered = bazaar("Nummern", "sellerNumber").await;
+    let other = bazaar("Andere Nummern", "sellerNumber").await;
+    let universal = bazaar("Universal", "universal").await;
+    let second = bazaar("Universal zwei", "universal").await;
+    for (event, number) in [(numbered, 7), (other, 8), (universal, 9), (second, 10)] {
+        exec!(
+            &db,
+            "DELETE FROM event_sellers WHERE event_id = $1 AND user_id = $2",
+            event,
+            erika.id
+        );
+        fixtures::event_seller(&db, event, erika.id, number, false).await;
+    }
+    let id = fixtures::product(&db, erika.id, "Jacke", 15.0).await;
+    let bring = async |event: Uuid| {
+        exec!(&db, "DELETE FROM event_products WHERE product_id = $1", id);
+        app.mutation(
+            "eventProducts.addProductToEvent",
+            json!({ "eventId": event, "productId": id, "status": "announced" }),
+            Some(&erika.session),
+        )
+        .await
+        .ok();
+    };
+    let print = async |event: Uuid| {
+        app.mutation(
+            "labels.markPrinted",
+            json!({ "productIds": [id], "eventId": event }),
+            Some(&erika.session),
+        )
+        .await
+        .ok();
+        assert!(label_printed(&app, &erika).await);
+    };
+
+    bring(numbered).await;
+    print(numbered).await;
+    // Taken back and announced again: still the same number
+    bring(numbered).await;
+    assert!(label_printed(&app, &erika).await);
+    bring(other).await;
+    assert!(!label_printed(&app, &erika).await);
+    print(other).await;
+    bring(universal).await;
+    assert!(!label_printed(&app, &erika).await);
+    print(universal).await;
+    bring(second).await;
+    assert!(label_printed(&app, &erika).await, "universal labels last");
+    bring(numbered).await;
+    assert!(!label_printed(&app, &erika).await);
+}

@@ -1,0 +1,131 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getFunctionName } from '../../lib/api/functions';
+import type { FunctionReference, Id } from '../../lib/api/types';
+import { TeamScanner } from './TeamScanner';
+
+const state = vi.hoisted(() => ({
+  scan: (() => {}) as (code: string) => void,
+  products: [] as { _id: string; status: string }[],
+  run: vi.fn(),
+  query: vi.fn(),
+  permissions: ['intake', 'sale'],
+}));
+vi.mock('../../lib/api/react', () => ({
+  useApiClient: () => ({ query: state.query }),
+  useMutation: () => vi.fn(),
+  useQuery: (ref: FunctionReference<'query'>) =>
+    ({
+      'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000 },
+      'eventRoles.getVendorsForEvent': [
+        { _id: 'v1', name: 'Erika Muster', sellerNumber: 7, detailsRecorded: true },
+      ],
+      'eventProducts.getProductsForEventManagement': state.products,
+      'eventLocationCategories.listForEvent': [{ _id: 'l1', label: 'Tisch 1' }],
+    })[getFunctionName(ref)],
+}));
+vi.mock('../../hooks/useEventAccess', () => ({
+  useEventAccess: () => ({ can: (p: string) => state.permissions.includes(p) }),
+}));
+vi.mock('../../lib/pendingChanges', () => ({
+  usePendingChanges: () => ({ sold: new Set() }),
+}));
+vi.mock('../../lib/offlineActions', () => ({
+  useOfflineIntake: () => ({ run: state.run, offline: false }),
+}));
+vi.mock('../ui/StorageImage', () => ({ StorageImage: () => null }));
+vi.mock('../ui/QRCodeScanner', () => ({
+  QRCodeScanner: ({ onScanSuccess }: { onScanSuccess: (code: string) => void }) => {
+    state.scan = onScanSuccess;
+    return <p>camera</p>;
+  },
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const label = (n: number) => `https://bazarpro.de/products/view/${id(n)}`;
+
+function CurrentPath() {
+  const { pathname, state } = useLocation();
+  return <output data-testid="path">{`${pathname} ${JSON.stringify(state)}`}</output>;
+}
+
+const onOpenChange = vi.fn();
+const renderScanner = () =>
+  render(
+    <MemoryRouter initialEntries={['/events/view/e1/overview']}>
+      <TeamScanner eventId={'e1' as Id<'events'>} open onOpenChange={onOpenChange} />
+      <CurrentPath />
+    </MemoryRouter>
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  state.permissions = ['intake', 'sale'];
+  state.run.mockResolvedValue({ queued: false });
+  state.query.mockResolvedValue(null);
+  state.products = Array.from({ length: 10 }, (_, n) => ({
+    _id: id(n),
+    eventProductId: `ep${n}`,
+    vendorId: 'v1',
+    title: `Artikel ${n}`,
+    price: 5,
+    images: [],
+    status: 'announced',
+  }));
+});
+
+describe('TeamScanner (#412)', () => {
+  it('accepts ten labels one after the other, with the camera still open', async () => {
+    renderScanner();
+    for (let n = 0; n < 10; n += 1) {
+      state.scan(label(n));
+      expect(await screen.findByText(`Artikel ${n}`)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /annehmen/i }));
+      expect(await screen.findByText(/^Angenommen\./)).toBeInTheDocument();
+      expect(screen.getByText('camera')).toBeInTheDocument();
+    }
+    expect(state.run).toHaveBeenCalledTimes(10);
+    expect(state.run.mock.calls.map(([action]) => action.args.eventProductId)).toEqual(
+      Array.from({ length: 10 }, (_, n) => `ep${n}`)
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('path')).toHaveTextContent('/events/view/e1/overview');
+  });
+
+  it('says that an acceptance waits on the device while offline', async () => {
+    state.run.mockResolvedValue({ queued: true });
+    renderScanner();
+    state.scan(label(1));
+    fireEvent.click(await screen.findByRole('button', { name: /annehmen/i }));
+    expect(await screen.findByText(/offline gespeichert/)).toBeInTheDocument();
+  });
+
+  it('takes an item on sale to the cash desk', async () => {
+    state.products[2].status = 'available';
+    renderScanner();
+    state.scan(label(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'Zur Kasse' }));
+    expect(screen.getByTestId('path')).toHaveTextContent('/events/view/e1/checkout');
+    expect(screen.getByTestId('path')).toHaveTextContent(id(2));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('offers a helper without the right nothing but the status', async () => {
+    state.permissions = [];
+    renderScanner();
+    state.scan(label(3));
+    expect(await screen.findByText('Artikel 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /annehmen/i })).toBeNull();
+  });
+
+  it('reports a label of another bazaar', async () => {
+    renderScanner();
+    state.scan(label(99));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.queryByTestId('scanned-item')).toBeNull();
+  });
+});

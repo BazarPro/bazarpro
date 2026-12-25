@@ -9,9 +9,17 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 
 /** Who was invited and has not answered yet. Shows nothing without open invitations. */
-export function OpenInvitations({ eventId }: { eventId: Id<'events'> }) {
+export function OpenInvitations({
+  eventId,
+  helpersOnly,
+}: {
+  eventId: Id<'events'>;
+  helpersOnly?: boolean;
+}) {
   const { t } = useTranslation('organizer');
-  const invitations = useQuery(api.eventInvitations.listOpen, { eventId });
+  const invitations = useQuery(api.eventInvitations.listOpen, { eventId })?.filter(
+    (invitation) => !helpersOnly || invitation.helper
+  );
   const revoke = useMutation(api.eventInvitations.revoke);
   if (!invitations?.length) return null;
 
@@ -31,7 +39,14 @@ export function OpenInvitations({ eventId }: { eventId: Id<'events'> }) {
         {invitations.map((invitation) => (
           <li key={invitation._id} className="flex items-center gap-3 p-3 text-sm">
             <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 break-all">{invitation.email}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block break-all">{invitation.email}</span>
+              {invitation.waits && (
+                <span className="block text-xs text-muted-foreground">
+                  {t('sellers.invitationWaits')}
+                </span>
+              )}
+            </span>
             <Badge variant="outline" className="shrink-0">
               {invitation.helper ? t('sellers.invitationHelper') : t('sellers.invitationSeller')}
             </Badge>

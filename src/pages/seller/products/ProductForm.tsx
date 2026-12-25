@@ -1,3 +1,4 @@
+import { Notice } from '../../../components/ui/notice';
 import { PageHeader } from '../../../components/ui/page-header';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -32,7 +33,6 @@ import {
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { setParticipantOnboardingPending } from '../../../lib/onboardingTrigger';
-import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Copy, Lock, Plus, Trash2 } from 'lucide-react';
 import { MyProductNegotiation } from './components/MyProductExtras';
 import { zodMessage } from '../../../i18n/zodMessage';
@@ -154,7 +154,7 @@ export function ProductForm() {
       description: '',
       condition: undefined,
       categoryId: '',
-      price: undefined as unknown as number,
+      price: NaN,
       eventIds: location.state?.initialEventId ? [location.state.initialEventId] : [],
       imageFiles: [],
       readyForSale: true,
@@ -389,7 +389,7 @@ export function ProductForm() {
             description: '',
             condition: data.condition,
             categoryId: data.categoryId,
-            price: undefined as unknown as number,
+            price: NaN,
             imageFiles: [],
             readyForSale: true,
             eventIds: data.eventIds ?? [],
@@ -483,27 +483,20 @@ export function ProductForm() {
           />
 
           {isLocked && (
-            <Alert variant="warning" className="mb-6">
-              <Lock className="h-4 w-4" />
-              <AlertDescription>{t('form.lockedHint')}</AlertDescription>
-            </Alert>
+            <Notice variant="warning" className="mb-6" icon={Lock}>
+              {t('form.lockedHint')}
+            </Notice>
           )}
 
           {copySource && (
-            <Alert className="mb-6">
-              <Copy className="h-4 w-4" />
-              <AlertDescription>{t('form.copyOf', { title: copySource.title })}</AlertDescription>
-            </Alert>
+            <Notice className="mb-6" icon={Copy}>
+              {t('form.copyOf', { title: copySource.title })}
+            </Notice>
           )}
 
           <FormProvider {...methods}>
             <form onSubmit={handleSubmit((data) => onSubmit(data, false))} className="space-y-6">
-              {fixedData?.fixed && (
-                <Alert>
-                  <Lock className="h-4 w-4" />
-                  <AlertDescription>{t('form.fixedHint')}</AlertDescription>
-                </Alert>
-              )}
+              {fixedData?.fixed && <Notice icon={Lock}>{t('form.fixedHint')}</Notice>}
               {/* A new item starts with the photo: name and category can be suggested from it */}
               {!isEditing && images}
               <MyProductBasicInfo

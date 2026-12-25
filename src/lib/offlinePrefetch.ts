@@ -78,7 +78,7 @@ function essentialCalls(eventId: Id<'events'>): Call[] {
   ];
 }
 
-/** What the organizer pages of the event ask for (EventManagementDashboard, ProductManagementPage, SellerManagementPage, CashReconciliationPage, SettingsPage). */
+/** What the organizer pages of the event ask for (EventManagementDashboard, ProductManagementPage, SellerManagementPage, CashReconciliationPage, SettingsPage, VolunteerPage). */
 function eventCalls(eventId: Id<'events'>): Call[] {
   return [
     { fn: api.users.viewer, args: {} },
@@ -94,6 +94,8 @@ function eventCalls(eventId: Id<'events'>): Call[] {
     // After the item list (answers[4]): what the helper may do, for useEventAccess
     { fn: api.eventRoles.getMyPermissionsForEvent, args: { eventId } },
     { fn: api.categories.getAllCategories, args: {} },
+    // Who helps when (VolunteerPlanner), for the organizers; refused to other helpers
+    { fn: api.volunteers.plan, args: { eventId, roster: true } },
     // Last: what the copy now has (useOfflinePreparation)
     { fn: api.offline.getPreparationStamp, args: { eventId } },
   ];

@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/notice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -7,7 +8,6 @@ import {
   LogIn,
   PackagePlus,
   Sparkles,
-  TriangleAlert,
   Undo2,
   UserPlus,
   type LucideIcon,
@@ -15,7 +15,6 @@ import {
 import { PageHeader } from '../../components/ui/page-header';
 import { Switch } from '../../components/ui/switch';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import { Alert, AlertDescription } from '../../components/ui/alert';
 import { ListSkeleton, Loading } from '../../components/ui/loading';
 import { useMutation, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
@@ -102,10 +101,9 @@ export function AdminFeaturesPage() {
       <PageHeader title={t('features.title')} description={t('features.description')} />
 
       {loginOff && (
-        <Alert variant="warning" className="max-w-3xl">
-          <TriangleAlert />
-          <AlertDescription>{t('features.loginOff')}</AlertDescription>
-        </Alert>
+        <Notice variant="warning" className="max-w-3xl">
+          {t('features.loginOff')}
+        </Notice>
       )}
 
       {flags === undefined ? (

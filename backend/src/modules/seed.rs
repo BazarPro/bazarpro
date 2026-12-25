@@ -60,7 +60,7 @@ struct EndArgs {
     hours_ago: i32,
 }
 
-/// Moves a test bazaar into the past, with its drop-off and pickup, e.g. for what happens
+/// Moves a test bazaar into the past, without the dates around it, e.g. for what happens
 /// after it (#305). Only where test data may be wiped.
 async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
     if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
@@ -70,7 +70,8 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
         ctx.conn(),
         "UPDATE events SET start_date = now() - make_interval(hours => $2 + 6),
            end_date = now() - make_interval(hours => $2),
-           dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL
+           dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL,
+           features = features - 'discountStartsAt' - 'itemRegistrationEndsAt'
          WHERE id = $1",
         args.event_id.0,
         args.hours_ago

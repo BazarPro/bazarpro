@@ -1,5 +1,5 @@
 //! Seller reminders: the info mail the evening before the bazaar and the pickup reminder
-//! after it. And the organizers' reminder to export the settlement (#173).
+//! after it, and the volunteers' reminder the evening before their shift (#379). And the organizers' reminder to export the settlement (#173).
 
 use std::sync::LazyLock;
 
@@ -15,13 +15,14 @@ use uuid::Uuid;
 use super::berlin_time::{evening_before, format_date, format_range};
 use super::docs::{self, Event};
 use super::event_roles::load_vendors_with_calculations;
-use super::events::is_event_approved;
+use super::events::{is_event_approved, is_published};
+use super::features::{item_registration_closes_at, item_registration_is_open};
 use super::notifications::{self, Category, Content, T};
 use super::sales::SETTLEMENT_DAYS;
 use crate::AppState;
 use crate::config::Retention;
 use crate::error::AppResult;
-use crate::mail::Detail;
+use crate::mail::{Detail, DetailStyle};
 use crate::register;
 use crate::rpc::{Ctx, Registry};
 use crate::shape::Id;
@@ -35,6 +36,10 @@ const PICKUP_LOOKBACK_HOURS: i64 = 7 * 24;
 const PICKUP_LEAD_HOURS: i64 = 2;
 /// Gap between two mails, so the SMTP server does not throttle
 const SEND_GAP_MS: i64 = 1000;
+/// Before items can no longer be registered, sellers without any are reminded
+const NO_ITEMS_LEAD_HOURS: i32 = 48;
+/// Not to who joined only just: the confirmation says the same
+const NO_ITEMS_JOINED_HOURS: i32 = 24;
 const MAX_LISTED_ITEMS: usize = 10;
 /// Days before a deadline the organizers are reminded to export the settlement
 const EXPORT_LEAD_DAYS: i64 = 28;
@@ -45,6 +50,8 @@ pub fn register(registry: &mut Registry) {
     register!(registry, InternalMutation "reminders.sendDayBeforeInfo" => send_day_before_info);
     register!(registry, InternalMutation "reminders.sendPickupReminder" => send_pickup_reminder);
     register!(registry, InternalMutation "reminders.sendExportReminder" => send_export_reminder);
+    register!(registry, InternalMutation "reminders.sendShiftReminders" => send_shift_reminders);
+    register!(registry, InternalMutation "reminders.sendNoItemsReminder" => send_no_items_reminder);
 }
 
 /// When the pickup reminder goes out: at the end, or 2 hours before a pickup that starts
@@ -58,9 +65,9 @@ pub fn pickup_reminder_due(event: &Event) -> DateTime<Utc> {
     }
 }
 
-/// Blocked or not (yet) approved bazaars send nothing.
+/// Blocked bazaars and those not (yet) approved or published send nothing.
 fn sends_reminders(event: &Event) -> bool {
-    event.moderation.is_none() && is_event_approved(event)
+    event.moderation.is_none() && is_event_approved(event) && is_published(event)
 }
 
 /// The deadline the organizers are reminded of now to export the settlement: the end of
@@ -98,6 +105,10 @@ struct Due {
     day_before: Vec<Uuid>,
     pickup: Vec<Uuid>,
     export: Vec<Uuid>,
+    shifts: Vec<Uuid>,
+    /// Items can be registered only for a little longer
+    #[serde(default)]
+    no_items: Vec<Uuid>,
 }
 
 /// Bazaars with sales whose settlement export is due: (id, end, deadline reminded of).
@@ -115,6 +126,58 @@ async fn export_candidates(
     .bind(days)
     .fetch_all(ctx.conn())
     .await
+}
+
+/// Bazaars whose items can only be registered for `NO_ITEMS_LEAD_HOURS` more, not reminded
+/// of this deadline yet. The deadline as in `item_registration_closes_at`.
+async fn no_items_candidates(ctx: &mut Ctx) -> sqlx::Result<Vec<Event>> {
+    docs::events_where(
+        ctx.conn(),
+        "e.end_date > now() AND e.start_date < now() + interval '1 year'
+           AND (SELECT d.closes > now() AND d.closes <= now() + make_interval(hours => $1)
+                  AND e.reminder_items_sent_for IS DISTINCT FROM d.closes
+                FROM (SELECT LEAST(COALESCE(
+                        to_timestamp((e.features->>'itemRegistrationEndsAt')::float8 / 1000),
+                        e.dropoff_end, e.start_date), e.end_date) AS closes) d)",
+        NO_ITEMS_LEAD_HOURS,
+    )
+    .await
+}
+
+/// A shift or a supply list somebody signed up for and has not been reminded of.
+#[derive(sqlx::FromRow)]
+pub struct Shift {
+    entry: Uuid,
+    pub user_id: Uuid,
+    pub title: String,
+    pub starts: DateTime<Utc>,
+    pub ends: DateTime<Utc>,
+    pub variant: Option<String>,
+    pub instructions: String,
+}
+
+/// What the volunteers of a bazaar are reminded of now. Read anew at sending, so a
+/// withdrawn or changed shift is never in a mail.
+async fn due_shifts(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<Shift>> {
+    let now = Utc::now();
+    let shifts: Vec<Shift> = sqlx::query_as(
+        "SELECT v.id AS entry, v.user_id, t.title, to_timestamp(t.starts / 1000.0) AS starts,
+                to_timestamp(t.ends / 1000.0) AS ends, v.variant, t.instructions
+         FROM volunteer_entries v JOIN volunteer_tasks t ON t.id = v.task_id
+         WHERE v.event_id = $1 AND v.user_id IS NOT NULL
+           AND v.reminded_for IS DISTINCT FROM t.starts AND t.starts > $2
+           AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                           WHERE x.event_id = v.event_id AND x.user_id = v.user_id)
+         ORDER BY t.starts, t.title, v.id",
+    )
+    .bind(event)
+    .bind(now.timestamp_millis())
+    .fetch_all(ctx.conn())
+    .await?;
+    Ok(shifts
+        .into_iter()
+        .filter(|shift| now >= evening_before(shift.starts))
+        .collect())
 }
 
 /// The bazaars whose reminders are due now.
@@ -168,10 +231,32 @@ async fn find_due_reminders(ctx: &mut Ctx, _: NoArgs) -> AppResult<Due> {
         })
         .map(|(id, ..)| id)
         .collect();
+    let staffed = docs::events_where(
+        ctx.conn(),
+        "EXISTS (SELECT 1 FROM volunteer_tasks t WHERE t.event_id = e.id
+           AND t.starts > extract(epoch FROM now()) * 1000
+           AND t.starts <= extract(epoch FROM now() + make_interval(hours => $1)) * 1000)",
+        48i32,
+    )
+    .await?;
+    let mut shifts = Vec::new();
+    for event in staffed.iter().filter(|e| sends_reminders(e)) {
+        if !due_shifts(ctx, event.id).await?.is_empty() {
+            shifts.push(event.id);
+        }
+    }
+    let no_items = no_items_candidates(ctx)
+        .await?
+        .into_iter()
+        .filter(|event| sends_reminders(event) && item_registration_is_open(event, now))
+        .map(|event| event.id)
+        .collect();
     Ok(Due {
         day_before,
         pickup,
         export,
+        shifts,
+        no_items,
     })
 }
 
@@ -196,6 +281,12 @@ pub fn due_job(state: AppState, _: Value) -> BoxFuture<'static, anyhow::Result<(
         }
         for event in due.export {
             call("reminders.sendExportReminder", json!({ "eventId": event })).await?;
+        }
+        for event in due.no_items {
+            call("reminders.sendNoItemsReminder", json!({ "eventId": event })).await?;
+        }
+        for event in due.shifts {
+            call("reminders.sendShiftReminders", json!({ "eventId": event })).await?;
         }
         Ok(())
     }
@@ -252,7 +343,7 @@ pub fn day_before_info(
             value: event.place(),
         },
     ];
-    if let Some(dropoff) = &dropoff {
+    if let Some(dropoff) = dropoff {
         details.push(Detail {
             label: t.t(
                 if direct {
@@ -262,7 +353,7 @@ pub fn day_before_info(
                 },
                 &[],
             ),
-            value: dropoff.clone(),
+            value: dropoff,
         });
     }
     if let Some(number) = seller_number {
@@ -275,17 +366,8 @@ pub fn day_before_info(
         label: t.t("reminder.yourItems", &[]),
         value: item_count.to_string(),
     });
-    let mut paragraphs = vec![t.count("reminder.dayBefore.items", item_count, &[])];
-    if let Some(dropoff) = &dropoff {
-        paragraphs.push(t.t(
-            if direct {
-                "reminder.dayBefore.setup"
-            } else {
-                "reminder.dayBefore.dropoff"
-            },
-            &[("dropoff", dropoff)],
-        ));
-    }
+    // When and where stands in the table above the text
+    let mut paragraphs = vec![t.t("reminder.dayBefore.labels", &[])];
     paragraphs.push(t.t(
         if direct {
             "reminder.dayBefore.digitalIdSetup"
@@ -301,9 +383,103 @@ pub fn day_before_info(
         heading: t.t("reminder.dayBefore.heading", &[("event", &event.title)]),
         paragraphs,
         details,
+        detail_style: DetailStyle::First,
         link: t.link("reminder.dayBefore.link", "/my-products"),
         category: Some(Category::Reminders),
-        footnote: None,
+        ..Content::default()
+    }
+}
+
+/// Until when items can be registered, while they can.
+fn item_deadline(event: &Event, now: DateTime<Utc>, t: T) -> Option<Detail> {
+    item_registration_is_open(event, now).then(|| Detail {
+        label: t.t("reminder.itemsUntil", &[]),
+        value: format_range(item_registration_closes_at(event), None, t.0),
+    })
+}
+
+/// The confirmation to a new seller: when and where, their number and what comes next.
+pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) -> Content {
+    let logistics = event.seller_logistics.clone().unwrap_or_default();
+    let direct = event.resolved_features().direct_sale;
+    let mut details = vec![
+        Detail {
+            label: t.t("reminder.bazaar", &[]),
+            value: format_range(event.start_date, Some(event.end_date), t.0),
+        },
+        Detail {
+            label: t.t("reminder.location", &[]),
+            value: event.place(),
+        },
+    ];
+    details.extend(
+        range(t, logistics.dropoff_start, logistics.dropoff_end).map(|value| Detail {
+            label: t.t(
+                if direct {
+                    "reminder.setup"
+                } else {
+                    "reminder.dropoff"
+                },
+                &[],
+            ),
+            value,
+        }),
+    );
+    details.push(Detail {
+        label: t.t("reminder.yourNumber", &[]),
+        value: seller_number.to_string(),
+    });
+    let deadline = item_deadline(event, now, t);
+    let open = deadline.is_some();
+    details.extend(deadline);
+    let mut paragraphs = vec![t.t(
+        if open {
+            "participation.joined.text"
+        } else {
+            "participation.joined.textClosed"
+        },
+        &[],
+    )];
+    paragraphs.extend(note_paragraphs(event));
+    paragraphs.extend(contact_paragraph(event, t));
+    Content {
+        subject: t.t("participation.joined.subject", &[("event", &event.title)]),
+        heading: t.t("participation.joined.heading", &[("event", &event.title)]),
+        paragraphs,
+        details,
+        detail_style: DetailStyle::First,
+        link: if open {
+            t.link("participation.joined.link", "/products/new")
+        } else {
+            t.link(
+                "participation.openEvent",
+                format!("/public-events/{}", event.id),
+            )
+        },
+        category: Some(Category::Reminders),
+        ..Content::default()
+    }
+}
+
+/// To sellers without any item, shortly before items can no longer be registered.
+fn no_items_reminder(event: &Event, now: DateTime<Utc>, t: T) -> Content {
+    let mut details = vec![Detail {
+        label: t.t("reminder.bazaar", &[]),
+        value: format_range(event.start_date, Some(event.end_date), t.0),
+    }];
+    details.extend(item_deadline(event, now, t));
+    Content {
+        subject: t.t("reminder.noItems.subject", &[("event", &event.title)]),
+        heading: t.t("reminder.noItems.heading", &[]),
+        paragraphs: vec![
+            t.t("reminder.noItems.text", &[("event", &event.title)]),
+            t.t("reminder.noItems.leave", &[]),
+        ],
+        details,
+        detail_style: DetailStyle::First,
+        link: t.link("participation.joined.link", "/products/new"),
+        category: Some(Category::Reminders),
+        ..Content::default()
     }
 }
 
@@ -406,7 +582,49 @@ pub fn pickup_reminder(
         ],
         link: t.link("reminder.pickup.link", "/my-sales"),
         category: Some(Category::Reminders),
-        footnote: None,
+        ..Content::default()
+    }
+}
+
+/// The reminder of everything a volunteer signed up for the next day.
+pub fn shift_reminder(event: &Event, shifts: &[Shift], t: T) -> Content {
+    let values = [("event", event.title.as_str())];
+    let mut details: Vec<Detail> = shifts
+        .iter()
+        .map(|shift| Detail {
+            label: match &shift.variant {
+                Some(variant) => format!("{} ({variant})", shift.title),
+                None => shift.title.clone(),
+            },
+            value: format_range(shift.starts, Some(shift.ends), t.0),
+        })
+        .collect();
+    details.push(Detail {
+        label: t.t("reminder.location", &[]),
+        value: event.place(),
+    });
+    let mut paragraphs = vec![t.t("reminder.shift.text", &values)];
+    // The same note on several shifts of a task is told once
+    for shift in shifts {
+        let note = shift.instructions.trim();
+        let line = format!("{}: {note}", shift.title);
+        if !note.is_empty() && !paragraphs.contains(&line) {
+            paragraphs.push(line);
+        }
+    }
+    paragraphs.push(t.t("reminder.shift.cannot", &[]));
+    paragraphs.extend(contact_paragraph(event, t));
+    Content {
+        subject: t.t("reminder.shift.subject", &values),
+        heading: t.t("reminder.shift.heading", &[]),
+        paragraphs,
+        details,
+        link: t.link(
+            "reminder.shift.link",
+            format!("/public-events/{}#mithelfen", event.id),
+        ),
+        category: Some(Category::Reminders),
+        ..Content::default()
     }
 }
 
@@ -452,7 +670,7 @@ pub fn export_reminder(
         ),
         // The organizers have to keep the settlement; they cannot switch this off
         category: None,
-        footnote: None,
+        ..Content::default()
     }
 }
 
@@ -471,6 +689,46 @@ async fn items(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<(Uuid, String, St
     .bind(event)
     .fetch_all(ctx.conn())
     .await
+}
+
+/// To the sellers who registered nothing yet, before it is too late; once per deadline.
+async fn send_no_items_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> {
+    let due = no_items_candidates(ctx).await?;
+    let Some(event) = due.into_iter().find(|event| event.id == args.event_id.0) else {
+        return Ok(0);
+    };
+    let now = Utc::now();
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET reminder_items_sent_for = $2 WHERE id = $1",
+        event.id,
+        item_registration_closes_at(&event)
+    );
+    // Organizer and helpers are sellers for their own items only, if at all
+    let sellers: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT r.user_id FROM event_roles r
+         WHERE r.event_id = $1 AND r.role = 'seller'
+           AND r.created_at < now() - make_interval(hours => $2)
+           AND NOT EXISTS (SELECT 1 FROM event_roles team WHERE team.event_id = r.event_id
+                             AND team.user_id = r.user_id AND team.role <> 'seller')
+           AND NOT EXISTS (SELECT 1 FROM event_exclusions x WHERE x.event_id = r.event_id
+                             AND x.user_id = r.user_id)
+           AND NOT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+                           WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id)
+         ORDER BY r.created_at, r.user_id",
+    )
+    .bind(event.id)
+    .bind(NO_ITEMS_JOINED_HOURS)
+    .fetch_all(ctx.conn())
+    .await?;
+    notifications::notify_users(
+        ctx,
+        &sellers,
+        |t: T| no_items_reminder(&event, now, t),
+        Duration::milliseconds(SEND_GAP_MS),
+    )
+    .await?;
+    Ok(sellers.len() as i64)
 }
 
 /// Evening before: everything sellers need, only to those with registered items; once
@@ -612,6 +870,42 @@ async fn send_export_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             ctx,
             user,
             |t: T| export_reminder(&event, deadline, &retention, t),
+            None,
+            Duration::milliseconds(sent * SEND_GAP_MS),
+        )
+        .await?;
+        sent += 1;
+    }
+    Ok(sent)
+}
+
+/// Evening before a shift or a drop-off: one mail per volunteer with everything due then,
+/// once per start time. Guests without account are on the organizer's list only.
+async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> {
+    let Some(event) = docs::event(ctx.conn(), args.event_id.0).await? else {
+        return Ok(0);
+    };
+    let mut by_user: Vec<(Uuid, Vec<Shift>)> = Vec::new();
+    let mut entries = Vec::new();
+    for shift in due_shifts(ctx, event.id).await? {
+        entries.push(shift.entry);
+        match by_user.iter_mut().find(|(user, _)| *user == shift.user_id) {
+            Some((_, shifts)) => shifts.push(shift),
+            None => by_user.push((shift.user_id, vec![shift])),
+        }
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE volunteer_entries v SET reminded_for = t.starts
+         FROM volunteer_tasks t WHERE t.id = v.task_id AND v.id = ANY($1)",
+        &entries
+    );
+    let mut sent = 0;
+    for (user, shifts) in &by_user {
+        notifications::notify_user(
+            ctx,
+            *user,
+            |t: T| shift_reminder(&event, shifts, t),
             None,
             Duration::milliseconds(sent * SEND_GAP_MS),
         )

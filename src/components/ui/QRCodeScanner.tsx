@@ -1,21 +1,24 @@
 import { cn } from '../../lib/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  BarcodeDetector as ZXingBarcodeDetector,
-  prepareZXingModule,
-} from 'barcode-detector/ponyfill';
+import type { BarcodeDetector as ZXingBarcodeDetector } from 'barcode-detector/ponyfill';
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import { Camera, CameraOff, Flashlight, FlashlightOff, RefreshCw } from 'lucide-react';
 import { Button } from './button';
 import i18n from '../../i18n';
+import { preloadLater } from '../../lib/lazyPage';
 
 // The decoder ships with the app instead of loading from a CDN: works offline and in the app
-prepareZXingModule({
-  overrides: {
-    locateFile: (path: string, prefix: string) =>
-      path.endsWith('.wasm') ? zxingWasmUrl : prefix + path,
-  },
-});
+async function loadDecoder() {
+  const decoder = await import('barcode-detector/ponyfill');
+  decoder.prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith('.wasm') ? zxingWasmUrl : prefix + path,
+    },
+  });
+  return decoder;
+}
+preloadLater(loadDecoder);
 
 type Detector = Pick<ZXingBarcodeDetector, 'detect'>;
 
@@ -39,7 +42,8 @@ async function createDetector(): Promise<Detector> {
   } catch {
     // Some browsers have the API without a working implementation
   }
-  return new ZXingBarcodeDetector({ formats: ['qr_code'] });
+  const { BarcodeDetector } = await loadDecoder();
+  return new BarcodeDetector({ formats: ['qr_code'] });
 }
 
 type TorchCapabilities = MediaTrackCapabilities & { torch?: boolean };
@@ -51,6 +55,27 @@ interface QRCodeScannerProps {
   /** Fills what is around it on phones (dialog on the desktop) */
   fullOnPhones?: boolean;
   active?: boolean;
+  /** The line below the picture, when something else does not take its place */
+  hint?: boolean;
+}
+
+/** What keeps the camera from starting, in the words of the texts. */
+function failureOf(error: unknown): 'none' | 'denied' | 'busy' | 'other' {
+  // Without https there is no camera at all
+  if (!navigator.mediaDevices?.getUserMedia) return 'none';
+  switch ((error as { name?: string } | null)?.name) {
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'none';
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'denied';
+    case 'NotReadableError':
+    case 'AbortError':
+      return 'busy';
+    default:
+      return 'other';
+  }
 }
 
 export function QRCodeScanner({
@@ -58,10 +83,12 @@ export function QRCodeScanner({
   active = true,
   compact,
   fullOnPhones,
+  hint = true,
 }: QRCodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onScanRef = useRef(onScanSuccess);
   const [state, setState] = useState<'starting' | 'scanning' | 'failed'>('starting');
+  const [failure, setFailure] = useState<ReturnType<typeof failureOf>>('other');
   const [track, setTrack] = useState<MediaStreamTrack | null>(null);
   const [torchOn, setTorchOn] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -124,7 +151,9 @@ export function QRCodeScanner({
         void scan(detector, video);
       } catch (err) {
         console.error('Failed to start scanner:', err);
-        if (!stopped) setState('failed');
+        if (stopped) return;
+        setFailure(failureOf(err));
+        setState('failed');
       }
     };
 
@@ -187,7 +216,7 @@ export function QRCodeScanner({
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-muted z-20">
             <CameraOff className="h-12 w-12 mb-4 text-destructive" />
             <p className="text-sm font-medium text-destructive mb-4">
-              {i18n.t('scanner.cameraFailed', { ns: 'organizer' })}
+              {i18n.t(`scanner.cameraFailed.${failure}`, { ns: 'organizer' })}
             </p>
             <Button
               variant="outline"
@@ -205,7 +234,13 @@ export function QRCodeScanner({
           <>
             {/* Guide only: the whole frame is read */}
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div className="w-3/5 aspect-square border-2 border-white/70 rounded-lg shadow-[0_0_0_999px_rgba(0,0,0,0.25)]" />
+              <div
+                className={cn(
+                  'aspect-square border-2 border-white/70 rounded-lg shadow-[0_0_0_999px_rgba(0,0,0,0.25)]',
+                  // The flat picture on phones is less high than 3/5 of its width
+                  compact ? 'h-4/5 lg:h-3/5' : 'w-3/5'
+                )}
+              />
             </div>
             {hasTorch && (
               <Button
@@ -214,7 +249,9 @@ export function QRCodeScanner({
                 size="icon"
                 className={cn(
                   'absolute bottom-3 right-3 z-10 rounded-full',
-                  fullOnPhones && 'max-lg:bottom-24'
+                  // Above the card of a scanned item
+                  fullOnPhones &&
+                    'max-lg:bottom-auto max-lg:top-[calc(4.5rem+env(safe-area-inset-top))]'
                 )}
                 onClick={() => void toggleTorch()}
                 aria-pressed={torchOn}
@@ -232,15 +269,17 @@ export function QRCodeScanner({
           </>
         )}
       </div>
-      <p
-        className={cn(
-          'text-xs text-muted-foreground mt-4 text-center px-4',
-          fullOnPhones &&
-            'max-lg:absolute max-lg:inset-x-0 max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:mt-0 max-lg:text-white max-lg:drop-shadow'
-        )}
-      >
-        {i18n.t('scanner.hint', { ns: 'organizer' })}
-      </p>
+      {hint && state !== 'failed' && (
+        <p
+          className={cn(
+            'text-xs text-muted-foreground mt-4 text-center px-4',
+            fullOnPhones &&
+              'max-lg:absolute max-lg:inset-x-0 max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:mt-0 max-lg:text-white max-lg:drop-shadow'
+          )}
+        >
+          {i18n.t('scanner.hint', { ns: 'organizer' })}
+        </p>
+      )}
     </div>
   );
 }

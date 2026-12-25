@@ -1,18 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
+import { useEventAccess } from '../../hooks/useEventAccess';
 import { api } from '../../lib/api/functions';
 import { useApiClient, useQuery } from '../../lib/api/react';
-import type { Id } from '../../lib/api/types';
+import type { Id, VendorWithCalculations } from '../../lib/api/types';
 import { sellerOfId } from '../../lib/checkInCode';
-import { productIdFromCode } from '../../lib/checkout';
+import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
+import { usePendingChanges } from '../../lib/pendingChanges';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Skeleton } from '../ui/skeleton';
 import { QRCodeScanner } from '../ui/QRCodeScanner';
+import { ScannedItemCard } from './ScannedItemCard';
 
 /** The same code stays in front of the camera for a moment */
 const REPEAT_SCAN_MS = 2500;
@@ -20,7 +24,8 @@ const DESKTOP_WIDTH = 1024;
 
 /**
  * The team's scanner, from the tab bar, the header and the items page: fills the phone's screen, a
- * dialog on the desktop. A seller's ID or an item's label leads to its page.
+ * dialog on the desktop. A seller's ID leads to their page. An item shows on a card over the
+ * running camera, so a pile of labels is accepted one after the other (#412).
  */
 export function TeamScanner({
   eventId,
@@ -35,16 +40,35 @@ export function TeamScanner({
   const client = useApiClient();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
-  const vendors = useQuery(api.eventRoles.getVendorsForEvent, open ? { eventId } : 'skip');
+  const location = useLocation();
+  const input = useRef<HTMLInputElement>(null);
+  const [scannedId, setScannedId] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
+  const args = open ? { eventId } : ('skip' as const);
+  const { can } = useEventAccess(eventId);
+  const event = useQuery(api.events.getEvent, open ? { id: eventId } : 'skip');
+  const vendors = useQuery(api.eventRoles.getVendorsForEvent, args) as
+    | VendorWithCalculations[]
+    | undefined;
+  // Live, and on the device without internet: a card follows what the others do
+  const products = useQuery(api.eventProducts.getProductsForEventManagement, args);
+  const places = useQuery(api.eventLocationCategories.listForEvent, args);
+  const changes = usePendingChanges(eventId);
+  const scanned = scannedId ? products?.find((product) => product._id === scannedId) : undefined;
   const busy = useRef(false);
   const lastScan = useRef<{ code: string; at: number } | null>(null);
 
   const productsPath = `/events/view/${eventId}/products`;
 
-  const finish = (path: string, message?: string) => {
-    onOpenChange(false);
+  const close = (next: boolean) => {
+    if (!next) setScannedId(null);
+    onOpenChange(next);
+  };
+
+  const finish = (path: string, message?: string, state?: object) => {
+    close(false);
     setCode('');
-    navigate(path);
+    navigate(path, { state });
     if (message) toast.success(message);
   };
 
@@ -56,8 +80,13 @@ export function TeamScanner({
       })
     );
 
-  const process = async (input: string) => {
-    const value = input.trim();
+  const show = (productId: string) => {
+    setScannedId(productId);
+    setCode('');
+  };
+
+  const process = async (text: string) => {
+    const value = text.trim();
     const now = Date.now();
     if (!value || busy.current) return;
     if (lastScan.current?.code === value && now - lastScan.current.at < REPEAT_SCAN_MS) return;
@@ -75,15 +104,18 @@ export function TeamScanner({
       }
       const productId = productIdFromCode(value);
       if (productId) {
-        const path = `${productsPath}?q=${encodeURIComponent(productId)}`;
+        if (products?.some((product) => product._id === productId)) {
+          show(productId);
+          return;
+        }
+        // Not loaded yet, or a label from before the current IDs: the backend knows both
         try {
           const item = await client.query(api.purchases.getCheckoutItem, { eventId, productId });
-          if (item) finish(path, t('products.productFound', { title: item.title }));
+          if (item) show(item.productId);
           else toast.error(t('products.scanUnknown'));
         } catch (error) {
-          // Without internet the items page still has its copy
           if (!isNetworkError(error)) throw error;
-          finish(path);
+          toast.error(t('scanner.itemUnknownOffline'));
         }
         return;
       }
@@ -107,40 +139,74 @@ export function TeamScanner({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogContent
         aria-describedby={undefined}
         // A hand scanner types into the field on a desk; a phone must not open its keyboard
         onOpenAutoFocus={(event) => {
           if (window.innerWidth < DESKTOP_WIDTH) event.preventDefault();
         }}
-        className="sm:max-w-md max-lg:inset-0 max-lg:w-full max-lg:left-0 max-lg:top-0 max-lg:block max-lg:h-dvh max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:bg-black max-lg:p-0 max-lg:text-white max-lg:duration-0 max-lg:[&>button:last-child]:right-2 max-lg:[&>button:last-child]:top-[calc(0.5rem+env(safe-area-inset-top))] max-lg:[&>button:last-child]:z-30 max-lg:[&>button:last-child]:flex max-lg:[&>button:last-child]:size-11 max-lg:[&>button:last-child]:items-center max-lg:[&>button:last-child]:justify-center max-lg:[&>button:last-child]:rounded-full max-lg:[&>button:last-child]:bg-black/50 max-lg:[&>button:last-child]:opacity-100 max-lg:[&>button:last-child>svg]:size-6"
+        className="sm:max-w-md max-lg:inset-0 max-lg:w-full max-lg:left-0 max-lg:top-0 max-lg:block max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:bg-black max-lg:p-0 max-lg:text-white max-lg:duration-0 max-lg:[&>button:last-child]:right-2 max-lg:[&>button:last-child]:top-[calc(0.5rem+env(safe-area-inset-top))] max-lg:[&>button:last-child]:z-30 max-lg:[&>button:last-child]:flex max-lg:[&>button:last-child]:size-11 max-lg:[&>button:last-child]:items-center max-lg:[&>button:last-child]:justify-center max-lg:[&>button:last-child]:rounded-full max-lg:[&>button:last-child]:bg-black/50 max-lg:[&>button:last-child]:text-white max-lg:[&>button:last-child]:opacity-100 max-lg:[&>button:last-child>svg]:size-6"
       >
         <DialogTitle className="max-lg:absolute max-lg:left-4 max-lg:top-[calc(1rem+env(safe-area-inset-top))] max-lg:z-20 max-lg:text-white max-lg:drop-shadow">
           {t('scanner.title')}
         </DialogTitle>
-        {open && <QRCodeScanner onScanSuccess={(value) => void process(value)} fullOnPhones />}
-        <form
-          onSubmit={submit}
-          className="flex gap-2 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20"
-        >
-          <Input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            placeholder={t('scanner.placeholder')}
-            aria-label={t('scanner.manual')}
-            className="max-lg:border-white/30 max-lg:bg-black/60 max-lg:text-white max-lg:placeholder:text-white/70"
+        {open && (
+          <QRCodeScanner
+            onScanSuccess={(value) => void process(value)}
+            fullOnPhones
+            hint={!scannedId}
           />
-          <Button
-            type="submit"
-            variant="secondary"
-            size="icon"
-            className="shrink-0"
-            aria-label={t('scanner.process')}
-          >
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </form>
+        )}
+        <div className="space-y-3 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20">
+          {scannedId && !scanned && <Skeleton className="h-32 w-full rounded-2xl" />}
+          {scanned && (
+            <ScannedItemCard
+              key={scanned._id}
+              event={event}
+              item={scanned}
+              sold={changes.sold.has(scanned.eventProductId)}
+              vendor={vendors?.find((vendor) => vendor._id === scanned.vendorId)}
+              can={can}
+              locations={places ?? []}
+              location={place}
+              onLocationChange={setPlace}
+              // The next label of a hand scanner goes into the field again
+              onAccepted={() => {
+                if (window.innerWidth >= DESKTOP_WIDTH) input.current?.focus();
+              }}
+              onCheckout={() => {
+                addToCachedCart(eventId, scanned._id);
+                finish(`/events/view/${eventId}/checkout`, undefined, {
+                  // An open cash desk has its cart already
+                  addProductId: scanned._id,
+                  ...(location.pathname === productsPath
+                    ? { fromProducts: location.pathname + location.search }
+                    : {}),
+                });
+              }}
+              onOpenList={() => finish(`${productsPath}?q=${encodeURIComponent(scanned._id)}`)}
+            />
+          )}
+          <form onSubmit={submit} className="flex gap-2">
+            <Input
+              ref={input}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder={t('scanner.placeholder')}
+              aria-label={t('scanner.manual')}
+              className="max-lg:border-white/30 max-lg:bg-black/60 max-lg:focus-visible:bg-black/80 max-lg:text-white max-lg:placeholder:text-white/70"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              className="shrink-0"
+              aria-label={t('scanner.process')}
+            >
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

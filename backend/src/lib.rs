@@ -128,6 +128,10 @@ pub fn job_registry() -> jobs::Registry {
         .register(modules::retention::RUN_JOB, modules::retention::run_job)
         .register(modules::reminders::DUE_JOB, modules::reminders::due_job)
         .register(
+            modules::invitation_lists::DUE_JOB,
+            modules::invitation_lists::due_job,
+        )
+        .register(
             modules::moderation::STATS_JOB,
             modules::moderation::stats_job,
         )

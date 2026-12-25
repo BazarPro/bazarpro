@@ -19,6 +19,8 @@
     "anonymous": "Anonym",
     "profileImage": "Profilbild von {{name}}",
     "openMenu": "Menü öffnen",
+    "demoTools": "Demo-Werkzeuge",
+    "demoToolsShortcut": "Demo-Werkzeuge (Strg+K oder ⌘K)",
     "demoMode": "Demo-Modus: Dies ist eine Demonstrationsseite. Es finden keine echten Basare statt.",
     "scan": "QR-Code scannen"
   },
@@ -103,6 +105,7 @@
     "skiBazaar": "Skibasar",
     "bikeExchange": "Fahrradbörse",
     "comparison": "Basar-Software im Vergleich",
+    "switching": "Umstieg auf BazarPro",
     "madeWith": "Organisiert mit <brand>BazarPro</brand> – kostenlose Open-Source-Software für Basare"
   },
   "actions": {
@@ -118,6 +121,7 @@
     "retry": "Erneut versuchen"
   },
   "upload": {
+    "remove": "Bild {{number}} entfernen",
     "processingFailed": "Mindestens ein Bild konnte nicht verarbeitet werden.",
     "drop": "Bild hier ablegen",
     "choose": "Hochladen oder hierher ziehen",
@@ -141,7 +145,7 @@
   "sellerNumber": "Verkäufernummer",
   "qr": {
     "title": "QR-Code für {{title}}",
-    "text": "Das Etikett nutzt Format, Sortierzeichen und Preisregel des nächsten Basars dieses Artikels.",
+    "text": "Das Etikett nutzt Format, Sortierzeichen oder Nummer und Preisregel des nächsten Basars dieses Artikels.",
     "url": "Artikel-URL:",
     "downloadLabel": "Etikett als PDF"
   },
@@ -151,7 +155,8 @@
       "accepted": "mit abgegebenen Artikeln",
       "pickup": "mit abzuholenden Artikeln",
       "unsettled": "noch nicht abgerechnet",
-      "withoutItems": "ohne angemeldete Artikel"
+      "withoutItems": "ohne angemeldete Artikel",
+      "volunteers": "eingetragene Helfer"
     },
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",
@@ -271,5 +276,19 @@
     "discardText": "Was du seit dem letzten Speichern geändert hast, geht verloren.",
     "discardConfirm": "Verwerfen"
   },
-  "textLength": "{{length}} von {{max}} Zeichen"
+  "textLength": "{{length}} von {{max}} Zeichen",
+  "offlineChanges": {
+    "back": "Zurück zur Artikelliste",
+    "pending": "Noch nicht synchronisiert ({{count}})",
+    "local": "Nur auf diesem Gerät",
+    "sale": "Verkauf",
+    "note": "Teamnotiz geändert",
+    "intake": "Sammelannahme",
+    "refreshFailed": "Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.",
+    "missing": "Die Artikeldetails sind auf diesem Gerät nicht gespeichert. Lade den Basar mit Internetverbindung erneut herunter.",
+    "synced_one": "{{count}} Offline-Verkauf nachgebucht",
+    "synced_other": "{{count}} Offline-Verkäufe nachgebucht",
+    "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
+    "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
+  }
 }

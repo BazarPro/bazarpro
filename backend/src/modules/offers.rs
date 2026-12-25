@@ -39,6 +39,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "offers.getOffersForProduct" => get_offers_for_product);
     register!(registry, Query "offers.getOffersForStaff" => get_offers_for_staff);
     register!(registry, Query "offers.getMyOfferForProduct" => get_my_offer_for_product);
+    register!(registry, Query "offers.isAgreedWithOther" => is_agreed_with_other);
     register!(registry, Query "offers.getAcceptedOffersForEventProduct" => get_accepted_offers_for_event_product);
     register!(registry, InternalMutation "offers.expireOffersOfEndedEvents" => expire_offers_of_ended_events);
 }
@@ -585,6 +586,27 @@ async fn get_my_offer_for_product(
     // The own offer: no buyer name to look up
     view[0].buyer_name = display_name(None, T(crate::i18n::Locale::De));
     Ok(view.pop())
+}
+
+/// Whether the seller accepted someone else's offer, so that a new one would be refused.
+/// Only that it is so: neither who nor how much.
+async fn is_agreed_with_other(ctx: &mut Ctx, args: ProductArgs) -> AppResult<bool> {
+    let Some(user) = ctx.user else {
+        return Ok(false);
+    };
+    ctx.read(Topic::Product(args.product_id.0));
+    let Some((event, relation)) =
+        find_active_listing(ctx.conn(), args.product_id.0, Utc::now()).await?
+    else {
+        return Ok(false);
+    };
+    if !admitted_by_visibility(ctx.conn(), &event, Some(user)).await? {
+        return Ok(false);
+    }
+    Ok(offers_for(ctx, relation.id)
+        .await?
+        .iter()
+        .any(|offer| offer.status == "accepted" && offer.buyer_id != user))
 }
 
 #[derive(Deserialize)]

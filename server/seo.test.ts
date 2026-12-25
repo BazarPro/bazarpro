@@ -159,6 +159,19 @@ describe('injectHead', () => {
     expect(html).toContain('\\u003c/script>');
   });
 
+  it('keeps $ sequences in titles as they are', () => {
+    const title = "Jacke 5$' neu $` $& $$";
+    const product = { _id: 'p1', title, description: title, price: 5 };
+    const meta = productMeta(product, undefined, 'https://bazarpro.de');
+    const html = injectHead(SHELL, meta);
+    const escaped = escapeHtml(title);
+    expect(html).toContain(`<title>${escaped} | BazarPro</title>`);
+    expect(html).toContain(`<meta property="og:title" content="${escaped} | BazarPro"`);
+    expect(html).toContain(`"name":${JSON.stringify(title)}`);
+    expect(html.match(/<\/head>/g)).toHaveLength(1);
+    expect(html.match(/<!doctype html>/g)).toHaveLength(1);
+  });
+
   it('adds robots noindex when requested', () => {
     const html = injectHead(SHELL, { title: 'Nicht gefunden', noIndex: true });
     expect(html).toContain('<meta name="robots" content="noindex, nofollow"');

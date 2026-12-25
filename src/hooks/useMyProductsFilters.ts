@@ -1,3 +1,4 @@
+import { amountValue } from '../lib/amountText';
 import type { Id } from '../lib/api/types';
 import { withSubcategories } from '../shared/categoryTree';
 
@@ -62,8 +63,8 @@ export function filterAndSortProducts<T extends ProductForFilter>(
       (state.filterStatus === 'sold' && p.sold) ||
       (state.filterStatus === 'available' && !p.sold) ||
       (state.filterStatus === 'labelMissing' && labelMissing(p));
-    const matchesMinPrice = state.minPrice === '' || p.price >= parseFloat(state.minPrice);
-    const matchesMaxPrice = state.maxPrice === '' || p.price <= parseFloat(state.maxPrice);
+    const matchesMinPrice = state.minPrice === '' || !(p.price < amountValue(state.minPrice));
+    const matchesMaxPrice = state.maxPrice === '' || !(p.price > amountValue(state.maxPrice));
     return (
       matchesSearch &&
       matchesEvent &&

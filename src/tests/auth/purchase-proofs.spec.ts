@@ -18,11 +18,12 @@ async function add(page: Page, id: string) {
 async function configure(page: Page, eventId: string) {
   await login(page, ORGANIZER);
   const path = '/events/view/' + eventId;
-  await page.goto(path + '/settings?tab=sale');
-  const mode = page.getByRole('combobox', { name: 'Kaufnachweise' });
-  await expect(mode).toHaveValue('off');
-  await mode.selectOption('suggest');
-  await page.getByLabel(/Käufer können dem jeweiligen/).check();
+  await page.goto(path + '/settings?tab=items');
+  const proofs = page.getByRole('checkbox', { name: 'Kaufnachweise' });
+  await expect(proofs).not.toBeChecked();
+  await proofs.click();
+  await page.getByRole('combobox', { name: 'Für welche Artikel?' }).selectOption('suggest');
+  await page.getByRole('checkbox', { name: /Käufer dürfen dem Verkäufer/ }).click();
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expectToast(page, 'Basar gespeichert');
   await page.goto(path + '/checkout');

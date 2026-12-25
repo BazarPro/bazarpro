@@ -15,4 +15,6 @@ export type ProductWithStatus = Doc<'products'> & {
   pendingChange?: boolean;
   /** Returned by the nightly cron after the bazaar, not by a person (#305) */
   autoReturnedAt?: number;
+  /** Returned by settling the seller (#411) */
+  returnedBySettlement?: boolean;
 };

@@ -7,7 +7,7 @@ import { MARKETING_PAGES, type MarketingPage } from '../marketing/marketingHeads
 import type { Locale } from '@app/shared/constants';
 import { BAZAAR_TYPE_PAGES, isLocalizedRoute, localizedPath } from '@app/shared/localizedRoutes';
 import { APP_URL } from '../lib/config';
-import { About, BazaarType, Comparison, Features, Landing, Pricing } from './pages';
+import { About, BazaarType, Comparison, Features, Landing, Pricing, Switch } from './pages';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { SiteRoot } from './SiteRoot';
@@ -63,6 +63,8 @@ function pageElement(page: MarketingPage, locale: Locale): ReactElement {
       );
     case '/vergleich':
       return <Comparison locale={locale} />;
+    case '/umstieg':
+      return <Switch locale={locale} />;
     default:
       return <BazaarType locale={locale} type={TYPE_OF_PAGE[page]} />;
   }

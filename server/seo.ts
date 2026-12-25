@@ -192,5 +192,6 @@ export function injectHead(shellHtml: string, meta: PageMeta): string {
   const withoutDefaults = shellHtml
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+name="description"[\s\S]*?\/?>/i, '');
-  return withoutDefaults.replace('</head>', `    ${buildHeadTags(meta)}\n  </head>`);
+  // As a function: in a replacement string, `$&` or `$$` in a title would be placeholders
+  return withoutDefaults.replace('</head>', () => `    ${buildHeadTags(meta)}\n  </head>`);
 }

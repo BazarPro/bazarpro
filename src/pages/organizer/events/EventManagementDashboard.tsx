@@ -4,22 +4,26 @@ import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { type NextStep } from '../../../components/ui/next-steps';
 import { organizerStepStates, settlementProgress } from '../../../lib/nextSteps';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
-import { StatStrip } from '../../../components/ui/stat-tile';
+import { StatStrip, StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
+import { PublicationNotice } from '../../../components/events/PublicationNotice';
 import { EventShareActions } from '../../../components/events/EventShareActions';
 import {
   Banknote,
   Calendar,
+  CalendarPlus,
   ChevronRight,
-  Eye,
   MapPin,
+  HandHeart,
   Megaphone,
   PackageCheck,
   ShoppingCart,
   Users,
   XCircle,
 } from 'lucide-react';
+import { RegularsBar } from '../../../components/regulars/RegularsBar';
+import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -36,10 +40,11 @@ import { ModerationNotice } from '../../../components/moderation/ModerationNotic
 import { Trans, useTranslation } from 'react-i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { EventNotFound } from '../../../components/events/EventNotFound';
+import { staffing } from '../../../shared/volunteers';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
 
 export function EventManagementDashboard() {
-  const { t } = useTranslation('organizer');
+  const { t } = useTranslation(['organizer', 'events']);
   // Hooks
   const params = useParams();
   const eventId = params.eventId as Id<'events'>;
@@ -58,6 +63,7 @@ export function EventManagementDashboard() {
   );
   const event = useQuery(api.events.getEvent, { id: eventId });
   const promo = useQuery(api.promos.getPromo, canManage ? { eventId } : 'skip');
+  const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
   const requestReview = useMutation(api.events.requestEventReviewForOrganizer);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [isResubmitting, setIsResubmitting] = useState(false);
@@ -172,8 +178,11 @@ export function EventManagementDashboard() {
     settle: t('dashboard.next.settle'),
   };
 
+  const helpers = staffing(plan?.tasks ?? []);
+  // Free places of shifts that are over are no news
+  const helpWanted = staffing(plan?.tasks.filter((task) => task.ends > now) ?? []).free;
+
   const approval = eventApproval(event);
-  const isPendingApproval = approval === 'pending';
   const isRejected = approval === 'rejected';
   const canRequestReview = isRejected;
 
@@ -200,48 +209,43 @@ export function EventManagementDashboard() {
           </div>
         )}
         <OfflineReadyCard eventId={eventId} event={event} canRenewKeys={canLead} />
-        {(isPendingApproval || isRejected) && (
-          <Alert variant={isRejected ? 'destructive' : 'warning'} className="mb-6">
-            {isRejected ? <XCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            <AlertTitle>
-              {isRejected ? t('dashboard.rejectedTitle') : t('dashboard.reviewTitle')}
-            </AlertTitle>
+        {isRejected && (
+          <Alert variant="destructive" className="mb-6">
+            <XCircle className="h-4 w-4" />
+            <AlertTitle>{t('dashboard.rejectedTitle')}</AlertTitle>
             <AlertDescription>
-              {isRejected ? (
-                <div className="space-y-4">
-                  <p>
-                    <Trans
-                      i18nKey="dashboard.rejectedText"
-                      ns="organizer"
-                      values={{ reason: event.rejectionReason }}
-                      components={{ strong: <strong /> }}
-                    />
-                  </p>
-                  {canRequestReview && (
-                    <ConfirmDialog
-                      open={resubmitOpen}
-                      onOpenChange={setResubmitOpen}
-                      trigger={
-                        <Button variant="outline" size="sm">
-                          {t('dashboard.resubmit')}
-                        </Button>
-                      }
-                      title={t('dashboard.resubmitTitle')}
-                      description={t('dashboard.resubmitText')}
-                      confirmLabel={
-                        isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')
-                      }
-                      onConfirm={handleRequestReview}
-                      disabled={isResubmitting}
-                    />
-                  )}
-                </div>
-              ) : (
-                t('dashboard.reviewText')
-              )}
+              <div className="space-y-4">
+                <p>
+                  <Trans
+                    i18nKey="dashboard.rejectedText"
+                    ns="organizer"
+                    values={{ reason: event.rejectionReason }}
+                    components={{ strong: <strong /> }}
+                  />
+                </p>
+                {canRequestReview && (
+                  <ConfirmDialog
+                    open={resubmitOpen}
+                    onOpenChange={setResubmitOpen}
+                    trigger={
+                      <Button variant="outline" size="sm">
+                        {t('dashboard.resubmit')}
+                      </Button>
+                    }
+                    title={t('dashboard.resubmitTitle')}
+                    description={t('dashboard.resubmitText')}
+                    confirmLabel={
+                      isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')
+                    }
+                    onConfirm={handleRequestReview}
+                    disabled={isResubmitting}
+                  />
+                )}
+              </div>
             </AlertDescription>
           </Alert>
         )}
+        <PublicationNotice event={event} canLead={canLead} className="mb-6" />
 
         {/* Which bazaar and where it stands: compact, the next step is what counts here */}
         <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
@@ -312,6 +316,26 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {canLead && event.endDate >= now && (
+            <RegularsBar
+              eventId={eventId}
+              openOnly
+              offer={event.startDate > now && !vendors.some((vendor) => !vendor.isHelper)}
+            />
+          )}
+          {canLead && event.endDate < now && (
+            <Notice
+              icon={CalendarPlus}
+              title={t('dashboard.again.title')}
+              action={
+                <Button asChild variant={current ? 'outline' : 'default'}>
+                  <Link to={`/events/new?from=${eventId}`}>{t('dashboard.again.action')}</Link>
+                </Button>
+              }
+            >
+              {t('dashboard.again.text')}
+            </Notice>
+          )}
           <StatStrip
             items={[
               {
@@ -344,6 +368,16 @@ export function EventManagementDashboard() {
               },
             ]}
           />
+          {helpers.total > 0 && (
+            <StatTile
+              icon={HandHeart}
+              label={t('dashboard.volunteersTile')}
+              value={`${helpers.taken} / ${helpers.total}`}
+              hint={helpWanted ? t('events:volunteers.free', { count: helpWanted }) : undefined}
+              urgent={helpWanted > 0}
+              to={`${base}/volunteers`}
+            />
+          )}
         </div>
       </div>
     </div>

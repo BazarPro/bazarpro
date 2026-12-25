@@ -1,6 +1,6 @@
 import { SearchInput } from '../../../../components/ui/search-input';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
-import { ActionNotice } from '../../../../components/ui/action-notice';
+import { Notice } from '../../../../components/ui/notice';
 import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
 import { useMutation, useQuery } from '../../../../lib/api/react';
@@ -22,6 +22,7 @@ import { TeamScanner } from '../../../../components/scanner/TeamScanner';
 import { WalkInProductDialog } from '../../../../components/walkIn/WalkInProductDialog';
 import { WalkInImportDialog } from '../../../../components/walkIn/WalkInImportDialog';
 import { UnifiedReturnDialog } from '../../../../components/products/UnifiedReturnDialog';
+import { resolveEventFeatures } from '../../../../shared/eventFeatures';
 import { InventoryConfirmDialog } from './components/InventoryConfirmDialog';
 import { ReturnLeftoversDialog } from './components/ReturnLeftoversDialog';
 import { leftoversOf } from './components/leftovers';
@@ -248,7 +249,17 @@ export function ProductManagementPage() {
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
   const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
   const pickupEnd = event?.sellerLogistics?.pickupEnd;
-  const now = useNowPassing([event?.endDate, dropoffEnd, pickupEnd]);
+  const now = useNowPassing([event?.startDate, event?.endDate, dropoffEnd, pickupEnd]);
+  // Without the right to the sellers' data the backend sends none
+  const hasContact =
+    !!selectedVendor &&
+    [
+      selectedVendor.email,
+      selectedVendor.contactEmail,
+      selectedVendor.phone,
+      selectedVendor.street,
+      selectedVendor.city,
+    ].some(Boolean);
   const canReject = can('intake') && !!event && event.endDate >= now;
   const dropoffOver = dropoffEnd !== undefined && dropoffEnd < now;
   const canRejectAll = !selectedVendor && canReject && notHandedIn.length > 0;
@@ -281,7 +292,7 @@ export function ProductManagementPage() {
     canLead &&
     !!selectedVendor &&
     !selectedVendor.paid &&
-    (event?.features?.feeGroups?.length ?? 0) > 0;
+    !!event?.features?.feeGroups?.some((group) => group.assignment !== 'shifts');
 
   const stats = useMemo(() => {
     const announced = vendorProducts.filter((p) => p.status === 'announced').length;
@@ -396,6 +407,12 @@ export function ProductManagementPage() {
     return products.filter(productMatcher(deferredSearchTerm, vendorById));
   }, [products, deferredSearchTerm, selectedVendorId, vendorById]);
 
+  // A single item, e.g. scanned: the field shows its title instead of the long ID
+  const searchedItem = useMemo(
+    () => (localSearchTerm ? products?.find((p) => p._id === localSearchTerm) : undefined),
+    [products, localSearchTerm]
+  );
+
   const handleBulkAccept = async () => {
     if (!selectedVendorId) return;
     setIsBulkSubmitting(true);
@@ -428,12 +445,20 @@ export function ProductManagementPage() {
     }
   };
 
-  const handleUndoSettlement = async () => {
+  const handleUndoSettlement = async (restoreItems: boolean) => {
     if (!selectedVendorId) return;
     setIsBulkSubmitting(true);
     try {
-      await unmarkVendorPayoutReceived({ eventId, vendorUserId: selectedVendorId });
-      toast.success(t('products.unsettled'));
+      const { restored } = await unmarkVendorPayoutReceived({
+        eventId,
+        vendorUserId: selectedVendorId,
+        ...(restoreItems ? { restoreItems } : {}),
+      });
+      toast.success(
+        restored > 0
+          ? t('products.unsettledRestored', { count: restored })
+          : t('products.unsettled')
+      );
     } catch (e) {
       toast.error(getUserFacingErrorMessage(e));
     } finally {
@@ -600,7 +625,7 @@ export function ProductManagementPage() {
             >
               <summary className="cursor-pointer font-medium">
                 {changes.sales.length || intake.refusedWith
-                  ? t('offlineChanges.pending', { count: changes.count })
+                  ? t('offlineChanges.pending', { ns: 'common', count: changes.count })
                   : t('products.offline.pending', { count: intake.pending })}
               </summary>
               <PendingChanges changes={changes} />
@@ -612,8 +637,12 @@ export function ProductManagementPage() {
             <div className="relative">
               <SearchInput
                 placeholder={t('products.search')}
+                // Room for the × at the end
+                inputClassName="pr-10"
                 value={
-                  selectedVendorId ? vendorNameById.get(selectedVendorId) || '' : localSearchTerm
+                  selectedVendorId
+                    ? vendorNameById.get(selectedVendorId) || ''
+                    : (searchedItem?.title ?? localSearchTerm)
                 }
                 onChange={(e) => {
                   if (selectedVendorId) setSelectedVendorId(null);
@@ -755,17 +784,19 @@ export function ProductManagementPage() {
                   {selectedVendor.excluded && <ExcludedBadge exclusion={selectedVendor.excluded} />}
                   <FeeGroupBadge group={selectedVendor.feeGroup} />
                 </div>
-                <button
-                  onClick={() => setIsContactExpanded(!isContactExpanded)}
-                  className="flex items-center gap-1 text-xs text-primary font-medium mt-1 hover:underline"
-                >
-                  {isContactExpanded ? (
-                    <ChevronUp className="h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="h-3 w-3" />
-                  )}
-                  {isContactExpanded ? t('products.hideDetails') : t('products.showContact')}
-                </button>
+                {hasContact && (
+                  <button
+                    onClick={() => setIsContactExpanded(!isContactExpanded)}
+                    className="flex items-center gap-1 text-xs text-primary font-medium mt-1 hover:underline"
+                  >
+                    {isContactExpanded ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
+                    {isContactExpanded ? t('products.hideDetails') : t('products.showContact')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -804,9 +835,11 @@ export function ProductManagementPage() {
                   >
                     {t('products.printItems')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => handlePrintSeller('settlement')}>
-                    {t('products.printSettlement')}
-                  </DropdownMenuItem>
+                  {!selectedVendor.amountsHidden && (
+                    <DropdownMenuItem onSelect={() => handlePrintSeller('settlement')}>
+                      {t('products.printSettlement')}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               {(canChooseFeeGroup ||
@@ -830,20 +863,22 @@ export function ProductManagementPage() {
                         groups={event?.features?.feeGroups ?? []}
                       />
                     )}
-                    {canManageHelper && selectedVendor.isHelper && (
+                    {canManageHelper && selectedVendor.ownPermissions && (
                       <DropdownMenuItem
                         onSelect={() => setHelperAction({ mode: 'edit', vendor: selectedVendor })}
                       >
                         <SlidersHorizontal /> {t('sellers.editPermissions')}
                       </DropdownMenuItem>
                     )}
-                    {canManageHelper && !selectedVendor.isHelper && !selectedVendor.excluded && (
-                      <DropdownMenuItem
-                        onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
-                      >
-                        <ShieldCheck /> {t('sellers.appointHelper')}
-                      </DropdownMenuItem>
-                    )}
+                    {canManageHelper &&
+                      !selectedVendor.ownPermissions &&
+                      !selectedVendor.excluded && (
+                        <DropdownMenuItem
+                          onSelect={() => setHelperAction({ mode: 'add', vendor: selectedVendor })}
+                        >
+                          <ShieldCheck /> {t('sellers.appointHelper')}
+                        </DropdownMenuItem>
+                      )}
                     {canExclude && !selectedVendor.excluded && (
                       <>
                         {(canManageHelper || canChooseFeeGroup) && <DropdownMenuSeparator />}
@@ -902,7 +937,7 @@ export function ProductManagementPage() {
           )}
 
           {/* Collapsible Contact Info */}
-          {isContactExpanded && (
+          {isContactExpanded && hasContact && (
             <div className="mb-6 p-4 bg-muted/40 rounded-lg space-y-4 animate-in slide-in-from-top-2">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -1088,6 +1123,12 @@ export function ProductManagementPage() {
                 isSubmitting={isBulkSubmitting}
                 onSettle={handleSettle}
                 onUndo={handleUndoSettlement}
+                runningUntil={
+                  event && event.startDate <= now && event.endDate > now ? event.endDate : undefined
+                }
+                restorableCount={
+                  can('return') ? vendorProducts.filter((p) => p.returnedBySettlement).length : 0
+                }
               />
             )}
           </Tabs>
@@ -1096,7 +1137,7 @@ export function ProductManagementPage() {
 
       {/* After the drop-off: turn down the rest at once */}
       {showRejectNotice && (
-        <ActionNotice
+        <Notice
           icon={PackageX}
           title={
             dropoffOver && dropoffEnd !== undefined
@@ -1112,7 +1153,7 @@ export function ProductManagementPage() {
           {dropoffOver
             ? t('products.notHandedIn', { count: notHandedIn.length })
             : t('products.notHandedInYet', { count: notHandedIn.length })}
-        </ActionNotice>
+        </Notice>
       )}
 
       <ProductManagementList
@@ -1217,6 +1258,7 @@ export function ProductManagementPage() {
         type={activeAction?.type || null}
         productTitle={activeAction?.productTitle}
         saleAmount={activeProduct?.sale?.totalAmount}
+        priceOffers={!!event && resolveEventFeatures(event).priceOffers}
         locationCategories={locationCategories}
         initialNote={activeProduct?.internalNote}
         idCheck={

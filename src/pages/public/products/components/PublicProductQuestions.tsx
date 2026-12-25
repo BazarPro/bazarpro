@@ -9,13 +9,17 @@ import { Button } from '../../../../components/ui/button';
 import { Textarea } from '../../../../components/ui/text-area';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { ReportButton } from '../../../../components/moderation/ReportDialog';
-import {
-  ModerationActionDialog,
-  type ModerationRequest,
-} from '../../../../components/moderation/ModerationActionDialog';
+import type { ModerationRequest } from '../../../../components/moderation/ModerationActionDialog';
+import { lazyPart } from '../../../../lib/lazyPage';
 import { loginPath } from '../../../../lib/loginRedirect';
 import { useTranslation } from 'react-i18next';
 import { dateLocale } from '../../../../i18n/format';
+
+// Only admins open it
+const ModerationActionDialog = lazyPart(
+  () => import('../../../../components/moderation/ModerationActionDialog'),
+  'ModerationActionDialog'
+);
 
 interface PublicProductQuestionsProps {
   productId: Id<'products'>;
@@ -244,7 +248,7 @@ export function PublicProductQuestions({
         </div>
       )}
 
-      <ModerationActionDialog request={request} onClose={() => setRequest(null)} />
+      {request && <ModerationActionDialog request={request} onClose={() => setRequest(null)} />}
     </section>
   );
 }

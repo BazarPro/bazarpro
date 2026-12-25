@@ -60,7 +60,7 @@ Packages the application for deployment.
 - **`build-image`** (pull requests and release tags only):
   - Reads the build-time sitemap from the live backend (`BACKEND_URL=https://app.<DOMAIN>` build arg).
   - Also builds the backend image (`<image>/backend`, `backend/Dockerfile`), used by production, review apps and self-hosters.
-  - Builds both images for linux/amd64, adding linux/arm64 on release tags via QEMU.
+  - Builds both images for linux/amd64, adding linux/arm64 on release tags. The compilers run natively: the app is built once for both, the backend is cross-compiled. QEMU only runs the `apt-get` of the backend's final stage.
   - Tags the image with the commit SHA (PRs) or the Git tag plus `latest` (releases).
   - Builds the app and the marketing site (`apps/site`).
 
@@ -104,6 +104,7 @@ Provides a live URL for every Pull Request to facilitate manual testing and stak
 - **`deploy-review`**: Provisions an ephemeral instance of the application on the production server, accessible via a unique subdomain (e.g., `https://review-<PR-ID>.<DOMAIN>`). Each review app runs its own backend and Postgres (`/api` on the same subdomain); a one-shot `seed` container loads the demo data with photos on first start.
   - Later deploys keep the data; the seed only moves the running demo bazaars (the showcase "Fahrradbörse Bürgerhalle (alle Funktionen)" and the kids' bazaar) to today.
   - Every mail of the review app (login codes, notifications, receipts) goes to its own [Mailpit](https://mailpit.axllent.org/) and never leaves the server. The inbox is at `https://review-<PR-ID>-mail.<DOMAIN>` (user `review`, password from the repository secret `REVIEW_MAIL_PASSWORD`; without the secret the inbox is not exposed).
+  - The demo tools (`DEMO_TOOLS=true`, see [Development](development.md#demo-tools)) switch accounts, move bazaars in time and fill them with sellers and items.
 - **`cleanup-review`**: Runs when the PR is closed or merged and removes the review instance, including its database and files, from the server.
 
 ### 7. `deploy-demo` (Demo Instance)

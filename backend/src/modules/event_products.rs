@@ -25,9 +25,9 @@ use super::docs::{self, EVENT_PRODUCT_COLUMNS, Event, EventProduct, Product, Use
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
-    is_bystander, require_permission, require_team,
+    is_bystander, require_permission, require_seller_view, require_team,
 };
-use super::events::{admitted_by_visibility, is_event_approved, is_live};
+use super::events::{admitted_by_visibility, is_live};
 use super::features::discount_unavailable;
 use super::features::item_registration_is_open;
 use super::fee_groups;
@@ -87,6 +87,14 @@ impl Events {
         }
         Ok(self.0[&id].as_ref())
     }
+
+    /// Loads these events at once, so `get` does not ask for each of them.
+    pub async fn load(&mut self, conn: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<()> {
+        for event in docs::events_where(conn, "e.id = ANY($1)", ids).await? {
+            self.0.insert(event.id, Some(event));
+        }
+        Ok(())
+    }
 }
 
 pub async fn relations_of_product(
@@ -100,6 +108,29 @@ pub async fn relations_of_product(
     .bind(product)
     .fetch_all(conn)
     .await
+}
+
+/// `relations_of_product` for many items at once, by item; without an entry if there are none.
+pub async fn relations_of_products(
+    conn: &mut PgConnection,
+    products: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, Vec<EventProduct>>> {
+    let relations: Vec<EventProduct> = sql_as!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {EVENT_PRODUCT_COLUMNS} FROM event_products ep WHERE ep.product_id = ANY($1) ORDER BY ep.created_at, ep.id"
+        )),
+        products
+    );
+    let mut by_product: HashMap<Uuid, Vec<EventProduct>> = HashMap::new();
+    for relation in relations {
+        by_product
+            .entry(relation.product_id)
+            .or_default()
+            .push(relation);
+    }
+    Ok(by_product)
 }
 
 pub async fn relation(
@@ -146,10 +177,7 @@ pub async fn pick_active_listing(
         let Some(event) = events.get(&mut *conn, relation.event_id).await? else {
             continue;
         };
-        if event.end_date < now || event.moderation.is_some() {
-            continue;
-        }
-        if event.visibility == "public" && !is_event_approved(event) {
+        if event.end_date < now || !is_live(event) {
             continue;
         }
         if best
@@ -367,6 +395,7 @@ async fn insert_announcement(ctx: &mut Ctx, event: &Event, product: &Product) ->
         event.id,
         product.id
     );
+    super::labels::outdate_foreign_label(ctx, event, product).await?;
     touch_listing(ctx, event.id, product.id, product.vendor_id);
     Ok(id)
 }
@@ -686,6 +715,8 @@ pub struct ListedProduct {
     /// Returned by the cron after the bazaar (#305)
     #[serde(with = "crate::shape::ms_opt")]
     pub auto_returned_at: Option<DateTime<Utc>>,
+    /// Returned by settling the seller: taking that back can put it on sale again (#411)
+    pub returned_by_settlement: Option<bool>,
 }
 
 async fn listed_products(
@@ -793,6 +824,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             internal_note: None,
             sale: None,
             auto_returned_at: None,
+            returned_by_settlement: None,
         })
         .collect())
 }
@@ -831,6 +863,7 @@ async fn get_products_for_event_management(
                 internal_note: relation.internal_note,
                 sale,
                 auto_returned_at: relation.auto_returned_at,
+                returned_by_settlement: relation.returned_by_settlement.then_some(true),
             }
         })
         .collect())
@@ -851,8 +884,7 @@ async fn get_event_product(
     ctx: &mut Ctx,
     args: EventProductArgs,
 ) -> AppResult<Option<EventProductDetails>> {
-    require_team(ctx, args.event_id.0).await?;
-    ctx.read(Topic::Event(args.event_id.0));
+    let view = require_seller_view(ctx, args.event_id.0).await?;
     ctx.read(Topic::Product(args.product_id.0));
     let Some(relation) = relation(ctx.conn(), args.event_id.0, args.product_id.0).await? else {
         return Ok(None);
@@ -861,7 +893,9 @@ async fn get_event_product(
         return Ok(None);
     };
     ctx.read(Topic::User(product.vendor_id));
-    let vendor = docs::user(ctx.conn(), product.vendor_id).await?;
+    let vendor = docs::user(ctx.conn(), product.vendor_id)
+        .await?
+        .map(|vendor| view.user(vendor));
     let location_label: Option<String> = match relation.location_category_id {
         Some(id) => {
             sql_scalar!(

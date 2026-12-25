@@ -24,7 +24,7 @@ vi.mock('../../context/SidebarContext', () => ({
   useSidebar: () => ({ setMobileSidebarOpen: vi.fn() }),
 }));
 vi.mock('../../hooks/useEventAccess', () => ({ useEventAccess: vi.fn() }));
-vi.mock('../scanner/TeamScanner', () => ({ TeamScanner: () => null }));
+vi.mock('../scanner/LazyTeamScanner', () => ({ TeamScanner: () => null }));
 
 const EVENT = 'event1' as Id<'events'>;
 

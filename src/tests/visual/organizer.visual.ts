@@ -61,6 +61,14 @@ test('switch bazaar', async ({ page, isPhone }) => {
   await snap(page, 'organizer-switch-bazaar', { viewport: true });
 });
 
+test('volunteer planning', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/volunteers`);
+  await expect(page.getByRole('heading', { name: 'Helferplan', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Helferplan erstellen' })).toBeEnabled();
+  await snap(page, 'organizer-volunteers');
+});
+
 test('sellers', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
@@ -96,6 +104,25 @@ test('sellers', async ({ page, isPhone }) => {
     await page.getByRole('button', { name: /^Anmeldung offen/ }).click();
     await snap(page, 'organizer-sellers-registration');
   }
+});
+
+test('regular sellers', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/regulars`);
+  await expect(page.getByText('Noch keine Stammverkäufer')).toBeVisible();
+  await snap(page, 'organizer-regulars');
+
+  await page.getByRole('button', { name: 'Excel- oder CSV-Liste importieren' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'verkaeufer.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'Nr.;Vorname;Nachname;E-Mail\n101;Anna;Bauer;anna.bauer@example.org\n102;Ben;Schulz;\n103;Carla;Hoffmann;keine-adresse'
+    ),
+  });
+  await expect(dialog.getByRole('button', { name: '2 Personen übernehmen' })).toBeEnabled();
+  await snap(page, 'organizer-regulars-import', { viewport: true });
 });
 
 test('items', async ({ page, isPhone }) => {
@@ -258,9 +285,18 @@ test('new bazaar', async ({ page }) => {
 
   // "Weiter" without a date shows what is missing
   await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page.locator('#startDay')).toHaveAccessibleDescription(/Ungültiges Startdatum/);
+  await expect(page.locator('#startDay')).toHaveAccessibleDescription(/Bitte ein Datum wählen/);
   await expect(page.locator('#endTime')).not.toHaveAttribute('aria-invalid', 'true');
   await snap(page, 'organizer-new-when-where-errors');
+});
+
+test('new bazaar from the last one', async ({ page }) => {
+  await login(page, USERS.pastOrganizer, 'organizer');
+  await bazaarPath(page, YARD_SALE);
+  await page.getByRole('link', { name: 'Nächsten Basar anlegen' }).click();
+  await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
+  await page.getByLabel('Datum', { exact: true }).fill('2027-10-09');
+  await snap(page, 'organizer-new-from-last');
 });
 
 test('helper at the cash desk', async ({ page }) => {

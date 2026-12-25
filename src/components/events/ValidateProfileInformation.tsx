@@ -141,7 +141,6 @@ export function ValidateProfileInformation({
         }
 
         await updateProfile(result.data);
-        toast.success(t('profile.basicSaved'));
         markSaved(result.data);
         return;
       }
@@ -162,7 +161,6 @@ export function ValidateProfileInformation({
         }
 
         await updateProfile(result.data);
-        toast.success(t('profile.addressSaved'));
         markSaved(result.data);
       }
     } catch (error: unknown) {

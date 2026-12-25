@@ -1,10 +1,10 @@
+import { Notice } from '../../components/ui/notice';
 import { PageHeader } from '../../components/ui/page-header';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../lib/api/react';
 import { toast } from 'sonner';
-import { AlertTriangle, ExternalLink, FileText } from 'lucide-react';
-import { Alert, AlertDescription } from '../../components/ui/alert';
+import { ExternalLink, FileText } from 'lucide-react';
 import { api } from '../../lib/api/functions';
 import { SITE_PAGE_SLUGS, type SitePageSlug } from '../../shared/constants';
 import { SafeMarkdown } from '../../components/markdown/SafeMarkdown';
@@ -148,14 +148,11 @@ export function AdminLegalPagesPage() {
           </div>
 
           {showsPlaceholders && (
-            <Alert variant="warning">
-              <AlertTriangle />
-              <AlertDescription>
-                <p>
-                  <Trans i18nKey="legal.placeholders" ns="admin" components={{ code: <code /> }} />
-                </p>
-              </AlertDescription>
-            </Alert>
+            <Notice variant="warning">
+              <p>
+                <Trans i18nKey="legal.placeholders" ns="admin" components={{ code: <code /> }} />
+              </p>
+            </Notice>
           )}
 
           <div className="space-y-2">

@@ -1,3 +1,4 @@
+import { Checkbox } from '../components/ui/checkbox';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -195,11 +196,10 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
                   <p>{t('proof.sent')}</p>
                 ) : (
                   <label className="flex items-start gap-2">
-                    <input
-                      className="mt-1"
-                      type="checkbox"
+                    <Checkbox
+                      className="mt-0.5"
                       checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
+                      onCheckedChange={(on) => setConsent(on === true)}
                     />
                     {t('proof.consent', { seller: proof.seller })}
                   </label>

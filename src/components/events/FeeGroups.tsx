@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
   describeFeeGroups,
+  feeGroupLabel,
   type FeeGroupTerms,
   type SellerConditionsEvent,
 } from '../../lib/sellerFees';
@@ -29,7 +30,7 @@ export function FeeGroupList({ groups }: { groups: FeeGroupTerms[] }) {
           <li key={group.id} className="flex list-none gap-2 text-sm">
             <Users className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span>
-              <span className="font-medium">{group.label}:</span> {fees}
+              <span className="font-medium">{feeGroupLabel(group)}:</span> {fees}
               <span className="block text-xs text-muted-foreground">{how}</span>
             </span>
           </li>
@@ -151,7 +152,7 @@ export function MyFeeGroup({
       <div className="min-w-0 flex-1">
         <p className="font-medium">
           {applied
-            ? t('conditions.myGroup', { group: applied.label })
+            ? t('conditions.myGroup', { group: feeGroupLabel(applied) })
             : t('conditions.myGroupNone')}
         </p>
         {applied && (
