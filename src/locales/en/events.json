@@ -511,6 +511,13 @@
     "emptyText": "Try different filter settings.",
     "none": "No items on offer yet",
     "noneText": "They appear here as soon as sellers hand in their items.",
+    "nothing": {
+      "from": "The drop-off starts on {{from}}. What the bazaar has checked in appears here.",
+      "over": "The bazaar is over",
+      "overText": "There are no items here any more.",
+      "soldOut": "Nothing left right now",
+      "soldOutText": "Everything handed in so far has been sold."
+    },
     "toEvent": "To the bazaar"
   },
   "hero": {

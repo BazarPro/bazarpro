@@ -11,6 +11,7 @@
     "text": "You can reserve until {{until}}, pick up and pay by {{pickup}}. You need no account for this.",
     "textSame": "You can reserve, pick up and pay until {{until}}. You need no account for this.",
     "onlyThere": "You can choose everything that was already handed in at the bazaar.",
+    "empty": "As soon as items are there, you can reserve them here until {{until}} and pick them up at the bazaar. You need no account for this.",
     "notYet": "You can reserve items from {{from}}."
   },
   "bar": {

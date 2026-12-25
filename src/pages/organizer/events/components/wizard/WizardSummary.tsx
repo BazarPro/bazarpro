@@ -13,6 +13,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
+import { ReservationTimesNotice } from '../ReservationTimesNotice';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import type { EventVisibility } from '../../../../../shared/constants';
 import { cn, formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
@@ -262,6 +263,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
           <p className="text-sm text-muted-foreground">{t('wizard.summary.readyText')}</p>
         </div>
       </div>
+      <ReservationTimesNotice />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Fact
           icon={<Calendar className="h-4 w-4" />}

@@ -511,6 +511,13 @@
     "emptyText": "Versuche es mit anderen Filtereinstellungen.",
     "none": "Noch keine Artikel im Angebot",
     "noneText": "Sobald Verkäufer ihre Artikel abgeben, erscheinen sie hier.",
+    "nothing": {
+      "from": "Die Abgabe beginnt am {{from}}. Was der Basar angenommen hat, erscheint hier.",
+      "over": "Der Basar ist vorbei",
+      "overText": "Hier gibt es keine Artikel mehr.",
+      "soldOut": "Gerade ist nichts mehr da",
+      "soldOutText": "Alles, was bisher abgegeben wurde, ist verkauft."
+    },
     "toEvent": "Zum Basar"
   },
   "hero": {

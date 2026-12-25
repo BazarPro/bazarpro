@@ -11,6 +11,7 @@
     "text": "Reservieren kannst du bis {{until}}, abholen und bezahlen bis {{pickup}}. Dafür brauchst du kein Konto.",
     "textSame": "Reservieren, abholen und bezahlen kannst du bis {{until}}. Dafür brauchst du kein Konto.",
     "onlyThere": "Auswählen kannst du alles, was schon beim Basar abgegeben wurde.",
+    "empty": "Sobald Artikel da sind, kannst du sie hier bis {{until}} reservieren und beim Basar abholen. Dafür brauchst du kein Konto.",
     "notYet": "Artikel reservieren kannst du ab {{from}}."
   },
   "bar": {

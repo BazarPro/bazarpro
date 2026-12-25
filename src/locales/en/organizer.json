@@ -1566,6 +1566,11 @@
       "again": "Practise again"
     }
   },
+  "reservationTimes": {
+    "title": "Like this nobody can reserve anything",
+    "beforeDropoff": "Reserving ends on {{end}}, but the drop-off only starts on {{dropoff}}. Only checked-in items can be reserved. Move “Reserve until” to after the start of the drop-off, or check items in earlier.",
+    "beforeStart": "Reserving ends on {{end}}, before the bazaar. Only items you have checked in by then can be reserved. Check them in in time, or move “Reserve until”."
+  },
   "reservations": {
     "title": "Reservations",
     "menu": "Reservations",

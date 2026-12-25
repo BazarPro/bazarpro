@@ -293,6 +293,24 @@ export function getReservationState(
   return { open, opensAt, closesAt, pickupUntil };
 }
 
+/**
+ * The reservations end before the first item is handed in: only accepted items can be
+ * reserved, so there would be nothing to choose (#463). Without drop-off times that holds
+ * for an end before the bazaar starts, unless items come in earlier.
+ */
+export function reservationsEndTooEarly(event: {
+  startDate: number;
+  endDate: number;
+  features?: StoredEventFeatures;
+  sellerLogistics?: { dropoffStart?: number };
+}): { closesAt: number; dropoffStart?: number } | undefined {
+  if (!resolveEventFeatures(event).reservations) return undefined;
+  const { closesAt } = getReservationState(event, 0);
+  const dropoffStart = event.sellerLogistics?.dropoffStart;
+  const early = dropoffStart === undefined ? closesAt < event.startDate : closesAt <= dropoffStart;
+  return early ? { closesAt, dropoffStart } : undefined;
+}
+
 /** Whether questions on items of this event can be asked right now. */
 export function areQuestionsOpen(
   event: { startDate: number; endDate: number; features?: StoredEventFeatures },

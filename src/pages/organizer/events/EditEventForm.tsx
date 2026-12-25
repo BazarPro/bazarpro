@@ -114,6 +114,7 @@ import {
 import { PublicationChoice } from './components/wizard/PublicationChoice';
 import { TakeOverChoice } from './components/wizard/TakeOverChoice';
 import { scheduledTime, scheduleError, type ScheduleValue } from '../../../lib/schedule';
+import { reservationTimesProblem } from '../../../lib/reservationTimes';
 import { WizardSummary } from './components/wizard/WizardSummary';
 import { EditEventFeeGroups } from './components/EditEventFeeGroups';
 import {
@@ -2212,6 +2213,14 @@ export function EditEventForm({
 
         await editEvent(editPayload);
         toast.success(t('form.updated'));
+        // The times may sit in another tab than the one just changed
+        const nothingToReserve = reservationTimesProblem(data, t);
+        if (nothingToReserve) {
+          toast.warning(t('reservationTimes.title'), {
+            description: nothingToReserve,
+            duration: 15_000,
+          });
+        }
         // Stay here: what was saved is the new starting point, its pictures are uploaded
         savedOver.current = event;
         reset({
