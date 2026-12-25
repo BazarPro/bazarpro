@@ -43,6 +43,7 @@ mod sale_snapshots;
 mod seed;
 mod services;
 mod site_pages;
+mod slots;
 mod storage;
 mod sumup;
 mod users;

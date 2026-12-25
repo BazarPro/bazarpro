@@ -33,6 +33,9 @@ pub enum Topic {
     /// Texts of the promo page of an event: only its team reads them, so saving does not
     /// reload the event page of every visitor
     Promo(uuid::Uuid),
+    /// The bookings of time slots (`slots`): somebody books all the time, which does not
+    /// reload the event page of every visitor
+    Slots(uuid::Uuid),
     /// Data only this user sees: own products, sales, offers, notices
     User(uuid::Uuid),
     /// Lists across all events (overview, admin dashboard)
@@ -49,6 +52,7 @@ impl Topic {
             Self::Event(id) | Self::Sale(id) => format!("event:{id}"),
             Self::Product(id) => format!("product:{id}"),
             Self::Promo(id) => format!("promo:{id}"),
+            Self::Slots(id) => format!("slots:{id}"),
             Self::User(id) => format!("user:{id}"),
             Self::Events => "events".to_owned(),
             Self::Admin => "admin".to_owned(),

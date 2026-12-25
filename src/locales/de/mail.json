@@ -297,6 +297,47 @@
       "leave": "Du möchtest doch nichts verkaufen? Dann melde dich auf der Seite des Basars wieder ab, so wird der Platz frei."
     }
   },
+  "slot": {
+    "entry": "Einlass",
+    "dropoff": "Abgabe",
+    "setup": "Aufbau",
+    "pickup": "Abholung",
+    "teardown": "Abbau",
+    "yours": "Dein Zeitfenster",
+    "before": "Bisher",
+    "persons": "Personen",
+    "code": "Dein Code",
+    "manage": "Zeitfenster ansehen oder absagen",
+    "again": "Neues Zeitfenster wählen",
+    "showCode": "Zeig am Eingang deinen Code oder den QR-Code hinter dem Link.",
+    "showId": "Zeig vor Ort deinen digitalen Ausweis aus deinem Konto, dann geht es schneller.",
+    "cannot": "Du kannst doch nicht? Sag bitte über den Link ab, dann wird dein Platz wieder frei.",
+    "booked": {
+      "subject": "Dein Zeitfenster ({{purpose}}): {{event}}",
+      "heading": "Dein Zeitfenster ist gebucht",
+      "text": "Wir haben für „{{event}}“ einen Platz für dich."
+    },
+    "already": {
+      "subject": "Deine Reservierung ({{purpose}}): {{event}}",
+      "heading": "Du hast schon reserviert",
+      "text": "Für deine Adresse gibt es schon eine Reservierung für „{{event}}“. Eine zweite geht nicht. Möchtest du eine andere Zeit, dann sag diese zuerst ab."
+    },
+    "moved": {
+      "subject": "Neue Uhrzeit ({{purpose}}): {{event}}",
+      "heading": "Dein Zeitfenster hat sich geändert",
+      "text": "Der Veranstalter von „{{event}}“ hat dein Zeitfenster verschoben. Dein Platz bleibt gebucht."
+    },
+    "removed": {
+      "subject": "Zeitfenster abgesagt ({{purpose}}): {{event}}",
+      "heading": "Dein Zeitfenster fällt aus",
+      "text": "Der Veranstalter von „{{event}}“ hat dein Zeitfenster abgesagt. Vielleicht passt dir eine andere Zeit."
+    },
+    "eventDeleted": {
+      "subject": "Abgesagt: {{event}}",
+      "heading": "Der Basar findet nicht statt",
+      "text": "Der Veranstalter hat „{{event}}“ gelöscht. Dein Zeitfenster gilt nicht mehr."
+    }
+  },
   "invitation": {
     "subject": "Einladung zum Basar: {{event}}",
     "heading": "Du bist eingeladen",

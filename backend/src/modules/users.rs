@@ -466,6 +466,25 @@ struct ExportRole {
     created_at: DateTime<Utc>,
 }
 
+/// A booked time slot, with the account or by its address
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportTimeSlot {
+    event: String,
+    purpose: String,
+    #[serde(with = "ms")]
+    start: DateTime<Utc>,
+    #[serde(with = "ms")]
+    end: DateTime<Utc>,
+    name: Option<String>,
+    places: i32,
+    #[serde(with = "ms")]
+    booked_at: DateTime<Utc>,
+    #[serde(with = "ms_opt")]
+    arrived_at: Option<DateTime<Utc>>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Export {
@@ -477,6 +496,7 @@ struct Export {
     offers: Vec<ExportOffer>,
     questions: Vec<ExportQuestion>,
     event_roles: Vec<ExportRole>,
+    time_slots: Vec<ExportTimeSlot>,
     export_date: String,
 }
 
@@ -532,6 +552,16 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
          WHERE r.user_id = $1 ORDER BY r.created_at",
         id
     );
+    let time_slots = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        r#"SELECT e.title AS event, b.purpose, s.starts AS start, s.ends AS "end", b.name, b.places,
+                b.created_at AS booked_at, b.arrived_at
+         FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id JOIN events e ON e.id = b.event_id
+         WHERE b.user_id = $1 OR b.email = lower(btrim($2)) ORDER BY b.created_at"#,
+        id,
+        &user.email
+    );
     Ok(Export {
         profile: ExportProfile {
             name: user.name,
@@ -552,6 +582,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         offers,
         questions,
         event_roles,
+        time_slots,
         export_date: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     })
 }

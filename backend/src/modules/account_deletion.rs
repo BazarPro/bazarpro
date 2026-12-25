@@ -244,6 +244,14 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         user,
         &email
     );
+    // Booked time slots, also those reserved by address without the account
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM slot_bookings
+         WHERE user_id = $1 OR ($2::text IS NOT NULL AND email = $2)",
+        user,
+        &email
+    );
     // Mails and other work still waiting for the user, e.g. starter items
     sql_exec!(
         ctx.conn(),

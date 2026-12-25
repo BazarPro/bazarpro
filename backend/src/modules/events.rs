@@ -825,6 +825,10 @@ struct FeaturesArgs {
     photos_optional: Option<bool>,
     /// Absent (older apps): stays as stored
     volunteer_plan: Option<bool>,
+    /// Absent (older apps): stays as stored
+    time_slots: Option<bool>,
+    /// Further dates, only announced (#422); absent (older apps): the stored ones stay
+    extra_dates: Option<Vec<ExtraDateArgs>>,
     public_catalog: Option<bool>,
     #[serde(default, with = "serde_with::rust::double_option")]
     required_fields: Option<Option<Vec<String>>>,
@@ -863,6 +867,66 @@ struct FeaturesArgs {
     /// stored ones stay
     #[serde(default, with = "serde_with::rust::double_option")]
     allowed_postal_codes: Option<Option<BTreeMap<String, Vec<String>>>>,
+}
+
+/// A date besides the bazaar, the drop-off and the pickup, e.g. a second drop-off day or
+/// the pickup of the cakes. Only shown on the page of the bazaar: no deadline and no
+/// reminder depends on it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ExtraDateArgs {
+    label: String,
+    start: f64,
+    end: f64,
+    place: Option<String>,
+}
+
+const MAX_EXTRA_DATES: usize = 20;
+const MAX_EXTRA_DATE_TEXT: usize = 100;
+
+/// Checks the further dates and stores them in the order they happen; they may overlap.
+fn sanitize_extra_dates(dates: Vec<ExtraDateArgs>) -> AppResult<Value> {
+    if dates.len() > MAX_EXTRA_DATES {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "event.extraDatesTooMany",
+            &[("max", &MAX_EXTRA_DATES.to_string())],
+        ));
+    }
+    let too_long = |text: &str| text.chars().count() > MAX_EXTRA_DATE_TEXT;
+    let mut stored = Vec::new();
+    for date in dates {
+        let label = date.label.trim().to_owned();
+        let place = date.place.unwrap_or_default().trim().to_owned();
+        if label.is_empty() || too_long(&label) || too_long(&place) {
+            return Err(AppError::coded(
+                StatusCode::BAD_REQUEST,
+                "event.extraDateText",
+                &[("max", &MAX_EXTRA_DATE_TEXT.to_string())],
+            ));
+        }
+        if from_ms(date.start).is_none() || from_ms(date.end).is_none() {
+            return Err(invalid("extraDates"));
+        }
+        if date.end <= date.start {
+            return Err(AppError::coded(
+                StatusCode::BAD_REQUEST,
+                "event.extraDateEnd",
+                &[("label", &label)],
+            ));
+        }
+        let mut entry = json!({ "label": label, "start": date.start, "end": date.end });
+        if !place.is_empty() {
+            entry["place"] = json!(place);
+        }
+        stored.push((date.start, entry));
+    }
+    stored.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(if stored.is_empty() {
+        Value::Null
+    } else {
+        stored.into_iter().map(|(_, entry)| entry).collect()
+    })
 }
 
 /// Most prefixes a bazaar's region may have; the map joins whole areas to shorter ones
@@ -1395,6 +1459,25 @@ fn sanitize_features(
     }
     put("feeGroups", fee_groups);
     put("volunteerPlan", json!(volunteer_plan));
+    put(
+        "timeSlots",
+        json!(
+            features
+                .time_slots
+                .or(previous_bool("timeSlots"))
+                .unwrap_or(false)
+        ),
+    );
+    put(
+        "extraDates",
+        match features.extra_dates {
+            Some(dates) => sanitize_extra_dates(dates)?,
+            None => previous
+                .and_then(|p| p.get("extraDates"))
+                .cloned()
+                .unwrap_or(Value::Null),
+        },
+    );
     let previous_postal = |key: &str| previous.and_then(|p| p.get(key)).cloned();
     let postal_codes = match features.allowed_postal_codes {
         Some(region) => sanitize_postal_region(region.unwrap_or_default())?,
@@ -2003,6 +2086,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     if !resolved.volunteer_plan {
         super::volunteers::assert_unused(ctx, event.id).await?;
     }
+    if !resolved.time_slots {
+        super::slots::assert_unused(ctx, event.id).await?;
+    }
     // A sale is booked the way the event was set when it was made. Switching afterwards
     // would leave one cash summary with both kinds, and desks selling the old way
     let direct = |features: Option<&Value>| {
@@ -2157,6 +2243,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         super::labels::outdate_labels(ctx, event.id).await?;
     }
     super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
+    super::slots::move_with_event(ctx, &event, start).await?;
     super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;
     if making_public {
@@ -2322,6 +2409,7 @@ async fn delete_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<()> {
             &[],
         ));
     }
+    super::slots::tell_event_deleted(ctx, &event).await?;
     // Items, roles, sellers, messages and offers of the event go with it (foreign keys)
     sql_exec!(ctx.conn(), "DELETE FROM events WHERE id = $1", event.id);
     touch_event(ctx, event.id);

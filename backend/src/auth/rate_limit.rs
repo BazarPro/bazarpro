@@ -28,6 +28,8 @@ const PASSWORD_GUESSES_PER_ADDRESS: f64 = 100.0;
 /// a mail to an address nobody confirmed, so a script must not get many of them; a
 /// family or a club behind one address still gets all of theirs.
 const SIGN_UPS_PER_HOUR: f64 = 20.0;
+/// Reservations of time slots for one address per hour
+const RESERVATIONS_PER_ADDRESS: f64 = 5.0;
 
 /// Whether the client may sign up once more. Without a reverse proxy all requests are
 /// one client: there the limit would be one for the whole instance, so it does not apply.
@@ -36,6 +38,17 @@ pub async fn may_sign_up(db: &PgPool, client: &Client) -> sqlx::Result<bool> {
         return Ok(true);
     }
     try_consume(db, &format!("signUp:{}", client.0), SIGN_UPS_PER_HOUR).await
+}
+
+/// Whether a visitor without an account may reserve a time slot once more (`slots`). Counted
+/// per client like sign-ups, and per address: each reservation sends it a mail.
+pub async fn may_reserve(db: &PgPool, client: &Client, email: &str) -> sqlx::Result<bool> {
+    if client.is_known()
+        && !try_consume(db, &format!("reserve:{}", client.0), SIGN_UPS_PER_HOUR).await?
+    {
+        return Ok(false);
+    }
+    try_consume(db, &format!("slotMail:{email}"), RESERVATIONS_PER_ADDRESS).await
 }
 
 /// Takes one attempt; false if none is left.
@@ -88,7 +101,11 @@ pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
         conn,
         "DELETE FROM auth_rate_limits
          WHERE identifier = ANY($1) OR starts_with(identifier, $2) OR starts_with(identifier, $3)",
-        [format!("password:{email}"), format!("codeMail:{email}")],
+        [
+            format!("password:{email}"),
+            format!("codeMail:{email}"),
+            format!("slotMail:{email}")
+        ],
         format!("password:{email}|"),
         format!("code:{email}|")
     );
