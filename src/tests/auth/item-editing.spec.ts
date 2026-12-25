@@ -58,7 +58,8 @@ test('a changed bazaar alone can be saved and is not lost by leaving', async ({
   await page.goto(`/products/edit/${showcase.products.city}`);
   const save = page.getByRole('button', { name: 'Änderungen speichern' });
   const bazaar = page.getByRole('checkbox', { name: new RegExp(showcase.title) });
-  await expect(bazaar).toBeChecked();
+  // The dev server loads the page for the first time
+  await expect(bazaar).toBeChecked({ timeout: 20_000 });
   await expect(save).toBeDisabled();
 
   await bazaar.click();
@@ -101,7 +102,10 @@ test('an accepted item keeps description and offers open, the rest is fixed', as
   const showcase = createShowcase(testInfo, 'Handed');
   await login(page, SELLER);
   await page.goto(`/products/view/${showcase.products.trekking}`);
-  await expect(page.getByRole('list', { name: 'Status' })).toContainText('Angenommen');
+  // The dev server loads the page for the first time
+  await expect(page.getByRole('list', { name: 'Status' })).toContainText('Angenommen', {
+    timeout: 20_000,
+  });
   await shot(page, 'item-owner');
   await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await expect(page.getByLabel('Titel *')).not.toBeEditable();
@@ -142,7 +146,8 @@ test('the seller accepts an offer at another price', async ({ page }, testInfo) 
   const path = `/products/view/${showcase.products.trekking}`;
   await login(page, SELLER);
   await page.goto(path);
-  await expect(page.getByText('360,00 €')).toBeVisible();
+  // The dev server loads the page for the first time
+  await expect(page.getByText('360,00 €')).toBeVisible({ timeout: 20_000 });
   await shot(page, 'offers');
 
   // Changing one's mind in the dialog changes nothing
