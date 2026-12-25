@@ -2,7 +2,8 @@
 //! labels, sorting items back after the bazaar and calling sellers at the pay-out.
 //! Numbers are never reused within an event.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::docs::{self, Event, EventSeller};
@@ -16,6 +17,7 @@ use crate::shape::Id;
 pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "sellerNumbers.assignMissingSellerNumbers" => assign_missing_seller_numbers);
     register!(registry, Query "sellerNumbers.getMySellerNumber" => get_my_seller_number);
+    register!(registry, Query "sellerNumbers.getMyItemPlaces" => get_my_item_places);
 }
 
 /// Open entries of the list of regulars (`event_invitations i` of `events e`) whose number no
@@ -164,7 +166,7 @@ async fn get_my_seller_number(ctx: &mut Ctx, args: EventArgs) -> AppResult<Optio
 }
 
 /// Items that take a place at the event: all but rejected ones, whose place is free again.
-const TAKING_PLACE: &str = "ep.status <> 'rejected'";
+pub const TAKING_PLACE: &str = "ep.status <> 'rejected'";
 
 /// Refuses when `adding` more items would exceed the event's limit per seller or the
 /// limit of the whole market. Items already in stay when the organizer lowers a limit.
@@ -182,16 +184,7 @@ pub async fn assert_item_limit(
         .await?
         .max_items_per_seller;
     if let Some(limit) = limit {
-        let current: i64 = sql_scalar!(
-            fetch_one,
-            ctx.conn(),
-            sqlx::AssertSqlSafe(format!(
-                "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
-             WHERE ep.event_id = $1 AND p.vendor_id = $2 AND {TAKING_PLACE}"
-            )),
-            event.id,
-            vendor
-        );
+        let current = seller_items(ctx, event.id, vendor).await?;
         let limit = i64::from(limit);
         if current + adding > limit {
             let left = (limit - current).max(0).to_string();
@@ -207,6 +200,55 @@ pub async fn assert_item_limit(
         }
     }
     assert_market_space(ctx, event, adding).await
+}
+
+/// How many items the seller may bring and has at the bazaar, for the choice of items.
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ItemPlaces {
+    /// Limit per seller, of their fee group if it has one; none: no limit
+    limit: Option<u32>,
+    taken: i64,
+    /// Limits of single categories (#426)
+    categories: Vec<super::category_limits::CategoryPlaces>,
+}
+
+/// The seller's own places at the bazaar; null without an account or for others than sellers.
+async fn get_my_item_places(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<ItemPlaces>> {
+    let Some(user) = ctx.user else {
+        return Ok(None);
+    };
+    let id = args.event_id.0;
+    ctx.read(Topic::Event(id));
+    ctx.read(Topic::User(user));
+    if !super::event_roles::has_role(ctx.conn(), id, user, super::event_roles::Role::Seller).await?
+    {
+        return Ok(None);
+    }
+    let Some(event) = docs::event(ctx.conn(), id).await? else {
+        return Ok(None);
+    };
+    let limit = super::fee_groups::seller_fees(ctx.conn(), &event, user)
+        .await?
+        .max_items_per_seller;
+    Ok(Some(ItemPlaces {
+        limit,
+        taken: seller_items(ctx, id, user).await?,
+        categories: super::category_limits::places(ctx.conn(), &event, user).await?,
+    }))
+}
+
+/// Items of the seller that take a place at the event.
+async fn seller_items(ctx: &mut Ctx, event: Uuid, vendor: Uuid) -> sqlx::Result<i64> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND {TAKING_PLACE}"
+    )))
+    .bind(event)
+    .bind(vendor)
+    .fetch_one(ctx.conn())
+    .await
 }
 
 /// Refuses when `adding` more items would exceed the limit of the whole market

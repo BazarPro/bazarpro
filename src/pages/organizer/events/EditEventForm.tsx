@@ -69,6 +69,7 @@ interface RegisteredTerms {
   minCommission: number;
   intakeFee: number;
   maxItemsPerSeller?: number;
+  maxItemsPerCategory?: Record<string, number>;
   /** Unset: no cap, the highest there is */
   maxFeesPerSeller?: number;
   /** Fee groups sellers registered with: they stay and only get cheaper (#302) */
@@ -267,6 +268,16 @@ const buildEventSchema = (
           .min(1, zodMessage('form.minOne', 'organizer'))
           .optional()
           .or(z.nan()),
+        /** By category id (#426); an empty field is NaN */
+        maxItemsPerCategory: z.record(
+          z.string(),
+          z
+            .number()
+            .int(zodMessage('form.wholeNumber', 'organizer'))
+            .min(1, zodMessage('form.minOne', 'organizer'))
+            .optional()
+            .or(z.nan())
+        ),
         labelFormat: z.enum(LABEL_FORMATS),
         priceOnLabel: z.boolean(),
         labelMark: z.enum(LABEL_MARKS),
@@ -527,6 +538,19 @@ const buildEventSchema = (
           path: ['features', 'maxItemsPerSeller'],
         });
       }
+      for (const [category, value] of Object.entries(data.features.maxItemsPerCategory)) {
+        const before = terms.maxItemsPerCategory?.[category];
+        const after = given(value);
+        if (after === undefined || (before !== undefined && after >= before)) continue;
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            before === undefined
+              ? i18n.t('categoryLimits.locked', { ns: 'organizer' })
+              : i18n.t('form.registeredMinItems', { ns: 'organizer', min: before }),
+          path: ['features', 'maxItemsPerCategory', category],
+        });
+      }
       // Fee groups sellers registered with stay (the form offers no removal) and only get
       // cheaper; an empty cap or item limit falls back to the bazaar's
       for (const before of terms.feeGroups) {
@@ -631,6 +655,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     requiredFields: features.requiredFields ?? [],
     maxItemsPerSeller: features.maxItemsPerSeller,
     maxItemsTotal: features.maxItemsTotal,
+    maxItemsPerCategory: features.maxItemsPerCategory ?? {},
     labelFormat: features.labelFormat,
     priceOnLabel: features.priceOnLabel,
     labelMark: features.labelMark,
@@ -729,6 +754,13 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     requiredFields: features.requiredFields,
     maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
     maxItemsTotal: givenNumber(features.maxItemsTotal) ?? null,
+    // Always sent: an empty map removes the limits
+    maxItemsPerCategory: Object.fromEntries(
+      Object.entries(features.maxItemsPerCategory).flatMap(([category, value]) => {
+        const limit = givenNumber(value);
+        return limit === undefined ? [] : [[category, limit]];
+      })
+    ),
     labelFormat: features.labelFormat,
     priceOnLabel: features.priceOnLabel,
     labelMark: features.labelMark,
@@ -859,7 +891,12 @@ function formatForDateTimeLocal(timestamp: number): string {
 const SECTION_FIELDS = {
   basics: ['title', 'location', 'address', 'startDate', 'endDate'],
   sale: ['features.maxDiscountPercent', 'features.discountStartsAt'],
-  items: ['categories', 'features.maxItemsPerSeller', 'features.maxItemsTotal'],
+  items: [
+    'categories',
+    'features.maxItemsPerSeller',
+    'features.maxItemsTotal',
+    'features.maxItemsPerCategory',
+  ],
   fees: [
     'commission',
     'features.minCommission',
@@ -1432,6 +1469,7 @@ export function EditEventForm({
           minCommission: event.features?.minCommission ?? 0,
           intakeFee: event.features?.intakeFee ?? 0,
           maxItemsPerSeller: event.features?.maxItemsPerSeller,
+          maxItemsPerCategory: event.features?.maxItemsPerCategory,
           maxFeesPerSeller: event.features?.maxFeesPerSeller,
           feeGroups: event.features?.feeGroups ?? [],
         }

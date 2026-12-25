@@ -66,6 +66,12 @@ export interface EventFeatures {
    * limit. Items already registered stay when it is lowered.
    */
   maxItemsTotal?: number;
+  /**
+   * Upper bound of items a seller may register per category (#426), by category id, e.g. three
+   * pairs of shoes. A main category counts its sub-categories together; all limits hold at
+   * the same time.
+   */
+  maxItemsPerCategory?: Record<string, number>;
   /** Label sheet sellers print for this event. */
   labelFormat: LabelFormat;
   /** Print the price on labels; only takes effect while discounts are off. */

@@ -21,6 +21,8 @@ interface BulkEventAssignmentDialogProps {
   onSelectedEventsChange: (eventIds: string[]) => void;
   onSave: () => Promise<void>;
   isSubmitting: boolean;
+  /** Categories of the selected items that are new at the bazaar, for its item limits */
+  newCategoriesAt?: (eventId: string) => string[];
 }
 
 export function BulkEventAssignmentDialog({
@@ -31,6 +33,7 @@ export function BulkEventAssignmentDialog({
   onSelectedEventsChange,
   onSave,
   isSubmitting,
+  newCategoriesAt,
 }: BulkEventAssignmentDialogProps) {
   const { t } = useTranslation('seller');
   return (
@@ -44,6 +47,7 @@ export function BulkEventAssignmentDialog({
             selectedEvents={selectedEventIds}
             onEventsChange={onSelectedEventsChange}
             hideDisclaimer={true}
+            newCategoriesAt={newCategoriesAt}
             description={t('bulkEvents.choose', { count: selectedCount })}
           />
           <Notice variant="warning">{t('bulkEvents.warning')}</Notice>

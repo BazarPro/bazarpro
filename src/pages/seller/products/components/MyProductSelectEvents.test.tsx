@@ -1,10 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { getFunctionName } from '../../../../lib/api/functions';
+import type { FunctionReference } from '../../../../lib/api/types';
 import { MyProductSelectEvents } from './MyProductSelectEvents';
 
 const HOUR = 3_600_000;
 const events = vi.hoisted(() => [] as Record<string, unknown>[]);
-vi.mock('../../../../lib/api/react', () => ({ useQuery: () => events }));
+const places = vi.hoisted(() => ({ current: null as unknown }));
+const CATEGORIES = [
+  { _id: 'shoes', label: 'Schuhe' },
+  { _id: 'boots', label: 'Stiefel', parentCategory: 'shoes' },
+];
+vi.mock('../../../../lib/api/react', () => ({
+  useQuery: (query: FunctionReference<'query'>) => {
+    const name = getFunctionName(query);
+    if (name === 'sellerNumbers.getMyItemPlaces') return places.current;
+    return name === 'categories.getAllCategories' ? CATEGORIES : events;
+  },
+}));
 
 const bazaar = (id: string, startsIn: number) => ({
   _id: id,
@@ -35,5 +48,19 @@ describe('bazaars of an item', () => {
     rerender(<MyProductSelectEvents selectedEvents={[]} {...props} />);
     fireEvent.click(screen.getByRole('checkbox', { name: /Läuft/ }));
     expect(onEventsChange).toHaveBeenLastCalledWith(['Läuft']);
+  });
+
+  it('shows the places left at a chosen bazaar and which limit the items exceed (#426)', () => {
+    places.current = {
+      limit: 20,
+      taken: 5,
+      categories: [{ categoryId: 'shoes', limit: 3, taken: 2 }],
+    };
+    const props = { onEventsChange: vi.fn(), newCategoriesAt: () => ['boots', 'boots'] };
+    const { rerender } = render(<MyProductSelectEvents selectedEvents={[]} {...props} />);
+    expect(screen.queryByText(/Schuhe/)).toBeNull();
+    rerender(<MyProductSelectEvents selectedEvents={['Bald']} {...props} />);
+    expect(screen.getByText('noch 13 von 20 Artikeln möglich')).toBeVisible();
+    expect(screen.getByText('Schuhe: 1 zu viel (höchstens 3)')).toBeVisible();
   });
 });

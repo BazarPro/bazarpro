@@ -14,6 +14,7 @@ use uuid::Uuid;
 use super::access::is_platform_admin;
 use super::categories::assert_for_items;
 use super::category_fields::{self, Attribute};
+use super::category_limits;
 use super::docs::{self, Event, EventProduct, Product};
 use super::event_products::{
     Events, are_relations_locked, assert_category_allowed, fields_of, is_product_locked,
@@ -342,6 +343,16 @@ async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
         for event in events {
             if let Some(event) = docs::event(ctx.conn(), event).await? {
                 assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
+                if event.end_date >= Utc::now() {
+                    category_limits::assert_space(
+                        ctx,
+                        &event,
+                        product.vendor_id,
+                        args.product_category.0,
+                        Some(product.product_category),
+                    )
+                    .await?;
+                }
             }
         }
     }

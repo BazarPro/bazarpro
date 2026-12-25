@@ -15,6 +15,7 @@ import { MAX_DISCOUNT_PERCENT } from '../../../../shared/eventFeatures';
 import { getCategoryFields } from '../../../../shared/categoryFields';
 import { chosenTree, expandCategories } from '../../../../shared/categoryTree';
 import type { ProofSettings } from '../../../../shared/eventFeatures';
+import { CategoryLimits } from './CategoryLimits';
 import { CategoryTreePicker } from './CategoryTreePicker';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort } from '../../../../lib/feeLock';
@@ -716,6 +717,9 @@ export function EditEventFeatures({
               {featureErrors?.maxItemsTotal && (
                 <FieldError>{featureErrors.maxItemsTotal.message}</FieldError>
               )}
+            </div>
+            <div className="min-w-0 sm:col-span-2">
+              <CategoryLimits feeLock={feeLock} />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

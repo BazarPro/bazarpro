@@ -60,6 +60,7 @@ interface SummaryValues {
     questions?: boolean;
     maxItemsPerSeller?: number;
     maxItemsTotal?: number;
+    maxItemsPerCategory?: Record<string, number>;
     maxFeesPerSeller?: number;
     intakeFee?: number;
     minCommission?: number;
@@ -170,10 +171,12 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
   const categoryCount = values.categories?.length ?? 0;
   const maxItems = given(features.maxItemsPerSeller);
   const maxItemsTotal = given(features.maxItemsTotal);
+  const categoryLimits = Object.values(features.maxItemsPerCategory ?? {}).filter(given).length;
   const items = [
     t('wizard.summary.categoryCount', { count: categoryCount }),
     maxItems ? t('wizard.summary.maxItems', { count: maxItems }) : undefined,
     maxItemsTotal ? t('wizard.summary.maxItemsTotal', { count: maxItemsTotal }) : undefined,
+    categoryLimits ? t('wizard.summary.categoryLimits', { count: categoryLimits }) : undefined,
   ].filter(Boolean);
 
   const intakeFee = given(features.intakeFee);

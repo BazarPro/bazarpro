@@ -53,7 +53,13 @@ function storedEvent(startDate: number) {
     visibility: 'logged-in',
     accessCode: '',
     vendorLimit: undefined as number | undefined,
-    features: { discounts: true, maxDiscountPercent: 30, intakeFee: 2, maxItemsPerSeller: 10 },
+    features: {
+      discounts: true,
+      maxDiscountPercent: 30,
+      intakeFee: 2,
+      maxItemsPerSeller: 10,
+      maxItemsPerCategory: undefined as Record<string, number> | undefined,
+    },
     sellerLogistics: { note: 'Bitte Schloss mitbringen' },
     coverImageUrl: null,
     eventMapImageUrl: null,
@@ -341,6 +347,54 @@ describe('editing an event', () => {
     expect(
       await screen.findByText('Verkäufer sind angemeldet: höchstens 0,00 €')
     ).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
+  it('saves limits for single categories, an empty field is none (#426)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: { ...event, features: { ...event.features, maxItemsPerCategory: { bikes: 5 } } },
+    });
+    renderAt('/events/edit/event1?tab=items');
+    const limits = await screen.findByRole('button', { name: /^Grenzen für einzelne Kategorien/ });
+    // Folded, with what is set
+    expect(limits).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(limits).toHaveTextContent('1 Grenze'));
+    fireEvent.click(limits);
+    // Toys are not accepted here
+    expect(screen.queryByLabelText('Höchstzahl für Spielzeug')).not.toBeInTheDocument();
+    const bikes = screen.getByLabelText('Höchstzahl für Fahrräder');
+    expect(bikes).toHaveValue(5);
+    fireEvent.change(bikes, { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0].features.maxItemsPerCategory).toEqual({ bikes: 8 });
+
+    fireEvent.change(bikes, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(2));
+    expect(editEvent.mock.calls[1][0].features.maxItemsPerCategory).toEqual({});
+  });
+
+  it('only raises a category limit once sellers are registered (#426)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: {
+        ...event,
+        categories: ['bikes', 'toys'],
+        features: { ...event.features, maxItemsPerCategory: { bikes: 5 } },
+      },
+      feeLocked: true,
+    });
+    renderAt('/events/edit/event1?tab=items');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Grenzen für einzelne Kategorien/ })
+    );
+    const bikes = await screen.findByLabelText('Höchstzahl für Fahrräder');
+    expect(screen.queryByLabelText('Höchstzahl für Spielzeug')).not.toBeInTheDocument();
+    fireEvent.change(bikes, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(bikes).toHaveAttribute('aria-invalid', 'true'));
     expect(editEvent).not.toHaveBeenCalled();
   });
 

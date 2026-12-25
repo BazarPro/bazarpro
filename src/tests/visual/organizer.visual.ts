@@ -259,6 +259,20 @@ test('items', async ({ page, isPhone }) => {
   );
 });
 
+test('set-up plan', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/products/setup`);
+  await expect(page.getByRole('heading', { name: 'Aufbau planen' })).toBeVisible();
+  await snap(page, 'organizer-setup-plan');
+
+  await page
+    .getByRole('link', { name: /Artikel ansehen/ })
+    .first()
+    .click();
+  await expect(page.getByRole('link', { name: 'Zur Übersicht' })).toBeVisible();
+  await snap(page, 'organizer-setup-plan-items');
+});
+
 test('item seen by the organizer', async ({ page }) => {
   await kidsBazaar(page);
   await page.goto(`/products/view/${productId('Holzeisenbahn mit Bahnhof', KIDS_BAZAAR)}`);
@@ -392,6 +406,17 @@ test('settings', async ({ page }) => {
     page.getByRole('button', { name: 'Basar löschen' }),
     'organizer-settings-delete'
   );
+});
+
+// Without sellers yet: with them only limits that are there could still be changed
+test('settings: limits for single categories', async ({ page }) => {
+  await login(page, USERS.newOrganizer, 'organizer');
+  await page.goto(`${await bazaarPath(page, PENDING_BAZAAR)}/settings?tab=items`);
+  await page.getByRole('button', { name: /^Grenzen für einzelne Kategorien/ }).click();
+  await page.getByRole('spinbutton', { name: 'Höchstzahl für Fahrräder', exact: true }).fill('5');
+  await page.getByRole('button', { name: 'Grenzen für Unterkategorien von Fahrräder' }).click();
+  await page.getByRole('spinbutton', { name: 'Höchstzahl für E-Bikes & Pedelecs' }).fill('2');
+  await snap(page, 'organizer-settings-category-limits');
 });
 
 // Bazaars of other organizers in the other states of their life

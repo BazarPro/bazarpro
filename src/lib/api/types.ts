@@ -66,6 +66,25 @@ export type Doc<T extends keyof Docs> = Docs[T];
 /** A service a bazaar may offer (#256); events store `name`. */
 export type EventService = { name: string; nameEn?: string };
 
+/** Items of a bazaar with the same category and size (#424). */
+export type SetupCount = {
+  categoryId: Id<'categories'>;
+  size?: string;
+  /** All but rejected ones */
+  registered: number;
+  /** Handed in, whatever became of them */
+  accepted: number;
+};
+
+/** How many items a seller may bring to a bazaar and has there (#426). */
+export type ItemPlaces = {
+  /** Missing: no limit per seller */
+  limit?: number;
+  taken: number;
+  /** A main category counts its sub-categories too */
+  categories: { categoryId: Id<'categories'>; limit: number; taken: number }[];
+};
+
 /** Names of a category in other languages; `label` counts where one is missing. */
 export type CategoryTranslations = { en?: string | undefined };
 
@@ -151,6 +170,8 @@ export interface Docs {
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
           maxItemsTotal?: number | undefined;
+          /** By category id (#426) */
+          maxItemsPerCategory?: Record<string, number> | undefined;
           labelFormat?: 'small' | 'standard' | undefined;
           priceOnLabel?: boolean | undefined;
           labelMark?: LabelMark | undefined;
@@ -632,6 +653,8 @@ export type EventFeatures = {
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
   maxItemsTotal?: number | undefined;
+  /** By category id (#426) */
+  maxItemsPerCategory?: Record<string, number> | undefined;
   labelFormat: 'small' | 'standard';
   priceOnLabel: boolean;
   labelMark: LabelMark;
@@ -1316,6 +1339,8 @@ export interface Api {
     >;
   };
   eventProducts: {
+    /** Items per category and size, to plan the set-up (#424) */
+    getSetupCounts: FunctionReference<'query', { eventId: Id<'events'> }, SetupCount[]>;
     addProductToEvent: FunctionReference<
       'mutation',
       {
@@ -1944,6 +1969,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2031,6 +2058,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2120,6 +2149,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2209,6 +2240,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2312,6 +2345,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2406,6 +2441,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2493,6 +2530,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2583,6 +2622,8 @@ export interface Api {
               maxItemsPerSeller?: number | undefined;
               /** null clears it; left out, the stored value stays (older apps) */
               maxItemsTotal?: number | null | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2657,6 +2698,8 @@ export interface Api {
               maxItemsPerSeller?: number | undefined;
               /** null clears it; left out, the stored value stays (older apps) */
               maxItemsTotal?: number | null | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2773,6 +2816,8 @@ export interface Api {
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -3519,6 +3564,22 @@ export interface Api {
   };
   products: {
     generateUploadUrl: FunctionReference<'mutation', EmptyObject, string>;
+    /** Items of a file for the own stock (#417); the same `requestId` adds them once */
+    importMyProducts: FunctionReference<
+      'mutation',
+      {
+        requestId: string;
+        items: {
+          title: string;
+          description: string;
+          condition: 'new' | 'very-good' | 'good' | 'ok';
+          productCategory: Id<'categories'>;
+          price: number;
+          attributes?: Record<string, string> | undefined;
+        }[];
+      },
+      number
+    >;
     addProduct: FunctionReference<
       'mutation',
       {
@@ -3964,6 +4025,8 @@ export interface Api {
   sellerNumbers: {
     assignMissingSellerNumbers: FunctionReference<'mutation', { eventId: Id<'events'> }, number>;
     getMySellerNumber: FunctionReference<'query', { eventId: Id<'events'> }, number | null>;
+    /** The seller's own limits at a bazaar and what is used of them; null for others */
+    getMyItemPlaces: FunctionReference<'query', { eventId: Id<'events'> }, ItemPlaces | null>;
   };
   sellerRecords: {
     getProofOfOffers: FunctionReference<

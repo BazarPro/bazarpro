@@ -6,6 +6,7 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::docs::Event;
 use crate::money::Cents;
@@ -33,6 +34,7 @@ struct Stored {
     required_fields: Option<Vec<String>>,
     max_items_per_seller: Option<f64>,
     max_items_total: Option<f64>,
+    max_items_per_category: Option<BTreeMap<String, f64>>,
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
@@ -134,6 +136,8 @@ pub struct EventFeatures {
     pub max_items_per_seller: Option<u32>,
     /// Items of all sellers together, e.g. what the hall holds
     pub max_items_total: Option<u32>,
+    /// Limits per seller for single categories (#426), see `category_limits`
+    pub max_items_per_category: BTreeMap<Uuid, u32>,
     pub label_format: String,
     pub price_on_label: bool,
     /// What tells the sellers' items apart on labels: see `label_mark`
@@ -278,6 +282,12 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         required_fields: stored.required_fields.unwrap_or_default(),
         max_items_per_seller: stored.max_items_per_seller.map(|n| n.max(0.0) as u32),
         max_items_total: stored.max_items_total.map(|n| n.max(0.0) as u32),
+        max_items_per_category: stored
+            .max_items_per_category
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(id, limit)| Some((id.parse().ok()?, limit.max(0.0) as u32)))
+            .collect(),
         label_format: stored.label_format.unwrap_or_else(|| "standard".to_owned()),
         price_on_label: stored.price_on_label.unwrap_or(false),
         // Older bazaars may have stored "number", from before the universal labels: that is

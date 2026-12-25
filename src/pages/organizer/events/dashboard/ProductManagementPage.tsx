@@ -93,6 +93,9 @@ import {
 import { formatDateTimeDE } from '../../../../lib/utils';
 import { useNowPassing } from '../../../../hooks/useNowPassing';
 
+import { SetupFilterBar } from './components/SetupFilterBar';
+import { readSetupFilter, SETUP_PARAMS, setupItems } from '../../../../lib/setupCounts';
+
 /** Pause after typing before the search goes into the URL (back button, links) */
 const URL_SEARCH_DELAY_MS = 300;
 import { useTranslation } from 'react-i18next';
@@ -122,6 +125,8 @@ export function ProductManagementPage() {
   const openSettlement = searchParams.get('mode') === 'payout';
   // The "Rückgabe" tab with only what the cron returned after the bazaar (#305)
   const autoReturnedOnly = searchParams.get('returned') === 'auto';
+  // One number of the plan for the set-up (#424)
+  const setupFilter = readSetupFilter(searchParams);
 
   // Local state for immediate UI feedback while typing
   const [localSearchTerm, setLocalSearchTerm] = useState(urlSearchTerm);
@@ -1130,8 +1135,23 @@ export function ProductManagementPage() {
         </Notice>
       )}
 
+      {!selectedVendor && (
+        <SetupFilterBar
+          eventId={eventId}
+          filter={setupFilter}
+          categories={categories}
+          onClear={() =>
+            updateParams(Object.fromEntries(SETUP_PARAMS.map((param) => [param, null])))
+          }
+        />
+      )}
+
       <ProductManagementList
-        products={filteredProducts}
+        products={
+          setupFilter && !selectedVendor
+            ? setupItems(filteredProducts, setupFilter, categories)
+            : filteredProducts
+        }
         resolveVendorName={(id) => vendorNameById.get(id) ?? '-'}
         isWalkInVendor={(id) => walkInVendorIds.has(id)}
         isVendorPaid={(id) => paidVendorIds.has(id)}
@@ -1153,7 +1173,7 @@ export function ProductManagementPage() {
         onEditWalkInProduct={setEditingWalkIn}
         onDeleteWalkInProduct={setDeletingWalkIn}
         onUndoRejection={(product) => void handleUndoRejection(product)}
-        filterKey={`${deferredSearchTerm}|${selectedVendorId ?? ''}`}
+        filterKey={`${deferredSearchTerm}|${selectedVendorId ?? ''}|${JSON.stringify(setupFilter)}`}
         autoReturnedOnly={autoReturnedOnly}
         onAutoReturnedOnlyChange={(only) => updateParams({ returned: only ? 'auto' : null })}
       />

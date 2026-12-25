@@ -307,6 +307,7 @@
   },
   "seller": {
     "itemLimit": "Bei „{{event}}“ sind höchstens {{limit}} Artikel pro Verkäufer erlaubt. Du kannst noch {{left}} anmelden.",
+    "categoryLimit": "Bei „{{event}}“ sind höchstens {{limit}} Artikel aus „{{category}}“ pro Verkäufer erlaubt. Diese Grenze hast du erreicht.",
     "notHelper": "Nur ein Helfer dieses Basars kann ihn übernehmen.",
     "notParticipant": "Der Nutzer nimmt nicht an diesem Basar teil.",
     "nothingHandedIn": "Dieser Verkäufer hat nichts abgegeben, es gibt nichts abzurechnen.",

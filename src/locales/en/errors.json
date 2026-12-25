@@ -307,6 +307,7 @@
   },
   "seller": {
     "itemLimit": "At “{{event}}” at most {{limit}} items per seller are allowed. You can register {{left}} more.",
+    "categoryLimit": "At “{{event}}” at most {{limit}} items from “{{category}}” per seller are allowed. You have reached this limit.",
     "notHelper": "Only a helper of this bazaar can take it over.",
     "notParticipant": "This user is not a participant of the bazaar.",
     "nothingHandedIn": "This seller has not handed in anything, so there is nothing to settle.",

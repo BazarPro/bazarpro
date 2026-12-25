@@ -35,3 +35,14 @@ export function eventCategoryNames(
   if (!ids || !categories) return undefined;
   return categoryNames(collapseSubcategories(ids, categories), categories);
 }
+
+/** The limits per category (#426) in words: "3 × Schuhe, 5 × Jacken"; undefined without any. */
+export function categoryLimitText(
+  limits: Record<string, number> | undefined,
+  categories: readonly (NamedCategory & { _id: string })[] | undefined
+): string | undefined {
+  const parts = (categories ?? [])
+    .filter((category) => (limits?.[category._id] ?? 0) > 0)
+    .map((category) => `${limits![category._id]} × ${categoryName(category)}`);
+  return parts.length > 0 ? parts.join(', ') : undefined;
+}

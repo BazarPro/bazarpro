@@ -49,9 +49,42 @@
     "labelsMissing_other": "{{count}} Artikel haben noch kein gedrucktes Etikett.",
     "printMissing": "Fehlende Etiketten drucken"
   },
+  "itemPlaces": {
+    "total": "noch {{count}} von {{limit}} Artikeln möglich",
+    "category": "{{category}}: noch {{count}} von {{limit}}",
+    "over_one": "{{count}} Artikel zu viel (höchstens {{limit}})",
+    "over_other": "{{count}} Artikel zu viel (höchstens {{limit}})",
+    "categoryOver": "{{category}}: {{count}} zu viel (höchstens {{limit}})",
+    "full": "Du darfst hier höchstens {{limit}} Artikel anmelden. Mehr geht nicht.",
+    "categoryFull": "Aus „{{category}}“ darfst du hier höchstens {{limit}} Artikel anmelden. Mehr geht nicht."
+  },
   "header": {
     "title": "Meine Artikel",
-    "newProduct": "Neuer Artikel"
+    "newProduct": "Neuer Artikel",
+    "import": "Aus Tabelle importieren"
+  },
+  "myImport": {
+    "title": "Artikel aus einer Tabelle importieren",
+    "text": "Wähle deine Excel- oder CSV-Datei. Die erste Zeile enthält die Spaltennamen. Die Artikel landen unter „Meine Artikel“, noch bei keinem Basar.",
+    "sampleHint": "Noch keine Tabelle?",
+    "sampleButton": "Beispieldatei herunterladen",
+    "item": "Artikel",
+    "price": "Preis",
+    "all": "Alle Zeilen auswählen",
+    "done_one": "{{count}} Artikel importiert",
+    "done_other": "{{count}} Artikel importiert",
+    "next": "Als Nächstes kannst du sie bei einem Basar anmelden.",
+    "sample": {
+      "file": "Artikel-Beispiel.csv",
+      "title": "Titel",
+      "price": "Preis",
+      "size": "Größe",
+      "category": "Kategorie",
+      "condition": "Zustand",
+      "description": "Beschreibung",
+      "item": "Beispielartikel {{number}}",
+      "note": "blau, kaum getragen"
+    }
   },
   "empty": {
     "title": "Keine Artikel gefunden",
