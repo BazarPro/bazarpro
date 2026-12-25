@@ -37,6 +37,7 @@ import { AdminOverviewPage } from '../administrator/AdminOverviewPage';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { EventApprovalBadge } from '../../components/events/EventApprovalBadge';
 import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
+import { DiscountPhase } from '../../components/events/DiscountPhase';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
@@ -204,6 +205,12 @@ function SellerOverview() {
 
   return (
     <>
+      {/* Prices may come down now: only for those with items there */}
+      {upcoming
+        .filter((event) => products?.some((item) => item.eventIds?.includes(event._id)))
+        .map((event) => (
+          <DiscountPhase key={event._id} event={event} forSeller />
+        ))}
       {/* The way through the bazaar and what to do now, in one card; the bazaar below */}
       <div className="mb-8">
         <BazaarJourney

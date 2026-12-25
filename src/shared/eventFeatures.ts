@@ -334,9 +334,13 @@ export function getDiscountAvailability(
   return { allowed: true };
 }
 
-/** Price after a seller discount; the list price at the cash desk without an offer. */
+/**
+ * Price after a seller discount; the list price at the cash desk without an offer. Rounded
+ * to the cent like the backend does (half a cent up), so sums match what the desk takes.
+ */
 export function discountedPrice(price: number, discountPercent?: number): number {
-  return discountPercent ? price * (1 - discountPercent / 100) : price;
+  if (!discountPercent) return price;
+  return Math.round((Math.round(price * 100) * (100 - discountPercent)) / 100) / 100;
 }
 
 /**
