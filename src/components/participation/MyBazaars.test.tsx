@@ -49,7 +49,8 @@ function mockQueries(
   unread: Record<string, unknown> = {},
   excluded: unknown[] = [],
   notices: Record<string, number> = {},
-  teamNote: { text: string } | null = null
+  teamNote: { text: string } | null = null,
+  applications: unknown[] = []
 ) {
   vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
     if (!query || args === 'skip') return undefined;
@@ -64,6 +65,8 @@ function mockQueries(
         return unread;
       case 'eventExclusions.getMyExcludedEvents':
         return excluded;
+      case 'eventApplications.getMyApplications':
+        return applications;
       case 'notifications.getUnreadNoticeCounts':
         return notices;
       case 'sellerNotes.getMine':
@@ -198,5 +201,14 @@ describe('my bazaars on the overview', () => {
     renderPage();
     fireEvent.click(screen.getByRole('link', { name: 'Meine Artikel (4)' }));
     expect(screen.getByTestId('location').textContent).toBe('/my-products');
+  });
+
+  it('shows applications apart, also before the first bazaar', () => {
+    mockQueries([], {}, [], {}, null, [{ event: OTHER, status: 'open', appliedAt: 1 }]);
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Meine Bewerbungen' })).toBeVisible();
+    expect(screen.getByText(/^Noch hast du keinen Platz/)).toBeVisible();
+    expect(screen.queryByText('Angemeldet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bewerbung zurückziehen' })).toBeEnabled();
   });
 });

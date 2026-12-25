@@ -12,6 +12,7 @@ import {
   getItemRegistrationState,
   getRegistrationState,
   registrationTimes,
+  resolveEventFeatures,
 } from '../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../constants/records';
 import { Button } from '../ui/button';
@@ -65,16 +66,18 @@ export function RegistrationPanel({
   const full = left === 0;
   const code = event.accessCode?.trim() || undefined;
   const linkOnly = event.visibility === 'approved';
+  // The team chooses (#419): the limit closes nothing, there is a waiting list
+  const applies = resolveEventFeatures(event).applications;
 
   const tone = !state.open
     ? state.reason === 'notYet'
       ? 'waiting'
       : 'closed'
-    : full
+    : full && !applies
       ? 'full'
       : 'open';
   const statusText = {
-    open: t('registrationPanel.open'),
+    open: t(applies ? 'registrationPanel.applications' : 'registrationPanel.open'),
     full: t('registrationPanel.full'),
     waiting: t('registrationPanel.notYet'),
     closed: t('registrationPanel.closed'),
@@ -204,7 +207,12 @@ export function RegistrationPanel({
             </Button>
           </>
         ) : (
-          <span className="font-semibold" title={t('registrationPanel.noCodeHint')}>
+          <span
+            className="font-semibold"
+            title={t(
+              applies ? 'registrationPanel.noCodeApplyHint' : 'registrationPanel.noCodeHint'
+            )}
+          >
             {t('registrationPanel.noCode')}
           </span>
         )}

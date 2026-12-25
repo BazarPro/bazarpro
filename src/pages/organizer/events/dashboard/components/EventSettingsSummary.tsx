@@ -256,6 +256,7 @@ export function EventSettingsSummary({
             t('region.short', { codes: formatRegion(region, 8) }),
             region.parts.map((part) => countryName(part.country)).join(', ')
           )}
+        {feature(features.applications, t('features.applications'))}
         {feature(features.privateSellersOnly, t('summary.privateSellers'))}
         {feature(features.fixedSellerData, t('summary.fixedData'))}
         {feature(features.volunteerPlan, t('features.volunteerPlan'))}

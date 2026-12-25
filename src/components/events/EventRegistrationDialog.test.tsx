@@ -157,4 +157,27 @@ describe('EventRegistrationDialog', () => {
     expect(screen.getByText('Alle Plätze belegt')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
   });
+
+  it('says before applying that this is no place yet (#419)', () => {
+    answers.current['eventApplications.getMine'] = { invited: false };
+    renderDialog({ applications: true });
+    expect(screen.getByText('Damit hast du noch keinen Platz')).toBeVisible();
+    expect(screen.getByLabelText('Nachricht an das Team (freiwillig)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Bewerbung senden' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+  });
+
+  it('lets people the organizer invited join without applying', () => {
+    answers.current['eventApplications.getMine'] = { invited: true };
+    renderDialog({ applications: true });
+    expect(screen.queryByText('Damit hast du noch keinen Platz')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Anmelden bestätigen' })).toBeEnabled();
+  });
+
+  it('does not offer to apply twice', () => {
+    answers.current['eventApplications.getMine'] = { status: 'waiting', invited: false };
+    renderDialog({ applications: true });
+    expect(screen.getByText('Du stehst auf der Warteliste')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Bewerbung senden' })).toBeNull();
+  });
 });

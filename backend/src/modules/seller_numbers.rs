@@ -18,8 +18,40 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "sellerNumbers.getMySellerNumber" => get_my_seller_number);
 }
 
-/// The next number; the counter on the event remembers numbers of sellers who left.
+/// Open entries of the list of regulars (`event_invitations i` of `events e`) whose number no
+/// longer waits for them: they declined, or the deadline has passed (#418). Nobody ever had
+/// these numbers at this bazaar, so they may be given away.
+pub const RELEASED: &str = "i.from_list AND i.closed_at IS NULL AND i.seller_number IS NOT NULL
+    AND (i.declined_at IS NOT NULL
+         OR to_timestamp((e.features->>'sellerNumbersUntil')::float8 / 1000) <= now())";
+
+/// The lowest number that waited for a regular in vain, taken from their entry: whoever gets
+/// it keeps it. Boxes labelled for it are used after all.
+async fn take_released(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Option<i32>> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "WITH free AS (
+           SELECT i.id, i.seller_number FROM event_invitations i JOIN events e ON e.id = i.event_id
+           WHERE i.event_id = $1 AND e.features->>'labelMark' = 'sellerNumber' AND {RELEASED}
+             AND NOT EXISTS (SELECT 1 FROM event_sellers s
+                             WHERE s.event_id = i.event_id AND s.number = i.seller_number)
+           ORDER BY i.seller_number LIMIT 1 FOR UPDATE OF i
+         ), taken AS (
+           UPDATE event_invitations i SET seller_number = NULL FROM free WHERE i.id = free.id
+         )
+         SELECT seller_number FROM free"
+    )))
+    .bind(event)
+    .fetch_optional(ctx.conn())
+    .await
+}
+
+/// The next number: one that waited for a regular in vain, else a new one. The counter on the
+/// event remembers numbers of sellers who left.
 pub async fn next_seller_number(ctx: &mut Ctx, event: Uuid) -> AppResult<i32> {
+    if let Some(number) = take_released(ctx, event).await? {
+        ctx.touch(Topic::Event(event));
+        return Ok(number);
+    }
     let number: Option<i32> = sql_scalar!(
         fetch_optional,
         ctx.conn(),

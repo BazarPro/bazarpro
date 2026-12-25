@@ -6,6 +6,7 @@ import { useMarkNoticesSeen } from '../../hooks/useMarkNoticesSeen';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
+import { MyApplications } from '../applications/MyApplications';
 import type { Doc, Id } from '../../lib/api/types';
 import { LabelPrintDialog } from '../products/LabelPrintDialog';
 import { Button } from '../ui/button';
@@ -48,48 +49,51 @@ export function MyBazaars() {
   ].sort((a, b) => a.startDate - b.startDate);
 
   // Without a bazaar the roadmap above already leads to the search
-  if (events.length === 0) return null;
+  if (events.length === 0) return <MyApplications categories={categories} />;
 
   return (
-    <section aria-labelledby="my-bazaars-heading" className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="my-bazaars-heading" className="text-lg font-semibold">
-          {t('search.mine')}{' '}
-          <span aria-hidden="true" className="font-normal text-muted-foreground">
-            ({events.length})
-          </span>
-        </h2>
-        {!isSingle && (
-          <Button asChild variant="ghost" size="sm" className="gap-1.5 text-primary">
-            <Link to="/browse-events">
-              <Search className="size-4" />
-              {t('search.findNew')}
-            </Link>
-          </Button>
-        )}
-      </div>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {events.map((event) => (
-          <OwnBazaarCard
-            key={event._id}
-            event={event}
-            exclusion={exclusions.get(event._id)}
-            unreadMessages={unreadMessages[event._id]?.count}
-            onPrintLabels={(bazaar) => setLabelsFor(bazaar._id)}
-            categories={categories}
-            from="/"
+    <>
+      <section aria-labelledby="my-bazaars-heading" className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="my-bazaars-heading" className="text-lg font-semibold">
+            {t('search.mine')}{' '}
+            <span aria-hidden="true" className="font-normal text-muted-foreground">
+              ({events.length})
+            </span>
+          </h2>
+          {!isSingle && (
+            <Button asChild variant="ghost" size="sm" className="gap-1.5 text-primary">
+              <Link to="/browse-events">
+                <Search className="size-4" />
+                {t('search.findNew')}
+              </Link>
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {events.map((event) => (
+            <OwnBazaarCard
+              key={event._id}
+              event={event}
+              exclusion={exclusions.get(event._id)}
+              unreadMessages={unreadMessages[event._id]?.count}
+              onPrintLabels={(bazaar) => setLabelsFor(bazaar._id)}
+              categories={categories}
+              from="/"
+            />
+          ))}
+        </div>
+        {myProducts && (
+          <LabelPrintDialog
+            open={labelsFor !== undefined}
+            onOpenChange={(open) => !open && setLabelsFor(undefined)}
+            events={registered}
+            products={myProducts}
+            eventId={labelsFor}
           />
-        ))}
-      </div>
-      {myProducts && (
-        <LabelPrintDialog
-          open={labelsFor !== undefined}
-          onOpenChange={(open) => !open && setLabelsFor(undefined)}
-          events={registered}
-          products={myProducts}
-          eventId={labelsFor}
-        />
-      )}
-    </section>
+        )}
+      </section>
+      <MyApplications categories={categories} />
+    </>
   );
 }

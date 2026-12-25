@@ -4,6 +4,7 @@ import { Switch } from '../../../../../components/ui/switch';
 import { api } from '../../../../../lib/api/functions';
 import { useOptionalQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
+import { TakeOverSellers } from './TakeOverSellers';
 import type { TakeOver } from '../../../../../lib/eventDraft';
 
 /** Who comes along from the copied bazaar: its helpers at once, its sellers by invitation. */
@@ -56,6 +57,9 @@ export function TakeOverChoice({
           )
         )}
       </div>
+      {value.sellers && (source?.sellers ?? 0) > 0 && (
+        <TakeOverSellers value={value} onChange={onChange} />
+      )}
     </section>
   );
 }

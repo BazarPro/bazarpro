@@ -263,6 +263,8 @@
     "discountFromNeedsDates": "Wähle zuerst Beginn und Ende des Basars.",
     "registrationOpen": "Verkäufer können sich anmelden",
     "registrationOpenText": "Verkäufer melden sich selbst über die Basarseite an. Ausgeschaltet kommt nur noch hinein, wen du einlädst.",
+    "applications": "Verkäufer bewerben sich um einen Platz",
+    "applicationsText": "Du entscheidest, wer einen Platz bekommt, und führst eine Warteliste. Bis dahin können die Bewerber keine Artikel anmelden. Wen du einlädst, der muss sich nicht bewerben.",
     "registrationFrom": "Anmeldung ab (optional)",
     "registrationUntil": "Anmeldung bis (optional)",
     "registrationWindowHint": "Leer lassen, wenn die Anmeldung sofort offen ist und mit der Artikel-Anmeldung endet. Später als diese endet sie nie. Einladungen gelten auch außerhalb dieser Zeit.",
@@ -1910,6 +1912,7 @@
       "accessCode": "Anmeldung nur mit Code",
       "spots": "{{count}} Plätze für Verkäufer",
       "privateOnly": "Nur Privatverkäufer",
+      "applications": "Mit Bewerbung",
       "fixedData": "Daten fest ab Anmeldung",
       "join": "Als Verkäufer anmelden",
       "dateOpen": "Termin folgt",
@@ -1994,7 +1997,17 @@
       "teamHint": "Sofort dabei, mit denselben Rechten.",
       "sellers_one": "{{count}} Stammverkäufer",
       "sellers_other": "{{count}} Stammverkäufer",
-      "sellersHint": "Eingeladen wird erst, wenn du es auslöst."
+      "sellersHint": "Eingeladen wird erst, wenn du es auslöst.",
+      "chosen": "{{count}} von {{total}} Verkäufern kommen auf die Einladungsliste",
+      "places_one": "Der Basar hat nur {{count}} Platz.",
+      "places_other": "Der Basar hat nur {{count}} Plätze.",
+      "choose": "Auswählen",
+      "chooseTitle": "Wer kommt mit?",
+      "apply": "Übernehmen",
+      "numbersUntil": "Nummern reserviert bis",
+      "numbersInfo": "Bis dahin behalten die Eingeladenen ihre alte Nummer, wenn sie zusagen. Danach gehen freie Nummern an neue Verkäufer. Die Frist steht in der Einladung.",
+      "numbersAlways": "Ohne Angabe bis zum Ende des Basars",
+      "numbersWrong": "Bitte wähle einen Zeitpunkt vor dem Ende des Basars, der noch kommt."
     }
   },
   "eventTypes": {
@@ -2244,6 +2257,8 @@
   "registrationPanel": {
     "title": "Anmeldung",
     "open": "Anmeldung offen",
+    "applications": "Bewerbung offen",
+    "noCodeApplyHint": "Jeder mit Konto kann sich bewerben",
     "full": "Voll belegt",
     "notYet": "Anmeldung geplant",
     "closed": "Anmeldung geschlossen",
@@ -2275,6 +2290,12 @@
     "summarySellers_one": "{{count}} Verkäufer",
     "summarySellers_other": "{{count}} Verkäufer",
     "placesUnit": "Plätze"
+  },
+  "welcomeText": {
+    "label": "Willkommenstext für Verkäufer",
+    "info": "Verkäufer lesen ihn, sobald sie dabei sind: direkt nach der Anmeldung, in der Bestätigungs-E-Mail und auf der Seite des Basars. Wer sich nur bewirbt, sieht ihn nicht. Regeln, denen man vorher zustimmen soll, gehören in die Beschreibung.",
+    "placeholder": "z. B. „Schön, dass du dabei bist! Bitte bring deine Kleidung auf Bügeln.“",
+    "preview": "So sehen es die Verkäufer"
   },
   "itemRegistrationPanel": {
     "title": "Artikel-Anmeldung",
@@ -2643,6 +2664,40 @@
       "afterPublication_other": "{{count}} Einladungen gehen raus, sobald der Basar veröffentlicht ist.",
       "withPublication": "Anmeldung öffnet, sobald der Basar veröffentlicht ist."
     },
+    "pick": {
+      "all": "Alle ({{count}})",
+      "active": "Mit Artikeln ({{count}})",
+      "none": "Niemand",
+      "search": "Name oder Nummer",
+      "list": "Verkäufer des früheren Basars",
+      "known": "Steht schon auf der Liste oder ist dabei",
+      "excluded": "Von diesem Basar ausgeschlossen",
+      "numberTaken": "Nummer schon vergeben, bekommt eine neue",
+      "inactive": "Hat nichts abgegeben",
+      "chosen_one": "{{count}} ausgewählt",
+      "chosen_other": "{{count}} ausgewählt",
+      "places_one": "noch {{count}} Platz frei",
+      "places_other": "noch {{count}} Plätze frei",
+      "renumbered_one": "{{count}} mit neuer Nummer",
+      "renumbered_other": "{{count}} mit neuer Nummer"
+    },
+    "numbers": {
+      "title": "Reservierte Nummern",
+      "always": "Reserviert bis zum Ende des Basars",
+      "until": "Reserviert bis {{time}}",
+      "passed": "Frist seit {{time}} vorbei. Freie Nummern gehen an neue Verkäufer.",
+      "set": "Frist setzen",
+      "released": "Nummer ist wieder frei",
+      "dialogTitle": "Wie lange sind die Nummern reserviert?",
+      "dialogText": "Wer bis dahin zusagt, behält seine Nummer. Sagt jemand ab, wird die Nummer sofort frei.",
+      "alwaysOption": "Bis zum Ende des Basars",
+      "alwaysHint": "Niemand sonst bekommt diese Nummern.",
+      "untilOption": "Bis zu einem Termin",
+      "untilHint": "Danach gehen freie Nummern an neue Verkäufer. Die Frist steht in der Einladung.",
+      "submit": "Speichern",
+      "saved": "Nummern reserviert bis {{time}}",
+      "savedAlways": "Nummern bis zum Ende des Basars reserviert"
+    },
     "schedule": {
       "time": "Uhrzeit",
       "past": "Dieser Zeitpunkt ist schon vorbei.",
@@ -2682,10 +2737,8 @@
       "title": "Aus früherem Basar übernehmen",
       "text": "Mit Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
       "event": "Basar",
-      "who": "Wen übernehmen?",
-      "sellers": "Alle Verkäufer",
-      "active": "Nur wer etwas abgegeben hat",
       "notYours": "Verkäufer kann nur der Veranstalter dieses Basars übernehmen.",
+      "nobody": "Bei diesem Basar gab es keine Verkäufer mit E-Mail-Adresse.",
       "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
       "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
       "submit_one": "{{count}} Person übernehmen",
@@ -2740,6 +2793,87 @@
     "textTogether": "Lade ein, wer schon dabei war. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
     "textTogetherNumbered": "Wer schon dabei war, behält seine Nummer. Soll die Einladung einen Vorsprung geben, öffne die Anmeldung für alle anderen später.",
     "removeSentTextNumbered": "Die verschickte Einladung gilt dann nicht mehr und die Nummer wird frei."
+  },
+  "applications": {
+    "title": "Bewerbungen",
+    "intro": "Du wählst aus, wer als Verkäufer dabei ist. Zu jeder Entscheidung geht eine E-Mail raus.",
+    "off": "Verkäufer melden sich bei diesem Basar gerade direkt an. Über diese Bewerbungen kannst du trotzdem noch entscheiden.",
+    "toSettings": "Zu den Einstellungen",
+    "places_one": "Ein Platz von {{limit}} ist frei",
+    "places_other": "{{count}} von {{limit}} Plätzen sind frei",
+    "full": "Alle {{limit}} Plätze sind belegt",
+    "fullText": "Meldet sich jemand ab, kannst du von der Warteliste nachrücken lassen.",
+    "raiseLimit": "Limit ändern",
+    "refill_one": "{{count}} Person auf der Warteliste kann nachrücken.",
+    "refill_other": "{{count}} Personen stehen auf der Warteliste und können nachrücken.",
+    "empty": "Noch keine Bewerbungen",
+    "emptyText": "Teile den Link zum Basar. Wer mitmachen möchte, bewirbt sich dort.",
+    "tab": {
+      "open": "Neu",
+      "waiting": "Warteliste",
+      "accepted": "Dabei",
+      "declined": "Abgelehnt"
+    },
+    "none": {
+      "open": "Keine neuen Bewerbungen",
+      "waiting": "Niemand auf der Warteliste",
+      "accepted": "Noch niemand angenommen",
+      "declined": "Niemand abgelehnt"
+    },
+    "search": "Name, E-Mail oder Ort",
+    "chooseAll": "Alle auswählen",
+    "choose": "{{name}} auswählen",
+    "chosen_one": "{{count}} ausgewählt",
+    "chosen_other": "{{count}} ausgewählt",
+    "tooMany_one": "Nur noch {{count}} Platz ist frei.",
+    "tooMany_other": "Nur noch {{count}} Plätze sind frei.",
+    "earlier_one": "War schon dabei",
+    "earlier_other": "War schon {{count}}-mal dabei",
+    "since": "beworben am {{date}}",
+    "acceptName": "{{name}} annehmen",
+    "more": "Mehr zu {{name}}",
+    "andMore_one": "{{names}} und {{count}} weitere",
+    "andMore_other": "{{names}} und {{count}} weitere",
+    "message": "Nachricht in der E-Mail (freiwillig)",
+    "accept": {
+      "title_one": "Bewerbung annehmen?",
+      "title_other": "{{count}} Bewerbungen annehmen?",
+      "text_one": "Die Person bekommt einen Platz und eine E-Mail. Ab dann kann sie Artikel anmelden.",
+      "text_other": "Alle bekommen einen Platz und eine E-Mail. Ab dann können sie Artikel anmelden.",
+      "confirm": "Annehmen",
+      "done_one": "{{count}} Verkäufer angenommen",
+      "done_other": "{{count}} Verkäufer angenommen"
+    },
+    "wait": {
+      "title_one": "Auf die Warteliste setzen?",
+      "title_other": "{{count}} Personen auf die Warteliste setzen?",
+      "text_one": "Die Person erfährt per E-Mail, dass sie noch keinen Platz hat.",
+      "text_other": "Alle erfahren per E-Mail, dass sie noch keinen Platz haben.",
+      "confirm": "Warteliste",
+      "placeholder": "z. B. bis wann du dich entscheidest",
+      "done_one": "{{count}} Person auf die Warteliste gesetzt",
+      "done_other": "{{count}} Personen auf die Warteliste gesetzt"
+    },
+    "decline": {
+      "title_one": "Bewerbung ablehnen?",
+      "title_other": "{{count}} Bewerbungen ablehnen?",
+      "text_one": "Die Person bekommt eine E-Mail. Du kannst sie später trotzdem noch annehmen.",
+      "text_other": "Alle bekommen eine E-Mail. Du kannst sie später trotzdem noch annehmen.",
+      "confirm": "Ablehnen",
+      "placeholder": "z. B. ein paar freundliche Worte",
+      "done_one": "{{count}} Bewerbung abgelehnt",
+      "done_other": "{{count}} Bewerbungen abgelehnt"
+    },
+    "bar": {
+      "open_one": "{{count}} neue Bewerbung",
+      "open_other": "{{count}} neue Bewerbungen",
+      "free_one": "Ein Platz ist frei, {{waiting}} auf der Warteliste",
+      "free_other": "{{count}} Plätze sind frei, {{waiting}} auf der Warteliste",
+      "waiting_one": "{{count}} Person auf der Warteliste",
+      "waiting_other": "{{count}} Personen auf der Warteliste",
+      "none": "Nichts zu entscheiden",
+      "decide": "Entscheiden"
+    }
   },
   "publication": {
     "badge": {

@@ -23,6 +23,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { ApplicationsBar } from '../../../components/applications/ApplicationsBar';
 import { RegularsBar } from '../../../components/regulars/RegularsBar';
 import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
@@ -308,6 +309,7 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {canLead && event.endDate >= now && <ApplicationsBar event={event} openOnly />}
           {canLead && event.endDate >= now && (
             <RegularsBar
               eventId={eventId}

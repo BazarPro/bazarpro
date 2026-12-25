@@ -15,7 +15,7 @@ use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
 use super::events::{EventDetails, details, is_published};
-use super::features::{FeeGroup, keeps_seller_numbers};
+use super::features::{FeeGroup, keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Content, T};
 use crate::auth::users::normalize_email;
@@ -25,7 +25,7 @@ use crate::mail::Detail;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
-use crate::shape::{Id, ms};
+use crate::shape::{Id, ms, ms_opt};
 
 /// Per bazaar and 24 hours, also when taken back again: the mails go to strangers
 pub const MAX_INVITATIONS_PER_DAY: i64 = 30;
@@ -318,6 +318,9 @@ struct InvitationView {
     last_name: Option<String>,
     /// Kept for them: they had it at the bazaars before
     seller_number: Option<i32>,
+    /// So long it waits; none: until the bazaar is over
+    #[serde(with = "ms_opt")]
+    seller_number_until: Option<chrono::DateTime<chrono::Utc>>,
     /// The fee group the organizer put them in
     fee_group: Option<String>,
     /// They said no; the link still lets them change their mind
@@ -340,13 +343,22 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Invita
         return Ok(None);
     }
     let fee_group = invitation.group_of(&event).map(|group| group.label);
-    let seller_number = invitation.number_at(&event);
+    // Promised only while it waits for them; free again, they may still get it
+    let seller_number = invitation
+        .number_at(&event)
+        .filter(|_| invitation.declined_at.is_none())
+        .filter(|_| seller_numbers_wait(&event, chrono::Utc::now()));
+    let seller_number_until = event
+        .resolved_features()
+        .seller_numbers_until
+        .filter(|_| seller_number.is_some());
     Ok(Some(InvitationView {
         email: invitation.email,
         helper: invitation.helper,
         first_name: invitation.first_name,
         last_name: invitation.last_name,
         seller_number,
+        seller_number_until,
         fee_group,
         declined: invitation.declined_at.is_some(),
         event: details(ctx, event, false).await?,
@@ -372,7 +384,8 @@ const INVITATION_COLUMNS: &str = "id, event_id, email, helper, first_name, last_
     seller_number, fee_group_id, invited_by, declined_at";
 
 impl Invitation {
-    /// The number kept for them, while the labels of the bazaar show it.
+    /// The number they had, while the labels of the bazaar show it. After declining or once
+    /// the deadline has passed somebody else may have it (`seller_numbers::take_released`).
     pub fn number_at(&self, event: &docs::Event) -> Option<i32> {
         self.seller_number.filter(|_| keeps_seller_numbers(event))
     }
@@ -419,8 +432,24 @@ pub async fn reserved_for(
     .await
 }
 
-/// The person says no: no reminder, and the organizer sees it. The link stays valid, so they
-/// can still change their mind.
+/// Whether the organizer invited the account to sell, by the list or alone, and it has not
+/// joined since. Without the link their address has to be confirmed: anybody can type one in.
+pub async fn is_invited(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM event_invitations i
+                        JOIN users u ON lower(btrim(u.email)) = i.email
+                        WHERE i.event_id = $1 AND u.id = $2 AND u.email_verified_at IS NOT NULL
+                          AND i.closed_at IS NULL AND i.sent_at IS NOT NULL
+                          AND NOT i.helper)",
+        event,
+        user
+    ))
+}
+
+/// The person says no: their number is free for others, no reminder, and the organizer sees
+/// it. The link stays valid, so they can still change their mind.
 async fn decline(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Success> {
     let invitation = by_token(ctx, &args.token)
         .await?

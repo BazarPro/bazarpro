@@ -7,6 +7,7 @@ import { EventNotFound } from '../../../../components/events/EventNotFound';
 import { FromEventDialog } from '../../../../components/regulars/FromEventDialog';
 import { InvitationPlan } from '../../../../components/regulars/InvitationPlan';
 import { SellerImportDialog } from '../../../../components/regulars/SellerImportDialog';
+import { spotsLeft } from '../../../../components/participation/registrationText';
 import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBadge';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
@@ -91,6 +92,15 @@ export function RegularSellersPage() {
   const { entries } = list;
   const numbered = resolveEventFeatures(event).labelMark === 'sellerNumber';
   const over = event.endDate < Date.now();
+  // Free places the people on the list have not been promised yet
+  const left = spotsLeft(event);
+  const places =
+    left === undefined
+      ? undefined
+      : Math.max(
+          0,
+          left - entries.filter(({ status }) => status === 'waiting' || status === 'invited').length
+        );
   // Open for everyone from the start: an invitation gives nobody a head start then
   const together = !over && getRegistrationState(event, now).open;
   const counts = Object.fromEntries(
@@ -231,7 +241,19 @@ export function RegularSellersPage() {
                     <li key={entry._id} className="flex items-center gap-3 px-4 py-3 text-sm">
                       {numbered && (
                         <span className="w-14 shrink-0">
-                          <SellerNumberBadge number={entry.sellerNumber} />
+                          {entry.numberReleased && entry.sellerNumber ? (
+                            <span
+                              className="opacity-60 [&>span]:line-through"
+                              title={t('regulars.numbers.released')}
+                            >
+                              <SellerNumberBadge number={entry.sellerNumber} />
+                              <span className="sr-only no-underline">
+                                {t('regulars.numbers.released')}
+                              </span>
+                            </span>
+                          ) : (
+                            <SellerNumberBadge number={entry.sellerNumber} />
+                          )}
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
@@ -291,6 +313,7 @@ export function RegularSellersPage() {
         eventId={eventId}
         events={others}
         numbered={numbered}
+        places={places}
         open={dialog === 'event'}
         onOpenChange={(open) => setDialog(open ? 'event' : null)}
       />

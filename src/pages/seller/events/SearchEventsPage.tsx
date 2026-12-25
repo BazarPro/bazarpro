@@ -1,4 +1,5 @@
-import { useQuery } from '../../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../../lib/api/react';
+import { STATUS_LOOK } from '../../../components/applications/applicationStatus';
 import { api } from '../../../lib/api/functions';
 
 import { Badge } from '../../../components/ui/badge';
@@ -41,6 +42,9 @@ export function SearchEventsPage() {
     | undefined;
   const excludedEvents = useQuery(api.eventExclusions.getMyExcludedEvents, { includePast: true });
 
+  // Applied at, without a place so far
+  const applications = useOptionalQuery(api.eventApplications.getMyApplications, {});
+
   const [selectedEvent, setSelectedEvent] = useState<{
     id: Id<'events'>;
     title: string;
@@ -63,6 +67,7 @@ export function SearchEventsPage() {
   const now = Date.now();
   const registered = new Set(registeredEvents?.map((event) => event._id));
   const excluded = new Set(excludedEvents?.map(({ event }) => event._id));
+  const applied = new Map(applications?.map(({ event, status }) => [event._id, status]));
   const results =
     registeredEvents === undefined || excludedEvents === undefined ? undefined : search.results;
 
@@ -88,7 +93,9 @@ export function SearchEventsPage() {
                   const { event } = result;
                   const isExcluded = excluded.has(event._id);
                   const isMine = registered.has(event._id);
-                  const closed = describeRegistration(event, now).blocked;
+                  const application = isMine ? undefined : applied.get(event._id);
+                  const { blocked: closed, applies } = describeRegistration(event, now);
+                  const StatusIcon = application && STATUS_LOOK[application].icon;
                   return (
                     <div
                       key={event._id}
@@ -107,10 +114,14 @@ export function SearchEventsPage() {
                             <Badge variant="success">
                               <Check /> {t('search.registered')}
                             </Badge>
+                          ) : application && StatusIcon ? (
+                            <Badge variant={STATUS_LOOK[application].badge}>
+                              <StatusIcon /> {t(`application.badge.${application}`)}
+                            </Badge>
                           ) : undefined
                         }
                         actions={
-                          isMine || isExcluded ? (
+                          isMine || isExcluded || application ? (
                             // Items, labels and leaving are on the overview; quieter than joining
                             <Button asChild variant="ghost" className="flex-1 text-primary">
                               <Link to="/">
@@ -128,7 +139,7 @@ export function SearchEventsPage() {
                                 disabled={!!closed}
                                 onClick={() => handleJoinClick(event)}
                               >
-                                {closed ?? t('search.join')}
+                                {closed ?? t(applies ? 'application.apply' : 'search.join')}
                               </Button>
                             )
                           )

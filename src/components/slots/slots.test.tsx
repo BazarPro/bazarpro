@@ -179,7 +179,8 @@ describe('EntryPage', () => {
     expect(screen.getByRole('button', { name: /10:00–10:30/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /11:00–11:30/ }));
     fireEvent.click(submit);
-    expect(await screen.findByRole('heading', { name: 'Schau in dein Postfach' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Schau in dein Postfach' });
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(reserveSlot).toHaveBeenCalledWith({
       eventId: 'basar',
       slotId: 'b',

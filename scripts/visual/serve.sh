@@ -35,8 +35,9 @@ fi
 # pg_dump 17 sets transaction_timeout, which older servers (16 on ubuntu-24.04) do not know
 gunzip -c "$fixture/demo.sql.gz" | grep -v '^SET transaction_timeout' |
   psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 >/dev/null
-# What came after the dump and needs no new seed
-for sql in min-commission event-insights payouts; do
+# What came after the dump and needs no new seed; the command brings the schema up to date
+"$here/backend.sh" run featureFlags.set '{"key":"is_e2e_auth_skip_email","value":true}' >/dev/null
+for sql in min-commission event-insights payouts applications; do
   psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$here/../../src/tests/visual/$sql.sql"
 done
 cp -r "$fixture/files/." "$storage"

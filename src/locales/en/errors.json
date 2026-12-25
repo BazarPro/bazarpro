@@ -175,7 +175,18 @@
     "excluded": "The organizer has excluded you from this bazaar.",
     "postalCode": "This bazaar is only for sellers from its region: postal codes {{codes}}. If you would like to take part anyway, ask the organizer for an invitation.",
     "postalCodeMissing": "Please add your postal code to your profile first: this bazaar is only for sellers from its region.",
-    "notPublished": "This bazaar is not published yet."
+    "notPublished": "This bazaar is not published yet.",
+    "applicationNeeded": "The team chooses the sellers of this bazaar. Please apply for a place."
+  },
+  "application": {
+    "notHere": "This bazaar needs no application. You can register directly.",
+    "sellsAlready": "You are already a seller at this bazaar.",
+    "already": "You have already applied here.",
+    "messageTooLong": "The message can be at most {{max}} characters long.",
+    "count": "Please select between 1 and {{max}} applications.",
+    "changed": "At least one application has just changed. Please check your selection again.",
+    "full": "There are no places left. Raise the seller limit or put the application on the waiting list.",
+    "tooMany": "There are not that many places left. Still free: {{left}}."
   },
   "leave": {
     "itemsHandledIn": "You cannot withdraw while items are already accepted, sold or returned.",
@@ -342,7 +353,9 @@
     "notApproved": "The bazaar is not approved yet. Invitations go out after that.",
     "nobodyToRemind": "There is nobody to remind right now.",
     "notPublished": "The bazaar is not published yet. Invitations go out after that.",
-    "sellsAlready": "This person already sells at this bazaar or has accepted their invitation."
+    "sellsAlready": "This person already sells at this bazaar or has accepted their invitation.",
+    "noNumbers": "Seller numbers are only reserved if this bazaar prints them on its labels.",
+    "numbersUntil": "Please choose a time in the future and before the bazaar ends."
   },
   "helper": {
     "intake": "The organizer has not allowed you to do the intake.",
@@ -424,6 +437,7 @@
       "eventLocation": "The venue must be at most {{max}} characters long.",
       "eventDescription": "The description must be at most {{max}} characters long.",
       "eventContact": "The contact details must be at most {{max}} characters long.",
+      "eventWelcome": "The welcome text can be at most {{max}} characters long.",
       "itemTitle": "The title must be at most {{max}} characters long.",
       "itemDescription": "The description must be at most {{max}} characters long.",
       "personName": "First and last name must be at most {{max}} characters long each.",

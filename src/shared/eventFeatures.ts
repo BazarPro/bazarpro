@@ -127,6 +127,16 @@ export interface EventFeatures {
   directSale: boolean;
   /** Sellers may join on their own. Off: only people the organizer invites get in. */
   registrationOpen: boolean;
+  /**
+   * Sellers apply and the team chooses who gets a place (#419). Off: whoever registers is
+   * in, as long as places are left. People the organizer invited never have to apply.
+   */
+  applications: boolean;
+  /**
+   * So long the numbers of invited regulars wait for them (#418); unset: until the bazaar is
+   * over. Only counts while the labels show the seller number.
+   */
+  sellerNumbersUntil?: number;
   /** Joining is possible from this time on; unset: right away. */
   registrationStartsAt?: number;
   /** Joining ends at this time; unset: with the bazaar. */
@@ -177,6 +187,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   bankTransfer: false,
   directSale: false,
   registrationOpen: true,
+  applications: false,
   itemRegistrationOpen: true,
 };
 

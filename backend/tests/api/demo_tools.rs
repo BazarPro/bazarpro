@@ -297,6 +297,7 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         "UPDATE events SET dropoff_start = start_date - interval '3 hours',
            pickup_end = end_date + interval '1 hour', reminder_day_before_sent_for = start_date,
            features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint,
+             'sellerNumbersUntil', $2::bigint,
              'extraDates', jsonb_build_array(
                jsonb_build_object('label', 'Kuchen', 'start', $2::bigint, 'end', $2::bigint + 1000)))
          WHERE id = $1",
@@ -369,10 +370,13 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
     assert_eq!(after.2, before.2.map(|time| time + by));
     assert_eq!(after.3, before.3.map(|time| time + by));
     assert_eq!(after.4["questions"], true);
-    assert_eq!(
-        after.4["registrationEndsAt"].as_f64().unwrap() as i64,
-        ms(start - Duration::days(6))
-    );
+    for key in ["registrationEndsAt", "sellerNumbersUntil"] {
+        assert_eq!(
+            after.4[key].as_f64().unwrap() as i64,
+            ms(start - Duration::days(6)),
+            "{key}"
+        );
+    }
     let extra = &after.4["extraDates"][0];
     assert_eq!(
         extra["start"].as_f64().unwrap() as i64,

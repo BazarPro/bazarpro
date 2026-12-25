@@ -148,6 +148,8 @@ export async function settle(page: Page) {
 type SnapOptions = {
   /** The visible screen only, e.g. with a menu or dialog open; default: the whole page */
   viewport?: boolean;
+  /** With `viewport`: this part near the top of the screen instead of the top of the page */
+  from?: Locator;
   /** Parts that differ on every run, painted over */
   mask?: Locator[];
 };
@@ -158,6 +160,9 @@ type SnapOptions = {
  */
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {
   await settle(page);
+  await options.from?.evaluate((part) =>
+    window.scrollBy({ top: part.getBoundingClientRect().top - 90, behavior: 'instant' })
+  );
   // Toasts of the steps before come and go on their own timer
   await page
     .locator('[data-sonner-toast]')

@@ -306,13 +306,15 @@ fn note_paragraphs(event: &Event) -> Vec<String> {
         .and_then(|l| l.note.as_deref())
         .map(str::trim)
         .filter(|n| !n.is_empty())
-        .map(|note| {
-            PARAGRAPHS
-                .split(note)
-                .map(|p| p.trim().to_owned())
-                .collect()
-        })
+        .map(split_paragraphs)
         .unwrap_or_default()
+}
+
+fn split_paragraphs(text: &str) -> Vec<String> {
+    PARAGRAPHS
+        .split(text)
+        .map(|p| p.trim().to_owned())
+        .collect()
 }
 
 fn contact_paragraph(event: &Event, t: T) -> Vec<String> {
@@ -404,8 +406,17 @@ fn item_deadline(event: &Event, now: DateTime<Utc>, t: T) -> Option<Detail> {
     })
 }
 
-/// The confirmation to a new seller: when and where, their number and what comes next.
-pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) -> Content {
+/// The confirmation to a new seller: when and where, their number and what comes next, with
+/// the organizer's own words to them (#447). `accepted`: the team chose them (#419), so the
+/// mail is an answer and not a reminder.
+pub fn joined_info(
+    event: &Event,
+    seller_number: i32,
+    welcome: Option<&str>,
+    accepted: bool,
+    now: DateTime<Utc>,
+    t: T,
+) -> Content {
     let logistics = event.seller_logistics.clone().unwrap_or_default();
     let direct = event.resolved_features().direct_sale;
     let mut details = vec![
@@ -446,10 +457,19 @@ pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) 
         },
         &[],
     )];
+    if accepted {
+        paragraphs.insert(0, t.t("participation.joined.accepted", &[]));
+    }
+    paragraphs.extend(welcome.into_iter().flat_map(split_paragraphs));
     paragraphs.extend(note_paragraphs(event));
     paragraphs.extend(contact_paragraph(event, t));
+    let subject = if accepted {
+        "participation.joined.acceptedSubject"
+    } else {
+        "participation.joined.subject"
+    };
     Content {
-        subject: t.t("participation.joined.subject", &[("event", &event.title)]),
+        subject: t.t(subject, &[("event", &event.title)]),
         heading: t.t("participation.joined.heading", &[("event", &event.title)]),
         paragraphs,
         details,
@@ -462,7 +482,7 @@ pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) 
                 format!("/public-events/{}", event.id),
             )
         },
-        category: Some(Category::Reminders),
+        category: (!accepted).then_some(Category::Reminders),
         ..Content::default()
     }
 }

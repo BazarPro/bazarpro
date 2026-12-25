@@ -10,6 +10,7 @@ pub mod category_fields;
 pub mod demo_tools;
 pub mod docs;
 pub mod documents;
+pub mod event_applications;
 pub mod event_exclusions;
 pub mod event_invitations;
 pub mod event_location_categories;
@@ -65,6 +66,7 @@ pub fn register_all() -> Registry {
     categories::register(&mut registry);
     demo_tools::register(&mut registry);
     documents::register(&mut registry);
+    event_applications::register(&mut registry);
     event_exclusions::register(&mut registry);
     event_invitations::register(&mut registry);
     event_location_categories::register(&mut registry);

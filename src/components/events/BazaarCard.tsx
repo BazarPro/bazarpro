@@ -205,7 +205,7 @@ export function BazaarCard({
                 {registration.blocked ?? (
                   <>
                     <Check className="size-3 shrink-0" />
-                    {t('finder.registrationOpen')}
+                    {t(registration.applies ? 'finder.applicationOpen' : 'finder.registrationOpen')}
                   </>
                 )}
               </span>

@@ -15,6 +15,7 @@ import {
   ClipboardCheck,
   Eye,
   Globe,
+  Inbox,
   ImageOff,
   KeyRound,
   Lock,
@@ -108,6 +109,7 @@ interface WizardValues {
     maxFeesPerSeller?: number;
     feeGroups?: FeeGroup[];
     privateSellersOnly?: boolean;
+    applications?: boolean;
     regionOnly?: boolean;
     allowedPostalCodes?: PostalCodesByCountry;
     fixedSellerData?: boolean;
@@ -651,6 +653,12 @@ export function ListingPreview({ type }: { type?: EventType }) {
     chips.push({
       icon: <MapPin className="h-3 w-3" />,
       text: t('region.short', { codes: formatRegion(region, 3) }),
+    });
+  }
+  if (features.applications) {
+    chips.push({
+      icon: <Inbox className="h-3 w-3" />,
+      text: t('wizard.preview.applications'),
     });
   }
   if (features.privateSellersOnly) {

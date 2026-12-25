@@ -8,6 +8,7 @@ import { SearchEventsPage } from './SearchEventsPage';
 
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useOptionalQuery: (query: never, args: never) => useQuery(query, args),
   useMutation: () => vi.fn(),
   useAuthState: () => ({}),
 }));
@@ -63,7 +64,8 @@ function mockQueries(
   registered: unknown[] | undefined,
   unread: Record<string, unknown> = {},
   excluded: unknown[] = [],
-  notices: Record<string, number> = {}
+  notices: Record<string, number> = {},
+  applications: unknown[] = []
 ) {
   vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
     if (!query || args === 'skip') return undefined;
@@ -80,6 +82,8 @@ function mockQueries(
         return unread;
       case 'eventExclusions.getMyExcludedEvents':
         return excluded;
+      case 'eventApplications.getMyApplications':
+        return applications;
       case 'notifications.getUnreadNoticeCounts':
         return notices;
       default:
@@ -194,5 +198,25 @@ describe('find bazaars', () => {
     renderPage();
     fireEvent.click(screen.getByRole('link', { name: LONG_TITLE }));
     expect(screen.getByTestId('location').textContent).toBe('/public-events/e2');
+  });
+
+  it('offers to apply where the team chooses, also when all places are taken', () => {
+    const chosen = { features: { applications: true }, vendorLimit: 2, sellerCount: 2 };
+    mockQueries([], {}, [], {}, []);
+    const answer = vi.mocked(useQuery).getMockImplementation()!;
+    vi.mocked(useQuery).mockImplementation(((query: never, args: never) =>
+      query && getFunctionName(query) === 'events.get'
+        ? [{ ...OTHER, ...chosen }]
+        : answer(query, args)) as typeof useQuery);
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Bewerben' })).toBeEnabled();
+  });
+
+  it('marks a bazaar the seller applied at, without applying again', () => {
+    mockQueries([], {}, [], {}, [{ event: OTHER, status: 'waiting', appliedAt: 1 }]);
+    renderPage();
+    const card = screen.getByRole('link', { name: LONG_TITLE }).closest('article')!;
+    expect(within(card).getByText('Warteliste')).toBeVisible();
+    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
   });
 });

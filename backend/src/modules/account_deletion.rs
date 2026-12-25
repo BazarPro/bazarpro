@@ -227,6 +227,7 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         "event_broadcast_recipients",
         // Bank details for payouts
         "payout_choices",
+        "event_applications",
     ] {
         sql_exec!(
             ctx.conn(),

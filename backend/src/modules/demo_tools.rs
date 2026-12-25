@@ -51,9 +51,10 @@ const MAX_SHIFT_DAYS: i64 = 300;
 const MAX_SELLERS: usize = 20;
 const MAX_ITEMS: usize = 20;
 /// The dates kept in `events.features`, see `features::Stored`
-const FEATURE_DATES: [&str; 4] = [
+const FEATURE_DATES: [&str; 5] = [
     "registrationStartsAt",
     "registrationEndsAt",
+    "sellerNumbersUntil",
     "itemRegistrationEndsAt",
     "discountStartsAt",
 ];

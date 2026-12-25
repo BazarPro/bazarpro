@@ -284,6 +284,43 @@
     "regionWarningTitle": "Your postal code {{code}} counts",
     "regionWarning": "Once registered, you cannot change it until the bazaar is over. Your ID is checked at the drop-off, so only give your real postal code."
   },
+  "application": {
+    "apply": "Apply",
+    "applyLong": "Apply for a place",
+    "title": "Application for {{event}}",
+    "question": "Do you want to apply as a seller at this bazaar?",
+    "noPlaceYet": "This does not give you a place yet",
+    "noPlaceYetText": "The team chooses the sellers and sends you an email. You only register items once you have a place.",
+    "message": "Message to the team (optional)",
+    "messagePlaceholder": "e.g. what you would like to sell",
+    "send": "Send application",
+    "sending": "Sending…",
+    "sent": "Application for {{event}} sent",
+    "failed": "The application could not be sent.",
+    "mine": "My applications",
+    "badge": {
+      "open": "Applied",
+      "waiting": "Waiting list",
+      "declined": "No place"
+    },
+    "status": {
+      "open": "You have applied",
+      "waiting": "You are on the waiting list",
+      "declined": "You did not get a place this time"
+    },
+    "text": {
+      "open": "You do not have a place yet. The team decides and sends you an email.",
+      "waiting": "You do not have a place yet. If one becomes free, the team can move you up. You will get an email then.",
+      "declined": "The team has chosen other sellers."
+    },
+    "withdraw": "Withdraw application",
+    "withdrawTitle": "Withdraw your application?",
+    "withdrawText": "You will no longer be applying for a place at “{{event}}”. If you apply again later, you go to the end of the queue.",
+    "withdrawn": "Application withdrawn"
+  },
+  "welcome": {
+    "title": "From the organizer"
+  },
   "profile": {
     "firstNameRequired": "First name is required",
     "lastNameRequired": "Last name is required",
@@ -548,6 +585,7 @@
     "registrationClosed": "New accounts are not possible here right now. Log in with an existing account to accept the invitation.",
     "headingName": "Hello {{name}}, are you in?",
     "number": "Your seller number {{number}} is reserved.",
+    "numberUntil": "Reserved until {{date}}.",
     "feeGroup": "You are in the group “{{group}}”.",
     "decline": "Not this time",
     "declined": "You declined. If you change your mind, you can still accept here."
@@ -557,6 +595,9 @@
     "opensAt": "Registration from {{time}}",
     "until": "Registration until {{time}}",
     "full": "All places taken",
+    "applies": "The team chooses the sellers",
+    "appliesFull": "All places taken, waiting list possible",
+    "applyUntil": "Apply until {{time}}",
     "spotsLeft_one": "Only one of {{limit}} places left",
     "spotsLeft_other": "{{count}} of {{limit}} places left",
     "region": "Only postal codes {{codes}}",
@@ -647,6 +688,7 @@
     "organizeText": "Organize one yourself – BazarPro is free and quick to set up.",
     "organize": "Create a bazaar",
     "registrationOpen": "Registration open",
+    "applicationOpen": "Open for applications",
     "addressMissing": "Place unknown",
     "more": "More filters",
     "span": {

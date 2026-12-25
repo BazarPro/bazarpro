@@ -27,10 +27,10 @@ use super::docs::{self, Event};
 use super::event_invitations::{self, new_token, token_hash};
 use super::event_roles::{self, Role};
 use super::events::{is_live, is_published};
-use super::features::keeps_seller_numbers;
+use super::features::{keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{Content, T};
-use super::seller_numbers::keep_numbers_up_to;
+use super::seller_numbers::{RELEASED, keep_numbers_up_to};
 use super::{text_limits, walk_in_sellers};
 use crate::AppState;
 use crate::auth::users::normalize_email;
@@ -60,6 +60,8 @@ const SEND_GAP_MS: i64 = 1000;
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "invitationLists.get" => get);
     register!(registry, Query "invitationLists.getSource" => get_source);
+    register!(registry, Query "invitationLists.previewSource" => preview_source);
+    register!(registry, Mutation "invitationLists.reserveNumbers" => reserve_numbers);
     register!(registry, Mutation "invitationLists.importPeople" => import_people);
     register!(registry, Mutation "invitationLists.addFromEvent" => add_from_event);
     register!(registry, Mutation "invitationLists.plan" => plan);
@@ -120,6 +122,8 @@ struct Regular {
     first_name: Option<String>,
     last_name: Option<String>,
     seller_number: Option<i32>,
+    /// Declined or past the deadline: the number is for others again
+    number_released: bool,
     fee_group: Option<String>,
     status: Status,
     #[serde(with = "ms_opt")]
@@ -186,9 +190,11 @@ async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
         .collect();
     let long_ago = Utc::now() - Duration::days(REMIND_AFTER_DAYS);
     let numbered = keeps_seller_numbers(&event);
+    let waits = seller_numbers_wait(&event, Utc::now());
     let entries: Vec<Regular> = rows
         .into_iter()
         .map(|row| Regular {
+            number_released: !row.joined && (row.declined_at.is_some() || !waits),
             status: match () {
                 () if row.joined && row.sells => Status::Joined,
                 () if row.joined => Status::Left,
@@ -320,6 +326,48 @@ fn known_walk_ins(people: &[Person], mut walk_ins: Vec<WalkIn>) -> HashSet<usize
     known
 }
 
+/// Addresses on the list and of those who sell there already.
+async fn known_addresses(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<HashSet<String>> {
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT email FROM event_invitations
+           WHERE event_id = $1 AND from_list AND removed_at IS NULL
+         UNION SELECT lower(btrim(COALESCE(u.email, u.contact_email))) FROM users u
+           JOIN event_roles r ON r.user_id = u.id
+           WHERE r.event_id = $1 AND COALESCE(u.email, u.contact_email) IS NOT NULL",
+        event
+    )
+    .into_iter()
+    .collect())
+}
+
+async fn excluded_addresses(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<HashSet<String>> {
+    Ok(sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT lower(btrim(u.email)) FROM event_exclusions x JOIN users u ON u.id = x.user_id
+         WHERE x.event_id = $1 AND u.email IS NOT NULL",
+        event
+    )
+    .into_iter()
+    .collect())
+}
+
+/// Numbers of sellers and those that wait for somebody on the list.
+async fn numbers_in_use(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<HashSet<i32>> {
+    let numbers: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT number FROM event_sellers WHERE event_id = $1 AND number IS NOT NULL
+         UNION SELECT i.seller_number FROM event_invitations i JOIN events e ON e.id = i.event_id
+           WHERE i.event_id = $1 AND i.from_list AND i.seller_number IS NOT NULL
+             AND NOT ({RELEASED})"
+    )))
+    .bind(event)
+    .fetch_all(ctx.conn())
+    .await?;
+    Ok(numbers.into_iter().collect())
+}
+
 /// Puts people on the list. Whoever is there already stays as they are, so the same file can
 /// be imported again after a correction. Their numbers count only where the labels show them.
 async fn add_people(
@@ -332,37 +380,9 @@ async fn add_people(
     let mut added = Added::default();
     // Two imports at once must not give one number twice
     docs::lock_event(ctx.conn(), event.id).await?;
-    let mut known: HashSet<String> = sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT email FROM event_invitations
-           WHERE event_id = $1 AND from_list AND removed_at IS NULL
-         UNION SELECT lower(btrim(COALESCE(u.email, u.contact_email))) FROM users u
-           JOIN event_roles r ON r.user_id = u.id
-           WHERE r.event_id = $1 AND COALESCE(u.email, u.contact_email) IS NOT NULL",
-        event.id
-    )
-    .into_iter()
-    .collect();
-    let excluded: HashSet<String> = sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT lower(btrim(u.email)) FROM event_exclusions x JOIN users u ON u.id = x.user_id
-         WHERE x.event_id = $1 AND u.email IS NOT NULL",
-        event.id
-    )
-    .into_iter()
-    .collect();
-    let mut numbers: HashSet<i32> = sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT number FROM event_sellers WHERE event_id = $1 AND number IS NOT NULL
-         UNION SELECT seller_number FROM event_invitations
-           WHERE event_id = $1 AND from_list AND seller_number IS NOT NULL",
-        event.id
-    )
-    .into_iter()
-    .collect();
+    let mut known = known_addresses(ctx, event.id).await?;
+    let excluded = excluded_addresses(ctx, event.id).await?;
+    let mut numbers = numbers_in_use(ctx, event.id).await?;
     let groups: HashSet<String> = event
         .resolved_features()
         .fee_groups
@@ -462,6 +482,23 @@ async fn add_people(
         columns.3.push(person.number);
         columns.4.push(person.fee_group);
     }
+    // A number that waited for somebody else in vain is theirs now
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE event_invitations i SET seller_number = NULL FROM events e
+         WHERE e.id = i.event_id AND i.event_id = $1 AND {RELEASED} AND i.seller_number = ANY($2)"
+    )))
+    .bind(event.id)
+    .bind(
+        columns
+            .3
+            .iter()
+            .flatten()
+            .copied()
+            .chain(walk_ins.iter().filter_map(|person| person.number))
+            .collect::<Vec<i32>>(),
+    )
+    .execute(ctx.conn())
+    .await?;
     // Back on the list after the mail went out: the link in it works again, no second mail
     sql_exec!(
         ctx.conn(),
@@ -634,12 +671,35 @@ struct FromEventArgs {
     event_id: Id,
     from_event_id: Id,
     /// Only who handed something in at the earlier bazaar
+    #[serde(default)]
     only_active: bool,
+    /// Only these of its sellers, as chosen in the preview (#418)
+    seller_ids: Option<Vec<Id>>,
+}
+
+/// Which sellers of an earlier bazaar are taken over.
+pub enum Chosen {
+    All,
+    /// Who handed something in
+    Active,
+    These(Vec<Uuid>),
 }
 
 async fn add_from_event(ctx: &mut Ctx, args: FromEventArgs) -> AppResult<Added> {
     let (viewer, event) = require_upcoming(ctx, args.event_id.0).await?;
-    take_sellers(ctx, &event, args.from_event_id.0, viewer, args.only_active).await
+    let chosen = match args.seller_ids {
+        Some(ids) if ids.len() as i64 > MAX_LIST => {
+            return Err(AppError::coded(
+                StatusCode::BAD_REQUEST,
+                "invitation.listTooLong",
+                &[("max", &MAX_LIST.to_string())],
+            ));
+        }
+        Some(ids) => Chosen::These(ids.into_iter().map(|id| id.0).collect()),
+        None if args.only_active => Chosen::Active,
+        None => Chosen::All,
+    };
+    take_sellers(ctx, &event, args.from_event_id.0, viewer, chosen).await
 }
 
 /// The sellers of an earlier bazaar of the same organizer go on the list, with the number and
@@ -649,10 +709,17 @@ pub async fn take_sellers(
     event: &Event,
     from: Uuid,
     viewer: Uuid,
-    only_active: bool,
+    chosen: Chosen,
 ) -> AppResult<Added> {
     require_organizer(ctx, from).await?;
-    let active = if only_active { HANDED_IN } else { "true" };
+    let condition = match chosen {
+        Chosen::Active => HANDED_IN,
+        Chosen::All | Chosen::These(_) => "true",
+    };
+    let ids = match chosen {
+        Chosen::These(ids) => Some(ids),
+        Chosen::All | Chosen::Active => None,
+    };
     #[derive(sqlx::FromRow)]
     struct Row {
         first_name: Option<String>,
@@ -665,11 +732,13 @@ pub async fn take_sellers(
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT u.first_name, u.last_name, u.name, COALESCE(u.email, u.contact_email) AS email,
                 s.number, s.fee_group_id
-         {SOURCE_SQL} AND NOT ({HELPS}) AND ({active})
+         {SOURCE_SQL} AND NOT ({HELPS}) AND ({condition})
+           AND ($3::uuid[] IS NULL OR s.user_id = ANY($3))
          ORDER BY s.number NULLS LAST, s.created_at"
     )))
     .bind(from)
     .bind(viewer)
+    .bind(ids)
     .fetch_all(ctx.conn())
     .await?;
     // Also of those who are not asked: their number stays theirs
@@ -707,6 +776,148 @@ pub async fn take_sellers(
         keep_numbers_up_to(ctx, event.id, last.unwrap_or(0)).await?;
     }
     Ok(added)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PreviewArgs {
+    from_event_id: Id,
+    /// The bazaar they go to; none while it is still being set up
+    event_id: Option<Id>,
+}
+
+/// What stands in the way of taking a seller over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Conflict {
+    /// On the list or a seller already
+    Known,
+    Excluded,
+    /// They come along, but with a new number
+    NumberTaken,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceSeller {
+    user_id: Uuid,
+    name: String,
+    /// The number they had
+    number: Option<i32>,
+    /// Handed something in there
+    active: bool,
+    conflict: Option<Conflict>,
+}
+
+/// The sellers of an earlier bazaar who can be taken over, by number, with what would go
+/// differently for each (#418). The same rules as `add_people`, which asks again.
+async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<SourceSeller>> {
+    let (viewer, from) = require_organizer(ctx, args.from_event_id.0).await?;
+    ctx.read(Topic::Event(from.id));
+    let target = match args.event_id {
+        Some(id) => {
+            ctx.read(Topic::Event(id.0));
+            Some(require_organizer(ctx, id.0).await?.1)
+        }
+        None => None,
+    };
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        user_id: Uuid,
+        name: Option<String>,
+        email: String,
+        number: Option<i32>,
+        active: bool,
+    }
+    let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT s.user_id,
+                COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name) AS name,
+                lower(btrim(COALESCE(u.email, u.contact_email))) AS email, s.number,
+                ({HANDED_IN}) AS active
+         {SOURCE_SQL} AND NOT ({HELPS}) AND COALESCE(u.email, u.contact_email) IS NOT NULL
+         ORDER BY s.number NULLS LAST, s.created_at LIMIT $3"
+    )))
+    .bind(from.id)
+    .bind(viewer)
+    .bind(MAX_LIST)
+    .fetch_all(ctx.conn())
+    .await?;
+    let (known, excluded, numbers) = match &target {
+        Some(event) => (
+            known_addresses(ctx, event.id).await?,
+            excluded_addresses(ctx, event.id).await?,
+            if keeps_seller_numbers(event) {
+                numbers_in_use(ctx, event.id).await?
+            } else {
+                HashSet::new()
+            },
+        ),
+        None => Default::default(),
+    };
+    Ok(rows
+        .into_iter()
+        .map(|row| SourceSeller {
+            conflict: match () {
+                () if excluded.contains(&row.email) => Some(Conflict::Excluded),
+                () if known.contains(&row.email) => Some(Conflict::Known),
+                () if row.number.is_some_and(|n| numbers.contains(&n)) => {
+                    Some(Conflict::NumberTaken)
+                }
+                () => None,
+            },
+            user_id: row.user_id,
+            name: row
+                .name
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or(row.email),
+            number: row.number,
+            active: row.active,
+        })
+        .collect())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReserveArgs {
+    event_id: Id,
+    /// None: until the bazaar is over
+    until: Option<f64>,
+}
+
+/// Until when the numbers wait for the invited regulars (#418). After it they go to whoever
+/// joins next; a regular who comes later keeps theirs if it is still free.
+async fn reserve_numbers(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
+    let (_, event) = require_upcoming(ctx, args.event_id.0).await?;
+    // Without the number on the labels there is nothing to promise
+    if !keeps_seller_numbers(&event) {
+        return Err(AppError::bad_request("invitation.noNumbers"));
+    }
+    store_numbers_until(ctx, &event, args.until).await
+}
+
+/// Stores the deadline, checked: ahead of now and before the bazaar is over.
+pub async fn store_numbers_until(
+    ctx: &mut Ctx,
+    event: &Event,
+    until: Option<f64>,
+) -> AppResult<()> {
+    if let Some(until) = until
+        && !from_ms(until).is_some_and(|at| at > Utc::now() && at < event.end_date)
+    {
+        return Err(AppError::bad_request("invitation.numbersUntil"));
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE events SET features = CASE WHEN $2::float8 IS NULL
+           THEN features - 'sellerNumbersUntil'
+           ELSE jsonb_set(features, '{sellerNumbersUntil}', to_jsonb($2::float8)) END
+         WHERE id = $1",
+        event.id,
+        until
+    );
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
 }
 
 /// The helpers of an earlier bazaar of the same organizer help here too, with the same
@@ -1021,9 +1232,10 @@ fn invitation_mail(
     reminder: bool,
     t: T,
 ) -> Content {
+    let until = event.resolved_features().seller_numbers_until;
     let number = recipient
         .seller_number
-        .filter(|_| keeps_seller_numbers(event))
+        .filter(|_| seller_numbers_wait(event, Utc::now()))
         .map(|number| number.to_string());
     let name = recipient.first_name.clone().unwrap_or_default();
     let values = [
@@ -1037,7 +1249,16 @@ fn invitation_mail(
     };
     let mut paragraphs = vec![t.t(&key("text"), &values)];
     if let Some(number) = &number {
-        paragraphs.push(t.t("invitationList.number", &[("number", number)]));
+        paragraphs.push(match until {
+            Some(until) => {
+                let date = format!("{}, {}", format_date(until, t.0), format_time(until));
+                t.t(
+                    "invitationList.numberUntil",
+                    &[("number", number), ("date", &date)],
+                )
+            }
+            None => t.t("invitationList.number", &[("number", number)]),
+        });
     }
     // What the invitation is worth: a place before everyone else
     if let Some(opens) = event

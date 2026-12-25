@@ -47,6 +47,8 @@ struct Stored {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    applications: Option<bool>,
+    seller_numbers_until: Option<f64>,
     item_registration_open: Option<bool>,
     item_registration_ends_at: Option<f64>,
     fee_groups: Option<Vec<StoredFeeGroup>>,
@@ -156,6 +158,10 @@ pub struct EventFeatures {
     /// Joining is possible from / until then; either may be missing
     pub registration_starts_at: Option<DateTime<Utc>>,
     pub registration_ends_at: Option<DateTime<Utc>>,
+    /// Sellers apply and the team chooses who gets a place (#419); off, they join directly
+    pub applications: bool,
+    /// Until then the numbers of invited regulars wait for them (#418); none: until the end
+    pub seller_numbers_until: Option<DateTime<Utc>>,
     /// Sellers may announce items (#331); off, only the team adds some
     pub item_registration_open: bool,
     /// Items are announced until then; none: see `item_registration_closes_at`
@@ -299,6 +305,8 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),
         registration_ends_at: stored.registration_ends_at.and_then(from_ms),
+        applications: stored.applications.unwrap_or(false),
+        seller_numbers_until: stored.seller_numbers_until.and_then(from_ms),
         item_registration_open: stored.item_registration_open.unwrap_or(true),
         item_registration_ends_at: stored.item_registration_ends_at.and_then(from_ms),
         fee_groups: stored
@@ -517,6 +525,15 @@ pub fn label_mark(event: &Event) -> String {
 /// everywhere else the numbers of lists are neither taken over nor reserved.
 pub fn keeps_seller_numbers(event: &Event) -> bool {
     label_mark(event) == "sellerNumber"
+}
+
+/// Whether the numbers kept for invited regulars still wait for them (#418).
+pub fn seller_numbers_wait(event: &Event, now: DateTime<Utc>) -> bool {
+    keeps_seller_numbers(event)
+        && event
+            .resolved_features()
+            .seller_numbers_until
+            .is_none_or(|until| now < until)
 }
 
 /// Whether the labels show the price. With discounts it is the starting price: buyers see
