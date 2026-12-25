@@ -1,4 +1,3 @@
-import { VolunteerSignup } from '../../../components/helpers/VolunteerSignup';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
@@ -39,7 +38,6 @@ import { EventLoginHint } from '../../../components/events/EventLoginHint';
 import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
@@ -71,6 +69,17 @@ const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
+);
+
+const PostRegistrationSuccessDialog = lazyDialog(
+  () => import('../../../components/events/PostRegistrationSuccessDialog'),
+  'PostRegistrationSuccessDialog'
+);
+
+// Only for sellers of the bazaar
+const VolunteerSignup = lazyPart(
+  () => import('../../../components/helpers/VolunteerSignup'),
+  'VolunteerSignup'
 );
 
 /**
@@ -521,14 +530,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           onSuccess={() => setShowSuccessDialog(true)}
         />
 
-        {showSuccessDialog && (
-          <PostRegistrationSuccessDialog
-            open={showSuccessDialog}
-            onOpenChange={setShowSuccessDialog}
-            eventTitle={event.title}
-            eventId={event._id}
-          />
-        )}
+        <PostRegistrationSuccessDialog
+          open={showSuccessDialog}
+          onOpenChange={setShowSuccessDialog}
+          eventTitle={event.title}
+          eventId={event._id}
+        />
       </div>
       {/* Impressum, Datenschutz and AGB; the event page is the start page of a self-hosted instance */}
       <div className="mt-16">
