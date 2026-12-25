@@ -124,7 +124,7 @@ describe('volunteer planning', () => {
     showPlan();
     expect(screen.queryByText(/Liegt nicht ganz/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Zeiten ändern: Kasse' }));
-    const until = screen.getByLabelText('Bis');
+    const until = screen.getByLabelText('Ende');
     // Not into the pickup, which begins with the end
     fireEvent.change(until, { target: { value: '2099-09-19T14:30' } });
     expect(screen.getByText('Liegt nicht ganz im Verkauf (10:00–13:30).')).toBeVisible();

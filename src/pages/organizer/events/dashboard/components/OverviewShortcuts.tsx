@@ -20,7 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { api } from '../../../../../lib/api/functions';
-import { useQuery } from '../../../../../lib/api/react';
+import { useOptionalQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
 import type { FiguresPhase } from '../../../../../lib/nextSteps';
 import { cn } from '../../../../../lib/utils';
@@ -57,7 +57,8 @@ export function OverviewShortcuts({
   const base = `/events/view/${eventId}`;
   // Something to compare only from the first sale on, and with an earlier bazaar
   const selling = phase === 'sale' || phase === 'wrapUp';
-  const earlier = useQuery(
+  // Optional: rights taken away meanwhile must not take the overview down
+  const earlier = useOptionalQuery(
     api.insights.getEarlierEvents,
     selling && can('cashSummary') ? { eventId } : 'skip'
   );

@@ -71,7 +71,7 @@ test('an invited helper joins without selling and sees only what they may do', a
   }
   await rights.getByRole('button', { name: 'Speichern' }).click();
   await expectToast(page, /^Rechte von .* gespeichert/);
-  await expect(helper.getByText(/^Deine Aufgaben: Kasse\./)).toBeVisible();
+  await expect(helper.getByText('Deine Aufgaben: Kasse.')).toBeVisible();
   const steps = helper.getByRole('navigation', { name: 'So läuft dein Basar' });
   await expect(steps.getByRole('link', { name: /An der Kasse verkaufen/ })).toBeVisible();
   await expect(steps.getByRole('link', { name: /Artikel annehmen|Werbung|Abrechnen/ })).toHaveCount(

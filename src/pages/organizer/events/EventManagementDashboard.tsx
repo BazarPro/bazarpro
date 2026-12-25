@@ -181,7 +181,8 @@ export function EventManagementDashboard() {
   // One step at most is due now: the card shows it with its button
   const current = steps.find((step) => step.current);
   // Steps before the current one that are still open: easy to forget once the bazaar runs
-  const currentIndex = current ? steps.indexOf(current) : steps.length;
+  // Nothing due for this helper before the end: what is open then still lies ahead
+  const currentIndex = current ? steps.indexOf(current) : event.endDate < now ? steps.length : 0;
   const leftBehind = steps.filter(
     (step, index) =>
       index < currentIndex && !step.done && allowed[step.id as OrganizerStep] && !step.lapsed
