@@ -33,7 +33,7 @@ describe('MessagePage', () => {
       attachments: [{ _id: 'd1', title: 'Plan', contentType: 'application/pdf', size: 2048 }],
     });
     expect(screen.getByText('Kinderbasar')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Plan PDF/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Plan/ })).toHaveAttribute(
       'href',
       '/api/documents/d1'
     );

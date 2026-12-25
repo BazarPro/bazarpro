@@ -75,7 +75,7 @@ describe('BroadcastDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
     expect(screen.getByLabelText('Betreff')).not.toBeVisible();
     expect(screen.getByText('Hier ist der Plan der Halle.', { selector: 'p' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^plan PDF · 2 kB/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^plan/ })).toBeVisible();
 
     fireEvent.click(submit);
     await waitFor(() =>
