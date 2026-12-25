@@ -761,6 +761,25 @@
       "dialogText": "Aus Datenschutzgründen siehst du die IBAN danach nur gekürzt."
     }
   },
+  "payoutChoice": {
+    "title": "So bekommst du dein Geld",
+    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht.",
+    "transfer": "Überweisung",
+    "transferText": "Nach dem Basar aufs Konto",
+    "cash": "Bar",
+    "cashText": "Abholung beim Veranstalter",
+    "holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "holderError": "Gib an, wem das Konto gehört.",
+    "ibanMissing": "Gib die IBAN an.",
+    "ibanError": "Diese IBAN stimmt nicht. Prüfe sie bitte noch einmal.",
+    "change": "Ändern",
+    "saved": "Gespeichert",
+    "failed": "Das konnte nicht gespeichert werden",
+    "unreadable": "Deine Bankverbindung ist nicht mehr lesbar. Melde dich beim Veranstalter.",
+    "lockedExported": "Die Überweisung ist vorbereitet. Ändern kann das nur noch der Veranstalter.",
+    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter."
+  },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
     "scanUnknown": "Scan konnte nicht zugeordnet werden",

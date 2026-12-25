@@ -23,7 +23,7 @@ export function OwnPayoutChoice({
   eventId: Id<'events'>;
   className?: string;
 }) {
-  const { t } = useTranslation('sales');
+  const { t } = useTranslation('organizer');
   const mine = useOptionalQuery(api.payouts.getMine, { eventId });
   const save = useMutation(api.payouts.setMine);
   const [editing, setEditing] = useState(false);

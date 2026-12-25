@@ -21,7 +21,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -74,7 +74,7 @@ const EventRegistrationDialog = lazyDialog(
 );
 
 // Only for sellers of bazaars that offer transfers
-const OwnPayoutChoice = visitorPage(
+const OwnPayoutChoice = lazyPart(
   () => import('../../../components/payouts/OwnPayoutChoice'),
   'OwnPayoutChoice'
 );
@@ -417,11 +417,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           <div className="mb-6 space-y-6 empty:hidden">
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
-            {resolveEventFeatures(event).bankTransfer && (
-              <Suspense fallback={null}>
-                <OwnPayoutChoice eventId={event._id} />
-              </Suspense>
-            )}
+            {resolveEventFeatures(event).bankTransfer && <OwnPayoutChoice eventId={event._id} />}
           </div>
         )}
 

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { runBackend } from '../utils';
-import { ORGANIZER, RETURN_SELLER, createShowcase, expectToast, login, loginAs } from '../helpers/features';
+import {
+  ORGANIZER,
+  RETURN_SELLER,
+  createShowcase,
+  expectToast,
+  login,
+  loginAs,
+} from '../helpers/features';
 
 /**
  * Payouts by bank transfer (#421) and the prints for cash (#429): a seller gives an IBAN, the
@@ -37,7 +44,10 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   await page.goto(`/events/view/${eventId}/settings?tab=sale`);
   await page.getByRole('checkbox', { name: 'Auszahlung per Überweisung' }).click();
   await shot(page, 'settings');
-  await page.getByRole('button', { name: /speichern/i }).last().click();
+  await page
+    .getByRole('button', { name: /speichern/i })
+    .last()
+    .click();
   await expectToast(page, /aktualisiert|gespeichert/i);
 
   // The seller sees the own IBAN in full
@@ -78,7 +88,10 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   await dialog.getByLabel('Kontoinhaber').fill('Förderverein Kita e. V.');
   await dialog.getByLabel('IBAN').fill('DE02 1203 0000 0000 2020 51');
   const figures = (await dialog.getByTestId('payout-figures').textContent())!;
-  const total = figures.match(/([\d.]+,\d\d) €/)![1].replace('.', '').replace(',', '.');
+  const total = figures
+    .match(/([\d.]+,\d\d) €/)![1]
+    .replace('.', '')
+    .replace(',', '.');
   const file = await saved(page, () =>
     dialog.getByRole('button', { name: 'Datei herunterladen' }).click()
   );

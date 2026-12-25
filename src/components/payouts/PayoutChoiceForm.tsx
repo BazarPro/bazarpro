@@ -25,7 +25,7 @@ export function PayoutChoiceForm({
   onSave: (choice: PayoutChoice) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const { t } = useTranslation(['sales', 'common']);
+  const { t } = useTranslation(['organizer', 'common']);
   const id = useId();
   const [method, setMethod] = useState(initialMethod);
   const [account, setAccount] = useState(initialAccount);

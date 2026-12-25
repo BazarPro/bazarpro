@@ -14,8 +14,14 @@ import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { useTranslation } from 'react-i18next';
 import { InfoTip } from '../../../components/ui/info-tip';
 import { dateLocale } from '../../../i18n/format';
-import { OwnPayoutChoice } from '../../../components/payouts/OwnPayoutChoice';
+import { lazyPart } from '../../../lib/lazyPage';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
+
+// Only for bazaars that offer transfers
+const OwnPayoutChoice = lazyPart(
+  () => import('../../../components/payouts/OwnPayoutChoice'),
+  'OwnPayoutChoice'
+);
 
 /** The seller's sold items per bazaar, with fee, payout and whether it was paid out. */
 export function MySalesPage() {

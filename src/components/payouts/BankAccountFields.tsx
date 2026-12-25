@@ -21,7 +21,7 @@ export function BankAccountFields({
   showErrors: boolean;
   disabled?: boolean;
 }) {
-  const { t } = useTranslation('sales');
+  const { t } = useTranslation('organizer');
   const id = useId();
   const holderError =
     showErrors && !isHolder(value.holder) ? t('payoutChoice.holderError') : undefined;
