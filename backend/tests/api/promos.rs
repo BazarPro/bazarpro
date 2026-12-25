@@ -43,6 +43,15 @@ async fn organizers_share_the_texts_others_do_not_see_them(db: PgPool) {
         .query("promos.getPromo", json!({ "eventId": event }), Some(&co))
         .await;
     assert_eq!(read.body["value"]["promo"], promo);
+    // Helpers download it, the look is the organizer's (#481)
+    let refused = app
+        .mutation(
+            "promos.savePromo",
+            json!({ "eventId": event, "promo": {} }),
+            Some(&co),
+        )
+        .await;
+    assert_eq!(refused.body["code"], "promo.organizerOnly");
 
     for session in [Some(seller.as_str()), None] {
         let denied = app

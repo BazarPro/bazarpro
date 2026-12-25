@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { CakeSlice, GlassWater, ListPlus, Plus, Trash2 } from 'lucide-react';
+import { CakeSlice, CircleAlert, GlassWater, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { SaveVolunteerChange } from '../../hooks/useVolunteerChange';
@@ -11,9 +11,13 @@ import { formatBerlinDate, formatBerlinRange } from '../../shared/berlinTime';
 import { HELPER_PERMISSIONS, type HelperPermission } from '../../shared/constants';
 import {
   copyTasks,
+  leavesPhase,
+  phaseOf,
+  phasesOf,
   splitTask,
   suggestedTasks,
   taskTime,
+  type PhaseName,
   type PlanningEvent,
   type TaskDetails,
   type VolunteerTask,
@@ -348,6 +352,8 @@ export function Templates({ event, save, busy }: Props) {
   const [source, setSource] = useState('');
   const [excluded, setExcluded] = useState<number[]>([]);
   const [capacities, setCapacities] = useState<Record<number, number>>({});
+  const [times, setTimes] = useState<Record<number, { starts: number; ends: number }>>({});
+  const [editing, setEditing] = useState<number | null>(null);
   const sources =
     events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? [];
   const previous = sources.find((e) => e._id === source);
@@ -359,7 +365,7 @@ export function Templates({ event, save, busy }: Props) {
   const [minutes, setMinutes] = useState(0);
   const base = previous
     ? plan
-      ? copyTasks(plan, previous.startDate, event.startDate)
+      ? copyTasks(plan, previous, event)
       : []
     : suggestedTasks(event, {
         setup: t('setup'),
@@ -368,11 +374,20 @@ export function Templates({ event, save, busy }: Props) {
         pickup: t('pickup'),
         cafe: t('cafe'),
         cleanup: t('cleanup'),
-      });
-  const batches = base.map((original, i) => {
-    const row = { ...original, capacity: capacities[i] ?? original.capacity };
-    return minutes && !row.supplies ? splitTask(row, minutes) : [row];
+      }).map((task) => ({ ...task, phase: phaseOf(task, event) }));
+  const rows = base.map(({ phase, ...original }, i) => {
+    const task: TaskDetails = {
+      ...original,
+      ...times[i],
+      capacity: capacities[i] ?? original.capacity,
+    };
+    const valid = task.ends > task.starts;
+    return { task, valid, outside: valid && phase && leavesPhase(task, phase, event) && phase };
   });
+  const batches = rows.map(({ task }) =>
+    minutes && !task.supplies ? splitTask(task, minutes) : [task]
+  );
+  const wrongTime = rows.some(({ valid }, i) => !valid && !excluded.includes(i));
   const selected = batches.filter((_, i) => !excluded.includes(i));
   const tasks = selected.flat();
   const invalid = tasks.some(
@@ -380,11 +395,16 @@ export function Templates({ event, save, busy }: Props) {
   );
   const locale = sharedLocale();
   const date = formatBerlinDate(event.startDate, locale);
-  const sameDay = base.every(
-    (row) =>
+  const phaseTimes = (name: PhaseName) =>
+    phasesOf(event)
+      .filter((phase) => phase.name === name)
+      .map((phase) => taskTime(phase, locale))
+      .join(', ');
+  const sameDay = rows.every(
+    ({ task: row }) =>
       formatBerlinDate(row.starts, locale) === date && formatBerlinDate(row.ends, locale) === date
   );
-  const tooMany = selected.some((batch) => !batch.length) || tasks.length > 250;
+  const tooMany = (!wrongTime && selected.some((batch) => !batch.length)) || tasks.length > 250;
   const count = tasks.reduce((sum, row) => sum + row.capacity, 0);
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -392,7 +412,9 @@ export function Templates({ event, save, busy }: Props) {
         <div>
           <h2 className="text-lg font-semibold">{t('proposal')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {previous ? tPlan('proposalCopied', { event: previous.title }) : tPlan('proposalText')}
+            {previous
+              ? `${tPlan('proposalCopied', { event: previous.title })} ${tPlan('times.aligned')}`
+              : tPlan('proposalText')}
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
@@ -404,6 +426,8 @@ export function Templates({ event, save, busy }: Props) {
                 onChange={(e) => {
                   setSource(e.target.value);
                   setCapacities({});
+                  setTimes({});
+                  setEditing(null);
                   setExcluded([]);
                 }}
               >
@@ -435,45 +459,87 @@ export function Templates({ event, save, busy }: Props) {
         </div>
       )}
       <ul className="divide-y">
-        {base.map((row, i) => {
+        {rows.map(({ task: row, valid, outside }, i) => {
           const checked = !excluded.includes(i);
+          const setTime = (change: { starts?: number; ends?: number }) =>
+            setTimes({ ...times, [i]: { starts: row.starts, ends: row.ends, ...change } });
           return (
-            <li key={i} className="flex items-center gap-3 px-4 py-2 text-sm sm:px-5">
-              <Checkbox
-                id={`${id}-${i}`}
-                checked={checked}
-                onCheckedChange={(on) =>
-                  setExcluded(on ? excluded.filter((n) => n !== i) : [...excluded, i])
-                }
-              />
-              <label
-                htmlFor={`${id}-${i}`}
-                className="grid min-w-0 flex-1 cursor-pointer items-center sm:grid-cols-2 sm:gap-4"
-              >
-                <span
-                  className={
-                    checked ? 'break-words font-medium' : 'break-words text-muted-foreground'
+            <li key={i} className="px-4 py-2 text-sm sm:px-5">
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  id={`${id}-${i}`}
+                  checked={checked}
+                  onCheckedChange={(on) =>
+                    setExcluded(on ? excluded.filter((n) => n !== i) : [...excluded, i])
                   }
+                />
+                <label
+                  htmlFor={`${id}-${i}`}
+                  className="grid min-w-0 flex-1 cursor-pointer items-center sm:grid-cols-2 sm:gap-4"
                 >
-                  {row.title}
-                </span>
-                <span className="tabular-nums text-muted-foreground max-sm:text-xs">
-                  {sameDay
-                    ? taskTime(row, locale)
-                    : formatBerlinRange(row.starts, row.ends, locale)}
-                  {batches[i].length > 1 && ` · ${t('shiftCount', { count: batches[i].length })}`}
-                </span>
-              </label>
-              <Input
-                type="number"
-                min={1}
-                max={999}
-                disabled={!checked}
-                aria-label={`${row.title} · ${t(minutes && !row.supplies ? 'perShift' : 'spots')}`}
-                className="w-20 text-center"
-                value={(capacities[i] ?? row.capacity) || ''}
-                onChange={(e) => setCapacities({ ...capacities, [i]: Number(e.target.value) })}
-              />
+                  <span
+                    className={
+                      checked ? 'break-words font-medium' : 'break-words text-muted-foreground'
+                    }
+                  >
+                    {row.title}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground max-sm:text-xs">
+                    {sameDay
+                      ? taskTime(row, locale)
+                      : formatBerlinRange(row.starts, row.ends, locale)}
+                    {batches[i].length > 1 && ` · ${t('shiftCount', { count: batches[i].length })}`}
+                  </span>
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 shrink-0 text-muted-foreground"
+                  disabled={!checked}
+                  aria-expanded={editing === i}
+                  aria-label={tPlan('times.edit', { task: row.title })}
+                  title={tPlan('times.edit', { task: row.title })}
+                  onClick={() => setEditing(editing === i ? null : i)}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+                <Input
+                  type="number"
+                  min={1}
+                  max={999}
+                  disabled={!checked}
+                  aria-label={`${row.title} · ${t(minutes && !row.supplies ? 'perShift' : 'spots')}`}
+                  className="w-20 text-center"
+                  value={(capacities[i] ?? row.capacity) || ''}
+                  onChange={(e) => setCapacities({ ...capacities, [i]: Number(e.target.value) })}
+                />
+              </div>
+              {checked && editing === i && (
+                <div className="grid gap-3 py-3 pl-7 sm:grid-cols-2">
+                  {(['starts', 'ends'] as const).map((edge) => (
+                    <label key={edge} className={field}>
+                      {t(edge === 'starts' ? 'from' : 'until')}
+                      <Input
+                        type="datetime-local"
+                        defaultValue={toLocalValue(row[edge])}
+                        // Empty while it is typed: the time before stays
+                        onChange={(e) =>
+                          e.target.value && setTime({ [edge]: localTime(e.target.value) })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+              {checked && (!valid || outside) && (
+                <p className="flex items-start gap-1.5 pb-1 pl-7 text-xs text-warning-soft-foreground">
+                  <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                  {outside
+                    ? tPlan(`times.outside.${outside}`, { time: phaseTimes(outside) })
+                    : tPlan('times.invalid')}
+                </p>
+              )}
             </li>
           );
         })}
@@ -487,7 +553,7 @@ export function Templates({ event, save, busy }: Props) {
             {t('summary', { count: tasks.length, places: t('places', { count }) })}
           </span>
           <Button
-            disabled={busy || !tasks.length || tooMany || invalid}
+            disabled={busy || !tasks.length || tooMany || invalid || wrongTime}
             className="max-sm:w-full"
             onClick={() => void save({ type: 'add', tasks })}
           >

@@ -9,7 +9,7 @@ import { formatBerlinDate } from '../../../shared/berlinTime';
 import type { HelperPermission } from '../../../shared/constants';
 import { taskTime, type VolunteerPlan } from '../../../shared/volunteers';
 import { HelperRoles } from '../../helpers/HelperRoles';
-import { needsRelease } from '../../helpers/volunteerNames';
+import { helpsOnly, needsRelease } from '../../helpers/volunteerNames';
 import { Badge } from '../../ui/badge';
 import { InfoTip } from '../../ui/info-tip';
 import { FeeGroupBadge } from '../FeeGroupBadge';
@@ -28,7 +28,7 @@ const linkClass = 'text-sm font-medium text-primary hover:underline';
 
 export type OpenShift = { id: string; title: string };
 
-/** What is still to be done, each with the way there for whom may do it */
+/** What the viewer still has to do for the seller, each with the way there */
 export function StepsSection({
   steps,
   shifts,
@@ -44,19 +44,17 @@ export function StepsSection({
   paths: { items: string; settlement: string; plan: string };
 }) {
   const { t } = useTranslation('organizer');
-  const rows: { key: string; text: string; to?: string }[] = [
-    ...steps.map((step) => ({
+  // What the viewer may not do is no step for them: a row that leads nowhere (#481)
+  const own = steps.filter((step) => can(step.needs));
+  const rows: { key: string; text: string; to: string }[] = [
+    ...own.map((step) => ({
       key: step.kind,
       text: t(`sellerDetails.step.${step.kind}`, {
         count: step.count,
         amount: step.amount === undefined ? undefined : formatPrice(step.amount),
         group: vendor.feeGroup?.label,
       }),
-      to: can(step.needs)
-        ? ['payOut', 'collect', 'settle'].includes(step.kind)
-          ? paths.settlement
-          : paths.items
-        : undefined,
+      to: ['payOut', 'collect', 'settle'].includes(step.kind) ? paths.settlement : paths.items,
     })),
     ...shifts.map((shift) => ({
       key: shift.id,
@@ -69,7 +67,7 @@ export function StepsSection({
       {rows.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <CircleCheck aria-hidden className="size-4 shrink-0 text-success-soft-foreground" />
-          {t('sellerDetails.noSteps')}
+          {t(steps.length > 0 ? 'team.noStepsForYou' : 'sellerDetails.noSteps')}
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">
@@ -84,21 +82,14 @@ export function StepsSection({
   );
 }
 
-function StepRow({ to, children }: { to?: string; children: ReactNode }) {
-  const content = (
-    <>
-      <CircleDot aria-hidden className="size-4 shrink-0 text-warning-soft-foreground" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</span>
-    </>
-  );
-  const row = 'flex min-h-11 items-center gap-2.5 px-3 py-2 text-sm';
-  if (!to) return <div className={row}>{content}</div>;
+function StepRow({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className={`${row} rounded-lg font-medium hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      {content}
+      <CircleDot aria-hidden className="size-4 shrink-0 text-warning-soft-foreground" />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </Link>
   );
@@ -152,6 +143,7 @@ export function ParticipationSection({
   isOwner: boolean;
 }) {
   const { t } = useTranslation('organizer');
+  const onlyHelps = helpsOnly(vendor);
   const status = vendor.excluded
     ? 'statusExcluded'
     : vendor.managedByEventId
@@ -161,20 +153,26 @@ export function ParticipationSection({
     <DetailSection title={t('sellerDetails.participation')}>
       <dl className="space-y-2">
         <DetailRow label={t('sellerDetails.status')}>
-          {isOwner ? t('sellers.owner') : t(`sellerDetails.${status}`)}
+          {isOwner
+            ? t('sellers.owner')
+            : onlyHelps
+              ? t('team.helpsOnly')
+              : t(`sellerDetails.${status}`)}
         </DetailRow>
-        <DetailRow label={t('sellerDetails.feeGroup')}>
-          <span className="flex flex-wrap items-center justify-end gap-1.5">
-            {vendor.feeGroup ? (
-              <FeeGroupBadge group={vendor.feeGroup} />
-            ) : (
-              `${t('sellerFeeGroup.none')} ·`
-            )}
-            <span className="tabular-nums">
-              {t('sellerDetails.percent', { percent: vendor.commissionPercent })}
+        {!onlyHelps && (
+          <DetailRow label={t('sellerDetails.feeGroup')}>
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              {vendor.feeGroup ? (
+                <FeeGroupBadge group={vendor.feeGroup} />
+              ) : (
+                `${t('sellerFeeGroup.none')} ·`
+              )}
+              <span className="tabular-nums">
+                {t('sellerDetails.percent', { percent: vendor.commissionPercent })}
+              </span>
             </span>
-          </span>
-        </DetailRow>
+          </DetailRow>
+        )}
         {vendor.isHelper && !isOwner && (
           <DetailRow label={t('sellerDetails.rights')}>
             <HelperRoles vendor={vendor} />

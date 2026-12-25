@@ -5,6 +5,7 @@ import {
   ORGANIZER_STEPS,
   organizerStepStates,
   stepFigures,
+  stepsAllowed,
   type OrganizerStep,
 } from '../lib/nextSteps';
 
@@ -20,12 +21,18 @@ export function useCurrentBazaarStep(eventId: Id<'events'> | undefined): Organiz
   const args = eventId && canManage ? { eventId } : 'skip';
   const event = useQuery(api.events.getEvent, eventId ? { id: eventId } : 'skip');
   const overview = useQuery(api.insights.getOverview, args);
-  if (!event || !overview) return undefined;
+  const permissions = useQuery(api.eventRoles.getMyPermissionsForEvent, args);
+  const viewer = useQuery(api.users.viewer);
+  if (!event || !overview || !permissions) return undefined;
   const states = organizerStepStates({
     now: Date.now(),
     startDate: event.startDate,
     endDate: event.endDate,
     ...stepFigures(overview),
+    allowed: stepsAllowed(
+      !!roles?.includes('organizer') || viewer?.systemRole === 'admin',
+      (permission) => permissions.includes(permission)
+    ),
   });
   return ORGANIZER_STEPS.find((step) => states[step].current);
 }

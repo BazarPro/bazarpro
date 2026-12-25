@@ -50,12 +50,14 @@ export function CashReconciliationPage() {
     : undefined;
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
-  // Helpers without the cash summary still settle the offline sales the desk could not book
+  // Helpers without the cash summary still see the offline sales the desk could not book
   if (!can('cashSummary')) {
     return (
       <div className="page-wide space-y-6 pb-10">
         <PageHeader title={t('cash.title')} />
-        {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
+        {(can('sale') || can('payout')) && (
+          <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} />
+        )}
         {can('payout') && (
           <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
         )}
@@ -102,7 +104,9 @@ export function CashReconciliationPage() {
         }
       />
 
-      {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
+      {(can('sale') || can('payout')) && (
+        <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} />
+      )}
 
       {/* The one figure that matters, how it splits up, and the one thing to do */}
       <Card>

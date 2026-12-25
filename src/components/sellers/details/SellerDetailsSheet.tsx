@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Crown, Mail, Phone, X } from 'lucide-react';
+import { Crown, Mail, Phone, ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useNowPassing } from '../../../hooks/useNowPassing';
@@ -9,7 +9,7 @@ import type { Doc, Id, VendorWithCalculations } from '../../../lib/api/types';
 import type { HelperPermission } from '../../../shared/constants';
 import { resolveEventFeatures } from '../../../shared/eventFeatures';
 import type { VolunteerPlan } from '../../../shared/volunteers';
-import { needsRelease } from '../../helpers/volunteerNames';
+import { helpsOnly, needsRelease } from '../../helpers/volunteerNames';
 import { ExcludedBadge } from '../../participation/ExcludedBadge';
 import { SellerPayoutChoice } from '../../payouts/SellerPayoutChoice';
 import { Button } from '../../ui/button';
@@ -28,7 +28,7 @@ import {
   SettlementSection,
   StepsSection,
 } from './SellerSections';
-import { SellerNotesSection, type NoteDrafts } from './SellerNotesSection';
+import { mayWriteNotes, SellerNotesSection, type NoteDrafts } from './SellerNotesSection';
 import { countItems, promisedBy, sellerSteps } from './sellerSteps';
 
 const NO_DRAFTS: NoteDrafts = {};
@@ -55,6 +55,7 @@ export function SellerDetailsSheet({
   vendors,
   plan,
   can,
+  onEditRights,
 }: {
   eventId: Id<'events'>;
   event?: Doc<'events'> | null;
@@ -65,6 +66,8 @@ export function SellerDetailsSheet({
   /** The volunteer plan, for whom may see it */
   plan?: VolunteerPlan;
   can: (permission: HelperPermission) => boolean;
+  /** Changes what a helper may do; for the organizer */
+  onEditRights?: (vendor: VendorWithCalculations) => void;
 }) {
   const { t } = useTranslation('organizer');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -145,6 +148,7 @@ export function SellerDetailsSheet({
             vendors={vendors!}
             plan={plan}
             can={can}
+            onEditRights={onEditRights}
             drafts={written}
             onDrafts={(next) => setDrafts((all) => ({ ...all, [vendor._id]: next }))}
           />
@@ -206,6 +210,7 @@ function Details({
   vendors,
   plan,
   can,
+  onEditRights,
   drafts,
   onDrafts,
 }: {
@@ -215,6 +220,7 @@ function Details({
   vendors: VendorWithCalculations[];
   plan?: VolunteerPlan;
   can: (permission: HelperPermission) => boolean;
+  onEditRights?: (vendor: VendorWithCalculations) => void;
   drafts: NoteDrafts;
   onDrafts: (drafts: NoteDrafts) => void;
 }) {
@@ -234,6 +240,8 @@ function Details({
   );
   const items = useMemo(() => countItems(own ?? []), [own]);
 
+  // Nothing about items, money or notes: these belong to who sells
+  const onlyHelps = helpsOnly(vendor);
   const base = `/events/view/${eventId}`;
   const itemsPath = `${base}/products?vendor=${encodeURIComponent(vendor._id)}`;
   const paths = {
@@ -259,27 +267,29 @@ function Details({
               can={can}
               paths={paths}
             />
-            <ItemsSection items={items} />
+            {!onlyHelps && <ItemsSection items={items} />}
           </>
         ) : (
           <div className="p-5">
             <Skeleton className="h-32 w-full" />
           </div>
         )}
-        <SettlementSection
-          vendor={vendor}
-          soldCount={items.sold}
-          path={can('payout') ? paths.settlement : undefined}
-        >
-          {payoutChoice && !vendor.paid && (
-            <SellerPayoutChoice
-              eventId={eventId}
-              sellerId={vendor._id}
-              name={vendor.name ?? t('settle.seller')}
-              choice={payoutChoice}
-            />
-          )}
-        </SettlementSection>
+        {!onlyHelps && (
+          <SettlementSection
+            vendor={vendor}
+            soldCount={items.sold}
+            path={can('payout') ? paths.settlement : undefined}
+          >
+            {payoutChoice && !vendor.paid && (
+              <SellerPayoutChoice
+                eventId={eventId}
+                sellerId={vendor._id}
+                name={vendor.name ?? t('settle.seller')}
+                choice={payoutChoice}
+              />
+            )}
+          </SettlementSection>
+        )}
         <ParticipationSection vendor={vendor} isOwner={event.organizerId === vendor._id} />
         {plan && plan.tasks.length > 0 && (
           <HelpSection
@@ -291,9 +301,10 @@ function Details({
           />
         )}
         {/* Not without what is there already: a new text must not hide it */}
-        {notes.value && (
+        {notes.value && !onlyHelps && (
           <SellerNotesSection
             eventId={eventId}
+            canWrite={mayWriteNotes(can)}
             vendor={vendor}
             notes={notes.value.find((entry) => entry.sellerId === vendor._id)}
             drafts={drafts}
@@ -301,17 +312,27 @@ function Details({
           />
         )}
       </div>
-      <div className="flex gap-2 border-t px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
-        <Button asChild className="flex-1">
-          <Link to={paths.items}>{t('sellerDetails.manageItems')}</Link>
-        </Button>
-        <SellerPrintMenu
-          eventId={eventId}
-          event={event}
-          seller={vendor}
-          items={own ?? []}
-          vendors={vendors}
-        />
+      <div className="flex gap-2 border-t px-5 empty:hidden pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+        {onlyHelps ? (
+          onEditRights && (
+            <Button variant="outline" className="flex-1" onClick={() => onEditRights(vendor)}>
+              <ShieldCheck className="size-4" /> {t('sellers.editPermissions')}
+            </Button>
+          )
+        ) : (
+          <>
+            <Button asChild className="flex-1">
+              <Link to={paths.items}>{t('sellerDetails.manageItems')}</Link>
+            </Button>
+            <SellerPrintMenu
+              eventId={eventId}
+              event={event}
+              seller={vendor}
+              items={own ?? []}
+              vendors={vendors}
+            />
+          </>
+        )}
       </div>
     </>
   );

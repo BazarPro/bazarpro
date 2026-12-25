@@ -102,10 +102,10 @@ struct ItemCounts {
 struct Overview {
     /// The promotion was worked on
     promoted: bool,
-    /// Everyone in the seller list
+    /// Who sells, helpers with items of their own included (`VendorWithCalculations::sells`)
     sellers: usize,
-    /// Of them those who are no helpers
-    sellers_only: usize,
+    /// Who helps, by appointment or by shift
+    helpers: usize,
     /// Only with a seller limit
     places_taken: Option<i64>,
     places: Option<i32>,
@@ -158,8 +158,8 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     let with_money = vendors.iter().filter(|vendor| vendor.has_money);
     Ok(Overview {
         promoted,
-        sellers: vendors.len(),
-        sellers_only: vendors.iter().filter(|vendor| !vendor.is_helper).count(),
+        sellers: vendors.iter().filter(|vendor| vendor.sells).count(),
+        helpers: vendors.iter().filter(|vendor| vendor.is_helper).count(),
         places_taken: event.seller_count,
         places: event.vendor_limit.filter(|limit| *limit > 0),
         items,
@@ -337,7 +337,10 @@ async fn compare(ctx: &mut Ctx, args: CompareArgs) -> AppResult<Comparison> {
     let as_of = Utc::now();
     let running = as_of <= event.end_date;
     let elapsed = (as_of - event.start_date).max(chrono::Duration::zero());
-    let until = running.then(|| earlier.start_date + elapsed);
+    // Past its end the earlier one is over: all its sales count, also those rung up later
+    let until = running
+        .then(|| earlier.start_date + elapsed)
+        .filter(|until| *until < earlier.end_date);
     let current_sales = sales_totals(ctx, id, None).await?;
     let earlier_sales = sales_totals(ctx, earlier_id, until).await?;
     let earlier_final = match running {

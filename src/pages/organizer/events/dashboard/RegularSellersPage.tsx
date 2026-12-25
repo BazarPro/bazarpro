@@ -268,7 +268,17 @@ export function RegularSellersPage() {
                           <span className="block truncate font-medium">{name || entry.email}</span>
                         )}
                         <span className="block truncate text-muted-foreground">
-                          {[name && entry.email, entry.feeGroup].filter(Boolean).join(' · ')}
+                          {[
+                            name && entry.email,
+                            entry.feeGroup,
+                            // Of those not here yet: nobody else gets this number
+                            entry.sellerNumber &&
+                              !entry.numberReleased &&
+                              (entry.status === 'waiting' || entry.status === 'invited') &&
+                              t('regulars.numbers.kept'),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-0.5">

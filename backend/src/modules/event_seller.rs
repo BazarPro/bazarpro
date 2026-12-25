@@ -1,5 +1,7 @@
 //! Sellers of an event: joining, leaving, payout.
 
+use std::collections::HashSet;
+
 use chrono::Duration;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -58,6 +60,31 @@ pub const WITHOUT_ITEMS: &str = "r.role = 'seller'
                       AND t.role IN ('organizer', 'coorganizer'))
     AND NOT EXISTS (SELECT 1 FROM users u
                     WHERE u.id = r.user_id AND u.managed_by_event_id IS NOT NULL)";
+
+/// Who counts as seller of the event (`event_roles r`), the same in the overview, the seller
+/// list and the messages (#479): not the excluded, and the team only with an item of their
+/// own. Unlike `docs::SELLER_PLACES_SQL`, which leaves the team out: they need no place.
+pub const SELLS: &str = "r.role = 'seller'
+    AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                    WHERE x.event_id = r.event_id AND x.user_id = r.user_id)
+    AND (NOT EXISTS (SELECT 1 FROM event_roles t
+                     WHERE t.event_id = r.event_id AND t.user_id = r.user_id
+                       AND t.role IN ('organizer', 'coorganizer'))
+         OR EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+                    WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id
+                      AND ep.status <> 'rejected'))";
+
+/// Everyone who counts as seller of the event.
+pub async fn sellers_of_event(conn: &mut PgConnection, event: Uuid) -> sqlx::Result<HashSet<Uuid>> {
+    Ok(sqlx::query_scalar::<_, Uuid>(sqlx::AssertSqlSafe(format!(
+        "SELECT r.user_id FROM event_roles r WHERE r.event_id = $1 AND {SELLS}"
+    )))
+    .bind(event)
+    .fetch_all(conn)
+    .await?
+    .into_iter()
+    .collect())
+}
 
 /// The sellers of the event without items, oldest first.
 pub async fn sellers_without_items(
@@ -240,8 +267,9 @@ struct JoinArgs {
 }
 
 /// The current user joins the event as seller and gets the next seller number. Where the
-/// team chooses its sellers, applying comes first (`event_applications`).
-async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
+/// team chooses its sellers, applying comes first (`event_applications`). An invitation as
+/// helper makes a helper and nothing else: no seller, no number, no conditions (#471).
+async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Option<Uuid>> {
     let user = ctx.require_user()?;
     let event = docs::event(ctx.conn(), args.event_id.0)
         .await?
@@ -258,7 +286,10 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
         Some(token) => Some(event_invitations::check(ctx, event.id, token, user).await?),
         None => None,
     };
-    let invited_as_helper = invitation.as_ref().map(|invitation| invitation.helper);
+    if let Some(invitation) = invitation.as_ref().filter(|invitation| invitation.helper) {
+        event_invitations::join_as_helper(ctx, &event, invitation, user).await?;
+        return Ok(None);
+    }
     // Organizer and helpers sell their own items at their bazaar whenever they like: the
     // registration window, the code and the seller limit are for the public. By role, not
     // for platform administrators: they manage every bazaar but are not on its team
@@ -273,7 +304,7 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
             if let Some(invitation) = &invitation {
                 event_invitations::redeem(ctx, invitation, user).await?;
             }
-            return Ok(seller.id);
+            return Ok(Some(seller.id));
         }
         return Err(anyhow::anyhow!("seller role without event_sellers row").into());
     }
@@ -294,9 +325,9 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
         public,
     )
     .await?;
-    // A helper the organizer asked for, or one of the team, does not take a seller's place
-    // and is not counted either (`docs::SELLER_PLACES_SQL`)
-    if invited_as_helper != Some(true) && !team && places_left(ctx, &event).await? == Some(0) {
+    // One of the team does not take a seller's place and is not counted either
+    // (`docs::SELLER_PLACES_SQL`)
+    if !team && places_left(ctx, &event).await? == Some(0) {
         return Err(AppError::bad_request("join.vendorLimit"));
     }
     // A regular seller of the organizer's list keeps their number and fee group, with their
@@ -328,7 +359,7 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
     if let Some(entry) = reserved.filter(|entry| Some(entry.id) != invitation.map(|i| i.id)) {
         event_invitations::redeem(ctx, &entry, user).await?;
     }
-    Ok(id)
+    Ok(Some(id))
 }
 
 /// Whether someone without an invitation may knock at all, to join or to apply: published,

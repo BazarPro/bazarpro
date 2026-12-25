@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figuresPhase, organizerStepStates } from './nextSteps';
+import { figuresPhase, organizerStepStates, stepsAllowed, ORGANIZER_STEPS } from './nextSteps';
 
 const HOUR = 3_600_000;
 const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
@@ -41,5 +41,45 @@ describe('the settlement step', () => {
   it('is not done while the bazaar runs or without sellers', () => {
     expect(step(false, 2, 2).done).toBe(false);
     expect(step(true, 0, 0, 0).done).toBe(false);
+  });
+});
+
+describe('the step that is due before the start (#495)', () => {
+  const due = (values: Partial<Parameters<typeof organizerStepStates>[0]>) => {
+    const states = organizerStepStates({
+      now: HOUR,
+      startDate: 10 * HOUR,
+      endDate: 20 * HOUR,
+      promoted: false,
+      sellers: 5,
+      toSettle: 0,
+      settled: 0,
+      products: 22,
+      waiting: 22,
+      accepted: 0,
+      ...values,
+    });
+    return ORGANIZER_STEPS.find((step) => states[step].current);
+  };
+  it('is no longer the promotion once items are handed in', () => {
+    expect(due({})).toBe('promote');
+    expect(due({ waiting: 10, accepted: 12 })).toBe('intake');
+  });
+  it('is the sale once everything is taken in: a step that is done is not due', () => {
+    expect(due({ waiting: 0, accepted: 22 })).toBe('sale');
+    expect(due({ promoted: true, products: 0, waiting: 0 })).toBe('intake');
+  });
+  it('is for helpers only what they may do (#481)', () => {
+    const desk = stepsAllowed(false, (permission) => permission === 'sale');
+    expect(desk).toEqual({
+      promote: false,
+      sellers: false,
+      intake: false,
+      sale: true,
+      settle: false,
+    });
+    expect(due({ allowed: desk })).toBeUndefined();
+    expect(due({ allowed: desk, now: 12 * HOUR })).toBe('sale');
+    expect(due({ allowed: desk, now: 21 * HOUR, toSettle: 2 })).toBeUndefined();
   });
 });

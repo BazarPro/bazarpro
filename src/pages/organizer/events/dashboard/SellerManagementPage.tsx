@@ -47,6 +47,7 @@ import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Button } from '../../../../components/ui/button';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
+import { headcount } from '../../../../lib/headcount';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,7 +64,7 @@ import {
   type HelperAction,
 } from '../../../../components/helpers/HelperRoleDialog';
 import { HelperRoles } from '../../../../components/helpers/HelperRoles';
-import { rightsOf } from '../../../../components/helpers/volunteerNames';
+import { helpsOnly, rightsOf } from '../../../../components/helpers/volunteerNames';
 import { InviteDialog } from '../../../../components/invitations/InviteDialog';
 import { OpenInvitations } from '../../../../components/invitations/OpenInvitations';
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
@@ -221,7 +222,9 @@ export function SellerManagementPage() {
     // The helpers are filtered by role instead
     if (activeFilter === 'helpers') {
       // Nothing more to filter
-    } else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    } else if (shownGroupFilter === 'none') {
+      result = result.filter((v) => !v.feeGroup && !helpsOnly(v));
+    }
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -245,6 +248,8 @@ export function SellerManagementPage() {
   }, [vendors, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const withoutItems = (vendors ?? []).filter((v) => v.withoutItems).length;
+  const sellerCount = (vendors ?? []).filter((v) => v.sells).length;
+  const helperCount = (vendors ?? []).filter((v) => v.isHelper).length;
   const openBroadcast = (audience: BroadcastAudience) => {
     setBroadcastAudience(audience);
     setBroadcastOpen(true);
@@ -253,6 +258,8 @@ export function SellerManagementPage() {
   // Shift groups are earned by finished shifts, nobody is put into them
   const canAssign = canBroadcast && feeGroups.some((group) => group.assignment !== 'shifts');
   const selecting = selectMode && canAssign;
+  // A fee group is for who sells: helpers without a seller number are left out
+  const selectable = filteredVendors.filter((v) => !helpsOnly(v));
   const selected = (vendors ?? []).filter((v) => selectedIds.has(v._id));
   const shownSelected = filteredVendors.filter((v) => selectedIds.has(v._id)).length;
   const toggle = (vendorId: Id<'users'>) =>
@@ -267,8 +274,8 @@ export function SellerManagementPage() {
   };
 
   const handleSelectVendor = (vendorId: Id<'users'>) => {
-    if (selecting) toggle(vendorId);
-    else details.open(vendorId);
+    if (!selecting) details.open(vendorId);
+    else if (selectable.some((v) => v._id === vendorId)) toggle(vendorId);
   };
   // The name is the row's button, so the keyboard gets there, too
   const nameButton = (v: VendorWithCalculations) =>
@@ -288,15 +295,16 @@ export function SellerManagementPage() {
         {v.name}
       </button>
     );
-  const selectBox = (v: VendorWithCalculations) => (
-    <Checkbox
-      className="size-5"
-      checked={selectedIds.has(v._id)}
-      aria-label={t('sellerSelection.select', { name: v.name })}
-      onClick={(e) => e.stopPropagation()}
-      onCheckedChange={() => toggle(v._id)}
-    />
-  );
+  const selectBox = (v: VendorWithCalculations) =>
+    !helpsOnly(v) && (
+      <Checkbox
+        className="size-5"
+        checked={selectedIds.has(v._id)}
+        aria-label={t('sellerSelection.select', { name: v.name })}
+        onClick={(e) => e.stopPropagation()}
+        onCheckedChange={() => toggle(v._id)}
+      />
+    );
   const noteMark = (v: VendorWithCalculations) =>
     withNote.has(v._id) && (
       <StickyNote
@@ -330,6 +338,7 @@ export function SellerManagementPage() {
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
         title={t('sellers.title')}
+        description={vendors && headcount(t, sellerCount, helperCount)}
         actions={
           // Phones: one line, the main action wide, the others as icons
           <div className="flex gap-2 sm:flex-wrap">
@@ -372,44 +381,46 @@ export function SellerManagementPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button className="gap-2 max-sm:flex-1">
-                  <Plus className="h-4 w-4" /> {t('sellers.add')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {can('intake') && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => setWalkInDialogOpen(true)}
-                  >
-                    <UserPlus className="mr-2 h-4 w-4" /> {t('sellers.walkIn')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
-                    <ShieldCheck className="mr-2 h-4 w-4" /> {t('sellers.addHelper')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => setInviteOpen(true)}
-                  >
-                    <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
-                  >
-                    <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {(can('intake') || canManageHelpers) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button className="gap-2 max-sm:flex-1">
+                    <Plus className="h-4 w-4" /> {t('sellers.add')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {can('intake') && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => setWalkInDialogOpen(true)}
+                    >
+                      <UserPlus className="mr-2 h-4 w-4" /> {t('sellers.walkIn')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
+                      <ShieldCheck className="mr-2 h-4 w-4" /> {t('sellers.addHelper')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => setInviteOpen(true)}
+                    >
+                      <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                    >
+                      <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         }
       />
@@ -418,7 +429,7 @@ export function SellerManagementPage() {
         <RegistrationPanel
           event={event}
           canSwitch={canBroadcast}
-          sellers={vendors?.filter((v) => !v.isHelper).length}
+          sellers={vendors && sellerCount}
         />
       )}
 
@@ -427,12 +438,7 @@ export function SellerManagementPage() {
       {canBroadcast && (
         <RegularsBar
           eventId={eventId as Id<'events'>}
-          offer={
-            !!event &&
-            event.startDate > Date.now() &&
-            !!vendors &&
-            !vendors.some((vendor) => !vendor.isHelper)
-          }
+          offer={!!event && event.startDate > Date.now() && !!vendors && sellerCount === 0}
         />
       )}
 
@@ -650,12 +656,12 @@ export function SellerManagementPage() {
                       {showAmounts && (
                         <TableCell className="text-right">
                           <div className="font-medium tabular-nums">
-                            {formatPrice(v.totalRevenue)} €
+                            {!helpsOnly(v) && `${formatPrice(v.totalRevenue)} €`}
                           </div>
                         </TableCell>
                       )}
                       <TableCell className="text-center">
-                        <SettlementBadge vendor={v} />
+                        {!helpsOnly(v) && <SettlementBadge vendor={v} />}
                       </TableCell>
                       {showRoles && (
                         <TableCell className="min-w-40 whitespace-normal text-center">
@@ -742,20 +748,24 @@ export function SellerManagementPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 pt-2 border-t">
-                    {showAmounts && (
-                      <div>
-                        <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
-                        <div className="text-base font-semibold tabular-nums">
-                          {formatPrice(v.totalRevenue)} €
+                  {!helpsOnly(v) && (
+                    <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                      {showAmounts && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            {t('sellers.revenue')}
+                          </div>
+                          <div className="text-base font-semibold tabular-nums">
+                            {formatPrice(v.totalRevenue)} €
+                          </div>
                         </div>
+                      )}
+                      <div className={cn(showAmounts && 'text-right')}>
+                        <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
+                        <SettlementBadge vendor={v} />
                       </div>
-                    )}
-                    <div className={cn(showAmounts && 'text-right')}>
-                      <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                      <SettlementBadge vendor={v} />
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })
@@ -767,9 +777,9 @@ export function SellerManagementPage() {
         <SellerSelectionBar
           count={selected.length}
           hidden={selected.length - shownSelected}
-          moreHits={filteredVendors.length > shownSelected}
+          moreHits={selectable.length > shownSelected}
           onSelectHits={() =>
-            setSelectedIds((ids) => new Set([...ids, ...filteredVendors.map((v) => v._id)]))
+            setSelectedIds((ids) => new Set([...ids, ...selectable.map((v) => v._id)]))
           }
           onClear={() => setSelectedIds(new Set())}
           onAssign={() => setAssignOpen(true)}
@@ -789,6 +799,11 @@ export function SellerManagementPage() {
         vendors={vendors}
         plan={plan}
         can={can}
+        onEditRights={
+          canManageHelpers
+            ? (vendor) => setHelperAction({ mode: vendor.ownPermissions ? 'edit' : 'add', vendor })
+            : undefined
+        }
       />
       <TeamScanner
         eventId={eventId as Id<'events'>}

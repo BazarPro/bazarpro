@@ -76,12 +76,11 @@ export function regionText(
 /**
  * Who joins other than through the public registration, as the backend lets them in:
  * - `team`: organizer and helpers, at any time and without taking a place
- * - `helperInvitation`: invited as helper, also without taking a place
  * - `invitation`: invited as seller, past a closed registration but not past the limit
  * - `listed`: invited too, but here without the link of the mail: like everyone else, only
  *   that they need not apply
  */
-export type Admission = 'team' | 'helperInvitation' | 'invitation' | 'listed';
+export type Admission = 'team' | 'invitation' | 'listed';
 
 /**
  * The registration as sellers see it on the bazaar page, in the list and in the join
@@ -92,7 +91,7 @@ export function describeRegistration(
   now: number,
   admission?: Admission
 ): RegistrationInfo {
-  if (admission === 'team' || admission === 'helperInvitation') return {};
+  if (admission === 'team') return {};
   const state = getRegistrationState(event, now);
   const closed = admission === 'invitation' ? undefined : registrationClosedText(state);
   if (closed) return { blocked: closed, invitationHelps: true };

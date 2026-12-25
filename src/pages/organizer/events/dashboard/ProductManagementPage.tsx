@@ -5,6 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
 import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
+import { helpsOnly } from '../../../../components/helpers/volunteerNames';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
@@ -296,6 +297,7 @@ export function ProductManagementPage() {
     canLead &&
     !!selectedVendor &&
     !selectedVendor.managedByEventId &&
+    !helpsOnly(selectedVendor) &&
     event?.organizerId !== selectedVendor._id;
 
   // Appointing helpers and their rights: organizer only, sellers with an account
@@ -396,7 +398,11 @@ export function ProductManagementPage() {
 
   const vendorSuggestions = useMemo(() => {
     if (!vendors || selectedVendorId) return [];
-    return matchingVendors(deferredSearchTerm, vendors);
+    // Who only helps has no items to find
+    return matchingVendors(
+      deferredSearchTerm,
+      vendors.filter((vendor) => !helpsOnly(vendor))
+    );
   }, [vendors, deferredSearchTerm, selectedVendorId]);
 
   // Handle initial filter from navigation state (processed only once)
@@ -775,7 +781,7 @@ export function ProductManagementPage() {
         </div>
       </div>
 
-      <SaleConflictsCard eventId={eventId} />
+      <SaleConflictsCard eventId={eventId} canResolve={can('payout')} />
 
       {/* About all items: out of the way while one seller is served */}
       {event && !selectedVendor && !disconnected && (

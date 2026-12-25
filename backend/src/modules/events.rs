@@ -384,6 +384,29 @@ struct AdminEvent {
     organizer_email: Option<String>,
 }
 
+/// The name of the account that organizes, else the one in the contact field of the bazaar:
+/// new organizers often have none in their profile yet (#470).
+pub fn name_or_contact(name: Option<String>, contact: &str) -> Option<String> {
+    name.map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .or_else(|| contact_name(contact))
+}
+
+/// The field is free text, usually "name, phone, email" or one of them per line. Only a first
+/// part that can be a name counts, no address, website or number.
+fn contact_name(contact: &str) -> Option<String> {
+    let first = contact
+        .split(['\n', ',', ';', '|', '·', '('])
+        .map(str::trim)
+        .find(|part| !part.is_empty())?;
+    let plausible = first.chars().any(char::is_alphabetic)
+        && first.chars().count() <= 60
+        && !first.contains(['@', ':', '/'])
+        && !first.contains(|c: char| c.is_ascii_digit())
+        && (first.contains(' ') || !first.contains('.'));
+    plausible.then(|| first.to_owned())
+}
+
 /// Name and address of an organizer; a deleted account is shown as such.
 const DELETED_AWARE_ORGANIZER: &str =
     "SELECT CASE WHEN anonymized_at IS NULL THEN name ELSE 'Gelöschtes Konto' END, email
@@ -406,8 +429,8 @@ async fn with_organizers(ctx: &mut Ctx, events: Vec<Event>) -> AppResult<Vec<Adm
             event.approval_status = Some(if approved { "approved" } else { "pending" }.to_owned());
         }
         result.push(AdminEvent {
+            organizer_name: name_or_contact(organizer_name, &event.contact_info),
             event: view(event, true),
-            organizer_name,
             organizer_email,
         });
     }
@@ -430,8 +453,8 @@ async fn get_public_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<
         );
         let (organizer_name, organizer_email) = organizer.unwrap_or_default();
         result.push(AdminEvent {
+            organizer_name: name_or_contact(organizer_name, &event.contact_info),
             event: view(event, true),
-            organizer_name,
             organizer_email,
         });
     }
@@ -2932,7 +2955,9 @@ pub fn notify_admins_event_pending(
                     .collect::<Vec<_>>()
                     .join(" ");
                 if full.is_empty() {
-                    o.name.clone().or_else(|| o.email.clone()).unwrap_or_default()
+                    name_or_contact(o.name.clone(), &event.contact_info)
+                        .or_else(|| o.email.clone())
+                        .unwrap_or_default()
                 } else {
                     full
                 }

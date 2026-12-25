@@ -335,6 +335,32 @@ async fn a_running_bazaar_is_compared_at_the_same_minute(db: PgPool) {
     assert!(value["earlier"].get("until").is_none() && value.get("earlierFinal").is_none());
 }
 
+/// What the desk rang up after the official end belongs to the final figures (#495).
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sales_after_the_end_of_the_earlier_bazaar_count(db: PgPool) {
+    // Began an hour ago; the earlier one was over after 40 minutes and sold on until minute 70
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let earlier = earlier_bazaar(&desk, "Kurz", 30, &[(30, 10.0), (70, 5.0)]).await;
+    exec!(
+        &db,
+        "UPDATE events SET end_date = start_date + interval '40 minutes' WHERE id = $1",
+        earlier
+    );
+    let value = ask(
+        &desk,
+        "compare",
+        json!({ "eventId": desk.event, "earlierEventId": earlier, "minute": 60 }),
+        &desk.team,
+    )
+    .await
+    .ok()
+    .body["value"]
+        .clone();
+    assert_eq!(value["earlier"]["sales"]["revenue"], 15.0);
+    assert!(value["earlier"].get("until").is_none());
+    assert!(value["current"].get("until").is_some());
+}
+
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn an_offline_sale_booked_later_counts_when_it_was_sold(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;

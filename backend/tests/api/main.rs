@@ -24,6 +24,7 @@ mod events;
 mod feature_flags;
 mod fee_groups;
 mod helper_permissions;
+mod helpers_only;
 mod import;
 mod infrastructure;
 mod insights;

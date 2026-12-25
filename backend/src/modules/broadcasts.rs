@@ -136,7 +136,8 @@ async fn helpers(
            SELECT v.user_id, v.guest_id, v.id, NULL FROM volunteer_entries v
            WHERE v.event_id = $1 AND ($2::uuid[] IS NULL OR v.task_id = ANY($2))
              AND (v.user_id IS NULL OR EXISTS (SELECT 1 FROM event_roles r
-                  WHERE r.event_id = $1 AND r.user_id = v.user_id AND r.role = 'seller'))
+                  WHERE r.event_id = $1 AND r.user_id = v.user_id
+                    AND (r.role = 'seller' OR (r.role = 'coorganizer' AND r.appointed))))
              AND NOT EXISTS (SELECT 1 FROM event_exclusions x
                              WHERE x.event_id = $1 AND x.user_id = v.user_id))
          SELECT p.user_id, g.locale,
@@ -178,7 +179,8 @@ async fn sellers(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Result
                    AND {NOT_HANDED_BACK} AND NOT {RELEASED})"
     );
     let items = match audience {
-        Audience::All | Audience::Volunteers | Audience::Helpers => "true",
+        // Helpers without items of their own are written to as helpers (#479)
+        Audience::All | Audience::Volunteers | Audience::Helpers => super::event_seller::SELLS,
         Audience::Accepted => {
             "EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                      WHERE ep.event_id = r.event_id AND p.vendor_id = r.user_id

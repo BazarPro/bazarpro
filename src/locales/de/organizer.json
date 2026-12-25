@@ -36,6 +36,8 @@
     "contactRequired": "Kontaktinfo erforderlich",
     "maxDiscountRequired": "Bitte einen Höchstrabatt angeben",
     "minPercent": "Mindestens 1 %",
+    "copiedDescription": "Die Beschreibung stammt vom letzten Basar. Schau, ob Datum und Uhrzeiten darin noch stimmen.",
+    "commissionRequired": "Trag die Provision ein, 0 geht auch",
     "maxPercent": "Höchstens {{max}} %",
     "wholeNumber": "Bitte eine ganze Zahl",
     "minOne": "Mindestens 1",
@@ -536,6 +538,24 @@
       "action": "Nächsten Basar anlegen"
     }
   },
+  "team": {
+    "sellers_one": "{{count}} Verkäufer",
+    "sellers_other": "{{count}} Verkäufer",
+    "helpers_one": "{{count}} Helfer",
+    "helpers_other": "{{count}} Helfer",
+    "both": "{{sellers}}, {{helpers}}",
+    "noPlaceNeeded": "Helfer belegen keinen Platz",
+    "rightsTitle": "Du hilfst hier mit",
+    "rights": "Deine Aufgaben: {{rights}}. Für alles andere frag den Veranstalter.",
+    "rightsAll": "Du darfst alles, was Helfer tun können. Für die Einstellungen und das Team frag den Veranstalter.",
+    "rightsNone": "Du kannst alles ansehen. Sollst du mehr tun, gibt dir der Veranstalter die Rechte dazu.",
+    "nothingNow": "Für dich ist gerade nichts zu tun.",
+    "noStepsForYou": "Für dich ist gerade nichts zu tun",
+    "helpsOnly": "Hilft mit, verkauft nicht",
+    "revokeText": "Möchtest du <b>{{name}}</b> die Helfer-Rechte wirklich entziehen? <b>{{name}}</b> verkauft hier nicht und gehört danach nicht mehr zum Basar. Auch Schichten im Helferplan werden frei.",
+    "promoReadOnly": "Du kannst das Werbematerial herunterladen und teilen. Ändern kann es der Veranstalter.",
+    "conflictsReadOnly": "Als erledigt markieren kann das der Veranstalter oder wer auszahlen darf."
+  },
   "overview": {
     "figures": "Zahlen zum Basar",
     "places": "Plätze belegt",
@@ -544,6 +564,10 @@
     "helpers": "Helfer fehlen",
     "accepted": "Angenommen",
     "waiting": "Fehlen noch",
+    "including": "davon {{parts}}",
+    "rejected": "{{count}} abgelehnt",
+    "returned": "{{count}} zurückgegeben",
+    "donated": "{{count}} gespendet",
     "registered": "Insgesamt",
     "revenue": "Umsatz",
     "purchases": "Einkäufe",
@@ -1392,6 +1416,16 @@
     }
   },
   "volunteerPlan": {
+    "times": {
+      "aligned": "Die Zeiten sind an Abgabe, Verkauf und Abholung dieses Basars angepasst.",
+      "edit": "Zeiten ändern: {{task}}",
+      "invalid": "Das Ende muss nach dem Beginn liegen.",
+      "outside": {
+        "dropoff": "Liegt nicht ganz in der Abgabe ({{time}}).",
+        "sale": "Liegt nicht ganz im Verkauf ({{time}}).",
+        "pickup": "Liegt nicht ganz in der Abholung ({{time}})."
+      }
+    },
     "shiftRights": "App-Rechte für diese Schicht (optional)",
     "shiftRightsHint": "Wen du einträgst, bekommt sie sofort. Wer sich selbst einträgt, erst nach deiner Freigabe. Sie gelten für den ganzen Basar.",
     "shiftRightsChange": "Änderungen gelten sofort für alle, die du für diese Schicht eingetragen oder freigegeben hast.",
@@ -2844,6 +2878,7 @@
       "passed": "Frist seit {{time}} vorbei. Freie Nummern gehen an neue Verkäufer.",
       "set": "Frist setzen",
       "released": "Nummer ist wieder frei",
+      "kept": "Nummer reserviert",
       "dialogTitle": "Wie lange sind die Nummern reserviert?",
       "dialogText": "Wer bis dahin zusagt, behält seine Nummer. Sagt jemand ab, wird die Nummer sofort frei.",
       "alwaysOption": "Bis zum Ende des Basars",
@@ -2981,6 +3016,7 @@
     "choose": "{{name}} auswählen",
     "chosen_one": "{{count}} ausgewählt",
     "chosen_other": "{{count}} ausgewählt",
+    "tooMany_zero": "Kein Platz mehr frei.",
     "tooMany_one": "Nur noch {{count}} Platz ist frei.",
     "tooMany_other": "Nur noch {{count}} Plätze sind frei.",
     "earlier_one": "War schon dabei",

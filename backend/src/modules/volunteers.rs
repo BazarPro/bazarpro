@@ -1,4 +1,4 @@
-//! Event staffing and supplies. Only the organizer sees the roster. A seller sees
+//! Event staffing and supplies. Only the organizer sees the roster. A seller or helper sees
 //! aggregate availability and their own entries. Writes run in a serializable RPC.
 //!
 //! A shift may bring rights in the app. Who is put down by the organizer has them at once,
@@ -122,7 +122,7 @@ struct Plan {
 async fn access(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, bool)> {
     let uid = ctx.require_user()?;
     let manager = event_roles::has_role_or_admin(ctx.conn(), event, uid, Role::Organizer).await?;
-    if !manager && !event_roles::has_role(ctx.conn(), event, uid, Role::Seller).await? {
+    if !manager && !event_roles::takes_part(ctx.conn(), event, uid).await? {
         return Err(denied());
     }
     Ok((uid, manager))
@@ -478,7 +478,7 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
                 Some(name) if seller.is_none() && valid_name(name) => Helper::Name(name),
                 Some(_) => return Err(invalid()),
                 None => {
-                    if !event_roles::has_role(ctx.conn(), event, user, Role::Seller).await? {
+                    if !event_roles::takes_part(ctx.conn(), event, user).await? {
                         return Err(invalid());
                     }
                     event_exclusions::assert_not_excluded(ctx.conn(), event, user).await?;

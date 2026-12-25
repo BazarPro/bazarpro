@@ -157,6 +157,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
     isAuthenticated && eventId ? { eventId: eventId as Id<'events'> } : 'skip'
   );
   const isTeam = !!myRoles?.some((role) => role === 'organizer' || role === 'coorganizer');
+  // Helpers need not sell (#471): they get their way to the team, and may start to sell here
+  const isHelper = !!myRoles?.includes('coorganizer');
   // Where the team chooses its sellers (#419): the own application, or an invitation
   const mine = useQuery(
     api.eventApplications.getMine,
@@ -398,6 +400,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             </span>
           ) : (
             <div className="flex flex-col items-start gap-2 md:items-end">
+              {isHelper && (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground">
+                  <Check className="h-4 w-4" />
+                  {t('helping.badge')}
+                </span>
+              )}
               <Button
                 size="lg"
                 // Wraps with large text instead of running out of the picture
@@ -483,7 +491,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           </p>
         )}
 
-        {event.visibility === 'approved' && !isSeller && !application && !isPast && (
+        {event.visibility === 'approved' && !isSeller && !isTeam && !application && !isPast && (
           <p className="mb-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
             {t('page.linkOnlyHint')}
           </p>
@@ -585,7 +593,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               </section>
             )}
 
-            {isSeller && !exclusion && <VolunteerSignup event={event} />}
+            {(isSeller || isHelper) && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
           <div className="group/dates space-y-6 max-md:order-first">

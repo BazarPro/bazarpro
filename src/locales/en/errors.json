@@ -382,11 +382,11 @@
     "radius": "Please choose a radius from the list."
   },
   "helper": {
-    "intake": "The organizer has not allowed you to do the intake.",
-    "sale": "The organizer has not allowed you to use the cash desk.",
-    "return": "The organizer has not allowed you to return items.",
-    "payout": "The organizer has not allowed you to settle and pay out sellers.",
-    "cashSummary": "The organizer has not allowed you to see the cash summary.",
+    "intake": "The organizer has not allowed you to do the intake. Ask them if you are meant to take this on.",
+    "sale": "The organizer has not allowed you to use the cash desk. Ask them if you are meant to take this on.",
+    "return": "The organizer has not allowed you to return items. Ask them if you are meant to take this on.",
+    "payout": "The organizer has not allowed you to settle and pay out sellers. Ask them if you are meant to take this on.",
+    "cashSummary": "The organizer has not allowed you to see the cash summary. Ask them if you are meant to take this on.",
     "sellerData": "The organizer has not allowed you to see the sellers' data."
   },
   "insights": {
@@ -412,7 +412,11 @@
   "categoryField": {
     "inUse": "Categories still use this extra field. Remove it there first."
   },
+  "promo": {
+    "organizerOnly": "Only the organizer designs the promotional material. You can still download and share it."
+  },
   "sellerNote": {
+    "notAllowed": "Only those who accept or return items, settle or see the sellers' data write notes.",
     "changed": "Somebody else has changed the note in the meantime. Please check it before you save.",
     "tooLong": "The note may have at most {{max}} characters."
   },

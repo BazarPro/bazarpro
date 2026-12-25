@@ -36,6 +36,8 @@
     "contactRequired": "Contact information is required",
     "maxDiscountRequired": "Please enter a maximum discount",
     "minPercent": "At least 1 %",
+    "copiedDescription": "The description is from the last bazaar. Check whether the dates and times in it are still right.",
+    "commissionRequired": "Enter the commission, 0 works too",
     "maxPercent": "At most {{max}} %",
     "wholeNumber": "Please enter a whole number",
     "minOne": "At least 1",
@@ -536,6 +538,24 @@
       "action": "Create next bazaar"
     }
   },
+  "team": {
+    "sellers_one": "{{count}} seller",
+    "sellers_other": "{{count}} sellers",
+    "helpers_one": "{{count}} helper",
+    "helpers_other": "{{count}} helpers",
+    "both": "{{sellers}}, {{helpers}}",
+    "noPlaceNeeded": "Helpers do not take a place",
+    "rightsTitle": "You are helping here",
+    "rights": "Your tasks: {{rights}}. For everything else, ask the organizer.",
+    "rightsAll": "You may do everything helpers can do. For the settings and the team, ask the organizer.",
+    "rightsNone": "You can look at everything. If you are meant to do more, the organizer gives you the rights.",
+    "nothingNow": "There is nothing for you to do right now.",
+    "noStepsForYou": "Nothing for you to do right now",
+    "helpsOnly": "Helps, does not sell",
+    "revokeText": "Do you really want to take the helper rights away from <b>{{name}}</b>? <b>{{name}}</b> does not sell here and will no longer belong to the bazaar. Shifts in the volunteer plan become free, too.",
+    "promoReadOnly": "You can download and share the promotion material. Only the organizer can change it.",
+    "conflictsReadOnly": "The organizer or whoever may pay out can mark this as settled."
+  },
   "overview": {
     "figures": "Bazaar figures",
     "places": "Places taken",
@@ -544,6 +564,10 @@
     "helpers": "Helpers missing",
     "accepted": "Accepted",
     "waiting": "Still missing",
+    "including": "including {{parts}}",
+    "rejected": "{{count}} rejected",
+    "returned": "{{count}} returned",
+    "donated": "{{count}} donated",
     "registered": "In total",
     "revenue": "Revenue",
     "purchases": "Purchases",
@@ -1392,6 +1416,16 @@
     }
   },
   "volunteerPlan": {
+    "times": {
+      "aligned": "The times are adjusted to drop-off, sale and pickup of this bazaar.",
+      "edit": "Change times: {{task}}",
+      "invalid": "The end must be after the start.",
+      "outside": {
+        "dropoff": "Not completely within the drop-off ({{time}}).",
+        "sale": "Not completely within the sale ({{time}}).",
+        "pickup": "Not completely within the pickup ({{time}})."
+      }
+    },
     "shiftRights": "App rights for this shift (optional)",
     "shiftRightsHint": "Those you put down get them at once. Those who sign up on their own only once you release them. They apply to the whole bazaar.",
     "shiftRightsChange": "Changes apply at once to everyone you put down or released for this shift.",
@@ -2848,6 +2882,7 @@
       "passed": "Deadline passed on {{time}}. Free numbers go to new sellers.",
       "set": "Set a deadline",
       "released": "Number is free again",
+      "kept": "Number reserved",
       "dialogTitle": "How long are the numbers reserved?",
       "dialogText": "Whoever accepts by then keeps their number. If someone declines, the number is free at once.",
       "alwaysOption": "Until the bazaar ends",
@@ -2985,6 +3020,7 @@
     "choose": "Select {{name}}",
     "chosen_one": "{{count}} selected",
     "chosen_other": "{{count}} selected",
+    "tooMany_zero": "No places left.",
     "tooMany_one": "Only {{count}} place is left.",
     "tooMany_other": "Only {{count}} places are left.",
     "earlier_one": "Took part before",

@@ -416,6 +416,17 @@
     "heading": "You are invited",
     "seller": "{{name}} invites you to take part in “{{event}}” as a seller.",
     "helper": "{{name}} invites you to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers.",
+    "nameless": {
+      "seller": "You are invited to take part in “{{event}}” as a seller.",
+      "helper": "You are invited to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers."
+    },
+    "helping": {
+      "subject": "You are helping: {{event}}",
+      "heading": "Great that you are helping!",
+      "text": "You are now a helper at “{{event}}”. In the app you accept items, sell at the cash desk and settle with the sellers. It is worth having a look at the pages before the day of the bazaar.",
+      "sell": "Would you like to sell something yourself, too? Then register as a seller on the page of the bazaar. You only get your seller number then.",
+      "link": "Go to the team view"
+    },
     "next": "The link shows all details of the bazaar. Accept the invitation with a free account.",
     "when": "When",
     "link": "View invitation",
@@ -434,11 +445,11 @@
     "headingName": "Hello {{firstName}}, are you in again?",
     "first": {
       "subject": "Invitation to the bazaar: {{event}}",
-      "text": "{{name}} invites you to take part in “{{event}}” as a seller again."
+      "text": "{{name}} invites you to take part as a seller again."
     },
     "reminder": {
       "subject": "Are you in? {{event}}",
-      "text": "{{name}} would like to know whether you take part in “{{event}}” as a seller. You have not answered yet."
+      "text": "{{name}} would like to know whether you take part as a seller again. You have not answered yet."
     },
     "number": "Your seller number {{number}} is reserved for you.",
     "numberUntil": "Your seller number {{number}} is reserved for you until {{date}}.",

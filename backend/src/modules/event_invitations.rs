@@ -14,10 +14,10 @@ use uuid::Uuid;
 use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
-use super::events::{EventDetails, details, is_published};
+use super::events::{EventDetails, details, is_published, name_or_contact};
 use super::features::{FeeGroup, keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
-use super::notifications::{self, Content, T};
+use super::notifications::{self, Category, Content, T};
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
@@ -36,6 +36,29 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventInvitations.decline" => decline);
     register!(registry, Query "eventInvitations.listOpen" => list_open);
     register!(registry, Query "eventInvitations.getByToken" => get_by_token);
+    register!(registry, Mutation "eventInvitations.newTokenForE2E" => new_token_for_e2e);
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct E2eArgs {
+    event_id: Id,
+    email: String,
+}
+
+/// The link of a mail is stored nowhere: the tests get a new one instead.
+async fn new_token_for_e2e(ctx: &mut Ctx, args: E2eArgs) -> AppResult<String> {
+    super::users::require_e2e(ctx).await?;
+    let token = new_token();
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET token_hash = $3
+         WHERE event_id = $1 AND email = $2 AND closed_at IS NULL",
+        args.event_id.0,
+        args.email,
+        token_hash(&token)
+    );
+    Ok(token)
 }
 
 /// The secret in the link of a mail; only its hash is stored.
@@ -128,7 +151,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
             fetch_one,
             ctx.conn(),
             "SELECT EXISTS (SELECT 1 FROM users u JOIN event_roles r ON r.user_id = u.id
-                            WHERE r.event_id = $1
+                            WHERE r.event_id = $1 AND r.role = 'seller'
                               AND lower(btrim(COALESCE(u.email, u.contact_email))) = $2)",
             event_id,
             &email
@@ -175,10 +198,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     ctx.touch(Topic::Event(event_id));
 
     let inviter = docs::user(ctx.conn(), viewer).await?;
-    let inviter_name = inviter
-        .as_ref()
-        .and_then(|user| user.name.clone())
-        .unwrap_or_default();
+    let inviter_name = name_or_contact(inviter.and_then(|user| user.name), &event.contact_info);
     let locale: Locale = sql_scalar!(
         fetch_optional,
         ctx.conn(),
@@ -188,7 +208,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     .flatten()
     .unwrap_or_default();
     notifications::notify_address(ctx, email, locale, |t: T| {
-        mail(&event, args.helper, &inviter_name, &token, t)
+        mail(&event, args.helper, inviter_name.as_deref(), &token, t)
     })
     .await?;
     Ok(Sent {
@@ -197,9 +217,19 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     })
 }
 
-/// The mail to a single person, now or once the bazaar is published.
-pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T) -> Content {
-    let values = [("event", event.title.as_str()), ("name", inviter)];
+/// The mail to a single person, now or once the bazaar is published. Without a name to put in
+/// front the sentence starts with the person invited (#470).
+pub fn mail(
+    event: &docs::Event,
+    helper: bool,
+    inviter: Option<&str>,
+    token: &str,
+    t: T,
+) -> Content {
+    let values = [
+        ("event", event.title.as_str()),
+        ("name", inviter.unwrap_or_default()),
+    ];
     let mut details = vec![
         Detail {
             label: t.t("reminder.bazaar", &[]),
@@ -222,7 +252,14 @@ pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T)
         subject: t.t("invitation.subject", &values),
         heading: t.t("invitation.heading", &values),
         paragraphs: vec![
-            t.t(&format!("invitation.{role}"), &values),
+            t.t(
+                &if inviter.is_some() {
+                    format!("invitation.{role}")
+                } else {
+                    format!("invitation.nameless.{role}")
+                },
+                &values,
+            ),
             t.t("invitation.next", &[]),
         ],
         details,
@@ -476,6 +513,69 @@ pub async fn check(ctx: &mut Ctx, event: Uuid, token: &str, user: Uuid) -> AppRe
         return Err(AppError::forbidden("invitation.otherAccount"));
     }
     Ok(invitation)
+}
+
+/// Accepting an invitation as helper: on the team with all rights, and nothing of selling.
+/// Whoever was on the team already gets no second mail.
+pub async fn join_as_helper(
+    ctx: &mut Ctx,
+    event: &docs::Event,
+    invitation: &Invitation,
+    user: Uuid,
+) -> AppResult<()> {
+    let team = event_roles::has_role(ctx.conn(), event.id, user, Role::Organizer).await?
+        || event_roles::is_appointed(ctx.conn(), event.id, user).await?;
+    redeem(ctx, invitation, user).await?;
+    if team {
+        return Ok(());
+    }
+    let content = |t: T| welcome_helper(event, t);
+    notifications::notify_user_at_event(
+        ctx,
+        user,
+        content,
+        None,
+        Some(event.id),
+        None,
+        chrono::Duration::zero(),
+    )
+    .await
+}
+
+/// When and where they help, and that selling is something of its own.
+fn welcome_helper(event: &docs::Event, t: T) -> Content {
+    let values = [("event", event.title.as_str())];
+    let mut details = vec![Detail {
+        label: t.t("invitation.when", &[]),
+        value: format_range(event.start_date, Some(event.end_date), t.0),
+    }];
+    let place = event.place();
+    if !place.is_empty() {
+        details.push(Detail {
+            label: t.t("reminder.location", &[]),
+            value: place,
+        });
+    }
+    let mut paragraphs = vec![
+        t.t("invitation.helping.text", &values),
+        t.t("invitation.helping.sell", &[]),
+    ];
+    let contact = event.contact_info.trim();
+    if !contact.is_empty() {
+        paragraphs.push(t.t("reminder.contact", &[("contact", contact)]));
+    }
+    Content {
+        subject: t.t("invitation.helping.subject", &values),
+        heading: t.t("invitation.helping.heading", &[]),
+        paragraphs,
+        details,
+        link: t.link(
+            "invitation.helping.link",
+            format!("/events/view/{}", event.id),
+        ),
+        category: Some(Category::Reminders),
+        ..Content::default()
+    }
 }
 
 /// After joining: the link is used up, and a helper invitation takes effect.

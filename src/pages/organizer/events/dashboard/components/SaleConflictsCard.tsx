@@ -17,14 +17,17 @@ import { formatPrice } from '../../../../../lib/utils';
  * What the team did offline and the backend could not book afterwards: sales of items
  * sold at two desks (the buyer has paid, the money is in the till or, paid by card, on
  * the organizer's account) and refused intake
- * actions (lib/offlineActions.ts). The team settles each one by hand. Shows nothing while
+ * actions (lib/offlineActions.ts). Each one is settled by hand. Shows nothing while
  * there is none.
  */
 export function SaleConflictsCard({
   eventId,
+  canResolve,
   className = '',
 }: {
   eventId: Id<'events'>;
+  /** Money may have to go back: only who may pay out says it is done (#481) */
+  canResolve: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('organizer');
@@ -121,20 +124,25 @@ export function SaleConflictsCard({
                   </span>
                 )}
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
-                loading={resolving === row.id}
-                disabled={resolving !== null}
-                onClick={() => void onResolve(row)}
-              >
-                <Check className="h-4 w-4" />
-                {t('conflicts.resolve')}
-              </Button>
+              {canResolve && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
+                  loading={resolving === row.id}
+                  disabled={resolving !== null}
+                  onClick={() => void onResolve(row)}
+                >
+                  <Check className="h-4 w-4" />
+                  {t('conflicts.resolve')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
+        {!canResolve && (
+          <p className="mt-2 text-sm text-warning-soft-foreground">{t('team.conflictsReadOnly')}</p>
+        )}
       </CardContent>
     </Card>
   );

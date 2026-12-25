@@ -382,11 +382,11 @@
     "radius": "Bitte wähle einen Umkreis aus der Liste."
   },
   "helper": {
-    "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",
-    "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben.",
-    "return": "Die Rückgabe hat dir der Veranstalter nicht freigegeben.",
-    "payout": "Abrechnung und Auszahlung hat dir der Veranstalter nicht freigegeben.",
-    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben.",
+    "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "return": "Die Rückgabe hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "payout": "Abrechnung und Auszahlung hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
     "sellerData": "Die Daten der Verkäufer hat dir der Veranstalter nicht freigegeben."
   },
   "insights": {
@@ -412,7 +412,11 @@
   "categoryField": {
     "inUse": "Dieses Zusatzfeld wird noch von Kategorien verwendet. Entferne es dort zuerst."
   },
+  "promo": {
+    "organizerOnly": "Das Werbematerial gestaltet nur der Veranstalter. Herunterladen und teilen kannst du es trotzdem."
+  },
   "sellerNote": {
+    "notAllowed": "Notizen schreibt nur, wer Artikel annimmt, zurückgibt, abrechnet oder die Daten der Verkäufer sieht.",
     "changed": "Die Notiz wurde inzwischen von jemand anderem geändert. Bitte prüfe sie, bevor du speicherst.",
     "tooLong": "Die Notiz darf höchstens {{max}} Zeichen haben."
   },

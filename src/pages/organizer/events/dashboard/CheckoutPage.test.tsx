@@ -202,7 +202,9 @@ describe('CheckoutPage', () => {
     permissions.sale = false;
     renderPage();
     expect(
-      screen.getByText('Die Kasse hat dir der Veranstalter nicht freigegeben.')
+      screen.getByText(
+        'Die Kasse hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.'
+      )
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kamera ausschalten' })).not.toBeInTheDocument();
   });
@@ -1393,7 +1395,8 @@ describe('CheckoutPage without internet (app)', () => {
     apiClient.mutation.mockRejectedValue(
       new ApiError(403, {
         code: 'helper.sale',
-        message: 'Die Kasse hat dir der Veranstalter nicht freigegeben.',
+        message:
+          'Die Kasse hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.',
       })
     );
     try {

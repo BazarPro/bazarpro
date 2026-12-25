@@ -12,7 +12,7 @@ use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::docs;
-use super::event_roles::require_team;
+use super::event_roles::{Permission, require_any_permission, require_team};
 use super::sales;
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
@@ -22,6 +22,13 @@ use crate::shape::{Id, ms};
 
 /// Longest note, in characters
 const MAX_LENGTH: usize = 500;
+/// One of these rights is needed to write
+const WRITERS: [Permission; 4] = [
+    Permission::SellerData,
+    Permission::Intake,
+    Permission::Return,
+    Permission::Payout,
+];
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "sellerNotes.listForEvent" => list_for_event);
@@ -166,7 +173,8 @@ struct SaveArgs {
 /// repeated and sees the other.
 async fn save(ctx: &mut Ctx, args: SaveArgs) -> AppResult<()> {
     let (event_id, seller) = (args.event_id.0, args.seller_id.0);
-    let writer = require_team(ctx, event_id).await?;
+    // Those who have to do with the seller or the box; the cash desk only reads (#481)
+    let writer = require_any_permission(ctx, event_id, &WRITERS, "sellerNote.notAllowed").await?;
     let event = docs::event(ctx.conn(), event_id)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;

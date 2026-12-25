@@ -13,6 +13,14 @@ export function entryName(entry: VolunteerEntry, vendors: VendorWithCalculations
 export const rightsOf = (vendor: VendorWithCalculations): readonly HelperPermission[] =>
   vendor.isHelper ? (vendor.helperPermissions ?? HELPER_PERMISSIONS) : [];
 
+/**
+ * Helps without selling (#471): no seller number, so no items, fees or settlement either.
+ * They may start to sell any time.
+ */
+export const helpsOnly = (
+  vendor: Pick<VendorWithCalculations, 'isHelper' | 'sells' | 'sellerNumber' | 'excluded'>
+) => vendor.isHelper && !vendor.sells && vendor.sellerNumber === undefined && !vendor.excluded;
+
 /** Rights the helper only has through a shift of the volunteer plan */
 export const isShiftRight = (vendor: VendorWithCalculations, right: HelperPermission) =>
   !!vendor.shiftPermissions?.includes(right) && !vendor.ownPermissions?.includes(right);
