@@ -65,6 +65,8 @@ interface SummaryValues {
     minCommission?: number;
     feeGroups?: FeeGroup[];
     volunteerPlan?: boolean;
+    timeSlots?: boolean;
+    extraDates?: { label: string }[];
     registrationOpen?: boolean;
     itemRegistrationOpen?: boolean;
     regionOnly?: boolean;
@@ -228,6 +230,8 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
       logistics.pickupStart,
       logistics.pickupEnd
     ),
+    ...(features.extraDates ?? []).map(({ label }) => label.trim()),
+    features.timeSlots && t('slots.switch'),
   ]
     .filter(Boolean)
     .join(' · ');

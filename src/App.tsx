@@ -48,6 +48,11 @@ import { lazyPage, lazyPart, preloadPages, visitorPage } from './lib/lazyPage';
 // Each page its own chunk: visitors of a public page load only that one, and not
 // the texts of the team's pages (lib/visitorTexts.test.ts)
 const InvitePage = visitorPage(() => import('./pages/public/invite/InvitePage'), 'InvitePage');
+const EntryPage = visitorPage(() => import('./pages/public/slots/EntryPage'), 'EntryPage');
+const ReservationPage = visitorPage(
+  () => import('./pages/public/slots/ReservationPage'),
+  'ReservationPage'
+);
 const LoginPage = visitorPage(
   () => import('./pages/public/auth/LoginPage'),
   'LoginPage',
@@ -178,6 +183,10 @@ const AdminSettingsPage = lazyPage(
 const AdminLegalPagesPage = lazyPage(
   () => import('./pages/administrator/AdminLegalPagesPage'),
   'AdminLegalPagesPage'
+);
+const SlotsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/SlotsPage'),
+  'SlotsPage'
 );
 const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
@@ -395,6 +404,8 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
+                          <Route path="/reservation/:token" element={<ReservationPage />} />
+                          <Route path="/public-events/:eventId/entry" element={<EntryPage />} />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />
@@ -488,6 +499,7 @@ function App() {
                               path="/events/view/:eventId/volunteers"
                               element={<VolunteerPage />}
                             />
+                            <Route path="/events/view/:eventId/slots" element={<SlotsPage />} />
                             <Route
                               path="/events/view/:eventId/regulars"
                               element={<RegularSellersPage />}

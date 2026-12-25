@@ -23,12 +23,14 @@ import { EditEventAccess } from './components/EditEventAccess';
 import { EditEventMapSection } from './components/EditEventMapSection';
 import { EditEventFeatures } from './components/EditEventFeatures';
 import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
-import { followEventDates, type EventTimes } from '../../../lib/eventDates';
+import { followEventDates, followExtraDates, type EventTimes } from '../../../lib/eventDates';
 import { EditEventSellerInfo } from './components/EditEventSellerInfo';
 import { logisticsFromForm } from '../../../lib/sellerLogistics';
 import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
+  MAX_EXTRA_DATES,
+  MAX_EXTRA_DATE_TEXT,
   itemRegistrationClosesAt,
   resolveEventFeatures,
   type StoredEventFeatures,
@@ -194,6 +196,37 @@ const buildEventSchema = (
         questionsDuringEventOnly: z.boolean(),
         photosOptional: z.boolean(),
         volunteerPlan: z.boolean(),
+        timeSlots: z.boolean(),
+        extraDates: z
+          .array(
+            z.object({
+              label: z
+                .string()
+                .trim()
+                .min(1, zodMessage('extraDates.labelRequired', 'organizer'))
+                .max(MAX_EXTRA_DATE_TEXT),
+              start: z.string(),
+              end: z.string(),
+              place: z.string().trim().max(MAX_EXTRA_DATE_TEXT),
+            })
+          )
+          .max(MAX_EXTRA_DATES)
+          .superRefine((dates, ctx) =>
+            dates.forEach(({ start, end }, index) => {
+              const complete = start && end;
+              if (complete && new Date(end) > new Date(start)) return;
+              ctx.addIssue({
+                code: 'custom',
+                message: i18n.t(
+                  complete ? 'extraDates.endAfterStart' : 'extraDates.timesRequired',
+                  {
+                    ns: 'organizer',
+                  }
+                ),
+                path: [index, 'end'],
+              });
+            })
+          ),
         publicCatalog: z.boolean(),
         requiredFields: z.array(z.string()),
         maxItemsPerSeller: z
@@ -554,6 +587,13 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     questionsDuringEventOnly: features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
     volunteerPlan: features.volunteerPlan,
+    timeSlots: features.timeSlots,
+    extraDates: (features.extraDates ?? []).map(({ label, start, end, place }) => ({
+      label,
+      start: formatForDateTimeLocal(start),
+      end: formatForDateTimeLocal(end),
+      place: place ?? '',
+    })),
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields ?? [],
     maxItemsPerSeller: features.maxItemsPerSeller,
@@ -642,6 +682,14 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
       features.publicCatalog && features.questions && features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
     volunteerPlan: features.volunteerPlan,
+    timeSlots: features.timeSlots,
+    // Always sent: an empty list removes them
+    extraDates: features.extraDates.map(({ label, start, end, place }) => ({
+      label: label.trim(),
+      start: new Date(start).getTime(),
+      end: new Date(end).getTime(),
+      place: place.trim() || undefined,
+    })),
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields,
     maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
@@ -789,7 +837,7 @@ const SECTION_FIELDS = {
     'features.registrationEndsAt',
     'features.allowedPostalCodes',
   ],
-  logistics: ['sellerLogistics'],
+  logistics: ['sellerLogistics', 'features.extraDates'],
   details: ['description', 'contactInfo'],
 } as const;
 type SectionKey = keyof typeof SECTION_FIELDS;
@@ -1427,7 +1475,13 @@ export function EditEventForm({
         discountStartsAt: features.discountStartsAt ?? '',
       });
       if (!changes) return;
+      const extraDates = followExtraDates(
+        lastEventTimes.current.startDate,
+        next.startDate,
+        methods.getValues('features.extraDates')
+      );
       lastEventTimes.current = next;
+      if (extraDates) methods.setValue('features.extraDates', extraDates, { shouldDirty: true });
       for (const [key, value] of Object.entries(changes)) {
         const field =
           key === 'registrationStartsAt' ||

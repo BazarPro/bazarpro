@@ -10,6 +10,9 @@ import { Mail, Package, Truck } from 'lucide-react';
 import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
 import { splitLocal } from '../../../../lib/eventDates';
 import { TimeRangeFields } from './TimeRangeFields';
+import { EditEventExtraDates } from './EditEventExtraDates';
+import { FeatureToggle } from './EditEventFeatures';
+import { useParams } from 'react-router-dom';
 
 /**
  * Hand-in and pickup times and a note for sellers. They go into the mail on the
@@ -18,6 +21,7 @@ import { TimeRangeFields } from './TimeRangeFields';
 export function EditEventSellerInfo() {
   const { t } = useTranslation('organizer');
   const { register, watch } = useFormContext();
+  const { eventId } = useParams();
   const logistics = watch('sellerLogistics') as LogisticsForm;
   // Sellers stand at their items: the same times are setup and teardown (#299)
   const directSale = !!watch('features.directSale');
@@ -71,6 +75,13 @@ export function EditEventSellerInfo() {
         offName="sellerLogistics.pickupOff"
         defaultDay={splitLocal(endDate).date}
       />
+      <EditEventExtraDates />
+      <FeatureToggle name="timeSlots" title={t('slots.switch')} description={t('slots.switchText')}>
+        {/* The slots themselves are not part of this form: people book them meanwhile */}
+        <p className="text-sm text-muted-foreground">
+          {t(eventId ? 'slots.switchNext' : 'slots.switchNextNew')}
+        </p>
+      </FeatureToggle>
       <div className="space-y-2">
         <LabelWithInfo htmlFor="sellerNote" info={t('logistics.noteHint')}>
           {t('logistics.note')}

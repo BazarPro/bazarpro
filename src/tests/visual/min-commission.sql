@@ -27,3 +27,15 @@ WHERE title IN ('Kinderbasar Kita Sonnenschein', 'Laufender Test-Bazar (AKTUELL)
 -- The volunteer plan is a switch, off by default
 UPDATE events SET features = coalesce(features, '{}'::jsonb) || '{"volunteerPlan": true}'
 WHERE title = 'Kinderbasar Kita Sonnenschein';
+
+-- Further dates and bookable time slots (slots.visual.ts); the slots themselves have a
+-- table newer than the dump, so that test answers with its own
+UPDATE events SET features = features || jsonb_build_object('timeSlots', true, 'extraDates',
+  jsonb_build_array(
+    jsonb_build_object('label', 'Zweiter Abgabetag',
+      'start', (extract(epoch FROM start_date - interval '2 days') * 1000)::bigint,
+      'end', (extract(epoch FROM start_date - interval '46 hours') * 1000)::bigint),
+    jsonb_build_object('label', 'Kuchenannahme', 'place', 'Foyer, Eingang Süd',
+      'start', (extract(epoch FROM start_date - interval '1 hour') * 1000)::bigint,
+      'end', (extract(epoch FROM start_date) * 1000)::bigint)))
+WHERE title = 'Skibasar Skiclub Blautal';

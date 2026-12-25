@@ -1,4 +1,6 @@
 import { VolunteerSignup } from '../../../components/helpers/VolunteerSignup';
+import { EventSchedule } from '../../../components/slots/EventSchedule';
+import { SellerSlots } from '../../../components/slots/SellerSlots';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
@@ -411,6 +413,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           <div className="mb-6 space-y-6 empty:hidden">
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
+            <SellerSlots event={event} excluded={!!exclusion} />
           </div>
         )}
 
@@ -498,7 +501,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             {isSeller && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
-          <div className="max-md:order-first">
+          <div className="space-y-6 max-md:order-first">
+            <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
             <EventPageSidebar
               event={event}
               conditions={event}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -103,6 +103,49 @@ beforeEach(() => {
   createEvent.mockClear();
   // The wizard keeps every change as draft in the browser; each test starts afresh
   localStorage.clear();
+});
+
+describe('further dates (#422)', () => {
+  const openLogistics = () => {
+    mockBackend({ event: storedEvent(new Date('2099-10-10T10:00').getTime()) });
+    renderAt('/events/edit/event1?tab=logistics');
+  };
+
+  it('are saved with label, times and place, and removed again', async () => {
+    openLogistics();
+    fireEvent.click(await screen.findByRole('button', { name: 'Termin hinzufügen' }));
+    fireEvent.change(screen.getByLabelText('Was findet statt?'), {
+      target: { value: 'Zweiter Abgabetag' },
+    });
+    const range = within(screen.getByRole('group', { name: 'Wann?' }));
+    fireEvent.change(range.getByLabelText('Von'), { target: { value: '16:00' } });
+    fireEvent.change(range.getByLabelText('Bis'), { target: { value: '18:00' } });
+    fireEvent.change(screen.getByLabelText('Ort (optional)'), { target: { value: 'Keller' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalled());
+    expect(editEvent.mock.calls[0][0].features.extraDates).toEqual([
+      {
+        label: 'Zweiter Abgabetag',
+        start: new Date('2099-10-10T16:00').getTime(),
+        end: new Date('2099-10-10T18:00').getTime(),
+        place: 'Keller',
+      },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Zweiter Abgabetag entfernen' }));
+    expect(screen.queryByLabelText('Was findet statt?')).toBeNull();
+  }, 15_000);
+
+  it('explain what is wrong and are not saved then', async () => {
+    openLogistics();
+    fireEvent.click(await screen.findByRole('button', { name: 'Termin hinzufügen' }));
+    const range = within(screen.getByRole('group', { name: 'Wann?' }));
+    fireEvent.change(range.getByLabelText('Von'), { target: { value: '18:00' } });
+    fireEvent.change(range.getByLabelText('Bis'), { target: { value: '16:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Gib dem Termin einen Namen.')).toBeInTheDocument();
+    expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  }, 15_000);
 });
 
 describe('editing an event', () => {
