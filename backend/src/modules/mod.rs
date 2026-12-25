@@ -44,6 +44,7 @@ pub mod sumup;
 pub mod sumup_solo;
 pub mod text_limits;
 pub mod users;
+pub mod volunteer_guests;
 pub mod volunteers;
 pub mod walk_in_sellers;
 
@@ -66,6 +67,7 @@ pub fn register_all() -> Registry {
     feature_flags::register(&mut registry);
     fee_groups::register(&mut registry);
     volunteers::register(&mut registry);
+    volunteer_guests::register(&mut registry);
     instance::register(&mut registry);
     invitation_lists::register(&mut registry);
     labels::register(&mut registry);

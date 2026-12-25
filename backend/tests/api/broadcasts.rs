@@ -322,6 +322,6 @@ async fn nothing_to_send_without_recipients(db: PgPool) {
         reply.body["message"]
             .as_str()
             .unwrap()
-            .contains("Keine Verkäufer")
+            .contains("niemanden erreichen")
     );
 }

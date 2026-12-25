@@ -935,7 +935,25 @@
     "send": "Senden",
     "pickup": "Nur Verkäufer mit noch abzuholenden Artikeln",
     "withoutItems": "Nur Verkäufer ohne angemeldete Artikel",
-    "volunteers": "Nur eingetragene Helfer (mit Konto)"
+    "volunteers": "Alle im Helferplan",
+    "helpers": "Einzelne Schichten oder das Kassenteam",
+    "helper": {
+      "title": "Nachricht an Helfer",
+      "text": "Geht per E-Mail raus. Wer ein Konto hat, findet sie auch auf der Basar-Seite. Links bleiben als sichtbare Adresse im Text.",
+      "choose": "Wer soll sie bekommen?",
+      "checkoutTeam": "Kassenteam",
+      "checkoutTeamHint": "Alle Helfer, die an der Kasse kassieren dürfen",
+      "signedUp_one": "{{count}} Zusage",
+      "signedUp_other": "{{count}} Zusagen",
+      "recipients_one": "{{count}} Person bekommt die Nachricht.",
+      "recipients_other": "{{count}} Personen bekommen die Nachricht, jede nur einmal.",
+      "withoutAddress_one": "{{count}} Zusage ohne E-Mail-Adresse: Sag dort bitte selbst Bescheid.",
+      "withoutAddress_other": "{{count}} Zusagen ohne E-Mail-Adresse: Sag dort bitte selbst Bescheid.",
+      "sendTo_one": "An {{count}} Person senden",
+      "sendTo_other": "An {{count}} Personen senden",
+      "sent_one": "Nachricht an {{count}} Person verschickt",
+      "sent_other": "Nachricht an {{count}} Personen verschickt"
+    }
   },
   "staff": {
     "negotiate": "Verhandeln",

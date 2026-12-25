@@ -194,7 +194,8 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
 
 /**
  * Who gets a message from the organizer: everyone, sellers with accepted items, sellers
- * with unsold items still to pick up, or sellers who have not announced an item (#304).
+ * with unsold items still to pick up, sellers who have not announced an item (#304),
+ * everybody in the volunteer plan, or the helpers of chosen shifts and the cash desk.
  */
 export const BROADCAST_AUDIENCES = [
   'all',
@@ -202,6 +203,7 @@ export const BROADCAST_AUDIENCES = [
   'pickup',
   'withoutItems',
   'volunteers',
+  'helpers',
 ] as const;
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
 

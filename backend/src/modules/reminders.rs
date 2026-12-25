@@ -22,6 +22,7 @@ use super::sales::SETTLEMENT_DAYS;
 use crate::AppState;
 use crate::config::Retention;
 use crate::error::AppResult;
+use crate::i18n::Locale;
 use crate::mail::{Detail, DetailStyle};
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -148,7 +149,10 @@ async fn no_items_candidates(ctx: &mut Ctx) -> sqlx::Result<Vec<Event>> {
 #[derive(sqlx::FromRow)]
 pub struct Shift {
     entry: Uuid,
-    pub user_id: Uuid,
+    pub user_id: Option<Uuid>,
+    /// Of who signed up through the link, without an account (`volunteer_guests`)
+    guest_email: Option<String>,
+    guest_locale: Option<Locale>,
     pub title: String,
     pub starts: DateTime<Utc>,
     pub ends: DateTime<Utc>,
@@ -161,10 +165,11 @@ pub struct Shift {
 async fn due_shifts(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<Shift>> {
     let now = Utc::now();
     let shifts: Vec<Shift> = sqlx::query_as(
-        "SELECT v.id AS entry, v.user_id, t.title, to_timestamp(t.starts / 1000.0) AS starts,
+        "SELECT v.id AS entry, v.user_id, g.email AS guest_email, g.locale AS guest_locale, t.title, to_timestamp(t.starts / 1000.0) AS starts,
                 to_timestamp(t.ends / 1000.0) AS ends, v.variant, t.instructions
          FROM volunteer_entries v JOIN volunteer_tasks t ON t.id = v.task_id
-         WHERE v.event_id = $1 AND v.user_id IS NOT NULL
+         LEFT JOIN volunteer_guests g ON g.id = v.guest_id
+         WHERE v.event_id = $1 AND (v.user_id IS NOT NULL OR g.id IS NOT NULL)
            AND v.reminded_for IS DISTINCT FROM t.starts AND t.starts > $2
            AND NOT EXISTS (SELECT 1 FROM event_exclusions x
                            WHERE x.event_id = v.event_id AND x.user_id = v.user_id)
@@ -586,8 +591,9 @@ pub fn pickup_reminder(
     }
 }
 
-/// The reminder of everything a volunteer signed up for the next day.
-pub fn shift_reminder(event: &Event, shifts: &[Shift], t: T) -> Content {
+/// The reminder of everything a volunteer signed up for the next day. Without an account
+/// (`guest`) there is nothing to open but the link in the mail they got when they signed up.
+pub fn shift_reminder(event: &Event, shifts: &[Shift], guest: bool, t: T) -> Content {
     let values = [("event", event.title.as_str())];
     let mut details: Vec<Detail> = shifts
         .iter()
@@ -612,18 +618,27 @@ pub fn shift_reminder(event: &Event, shifts: &[Shift], t: T) -> Content {
             paragraphs.push(line);
         }
     }
-    paragraphs.push(t.t("reminder.shift.cannot", &[]));
+    paragraphs.push(t.t(
+        if guest {
+            "reminder.shift.cannotGuest"
+        } else {
+            "reminder.shift.cannot"
+        },
+        &[],
+    ));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t("reminder.shift.subject", &values),
         heading: t.t("reminder.shift.heading", &[]),
         paragraphs,
         details,
-        link: t.link(
-            "reminder.shift.link",
-            format!("/public-events/{}#mithelfen", event.id),
-        ),
-        category: Some(Category::Reminders),
+        link: t
+            .link(
+                "reminder.shift.link",
+                format!("/public-events/{}#mithelfen", event.id),
+            )
+            .filter(|_| !guest),
+        category: (!guest).then_some(Category::Reminders),
         ..Content::default()
     }
 }
@@ -880,18 +895,20 @@ async fn send_export_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
 }
 
 /// Evening before a shift or a drop-off: one mail per volunteer with everything due then,
-/// once per start time. Guests without account are on the organizer's list only.
+/// once per start time. Who the team wrote down without an account is on its list only.
 async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> {
     let Some(event) = docs::event(ctx.conn(), args.event_id.0).await? else {
         return Ok(0);
     };
-    let mut by_user: Vec<(Uuid, Vec<Shift>)> = Vec::new();
+    let mut by_user: Vec<Vec<Shift>> = Vec::new();
     let mut entries = Vec::new();
     for shift in due_shifts(ctx, event.id).await? {
         entries.push(shift.entry);
-        match by_user.iter_mut().find(|(user, _)| *user == shift.user_id) {
-            Some((_, shifts)) => shifts.push(shift),
-            None => by_user.push((shift.user_id, vec![shift])),
+        let same =
+            |own: &Shift| (own.user_id, &own.guest_email) == (shift.user_id, &shift.guest_email);
+        match by_user.iter_mut().find(|shifts| same(&shifts[0])) {
+            Some(shifts) => shifts.push(shift),
+            None => by_user.push(vec![shift]),
         }
     }
     sql_exec!(
@@ -901,15 +918,17 @@ async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         &entries
     );
     let mut sent = 0;
-    for (user, shifts) in &by_user {
-        notifications::notify_user(
-            ctx,
-            *user,
-            |t: T| shift_reminder(&event, shifts, t),
-            None,
-            Duration::milliseconds(sent * SEND_GAP_MS),
-        )
-        .await?;
+    for shifts in &by_user {
+        let delay = Duration::milliseconds(sent * SEND_GAP_MS);
+        let person = &shifts[0];
+        if let Some(user) = person.user_id {
+            let mail = |t: T| shift_reminder(&event, shifts, false, t);
+            notifications::notify_user(ctx, user, mail, None, delay).await?;
+        } else if let Some(email) = &person.guest_email {
+            let mail = |t: T| shift_reminder(&event, shifts, true, t);
+            let locale = person.guest_locale.unwrap_or_default();
+            notifications::notify_address_after(ctx, email.clone(), locale, mail, delay).await?;
+        }
         sent += 1;
     }
     Ok(sent)

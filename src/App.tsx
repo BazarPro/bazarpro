@@ -48,6 +48,14 @@ import { lazyPage, lazyPart, preloadPages, visitorPage } from './lib/lazyPage';
 // Each page its own chunk: visitors of a public page load only that one, and not
 // the texts of the team's pages (lib/visitorTexts.test.ts)
 const InvitePage = visitorPage(() => import('./pages/public/invite/InvitePage'), 'InvitePage');
+const VolunteerLinkPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerLinkPage'),
+  'VolunteerLinkPage'
+);
+const VolunteerConfirmPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerConfirmPage'),
+  'VolunteerConfirmPage'
+);
 const LoginPage = visitorPage(
   () => import('./pages/public/auth/LoginPage'),
   'LoginPage',
@@ -395,6 +403,11 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
+                          <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
+                          <Route
+                            path="/volunteer/confirm/:token"
+                            element={<VolunteerConfirmPage />}
+                          />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />

@@ -3,6 +3,11 @@
     "invalid": "Check the volunteer plan details.",
     "conflict": "This place is taken, the times overlap or the signup is locked.",
     "off": "The volunteer plan is switched off for this bazaar.",
+    "linkGone": "This link is no longer valid.",
+    "linkClosed": "Signing up through this link is closed right now.",
+    "guestName": "Please enter your name.",
+    "guestTaken": "One of these places has just been taken. Please choose again.",
+    "guestLimit": "There have been a lot of sign-ups just now. Please try again tomorrow or ask the organizer.",
     "inUse": "The volunteer plan cannot be switched off while people are signed up."
   },
   "account": {
@@ -22,7 +27,8 @@
   "broadcast": {
     "bodyLength": "The message needs 10 to {{max}} characters.",
     "importantSent": "An important message was already sent today.",
-    "noRecipients": "No sellers would receive this message.",
+    "noRecipients": "This message would not reach anyone right now.",
+    "taskGone": "One of the chosen shifts no longer exists. Please choose again.",
     "perDay": "At most {{max}} messages per day. Try again tomorrow.",
     "subjectLength": "The subject needs 3 to {{max}} characters."
   },

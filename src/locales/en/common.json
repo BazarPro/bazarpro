@@ -156,8 +156,11 @@
       "pickup": "with items to pick up",
       "unsettled": "not yet settled",
       "withoutItems": "without registered items",
-      "volunteers": "signed-up volunteers"
+      "volunteers": "everyone in the volunteer plan"
     },
+    "checkoutTeam": "cash desk team",
+    "toHelpers_one": " · to {{count}} person ({{audience}})",
+    "toHelpers_other": " · to {{count}} people ({{audience}})",
     "recipients": " · to {{count}} sellers ({{audience}})",
     "important": "Important",
     "new": "New",

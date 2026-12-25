@@ -21,8 +21,11 @@ import {
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { InfoTip } from '../ui/info-tip';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
+import { Switch } from '../ui/switch';
 
 type Props = { event: PlanningEvent; save: SaveVolunteerChange; busy: boolean };
 
@@ -67,6 +70,8 @@ export function TaskEditorDialog({
   const [capacity, setCapacity] = useState<number | undefined>(task?.capacity);
   const [minutes, setMinutes] = useState(0);
   const [permissions, setPermissions] = useState<HelperPermission[]>(task?.permissions ?? []);
+  const [sellers, setSellers] = useState(task?.sellers ?? true);
+  const [external, setExternal] = useState(task?.external ?? false);
   const sum = variants.reduce((total, [, limit]) => total + limit, 0);
   const places = capacity ?? (variants.length ? Math.min(999, sum) : 4);
   const locked = !!task?.taken;
@@ -100,6 +105,8 @@ export function TaskEditorDialog({
               ends: locked ? task.ends : localTime(read('ends')),
               supplies,
               permissions,
+              sellers,
+              external,
               variants: Object.fromEntries(variants.map(([v, n]) => [v.trim(), n])),
             };
             const tasks = minutes ? splitTask(data, minutes) : [data];
@@ -244,6 +251,24 @@ export function TaskEditorDialog({
             {t(supplies ? 'listNote' : 'note')}
             <Input name="instructions" maxLength={500} defaultValue={task?.instructions} />
           </label>
+          <fieldset className="min-w-0 space-y-3 rounded-lg bg-muted p-3 text-sm sm:col-span-2">
+            <legend className="sr-only">{t('whoSigns')}</legend>
+            <p aria-hidden className="font-medium">
+              {t('whoSigns')}
+            </p>
+            <SwitchRow
+              label={t('whoSellers')}
+              info={t('whoSellersInfo')}
+              checked={sellers}
+              onChange={setSellers}
+            />
+            <SwitchRow
+              label={t('whoExternal')}
+              info={t('whoExternalInfo')}
+              checked={external}
+              onChange={setExternal}
+            />
+          </fieldset>
           {!supplies && (
             <fieldset className="min-w-0 space-y-2 rounded-lg bg-muted p-3 text-sm sm:col-span-2">
               <legend className="sr-only">{t('shiftRights')}</legend>
@@ -286,6 +311,31 @@ export function TaskEditorDialog({
   );
 }
 
+function SwitchRow({
+  label,
+  info,
+  checked,
+  onChange,
+}: {
+  label: string;
+  info: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 leading-snug">
+        <Label htmlFor={id} className="inline cursor-pointer font-normal leading-snug">
+          {label}
+        </Label>{' '}
+        <InfoTip className="-my-1">{info}</InfoTip>
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={(on) => onChange(!!on)} />
+    </div>
+  );
+}
+
 /** The start of an empty plan: a proposal from the bazaar's times or an earlier bazaar. */
 export function Templates({ event, save, busy }: Props) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
@@ -297,7 +347,11 @@ export function Templates({ event, save, busy }: Props) {
   const sources =
     events?.filter((e) => e._id !== event._id && e.organizerId === event.organizerId) ?? [];
   const previous = sources.find((e) => e._id === source);
-  const plan = useQuery(api.volunteers.plan, previous ? { eventId: previous._id } : 'skip');
+  // The whole plan: without `roster` the tasks kept from the sellers would be missing
+  const plan = useQuery(
+    api.volunteers.plan,
+    previous ? { eventId: previous._id, roster: true } : 'skip'
+  );
   const [minutes, setMinutes] = useState(0);
   const base = previous
     ? plan

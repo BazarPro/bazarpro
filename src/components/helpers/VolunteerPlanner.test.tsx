@@ -39,6 +39,8 @@ const task = {
   instructions: '',
   variants: {},
   permissions: [],
+  sellers: true,
+  external: false,
 };
 let plan: VolunteerPlan;
 // Radix checkboxes in a form measure themselves

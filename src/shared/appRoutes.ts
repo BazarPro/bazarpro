@@ -21,6 +21,8 @@ export const APP_ROUTES = [
   '/terms',
   '/imprint',
   '/invite/:token',
+  '/volunteer/:token',
+  '/volunteer/confirm/:token',
   '/benachrichtigungen/abbestellen',
   '/products/view/:productId',
   '/p/:productId',

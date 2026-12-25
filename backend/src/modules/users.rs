@@ -556,7 +556,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     })
 }
 
-async fn require_e2e(ctx: &mut Ctx) -> AppResult<()> {
+pub async fn require_e2e(ctx: &mut Ctx) -> AppResult<()> {
     if flags::get(ctx.conn(), flags::E2E_AUTH_SKIP_EMAIL, false).await? {
         Ok(())
     } else {

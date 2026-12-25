@@ -935,7 +935,25 @@
     "send": "Send",
     "pickup": "Only sellers with items still to pick up",
     "withoutItems": "Only sellers without registered items",
-    "volunteers": "Only signed-up volunteers (with an account)"
+    "volunteers": "Everyone in the volunteer plan",
+    "helpers": "Single shifts or the cash desk team",
+    "helper": {
+      "title": "Message to helpers",
+      "text": "Sent by email. Those with an account also find it on the bazaar page. Links stay visible as plain addresses in the text.",
+      "choose": "Who should get it?",
+      "checkoutTeam": "Cash desk team",
+      "checkoutTeamHint": "All helpers who may use the checkout",
+      "signedUp_one": "{{count}} sign-up",
+      "signedUp_other": "{{count}} sign-ups",
+      "recipients_one": "{{count}} person receives the message.",
+      "recipients_other": "{{count}} people receive the message, each only once.",
+      "withoutAddress_one": "{{count}} sign-up without an email address: please tell them yourself.",
+      "withoutAddress_other": "{{count}} sign-ups without an email address: please tell them yourself.",
+      "sendTo_one": "Send to {{count}} person",
+      "sendTo_other": "Send to {{count}} people",
+      "sent_one": "Message sent to {{count}} person",
+      "sent_other": "Message sent to {{count}} people"
+    }
   },
   "staff": {
     "negotiate": "Negotiating",

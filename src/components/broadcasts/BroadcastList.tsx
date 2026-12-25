@@ -49,11 +49,24 @@ export function BroadcastList({
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
-              {broadcast.audience &&
-                t('broadcasts.recipients', {
-                  count: broadcast.recipientCount,
-                  audience: t(`broadcasts.audience.${broadcast.audience}`),
-                })}
+              {broadcast.audience === 'helpers'
+                ? t('broadcasts.toHelpers', {
+                    count: broadcast.recipientCount,
+                    audience: [
+                      ...(broadcast.tasks ?? []),
+                      ...(broadcast.checkoutTeam ? [t('broadcasts.checkoutTeam')] : []),
+                    ].join(', '),
+                  })
+                : broadcast.audience === 'volunteers'
+                  ? t('broadcasts.toHelpers', {
+                      count: broadcast.recipientCount,
+                      audience: t('broadcasts.audience.volunteers'),
+                    })
+                  : broadcast.audience &&
+                    t('broadcasts.recipients', {
+                      count: broadcast.recipientCount,
+                      audience: t(`broadcasts.audience.${broadcast.audience}`),
+                    })}
             </p>
             <p className="mt-2 whitespace-pre-line break-words text-sm">{broadcast.body}</p>
           </li>
