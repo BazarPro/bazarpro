@@ -175,7 +175,7 @@ export function VolunteerTaskDialog({
                           size="sm"
                           variant="soft"
                           disabled={busy}
-                          title={t('volunteers.releaseHint')}
+                          title={t('volunteerPlan.releaseHint', { ns: 'organizer' })}
                           aria-label={t('volunteers.releaseFor', { name })}
                           onClick={() => release(true)}
                         >
@@ -263,7 +263,9 @@ export function VolunteerTaskDialog({
               </ul>
             )}
             {entries.some((entry) => entry.userId || entry.guestEmail) && task.starts > now && (
-              <p className="text-xs text-muted-foreground">{t('volunteers.reminderHint')}</p>
+              <p className="text-xs text-muted-foreground">
+                {t('volunteerPlan.reminderHint', { ns: 'organizer' })}
+              </p>
             )}
           </section>
 
@@ -290,7 +292,7 @@ export function VolunteerTaskDialog({
             )}
             {entries.length > 0 && (
               <Button variant="outline" onClick={onMessage}>
-                <Megaphone /> {t('volunteers.messageTask')}
+                <Megaphone /> {t('volunteerPlan.messageTask', { ns: 'organizer' })}
               </Button>
             )}
             <Button variant="outline" onClick={onEdit}>

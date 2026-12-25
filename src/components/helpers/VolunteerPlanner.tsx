@@ -75,6 +75,7 @@ export function VolunteerPlanner({
   vendors: VendorWithCalculations[];
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const locale = sharedLocale();
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: true });
@@ -241,7 +242,7 @@ export function VolunteerPlanner({
             <div className="flex flex-wrap gap-2 sm:ml-auto">
               {!over && (
                 <Button variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
-                  <Link2 /> {t('link.button')}
+                  <Link2 /> {tPlan('link.button')}
                 </Button>
               )}
               {/* Lower fees for helpers are set with the other fees */}
@@ -448,6 +449,7 @@ function TaskRow({
   onOpen: () => void;
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const free = freePlaces(task);
   return (
     <button
@@ -472,14 +474,14 @@ function TaskRow({
             {task.external && (
               <Link2
                 role="img"
-                aria-label={t('isExternal')}
+                aria-label={tPlan('isExternal')}
                 className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
               />
             )}
             {!task.sellers && (
               <EyeOff
                 role="img"
-                aria-label={t('notForSellers')}
+                aria-label={tPlan('notForSellers')}
                 className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
               />
             )}

@@ -7,8 +7,8 @@ import type { SaveVolunteerChange } from '../../hooks/useVolunteerChange';
 import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { downloadEventQr } from '../../lib/eventQrImage';
+import { getUserFacingErrorMessage } from '../../lib/errors';
 import { getSiteUrl } from '../../lib/seo';
 import {
   byDay,
@@ -41,7 +41,7 @@ export function GuestLinkDialog({
   busy: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers.link' });
+  const { t } = useTranslation('organizer', { keyPrefix: 'volunteerPlan.link' });
   const id = useId();
   const link = useQuery(api.volunteerGuests.getLink, { eventId: event._id });
   const setLink = useMutation(api.volunteerGuests.setLink);
