@@ -249,11 +249,22 @@ pub async fn lock_seller_fees(
     event_id: Uuid,
     seller_id: Uuid,
 ) -> sqlx::Result<()> {
+    lock_fees_of_sellers(conn, event_id, &[seller_id]).await
+}
+
+/// `lock_seller_fees` for several sellers, in the order given: sorted by the caller, so two
+/// of these do not wait for each other.
+pub async fn lock_fees_of_sellers(
+    conn: &mut PgConnection,
+    event_id: Uuid,
+    sellers: &[Uuid],
+) -> sqlx::Result<()> {
     sql_exec!(
         conn,
-        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 301))",
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || s.id::text, 301))
+         FROM unnest($2::uuid[]) AS s (id)",
         event_id,
-        seller_id
+        sellers
     );
     Ok(())
 }
