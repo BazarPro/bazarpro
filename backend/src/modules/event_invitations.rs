@@ -432,8 +432,8 @@ pub async fn reserved_for(
     .await
 }
 
-/// Whether the organizer invited the account, by the list or alone, and it has not joined
-/// since. Without the link their address has to be confirmed: anybody can type one in.
+/// Whether the organizer invited the account to sell, by the list or alone, and it has not
+/// joined since. Without the link their address has to be confirmed: anybody can type one in.
 pub async fn is_invited(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<bool> {
     Ok(sql_scalar!(
         fetch_one,
@@ -441,14 +441,15 @@ pub async fn is_invited(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<
         "SELECT EXISTS (SELECT 1 FROM event_invitations i
                         JOIN users u ON lower(btrim(u.email)) = i.email
                         WHERE i.event_id = $1 AND u.id = $2 AND u.email_verified_at IS NOT NULL
-                          AND i.closed_at IS NULL AND i.sent_at IS NOT NULL)",
+                          AND i.closed_at IS NULL AND i.sent_at IS NOT NULL
+                          AND NOT i.helper)",
         event,
         user
     ))
 }
 
-/// The person says no: their number is free for others, no reminder, and the organizer sees it. The link stays valid, so they
-/// can still change their mind.
+/// The person says no: their number is free for others, no reminder, and the organizer sees
+/// it. The link stays valid, so they can still change their mind.
 async fn decline(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Success> {
     let invitation = by_token(ctx, &args.token)
         .await?

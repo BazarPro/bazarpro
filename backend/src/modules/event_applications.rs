@@ -315,6 +315,7 @@ async fn list(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<Application>> {
               WHERE s.user_id = a.user_id AND e.organizer_id = $2 AND e.end_date < now()) AS earlier
            FROM event_applications a JOIN users u ON u.id = a.user_id
            WHERE a.event_id = $1
+             AND COALESCE(u.status, 'active') NOT IN ('deleted', 'banned')
              AND NOT EXISTS (SELECT 1 FROM event_exclusions x
                              WHERE x.event_id = a.event_id AND x.user_id = a.user_id)
          ) t WHERE status <> 'withdrawn' ORDER BY applied_at, id LIMIT $3"
@@ -383,14 +384,16 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
     // First of all: what is read below holds until the end
     let left = event_seller::places_left(ctx, &event).await?;
     let applications: Vec<ToDecide> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT a.id, a.user_id, a.fee_group_id, {STATUS} AS status FROM event_applications a
-         WHERE a.event_id = $1 AND a.id = ANY($2) ORDER BY a.applied_at, a.id FOR UPDATE"
+        "SELECT a.id, a.user_id, a.fee_group_id, {STATUS} AS status
+         FROM event_applications a JOIN users u ON u.id = a.user_id
+         WHERE a.event_id = $1 AND a.id = ANY($2) AND COALESCE(u.status, 'active') NOT IN ('deleted', 'banned')
+         ORDER BY a.applied_at, a.id FOR UPDATE OF a"
     )))
     .bind(event.id)
     .bind(&ids)
     .fetch_all(ctx.conn())
     .await?;
-    // Withdrawn, decided by somebody else, or of another bazaar
+    // Withdrawn, decided by somebody else, their account gone, or of another bazaar
     let decided = match args.decision {
         Decision::Accept => "accepted",
         Decision::Wait => "waiting",

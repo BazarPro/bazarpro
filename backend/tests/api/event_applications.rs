@@ -367,14 +367,20 @@ async fn invited_people_skip_the_application(db: PgPool) {
     );
     // Applied before the invitation came: joining settles that too
     s.apply(&anna).await.ok();
-    for email in ["anna@test.example", "bea@test.example"] {
+    let (_, cem) = s.seller("Cem").await;
+    for (email, helper) in [
+        ("anna@test.example", false),
+        ("bea@test.example", false),
+        ("cem@test.example", true),
+    ] {
         exec!(
             &s.db,
             "INSERT INTO event_invitations (event_id, email, token_hash, helper, invited_by, sent_at)
-             VALUES ($1, $2, convert_to($2, 'UTF8'), false, $3, now())",
+             VALUES ($1, $2, convert_to($2, 'UTF8'), $4, $3, now())",
             s.event,
             email,
-            s.organizer_id
+            s.organizer_id,
+            helper
         );
     }
     assert_eq!(
@@ -385,11 +391,11 @@ async fn invited_people_skip_the_application(db: PgPool) {
     assert_eq!(s.status(&anna).await, "accepted");
     let list = s.query("eventApplications.list", &s.organizer).await;
     assert_eq!(list[0]["status"], "accepted");
-    // Anybody can type in somebody's address
-    let reply = s
-        .call("eventSeller.joinEvent", json!({}), &unconfirmed)
-        .await;
-    refused(&reply, "join.applicationNeeded");
+    // Anybody can type in somebody's address; asked to help is not chosen as a seller
+    for session in [&unconfirmed, &cem] {
+        let reply = s.call("eventSeller.joinEvent", json!({}), session).await;
+        refused(&reply, "join.applicationNeeded");
+    }
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -508,13 +514,20 @@ async fn applications_go_when_the_bazaar_is_over(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_deleted_account_leaves_no_application(db: PgPool) {
     let s = setup(db, None).await;
-    let (anna, ..) = s.applicant("Anna").await;
+    let (anna, _, application) = s.applicant("Anna").await;
     s.applicant("Bea").await;
     exec!(
         &s.db,
         "UPDATE users SET status = 'deleted', deletion_requested_at = now() - interval '31 days'
          WHERE id = $1",
         anna
+    );
+    // Before that already nobody decides about it any more
+    let list = s.query("eventApplications.list", &s.organizer).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    refused(
+        &s.decide(&[application], "accept").await,
+        "application.changed",
     );
     let done = rpc::call(&s.app.state, None, "users.anonymizeDueAccounts", json!({}))
         .await

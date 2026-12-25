@@ -21,7 +21,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -39,7 +39,6 @@ import { EventLoginHint } from '../../../components/events/EventLoginHint';
 import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
@@ -61,7 +60,6 @@ import { describeRegistration } from '../../../components/participation/registra
 import { eventPhase } from '../../../shared/eventPhase';
 import { publication } from '../../../lib/publication';
 import { Notice } from '../../../components/ui/notice';
-import { MyApplication } from '../../../components/applications/MyApplication';
 import { isPending, STATUS_LOOK } from '../../../components/applications/applicationStatus';
 import { WelcomeText } from '../../../components/events/WelcomeText';
 import { RegionMapLink } from '../../../components/events/RegionMap';
@@ -74,6 +72,14 @@ const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
+);
+const PostRegistrationSuccessDialog = lazyDialog(
+  () => import('../../../components/events/PostRegistrationSuccessDialog'),
+  'PostRegistrationSuccessDialog'
+);
+const MyApplication = lazyPart(
+  () => import('../../../components/applications/MyApplication'),
+  'MyApplication'
 );
 
 /**
