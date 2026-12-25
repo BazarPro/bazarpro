@@ -440,18 +440,18 @@ async fn update_all(ctx: &mut Ctx, product: &Product, args: &UpdateArgs) -> AppR
             product.id
         );
         for event in events {
-            if let Some(event) = docs::event(ctx.conn(), event).await? {
-                if event.end_date >= Utc::now() {
-                    assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
-                    category_limits::assert_space(
-                        ctx,
-                        &event,
-                        product.vendor_id,
-                        args.product_category.0,
-                        Some(product.product_category),
-                    )
-                    .await?;
-                }
+            if let Some(event) = docs::event(ctx.conn(), event).await?
+                && event.end_date >= Utc::now()
+            {
+                assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
+                category_limits::assert_space(
+                    ctx,
+                    &event,
+                    product.vendor_id,
+                    args.product_category.0,
+                    Some(product.product_category),
+                )
+                .await?;
             }
         }
     }
