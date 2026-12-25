@@ -25,9 +25,12 @@ function resolveImport(from: string, path: string): string | undefined {
 function staticImports(file: string, seen: Set<string>) {
   if (seen.has(file)) return;
   seen.add(file);
-  const imports = readFileSync(file, 'utf8').matchAll(
-    /^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'(\.[^']+)'/gm
-  );
+  const code = readFileSync(file, 'utf8');
+  const imports = [
+    ...code.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'(\.[^']+)'/gm),
+    // Loaded later, but without the texts too
+    ...code.matchAll(/visitorPart\(\s*\(\) => import\('([^']+)'\)/g),
+  ];
   for (const [, path] of imports) {
     const target = resolveImport(file, path);
     if (target) staticImports(target, seen);

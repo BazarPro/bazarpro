@@ -1,6 +1,3 @@
-import { VolunteerSignup } from '../../../components/helpers/VolunteerSignup';
-import { EventSchedule } from '../../../components/slots/EventSchedule';
-import { SellerSlots } from '../../../components/slots/SellerSlots';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
@@ -23,7 +20,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, visitorPage, visitorPart } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -73,6 +70,21 @@ const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
+);
+
+// Only for sellers
+const VolunteerSignup = visitorPart(
+  () => import('../../../components/helpers/VolunteerSignup'),
+  'VolunteerSignup'
+);
+// Only for bazaars with time slots or further dates
+const EventSchedule = visitorPart(
+  () => import('../../../components/slots/EventSchedule'),
+  'EventSchedule'
+);
+const SellerSlots = visitorPart(
+  () => import('../../../components/slots/SellerSlots'),
+  'SellerSlots'
 );
 
 /**
@@ -224,6 +236,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
   // Only its team gets to see the page then
   const unpublished = publication(event, now) !== 'published';
+  const features = resolveEventFeatures(event);
   const phase = eventPhase(event, now);
   const isPast = phase === 'ended';
   const status = whenLabel(event, now, phase === 'running');
@@ -413,7 +426,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           <div className="mb-6 space-y-6 empty:hidden">
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
-            <SellerSlots event={event} excluded={!!exclusion} />
+            {features.timeSlots && <SellerSlots event={event} excluded={!!exclusion} />}
           </div>
         )}
 
@@ -426,7 +439,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         <EventProductPreview
           eventId={event._id}
-          comingSoon={phase === 'running' && resolveEventFeatures(event).publicCatalog}
+          comingSoon={phase === 'running' && features.publicCatalog}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -502,7 +515,9 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           </div>
           {/* On phones conditions and contact come before the long description */}
           <div className="space-y-6 max-md:order-first">
-            <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
+            {(features.timeSlots || !!features.extraDates?.length) && (
+              <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
+            )}
             <EventPageSidebar
               event={event}
               conditions={event}
