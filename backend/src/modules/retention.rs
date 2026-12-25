@@ -142,8 +142,8 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     Ok(Done::of(events.len(), args.size()))
 }
 
-/// Settlement over: sold and donated items go with their images, questions and offers; the sales keep
-/// title, category and seller (#167). So do the questions and offers of returned items,
+/// Settlement over: sold and donated items go with their images, questions and offers; the
+/// sales keep title, category and seller (#167). So do the questions and offers of returned items,
 /// and the record of accepted items unless the bazaar keeps one (fixedSellerData).
 async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<Uuid> = sql_scalar!(

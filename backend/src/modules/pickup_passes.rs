@@ -204,13 +204,7 @@ async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
     let now = Utc::now();
     let pickup_end = event.seller_logistics.as_ref().and_then(|l| l.pickup_end);
     let valid_until = event.end_date.max(now).max(pickup_end.unwrap_or(now)) + VALID_AFTER;
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE pickup_passes SET revoked_at = now()
-         WHERE event_id = $1 AND user_id = $2 AND revoked_at IS NULL AND used_at IS NULL",
-        event.id,
-        user
-    );
+    revoke_open(ctx, event.id, user).await?;
     let token = new_token();
     sql_exec!(
         ctx.conn(),
@@ -221,8 +215,25 @@ async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
         token_hash(&token),
         valid_until
     );
-    ctx.touch(Topic::User(user));
     Ok(Created { token, valid_until })
+}
+
+/// The seller's pass that still worked at the bazaar no longer does.
+async fn revoke_open(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> AppResult<()> {
+    let revoked: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE pickup_passes SET revoked_at = now()
+         WHERE event_id = $1 AND user_id = $2 AND revoked_at IS NULL AND used_at IS NULL
+         RETURNING id",
+        event,
+        seller
+    );
+    for pass in revoked {
+        ctx.touch(Topic::PickupPass(pass));
+    }
+    ctx.touch(Topic::User(seller));
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -233,14 +244,7 @@ struct Success {
 /// The seller takes the pass back; whoever holds the link gets nothing any more.
 async fn revoke(ctx: &mut Ctx, args: EventArgs) -> AppResult<Success> {
     let user = ctx.require_user()?;
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE pickup_passes SET revoked_at = now()
-         WHERE event_id = $1 AND user_id = $2 AND revoked_at IS NULL AND used_at IS NULL",
-        args.event_id.0,
-        user
-    );
-    ctx.touch(Topic::User(user));
+    revoke_open(ctx, args.event_id.0, user).await?;
     Ok(Success { success: true })
 }
 
@@ -294,7 +298,7 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Public
         return Ok(None);
     };
     ctx.read(Topic::Event(pass.event_id));
-    ctx.read(Topic::User(pass.user_id));
+    ctx.read(Topic::PickupPass(pass.id));
     let Some(event) = docs::event(ctx.conn(), pass.event_id).await? else {
         return Ok(None);
     };
@@ -458,6 +462,7 @@ async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
         staff,
         items.len() as i32
     );
+    ctx.touch(Topic::PickupPass(pass.id));
     let count = items.len() as i64;
     let title = event.title;
     notifications::notify_user(
