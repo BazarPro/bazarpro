@@ -10,6 +10,7 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/text-area';
 import { Badge } from '../../../../components/ui/badge';
+import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { formatPrice } from '../../../../lib/utils';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { loginPath } from '../../../../lib/loginRedirect';
@@ -179,7 +180,7 @@ export function PublicProductOffer({
                   <Input
                     id="offer-name"
                     autoComplete="name"
-                    maxLength={100}
+                    maxLength={TEXT_LIMITS.personName}
                     value={name}
                     aria-describedby="offer-name-hint"
                     onChange={(e) => setName(e.target.value)}
