@@ -20,7 +20,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
