@@ -41,6 +41,7 @@ mod reminders;
 mod retention;
 mod sale_snapshots;
 mod seed;
+mod seller_notes;
 mod services;
 mod site_pages;
 mod storage;

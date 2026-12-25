@@ -35,6 +35,7 @@ pub mod reminders;
 pub mod retention;
 pub mod sales;
 pub mod seed;
+pub mod seller_notes;
 pub mod seller_numbers;
 pub mod seller_records;
 pub mod services;
@@ -81,6 +82,7 @@ pub fn register_all() -> Registry {
     reminders::register(&mut registry);
     retention::register(&mut registry);
     seed::register(&mut registry);
+    seller_notes::register(&mut registry);
     seller_numbers::register(&mut registry);
     seller_records::register(&mut registry);
     services::register(&mut registry);

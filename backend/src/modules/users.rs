@@ -430,6 +430,8 @@ struct ExportParticipation {
     private_seller_confirmed_at: Option<DateTime<Utc>>,
     /// Name, address and contact as the bazaar keeps them
     recorded_details: Option<serde_json::Value>,
+    /// What the team wrote for the seller (`seller_notes`); its internal note is not in here
+    note_from_team: Option<String>,
 }
 
 #[skip_serializing_none]
@@ -512,8 +514,11 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         fetch_all,
         ctx.conn(),
         "SELECT e.title AS event, s.number AS seller_number, s.payout_received, s.payout_amount,
-                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details
+                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
+                n.text AS note_from_team
          FROM event_sellers s JOIN events e ON e.id = s.event_id
+         LEFT JOIN seller_notes n
+           ON n.event_id = s.event_id AND n.user_id = s.user_id AND n.audience = 'seller'
          WHERE s.user_id = $1 ORDER BY s.created_at",
         id
     );
