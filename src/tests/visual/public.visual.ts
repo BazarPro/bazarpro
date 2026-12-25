@@ -128,6 +128,17 @@ test('bazaar search', async ({ page }) => {
   await snap(page, 'public-search-nothing-found');
 });
 
+test('bazaar search: the map', async ({ page }) => {
+  await page.goto('/bazaars?q=Ulm&km=100&view=map');
+  await expect(page.getByRole('group', { name: /^Karte der gefundenen Basare/ })).toBeVisible();
+  // The point of the place searched for pulses a few times
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'public-search-map');
+  await page.locator('[aria-pressed="false"].absolute').first().click();
+  await expect(page.getByRole('region', { name: 'Ausgewählte Basare' })).toBeVisible();
+  await snap(page, 'public-search-map-card');
+});
+
 const BAZAARS = [
   ['running', KIDS_BAZAAR],
   ['upcoming', SKI_BAZAAR],

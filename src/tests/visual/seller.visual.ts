@@ -126,6 +126,11 @@ test('find a bazaar and register', async ({ page }) => {
   await page.goto('/browse-events');
   await expect(page.getByRole('link', { name: FULL_BAZAAR }).first()).toBeVisible();
   await snap(page, 'seller-browse');
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Benachrichtigen' }),
+    'seller-browse-alert'
+  );
 
   // Registering opens the dialog with the conditions; nothing is sent
   await openAndSnap(
