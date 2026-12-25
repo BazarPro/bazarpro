@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, StickyNote, Trash2 } from 'lucide-react';
+import { AlertTriangle, HandCoins, Loader2, StickyNote, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { ImageWithFallback } from '../../../../../components/ui/image-with-fallback';
 import { InfoTip } from '../../../../../components/ui/info-tip';
 import { Input } from '../../../../../components/ui/input';
+import { Notice } from '../../../../../components/ui/notice';
 import { dateLocale } from '../../../../../i18n/format';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
 import type { Id } from '../../../../../lib/api/types';
@@ -15,6 +16,15 @@ import { formatItemPrice } from '../../../../../lib/productDisplay';
 import { cn, formatPrice } from '../../../../../lib/utils';
 import { commissionOf, leastCommissionApplies } from '../../../../../shared/commission';
 import type { Desk, ResolvedLine } from './desk';
+
+/** Why an item that is not on sale cannot be sold (#480) */
+const PROBLEM_OF_STATUS = {
+  announced: 'notAccepted',
+  sold: 'sold',
+  returned: 'returned',
+  donated: 'donated',
+  rejected: 'rejected',
+} as const;
 
 /** The commission of a direct-sale line; below its full amount the seller's fee cap is reached. */
 function DirectCommission({
@@ -115,24 +125,47 @@ export function CartLine({
         })
       : t('checkout.reservation.held', { number: held.number, name: held.name });
 
+  // A price agreed with somebody (#474): the desk asks who buys before it takes any money
+  const agreed = offers?.find(({ _id }) => _id !== entry.choice && _id !== entry.releaseOffer);
+  const releasedOffer = offers?.find(
+    ({ _id }) => _id !== entry.choice && _id === entry.releaseOffer
+  );
+  const agreedPrice = formatPrice(Math.min(agreed?.amount ?? 0, item?.listPrice ?? 0));
+  const agreedQuestion =
+    agreed &&
+    (agreed.code
+      ? t('checkout.agreed.question', {
+          name: agreed.buyerName,
+          price: agreedPrice,
+          code: agreed.code,
+        })
+      : t('checkout.agreed.questionNoCode', { name: agreed.buyerName, price: agreedPrice }));
+  const releaseOfferId = releasedOffer?._id;
+
   const negotiated = Number(entry.negotiatedInput.replace(',', '.'));
   const line = useMemo<ResolvedLine | undefined>(() => {
-    const problem = (text: string): ResolvedLine => ({
+    const problem = (text: string, outside?: boolean): ResolvedLine => ({
       ok: false,
       problem: text,
       title: item?.title,
+      outside,
     });
     if (noCopy) return problem(t('checkout.problem.noOfflineCopy'));
     if (item === undefined) return undefined;
     if (item === null) return problem(t('checkout.problem.otherEvent'));
-    if (item.sellerPaidOut) return problem(t('checkout.problem.sellerPaid'));
-    if (item.status === 'sold') return problem(t('checkout.problem.sold'));
-    if (item.status !== 'available') return problem(t('checkout.problem.notAccepted'));
-    if (heldForOther) return problem(holdProblem);
+    if (item.sellerPaidOut) return problem(t('checkout.problem.sellerPaid'), true);
+    if (item.status !== 'available') {
+      return problem(t(`checkout.problem.${PROBLEM_OF_STATUS[item.status]}`), true);
+    }
+    if (heldForOther) return problem(holdProblem, true);
+    // Not sellable before it is known whether a price is agreed
+    if (offers === undefined) return undefined;
+    if (agreedQuestion) return problem(agreedQuestion);
     const request = {
       eventProductId: item.eventProductId,
       ...(pickedUp && { reservationId: item.reservation?._id }),
       ...(released && { releaseReservationId: item.reservation?._id }),
+      ...(releaseOfferId && { releaseOfferId }),
     };
     const sale = {
       title: item.title,
@@ -165,7 +198,7 @@ export function CartLine({
       };
     }
     if (entry.choice !== 'list') {
-      const offer = offers?.find((candidate) => candidate._id === entry.choice);
+      const offer = offers.find((candidate) => candidate._id === entry.choice);
       if (!offer) return problem(t('checkout.problem.offerGone'));
       return {
         ok: true,
@@ -188,10 +221,15 @@ export function CartLine({
     holdProblem,
     pickedUp,
     released,
+    agreedQuestion,
+    releaseOfferId,
     t,
   ]);
 
   useEffect(() => onResolved(entry.productId, line), [entry.productId, line, onResolved]);
+
+  /** Nothing is wrong with the item, there is just something to ask */
+  const asksWho = !!agreedQuestion && line?.ok === false && line.problem === agreedQuestion;
 
   const [expanded, setExpanded] = useState(false);
   const hasOptions =
@@ -211,7 +249,7 @@ export function CartLine({
     <li
       className={cn(
         'relative flex gap-2 p-2 first:rounded-t-xl last:rounded-b-xl lg:gap-3 lg:p-3',
-        line && !line.ok && 'bg-destructive/5'
+        line && !line.ok && !asksWho && 'bg-destructive/5'
       )}
       data-testid="checkout-line"
     >
@@ -221,7 +259,7 @@ export function CartLine({
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute inset-0 animate-scanned rounded-[inherit]',
-            line && !line.ok ? 'bg-destructive/25' : 'bg-primary/25'
+            line && !line.ok && !asksWho ? 'bg-destructive/25' : 'bg-primary/25'
           )}
         />
       )}
@@ -313,6 +351,14 @@ export function CartLine({
                 )}
               </span>
             )}
+            {/* Nothing to sell before it is known whether a price is agreed */}
+            {!line && item && !waits && (
+              <Loader2
+                role="status"
+                aria-label={t('checkout.checking')}
+                className="size-4 animate-spin text-muted-foreground"
+              />
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -341,7 +387,7 @@ export function CartLine({
           </p>
         ) : null}
 
-        {hasOptions && item && (
+        {hasOptions && item && !asksWho && (
           <div
             className={cn(
               'flex flex-wrap items-center gap-2 text-sm',
@@ -361,7 +407,7 @@ export function CartLine({
               </option>
               {offers?.map((offer) => (
                 <option key={offer._id} value={offer._id}>
-                  {t('checkout.offer', {
+                  {t('checkout.agreed.option', {
                     name: offer.buyerName,
                     price: formatPrice(Math.min(offer.amount, item.listPrice)),
                   })}
@@ -392,7 +438,49 @@ export function CartLine({
           </div>
         )}
 
-        {line && !line.ok && (
+        {asksWho && item && agreed && (
+          <Notice variant="warning" icon={HandCoins} data-testid="checkout-agreed">
+            <p className="font-medium">{agreedQuestion}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-foreground">
+              <Button
+                size="sm"
+                onClick={() => {
+                  onChange({ choice: agreed._id });
+                  returnFocus?.();
+                }}
+              >
+                {t('checkout.agreed.yes', { price: agreedPrice })}
+              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button size="sm" variant="outline">
+                    {t('checkout.agreed.no')}
+                  </Button>
+                }
+                title={t('checkout.agreed.sellAnywayTitle')}
+                description={t('checkout.agreed.sellAnywayText', {
+                  title: item.title,
+                  name: agreed.buyerName,
+                  price: agreedPrice,
+                })}
+                confirmLabel={t('checkout.reservation.sellAnyway')}
+                destructive
+                onConfirm={() =>
+                  onChange({
+                    releaseOffer: agreed._id,
+                    ...(entry.choice !== 'negotiated' && { choice: 'list' as const }),
+                  })
+                }
+                onCloseAutoFocus={(event) => {
+                  if (!returnFocus) return;
+                  event.preventDefault();
+                  returnFocus();
+                }}
+              />
+            </div>
+          </Notice>
+        )}
+        {line && !line.ok && !asksWho && (
           <p className="flex items-center gap-1 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" /> {line.problem}
           </p>
@@ -431,6 +519,11 @@ export function CartLine({
         {released && line?.ok && (
           <p className="text-sm text-warning-soft-foreground">
             {t('checkout.reservation.released', { name: held.name })}
+          </p>
+        )}
+        {releasedOffer && line?.ok && (
+          <p className="text-sm text-warning-soft-foreground">
+            {t('checkout.agreed.released', { name: releasedOffer.buyerName })}
           </p>
         )}
       </div>

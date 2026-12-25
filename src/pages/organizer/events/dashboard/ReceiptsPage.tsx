@@ -159,7 +159,14 @@ function ReceiptList({ eventId }: { eventId: Id<'events'> }) {
           shown &&
           (search || unassigned
             ? t('receipts.found', { count: shown.total })
-            : t('receipts.count', { count: shown.purchases }))
+            : // Undone purchases stay in the list, so the count names them
+              [
+                t('receipts.count', { count: shown.purchases }),
+                shown.total > shown.purchases &&
+                  t('receipts.cancelledCount', { count: shown.total - shown.purchases }),
+              ]
+                .filter(Boolean)
+                .join(' · '))
         }
       />
       <div className="flex flex-wrap items-center gap-2" id="receipt-list-top">

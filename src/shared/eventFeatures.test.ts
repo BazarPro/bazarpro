@@ -11,6 +11,7 @@ import {
   DEFAULT_EVENT_FEATURES,
   areOffersOpen,
   areQuestionsOpen,
+  discountedPrice,
   getDiscountAvailability,
   getItemRegistrationState,
   getRegistrationState,
@@ -79,6 +80,14 @@ describe('category fields', () => {
 });
 
 describe('event feature helpers', () => {
+  test('a discounted price is a price in cents, half a cent up like on the server', () => {
+    expect(discountedPrice(3.5, 25)).toBe(2.63);
+    // 3.075, which a float holds as a bit less
+    expect(discountedPrice(4.1, 25)).toBe(3.08);
+    expect(discountedPrice(20, 25)).toBe(15);
+    expect(discountedPrice(20)).toBe(20);
+  });
+
   const HOUR = 60 * 60 * 1000;
   const now = 1_800_000_000_000;
   const running = { startDate: now - HOUR, endDate: now + HOUR };

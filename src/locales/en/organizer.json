@@ -817,6 +817,7 @@
     "saving": "Saving…",
     "done": "Done, finish",
     "feeCap": "Fee cap",
+    "rounding": "The commission is worked out for each item and rounded to the cent. The sum can therefore differ by a few cents from the percentage of the total.",
     "commissionGroup": "Commission ({{percent}} %, {{group}})",
     "commissionGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})",
     "running": "The bazaar is still open until {{time}}",
@@ -1009,8 +1010,8 @@
     "provisionalTitle": "These figures are provisional",
     "waiting_one": "{{count}} sale on this device has not been transferred yet.",
     "waiting_other": "{{count}} sales on this device have not been transferred yet.",
-    "conflicts_one": "{{count}} item from an offline sale has not been booked yet.",
-    "conflicts_other": "{{count}} items from offline sales have not been booked yet.",
+    "conflicts_one": "{{count}} item was sold offline but does not count. Please settle it.",
+    "conflicts_other": "{{count}} items were sold offline but do not count. Please settle them.",
     "asOf": "No connection: as of {{time}}.",
     "noConnection": "Without a connection new sales are missing.",
     "show": "View"
@@ -1052,6 +1053,10 @@
     "searchHint": "The receipt number is on the receipt. You can also scan the label of a bought item and choose “Show receipt” there.",
     "count_one": "{{count}} purchase",
     "count_other": "{{count}} purchases",
+    "cancelledCount_one": "{{count}} cancelled",
+    "cancelledCount_other": "{{count}} cancelled",
+    "discounted": "{{price}} € − {{percent}} % discount",
+    "agreed": "Agreed price instead of {{price}} €",
     "found_one": "{{count}} receipt",
     "found_other": "{{count}} receipts",
     "cashier": "Cashier: {{name}}",
@@ -1089,7 +1094,7 @@
     "pdfFailed": "The receipt could not be created.",
     "footnote": "Sold by private persons, the bazaar only acts as an intermediary.",
     "single": "This sale is older than the receipts. Whether other items belonged to it is not stored.",
-    "unbooked": "Paid, but not booked yet. Please settle it in the cash summary:",
+    "unbooked": "Paid, but not a valid sale. Please clear it up in the settlement:",
     "file": "Receipt"
   },
   "products": {
@@ -1733,7 +1738,27 @@
     "complete": "Complete sale",
     "clear": "Clear",
     "removeMarked": "Sort out or remove the marked items to complete.",
+    "agreed": {
+      "question": "{{price}} € are agreed for {{name}} (code {{code}}). Is this the buyer?",
+      "questionNoCode": "{{price}} € are agreed for {{name}}. Is this the buyer?",
+      "yes": "Yes, {{price}} €",
+      "no": "Sell to somebody else",
+      "option": "Agreed with {{name}}: {{price}} €",
+      "sellAnywayTitle": "Sell to somebody else?",
+      "sellAnywayText": "“{{title}}” is promised to {{name}} for {{price}} €. If you sell it to somebody else, {{name}} cannot get it any more.",
+      "released": "Being sold despite the agreement with {{name}}"
+    },
+    "times": {
+      "before": "The bazaar is not until {{date}}. What you sell here counts already.",
+      "after": "The bazaar ended at {{time}}. Sales still count."
+    },
+    "changed": "“{{title}}” cannot be sold any more: {{problem}}",
+    "clearProblemsTitle_one": "Remove {{count}} entry?",
+    "clearProblemsTitle_other": "Remove {{count}} entries?",
     "problem": {
+      "returned": "Returned, no longer on sale.",
+      "donated": "Donated, no longer on sale.",
+      "rejected": "Rejected at intake, not on sale.",
       "otherEvent": "Does not belong to this bazaar.",
       "sellerPaid": "The seller is already settled.",
       "sold": "Already sold.",
@@ -1748,7 +1773,6 @@
     "remove": "Remove from cart",
     "price": "Price",
     "labelPrice": "Label price {{price}} €",
-    "offer": "Offer {{name}}: {{price}} €",
     "negotiated": "Negotiated (from {{min}} €)",
     "negotiatedPrice": "Negotiated price",
     "sum_one": "Total ({{count}} item)",
@@ -1977,7 +2001,9 @@
     "fileNameSellers": "Settlement-sellers",
     "fileNameSales": "Settlement-sales",
     "direct": "paid directly",
-    "feeCap": "Fee cap (€)",
+    "feeCap": "Refunded by cap (€)",
+    "salePayout": "After commission (€)",
+    "discount": "{{percent}} % discount",
     "feeGroup": "Fee group",
     "cardShort": "Keep for 8 years (German tax law, § 147 AO).",
     "incomplete": "Available once all sales of this device are transferred."
@@ -2275,17 +2301,70 @@
     "text": "Check before payout. If needed, return cash or refund card payments via SumUp. Then mark the entry as resolved.",
     "resolve": "Resolved",
     "reason": {
-      "sold": "Already sold at another desk",
-      "sellerPaid": "The seller was already paid out",
-      "gone": "Item no longer at the bazaar",
-      "directSale": "Taken as a direct sale, but the bazaar has no direct sales",
-      "other": "Could not be booked"
+      "sold": "Already sold at another desk.",
+      "sellerPaid": "The seller was already paid out.",
+      "gone": "The item is no longer at the bazaar.",
+      "directSale": "Taken as a direct sale, but the bazaar has no direct sales.",
+      "other": "The sale could not be booked."
     },
     "action": "Offline action",
     "actionRefused": "Intake refused: {{reason}}",
-    "card": "Card",
-    "cardCode": "Card, SumUp {{code}}",
-    "help": "Resolving conflicts"
+    "help": "Resolving conflicts",
+    "surplus": {
+      "cash": {
+        "mine": "You have {{amount}} € too much in the till.",
+        "named": "The desk of {{name}} has {{amount}} € too much.",
+        "unknown": "One desk has {{amount}} € too much."
+      },
+      "card": {
+        "mine": "You charged {{amount}} € too much by card.",
+        "named": "The desk of {{name}} charged {{amount}} € too much by card.",
+        "unknown": "{{amount}} € too much were charged by card."
+      },
+      "commission": {
+        "mine": "You have the commission for a sale of {{amount}} € too much.",
+        "named": "The desk of {{name}} has the commission for a sale of {{amount}} € too much.",
+        "unknown": "One desk has the commission for a sale of {{amount}} € too much."
+      }
+    },
+    "giveBack": {
+      "cash": {
+        "buyer": "Please give it back to the buyer.",
+        "seller": "Please give it back to the seller."
+      },
+      "card": {
+        "buyer": "Please refund it to the buyer’s card.",
+        "seller": "Please refund it to the seller’s card."
+      },
+      "sumUp": {
+        "buyer": "Please refund the buyer via SumUp (payment {{code}}).",
+        "seller": "Please refund the seller via SumUp (payment {{code}})."
+      }
+    },
+    "valid": "Receipt {{number}} is the valid one.",
+    "validBy": "Receipt {{number}} of {{name}} is the valid one.",
+    "atDesk": "“{{title}}” ({{time}}):",
+    "atDeskSettle": "Then have it marked as resolved in the settlement.",
+    "refund": {
+      "title": "Money given back?",
+      "buyer": "Did the buyer get the {{amount}} € back?",
+      "seller": "Did the seller get the {{amount}} € back?",
+      "commission": {
+        "buyer": "Has the commission been given back?",
+        "seller": "Did the seller get the commission back?"
+      },
+      "yes": "Yes, given back",
+      "no": "No, not given back"
+    },
+    "done": {
+      "title_one": "{{count}} resolved conflict",
+      "title_other": "{{count}} resolved conflicts",
+      "refunded": "Money given back",
+      "kept": "Not given back, {{amount}} € too much stay in the till",
+      "keptCard": "Not refunded, {{amount}} € too much stay on the account",
+      "by": "Resolved {{time}} by {{name}}",
+      "at": "Resolved {{time}}"
+    }
   },
   "offlineReady": {
     "preparing": "Loading the bazaar for offline use…",

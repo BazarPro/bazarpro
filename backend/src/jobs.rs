@@ -137,6 +137,18 @@ pub async fn cancel(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
+/// Takes back a job that should not happen any more. True when it had not begun; one that is
+/// running may still get through, but is not tried again.
+pub async fn take_back(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<bool> {
+    let running: Option<bool> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "DELETE FROM jobs WHERE id = $1 RETURNING locked_until IS NOT NULL",
+        id
+    );
+    Ok(running == Some(false))
+}
+
 struct ClaimedJob {
     id: Uuid,
     /// This worker's claim; a worker that took the job over has another one

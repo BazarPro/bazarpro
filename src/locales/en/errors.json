@@ -67,6 +67,7 @@
     "uploadFailed": "The file could not be uploaded. Please try again."
   },
   "checkout": {
+    "priceAgreed": "{{amount}} is agreed with somebody for this item (code {{code}}). Choose the agreed price or deliberately sell the item to somebody else.",
     "reserved": "Reserved for pickup number {{number}}. Call up the reservation, or deliberately sell the item anyway.",
     "beingReserved": "Someone is reserving this item online right now. It is held until {{time}} unless you deliberately sell it anyway.",
     "duplicate": "An item is in the cart twice.",
@@ -237,6 +238,7 @@
     "inUse": "Reservations cannot be switched off while some are still open. Cancel them under “Reservations” first, then everybody gets an email."
   },
   "offer": {
+    "nameRequired": "Please enter your name. The cash desk finds you by it if your offer is accepted.",
     "reserved": "The item is reserved at the moment, so no price offers are possible.",
     "alreadyAcceptedOther": "The seller has already accepted another offer.",
     "alreadyAcceptedYours": "The seller has already accepted an offer from you.",

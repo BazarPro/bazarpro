@@ -17,6 +17,15 @@ const text = (key: string, values?: Record<string, unknown>) =>
 export const boughtItems = (receipt: PurchaseReceipt) =>
   receipt.items.filter((item) => item.cancelledAt === undefined);
 
+/** Why the buyer paid less than the label says (#489): the discount or the agreed price */
+export function priceNote({ listPrice, discountPercent }: PurchaseReceipt['items'][number]) {
+  if (listPrice === undefined) return undefined;
+  const price = formatPrice(listPrice);
+  return discountPercent
+    ? text('discounted', { price, percent: discountPercent })
+    : text('agreed', { price });
+}
+
 /** A direct sale was paid at the item; card and cash are only known for the desk's part. */
 export function paymentText(receipt: PurchaseReceipt): string {
   const items = boughtItems(receipt);
@@ -54,7 +63,11 @@ export function buildReceiptPdf(receipt: PurchaseReceipt): jsPDF {
   y = drawTable(doc, {
     columns: COLUMNS,
     headers: [text('item'), text('price')],
-    rows: boughtItems(receipt).map((item) => [item.title, `${formatPrice(item.amount)} €`]),
+    rows: boughtItems(receipt).map((item) => [
+      // The fonts of a PDF have no minus sign, only the dash of the same width
+      [item.title, priceNote(item)?.replace('−', '–')].filter(Boolean).join('\n'),
+      `${formatPrice(item.amount)} €`,
+    ]),
     y,
     margin: MARGIN,
   });

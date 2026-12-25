@@ -23,7 +23,7 @@ use super::fee_groups::{self, FeeBook};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::{
-    OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
+    self, OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
 use super::receipts::receipt_number;
 use super::reservations::{self, AtSale, Hold};
@@ -78,12 +78,16 @@ struct SaleRequest {
     reservation_id: Option<Id>,
     /// Held by this reservation, but the team sells it to somebody else
     release_reservation_id: Option<Id>,
+    /// Its price is agreed with this offer, but the team sells it to somebody else (#474)
+    release_offer_id: Option<Id>,
 }
 
 struct SoldItem {
     purchase: Uuid,
     product: Product,
     total: Decimal,
+    /// The seller's discount that led to the price
+    discount: Option<Decimal>,
     commission: Decimal,
     payout: Decimal,
     /// Paid to the seller at the item; the desk took only the commission
@@ -91,6 +95,20 @@ struct SoldItem {
 }
 
 impl SoldItem {
+    /// "3,50 € − 25 %" or "12,50 €": the price on the label, where the buyer paid less (#489)
+    fn label_price(&self) -> Option<String> {
+        let label = self.product.price;
+        if self.total >= label {
+            return None;
+        }
+        let discounted =
+            |percent: &Decimal| discounted_price(label, Some(*percent)).cents() == self.total;
+        Some(match self.discount.filter(discounted) {
+            Some(percent) => format!("{} − {} %", format_euro(label), percent.normalize()),
+            None => format_euro(label),
+        })
+    }
+
     /// What the cash desk took for the item: the price, or the commission at a direct sale
     fn taken(&self) -> Decimal {
         docs::desk_takes(self.direct, self.total, self.commission)
@@ -317,6 +335,7 @@ async fn book(
             purchase,
             product,
             total,
+            discount: price.discount,
             commission,
             payout,
             direct,
@@ -349,6 +368,8 @@ async fn sell_event_product(
         offline: false,
     };
     reservations::at_sale(ctx, &item.relation, desk).await?;
+    let known = [&request.offer_id, &request.release_offer_id].map(|id| id.as_ref().map(|id| id.0));
+    offers::assert_not_agreed(ctx, item.relation.id, &known).await?;
     let price = online_price(ctx, &item, request).await?;
     let direct = item.event.resolved_features().direct_sale;
     book(ctx, item, price, desk_sale, direct).await
@@ -452,12 +473,38 @@ async fn claim_desk_sale(
     }
 }
 
-/// One email per seller: a single item, or several items as a list with the total.
+/// A sold item as the mail to its seller names it
+#[derive(sqlx::FromRow)]
+struct MailedSale {
+    purchase: Uuid,
+    title: String,
+    total: Decimal,
+    commission: Decimal,
+    payout: Decimal,
+    direct: bool,
+}
+
+impl From<&SoldItem> for MailedSale {
+    fn from(item: &SoldItem) -> Self {
+        Self {
+            purchase: item.purchase,
+            title: item.product.title.clone(),
+            total: item.total,
+            commission: item.commission,
+            payout: item.payout,
+            direct: item.direct,
+        }
+    }
+}
+
+/// One email per seller: a single item, or several items as a list with the total. The
+/// purchases remember it, so undoing a sale can take it back (`tell_seller_undone`).
 async fn notify_seller(
     ctx: &mut Ctx,
     event: &Event,
     vendor: Uuid,
-    items: &[&SoldItem],
+    items: &[MailedSale],
+    area: Option<Area>,
 ) -> AppResult<()> {
     let title = event.title.clone();
     // A direct sale pays nothing out: the seller has the money and paid the commission
@@ -473,110 +520,145 @@ async fn notify_seller(
     } else {
         (format_deduction, DetailStyle::Sum)
     };
-    if let [item] = items {
-        let (product, total, commission, payout) = (
-            item.product.title.clone(),
-            item.total,
-            item.commission,
-            item.payout,
-        );
-        return notifications::notify_user(
-            ctx,
-            vendor,
-            |t: T| Content {
-                category: Some(Category::Sales),
-                subject: t.t("sale.one.subject", &[("title", &product)]),
-                heading: t.t("sale.one.heading", &[]),
-                paragraphs: vec![t.t("sale.one.text", &[("title", &product), ("event", &title)])],
-                details: [
-                    Some(Detail {
-                        label: t.t("sale.price", &[]),
-                        value: format_euro(total),
-                    }),
-                    Some(Detail {
-                        label: t.t(commission_key, &[]),
-                        value: deducted(commission),
-                    }),
-                    (!direct).then(|| Detail {
-                        label: t.t("sale.payout", &[]),
-                        value: format_euro(payout),
-                    }),
-                ]
-                .into_iter()
-                .flatten()
-                .collect(),
-                detail_style,
-                link: t.link("sale.one.link", "/my-products"),
-                footnote: Some(t.t(footnote_key, &[])),
-                ..Content::default()
-            },
-            Some(Area::Sales),
-            Duration::zero(),
-        )
-        .await;
-    }
     let count = items.len() as i64;
-    let lines: Vec<(String, Decimal)> = items
-        .iter()
-        .map(|item| (item.product.title.clone(), item.total))
-        .collect();
     let commission: Decimal = items.iter().map(|item| item.commission).sum();
     let payout: Decimal = items.iter().map(|item| item.payout).sum();
-    notifications::notify_user(
-        ctx,
-        vendor,
-        |t: T| {
-            let mut details: Vec<Detail> = lines
+    let content = |t: T| {
+        let mut details: Vec<Detail> = match items {
+            [item] => vec![Detail {
+                label: t.t("sale.price", &[]),
+                value: format_euro(item.total),
+            }],
+            _ => items
                 .iter()
-                .map(|(label, total)| Detail {
-                    label: label.clone(),
-                    value: format_euro(*total),
+                .map(|item| Detail {
+                    label: item.title.clone(),
+                    value: format_euro(item.total),
                 })
-                .collect();
+                .collect(),
+        };
+        details.push(Detail {
+            label: t.t(commission_key, &[]),
+            value: deducted(commission),
+        });
+        if !direct {
             details.push(Detail {
-                label: t.t(commission_key, &[]),
-                value: deducted(commission),
+                label: t.t("sale.payout", &[]),
+                value: format_euro(payout),
             });
-            if !direct {
-                details.push(Detail {
-                    label: t.t("sale.payout", &[]),
-                    value: format_euro(payout),
-                });
-            }
-            Content {
-                category: Some(Category::Sales),
+        }
+        let common = Content {
+            category: Some(Category::Sales),
+            details,
+            detail_style,
+            footnote: Some(t.t(footnote_key, &[])),
+            ..Content::default()
+        };
+        match items {
+            [item] => Content {
+                subject: t.t("sale.one.subject", &[("title", &item.title)]),
+                heading: t.t("sale.one.heading", &[]),
+                paragraphs: vec![t.t(
+                    "sale.one.text",
+                    &[("title", &item.title), ("event", &title)],
+                )],
+                link: t.link("sale.one.link", "/my-products"),
+                ..common
+            },
+            _ => Content {
                 subject: t.count("sale.many.subject", count, &[("event", &title)]),
                 heading: t.count("sale.many.heading", count, &[]),
                 paragraphs: vec![t.count("sale.many.text", count, &[("event", &title)])],
-                details,
-                detail_style,
                 link: t.link("sale.many.link", "/my-sales"),
-                footnote: Some(t.t(footnote_key, &[])),
-                ..Content::default()
-            }
-        },
-        Some(Area::Sales),
-        Duration::zero(),
-    )
-    .await
+                ..common
+            },
+        }
+    };
+    let job =
+        notifications::queue_for_user(ctx, vendor, content, area, None, None, Duration::zero())
+            .await?;
+    let purchases: Vec<Uuid> = items.iter().map(|item| item.purchase).collect();
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE purchases SET seller_mail_job = $2 WHERE id = ANY($1)",
+        &purchases,
+        job
+    );
+    Ok(())
 }
 
 /// One email to each seller of the sold items.
 async fn notify_sellers(ctx: &mut Ctx, event: &Event, sold: &[SoldItem]) -> AppResult<()> {
-    let mut by_vendor: Vec<(Uuid, Vec<&SoldItem>)> = Vec::new();
+    let mut by_vendor: Vec<(Uuid, Vec<MailedSale>)> = Vec::new();
     for item in sold {
         match by_vendor
             .iter_mut()
             .find(|(vendor, _)| *vendor == item.product.vendor_id)
         {
-            Some((_, items)) => items.push(item),
-            None => by_vendor.push((item.product.vendor_id, vec![item])),
+            Some((_, items)) => items.push(item.into()),
+            None => by_vendor.push((item.product.vendor_id, vec![item.into()])),
         }
     }
     for (vendor, items) in &by_vendor {
-        notify_seller(ctx, event, *vendor, items).await?;
+        notify_seller(ctx, event, *vendor, items, Some(Area::Sales)).await?;
     }
     Ok(())
+}
+
+/// After a sale was undone its seller must not be left with a mail that promises the money
+/// (#467). Still waiting, the mail is taken back; the other items it named get a new one.
+/// Already out, another one says that the sale does not count.
+async fn tell_seller_undone(
+    ctx: &mut Ctx,
+    event: &Event,
+    vendor: Uuid,
+    title: &str,
+    amount: Decimal,
+    mail: Option<Uuid>,
+) -> AppResult<()> {
+    if let Some(mail) = mail
+        && crate::jobs::take_back(ctx.conn(), mail).await?
+    {
+        let others: Vec<MailedSale> = sql_as!(
+            fetch_all,
+            ctx.conn(),
+            "SELECT id AS purchase, COALESCE(product_title, '') AS title, total_amount AS total,
+                    commission_amount AS commission, payout_amount AS payout, direct_sale AS direct
+             FROM purchases WHERE seller_mail_job = $1 ORDER BY created_at, id",
+            mail
+        );
+        if !others.is_empty() {
+            // The menu has its marker from the first mail
+            notify_seller(ctx, event, vendor, &others, None).await?;
+        }
+        return Ok(());
+    }
+    let amount = format_euro(amount);
+    notifications::notify_user(
+        ctx,
+        vendor,
+        |t: T| {
+            let values = [
+                ("title", title),
+                ("event", event.title.as_str()),
+                ("amount", amount.as_str()),
+            ];
+            Content {
+                category: Some(Category::Sales),
+                subject: t.t("sale.undone.subject", &values),
+                heading: t.t("sale.undone.heading", &[]),
+                paragraphs: vec![
+                    t.t("sale.undone.text", &values),
+                    t.t("sale.undone.next", &[]),
+                ],
+                link: t.link("sale.many.link", "/my-sales"),
+                ..Content::default()
+            }
+        },
+        None,
+        Duration::zero(),
+    )
+    .await
 }
 
 /// The buyer's receipt; the address is used for this email only, in the language of the
@@ -602,6 +684,7 @@ async fn send_receipt(
             item.total,
             format!("/products/view/{}", item.product.id),
         );
+        let label_price = item.label_price();
         return notifications::notify_address(ctx, address, locale, |t: T| {
             let mut details = vec![Detail {
                 label: t.t("receipt.item", &[]),
@@ -614,6 +697,12 @@ async fn send_receipt(
                 },
                 value: a.value.clone(),
             }));
+            if let Some(price) = &label_price {
+                details.push(Detail {
+                    label: t.t("receipt.labelPrice", &[]),
+                    value: price.clone(),
+                });
+            }
             details.push(Detail {
                 label: t.t("receipt.paid", &[]),
                 value: format_euro(total),
@@ -638,7 +727,14 @@ async fn send_receipt(
     let count = items.len() as i64;
     let lines: Vec<(String, Decimal)> = items
         .iter()
-        .map(|item| (item.product.title.clone(), item.total))
+        .map(|item| {
+            let title = &item.product.title;
+            let label = match item.label_price() {
+                Some(price) => format!("{title} ({price})"),
+                None => title.clone(),
+            };
+            (label, item.total)
+        })
         .collect();
     let paid: Decimal = items.iter().map(|item| item.total).sum();
     notifications::notify_address(ctx, address, locale, |t: T| {
@@ -700,12 +796,13 @@ async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
         negotiated_price: args.negotiated_price,
         reservation_id: None,
         release_reservation_id: None,
+        release_offer_id: None,
     };
     let event = selling_event(ctx, request.event_product_id.0).await?;
     let sale = DeskSale::now(Uuid::new_v4(), PaymentMethod::Cash);
     claim_desk_sale(ctx, sale, None, event, user).await?;
     let (event, sold) = sell_event_product(ctx, event, &request, sale).await?;
-    notify_seller(ctx, &event, sold.product.vendor_id, &[&sold]).await?;
+    notify_sellers(ctx, &event, std::slice::from_ref(&sold)).await?;
     let purchase = sold.purchase;
     if let Some(address) = address {
         let locale = cash_desk_locale(ctx, user).await?;
@@ -1121,6 +1218,9 @@ struct OfflineItem {
     offer_id: Option<Id>,
     /// Picked up with this reservation, called up from the copy
     reservation_id: Option<Id>,
+    /// Direct sale: the commission the desk took. Only for the conflict, should the item not
+    /// be booked; missing from older apps
+    taken: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -1277,7 +1377,8 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
                     sold.push(book(ctx, item, price, desk_sale, direct).await?.1)
                 }
                 Err(reason) => {
-                    record_conflict(ctx, desk_sale.id, event_id, request, reason).await?;
+                    let direct = sale.direct_sale == Some(true);
+                    record_conflict(ctx, desk_sale.id, event_id, request, direct, reason).await?;
                     conflicts.push(request.product_id.0);
                 }
             }
@@ -1327,12 +1428,19 @@ async fn record_conflict(
     desk_sale: Uuid,
     event: Uuid,
     request: &OfflineItem,
+    direct: bool,
     reason: &str,
 ) -> AppResult<()> {
+    let taken = request
+        .taken
+        .filter(|_| direct)
+        .and_then(money)
+        .filter(|taken| *taken >= Decimal::ZERO && *taken <= super::products::MAX_WHOLE_PRICE);
     sqlx::query(
-        "INSERT INTO sale_conflicts (desk_sale_id, event_id, product_id, title, amount, reason)
+        "INSERT INTO sale_conflicts (desk_sale_id, event_id, product_id, title, amount, reason,
+           direct_sale, taken)
          VALUES ($1, $2, (SELECT id FROM products WHERE id = $3),
-           COALESCE((SELECT title FROM products WHERE id = $3), $4), $5, $6)",
+           COALESCE((SELECT title FROM products WHERE id = $3), $4), $5, $6, $7, $8)",
     )
     .bind(desk_sale)
     .bind(event)
@@ -1346,6 +1454,8 @@ async fn record_conflict(
             .unwrap_or_default(),
     )
     .bind(reason)
+    .bind(direct)
+    .bind(taken)
     .execute(ctx.conn())
     .await?;
     Ok(())
@@ -1370,31 +1480,65 @@ struct SaleConflict {
     card_transaction_code: Option<String>,
     #[serde(with = "ms_opt")]
     resolved_at: Option<DateTime<Utc>>,
+    resolved_by: Option<String>,
+    /// Whether the buyer got the money back; missing where nobody was asked
+    refunded: Option<bool>,
+    /// The buyer paid the seller at the item, the desk took only the commission
+    direct_sale: bool,
+    /// What the desk took: the amount, at a direct sale the commission (missing: not known)
+    taken: Option<Decimal>,
+    /// Sold by the person who asks: their desk shows it until it is settled
+    mine: bool,
+    /// The sale of the item that counts, while there is one: its receipt and who sold it
+    #[sqlx(default)]
+    valid_receipt: Option<String>,
+    valid_cashier: Option<String>,
+    #[serde(skip)]
+    valid_sale: Option<Uuid>,
 }
 
 /// Items of offline sales, and of card payments, that could not be booked; open ones
 /// first. Event team only.
 async fn get_sale_conflicts(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<Vec<SaleConflict>> {
-    require_team(ctx, args.event_id.0).await?;
+    let user = require_team(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
-    Ok(sql_as!(
+    let mut conflicts: Vec<SaleConflict> = sql_as!(
         fetch_all,
         ctx.conn(),
         "SELECT c.id, c.product_id, c.title, c.amount, c.reason, d.sold_at, u.name AS cashier,
-                d.payment_method::text AS payment_method, d.card_transaction_code, c.resolved_at
+                d.payment_method::text AS payment_method, d.card_transaction_code, c.resolved_at,
+                r.name AS resolved_by, c.refunded, c.direct_sale,
+                CASE WHEN c.direct_sale THEN c.taken ELSE c.amount END AS taken,
+                d.user_id IS NOT DISTINCT FROM $2 AS mine,
+                valid.sale AS valid_sale, valid.cashier AS valid_cashier
          FROM sale_conflicts c
          JOIN desk_sales d ON d.id = c.desk_sale_id
          LEFT JOIN users u ON u.id = d.user_id
+         LEFT JOIN users r ON r.id = c.resolved_by
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(p.desk_sale_id, p.id) AS sale, vu.name AS cashier
+           FROM purchases p
+           LEFT JOIN desk_sales vd ON vd.id = p.desk_sale_id
+           LEFT JOIN users vu ON vu.id = vd.user_id
+           WHERE p.event_id = c.event_id AND p.product_id = c.product_id
+           ORDER BY p.created_at DESC LIMIT 1) valid ON true
          WHERE c.event_id = $1
-         ORDER BY c.resolved_at IS NOT NULL, d.sold_at",
-        args.event_id.0
-    ))
+         ORDER BY c.resolved_at IS NOT NULL, c.resolved_at DESC, d.sold_at",
+        args.event_id.0,
+        user
+    );
+    for conflict in &mut conflicts {
+        conflict.valid_receipt = conflict.valid_sale.map(receipt_number);
+    }
+    Ok(conflicts)
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ConflictArgs {
     conflict_id: Id,
+    /// Whether the buyer got the money back
+    refunded: Option<bool>,
 }
 
 /// The team settled a conflict by hand (money back to the buyer, or booked otherwise).
@@ -1410,10 +1554,11 @@ async fn resolve_sale_conflict(ctx: &mut Ctx, args: ConflictArgs) -> AppResult<S
     check_sale_permission(ctx, event).await?;
     sql_exec!(
         ctx.conn(),
-        "UPDATE sale_conflicts SET resolved_at = now(), resolved_by = $2
+        "UPDATE sale_conflicts SET resolved_at = now(), resolved_by = $2, refunded = $3
          WHERE id = $1 AND resolved_at IS NULL",
         args.conflict_id.0,
-        user
+        user,
+        args.refunded
     );
     ctx.touch(Topic::Event(event));
     Ok(Success { success: true })
@@ -1459,7 +1604,7 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     {
         sales::lock_seller_fees(ctx.conn(), event.id, product.vendor_id).await?;
     }
-    let deleted: Option<(Option<Uuid>, bool)> = sql_as!(
+    let deleted: Option<(Option<Uuid>, bool, Decimal, Option<Uuid>)> = sql_as!(
         fetch_optional,
         ctx.conn(),
         // The buyer's receipt still shows the item, as cancelled (receipts.rs)
@@ -1474,7 +1619,7 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
            SELECT event_id, desk_sale_id, id, COALESCE(product_title, $4), seller_number,
              total_amount, direct_sale, payment_method, created_at, $5
            FROM undone)
-         SELECT offer_id, direct_sale FROM undone",
+         SELECT offer_id, direct_sale, total_amount, seller_mail_job FROM undone",
         relation.event_id,
         product.vendor_id,
         product.id,
@@ -1483,10 +1628,13 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     );
     // The commission of an undone direct sale no longer counts towards the fee cap: the
     // seller's later direct sales owe theirs again, up to the cap
-    if let Some((_, true)) = deleted {
+    if let Some((_, true, ..)) = deleted {
         sales::recap_seller_direct_sales(ctx.conn(), &event, product.vendor_id).await?;
     }
-    let offer = deleted.map(|(offer, _)| offer);
+    if let Some((.., amount, mail)) = deleted {
+        tell_seller_undone(ctx, &event, product.vendor_id, &product.title, amount, mail).await?;
+    }
+    let offer = deleted.map(|(offer, ..)| offer);
     // The buyer gets their deal back, so the offer can be redeemed at the next sale
     if let Some(Some(offer)) = offer {
         sql_exec!(

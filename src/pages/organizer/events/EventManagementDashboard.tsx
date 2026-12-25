@@ -8,6 +8,7 @@ import { figuresPhase, organizerStepStates, stepFigures } from '../../../lib/nex
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
 import { StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
+import { DiscountPhase } from '../../../components/events/DiscountPhase';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
 import { PublicationNotice } from '../../../components/events/PublicationNotice';
 import { EventShareActions } from '../../../components/events/EventShareActions';
@@ -267,6 +268,7 @@ export function EventManagementDashboard() {
         </header>
 
         <div className="space-y-4">
+          <DiscountPhase event={event} />
           <OverviewFigures
             eventId={eventId}
             phase={phase}

@@ -55,7 +55,7 @@ export function CashReconciliationPage() {
     return (
       <div className="page-wide space-y-6 pb-10">
         <PageHeader title={t('cash.title')} />
-        {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
+        {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} history />}
         {can('payout') && (
           <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
         )}
@@ -102,7 +102,7 @@ export function CashReconciliationPage() {
         }
       />
 
-      {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} />}
+      {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} history />}
 
       {/* The one figure that matters, how it splits up, and the one thing to do */}
       <Card>

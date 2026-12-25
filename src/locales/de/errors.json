@@ -67,6 +67,7 @@
     "uploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es noch einmal."
   },
   "checkout": {
+    "priceAgreed": "Für diesen Artikel sind {{amount}} mit jemandem vereinbart (Code {{code}}). Wähle den vereinbarten Preis oder verkaufe den Artikel bewusst an jemand anderen.",
     "reserved": "Reserviert für Abholnummer {{number}}. Rufe die Reservierung ab oder verkaufe den Artikel bewusst trotzdem.",
     "beingReserved": "Jemand reserviert den Artikel gerade online. Bis {{time}} Uhr ist er festgehalten, wenn du ihn nicht bewusst trotzdem verkaufst.",
     "duplicate": "Ein Artikel liegt doppelt im Warenkorb.",
@@ -237,6 +238,7 @@
     "inUse": "Die Reservierungen lassen sich nicht ausschalten, solange noch welche offen sind. Hebe sie zuerst unter „Reservierungen“ auf, dann bekommen alle eine Mail."
   },
   "offer": {
+    "nameRequired": "Bitte gib deinen Namen an. Damit findet dich die Kasse, wenn dein Vorschlag angenommen wird.",
     "reserved": "Der Artikel ist gerade reserviert, dafür sind keine Preisvorschläge möglich.",
     "alreadyAcceptedOther": "Der Verkäufer hat bereits einen anderen Vorschlag angenommen.",
     "alreadyAcceptedYours": "Der Verkäufer hat bereits einen Vorschlag von dir angenommen.",

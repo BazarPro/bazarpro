@@ -11,6 +11,7 @@ import {
   boughtItems,
   downloadReceipt,
   paymentText,
+  priceNote,
   receiptDate,
 } from '../../../../../lib/receiptPdf';
 import { cn, formatPrice } from '../../../../../lib/utils';
@@ -69,6 +70,7 @@ export function ReceiptView({ receipt }: { receipt: PurchaseReceipt }) {
                       </span>
                       <span className="block text-sm text-muted-foreground">
                         {[
+                          priceNote(item),
                           item.sellerNumber !== undefined &&
                             t('receipts.sellerNumber', { number: item.sellerNumber }),
                           item.directSale && t('receipts.direct'),
@@ -144,7 +146,10 @@ function ReceiptPrint({ receipt }: { receipt: PurchaseReceipt }) {
       <ul className="my-3 border-y border-black py-1">
         {boughtItems(receipt).map((item, index) => (
           <li key={index} className="flex justify-between gap-4 break-inside-avoid py-1">
-            <span className="min-w-0 wrap-anywhere">{item.title}</span>
+            <span className="min-w-0 wrap-anywhere">
+              {item.title}
+              {priceNote(item) && <span className="block text-xs">{priceNote(item)}</span>}
+            </span>
             <span className="whitespace-nowrap">{formatPrice(item.amount)} €</span>
           </li>
         ))}

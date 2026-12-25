@@ -1,4 +1,10 @@
 {
+  "discountPhase": {
+    "since": "Discounts since {{time}}, up to {{percent}} %",
+    "info": "Sellers lower their prices themselves, each for their own items. The cash desk uses the lower price.",
+    "seller": "You can lower the prices of your items now. The cash desk uses the new price right away.",
+    "toItems": "To my items"
+  },
   "volunteers": {
     "toCheck": "To check",
     "toRelease": "Release pending",

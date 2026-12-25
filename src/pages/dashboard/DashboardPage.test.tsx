@@ -112,6 +112,23 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('region', { name: 'Meine Basare' })).toBeInTheDocument();
   });
 
+  it('tells sellers with items there that prices may come down now (#489)', () => {
+    const running = {
+      ...kita,
+      startDate: now - DAY / 24,
+      endDate: now + DAY / 24,
+      features: { discounts: true, discountStartsAt: now - 1000, maxDiscountPercent: 50 },
+    };
+    seller({
+      'events.getMyRegisteredEvents': [running, { ...running, _id: 'e2', title: 'Ohne Artikel' }],
+    });
+    renderAt(<DashboardPage />);
+    const hint = screen.getByTestId('discount-phase');
+    expect(hint).toHaveTextContent(/Rabattphase seit \d+:\d\d Uhr, bis zu 50 %/);
+    fireEvent.click(within(hint).getByRole('link', { name: 'Zu meinen Artikeln' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-products|{"filterEvent":"e1"}');
+  });
+
   it('leads to the items of that bazaar', () => {
     seller();
     renderAt(<DashboardPage />);

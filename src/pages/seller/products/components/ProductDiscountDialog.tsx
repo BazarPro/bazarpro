@@ -13,6 +13,7 @@ import {
 import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { formatPrice } from '../../../../lib/utils';
+import { discountedPrice } from '../../../../shared/eventFeatures';
 import { Trans, useTranslation } from 'react-i18next';
 
 interface ProductDiscountDialogProps {
@@ -47,7 +48,8 @@ export function ProductDiscountDialog({
     }
   }, [open, currentDiscount]);
 
-  const discountedPrice = originalPrice * (1 - discount / 100);
+  // Rounded as at the cash desk; the reduction is what is left, so both sum up (#489)
+  const newPrice = discountedPrice(originalPrice, discount);
   // Discounts never go down. If the organizer lowered the maximum below the current
   // discount, the discount stays as it is and cannot be raised any further.
   const atMaximum = currentDiscount >= maxDiscount;
@@ -90,7 +92,7 @@ export function ProductDiscountDialog({
                     {t('discountDialog.discount', { percent: discount })}
                   </Label>
                   <span className="text-sm font-medium text-destructive">
-                    -{formatPrice(originalPrice - discountedPrice)} €
+                    −{formatPrice(originalPrice - newPrice)} €
                   </span>
                 </div>
                 <input
@@ -118,7 +120,7 @@ export function ProductDiscountDialog({
               <div className="flex justify-between font-bold text-lg">
                 <span>{t('discountDialog.newPrice')}</span>
                 <span className={discount > 0 ? 'text-destructive' : ''}>
-                  {formatItemPrice(discountedPrice)}
+                  {formatItemPrice(newPrice)}
                 </span>
               </div>
             </div>
@@ -148,7 +150,7 @@ export function ProductDiscountDialog({
             values={{
               title: productTitle,
               percent: discount,
-              price: formatPrice(discountedPrice),
+              price: formatPrice(newPrice),
             }}
             components={{ b: <b />, br: <br /> }}
           />

@@ -226,8 +226,8 @@
       "subject": "Your price offer for “{{title}}” was accepted",
       "heading": "Offer accepted",
       "text": "The seller agrees to {{amount}} for “{{title}}”.",
-      "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name, the agreed price is stored there.",
-      "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name, the agreed price is stored there."
+      "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name and the code {{code}}, the agreed price is stored there.",
+      "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name and the code {{code}}, the agreed price is stored there."
     },
     "countered": {
       "subject": "Agreed for {{amount}}: “{{title}}”",
@@ -289,9 +289,16 @@
       "text_one": "{{count}} of your items was just sold at “{{event}}”.",
       "text_other": "{{count}} of your items were just sold at “{{event}}”.",
       "link": "My sales"
+    },
+    "undone": {
+      "subject": "Sale cancelled: {{title}}",
+      "heading": "The sale was cancelled",
+      "text": "The sale of “{{title}}” for {{amount}} at “{{event}}” was cancelled at the cash desk. The email about this sale no longer applies.",
+      "next": "The item is on sale again. There is nothing you need to do."
     }
   },
   "receipt": {
+    "labelPrice": "Label price",
     "withdrawn": "Consent to share contact details withdrawn",
     "remove": "Stop using and delete this buyer’s details unless another legal basis permits retention.",
     "proof": "Open purchase records (30 days)",

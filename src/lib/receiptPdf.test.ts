@@ -2,7 +2,7 @@ import type { jsPDF } from 'jspdf';
 import { describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import type { PurchaseReceipt } from './api/types';
-import { buildReceiptPdf, downloadReceipt, paymentText } from './receiptPdf';
+import { buildReceiptPdf, downloadReceipt, paymentText, priceNote } from './receiptPdf';
 import { savePdf } from './saveFile';
 
 vi.mock('./saveFile', () => ({ savePdf: vi.fn() }));
@@ -39,6 +39,20 @@ describe('the receipt handed out again (#433)', () => {
     const text = written(buildReceiptPdf(receipt));
     for (const part of ['Lena Kasse', '4711', 'Zu kleine Jacke', 'Offener Posten'])
       expect(text).not.toContain(part);
+  });
+  it('says why less was paid than the label shows (#489)', () => {
+    const [bike, puzzle] = receipt.items;
+    const items = [
+      { ...bike, amount: 2.63, listPrice: 3.5, discountPercent: 25 },
+      { ...puzzle, amount: 3, listPrice: 3.5 },
+    ];
+    const doc = buildReceiptPdf({ ...receipt, items });
+    // The minus sign is not in the fonts of a PDF
+    expect(written(doc)).toContain('25 % Rabatt');
+    expect(written(doc)).not.toContain('−');
+    expect(written(doc)).toContain('Vereinbarter Preis statt 3,50');
+    expect(priceNote(items[0])).toBe('3,50 € − 25 % Rabatt');
+    expect(priceNote(bike)).toBeUndefined();
   });
   it('continues long purchases on the next page', () => {
     const items = Array.from({ length: 80 }, (_, index) => ({

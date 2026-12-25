@@ -34,9 +34,16 @@ export type ResolvedLine =
         negotiatedPrice?: number;
         reservationId?: Id<'reservations'>;
         releaseReservationId?: Id<'reservations'>;
+        releaseOfferId?: Id<'productOffers'>;
       };
     }
-  | { ok: false; problem: string; title?: string };
+  | {
+      ok: false;
+      problem: string;
+      title?: string;
+      /** Not by a choice at this desk: e.g. sold at another one meanwhile */
+      outside?: boolean;
+    };
 
 export type ReadyLine = Extract<ResolvedLine, { ok: true }>;
 
@@ -80,7 +87,14 @@ export interface Desk {
   /** Marks the desk as practice and leaves out receipts and proofs */
   training: boolean;
   event:
-    | { title: string; commission: number; features?: Partial<StoredEventFeatures> }
+    | {
+        title: string;
+        commission: number;
+        features?: Partial<StoredEventFeatures>;
+        /** Missing in a training run, which does not depend on the day */
+        startDate?: number;
+        endDate?: number;
+      }
     | null
     | undefined;
   /** What a scanned or typed code stands for */

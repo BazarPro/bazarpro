@@ -644,6 +644,10 @@ export type PurchaseReceipt = {
     /** For the team; not on the buyer's print */
     sellerNumber?: number;
     amount: number;
+    /** The price on the label, where the buyer paid less */
+    listPrice?: number;
+    /** ... because of the seller's discount; else the price was agreed */
+    discountPercent?: number;
     directSale: boolean;
     cancelledAt?: number;
   }[];
@@ -865,6 +869,8 @@ export type SettlementSale = {
   category: string;
   sellerNumber?: number | undefined;
   listPrice: number;
+  /** The seller's discount, when the item was sold with one */
+  discountPercent?: number | undefined;
   totalAmount: number;
   priceSource: SaleInfo['priceSource'];
   commission: number;
@@ -3836,6 +3842,8 @@ export interface Api {
         message?: string | undefined;
         productId: Id<'products'>;
         amount: number;
+        /** For an account without a name */
+        name?: string | undefined;
       },
       Id<'productOffers'>
     >;
@@ -3888,6 +3896,8 @@ export interface Api {
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
         buyerName: string;
+        /** Of an accepted offer: the buyer shows it at the cash desk */
+        code?: string;
       } | null
     >;
     /** The seller accepted the offer of someone else: no new ones */
@@ -3904,6 +3914,8 @@ export interface Api {
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
+        /** What the buyer shows; missing in a copy from before it existed */
+        code?: string;
       }[]
     >;
   };
@@ -4178,6 +4190,8 @@ export interface Api {
           reservationId?: Id<'reservations'> | undefined;
           /** Sold to somebody else although this reservation holds it */
           releaseReservationId?: Id<'reservations'> | undefined;
+          /** The price is agreed with this offer, but the item goes to somebody else */
+          releaseOfferId?: Id<'productOffers'> | undefined;
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;
@@ -4254,6 +4268,8 @@ export interface Api {
             priceSource: 'list' | 'offer' | 'negotiated';
             offerId?: Id<'productOffers'> | undefined;
             reservationId?: Id<'reservations'> | undefined;
+            /** Direct sale: the commission the desk took */
+            taken?: number | undefined;
           }[];
         }[];
       },
@@ -4279,11 +4295,23 @@ export interface Api {
         paymentMethod: PaymentMethod;
         cardTransactionCode?: string;
         resolvedAt?: number;
+        resolvedBy?: string;
+        /** Whether the buyer got the money back; missing where nobody was asked */
+        refunded?: boolean;
+        /** The buyer paid the seller, the desk took only the commission */
+        directSale?: boolean;
+        /** What the desk took; missing when not known */
+        taken?: number;
+        /** Sold by the viewer */
+        mine?: boolean;
+        /** The sale of the item that counts */
+        validReceipt?: string;
+        validCashier?: string;
       }[]
     >;
     resolveSaleConflict: FunctionReference<
       'mutation',
-      { conflictId: string },
+      { conflictId: string; refunded?: boolean },
       { success: boolean }
     >;
     undoSale: FunctionReference<

@@ -21,6 +21,7 @@ use super::features::are_offers_open;
 use super::notifications::{self, Area, Category, Content, T, format_euro};
 use super::purchases::current_list_price;
 use super::reservations;
+use super::text_limits;
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -93,6 +94,8 @@ struct MakeArgs {
     product_id: Id,
     amount: f64,
     message: Option<String>,
+    /// For an account without a name: the cash desk asks for it
+    name: Option<String>,
 }
 
 /// A buyer proposes (or changes) a price for an item at its next event; the event must
@@ -136,6 +139,7 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     if amount >= list_price {
         return Err(AppError::bad_request("offer.belowPrice"));
     }
+    ensure_name(ctx, user, args.name.as_deref()).await?;
     let message: Option<String> = args
         .message
         .map(|m| {
@@ -219,6 +223,75 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     )
     .await?;
     Ok(id)
+}
+
+/// An agreed price belongs to a person the cash desk can ask for (#474): an account without
+/// a name gets the one typed with the offer.
+async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResult<()> {
+    let known = docs::user(ctx.conn(), user)
+        .await?
+        .is_some_and(|user| !person_name(&user).is_empty());
+    if known {
+        return Ok(());
+    }
+    let name = typed.unwrap_or_default().trim();
+    if name.is_empty() {
+        return Err(AppError::bad_request("offer.nameRequired"));
+    }
+    text_limits::check("personName", name, None)?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET name = $2 WHERE id = $1",
+        user,
+        name
+    );
+    ctx.touch(Topic::User(user));
+    Ok(())
+}
+
+/// First and last name, else the name of the account; empty without either.
+fn person_name(user: &User) -> String {
+    let full = [&user.first_name, &user.last_name]
+        .into_iter()
+        .filter_map(|part| part.as_deref().map(str::trim))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if !full.is_empty() {
+        return full;
+    }
+    user.name.as_deref().unwrap_or_default().trim().to_owned()
+}
+
+/// The code the buyer shows at the cash desk, next to their name; the desk sees the same.
+/// It only tells people apart, so it comes from the ID and is not stored.
+fn offer_code(offer: Uuid) -> String {
+    format!("{:04}", offer.as_u128() % 10_000)
+}
+
+/// Before a sale at an online desk: a price agreed with somebody must not get lost in
+/// silence (#474). `known`: the offer the sale redeems, and the one the team was asked about
+/// and sells the item to somebody else anyway.
+pub async fn assert_not_agreed(
+    ctx: &mut Ctx,
+    event_product: Uuid,
+    known: &[Option<Uuid>],
+) -> AppResult<()> {
+    let agreed = offers_for(ctx, event_product)
+        .await?
+        .into_iter()
+        .find(|offer| offer.status == "accepted" && !known.contains(&Some(offer.id)));
+    let Some(offer) = agreed else {
+        return Ok(());
+    };
+    Err(AppError::coded(
+        axum::http::StatusCode::CONFLICT,
+        "checkout.priceAgreed",
+        &[
+            ("amount", &format_euro(offer.amount)),
+            ("code", &offer_code(offer.id)),
+        ],
+    ))
 }
 
 fn touch_offer(ctx: &mut Ctx, product: &Product, buyer: Uuid) {
@@ -365,6 +438,7 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
     );
     let amount = format_euro(countered.unwrap_or(offer.amount));
     let proposed = format_euro(offer.amount);
+    let code = offer_code(offer.id);
     let event_title = event.as_ref().map(|e| e.title.clone());
     let accept = args.accept;
     notifications::notify_user(
@@ -409,8 +483,8 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
                     )
                 }];
                 paragraphs.push(match &event_title {
-                    Some(event) => t.t("offer.accepted.payAt", &[("event", event)]),
-                    None => t.t("offer.accepted.payAtEvent", &[]),
+                    Some(event) => t.t("offer.accepted.payAt", &[("event", event), ("code", &code)]),
+                    None => t.t("offer.accepted.payAtEvent", &[("code", &code)]),
                 });
                 if countered.is_some() {
                     paragraphs.push(t.t("offer.countered.free", &[]));
@@ -475,6 +549,8 @@ pub struct OfferView {
     #[serde(with = "ms")]
     created_at: DateTime<Utc>,
     buyer_name: String,
+    /// Of an accepted offer, for its buyer and the cash desk
+    code: Option<String>,
 }
 
 async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResult<Vec<OfferView>> {
@@ -483,22 +559,13 @@ async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResu
         let buyer = docs::user(ctx.conn(), offer.buyer_id).await?;
         let mut name = display_name(buyer.as_ref(), T(crate::i18n::Locale::De));
         if full_name {
-            let full = buyer
-                .as_ref()
-                .map(|b| {
-                    [b.first_name.clone(), b.last_name.clone()]
-                        .into_iter()
-                        .flatten()
-                        .filter(|p| !p.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                })
-                .unwrap_or_default();
+            let full = buyer.as_ref().map(person_name).unwrap_or_default();
             if !full.is_empty() {
                 name = full;
             }
         }
         result.push(OfferView {
+            code: (full_name && offer.status == "accepted").then(|| offer_code(offer.id)),
             id: offer.id,
             amount: offer.amount,
             proposed_amount: offer.proposed_amount,
@@ -632,7 +699,9 @@ async fn get_my_offer_for_product(
     let Some(latest) = latest else {
         return Ok(None);
     };
+    let code = (latest.status == "accepted").then(|| offer_code(latest.id));
     let mut view = views(ctx, vec![latest], false).await?;
+    view[0].code = code;
     // The own offer: no buyer name to look up
     view[0].buyer_name = display_name(None, T(crate::i18n::Locale::De));
     Ok(view.pop())

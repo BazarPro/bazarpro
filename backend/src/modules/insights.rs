@@ -224,7 +224,11 @@ async fn get_cashiers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Cashiers> {
                       count(p.id) FILTER (WHERE d.id IS NULL) AS unassigned_items,
                       COALESCE(sum({TAKEN_SQL}) FILTER (WHERE p.payment_method = 'cash'), 0) AS cash,
                       COALESCE(sum({TAKEN_SQL}) FILTER (WHERE p.payment_method = 'card'), 0) AS card,
-                      max(COALESCE(d.created_at, p.created_at)) AS last_booking_at
+                      -- A sale that could not be booked at all is no booking
+                      max(COALESCE(d.created_at, p.created_at)) FILTER (
+                        WHERE p.id IS NOT NULL OR NOT EXISTS (
+                          SELECT 1 FROM sale_conflicts c WHERE c.desk_sale_id = d.id)
+                      ) AS last_booking_at
                FROM (SELECT * FROM desk_sales WHERE event_id = $1) d
                FULL JOIN (SELECT * FROM purchases WHERE event_id = $1) p ON p.desk_sale_id = d.id
                GROUP BY d.user_id

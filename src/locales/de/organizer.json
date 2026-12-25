@@ -817,6 +817,7 @@
     "saving": "Wird gespeichert…",
     "done": "Erledigt, abschließen",
     "feeCap": "Gebühren-Deckel",
+    "rounding": "Die Provision wird für jeden Artikel einzeln berechnet und auf den Cent gerundet. Die Summe kann deshalb um ein paar Cent vom Prozentsatz des Gesamtbetrags abweichen.",
     "commissionGroup": "Provision ({{percent}} %, {{group}})",
     "commissionGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})",
     "running": "Der Basar läuft noch bis {{time}} Uhr",
@@ -1009,8 +1010,8 @@
     "provisionalTitle": "Diese Zahlen sind vorläufig",
     "waiting_one": "{{count}} Verkauf dieses Geräts ist noch nicht übertragen.",
     "waiting_other": "{{count}} Verkäufe dieses Geräts sind noch nicht übertragen.",
-    "conflicts_one": "{{count}} Artikel aus einem Offline-Verkauf ist noch nicht gebucht.",
-    "conflicts_other": "{{count}} Artikel aus Offline-Verkäufen sind noch nicht gebucht.",
+    "conflicts_one": "{{count}} Artikel wurde offline verkauft, zählt aber nicht. Bitte klären.",
+    "conflicts_other": "{{count}} Artikel wurden offline verkauft, zählen aber nicht. Bitte klären.",
     "asOf": "Ohne Verbindung: Stand {{time}}.",
     "noConnection": "Ohne Verbindung fehlen neue Verkäufe.",
     "show": "Ansehen"
@@ -1052,6 +1053,10 @@
     "searchHint": "Die Belegnummer steht auf dem Beleg. Du kannst auch das Etikett eines gekauften Artikels scannen und dort „Beleg anzeigen“ wählen.",
     "count_one": "{{count}} Einkauf",
     "count_other": "{{count}} Einkäufe",
+    "cancelledCount_one": "{{count}} storniert",
+    "cancelledCount_other": "{{count}} storniert",
+    "discounted": "{{price}} € − {{percent}} % Rabatt",
+    "agreed": "Vereinbarter Preis statt {{price}} €",
     "found_one": "{{count}} Beleg",
     "found_other": "{{count}} Belege",
     "cashier": "Kasse: {{name}}",
@@ -1089,7 +1094,7 @@
     "pdfFailed": "Der Beleg ließ sich nicht erstellen.",
     "footnote": "Verkauft von Privatpersonen, der Basar vermittelt nur.",
     "single": "Dieser Verkauf ist älter als die Belege. Ob noch andere Artikel dazugehörten, ist nicht gespeichert.",
-    "unbooked": "Bezahlt, aber noch nicht gebucht. Bitte in der Abrechnung klären:",
+    "unbooked": "Bezahlt, aber kein gültiger Verkauf. Bitte in der Abrechnung klären:",
     "file": "Beleg"
   },
   "products": {
@@ -1733,7 +1738,27 @@
     "complete": "Verkauf abschließen",
     "clear": "Leeren",
     "removeMarked": "Kläre oder entferne die markierten Artikel, um abzuschließen.",
+    "agreed": {
+      "question": "Für {{name}} sind {{price}} € vereinbart (Code {{code}}). Ist das der Käufer?",
+      "questionNoCode": "Für {{name}} sind {{price}} € vereinbart. Ist das der Käufer?",
+      "yes": "Ja, {{price}} €",
+      "no": "An jemand anderen verkaufen",
+      "option": "Vereinbart mit {{name}}: {{price}} €",
+      "sellAnywayTitle": "An jemand anderen verkaufen?",
+      "sellAnywayText": "„{{title}}“ ist {{name}} für {{price}} € zugesagt. Verkaufst du den Artikel jemand anderem, ist er für {{name}} weg.",
+      "released": "Wird trotz der Vereinbarung mit {{name}} verkauft"
+    },
+    "times": {
+      "before": "Der Basar ist erst am {{date}}. Was du hier verkaufst, zählt trotzdem schon.",
+      "after": "Der Basar ist seit {{time}} Uhr zu Ende. Verkäufe zählen weiterhin."
+    },
+    "changed": "„{{title}}“ geht nicht mehr: {{problem}}",
+    "clearProblemsTitle_one": "{{count}} Eintrag entfernen?",
+    "clearProblemsTitle_other": "{{count}} Einträge entfernen?",
     "problem": {
+      "returned": "Zurückgegeben, nicht mehr im Verkauf.",
+      "donated": "Gespendet, nicht mehr im Verkauf.",
+      "rejected": "Bei der Annahme abgelehnt, nicht im Verkauf.",
       "otherEvent": "Gehört nicht zu diesem Basar.",
       "sellerPaid": "Verkäufer ist bereits abgerechnet.",
       "sold": "Bereits verkauft.",
@@ -1748,7 +1773,6 @@
     "remove": "Aus dem Warenkorb",
     "price": "Preis",
     "labelPrice": "Etikettpreis {{price}} €",
-    "offer": "Vorschlag {{name}}: {{price}} €",
     "negotiated": "Verhandelt (ab {{min}} €)",
     "negotiatedPrice": "Verhandelter Preis",
     "sum_one": "Summe ({{count}} Artikel)",
@@ -1977,7 +2001,9 @@
     "fileNameSellers": "Abrechnung-Verkaeufer",
     "fileNameSales": "Abrechnung-Verkaeufe",
     "direct": "direkt bezahlt",
-    "feeCap": "Gebühren-Deckel (€)",
+    "feeCap": "Vom Deckel erstattet (€)",
+    "salePayout": "Nach Provision (€)",
+    "discount": "{{percent}} % Rabatt",
     "feeGroup": "Gebührengruppe",
     "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO).",
     "incomplete": "Geht erst, wenn alle Verkäufe dieses Geräts übertragen sind."
@@ -2271,17 +2297,70 @@
     "text": "Vor der Auszahlung prüfen. Falls nötig, Geld zurückgeben oder die Kartenzahlung über SumUp erstatten. Danach als erledigt markieren.",
     "resolve": "Erledigt",
     "reason": {
-      "sold": "An einer anderen Kasse schon verkauft",
-      "sellerPaid": "Verkäufer war schon ausgezahlt",
-      "gone": "Artikel nicht mehr beim Basar",
-      "directSale": "Als Direktverkauf kassiert, der Basar hat keinen Direktverkauf",
-      "other": "Nicht buchbar"
+      "sold": "An einer anderen Kasse schon verkauft.",
+      "sellerPaid": "Der Verkäufer war schon ausgezahlt.",
+      "gone": "Der Artikel ist nicht mehr beim Basar.",
+      "directSale": "Als Direktverkauf kassiert, der Basar hat keinen Direktverkauf.",
+      "other": "Der Verkauf ist nicht buchbar."
     },
     "action": "Offline-Aktion",
     "actionRefused": "Annahme abgelehnt: {{reason}}",
-    "card": "Karte",
-    "cardCode": "Karte, SumUp {{code}}",
-    "help": "Konflikte klären"
+    "help": "Konflikte klären",
+    "surplus": {
+      "cash": {
+        "mine": "Du hast {{amount}} € zu viel in der Kasse.",
+        "named": "Kasse {{name}} hat {{amount}} € zu viel.",
+        "unknown": "Eine Kasse hat {{amount}} € zu viel."
+      },
+      "card": {
+        "mine": "Du hast {{amount}} € zu viel per Karte kassiert.",
+        "named": "Kasse {{name}} hat {{amount}} € zu viel per Karte kassiert.",
+        "unknown": "{{amount}} € wurden zu viel per Karte kassiert."
+      },
+      "commission": {
+        "mine": "Du hast die Provision für einen Verkauf über {{amount}} € zu viel.",
+        "named": "Kasse {{name}} hat die Provision für einen Verkauf über {{amount}} € zu viel.",
+        "unknown": "Eine Kasse hat die Provision für einen Verkauf über {{amount}} € zu viel."
+      }
+    },
+    "giveBack": {
+      "cash": {
+        "buyer": "Bitte dem Käufer zurückgeben.",
+        "seller": "Bitte dem Verkäufer zurückgeben."
+      },
+      "card": {
+        "buyer": "Bitte dem Käufer auf die Karte erstatten.",
+        "seller": "Bitte dem Verkäufer auf die Karte erstatten."
+      },
+      "sumUp": {
+        "buyer": "Bitte dem Käufer über SumUp erstatten (Zahlung {{code}}).",
+        "seller": "Bitte dem Verkäufer über SumUp erstatten (Zahlung {{code}})."
+      }
+    },
+    "valid": "Gültig ist Beleg {{number}}.",
+    "validBy": "Gültig ist Beleg {{number}} von {{name}}.",
+    "atDesk": "„{{title}}“ ({{time}}):",
+    "atDeskSettle": "Danach in der Abrechnung als erledigt markieren lassen.",
+    "refund": {
+      "title": "Geld zurückgegeben?",
+      "buyer": "Hat der Käufer die {{amount}} € zurückbekommen?",
+      "seller": "Hat der Verkäufer die {{amount}} € zurückbekommen?",
+      "commission": {
+        "buyer": "Ist die Provision zurückgegeben?",
+        "seller": "Hat der Verkäufer die Provision zurückbekommen?"
+      },
+      "yes": "Ja, zurückgegeben",
+      "no": "Nein, nicht zurückgegeben"
+    },
+    "done": {
+      "title_one": "{{count}} geklärter Konflikt",
+      "title_other": "{{count}} geklärte Konflikte",
+      "refunded": "Geld zurückgegeben",
+      "kept": "Nicht zurückgegeben, {{amount}} € bleiben zu viel in der Kasse",
+      "keptCard": "Nicht erstattet, {{amount}} € bleiben zu viel auf dem Konto",
+      "by": "Geklärt {{time}} von {{name}}",
+      "at": "Geklärt {{time}}"
+    }
   },
   "offlineReady": {
     "preparing": "Basar wird für offline geladen…",

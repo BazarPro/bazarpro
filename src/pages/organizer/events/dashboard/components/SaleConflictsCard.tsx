@@ -1,9 +1,20 @@
 import { AlertTriangle, Check } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { InfoTip } from '../../../../../components/ui/info-tip';
 import { Button } from '../../../../../components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../../../../components/ui/alert-dialog';
+import { buttonVariants } from '../../../../../components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../../components/ui/card';
 import { dateLocale } from '../../../../../i18n/format';
 import { api } from '../../../../../lib/api/functions';
@@ -11,20 +22,24 @@ import { useMutation, useQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
 import i18n from '../../../../../i18n';
 import { getUserFacingErrorMessage, translateAppError } from '../../../../../lib/errors';
-import { formatPrice } from '../../../../../lib/utils';
+import { cn, formatPrice } from '../../../../../lib/utils';
+import { conflictText, surplusOf, type SaleConflict } from './conflictText';
+import { formatMoment } from './useProvisional';
 
 /**
  * What the team did offline and the backend could not book afterwards: sales of items
  * sold at two desks (the buyer has paid, the money is in the till or, paid by card, on
  * the organizer's account) and refused intake
  * actions (lib/offlineActions.ts). The team settles each one by hand. Shows nothing while
- * there is none.
+ * there is none; with `history` the settled sales stay to look up (#488).
  */
 export function SaleConflictsCard({
   eventId,
+  history = false,
   className = '',
 }: {
   eventId: Id<'events'>;
+  history?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('organizer');
@@ -33,28 +48,32 @@ export function SaleConflictsCard({
   const resolveSale = useMutation(api.purchases.resolveSaleConflict);
   const resolveAction = useMutation(api.offline.resolveFailedAction);
   const [resolving, setResolving] = useState<string | null>(null);
+  /** The sale to settle: first the question whether the money went back */
+  const [asked, setAsked] = useState<SaleConflict | null>(null);
+  const [asking, setAsking] = useState(false);
 
+  const settled = history ? (conflicts ?? []).filter((c) => c.resolvedAt !== undefined) : [];
   const rows: Row[] = [
     ...(conflicts ?? [])
       .filter((conflict) => conflict.resolvedAt === undefined)
-      .map((conflict) => ({
-        id: conflict._id,
-        title: conflict.title,
-        detail: [
-          t(`conflicts.reason.${reasonKey(conflict.reason)}`),
-          // Paid by card: the refund goes back over SumUp, not from the till
-          conflict.paymentMethod === 'card' &&
-            (conflict.cardTransactionCode
-              ? t('conflicts.cardCode', { code: conflict.cardTransactionCode })
-              : t('conflicts.card')),
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        at: conflict.soldAt,
-        who: conflict.cashier,
-        amount: conflict.amount,
-        resolve: () => resolveSale({ conflictId: conflict._id }),
-      })),
+      .map((conflict) => {
+        const { surplus, giveBack, why } = conflictText(t, conflict);
+        return {
+          id: conflict._id,
+          title: conflict.title,
+          detail: (
+            <>
+              <span className="block font-medium">
+                {surplus} {giveBack}
+              </span>
+              <span className="block text-muted-foreground">{why}</span>
+            </>
+          ),
+          at: conflict.soldAt,
+          amount: surplusOf(conflict),
+          sale: conflict,
+        };
+      }),
     ...(failed ?? [])
       .filter((action) => action.resolvedAt === undefined)
       .map((action) => ({
@@ -63,21 +82,37 @@ export function SaleConflictsCard({
         detail: t('conflicts.actionRefused', { reason: refusalText(action) }),
         at: action.doneAt,
         who: action.userName,
-        resolve: () => resolveAction({ actionId: action._id }),
       })),
   ];
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && settled.length === 0) return null;
 
-  const onResolve = async (row: Row) => {
-    setResolving(row.id);
+  const settle = async (id: string, save: () => Promise<unknown>) => {
+    setResolving(id);
     try {
-      await row.resolve();
+      await save();
     } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
     } finally {
       setResolving(null);
     }
   };
+
+  const answer = (refunded: boolean) =>
+    asked && void settle(asked._id, () => resolveSale({ conflictId: asked._id, refunded }));
+
+  const past = settled.length > 0 && (
+    <details className="rounded-xl border bg-card text-card-foreground">
+      <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {t('conflicts.done.title', { count: settled.length })}
+      </summary>
+      <ul className="divide-y border-t">
+        {settled.map((conflict) => (
+          <Settled key={conflict._id} conflict={conflict} />
+        ))}
+      </ul>
+    </details>
+  );
+  if (rows.length === 0) return <div className={className}>{past}</div>;
 
   return (
     <Card className={`border-warning-soft-foreground/30 bg-warning-soft ${className}`}>
@@ -105,9 +140,9 @@ export function SaleConflictsCard({
                   {formatPrice(row.amount)} €
                 </span>
               )}
-              <p className="col-span-2 text-sm [overflow-wrap:anywhere] sm:col-span-1 sm:col-start-1 sm:row-start-2">
+              <div className="col-span-2 text-sm [overflow-wrap:anywhere] sm:col-span-1 sm:col-start-1 sm:row-start-2">
                 {row.detail}
-              </p>
+              </div>
               <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:col-start-1 sm:row-start-3">
                 {new Date(row.at).toLocaleString(dateLocale(), {
                   dateStyle: 'short',
@@ -127,7 +162,12 @@ export function SaleConflictsCard({
                 className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
                 loading={resolving === row.id}
                 disabled={resolving !== null}
-                onClick={() => void onResolve(row)}
+                onClick={() => {
+                  const { id, sale } = row;
+                  if (!sale) return void settle(id, () => resolveAction({ actionId: id }));
+                  setAsked(sale);
+                  setAsking(true);
+                }}
               >
                 <Check className="h-4 w-4" />
                 {t('conflicts.resolve')}
@@ -135,8 +175,54 @@ export function SaleConflictsCard({
             </li>
           ))}
         </ul>
+        {past && <div className="mt-3">{past}</div>}
       </CardContent>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('conflicts.refund.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {asked && `${asked.title}: ${conflictText(t, asked).question}`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('actions.cancel', { ns: 'common' })}</AlertDialogCancel>
+            <AlertDialogAction
+              className={cn(buttonVariants({ variant: 'outline' }), 'shadow-none')}
+              onClick={() => answer(false)}
+            >
+              {t('conflicts.refund.no')}
+            </AlertDialogAction>
+            <AlertDialogAction onClick={() => answer(true)}>
+              {t('conflicts.refund.yes')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
+  );
+}
+
+/** A sale the team has settled: what was wrong, whether the money went back, by whom. */
+function Settled({ conflict }: { conflict: SaleConflict }) {
+  const { t } = useTranslation('organizer');
+  const { surplus, why, kept } = conflictText(t, conflict);
+  const time = formatMoment(conflict.resolvedAt!);
+  return (
+    <li className="space-y-0.5 px-4 py-3 text-sm [overflow-wrap:anywhere]">
+      <p className="font-medium">{conflict.title}</p>
+      <p className="text-muted-foreground">
+        {surplus} {why}
+      </p>
+      {conflict.refunded !== undefined && (
+        <p>{conflict.refunded ? t('conflicts.done.refunded') : kept}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {conflict.resolvedBy
+          ? t('conflicts.done.by', { time, name: conflict.resolvedBy })
+          : t('conflicts.done.at', { time })}
+      </p>
+    </li>
   );
 }
 
@@ -144,29 +230,14 @@ export function SaleConflictsCard({
 type Row = {
   id: string;
   title: string;
-  detail: string;
+  detail: ReactNode;
   at: number;
   who?: string;
   /** Money taken for a sale */
   amount?: number;
-  resolve: () => Promise<unknown>;
+  /** The sale it is about; without one a refused action */
+  sale?: SaleConflict;
 };
-
-/** The error code of the backend (purchases.rs) as a text key. */
-function reasonKey(reason: string): 'sold' | 'sellerPaid' | 'gone' | 'directSale' | 'other' {
-  switch (reason) {
-    case 'product.notForSale':
-      return 'sold';
-    case 'seller.paidOutNoSales':
-      return 'sellerPaid';
-    case 'notFound.product':
-      return 'gone';
-    case 'checkout.directSaleMismatch':
-      return 'directSale';
-    default:
-      return 'other';
-  }
-}
 
 /**
  * Why the backend refused an offline action, in the app's language. Rows from before the

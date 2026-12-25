@@ -356,7 +356,7 @@ test('comparison with an earlier bazaar', async ({ page }) => {
 test('purchases and receipts', async ({ page }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/receipts`);
-  await expect(page.getByText('7 Einkäufe', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^7 Einkäufe /)).toBeVisible();
   await snap(page, 'organizer-receipts');
 
   await page.getByRole('link', { name: /Kinderfahrrad 16 Zoll/ }).click();
