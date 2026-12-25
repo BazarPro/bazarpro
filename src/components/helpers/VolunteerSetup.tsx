@@ -64,7 +64,7 @@ export function TaskEditorDialog({
   supplies,
   onClose,
 }: Props & { task?: VolunteerTask; supplies: boolean; onClose: () => void }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const [preset, setPreset] = useState<Preset>('custom');
@@ -345,7 +345,7 @@ function SwitchRow({
 
 /** The start of an empty plan: a proposal from the bazaar's times or an earlier bazaar. */
 export function Templates({ event, save, busy }: Props) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const events = useQuery(api.events.getMyEvents, { includePast: true });
   const id = useId();
@@ -566,7 +566,7 @@ export function Templates({ event, save, busy }: Props) {
 }
 
 function Duration({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   return (
     <label className={`${field} sm:w-52`}>
       {t('minutes')}

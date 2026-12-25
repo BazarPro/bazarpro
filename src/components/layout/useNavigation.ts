@@ -224,7 +224,7 @@ export function useNavigation({
           ? [
               {
                 icon: Calendar,
-                label: t('events:volunteers.title'),
+                label: t('menu.volunteers'),
                 page: `/events/view/${eventId}/volunteers`,
               },
             ]

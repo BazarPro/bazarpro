@@ -15,6 +15,7 @@ import type deReservations from '../locales/de/reservations.json';
 import type deErrors from '../locales/de/errors.json';
 import type deDashboard from '../locales/de/dashboard.json';
 import type deLeftovers from '../locales/de/leftovers.json';
+import type deVolunteers from '../locales/de/volunteers.json';
 
 /**
  * All translation files: src/locales/<language>/<namespace>.json. German is the
@@ -51,4 +52,5 @@ export interface SourceResources {
   errors: typeof deErrors;
   dashboard: typeof deDashboard;
   leftovers: typeof deLeftovers;
+  volunteers: typeof deVolunteers;
 }

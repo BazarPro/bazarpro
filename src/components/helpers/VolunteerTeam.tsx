@@ -23,7 +23,7 @@ export function VolunteerTeam({
   filtered: boolean;
   onRights: (action: HelperAction) => void;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   return (
     <>
       <section
@@ -60,7 +60,7 @@ function HelperRow({
   helper: Helper;
   onRights: (action: HelperAction) => void;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   // Rights need an account; the owner has them all
   const editable = vendor && !vendor.managedByEventId && !owner ? vendor : undefined;
   return (

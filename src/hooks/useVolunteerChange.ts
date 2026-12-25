@@ -9,12 +9,12 @@ import type { VolunteerAction } from '../shared/volunteers';
 
 /** Saves one change of the volunteer plan at a time and says how it went. */
 export function useVolunteerChange(eventId: Id<'events'>) {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation('volunteers');
   const change = useMutation(api.volunteers.change);
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
 
-  const save = async (action: VolunteerAction, message = t('volunteers.saved')) => {
+  const save = async (action: VolunteerAction, message = t('saved')) => {
     if (running.current) return false;
     running.current = true;
     setBusy(true);

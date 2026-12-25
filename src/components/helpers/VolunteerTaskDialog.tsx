@@ -75,7 +75,7 @@ export function VolunteerTaskDialog({
   /** Writes to everybody in this task */
   onMessage: () => void;
 }) {
-  const { t } = useTranslation(['events', 'organizer']);
+  const { t } = useTranslation(['volunteers', 'organizer']);
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
   const variants = Object.entries(task.variants);
 
@@ -93,7 +93,7 @@ export function VolunteerTaskDialog({
           {task.permissions.length > 0 && (
             <p className="flex items-start gap-2 text-sm">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              {t('volunteers.givesRights', {
+              {t('givesRights', {
                 rights: task.permissions
                   .map((right) => t(`organizer:sellers.roleShort.${right}`))
                   .join(', '),
@@ -114,10 +114,10 @@ export function VolunteerTaskDialog({
 
           <section className="space-y-2">
             <h3 className="font-sans text-sm font-semibold">
-              {t('volunteers.helpers')} · {task.taken}/{task.taken + freePlaces(task)}
+              {t('helpers')} · {task.taken}/{task.taken + freePlaces(task)}
             </h3>
             {entries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('volunteers.nobody')}</p>
+              <p className="text-sm text-muted-foreground">{t('nobody')}</p>
             ) : (
               <ul className="divide-y rounded-md border">
                 {entries.map((entry) => {
@@ -140,9 +140,7 @@ export function VolunteerTaskDialog({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium">{name}</span>
                           <SellerNumberBadge number={vendor?.sellerNumber} />
-                          {entry.guest && (
-                            <Badge variant="outline">{t('volunteers.noAccount')}</Badge>
-                          )}
+                          {entry.guest && <Badge variant="outline">{t('noAccount')}</Badge>}
                           {entry.variant && <Badge variant="secondary">{entry.variant}</Badge>}
                         </div>
                         <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
@@ -168,7 +166,7 @@ export function VolunteerTaskDialog({
                       </div>
                       {entry.confirmed ? (
                         <Badge variant="success">
-                          <Check /> {t('volunteers.done')}
+                          <Check /> {t('done')}
                         </Badge>
                       ) : releaseFirst ? (
                         <Button
@@ -176,23 +174,21 @@ export function VolunteerTaskDialog({
                           variant="soft"
                           disabled={busy}
                           title={t('volunteerPlan.releaseHint', { ns: 'organizer' })}
-                          aria-label={t('volunteers.releaseFor', { name })}
+                          aria-label={t('releaseFor', { name })}
                           onClick={() => release(true)}
                         >
-                          <ShieldCheck /> {t('volunteers.release')}
+                          <ShieldCheck /> {t('release')}
                         </Button>
                       ) : (
                         <Button
                           size="sm"
                           variant="outline"
                           disabled={busy}
-                          title={t(
-                            task.supplies ? 'volunteers.deliveredHint' : 'volunteers.confirmHint'
-                          )}
-                          aria-label={t('volunteers.confirmFor', { name })}
+                          title={t(task.supplies ? 'deliveredHint' : 'confirmHint')}
+                          aria-label={t('confirmFor', { name })}
                           onClick={confirm}
                         >
-                          <Check /> {t('volunteers.confirm')}
+                          <Check /> {t('confirm')}
                         </Button>
                       )}
                       <DropdownMenu>
@@ -210,17 +206,17 @@ export function VolunteerTaskDialog({
                         <DropdownMenuContent align="end">
                           {releaseFirst && !entry.confirmed && (
                             <DropdownMenuItem onSelect={confirm}>
-                              <Check className="mr-2 size-4" /> {t('volunteers.confirm')}
+                              <Check className="mr-2 size-4" /> {t('confirm')}
                             </DropdownMenuItem>
                           )}
                           {unreleased && (!releaseFirst || entry.confirmed) && (
                             <DropdownMenuItem onSelect={() => release(true)}>
-                              <ShieldCheck className="mr-2 size-4" /> {t('volunteers.release')}
+                              <ShieldCheck className="mr-2 size-4" /> {t('release')}
                             </DropdownMenuItem>
                           )}
                           {canHaveRights && entry.released && task.permissions.length > 0 && (
                             <DropdownMenuItem onSelect={() => release(false)}>
-                              <ShieldOff className="mr-2 size-4" /> {t('volunteers.unrelease')}
+                              <ShieldOff className="mr-2 size-4" /> {t('unrelease')}
                             </DropdownMenuItem>
                           )}
                           {canHaveRights && (
@@ -236,7 +232,7 @@ export function VolunteerTaskDialog({
                               {t(
                                 vendor.ownPermissions
                                   ? 'organizer:sellers.editPermissions'
-                                  : 'volunteers.giveRights'
+                                  : 'giveRights'
                               )}
                             </DropdownMenuItem>
                           )}
@@ -246,13 +242,13 @@ export function VolunteerTaskDialog({
                                 void save({ type: 'confirm', id: entry.id, confirmed: false })
                               }
                             >
-                              <Undo2 className="mr-2 size-4" /> {t('volunteers.undo')}
+                              <Undo2 className="mr-2 size-4" /> {t('undo')}
                             </DropdownMenuItem>
                           ) : (
                             <DropdownMenuItem
                               onSelect={() => void save({ type: 'leave', id: entry.id })}
                             >
-                              <UserMinus className="mr-2 size-4" /> {t('volunteers.leave')}
+                              <UserMinus className="mr-2 size-4" /> {t('leave')}
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
@@ -278,12 +274,12 @@ export function VolunteerTaskDialog({
               <ConfirmDialog
                 trigger={
                   <Button variant="danger" className="sm:mr-auto" disabled={busy}>
-                    <Trash2 /> {t('volunteers.delete')}
+                    <Trash2 /> {t('delete')}
                   </Button>
                 }
-                title={t('volunteers.deleteTitle', { title: task.title })}
+                title={t('deleteTitle', { title: task.title })}
                 description={formatBerlinRange(task.starts, task.ends, sharedLocale())}
-                confirmLabel={t('volunteers.delete')}
+                confirmLabel={t('delete')}
                 destructive
                 onConfirm={() =>
                   void save({ type: 'delete', id: task.id }).then((done) => done && onClose())
@@ -296,7 +292,7 @@ export function VolunteerTaskDialog({
               </Button>
             )}
             <Button variant="outline" onClick={onEdit}>
-              <Pencil /> {t('volunteers.edit')}
+              <Pencil /> {t('edit')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -324,7 +320,7 @@ function AddHelper({
   save: SaveVolunteerChange;
   busy: boolean;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState('');
   const open = Object.keys(task.variants).filter((v) => takenOf(task, v) < task.variants[v]);

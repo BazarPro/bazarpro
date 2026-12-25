@@ -307,5 +307,19 @@
     "labelsNumbered": "The labels of “{{event}}” show your seller number. Old labels do not work there.",
     "hintTextNewLabels_one": "Bring it to “{{event}}”. It only needs a new label.",
     "hintTextNewLabels_other": "Bring them to “{{event}}”. They only need new labels."
+  },
+  "discountDialog": {
+    "title": "Adjust discount",
+    "description": "Adjust the discount for “{{title}}”. At most {{max}} % discount is allowed.",
+    "onlyIncrease": "For safety reasons a discount can later only be <b>increased</b>, <b>not reduced</b>.",
+    "atMaximum": "At {{current}} % the discount is already at the maximum of this bazaar ({{max}} %) and cannot be increased further.",
+    "discount": "Discount: {{percent}} %",
+    "originalPrice": "Original price:",
+    "newPrice": "New price:",
+    "save": "Save discount",
+    "confirmTitle": "Confirm the discount?",
+    "confirmText": "You are about to increase the discount for <b>{{title}}</b> to <b>{{percent}} %</b>.<br/><br/>The new price is <b>{{price}} €</b>. This change <b>cannot be undone</b> for the rest of the bazaar.",
+    "saving": "Saving…",
+    "apply": "Yes, apply discount"
   }
 }

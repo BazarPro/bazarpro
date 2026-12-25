@@ -307,5 +307,19 @@
     "labelsNumbered": "Auf den Etiketten von „{{event}}“ steht deine Verkäufernummer. Alte Etiketten gelten dort nicht.",
     "hintTextNewLabels_one": "Nimm ihn mit zu „{{event}}“. Er braucht nur ein neues Etikett.",
     "hintTextNewLabels_other": "Nimm sie mit zu „{{event}}“. Sie brauchen nur neue Etiketten."
+  },
+  "discountDialog": {
+    "title": "Rabatt anpassen",
+    "description": "Passe den Rabatt für „{{title}}“ an. Maximal {{max}}% Rabatt sind erlaubt.",
+    "onlyIncrease": "Aus Sicherheitsgründen kann ein gewählter Rabatt später nur noch <b>erhöht</b>, aber <b>nicht mehr verringert werden</b>.",
+    "atMaximum": "Der Rabatt liegt mit {{current}} % bereits beim Maximum dieses Basars ({{max}} %) und kann nicht weiter erhöht werden.",
+    "discount": "Rabatt: {{percent}}%",
+    "originalPrice": "Originalpreis:",
+    "newPrice": "Neuer Preis:",
+    "save": "Rabatt speichern",
+    "confirmTitle": "Rabatt endgültig bestätigen?",
+    "confirmText": "Du bist dabei, den Rabatt für <b>{{title}}</b> auf <b>{{percent}} %</b> zu erhöhen.<br/><br/>Der neue Verkaufspreis beträgt <b>{{price}} €</b>. Diese Änderung kann für die Dauer des Basars <b>nicht mehr rückgängig gemacht werden</b>.",
+    "saving": "Wird gespeichert…",
+    "apply": "Ja, Rabatt anwenden"
   }
 }

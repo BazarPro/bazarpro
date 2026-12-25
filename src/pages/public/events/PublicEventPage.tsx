@@ -91,7 +91,7 @@ const OwnPayoutChoice = lazyPart(
   'OwnPayoutChoice'
 );
 // Only for sellers
-const VolunteerSignup = visitorPart(
+const VolunteerSignup = lazyPart(
   () => import('../../../components/helpers/VolunteerSignup'),
   'VolunteerSignup'
 );

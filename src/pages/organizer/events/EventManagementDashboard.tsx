@@ -74,7 +74,7 @@ function OwnRights({ can }: { can: (permission: HelperPermission) => boolean }) 
 }
 
 export function EventManagementDashboard() {
-  const { t } = useTranslation(['organizer', 'events']);
+  const { t } = useTranslation(['organizer', 'events', 'volunteers']);
   // Hooks
   const params = useParams();
   const eventId = params.eventId as Id<'events'>;
@@ -371,7 +371,7 @@ export function EventManagementDashboard() {
               icon={HandHeart}
               label={t('dashboard.volunteersTile')}
               value={`${helpers.taken} / ${helpers.total}`}
-              hint={t('events:volunteers.free', { count: helpWanted })}
+              hint={t('volunteers:free', { count: helpWanted })}
               urgent
               to={`${base}/volunteers`}
             />

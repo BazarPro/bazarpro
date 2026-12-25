@@ -28,7 +28,7 @@ const LINE = '____________________';
 /** A supply list for 60 cakes does not need 60 lines */
 const MAX_LINES = 8;
 
-const text = (key: string) => i18n.t(`volunteers.${key}` as never, { ns: 'events' }) as string;
+const text = (key: string) => i18n.t(key as never, { ns: 'volunteers' }) as string;
 
 export function volunteerPlanRows(
   tasks: VolunteerTask[],

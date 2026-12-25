@@ -54,7 +54,7 @@ function useMyVolunteering(eventId: Id<'events'>) {
  * come for the bazaar itself; links to it open it.
  */
 export function VolunteerSignup({ event }: { event: PlanningEvent }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const locale = sharedLocale();
   const { plan, now, mine, open, free } = useMyVolunteering(event._id);
   const { save, busy } = useVolunteerChange(event._id);
@@ -229,7 +229,7 @@ function OpenTask({
   busy: boolean;
   onJoin: (variant?: string) => void;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const [chosen, setChosen] = useState('');
   const varieties = Object.keys(task.variants).filter((v) => takenOf(task, v) < task.variants[v]);
   const variant = varieties.includes(chosen) ? chosen : varieties[0];
@@ -280,7 +280,7 @@ function TaskText({
   free?: number;
   entry?: VolunteerEntry;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   return (
     <div className="min-w-0 flex-1 basis-40">
       <div className="flex items-center gap-1.5 break-words font-medium">
@@ -306,7 +306,7 @@ export function VolunteerCardLines({
   page: string;
   from: string;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const { now, mine, free } = useMyVolunteering(event._id);
   const upcoming = mine.filter(({ task }) => task.ends > now);
   if (!upcoming.length && !free) return null;

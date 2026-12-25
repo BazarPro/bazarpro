@@ -10,4 +10,5 @@ export const TEAM_TEXTS = [
   'dashboard',
   'seller',
   'leftovers',
+  'volunteers',
 ] as const;

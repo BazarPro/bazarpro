@@ -38,7 +38,7 @@ export function ProductDiscountDialog({
   isSaving,
   maxDiscount = 50,
 }: ProductDiscountDialogProps) {
-  const { t } = useTranslation('product');
+  const { t } = useTranslation('seller');
   const [discount, setDiscount] = useState(currentDiscount);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -78,7 +78,7 @@ export function ProductDiscountDialog({
           </DialogHeader>
           <div className="grid gap-6 py-4">
             <Notice variant="warning">
-              <Trans i18nKey="discountDialog.onlyIncrease" ns="product" components={{ b: <b /> }} />
+              <Trans i18nKey="discountDialog.onlyIncrease" ns="seller" components={{ b: <b /> }} />
             </Notice>
 
             {atMaximum ? (
@@ -146,7 +146,7 @@ export function ProductDiscountDialog({
         description={
           <Trans
             i18nKey="discountDialog.confirmText"
-            ns="product"
+            ns="seller"
             values={{
               title: productTitle,
               percent: discount,

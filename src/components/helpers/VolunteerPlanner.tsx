@@ -74,7 +74,7 @@ export function VolunteerPlanner({
   event: PlanningEvent;
   vendors: VendorWithCalculations[];
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const { t: tOrganizer } = useTranslation('organizer', { keyPrefix: 'sellers' });
   const locale = sharedLocale();
@@ -448,7 +448,7 @@ function TaskRow({
   badge?: string;
   onOpen: () => void;
 }) {
-  const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
+  const { t } = useTranslation('volunteers');
   const { t: tPlan } = useTranslation('organizer', { keyPrefix: 'volunteerPlan' });
   const free = freePlaces(task);
   return (
