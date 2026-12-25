@@ -111,15 +111,32 @@ describe('volunteer planning', () => {
       suggestedTasks({ ...event, features: { directSale: true } }, labels).map((t) => t.title)
     ).toEqual(['before', 'desk', 'cafe', 'after']);
     expect(splitTask(task, 120).map((t) => t.ends - t.starts)).toEqual([7200000, 5400000]);
-    expect(copyTasks(plan, event.startDate, event.startDate + 86400000)[0]).not.toHaveProperty(
-      'taken'
-    );
+    expect(copyTasks(plan, event, event)[0]).not.toHaveProperty('taken');
   });
   it('creates the whole proposal with one mutation', () => {
     plan.tasks = [];
     showPlan();
     fireEvent.click(create());
     expect(change.mock.calls[0][0].action.tasks).toHaveLength(6);
+  });
+  it('lets the times be changed in the proposal and says what leaves its phase (#476)', () => {
+    plan.tasks = [];
+    showPlan();
+    expect(screen.queryByText(/Liegt nicht ganz/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zeiten ändern: Kasse' }));
+    const until = screen.getByLabelText('Ende');
+    // Not into the pickup, which begins with the end
+    fireEvent.change(until, { target: { value: '2099-09-19T14:30' } });
+    expect(screen.getByText('Liegt nicht ganz im Verkauf (10:00–13:30).')).toBeVisible();
+    fireEvent.change(until, { target: { value: '2099-09-19T09:00' } });
+    expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeVisible();
+    expect(create()).toBeDisabled();
+    fireEvent.change(until, { target: { value: '2099-09-19T12:00' } });
+    fireEvent.click(create());
+    const saved = change.mock.calls[0][0].action.tasks;
+    const desk = saved.find((shift: { title: string }) => shift.title === 'Kasse');
+    expect(desk).toMatchObject({ starts: event.startDate, ends: Date.UTC(2099, 8, 19, 10) });
+    expect(desk).not.toHaveProperty('phase');
   });
   it('saves only the chosen shifts, split and with the edited places', () => {
     plan.tasks = [];
@@ -302,6 +319,15 @@ describe('volunteer planning', () => {
     expect(screen.queryByRole('button', { name: 'Bei Abbau zusagen' })).toBeNull();
     fireEvent.click(heading);
     expect(screen.getByRole('button', { name: 'Bei Abbau zusagen' })).toBeVisible();
+  });
+  it('counts the free places of every shift, also of the own ones (#478)', () => {
+    plan.tasks = [{ ...task, taken: 1 }];
+    plan.entries = [entry];
+    showSignup();
+    expect(
+      screen.getByRole('button', { name: /Mithelfen.*1 Zusage von dir · 3 freie Plätze/ })
+    ).toBeVisible();
+    expect(screen.getByText(/Du bist überall eingetragen/)).toBeVisible();
   });
   it('lets a seller join with one tap, without a role or another user', () => {
     showSignup();

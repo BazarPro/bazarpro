@@ -26,7 +26,8 @@ use super::berlin_time::{format_date, format_range, format_time};
 use super::docs::{self, Event};
 use super::event_invitations::{self, new_token, token_hash};
 use super::event_roles::{self, Role};
-use super::events::{is_live, is_published};
+use super::event_seller::SELLS;
+use super::events::{is_live, is_published, name_or_contact};
 use super::features::{keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{Content, T};
@@ -632,6 +633,14 @@ const HANDED_IN: &str = "EXISTS (SELECT 1 FROM event_products ep JOIN products p
 const HELPS: &str = "EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = s.event_id
          AND r.user_id = s.user_id AND r.role = 'coorganizer')";
 
+/// The helpers of an earlier bazaar (`$1`) who come along, without the organizer `$2`
+/// themselves.
+const TEAM_SQL: &str = "FROM event_roles r JOIN users u ON u.id = r.user_id
+     WHERE r.event_id = $1 AND r.role = 'coorganizer' AND r.user_id <> $2
+       AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
+       AND NOT EXISTS (SELECT 1 FROM event_exclusions x
+                       WHERE x.event_id = r.event_id AND x.user_id = r.user_id)";
+
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct Source {
@@ -657,7 +666,7 @@ async fn get_source(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<Source>>
             "SELECT count(*) FILTER (WHERE NOT helps AND address) AS sellers,
                 count(*) FILTER (WHERE NOT helps AND address AND active) AS active,
                 count(*) FILTER (WHERE NOT helps AND NOT address) AS without_email,
-                count(*) FILTER (WHERE helps) AS helpers
+                (SELECT count(*) {TEAM_SQL}) AS helpers
          FROM (SELECT ({HELPS}) AS helps, ({HANDED_IN}) AS active,
                       COALESCE(u.email, u.contact_email) IS NOT NULL AS address {SOURCE_SQL}) t"
         )))
@@ -924,20 +933,21 @@ pub async fn store_numbers_until(
 }
 
 /// The helpers of an earlier bazaar of the same organizer help here too, with the same
-/// rights. Like all helpers they are sellers as well, and keep their number where the labels
-/// show it.
+/// rights. Who also had items there sells here again, with the same number where the labels
+/// show it; the others only help and get no number (#471).
 pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -> AppResult<()> {
     require_organizer(ctx, from).await?;
-    let helpers: Vec<(Uuid, Option<Vec<String>>, Option<i32>)> = sqlx::query_as(
-        "SELECT r.user_id, r.permissions, s.number FROM event_roles r
-         JOIN users u ON u.id = r.user_id
-         LEFT JOIN event_sellers s ON s.event_id = r.event_id AND s.user_id = r.user_id
-         WHERE r.event_id = $1 AND r.role = 'coorganizer' AND r.user_id <> $2
-           AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
-           AND NOT EXISTS (SELECT 1 FROM event_exclusions x
-                           WHERE x.event_id = r.event_id AND x.user_id = r.user_id)
-         ORDER BY s.number NULLS LAST, r.created_at",
-    )
+    type Helper = (Uuid, Option<Vec<String>>, bool, Option<i32>);
+    let helpers: Vec<Helper> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT user_id, permissions, sells, number FROM (
+               SELECT h.user_id, h.permissions,
+                 EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = $1
+                           AND r.user_id = h.user_id AND {SELLS}) AS sells,
+                 (SELECT number FROM event_sellers s
+                  WHERE s.event_id = $1 AND s.user_id = h.user_id) AS number, h.created_at
+               FROM (SELECT r.* {TEAM_SQL}) h) helpers
+             ORDER BY number NULLS LAST, created_at"
+    )))
     .bind(from)
     .bind(viewer)
     .fetch_all(ctx.conn())
@@ -945,24 +955,27 @@ pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -
     let numbered = keeps_seller_numbers(event);
     let highest = helpers
         .iter()
-        .filter_map(|(_, _, number)| number.filter(|_| numbered))
+        .filter(|(_, _, sells, _)| *sells)
+        .filter_map(|(_, _, _, number)| number.filter(|_| numbered))
         .max();
     keep_numbers_up_to(ctx, event.id, highest.unwrap_or(0)).await?;
-    for (user, permissions, number) in helpers {
-        let number = match number.filter(|_| numbered) {
-            Some(number) => number,
-            None => super::seller_numbers::next_seller_number(ctx, event.id).await?,
-        };
-        sql_exec!(
-            ctx.conn(),
-            "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee,
-               payout_amount, payout_received, number)
-             VALUES ($1, $2, 0, 0, 0, false, $3)",
-            event.id,
-            user,
-            number
-        );
-        event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
+    for (user, permissions, sells, number) in helpers {
+        if sells {
+            let number = match number.filter(|_| numbered) {
+                Some(number) => number,
+                None => super::seller_numbers::next_seller_number(ctx, event.id).await?,
+            };
+            sql_exec!(
+                ctx.conn(),
+                "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee,
+                   payout_amount, payout_received, number)
+                 VALUES ($1, $2, 0, 0, 0, false, $3)",
+                event.id,
+                user,
+                number
+            );
+            event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
+        }
         event_roles::add_role(ctx, event.id, user, Role::Coorganizer).await?;
         sql_exec!(
             ctx.conn(),
@@ -1150,7 +1163,7 @@ async fn send(
         return Ok(());
     }
     let now = Utc::now();
-    let mut inviters: HashMap<Option<Uuid>, (String, Locale)> = HashMap::new();
+    let mut inviters: HashMap<Option<Uuid>, (Option<String>, Locale)> = HashMap::new();
     let mut ids = Vec::with_capacity(recipients.len());
     let mut hashes = Vec::with_capacity(recipients.len());
     let mut mails = Vec::with_capacity(recipients.len());
@@ -1165,16 +1178,17 @@ async fn send(
             );
             let (name, locale) = inviter.unwrap_or_default();
             entry.insert((
-                name.unwrap_or_else(|| event.title.clone()),
+                name_or_contact(name, &event.contact_info),
                 locale.unwrap_or_default(),
             ));
         }
         let (inviter, locale) = &inviters[&recipient.invited_by];
         let token = new_token();
         let content = if recipient.from_list {
+            let inviter = inviter.as_deref().unwrap_or(&event.title);
             invitation_mail(event, &recipient, inviter, &token, reminder, T(*locale))
         } else {
-            event_invitations::mail(event, false, inviter, &token, T(*locale))
+            event_invitations::mail(event, false, inviter.as_deref(), &token, T(*locale))
         };
         if let Some(inviter) = recipient.invited_by.filter(|_| recipient.from_list) {
             *causes.entry(inviter).or_default() += 1;

@@ -1551,7 +1551,8 @@ async fn resolve_sale_conflict(ctx: &mut Ctx, args: ConflictArgs) -> AppResult<S
         args.conflict_id.0
     )
     .ok_or_else(|| AppError::not_found("notFound.content"))?;
-    check_sale_permission(ctx, event).await?;
+    // Money goes back or is booked by hand: part of the settlement (#481)
+    require_permission(ctx, event, Permission::Payout).await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE sale_conflicts SET resolved_at = now(), resolved_by = $2, refunded = $3

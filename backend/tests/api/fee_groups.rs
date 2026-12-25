@@ -1070,7 +1070,7 @@ async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
     // Without a choice an appointment gives everything
     m.set_helper("addCoOrganizerForEvent", anna, None).await;
     assert_eq!(m.rights(&a).await.as_array().unwrap().len(), 6);
-    // Leaving the bazaar ends the shift and its rights, not the appointment
+    // Who no longer sells still helps: the appointment and the shift stay (#471)
     m.app
         .mutation("events.leaveEvent", json!({"eventId":m.event}), Some(&a))
         .await
@@ -1083,7 +1083,7 @@ async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
     .fetch_all(&db)
     .await
     .unwrap();
-    assert_eq!(shifts, vec![Vec::<String>::new()]);
+    assert_eq!(shifts, vec![vec!["sale".to_string()]]);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

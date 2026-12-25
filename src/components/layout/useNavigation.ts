@@ -265,8 +265,8 @@ export function useNavigation({
               },
             ]
           : []),
-        // The cash page also lists the offline sales that could not be booked
-        ...(allows('cashSummary', 'sale')
+        // The cash page also lists the payouts and the offline sales that could not be booked
+        ...(allows('cashSummary', 'sale', 'payout')
           ? [
               {
                 icon: Banknote,

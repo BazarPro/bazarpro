@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatBerlinRange } from './berlinTime';
-import { openingHours } from './volunteers';
+import { formatBerlinRange, formatBerlinTime } from './berlinTime';
+import { copyTasks, leavesPhase, openingHours, type VolunteerPlan } from './volunteers';
 
 const hours = (start: string, end: string) =>
   openingHours(Date.parse(start), Date.parse(end)).map(({ starts, ends }) =>
@@ -37,5 +37,105 @@ describe('openingHours', () => {
   it('leaves a single day and a night alone', () => {
     expect(hours('2027-01-09T10:00+01:00', '2027-01-09T16:00+01:00')).toHaveLength(1);
     expect(hours('2027-01-09T20:00+01:00', '2027-01-10T01:00+01:00')).toHaveLength(1);
+  });
+});
+
+describe('copyTasks (#476)', () => {
+  type Shift = [title: string, from: string, until: string];
+  const at = (day: string, time: string) => Date.parse(`${day}T${time}:00${zone(day)}`);
+  const zone = (day: string) => (day < '2027-03-28' ? '+01:00' : '+02:00');
+  const bazaar = (day: string, [start, end]: string[], pickup?: string[], dropoff?: string[]) => ({
+    startDate: at(day, start),
+    endDate: at(day, end),
+    sellerLogistics: {
+      dropoffStart: dropoff && at(day, dropoff[0]),
+      dropoffEnd: dropoff && at(day, dropoff[1]),
+      pickupStart: pickup && at(day, pickup[0]),
+      pickupEnd: pickup && at(day, pickup[1]),
+    },
+  });
+  const planOf = (day: string, shifts: Shift[]): VolunteerPlan => ({
+    entries: [],
+    tasks: shifts.map(([title, from, until], index) => ({
+      id: String(index),
+      title,
+      starts: at(day, from),
+      ends: at(day, until),
+      capacity: 2,
+      taken: 1,
+      counts: {},
+      supplies: false,
+      instructions: '',
+      variants: {},
+      permissions: [],
+      sellers: true,
+      external: false,
+    })),
+  });
+  const times = (tasks: ReturnType<typeof copyTasks>) =>
+    tasks.map(
+      ({ title, starts, ends }) => `${title} ${formatBerlinTime(starts)}–${formatBerlinTime(ends)}`
+    );
+
+  it('fits the shifts of a shorter bazaar to a longer one', () => {
+    const old = bazaar('2026-10-10', ['10:00', '14:00'], ['14:00', '16:00'], ['08:00', '09:30']);
+    const next = bazaar('2027-03-13', ['09:00', '15:00'], ['15:30', '17:30'], ['07:00', '08:30']);
+    const plan = planOf('2026-10-10', [
+      ['Aufbau', '07:00', '08:00'],
+      ['Annahme', '08:00', '09:30'],
+      ['Kasse', '10:00', '14:00'],
+      ['Kuchen früh', '10:00', '12:00'],
+      ['Kuchen spät', '12:00', '14:00'],
+      ['Rückgabe', '14:00', '16:00'],
+      ['Abbau', '16:00', '17:00'],
+    ]);
+    const copied = copyTasks(plan, old, next);
+    expect(times(copied)).toEqual([
+      'Aufbau 6:00–7:00',
+      'Annahme 7:00–8:30',
+      'Kasse 9:00–15:00',
+      'Kuchen früh 9:00–12:00',
+      'Kuchen spät 12:00–15:00',
+      'Rückgabe 15:30–17:30',
+      'Abbau 17:30–18:30',
+    ]);
+    expect(copied.map(({ phase }) => phase)).toEqual([
+      undefined,
+      'dropoff',
+      'sale',
+      'sale',
+      'sale',
+      'pickup',
+      undefined,
+    ]);
+    expect(copied.some(({ phase, ...task }) => phase && leavesPhase(task, phase, next))).toBe(
+      false
+    );
+  });
+
+  it('only moves the shifts when the times are the same, also across summer time', () => {
+    const old = bazaar('2027-03-13', ['10:00', '14:00']);
+    const next = bazaar('2027-04-10', ['10:00', '14:00']);
+    const shifts: Shift[] = [
+      ['Aufbau', '07:20', '08:50'],
+      ['Kasse', '11:10', '12:40'],
+      ['Abbau', '15:00', '16:00'],
+    ];
+    expect(times(copyTasks(planOf('2027-03-13', shifts), old, next))).toEqual([
+      'Aufbau 7:20–8:50',
+      'Kasse 11:10–12:40',
+      'Abbau 15:00–16:00',
+    ]);
+  });
+
+  it('keeps the distance to the start when the number of days differs, and it shows', () => {
+    const old = bazaar('2026-10-10', ['10:00', '14:00']);
+    const next = {
+      ...bazaar('2027-03-13', ['09:00', '12:00']),
+      endDate: at('2027-03-14', '12:00'),
+    };
+    const [desk] = copyTasks(planOf('2026-10-10', [['Kasse', '10:00', '14:00']]), old, next);
+    expect(times([desk])).toEqual(['Kasse 9:00–13:00']);
+    expect(leavesPhase(desk, 'sale', next)).toBe(true);
   });
 });

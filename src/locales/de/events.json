@@ -120,6 +120,7 @@
     "signupText": "Trag dich ein, wo du helfen kannst. Am Vorabend erinnern wir dich per E-Mail. Bis zum Beginn kannst du dich wieder austragen.",
     "signupBonus": "Ab {{what}}: {{fees}}, sobald das Team es bestätigt hat.",
     "mineTitle": "Deine Zusagen",
+    "signupEverywhere": "Du bist überall eingetragen, wo noch Plätze frei sind. Danke!",
     "allStaffed": "Alle Plätze sind belegt. Danke!",
     "showAll_one": "{{count}} weitere anzeigen",
     "showAll_other": "{{count}} weitere anzeigen",
@@ -336,6 +337,23 @@
   },
   "welcome": {
     "title": "Vom Veranstalter"
+  },
+  "helping": {
+    "title": "Beim Helfen mitmachen",
+    "text": "Du hilfst im Team von „{{event}}“ mit. In der App darfst du dann:",
+    "tasks": {
+      "intake": "Artikel der Verkäufer annehmen",
+      "sale": "an der Kasse verkaufen",
+      "return": "nicht verkaufte Artikel zurückgeben",
+      "payout": "mit den Verkäufern abrechnen"
+    },
+    "sellLater": "Du musst dafür nichts verkaufen. Möchtest du es doch, meldest du dich später auf der Seite des Basars als Verkäufer an.",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "confirm": "Ich helfe mit",
+    "joined": "Du bist jetzt Helfer bei {{event}}",
+    "failed": "Das hat nicht geklappt. Bitte versuche es später erneut.",
+    "badge": "Du hilfst hier"
   },
   "profile": {
     "firstNameRequired": "Vorname ist erforderlich",

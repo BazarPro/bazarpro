@@ -254,6 +254,24 @@ pub async fn require_seller_view(ctx: &mut Ctx, event: Uuid) -> AppResult<Seller
     Ok(SellerView::of(&permissions, keeps_record))
 }
 
+/// Signed in and in the event team with at least one of the permissions, else `missing`.
+pub async fn require_any_permission(
+    ctx: &mut Ctx,
+    event: Uuid,
+    any_of: &[Permission],
+    missing: &'static str,
+) -> AppResult<Uuid> {
+    let user = ctx.require_user()?;
+    ctx.read(Topic::Event(event));
+    let permissions = team_permissions(ctx.conn(), event, user)
+        .await?
+        .ok_or_else(|| AppError::forbidden("auth.forbidden"))?;
+    if !any_of.iter().any(|one| permissions.contains(one)) {
+        return Err(AppError::forbidden(missing));
+    }
+    Ok(user)
+}
+
 /// Signed in and in the event team with the permission. Outside the team the answer is the
 /// same as for `require_team`, helpers learn which permission they lack.
 pub async fn require_permission(
@@ -354,6 +372,18 @@ pub async fn is_bystander(conn: &mut PgConnection, event: Uuid, user: Uuid) -> s
     .bind(team)
     .fetch_one(conn)
     .await
+}
+
+/// Sells at the event or was appointed as its helper, who need not sell (#471).
+pub async fn takes_part(conn: &mut PgConnection, event: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM event_roles WHERE event_id = $1 AND user_id = $2
+                        AND (role = 'seller' OR (role = 'coorganizer' AND appointed)))",
+        event,
+        user
+    ))
 }
 
 /// Any of the roles; administrators pass when an organizer role is asked for.
@@ -487,7 +517,8 @@ pub async fn sync_shift_rights(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::
          WHERE n.event_id = $1 AND n.user_id = $2 AND n.released
            AND u.managed_by_event_id IS NULL AND u.anonymized_at IS NULL
            AND EXISTS (SELECT 1 FROM event_roles r
-                       WHERE r.event_id = $1 AND r.user_id = $2 AND r.role = 'seller')
+                       WHERE r.event_id = $1 AND r.user_id = $2
+                         AND (r.role = 'seller' OR (r.role = 'coorganizer' AND r.appointed)))
            AND NOT EXISTS (SELECT 1 FROM event_roles r
                            WHERE r.event_id = $1 AND r.user_id = $2 AND r.role = 'organizer')
            AND NOT EXISTS (SELECT 1 FROM event_exclusions x
@@ -659,6 +690,8 @@ pub struct VendorWithCalculations {
     /// The viewer may not see the seller's amounts
     pub amounts_hidden: Option<bool>,
     pub is_helper: bool,
+    /// Counts among the sellers (`event_seller::SELLS`); helpers who only help do not
+    pub sells: bool,
     /// What the helper may do, by appointment and by shifts; only for helpers
     pub helper_permissions: Option<Vec<Permission>>,
     /// The rights the organizer gave the helper in person; missing when not appointed
@@ -731,7 +764,8 @@ pub struct VendorFeeGroup {
 /// Helper, whether appointed, the rights given in person, the rights by shifts
 type HelperRow = (Uuid, bool, Option<Vec<String>>, Vec<String>);
 
-/// Sellers of an event with their sales totals and payout state. No permission check.
+/// Sellers and helpers of an event with their sales totals and payout state. No permission
+/// check. Helpers who do not sell have neither a seller number nor money (#471).
 ///
 /// Sellers are found by role, seller row and sales, so one whose role is gone (account
 /// deleted) stays in the settlement. Once the bazaar is over, or the account deleted,
@@ -748,6 +782,7 @@ pub async fn load_vendors_with_calculations(
            SELECT user_id, created_at, 0 AS source FROM event_roles WHERE event_id = $1 AND role = 'seller'
            UNION ALL SELECT user_id, created_at, 1 FROM event_sellers WHERE event_id = $1
            UNION ALL SELECT seller_id, created_at, 2 FROM purchases WHERE event_id = $1
+           UNION ALL SELECT user_id, created_at, 3 FROM event_roles WHERE event_id = $1 AND role = 'coorganizer'
          ) sellers
          GROUP BY user_id
          ORDER BY min(source), min(created_at) FILTER (WHERE source = 0), min(created_at), user_id", event_id);
@@ -761,6 +796,8 @@ pub async fn load_vendors_with_calculations(
          WHERE event_id = $1 AND role = 'coorganizer'",
         event_id
     );
+
+    let sells = super::event_seller::sellers_of_event(ctx.conn(), event_id).await?;
 
     let mut exclusions = exclusions_of_event(ctx.conn(), event_id).await?;
     let all_purchases = docs::purchases_where(ctx.conn(), "event_id = $1", event_id).await?;
@@ -904,6 +941,7 @@ pub async fn load_vendors_with_calculations(
             total_discount: gross_revenue - total_revenue,
             amounts_hidden: None,
             is_helper: helper_permissions.is_some(),
+            sells: sells.contains(&vendor),
             helper_permissions,
             own_permissions,
             shift_permissions,
@@ -1084,13 +1122,13 @@ struct AddHelperArgs {
     permissions: Option<Vec<Permission>>,
 }
 
-/// The organizer makes a seller of the event a helper (co-organizer).
+/// The organizer makes a seller of the event a helper (co-organizer), or appoints a helper anew.
 async fn add_co_organizer_for_event(ctx: &mut Ctx, args: AddHelperArgs) -> AppResult<Success> {
     let (event, user) = (args.event_id.0, args.user_id.0);
     if organizer_of(ctx, event).await? == user {
         return Err(AppError::bad_request("seller.organizerHasAll"));
     }
-    if !has_role(ctx.conn(), event, user, Role::Seller).await? {
+    if !takes_part(ctx.conn(), event, user).await? {
         return Err(AppError::bad_request("seller.notParticipant"));
     }
     // Excluded sellers keep the role for the return of handed-in items, not for the team
@@ -1173,10 +1211,11 @@ async fn transfer_organizer(ctx: &mut Ctx, args: EventUserArgs) -> AppResult<Suc
         event,
         user
     );
-    remove_role(ctx, event, user, Role::Coorganizer).await?;
+    // The new role first: with none left, their places in the volunteer plan would go
     add_role(ctx, event, user, Role::Organizer).await?;
-    remove_role(ctx, event, organizer, Role::Organizer).await?;
+    remove_role(ctx, event, user, Role::Coorganizer).await?;
     add_role(ctx, event, organizer, Role::Coorganizer).await?;
+    remove_role(ctx, event, organizer, Role::Organizer).await?;
     sync_shift_rights(ctx, event, organizer).await?;
     fee_groups::after_role_change(ctx, event, user).await?;
     fee_groups::after_role_change(ctx, event, organizer).await?;

@@ -68,9 +68,8 @@ describe('describeRegistration with an admission', () => {
     sellerCount: 20,
   };
 
-  it('lets the team and invited helpers past everything', () => {
+  it('lets the team past everything', () => {
     expect(describeRegistration(closedAndFull, now, 'team')).toEqual({});
-    expect(describeRegistration(closedAndFull, now, 'helperInvitation')).toEqual({});
   });
 
   it('lets invited sellers past a closed registration, not past the limit', () => {

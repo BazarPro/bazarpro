@@ -23,6 +23,8 @@ import { formatPrice } from '../../../../../lib/utils';
 import type { HelperPermission } from '../../../../../shared/constants';
 import { useProvisional } from './useProvisional';
 
+type Out = 'rejected' | 'returned' | 'donated';
+
 /**
  * The figures that matter now (#431): who and what comes, what is still to be handed in,
  * what is sold, what is left to return and settle. Each opens the list it counts.
@@ -46,6 +48,14 @@ export function OverviewFigures({
   const base = `/events/view/${eventId}`;
   const { items } = overview;
   const count = (value: number) => value.toLocaleString(dateLocale());
+  // The total has them, too: said so, or it does not add up with the other two (#495)
+  const { returned, donated } = items;
+  const rejected =
+    items.total - items.announced - items.available - items.sold - returned - donated;
+  const outOfSale = (Object.entries({ rejected, returned, donated }) as [Out, number][])
+    .filter(([, number]) => number > 0)
+    .map(([state, number]) => t(`overview.${state}`, { count: number }))
+    .join(', ');
   const revenue: StatItem[] =
     overview.revenue === undefined
       ? []
@@ -109,6 +119,7 @@ export function OverviewFigures({
         icon: Package,
         label: t('overview.registered'),
         value: count(items.total),
+        hint: outOfSale.length > 0 ? t('overview.including', { parts: outOfSale }) : undefined,
         to: `${base}/products`,
       },
     ],

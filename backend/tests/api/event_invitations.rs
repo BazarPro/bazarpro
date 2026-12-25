@@ -106,7 +106,7 @@ async fn a_helper_invitation_makes_the_invited_account_helper_once(db: PgPool) {
 
     let hanna = fixtures::user(&s.db, "Hanna").await;
     s.accept(hanna, &token).await.ok();
-    assert_eq!(s.roles(hanna).await, ["coorganizer", "seller"]);
+    assert_eq!(s.roles(hanna).await, ["coorganizer"]);
     assert_eq!(s.open().await, json!([]));
 
     // Used up

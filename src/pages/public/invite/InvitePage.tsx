@@ -25,6 +25,11 @@ const EventRegistrationDialog = lazyDialog(
   'EventRegistrationDialog'
 );
 
+const HelperInvitationDialog = lazyDialog(
+  () => import('../../../components/invitations/HelperInvitationDialog'),
+  'HelperInvitationDialog'
+);
+
 /** Where the link of an invitation mail leads: the bazaar, then signing in and accepting. */
 export function InvitePage() {
   const { t } = useTranslation('events');
@@ -162,21 +167,29 @@ export function InvitePage() {
           </Button>
         ))}
 
-      <EventRegistrationDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        eventId={event._id}
-        eventTitle={event.title}
-        hasAccessCode={false}
-        invitation={token}
-        invitedAsHelper={helper}
-        assignedFeeGroup={!!feeGroup}
-        conditions={event}
-        // The page of the bazaar goes on with what the organizer says and the next step
-        onSuccess={() =>
-          navigate(`/public-events/${event._id}`, { state: { justJoined: !helper } })
-        }
-      />
+      {helper ? (
+        <HelperInvitationDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          eventId={event._id}
+          eventTitle={event.title}
+          invitation={token}
+          onSuccess={() => navigate(`/events/view/${event._id}`)}
+        />
+      ) : (
+        <EventRegistrationDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          eventId={event._id}
+          eventTitle={event.title}
+          hasAccessCode={false}
+          invitation={token}
+          assignedFeeGroup={!!feeGroup}
+          conditions={event}
+          // The page of the bazaar goes on with what the organizer says and the next step
+          onSuccess={() => navigate(`/public-events/${event._id}`, { state: { justJoined: true } })}
+        />
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { formatBerlinRange } from '../../shared/berlinTime';
 import {
   byDay,
   freePlaces,
+  staffing,
   takenOf,
   taskTime,
   type PlanningEvent,
@@ -39,11 +40,13 @@ function useMyVolunteering(eventId: Id<'events'>) {
     return task ? [{ entry, task }] : [];
   });
   mine.sort((a, b) => a.task.starts - b.task.starts);
-  const open = (plan?.tasks ?? []).filter(
-    (task) =>
-      task.starts > now && freePlaces(task) > 0 && !mine.some((own) => own.task.id === task.id)
+  const upcoming = (plan?.tasks ?? []).filter((task) => task.starts > now);
+  const open = upcoming.filter(
+    (task) => freePlaces(task) > 0 && !mine.some((own) => own.task.id === task.id)
   );
-  return { plan, now, mine, open };
+  // Also next to oneself in the own shifts (#478)
+  const free = staffing(upcoming).free;
+  return { plan, now, mine, open, free };
 }
 
 /**
@@ -53,7 +56,7 @@ function useMyVolunteering(eventId: Id<'events'>) {
 export function VolunteerSignup({ event }: { event: PlanningEvent }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
   const locale = sharedLocale();
-  const { plan, now, mine, open } = useMyVolunteering(event._id);
+  const { plan, now, mine, open, free } = useMyVolunteering(event._id);
   const { save, busy } = useVolunteerChange(event._id);
   const [showAll, setShowAll] = useState(false);
   const [toggled, setToggled] = useState<boolean>();
@@ -68,7 +71,6 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
   if (!shown) return null;
 
   const isOpen = toggled ?? hash === HASH;
-  const free = open.reduce((sum, task) => sum + freePlaces(task), 0);
   const steps = (event.features?.feeGroups ?? []).filter(
     (group) =>
       group.assignment === 'shifts' && compareFees(groupFees(event, group), eventFees(event)) < 0
@@ -117,7 +119,9 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
       </h2>
       <div id="volunteer-signup-panel" hidden={!isOpen}>
         <div className="space-y-1 px-4 pb-4 sm:px-5">
-          <p className="text-muted-foreground">{t(open.length ? 'signupText' : 'allStaffed')}</p>
+          <p className="text-muted-foreground">
+            {t(open.length ? 'signupText' : free > 0 ? 'signupEverywhere' : 'allStaffed')}
+          </p>
           {steps.map((step) => (
             <p key={step.id} className="flex items-start gap-2">
               <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -303,9 +307,8 @@ export function VolunteerCardLines({
   from: string;
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'volunteers' });
-  const { now, mine, open } = useMyVolunteering(event._id);
+  const { now, mine, free } = useMyVolunteering(event._id);
   const upcoming = mine.filter(({ task }) => task.ends > now);
-  const free = open.reduce((sum, task) => sum + freePlaces(task), 0);
   if (!upcoming.length && !free) return null;
   return (
     <>

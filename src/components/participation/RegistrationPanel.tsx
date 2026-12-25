@@ -160,15 +160,21 @@ export function RegistrationPanel({
       }
     >
       {limit !== undefined ? (
-        <Meter
-          icon={<Users className="size-4" />}
-          taken={taken}
-          limit={limit}
-          unit={t('registrationPanel.placesUnit')}
-          label={t('registrationPanel.places')}
-          leftText={t('registrationPanel.left', { count: left ?? 0 })}
-          fullText={t('registrationPanel.noneLeft')}
-        />
+        <>
+          <Meter
+            icon={<Users className="size-4" />}
+            taken={taken}
+            limit={limit}
+            unit={t('registrationPanel.placesUnit')}
+            label={t('registrationPanel.places')}
+            leftText={t('registrationPanel.left', { count: left ?? 0 })}
+            fullText={t('registrationPanel.noneLeft')}
+          />
+          {/* Else the places taken look like a wrong number of sellers (#479) */}
+          {sellers !== undefined && sellers > taken && (
+            <span className="text-muted-foreground">{t('team.noPlaceNeeded')}</span>
+          )}
+        </>
       ) : (
         <div className="flex items-center gap-2" title={t('registrationPanel.unlimitedHint')}>
           <Users className="size-4 text-muted-foreground" />

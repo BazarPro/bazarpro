@@ -298,7 +298,7 @@ export function PromoPage() {
   const { t } = useTranslation('organizer');
   const navigate = useNavigate();
   const eventId = useParams().eventId as Id<'events'>;
-  const { isLoading, canManage } = useEventAccess(eventId);
+  const { isLoading, canManage, canLead } = useEventAccess(eventId);
   const event = useQuery(api.events.getEvent, { id: eventId });
   const saved = useQuery(api.promos.getPromo, canManage ? { eventId } : 'skip');
 
@@ -310,7 +310,9 @@ export function PromoPage() {
     return <PageSkeleton />;
   }
   if (event === null) return <p>{t('dashboard.notFound')}</p>;
-  return <PromoEditor eventId={eventId} event={event} saved={saved?.promo ?? null} />;
+  return (
+    <PromoEditor eventId={eventId} event={event} saved={saved?.promo ?? null} canEdit={canLead} />
+  );
 }
 
 type LoadedEvent = PromoEvent & { coverImageUrl: string | null; _id: string };
@@ -327,10 +329,13 @@ function PromoEditor({
   eventId,
   event,
   saved,
+  canEdit,
 }: {
   eventId: Id<'events'>;
   event: LoadedEvent;
   saved: unknown;
+  /** Helpers download and share what the organizer made (#481) */
+  canEdit: boolean;
 }) {
   const { t } = useTranslation('organizer');
   // The stored settings once, when the page opens; from then on this page leads
@@ -368,6 +373,8 @@ function PromoEditor({
       first.current = false;
       return;
     }
+    // A helper only looks at another format, nothing to save
+    if (!canEdit) return;
     setSaveState('saving');
     const timer = setTimeout(() => {
       savePromo({ eventId, promo: { ...settings } })
@@ -375,7 +382,7 @@ function PromoEditor({
         .catch(() => setSaveState('failed'));
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [settings, eventId, savePromo]);
+  }, [settings, eventId, savePromo, canEdit]);
 
   const image = useImage(ownImage ?? event.coverImageUrl ?? coverUrl(DEFAULT_COVER));
   const publicUrl = `${getSiteUrl()}/public-events/${event._id}`;
@@ -425,19 +432,23 @@ function PromoEditor({
       <PageHeader
         title={t('promo.title')}
         actions={
-          <p
-            className={cn(
-              'text-xs flex items-center gap-1',
-              saveState === 'failed' ? 'text-destructive' : 'text-muted-foreground'
-            )}
-            aria-live="polite"
-          >
-            {saveState === 'saving' && <Loader2 className="size-3 animate-spin" />}
-            {saveState === 'saved' && <Check className="size-3" />}
-            {t(`promo.saveState.${saveState}`)}
-          </p>
+          canEdit && (
+            <p
+              className={cn(
+                'text-xs flex items-center gap-1',
+                saveState === 'failed' ? 'text-destructive' : 'text-muted-foreground'
+              )}
+              aria-live="polite"
+            >
+              {saveState === 'saving' && <Loader2 className="size-3 animate-spin" />}
+              {saveState === 'saved' && <Check className="size-3" />}
+              {t(`promo.saveState.${saveState}`)}
+            </p>
+          )
         }
       />
+
+      {!canEdit && <Notice>{t('team.promoReadOnly')}</Notice>}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* Preview: sticks below the app header (69px) */}
@@ -508,63 +519,73 @@ function PromoEditor({
               />
             </Field>
 
-            <Field label={t('promo.label.audience')}>
-              <Segmented
-                fill
-                label={t('promo.label.audience')}
-                value={content.audience}
-                options={PROMO_AUDIENCES.map((id) => ({
-                  value: id,
-                  label: t(`promo.audience.${id}`),
-                }))}
-                onChange={(id) => setContent((c) => switchAudience(c, event, id))}
-              />
-            </Field>
-
-            <Field label={t('promo.label.design')}>
-              <div className="grid grid-cols-4 gap-2">
-                {PROMO_DESIGNS.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={design === id}
-                    onClick={() => update({ design: id })}
-                    className={cn(
-                      'flex flex-col rounded-lg border-2 p-1 cursor-pointer transition-colors',
-                      design === id ? 'border-primary' : 'border-transparent hover:border-border'
-                    )}
-                  >
-                    <div className="flex flex-1 items-center">
-                      <PromoCanvas
-                        spec={{ ...spec, design: id }}
-                        width={format === 'banner' ? 160 : 100}
-                        className="rounded-sm shadow-xs"
-                        label={t(`promo.design.${id}`)}
-                      />
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {t(`promo.design.${id}`)}
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <div role="group" aria-label={t('promo.color')} className="flex flex-wrap gap-2 pt-1">
-                {PROMO_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={c}
-                    aria-pressed={color === c}
-                    onClick={() => update({ color: c })}
-                    className={cn(
-                      'size-7 rounded-full cursor-pointer ring-offset-2 ring-offset-card transition',
-                      color === c ? 'ring-2 ring-foreground' : 'hover:scale-110'
-                    )}
-                    style={{ background: c }}
+            {canEdit && (
+              <>
+                <Field label={t('promo.label.audience')}>
+                  <Segmented
+                    fill
+                    label={t('promo.label.audience')}
+                    value={content.audience}
+                    options={PROMO_AUDIENCES.map((id) => ({
+                      value: id,
+                      label: t(`promo.audience.${id}`),
+                    }))}
+                    onChange={(id) => setContent((c) => switchAudience(c, event, id))}
                   />
-                ))}
-              </div>
-            </Field>
+                </Field>
+
+                <Field label={t('promo.label.design')}>
+                  <div className="grid grid-cols-4 gap-2">
+                    {PROMO_DESIGNS.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={design === id}
+                        onClick={() => update({ design: id })}
+                        className={cn(
+                          'flex flex-col rounded-lg border-2 p-1 cursor-pointer transition-colors',
+                          design === id
+                            ? 'border-primary'
+                            : 'border-transparent hover:border-border'
+                        )}
+                      >
+                        <div className="flex flex-1 items-center">
+                          <PromoCanvas
+                            spec={{ ...spec, design: id }}
+                            width={format === 'banner' ? 160 : 100}
+                            className="rounded-sm shadow-xs"
+                            label={t(`promo.design.${id}`)}
+                          />
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {t(`promo.design.${id}`)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={t('promo.color')}
+                    className="flex flex-wrap gap-2 pt-1"
+                  >
+                    {PROMO_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        aria-label={c}
+                        aria-pressed={color === c}
+                        onClick={() => update({ color: c })}
+                        className={cn(
+                          'size-7 rounded-full cursor-pointer ring-offset-2 ring-offset-card transition',
+                          color === c ? 'ring-2 ring-foreground' : 'hover:scale-110'
+                        )}
+                        style={{ background: c }}
+                      />
+                    ))}
+                  </div>
+                </Field>
+              </>
+            )}
 
             <div className="space-y-2 border-t pt-5">
               <div className="flex flex-wrap gap-2 *:flex-1">
@@ -603,209 +624,211 @@ function PromoEditor({
           </section>
 
           {/* Everything else, folded away */}
-          <section className="rounded-xl border bg-card px-5 shadow-xs sm:px-6 divide-y">
-            <Fold title={t('promo.customize.texts')} summary={content.title}>
-              <TextField
-                id="title"
-                label={t('promo.field.title')}
-                value={content.title}
-                onChange={(title) => setContent((c) => ({ ...c, title }))}
-              />
-              <TextField
-                id="kicker"
-                label={t('promo.field.kicker')}
-                value={content.kicker}
-                onChange={(kicker) => setContent((c) => ({ ...c, kicker }))}
-              />
-              <TextField
-                id="date"
-                label={t('promo.field.date')}
-                value={content.dateLine}
-                onChange={(dateLine) => setContent((c) => ({ ...c, dateLine }))}
-              />
-              <TextField
-                id="place"
-                label={t('promo.field.place')}
-                value={content.placeLine}
-                onChange={(placeLine) => setContent((c) => ({ ...c, placeLine }))}
-              />
-              <Button
-                variant="link"
-                size="sm"
-                className="px-0"
-                onClick={() => setContent(() => defaultPromoContent(event, content.audience))}
-              >
-                <RotateCcw className="size-4 mr-1" />
-                {t('promo.resetAll')}
-              </Button>
-            </Fold>
+          {canEdit && (
+            <section className="rounded-xl border bg-card px-5 shadow-xs sm:px-6 divide-y">
+              <Fold title={t('promo.customize.texts')} summary={content.title}>
+                <TextField
+                  id="title"
+                  label={t('promo.field.title')}
+                  value={content.title}
+                  onChange={(title) => setContent((c) => ({ ...c, title }))}
+                />
+                <TextField
+                  id="kicker"
+                  label={t('promo.field.kicker')}
+                  value={content.kicker}
+                  onChange={(kicker) => setContent((c) => ({ ...c, kicker }))}
+                />
+                <TextField
+                  id="date"
+                  label={t('promo.field.date')}
+                  value={content.dateLine}
+                  onChange={(dateLine) => setContent((c) => ({ ...c, dateLine }))}
+                />
+                <TextField
+                  id="place"
+                  label={t('promo.field.place')}
+                  value={content.placeLine}
+                  onChange={(placeLine) => setContent((c) => ({ ...c, placeLine }))}
+                />
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="px-0"
+                  onClick={() => setContent(() => defaultPromoContent(event, content.audience))}
+                >
+                  <RotateCcw className="size-4 mr-1" />
+                  {t('promo.resetAll')}
+                </Button>
+              </Fold>
 
-            <Fold
-              title={t('promo.customize.blocks')}
-              summary={t('promo.blocksCount', { count: blocksOn })}
-            >
-              {!showsBlocks(format) && (
-                <p className="text-sm text-muted-foreground">{t('promo.blocksBanner')}</p>
-              )}
-              <div className="space-y-1">
-                {PROMO_BLOCKS.map((id) => {
-                  const block = content.blocks[id];
-                  const open = editing === id && block.enabled;
-                  return (
-                    <div key={id}>
-                      <div className="flex items-center gap-3 py-1.5">
-                        <Checkbox
-                          id={`promo-block-${id}`}
-                          checked={block.enabled}
-                          onCheckedChange={(checked) =>
-                            updateBlock(id, { enabled: checked === true })
-                          }
-                        />
-                        <Label htmlFor={`promo-block-${id}`} className="flex-1 cursor-pointer">
-                          {t(`promo.block.${id}`)}
-                        </Label>
-                        {block.enabled && format === 'flyer' && (
-                          <Segmented
-                            small
-                            label={t('promo.side.label')}
-                            value={block.back ? 'back' : 'front'}
-                            options={[
-                              { value: 'front', label: t('promo.side.front') },
-                              { value: 'back', label: t('promo.side.back') },
-                            ]}
-                            onChange={(value) => {
-                              updateBlock(id, { back: value === 'back' });
-                              setSide(value);
-                            }}
+              <Fold
+                title={t('promo.customize.blocks')}
+                summary={t('promo.blocksCount', { count: blocksOn })}
+              >
+                {!showsBlocks(format) && (
+                  <p className="text-sm text-muted-foreground">{t('promo.blocksBanner')}</p>
+                )}
+                <div className="space-y-1">
+                  {PROMO_BLOCKS.map((id) => {
+                    const block = content.blocks[id];
+                    const open = editing === id && block.enabled;
+                    return (
+                      <div key={id}>
+                        <div className="flex items-center gap-3 py-1.5">
+                          <Checkbox
+                            id={`promo-block-${id}`}
+                            checked={block.enabled}
+                            onCheckedChange={(checked) =>
+                              updateBlock(id, { enabled: checked === true })
+                            }
                           />
-                        )}
-                        {block.enabled && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-expanded={open}
-                            title={t('promo.edit')}
-                            onClick={() => setEditing(open ? null : id)}
-                          >
-                            <Pencil className="size-4" />
-                            <span className="sr-only">{t('promo.edit')}</span>
-                          </Button>
-                        )}
-                      </div>
-                      {open && (
-                        <div className="space-y-2 pb-3 pl-7">
-                          <Input
-                            aria-label={t('promo.blockHeading')}
-                            value={block.title}
-                            onChange={(e) => updateBlock(id, { title: e.target.value })}
-                          />
-                          <Textarea
-                            aria-label={t('promo.blockText')}
-                            value={block.text}
-                            onChange={(e) => updateBlock(id, { text: e.target.value })}
-                          />
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs text-muted-foreground">
-                              {t('promo.blockSyntax')}
-                            </p>
+                          <Label htmlFor={`promo-block-${id}`} className="flex-1 cursor-pointer">
+                            {t(`promo.block.${id}`)}
+                          </Label>
+                          {block.enabled && format === 'flyer' && (
+                            <Segmented
+                              small
+                              label={t('promo.side.label')}
+                              value={block.back ? 'back' : 'front'}
+                              options={[
+                                { value: 'front', label: t('promo.side.front') },
+                                { value: 'back', label: t('promo.side.back') },
+                              ]}
+                              onChange={(value) => {
+                                updateBlock(id, { back: value === 'back' });
+                                setSide(value);
+                              }}
+                            />
+                          )}
+                          {block.enabled && (
                             <Button
                               variant="ghost"
-                              size="sm"
-                              onClick={() => updateBlock(id, defaultBlock(event, id))}
+                              size="icon"
+                              className="size-8"
+                              aria-expanded={open}
+                              title={t('promo.edit')}
+                              onClick={() => setEditing(open ? null : id)}
                             >
-                              <RotateCcw className="size-4 mr-1" />
-                              {t('promo.reset')}
+                              <Pencil className="size-4" />
+                              <span className="sr-only">{t('promo.edit')}</span>
                             </Button>
-                          </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-                <div className="flex items-center gap-3 py-1.5">
-                  <Checkbox
-                    id="promo-qr"
-                    checked={content.qr.enabled}
-                    onCheckedChange={(checked) =>
-                      setContent((c) => ({ ...c, qr: { ...c.qr, enabled: checked === true } }))
-                    }
-                  />
-                  <Label htmlFor="promo-qr" className="flex-1 cursor-pointer">
-                    {t('promo.block.qr')}
-                  </Label>
-                </div>
-                {content.qr.enabled && (
-                  <div className="pl-7">
-                    <Input
-                      aria-label={t('promo.qrCaption')}
-                      value={content.qr.caption}
-                      onChange={(e) =>
-                        setContent((c) => ({ ...c, qr: { ...c.qr, caption: e.target.value } }))
+                        {open && (
+                          <div className="space-y-2 pb-3 pl-7">
+                            <Input
+                              aria-label={t('promo.blockHeading')}
+                              value={block.title}
+                              onChange={(e) => updateBlock(id, { title: e.target.value })}
+                            />
+                            <Textarea
+                              aria-label={t('promo.blockText')}
+                              value={block.text}
+                              onChange={(e) => updateBlock(id, { text: e.target.value })}
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs text-muted-foreground">
+                                {t('promo.blockSyntax')}
+                              </p>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => updateBlock(id, defaultBlock(event, id))}
+                              >
+                                <RotateCcw className="size-4 mr-1" />
+                                {t('promo.reset')}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="flex items-center gap-3 py-1.5">
+                    <Checkbox
+                      id="promo-qr"
+                      checked={content.qr.enabled}
+                      onCheckedChange={(checked) =>
+                        setContent((c) => ({ ...c, qr: { ...c.qr, enabled: checked === true } }))
                       }
                     />
+                    <Label htmlFor="promo-qr" className="flex-1 cursor-pointer">
+                      {t('promo.block.qr')}
+                    </Label>
                   </div>
-                )}
-              </div>
-            </Fold>
-
-            <Fold
-              title={t('promo.customize.image')}
-              summary={ownImage ? t('promo.ownImage') : t('promo.eventImage')}
-            >
-              <div className="flex gap-4 items-start">
-                <div
-                  className="h-20 w-28 shrink-0 rounded-md bg-muted bg-cover"
-                  style={{
-                    backgroundImage: image ? `url(${image.src})` : undefined,
-                    backgroundPosition: `50% ${imageFocus}%`,
-                  }}
-                />
-                <div className="flex-1 space-y-2">
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" asChild>
-                      <label className="cursor-pointer">
-                        <Upload className="size-4 mr-1" />
-                        {t('promo.ownImage')}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) setOwnImage(URL.createObjectURL(file));
-                          }}
-                        />
-                      </label>
-                    </Button>
-                    {ownImage && (
-                      <Button variant="ghost" size="sm" onClick={() => setOwnImage(null)}>
-                        <RotateCcw className="size-4 mr-1" />
-                        {t('promo.eventImage')}
-                      </Button>
-                    )}
-                  </div>
-                  {ownImage && (
-                    <p className="text-xs text-muted-foreground">{t('promo.ownImageHint')}</p>
+                  {content.qr.enabled && (
+                    <div className="pl-7">
+                      <Input
+                        aria-label={t('promo.qrCaption')}
+                        value={content.qr.caption}
+                        onChange={(e) =>
+                          setContent((c) => ({ ...c, qr: { ...c.qr, caption: e.target.value } }))
+                        }
+                      />
+                    </div>
                   )}
                 </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="promo-focus" className="text-sm text-muted-foreground">
-                  {t('promo.imageFocus')}
-                </Label>
-                <input
-                  id="promo-focus"
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={imageFocus}
-                  onChange={(e) => update({ imageFocus: Number(e.target.value) })}
-                  className="w-full accent-primary"
-                />
-              </div>
-            </Fold>
-          </section>
+              </Fold>
+
+              <Fold
+                title={t('promo.customize.image')}
+                summary={ownImage ? t('promo.ownImage') : t('promo.eventImage')}
+              >
+                <div className="flex gap-4 items-start">
+                  <div
+                    className="h-20 w-28 shrink-0 rounded-md bg-muted bg-cover"
+                    style={{
+                      backgroundImage: image ? `url(${image.src})` : undefined,
+                      backgroundPosition: `50% ${imageFocus}%`,
+                    }}
+                  />
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <label className="cursor-pointer">
+                          <Upload className="size-4 mr-1" />
+                          {t('promo.ownImage')}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="sr-only"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) setOwnImage(URL.createObjectURL(file));
+                            }}
+                          />
+                        </label>
+                      </Button>
+                      {ownImage && (
+                        <Button variant="ghost" size="sm" onClick={() => setOwnImage(null)}>
+                          <RotateCcw className="size-4 mr-1" />
+                          {t('promo.eventImage')}
+                        </Button>
+                      )}
+                    </div>
+                    {ownImage && (
+                      <p className="text-xs text-muted-foreground">{t('promo.ownImageHint')}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="promo-focus" className="text-sm text-muted-foreground">
+                    {t('promo.imageFocus')}
+                  </Label>
+                  <input
+                    id="promo-focus"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={imageFocus}
+                    onChange={(e) => update({ imageFocus: Number(e.target.value) })}
+                    className="w-full accent-primary"
+                  />
+                </div>
+              </Fold>
+            </section>
+          )}
         </div>
       </div>
     </div>

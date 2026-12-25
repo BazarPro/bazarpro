@@ -6,9 +6,15 @@ import type {
   SellerNotes,
   VendorWithCalculations,
 } from '../../../lib/api/types';
+import type { HelperPermission } from '../../../shared/constants';
 import { InfoTip } from '../../ui/info-tip';
 import { DetailSection } from './DetailSection';
 import { NoteField, type NoteDraft } from './NoteField';
+
+/** The rights that go with writing notes, as backend/src/modules/seller_notes.rs checks them */
+const WRITERS: HelperPermission[] = ['sellerData', 'intake', 'return', 'payout'];
+
+export const mayWriteNotes = (can: (permission: HelperPermission) => boolean) => WRITERS.some(can);
 
 export type NoteDrafts = { [audience in SellerNoteAudience]?: NoteDraft };
 
@@ -19,35 +25,43 @@ export function SellerNotesSection({
   notes,
   drafts,
   onDraft,
+  canWrite,
 }: {
   eventId: Id<'events'>;
   vendor: VendorWithCalculations;
   notes?: SellerNotes;
   drafts: NoteDrafts;
   onDraft: (audience: SellerNoteAudience, draft: NoteDraft | undefined) => void;
+  /** Everybody in the team reads them */
+  canWrite: boolean;
 }) {
   const { t } = useTranslation('organizer');
   const name = vendor.firstName ?? vendor.name ?? t('settle.seller');
+  if (!canWrite && !notes?.team && !notes?.seller) return null;
   return (
     <DetailSection title={t('sellerNote.title')}>
-      <NoteField
-        eventId={eventId}
-        sellerId={vendor._id}
-        audience="team"
-        title={t('sellerNote.team')}
-        readers={
-          <>
-            <Lock aria-hidden className="size-3" /> {t('sellerNote.teamAudience')}
-          </>
-        }
-        placeholder={t('sellerNote.teamHint')}
-        note={notes?.team}
-        draft={drafts.team}
-        onDraft={(draft) => onDraft('team', draft)}
-      />
-      {/* Without an account there is nobody to read it */}
-      {!vendor.managedByEventId && (
+      {(canWrite || notes?.team) && (
         <NoteField
+          readOnly={!canWrite}
+          eventId={eventId}
+          sellerId={vendor._id}
+          audience="team"
+          title={t('sellerNote.team')}
+          readers={
+            <>
+              <Lock aria-hidden className="size-3" /> {t('sellerNote.teamAudience')}
+            </>
+          }
+          placeholder={t('sellerNote.teamHint')}
+          note={notes?.team}
+          draft={drafts.team}
+          onDraft={(draft) => onDraft('team', draft)}
+        />
+      )}
+      {/* Without an account there is nobody to read it */}
+      {!vendor.managedByEventId && (canWrite || notes?.seller) && (
+        <NoteField
+          readOnly={!canWrite}
           eventId={eventId}
           sellerId={vendor._id}
           audience="seller"

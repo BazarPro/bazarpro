@@ -50,12 +50,14 @@ export function CashReconciliationPage() {
     : undefined;
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
-  // Helpers without the cash summary still settle the offline sales the desk could not book
+  // Helpers without the cash summary still see the offline sales the desk could not book
   if (!can('cashSummary')) {
     return (
       <div className="page-wide space-y-6 pb-10">
         <PageHeader title={t('cash.title')} />
-        {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} history />}
+        {(can('sale') || can('payout')) && (
+          <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
+        )}
         {can('payout') && (
           <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
         )}
@@ -102,7 +104,9 @@ export function CashReconciliationPage() {
         }
       />
 
-      {can('sale') && <SaleConflictsCard eventId={eventId as Id<'events'>} history />}
+      {(can('sale') || can('payout')) && (
+        <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
+      )}
 
       {/* The one figure that matters, how it splits up, and the one thing to do */}
       <Card>
@@ -203,29 +207,33 @@ export function CashReconciliationPage() {
               </Notice>
             )}
             {/* The one thing to do here: pay the sellers still waiting */}
-            {!allPaid && !nothingToSettle && !waiting.length && summary.vendorsTotalCount > 0 && (
-              // How many are open as a small badge, so the words stay on one line on
-              // phones; with large text it wraps, rounded less so two lines do not look squeezed
-              <Button
-                asChild
-                size="lg"
-                className="h-auto min-h-11 whitespace-normal max-sm:w-full max-sm:rounded-2xl"
-              >
-                <Link to={`/events/view/${eventId}/sellers`} state={{ filter: 'open' }}>
-                  {/* Phones: room for the words and the count on one line */}
-                  <Users className="h-5 w-5 max-sm:hidden" />
-                  {t('cash.settleNow')}
-                  <span
-                    className="min-w-6 shrink-0 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
-                    title={t('cash.openCount', { count: openCount })}
-                  >
-                    <span aria-hidden="true">{openCount}</span>
-                    <span className="sr-only">{t('cash.openCount', { count: openCount })}</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            )}
+            {can('payout') &&
+              !allPaid &&
+              !nothingToSettle &&
+              !waiting.length &&
+              summary.vendorsTotalCount > 0 && (
+                // How many are open as a small badge, so the words stay on one line on
+                // phones; with large text it wraps, rounded less so two lines do not look squeezed
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-auto min-h-11 whitespace-normal max-sm:w-full max-sm:rounded-2xl"
+                >
+                  <Link to={`/events/view/${eventId}/sellers`} state={{ filter: 'open' }}>
+                    {/* Phones: room for the words and the count on one line */}
+                    <Users className="h-5 w-5 max-sm:hidden" />
+                    {t('cash.settleNow')}
+                    <span
+                      className="min-w-6 shrink-0 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
+                      title={t('cash.openCount', { count: openCount })}
+                    >
+                      <span aria-hidden="true">{openCount}</span>
+                      <span className="sr-only">{t('cash.openCount', { count: openCount })}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
           </div>
 
           {/* What the sum is made of, read like a receipt */}

@@ -460,6 +460,17 @@
     "heading": "Du bist eingeladen",
     "seller": "{{name}} lädt dich ein, bei „{{event}}“ als Verkäufer mitzumachen.",
     "helper": "{{name}} lädt dich ein, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab.",
+    "nameless": {
+      "seller": "Du bist eingeladen, bei „{{event}}“ als Verkäufer mitzumachen.",
+      "helper": "Du bist eingeladen, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab."
+    },
+    "helping": {
+      "subject": "Du hilfst mit: {{event}}",
+      "heading": "Schön, dass du mithilfst!",
+      "text": "Du bist jetzt Helfer bei „{{event}}“. In der App nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab. Schau dir die Seiten am besten vor dem Basartag einmal an.",
+      "sell": "Möchtest du auch selbst etwas verkaufen? Dann melde dich auf der Seite des Basars als Verkäufer an. Deine Verkäufernummer bekommst du erst dann.",
+      "link": "Zur Team-Ansicht"
+    },
     "next": "Über den Link siehst du alle Infos zum Basar. Mit einem kostenlosen Konto nimmst du die Einladung an.",
     "when": "Wann",
     "link": "Einladung ansehen",
@@ -478,11 +489,11 @@
     "headingName": "Hallo {{firstName}}, bist du wieder dabei?",
     "first": {
       "subject": "Einladung zum Basar: {{event}}",
-      "text": "{{name}} lädt dich ein, bei „{{event}}“ wieder als Verkäufer mitzumachen."
+      "text": "{{name}} lädt dich ein, wieder als Verkäufer mitzumachen."
     },
     "reminder": {
       "subject": "Noch dabei? {{event}}",
-      "text": "{{name}} wüsste gern, ob du bei „{{event}}“ als Verkäufer mitmachst. Du hast noch nicht geantwortet."
+      "text": "{{name}} wüsste gern, ob du wieder als Verkäufer mitmachst. Du hast noch nicht geantwortet."
     },
     "number": "Deine Verkäufernummer {{number}} ist für dich reserviert.",
     "numberUntil": "Deine Verkäufernummer {{number}} ist bis {{date}} Uhr für dich reserviert.",

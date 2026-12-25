@@ -20,10 +20,16 @@ const refused = (row: object) => ({
   ...row,
 });
 
-function showing(failed: object[], conflicts: object[] = [], history = false) {
+function showing(
+  failed: object[],
+  conflicts: object[] = [],
+  { history = false, canResolve = true } = {}
+) {
   vi.mocked(useQuery).mockImplementation(((fn: unknown) =>
     getFunctionName(fn) === 'offline.getFailedActions' ? failed : conflicts) as typeof useQuery);
-  return render(<SaleConflictsCard eventId={'evt1' as never} history={history} />);
+  return render(
+    <SaleConflictsCard eventId={'evt1' as never} canResolve={canResolve} history={history} />
+  );
 }
 
 const conflict = (row: object) => ({
@@ -103,7 +109,7 @@ describe('SaleConflictsCard', () => {
     const { unmount } = showing([], settled);
     expect(screen.queryByText('2 geklärte Konflikte')).toBeNull();
     unmount();
-    showing([], settled, true);
+    showing([], settled, { history: true });
     expect(screen.getByText('2 geklärte Konflikte')).toBeInTheDocument();
     expect(screen.getByText('Geld zurückgegeben')).toBeInTheDocument();
     expect(screen.getByText(/^Geklärt .* von Lena$/)).toBeInTheDocument();
@@ -116,5 +122,16 @@ describe('SaleConflictsCard', () => {
   it('shows the stored text of actions refused before the parameters were kept', () => {
     showing([refused({})]);
     expect(screen.getByText(/Gespeicherter Text/)).toBeInTheDocument();
+  });
+
+  it('is settled only by who may pay out; the others read whom to ask (#481)', () => {
+    const { unmount } = showing([], [conflict({})]);
+    expect(screen.getByRole('button', { name: 'Erledigt' })).toBeInTheDocument();
+    unmount();
+    showing([], [conflict({})], { canResolve: false });
+    expect(screen.queryByRole('button', { name: 'Erledigt' })).toBeNull();
+    expect(
+      screen.getByText(/Als erledigt markieren kann das der Veranstalter/)
+    ).toBeInTheDocument();
   });
 });

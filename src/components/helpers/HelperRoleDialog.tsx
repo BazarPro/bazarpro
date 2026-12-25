@@ -9,6 +9,9 @@ import { HELPER_PERMISSIONS, type HelperPermission } from '../../shared/constant
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { HelperPermissionsFields } from './HelperPermissionsFields';
+import { helpsOnly } from './volunteerNames';
+
+type HelpsOnlyFields = Parameters<typeof helpsOnly>[0];
 
 export type HelperAction = {
   mode: 'add' | 'edit' | 'remove';
@@ -17,7 +20,7 @@ export type HelperAction = {
     name?: string | null;
     ownPermissions?: HelperPermission[] | undefined;
     shiftPermissions?: HelperPermission[] | undefined;
-  };
+  } & Partial<HelpsOnlyFields>;
 };
 
 /** Texts of the helper dialog by what it does */
@@ -92,6 +95,9 @@ export function HelperRoleDialog({
   };
 
   const texts = HELPER_DIALOG[action?.mode ?? 'add'];
+  const { isHelper = false, sells = true, ...fields } = action?.vendor ?? {};
+  // Without the role nothing keeps them at the bazaar
+  const leaves = action?.mode === 'remove' && helpsOnly({ ...fields, isHelper, sells });
   return (
     <ConfirmDialog
       open={!!action}
@@ -99,7 +105,7 @@ export function HelperRoleDialog({
       title={t(texts.title)}
       description={
         <Trans
-          i18nKey={texts.text}
+          i18nKey={leaves ? 'team.revokeText' : texts.text}
           ns="organizer"
           values={{ name: action?.vendor.name }}
           components={{ b: <b /> }}
@@ -112,7 +118,7 @@ export function HelperRoleDialog({
       {action && action.mode !== 'remove' && (
         <HelperPermissionsFields value={permissions} onChange={setPermissions} />
       )}
-      {!!action?.vendor.shiftPermissions?.length && (
+      {!leaves && !!action?.vendor.shiftPermissions?.length && (
         <p className="text-sm text-muted-foreground">
           {t('sellers.shiftRightsStay', {
             rights: action.vendor.shiftPermissions

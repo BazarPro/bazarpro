@@ -86,6 +86,7 @@ describe('tab bar', () => {
     const soon = Date.now() + 10 * 24 * 3600 * 1000;
     queries({
       'eventRoles.getMyRolesForEvent': ['organizer'],
+      'eventRoles.getMyPermissionsForEvent': ['intake', 'sale', 'return', 'payout'],
       'events.getEvent': { _id: EVENT, startDate: soon, endDate: soon + 1000 },
       // No promotion yet: "Werbung" is due, and it waits behind the menu
       'insights.getOverview': {
@@ -93,7 +94,15 @@ describe('tab bar', () => {
         sellers: 0,
         toSettle: 0,
         settled: 0,
-        items: { total: 0, announced: 0, available: 0, released: 0, sold: 0, returned: 0, donated: 0 },
+        items: {
+          total: 0,
+          announced: 0,
+          available: 0,
+          released: 0,
+          sold: 0,
+          returned: 0,
+          donated: 0,
+        },
       },
     });
     render(

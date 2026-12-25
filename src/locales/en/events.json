@@ -120,6 +120,7 @@
     "signupText": "Sign up where you can help. We remind you by email the evening before. You can withdraw until it starts.",
     "signupBonus": "From {{what}}: {{fees}}, once the team has confirmed it.",
     "mineTitle": "Your sign-ups",
+    "signupEverywhere": "You are signed up wherever there are places left. Thank you!",
     "allStaffed": "All places are taken. Thank you!",
     "showAll_one": "Show {{count}} more",
     "showAll_other": "Show {{count}} more",
@@ -336,6 +337,23 @@
   },
   "welcome": {
     "title": "From the organizer"
+  },
+  "helping": {
+    "title": "Join as a helper",
+    "text": "You help on the team of “{{event}}”. In the app you may then:",
+    "tasks": {
+      "intake": "accept the sellers' items",
+      "sale": "sell at the cash desk",
+      "return": "give back unsold items",
+      "payout": "settle with the sellers"
+    },
+    "sellLater": "You do not have to sell anything. If you would like to, register as a seller on the page of the bazaar later.",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "confirm": "I will help",
+    "joined": "You are now a helper at {{event}}",
+    "failed": "That did not work. Please try again later.",
+    "badge": "You help here"
   },
   "profile": {
     "firstNameRequired": "First name is required",

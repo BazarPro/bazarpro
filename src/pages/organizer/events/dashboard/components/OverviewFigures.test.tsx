@@ -12,7 +12,8 @@ import { OverviewShortcuts } from './OverviewShortcuts';
 const connection = vi.hoisted(() => ({ connected: true }));
 vi.mock('../../../../../lib/api/react', () => ({
   // The earlier bazaars, for the shortcut to the comparison
-  useQuery: (_: unknown, args: unknown) => (args === 'skip' ? undefined : [{ _id: 'earlier' }]),
+  useOptionalQuery: (_: unknown, args: unknown) =>
+    args === 'skip' ? undefined : [{ _id: 'earlier' }],
   useConnected: () => connection.connected,
   useApiClient: () => ({
     answeredAt: () => new Date('2026-12-05T10:12:00').getTime(),
@@ -24,7 +25,7 @@ const EVENT = 'evt1' as Id<'events'>;
 const OVERVIEW: EventOverview = {
   promoted: true,
   sellers: 12,
-  sellersOnly: 10,
+  helpers: 2,
   placesTaken: 11,
   places: 40,
   items: {
@@ -51,7 +52,7 @@ function show(
     helpers = { taken: 3, free: 2, total: 5 },
     rights = ['sale', 'cashSummary'],
     ...overview
-  }: Partial<EventOverview> & {
+  }: Partial<Omit<EventOverview, 'helpers'>> & {
     helpers?: { taken: number; free: number; total: number };
     rights?: HelperPermission[];
   } = {}
@@ -101,6 +102,11 @@ describe('the figures of the overview (#431)', () => {
       ['45Angenommen', '/products?tab=available'],
       ['30Fehlen noch', '/products?tab=announced'],
     ]);
+  });
+  it('names the rejected and returned items in the total (#495)', () => {
+    // 100 in all: 30 + 45 + 20 on their way, 3 returned, 2 rejected
+    const items = { ...OVERVIEW.items, returned: 3 };
+    expect(show('intake', { items })[2][0]).toBe('100Insgesamtdavon 2 abgelehnt, 3 zurückgegeben');
   });
   it('shows revenue, purchases and items during the sale', () => {
     expect(show('sale')).toEqual([

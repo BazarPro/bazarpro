@@ -560,9 +560,10 @@ export type SalesTotals = {
 };
 export type EventOverview = {
   promoted: boolean;
-  /** Everyone in the seller list, and of them those who are no helpers */
+  /** Who sells; helpers count here only with items of their own (`sells`) */
   sellers: number;
-  sellersOnly: number;
+  /** Who helps, by appointment or by shift */
+  helpers: number;
   /** Only with a seller limit */
   placesTaken?: number;
   places?: number;
@@ -1014,6 +1015,11 @@ export type VendorWithCalculations = {
   /** The viewer may not see the seller's amounts (right `sellerData`): they are 0 */
   amountsHidden?: boolean | undefined;
   isHelper: boolean;
+  /**
+   * Counts among the sellers. Helpers only with items of their own (#479): the others have no
+   * seller number, or one from when every helper got one
+   */
+  sells: boolean;
   /** What the helper may do, in person and by shifts; only for helpers */
   helperPermissions?: HelperPermission[] | undefined;
   /** The rights the organizer gave the helper in person; missing when not appointed */
@@ -2009,7 +2015,8 @@ export interface Api {
         feeGroupId?: string | undefined;
         eventId: Id<'events'>;
       },
-      Id<'eventSeller'>
+      /** null: invited as helper, so there is no seller */
+      Id<'eventSeller'> | null
     >;
     removeSellerAndCoorganizerRoles: FunctionReference<'mutation', EmptyObject, false | null>;
     /** Unregisters every seller without items (#304); returns how many */

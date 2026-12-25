@@ -659,3 +659,67 @@ async fn helpers_from_before_keep_the_seller_data(db: PgPool) {
     assert_eq!(groups[2]["intakeFee"], json!(1));
     assert_eq!(groups[2].get("minCommission"), None);
 }
+
+/// Notes need something to do with the seller, settling a conflict the settlement (#481).
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn notes_and_conflicts_need_a_right_that_fits(db: PgPool) {
+    let team = Team::new(db.clone()).await;
+    fixtures::event_seller(&db, team.event, team.seller, 1, false).await;
+    let cashier = fixtures::user(&db, "Kasse").await;
+    for right in ALL {
+        team.allow(&[right]).await;
+        for session in [&team.as_helper, &team.as_organizer] {
+            let organizer = *session == team.as_organizer;
+            let seen: Option<Uuid> = sqlx::query_scalar("SELECT version FROM seller_notes")
+                .fetch_optional(&db)
+                .await
+                .unwrap();
+            let text = format!("Kiste {right} {organizer}");
+            let note = team
+                .app
+                .mutation(
+                    "sellerNotes.save",
+                    json!({ "eventId": team.event, "sellerId": team.seller, "audience": "team",
+                            "text": text, "version": seen }),
+                    Some(session),
+                )
+                .await;
+            if organizer || ["intake", "return", "payout", "sellerData"].contains(&right) {
+                note.ok();
+            } else {
+                assert_eq!(note.body["code"], "sellerNote.notAllowed", "{right}");
+            }
+
+            let conflict: Uuid = scalar!(
+                &db,
+                "WITH sale AS (INSERT INTO desk_sales (id, event_id, user_id, sold_at)
+                   VALUES (gen_random_uuid(), $1, $2, now()) RETURNING id)
+                 INSERT INTO sale_conflicts (desk_sale_id, event_id, title, amount, reason)
+                 SELECT id, $1, 'Ski', 5, 'product.notForSale' FROM sale RETURNING id",
+                team.event,
+                cashier
+            );
+            let action: Uuid = scalar!(
+                &db,
+                "INSERT INTO offline_actions (id, event_id, user_id, name, args, label, error, done_at)
+                 VALUES (gen_random_uuid(), $1, $2, 'x', '{}', 'Ski', 'product.notForSale', now()) RETURNING id",
+                team.event,
+                cashier
+            );
+            for (name, args) in [
+                (
+                    "purchases.resolveSaleConflict",
+                    json!({ "conflictId": conflict }),
+                ),
+                ("offline.resolveFailedAction", json!({ "actionId": action })),
+            ] {
+                let reply = team.app.mutation(name, args, Some(session)).await;
+                if organizer || right == "payout" {
+                    reply.ok();
+                } else {
+                    assert_eq!(reply.body["code"], "helper.payout", "{name} with {right}");
+                }
+            }
+        }
+    }
+}

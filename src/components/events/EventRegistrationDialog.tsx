@@ -48,8 +48,6 @@ interface EventRegistrationDialogProps {
   hasAccessCode: boolean;
   /** The link of an invitation by mail, which replaces the access code */
   invitation?: string;
-  /** The invitation makes a helper, who takes no seller's place */
-  invitedAsHelper?: boolean;
   /** The organizer chose their fee group: nothing to choose here */
   assignedFeeGroup?: boolean;
   /**
@@ -67,7 +65,6 @@ export function EventRegistrationDialog({
   eventTitle,
   hasAccessCode,
   invitation,
-  invitedAsHelper,
   assignedFeeGroup,
   conditions,
   onSuccess,
@@ -103,7 +100,7 @@ export function EventRegistrationDialog({
   const checkingProfile = user === undefined || (!!user && missingProfileData === undefined);
   // Excluded by the organizer, registration closed without an invitation, or all places
   // taken: nothing to do. The team joins any time; an invitation passes a closed
-  // registration, and only a helper invitation passes the seller limit.
+  // registration, but not the seller limit.
   const exclusion = useQuery(api.eventExclusions.getMine, open && user ? { eventId } : 'skip');
   const roles = useQuery(api.eventRoles.getMyRolesForEvent, open && user ? { eventId } : 'skip');
   // Where the team chooses its sellers (#419): applied already, or invited and free to join
@@ -115,16 +112,14 @@ export function EventRegistrationDialog({
   const admission: Admission | undefined = team
     ? 'team'
     : invitation
-      ? invitedAsHelper
-        ? 'helperInvitation'
-        : 'invitation'
+      ? 'invitation'
       : application?.invited
         ? 'listed'
         : undefined;
   const registration: RegistrationInfo = describeRegistration(conditions, Date.now(), admission);
   const applies = !!registration.applies;
-  // Joins as a seller, so a region holds their postal code (#304); the team and helpers not
-  const seller = admission !== 'team' && admission !== 'helperInvitation';
+  // A region holds the postal code of who joins as a seller (#304), not of the team
+  const seller = admission !== 'team';
   // The team needs no access code
   const needsCode = hasAccessCode && !team;
   const codeDone = !needsCode || !!accessCodeValid;

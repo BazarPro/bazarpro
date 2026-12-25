@@ -461,6 +461,15 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         "UPDATE event_roles SET permissions = '{sale}' WHERE user_id = $1 AND role = 'coorganizer'",
         helper
     );
+    // Sold own items there; the other two only helped, one of them with a number (#471)
+    let item = fixtures::product(&s.db, helper, "Rad", 20.0).await;
+    fixtures::event_product(&s.db, s.event, item, "sold").await;
+    let numbered = fixtures::user(&s.db, "Mit Nummer").await;
+    s.join(numbered, None).await.ok();
+    let helps_only = fixtures::user(&s.db, "Nur Helfer").await;
+    for user in [numbered, helps_only] {
+        fixtures::role(&s.db, s.event, user, "coorganizer").await;
+    }
     exec!(
         &s.db,
         "INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)",
@@ -482,7 +491,7 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         .ok();
     assert_eq!(
         source.body["value"],
-        json!({ "sellers": 1, "active": 0, "withoutEmail": 0, "helpers": 1 })
+        json!({ "sellers": 1, "active": 0, "withoutEmail": 0, "helpers": 3 })
     );
 
     let created = s
@@ -506,6 +515,17 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         s.seller(new, helper).await.0,
         s.seller(s.event, helper).await.0
     );
+    for user in [numbered, helps_only] {
+        let roles: Vec<String> = sqlx::query_scalar(
+            "SELECT role::text FROM event_roles WHERE event_id = $1 AND user_id = $2",
+        )
+        .bind(new)
+        .bind(user)
+        .fetch_all(&s.db)
+        .await
+        .unwrap();
+        assert_eq!(roles, ["coorganizer"]);
+    }
     let permissions: Option<Vec<String>> = sqlx::query_scalar(
         "SELECT permissions FROM event_roles
          WHERE event_id = $1 AND user_id = $2 AND role = 'coorganizer'",

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useMutation } from '../lib/api/react';
 import { api } from '../lib/api/functions';
-import type { Id } from '../lib/api/types';
+import type { Id, VendorWithCalculations } from '../lib/api/types';
+import { helpsOnly } from '../components/helpers/volunteerNames';
 
 /**
  * Sellers from before seller numbers existed get theirs the first time the event team
@@ -9,12 +10,15 @@ import type { Id } from '../lib/api/types';
  */
 export function useAssignMissingSellerNumbers(
   eventId: Id<'events'> | undefined,
-  vendors: { sellerNumber?: number }[] | undefined,
+  vendors: VendorWithCalculations[] | undefined,
   canManage: boolean
 ) {
   const assign = useMutation(api.sellerNumbers.assignMissingSellerNumbers);
   const done = useRef(false);
-  const missing = !!vendors?.some((vendor) => vendor.sellerNumber === undefined);
+  const missing = !!vendors?.some(
+    // Who only helps never gets one (#471)
+    (vendor) => vendor.sellerNumber === undefined && !helpsOnly(vendor)
+  );
 
   useEffect(() => {
     if (!eventId || !canManage || !missing || done.current) return;

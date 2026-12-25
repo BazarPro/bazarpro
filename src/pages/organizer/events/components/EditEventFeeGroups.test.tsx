@@ -67,6 +67,12 @@ describe('EditEventFeeGroups', () => {
     expect(screen.queryByLabelText('Nachweis (optional)')).not.toBeInTheDocument();
   });
 
+  it("takes over the bazaar's intake fee, too (#495)", () => {
+    render(<Form intakeFee={1.5} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Gebührengruppe hinzufügen' }));
+    expect(current[0]).toMatchObject({ commission: 10, intakeFee: 1.5 });
+  });
+
   it('lets helpers pay less in one way only: by role or by finished shifts', () => {
     render(<Form groups={[members]} volunteerPlan={false} intakeFee={1} />);
     const question = screen.getByLabelText('Zahlen Helfer weniger Gebühren?');

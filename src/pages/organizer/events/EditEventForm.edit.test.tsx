@@ -399,6 +399,17 @@ describe('editing an event', () => {
     expect(fees).toHaveAccessibleName(/Bitte prüfe/);
   });
 
+  it('says in plain words that a commission of 999 % is too much (#495)', async () => {
+    mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
+    renderAt('/events/edit/event1?tab=fees');
+    fireEvent.change(await screen.findByLabelText('Provisionsgebühr (%)'), {
+      target: { value: '999' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Höchstens 100 %')).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
   it('saves the least commission (#362)', async () => {
     const event = storedEvent(Date.now() + 24 * HOUR);
     mockBackend({

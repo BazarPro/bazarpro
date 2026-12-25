@@ -30,15 +30,18 @@ import { formatMoment } from './useProvisional';
  * What the team did offline and the backend could not book afterwards: sales of items
  * sold at two desks (the buyer has paid, the money is in the till or, paid by card, on
  * the organizer's account) and refused intake
- * actions (lib/offlineActions.ts). The team settles each one by hand. Shows nothing while
- * there is none; with `history` the settled sales stay to look up (#488).
+ * actions (lib/offlineActions.ts). Each one is settled by hand. Shows nothing while there
+ * is none; with `history` the settled sales stay to look up (#488).
  */
 export function SaleConflictsCard({
   eventId,
+  canResolve,
   history = false,
   className = '',
 }: {
   eventId: Id<'events'>;
+  /** Money may have to go back: only who may pay out says it is done (#481) */
+  canResolve: boolean;
   history?: boolean;
   className?: string;
 }) {
@@ -156,25 +159,30 @@ export function SaleConflictsCard({
                   </span>
                 )}
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
-                loading={resolving === row.id}
-                disabled={resolving !== null}
-                onClick={() => {
-                  const { id, sale } = row;
-                  if (!sale) return void settle(id, () => resolveAction({ actionId: id }));
-                  setAsked(sale);
-                  setAsking(true);
-                }}
-              >
-                <Check className="h-4 w-4" />
-                {t('conflicts.resolve')}
-              </Button>
+              {canResolve && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="col-start-2 row-start-3 mt-1 justify-self-end gap-1.5 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0"
+                  loading={resolving === row.id}
+                  disabled={resolving !== null}
+                  onClick={() => {
+                    const { id, sale } = row;
+                    if (!sale) return void settle(id, () => resolveAction({ actionId: id }));
+                    setAsked(sale);
+                    setAsking(true);
+                  }}
+                >
+                  <Check className="h-4 w-4" />
+                  {t('conflicts.resolve')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
+        {!canResolve && (
+          <p className="mt-2 text-sm text-warning-soft-foreground">{t('team.conflictsReadOnly')}</p>
+        )}
         {past && <div className="mt-3">{past}</div>}
       </CardContent>
       <AlertDialog open={asking} onOpenChange={setAsking}>

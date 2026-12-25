@@ -33,6 +33,7 @@ export function NoteField({
   note,
   draft,
   onDraft,
+  readOnly = false,
 }: {
   eventId: Id<'events'>;
   sellerId: Id<'users'>;
@@ -47,6 +48,7 @@ export function NoteField({
   /** Kept outside: a text survives closing the details by the back button */
   draft?: NoteDraft;
   onDraft: (draft: NoteDraft | undefined) => void;
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation('organizer');
   const save = useMutation(api.sellerNotes.save);
@@ -84,7 +86,7 @@ export function NoteField({
           </label>
           <div className="flex items-center gap-1 text-xs text-muted-foreground">{readers}</div>
         </div>
-        {!draft && (
+        {!draft && !readOnly && (
           <div className="flex shrink-0 gap-1">
             {note && (
               <Button

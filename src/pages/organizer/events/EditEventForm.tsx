@@ -187,7 +187,10 @@ const buildEventSchema = (
       categories: z.array(z.string()).min(1, zodMessage('form.categoryRequired', 'organizer')),
       services: z.array(z.string()),
       contactInfo: z.string().min(1, zodMessage('form.contactRequired', 'organizer')),
-      commission: z.number().min(0).max(100),
+      commission: z
+        .number(zodMessage('form.commissionRequired', 'organizer'))
+        .min(0, zodMessage('form.feeNegative', 'organizer'))
+        .max(100, zodMessage('form.maxPercent', 'organizer', { max: 100 })),
       visibility: z.enum(EVENT_VISIBILITY),
       accessCode: z.string().optional(),
       vendorLimit: z.number().optional().or(z.nan()),
@@ -1368,7 +1371,11 @@ function EventSection({
         // Two cards: with room between them
         <div className="space-y-4">
           <FormSection>
-            <EditEventBasicInfo allowCoverImage={false} parts={['description']} />
+            <EditEventBasicInfo
+              allowCoverImage={false}
+              parts={['description']}
+              usualTimes={usualTimes}
+            />
             <EditEventContact parts={['contact']} bare />
           </FormSection>
           <EditEventMapSection
