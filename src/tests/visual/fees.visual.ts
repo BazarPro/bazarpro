@@ -39,6 +39,7 @@ test('settlement with a least commission', async ({ page }) => {
 
   await page.goto(`${bazaar}/sellers`);
   await page.getByText('Hanna Händler').filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: 'Abrechnung öffnen' }).click();
   await expect(page).toHaveURL(/vendor=/);
   await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
   await expect(page.getByText(/^Provision \(/)).toBeVisible();

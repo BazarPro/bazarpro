@@ -939,6 +939,31 @@ export type VendorFeeGroup = {
   chosen?: string | undefined;
 };
 
+/** Whom an assignment of a fee group changes, and whom it leaves out with the reason (#443) */
+export type FeeGroupAssignmentResult = {
+  /** `applies`: the cheaper group by the helper role or shifts that stays in effect */
+  changed: { sellerId: Id<'users'>; applies?: string | undefined }[];
+  skipped: {
+    sellerId: Id<'users'>;
+    reason: 'paidOut' | 'notSeller' | 'unchanged' | 'proofPending';
+  }[];
+};
+
+/** Who reads a note on a seller: only the team, or the seller as well (#435) */
+export type SellerNoteAudience = 'team' | 'seller';
+
+export type SellerNote = {
+  text: string;
+  version: string;
+  updatedAt: number;
+  /** Who wrote it last; missing when the account is gone */
+  updatedBy?: string | undefined;
+};
+
+export type SellerNotes = { sellerId: Id<'users'> } & {
+  [audience in SellerNoteAudience]?: SellerNote | undefined;
+};
+
 /** The signed-in seller's fee group at a bazaar (#302) */
 export type MyFeeGroup = {
   chosen?: string | undefined;
@@ -1705,6 +1730,18 @@ export interface Api {
       'mutation',
       { eventId: Id<'events'>; sellerId: Id<'users'>; groupId: string | null },
       null
+    >;
+    /** What assigning a group to several sellers would change now (#443) */
+    previewAssignment: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[]; groupId: string | null },
+      FeeGroupAssignmentResult
+    >;
+    /** Puts several sellers in a group, or takes them out; leaves out whom it cannot change */
+    assignFeeGroupToSellers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[]; groupId: string | null },
+      FeeGroupAssignmentResult
     >;
   };
   events: {
@@ -3730,6 +3767,28 @@ export interface Api {
       PurchaseReceipt | null
     >;
   };
+  sellerNotes: {
+    /** The team's notes on the sellers who have one (#435) */
+    listForEvent: FunctionReference<'query', { eventId: Id<'events'> }, SellerNotes[]>;
+    /** What the team wrote for the signed-in seller; never its internal note */
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { text: string; updatedAt: number } | null
+    >;
+    /** `version`: of the note the writer saw, null for none; refused when it is another now */
+    save: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        audience: SellerNoteAudience;
+        text: string;
+        version: string | null;
+      },
+      null
+    >;
+  };
   sellerNumbers: {
     assignMissingSellerNumbers: FunctionReference<'mutation', { eventId: Id<'events'> }, number>;
     getMySellerNumber: FunctionReference<'query', { eventId: Id<'events'> }, number | null>;
@@ -4002,6 +4061,8 @@ export interface Api {
           intakeFee?: number | undefined;
           privateSellerConfirmedAt?: number | undefined;
           recordedDetails?: Record<string, string | number> | undefined;
+          /** What the team wrote for the seller */
+          noteFromTeam?: string | undefined;
         }[];
         offers: {
           event: string;

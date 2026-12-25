@@ -366,7 +366,12 @@
   "categoryField": {
     "inUse": "Dieses Zusatzfeld wird noch von Kategorien verwendet. Entferne es dort zuerst."
   },
+  "sellerNote": {
+    "changed": "Die Notiz wurde inzwischen von jemand anderem geändert. Bitte prüfe sie, bevor du speicherst.",
+    "tooLong": "Die Notiz darf höchstens {{max}} Zeichen haben."
+  },
   "feeGroup": {
+    "tooMany": "Es lassen sich höchstens {{max}} Personen auf einmal zuordnen.",
     "unconfirmed": "{{group}}: Bitte zuerst den Nachweis prüfen und die Gruppe bestätigen oder entfernen.",
     "unknown": "Diese Gebührengruppe gibt es bei diesem Basar nicht.",
     "decided": "Das Team hat deine Gruppe schon geprüft. Für eine Änderung sprich bitte das Team an.",

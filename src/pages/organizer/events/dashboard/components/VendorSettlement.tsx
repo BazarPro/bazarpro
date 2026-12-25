@@ -6,6 +6,7 @@ import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
 import { Switch } from '../../../../../components/ui/switch';
+import { SettlementSums } from '../../../../../components/sellers/SettlementSums';
 import { dateLocale } from '../../../../../i18n/format';
 import { formatPrice } from '../../../../../lib/utils';
 import type { PayoutMethod, VendorWithCalculations } from '../../../../../lib/api/types';
@@ -81,7 +82,6 @@ export function VendorSettlement({
       : owes
         ? t('settle.feeReceived', { amount, name })
         : t('settle.nothing');
-  const least = vendor.minCommission ? formatPrice(vendor.minCommission) : undefined;
   const hasMoney = Math.abs(vendor.payout) > 0.005;
 
   if (vendor.paid) {
@@ -232,59 +232,7 @@ export function VendorSettlement({
               ? t('settle.collectFee')
               : t(byTransfer ? 'settle.transferTitle' : 'settle.payOut')}
           </h3>
-          <dl className="space-y-1 text-sm tabular-nums">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{t('settle.sold', { count: soldCount })}</dt>
-              <dd className="whitespace-nowrap">{formatPrice(vendor.totalRevenue)} €</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {vendor.feeGroup
-                  ? t(least ? 'settle.commissionGroupLeast' : 'settle.commissionGroup', {
-                      percent: commissionPercent,
-                      least,
-                      group: vendor.feeGroup.label,
-                    })
-                  : t(least ? 'settle.commissionLeast' : 'settle.commission', {
-                      percent: commissionPercent,
-                      least,
-                    })}
-              </dt>
-              <dd className="whitespace-nowrap">
-                {vendor.commission > 0 ? '−' : ''}
-                {formatPrice(vendor.commission)} €
-              </dd>
-            </div>
-            {vendor.receivedDirectly > 0.005 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{t('settle.receivedDirectly')}</dt>
-                <dd className="whitespace-nowrap">−{formatPrice(vendor.receivedDirectly)} €</dd>
-              </div>
-            )}
-            {vendor.intakeFee.total > 0 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">
-                  {t('settle.intakeFee', {
-                    items: vendor.intakeFee.items,
-                    perItem: formatPrice(vendor.intakeFee.perItem),
-                  })}
-                </dt>
-                <dd className="whitespace-nowrap">−{formatPrice(vendor.intakeFee.total)} €</dd>
-              </div>
-            )}
-            {vendor.feeCapCredit > 0 && (
-              <div className="flex justify-between gap-3 text-success-soft-foreground">
-                <dt>{t('settle.feeCap')}</dt>
-                <dd className="whitespace-nowrap">+{formatPrice(vendor.feeCapCredit)} €</dd>
-              </div>
-            )}
-            <div className="flex justify-between gap-3 border-t pt-2 text-base font-bold">
-              <dt>{owes ? t('settle.pays', { name }) : t('settle.payout')}</dt>
-              <dd className={`whitespace-nowrap ${owes ? 'text-destructive' : 'text-primary'}`}>
-                {amount} €
-              </dd>
-            </div>
-          </dl>
+          <SettlementSums vendor={vendor} soldCount={soldCount} percent={commissionPercent} />
         </section>
       </div>
 

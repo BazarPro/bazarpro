@@ -366,7 +366,12 @@
   "categoryField": {
     "inUse": "Categories still use this extra field. Remove it there first."
   },
+  "sellerNote": {
+    "changed": "Somebody else has changed the note in the meantime. Please check it before you save.",
+    "tooLong": "The note may have at most {{max}} characters."
+  },
   "feeGroup": {
+    "tooMany": "At most {{max}} people can be assigned at once.",
     "unconfirmed": "{{group}}: Please check the proof first and confirm or remove the group.",
     "unknown": "This fee group does not exist at this bazaar.",
     "decided": "The team has already checked your group. Please talk to the team to change it.",

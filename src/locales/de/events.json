@@ -142,6 +142,10 @@
     "changeRights": "Rechte ändern",
     "giveRightsShort": "Rechte geben"
   },
+  "noteFromTeam": {
+    "title": "Hinweis für dich vom Team",
+    "card": "Hinweis vom Team: {{text}}"
+  },
   "slots": {
     "title": "Zeitfenster",
     "purpose": {

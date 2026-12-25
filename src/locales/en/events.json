@@ -142,6 +142,10 @@
     "changeRights": "Change rights",
     "giveRightsShort": "Give rights"
   },
+  "noteFromTeam": {
+    "title": "A note for you from the team",
+    "card": "Note from the team: {{text}}"
+  },
   "slots": {
     "title": "Time slots",
     "purpose": {

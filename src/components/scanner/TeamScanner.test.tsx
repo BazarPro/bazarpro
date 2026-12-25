@@ -10,7 +10,7 @@ import { TeamScanner } from './TeamScanner';
 
 const state = vi.hoisted(() => ({
   scan: (() => {}) as (code: string) => void,
-  products: [] as { _id: string; status: string }[],
+  products: [] as { _id: string; status: string; vendorId?: string }[],
   run: vi.fn(),
   query: vi.fn(),
   permissions: ['intake', 'sale'],
@@ -23,6 +23,7 @@ vi.mock('../../lib/api/react', () => ({
       'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000 },
       'eventRoles.getVendorsForEvent': [
         { _id: 'v1', name: 'Erika Muster', sellerNumber: 7, detailsRecorded: true },
+        { _id: 'v2', name: 'Paul Beispiel', sellerNumber: 8 },
       ],
       'eventProducts.getProductsForEventManagement': state.products,
       'eventLocationCategories.listForEvent': [{ _id: 'l1', label: 'Tisch 1' }],
@@ -136,5 +137,67 @@ describe('TeamScanner (#412)', () => {
     state.scan(label(99));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.queryByTestId('scanned-item')).toBeNull();
+  });
+});
+
+describe('TeamScanner finding a seller (#434)', () => {
+  const onSeller = vi.fn();
+  const renderFinder = () =>
+    render(
+      <MemoryRouter initialEntries={['/events/view/e1/sellers']}>
+        <TeamScanner
+          eventId={'e1' as Id<'events'>}
+          open
+          onOpenChange={onOpenChange}
+          onSeller={onSeller}
+        />
+        <CurrentPath />
+      </MemoryRouter>
+    );
+
+  it('finds the same seller by any of their labels and does nothing with the item', async () => {
+    for (const n of [0, 4]) {
+      const { unmount } = renderFinder();
+      state.scan(label(n));
+      await waitFor(() => expect(onSeller).toHaveBeenLastCalledWith('v1'));
+      expect(screen.queryByTestId('scanned-item')).toBeNull();
+      unmount();
+    }
+    expect(onSeller).toHaveBeenCalledTimes(2);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(state.run).not.toHaveBeenCalled();
+  });
+
+  it('asks the backend for a label it has not loaded', async () => {
+    state.query.mockResolvedValue({ productId: id(50), sellerId: 'v2' });
+    renderFinder();
+    state.scan(label(50));
+    await waitFor(() => expect(onSeller).toHaveBeenCalledWith('v2'));
+  });
+
+  it('says so for a label of another bazaar, and goes on scanning', async () => {
+    renderFinder();
+    state.scan(label(99));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('gehört zu niemandem bei diesem Basar')
+      )
+    );
+    expect(onSeller).not.toHaveBeenCalled();
+    expect(screen.getByText('camera')).toBeInTheDocument();
+    state.scan(label(1));
+    await waitFor(() => expect(onSeller).toHaveBeenCalledWith('v1'));
+  });
+
+  it('opens nobody for the ID of a seller who is not at this bazaar', async () => {
+    state.query.mockResolvedValue({ _id: 'elsewhere', name: 'Fremd' });
+    renderFinder();
+    state.scan('bazarpro://user/token123');
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(onSeller).not.toHaveBeenCalled();
+
+    state.query.mockResolvedValue({ _id: 'v2', name: 'Paul Beispiel' });
+    state.scan('bazarpro://user/token456');
+    await waitFor(() => expect(onSeller).toHaveBeenCalledWith('v2'));
   });
 });
