@@ -28,11 +28,13 @@ export function BanContentChoice({
   const what = [
     products > 0 && t('moderate.ban.products', { count: products }),
     questions > 0 && t('moderate.ban.questions', { count: questions }),
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .join(t('moderate.ban.and'));
 
   return (
     <div className="space-y-2 text-sm">
-      {what.length > 0 && (
+      {what && (
         <>
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-1.5">
@@ -49,9 +51,7 @@ export function BanContentChoice({
             />
           </div>
           <p id="ban-content-hint" className="text-xs text-muted-foreground">
-            {checked
-              ? what.join(t('moderate.ban.and'))
-              : t('moderate.ban.staysVisible', { what: what.join(t('moderate.ban.and')) })}
+            {t(checked ? 'moderate.ban.affected' : 'moderate.ban.staysVisible', { what })}
             {checked &&
               account.openContentReportCount > 0 &&
               ` ${t('moderate.ban.reports', { count: account.openContentReportCount })}`}

@@ -13,6 +13,7 @@ const NEW_PASSWORD = 'Testpassword1!';
 
 test.beforeAll(() => {
   runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
+  runBackend('featureFlags.set', { key: 'is_registration_enabled', value: true });
 });
 
 test.describe.configure({ timeout: 120_000 });
@@ -183,7 +184,7 @@ test('a ban hides the questions of the account, lifting it shows them again', as
   await page.getByRole('button', { name: 'Details' }).or(page.getByText(email)).first().click();
   await page.getByRole('button', { name: 'Konto sperren' }).click();
   await page.locator('#moderation-reason').fill(`Werbung ${showcase.title}`);
-  await page.getByRole('switch', { name: 'Artikel und Fragen dieses Kontos ausblenden' }).click();
+  await expect(page.getByLabel('Artikel und Fragen dieses Kontos ausblenden')).toBeChecked();
   await page.getByRole('button', { name: 'Sperren', exact: true }).click();
   await expectToast(page, 'Nutzer gesperrt');
 

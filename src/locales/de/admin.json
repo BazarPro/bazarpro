@@ -52,6 +52,7 @@
       "products_other": "{{count}} Artikel",
       "questions_one": "{{count}} Frage",
       "questions_other": "{{count}} Fragen",
+      "affected": "Das betrifft {{what}}.",
       "staysVisible": "Weiter für alle sichtbar: {{what}}.",
       "reports_one": "Die offene Meldung dazu wird abgeschlossen.",
       "reports_other": "Die {{count}} offenen Meldungen dazu werden abgeschlossen.",

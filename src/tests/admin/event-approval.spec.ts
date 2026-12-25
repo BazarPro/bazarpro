@@ -4,6 +4,8 @@ import { isOverview } from '../utils';
 
 test.describe('event approval flow', () => {
   test('public event is hidden until approved by admin', async ({ page, browser }, testInfo) => {
+    // The wizard and four pages, too much for the default limit on a busy machine
+    test.setTimeout(90_000);
     const uniqueTag = testInfo.project.name.replace(/\s+/g, '-').toLowerCase();
     const eventTitle = `E2E Event Approval ${uniqueTag} ${Date.now()}`;
     const startDate = buildDateOffset(1, 10, 0);
