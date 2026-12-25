@@ -255,3 +255,15 @@ export async function publicBazaarPath(page: Page, title: string) {
   await expect(link).toBeVisible();
   return (await link.getAttribute('href'))!.split('?')[0];
 }
+
+/**
+ * Changes the backend's answer to `query` in this browser only: the other tests share the
+ * database.
+ */
+export async function answerWith(page: Page, query: string, changes: Record<string, unknown>) {
+  await page.route(`**/api/query/${query}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, value: { ...body.value, ...changes } } });
+  });
+}
