@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../../../lib/api/functions';
 import type { FunctionReference } from '../../../../lib/api/types';
+import { BulkEventAssignmentDialog } from './BulkEventAssignmentDialog';
 import { MyProductSelectEvents } from './MyProductSelectEvents';
 
 const HOUR = 3_600_000;
@@ -11,13 +13,16 @@ const CATEGORIES = [
   { _id: 'shoes', label: 'Schuhe' },
   { _id: 'boots', label: 'Stiefel', parentCategory: 'shoes' },
 ];
-vi.mock('../../../../lib/api/react', () => ({
-  useQuery: (query: FunctionReference<'query'>) => {
+const applications = vi.hoisted(() => ({ current: [] as unknown[] }));
+vi.mock('../../../../lib/api/react', () => {
+  const useQuery = (query: FunctionReference<'query'>) => {
     const name = getFunctionName(query);
+    if (name === 'eventApplications.getMyApplications') return applications.current;
     if (name === 'sellerNumbers.getMyItemPlaces') return places.current;
     return name === 'categories.getAllCategories' ? CATEGORIES : events;
-  },
-}));
+  };
+  return { useQuery, useOptionalQuery: useQuery };
+});
 
 const bazaar = (id: string, startsIn: number) => ({
   _id: id,
@@ -27,6 +32,43 @@ const bazaar = (id: string, startsIn: number) => ({
   endDate: Date.now() + (startsIn + 8) * HOUR,
 });
 events.push(bazaar('Bald', 24), bazaar('Läuft', -1));
+
+describe('without a bazaar to choose (#486)', () => {
+  const bazaars = [...events];
+  beforeEach(() => void (events.length = 0));
+  afterEach(() => void events.push(...bazaars));
+  const bulk = () =>
+    render(
+      <BulkEventAssignmentDialog
+        open
+        onOpenChange={vi.fn()}
+        selectedCount={2}
+        selectedEventIds={[]}
+        onSelectedEventsChange={vi.fn()}
+        onSave={vi.fn()}
+        isSubmitting={false}
+      />,
+      { wrapper: MemoryRouter }
+    );
+
+  it('says that the application still runs, and has nothing to save', () => {
+    applications.current = [{ event: { title: 'Herbstbasar' }, status: 'open', appliedAt: 1 }];
+    bulk();
+    expect(screen.getByText('Deine Bewerbung läuft noch')).toBeVisible();
+    expect(screen.getByText(/„Herbstbasar“/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+
+  it('leads to the bazaars after a refusal', () => {
+    applications.current = [{ event: { title: 'Herbstbasar' }, status: 'declined', appliedAt: 1 }];
+    render(<MyProductSelectEvents selectedEvents={[]} />, { wrapper: MemoryRouter });
+    expect(screen.queryByText(/Wähle die Basare/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Basar finden' })).toHaveAttribute(
+      'href',
+      '/browse-events'
+    );
+  });
+});
 
 describe('bazaars of an item', () => {
   it('offers no bazaar whose registration of items is closed, and says so', () => {

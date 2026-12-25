@@ -534,6 +534,12 @@
     }
   },
   "application": {
+    "received": {
+      "subject": "Deine Bewerbung ist angekommen: {{event}}",
+      "heading": "Deine Bewerbung ist angekommen",
+      "text": "Du hast dich bei „{{event}}“ um einen Platz als Verkäufer beworben. Noch hast du keinen Platz: Das Team wählt aus und schreibt dir eine E-Mail.",
+      "withdraw": "Du möchtest doch nicht mitmachen? Auf der Seite des Basars ziehst du deine Bewerbung zurück."
+    },
     "waiting": {
       "subject": "Du stehst auf der Warteliste: {{event}}",
       "heading": "Du stehst auf der Warteliste",

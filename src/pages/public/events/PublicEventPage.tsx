@@ -474,12 +474,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
         )}
         {application && !exclusion && !isPast && (
           <div className="mb-6">
-            <MyApplication event={event} status={application} />
+            <MyApplication event={event} status={application} answer={mine?.answer} />
           </div>
         )}
         {!exclusion && closedText && !application && !isSeller && !isPast && (
           <p className="mb-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-            {closedText}. {registration.invitationHelps ? t('join.closedHint') : t('join.fullHint')}
+            {closedText}. {registration.hint}
           </p>
         )}
 

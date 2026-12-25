@@ -220,4 +220,11 @@ describe('my bazaars on the overview', () => {
     expect(screen.queryByText('Angemeldet')).toBeNull();
     expect(screen.getByRole('button', { name: 'Bewerbung zurückziehen' })).toBeEnabled();
   });
+
+  it('shows what the team wrote when it declined (#486)', () => {
+    const answer = 'Diesmal waren es zu viele.';
+    mockQueries([], {}, [], {}, null, [{ event: OTHER, status: 'declined', appliedAt: 1, answer }]);
+    renderPage();
+    expect(screen.getByText(`Nachricht vom Team: ${answer}`)).toBeVisible();
+  });
 });

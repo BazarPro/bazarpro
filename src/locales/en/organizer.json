@@ -2997,7 +2997,7 @@
     "more": "More about {{name}}",
     "andMore_one": "{{names}} and {{count}} more",
     "andMore_other": "{{names}} and {{count}} more",
-    "message": "Message in the email (optional)",
+    "message": "Message in the email and in the app (optional)",
     "accept": {
       "title_one": "Accept this application?",
       "title_other": "Accept {{count}} applications?",

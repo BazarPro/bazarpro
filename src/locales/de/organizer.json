@@ -2993,7 +2993,7 @@
     "more": "Mehr zu {{name}}",
     "andMore_one": "{{names}} und {{count}} weitere",
     "andMore_other": "{{names}} und {{count}} weitere",
-    "message": "Nachricht in der E-Mail (freiwillig)",
+    "message": "Nachricht in der E-Mail und in der App (freiwillig)",
     "accept": {
       "title_one": "Bewerbung annehmen?",
       "title_other": "{{count}} Bewerbungen annehmen?",

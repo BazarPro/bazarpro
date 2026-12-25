@@ -28,6 +28,8 @@ import { api } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
 import { isPending } from '../applications/applicationStatus';
 import { Textarea } from '../ui/text-area';
+import { TextLength } from '../ui/text-length';
+import { TEXT_LIMITS } from '../../shared/textLimits';
 import { toast } from 'sonner';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { getUserFacingErrorMessage } from '../../lib/errors';
@@ -142,12 +144,13 @@ export function EventRegistrationDialog({
         exclusion.reason && t('join.excludedReason', { reason: exclusion.reason }),
       ]
     : applies && isPending(application?.status)
-      ? [t(`application.status.${application.status}`), t(`application.text.${application.status}`)]
+      ? [
+          t(`application.status.${application.status}`),
+          t(`application.text.${application.status}`),
+          application.answer && t('application.answer', { text: application.answer }),
+        ]
       : registration.blocked
-        ? [
-            registration.blocked,
-            registration.invitationHelps ? t('join.closedHint') : t('join.fullHint'),
-          ]
+        ? [registration.blocked, registration.hint]
         : outsideRegion && [
             // The map below shows the region better than its codes
             conditions.regionMapImage
@@ -363,11 +366,12 @@ export function EventRegistrationDialog({
                     id="application-message"
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
-                    maxLength={1000}
+                    maxLength={TEXT_LIMITS.applicationMessage}
                     rows={3}
                     placeholder={t('application.messagePlaceholder')}
                     disabled={isJoining}
                   />
+                  <TextLength value={message} limit="applicationMessage" />
                 </div>
               )}
               {ready && (

@@ -128,6 +128,36 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Noch nichts verkauft')).toBeInTheDocument();
   });
 
+  it('waits for the team while an application runs (#486)', () => {
+    const application = (status: string) => ({
+      event: { _id: 'e9', title: 'Herbstbasar' },
+      status,
+      appliedAt: 1,
+    });
+    const none = { 'events.getMyRegisteredEvents': [], 'purchases.getMySales': [] };
+    const applications = 'eventApplications.getMyApplications';
+    seller({ ...none, [applications]: [application('declined'), application('open')] });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByText(/Deine Bewerbung bei „Herbstbasar“ läuft/)).toBeInTheDocument();
+    expect(step.queryByText(/noch für keinen Basar/)).toBeNull();
+    fireEvent.click(step.getByRole('link', { name: /Bewerbung ansehen/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/public-events/e9');
+  });
+
+  it('is back at the search after a refusal', () => {
+    seller({
+      'events.getMyRegisteredEvents': [],
+      'purchases.getMySales': [],
+      'eventApplications.getMyApplications': [
+        { event: { _id: 'e9', title: 'Herbstbasar' }, status: 'declined', appliedAt: 1 },
+      ],
+    });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByText('Du bist noch für keinen Basar angemeldet.')).toBeInTheDocument();
+  });
+
   it('names fees above the takings as fees due, not as a payout below zero', () => {
     seller({
       'purchases.getMySales': [

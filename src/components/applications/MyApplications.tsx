@@ -4,6 +4,7 @@ import { useOptionalQuery } from '../../lib/api/react';
 import type { Doc } from '../../lib/api/types';
 import { BazaarResultCard } from '../events/BazaarSearch';
 import { Badge } from '../ui/badge';
+import { TeamAnswer } from './MyApplication';
 import { STATUS_LOOK } from './applicationStatus';
 import { WithdrawButton } from './WithdrawButton';
 
@@ -24,7 +25,7 @@ export function MyApplications({ categories }: { categories?: readonly Doc<'cate
         </span>
       </h2>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {applications.map(({ event, status }) => {
+        {applications.map(({ event, status, answer }) => {
           const { icon: Icon, badge } = STATUS_LOOK[status];
           return (
             <BazaarResultCard
@@ -38,7 +39,10 @@ export function MyApplications({ categories }: { categories?: readonly Doc<'cate
                 </Badge>
               }
               status={
-                <p className="text-sm text-muted-foreground">{t(`application.text.${status}`)}</p>
+                <div className="text-sm text-muted-foreground">
+                  <p>{t(`application.text.${status}`)}</p>
+                  <TeamAnswer text={answer} />
+                </div>
               }
               actions={status !== 'declined' && <WithdrawButton event={event} className="flex-1" />}
             />

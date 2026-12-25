@@ -31,6 +31,14 @@
   "steps": {
     "title": "What comes next",
     "register": "Register for a bazaar",
+    "applied": {
+      "open": "Applied for a place",
+      "waiting": "On the waiting list"
+    },
+    "appliedText": {
+      "open": "Your application for “{{event}}” is with the team, you will hear by email.",
+      "waiting": "If a place at “{{event}}” becomes free, the team will send you an email."
+    },
     "registered": "Registered for the bazaar",
     "products": "Add items",
     "labels": "Print labels and hand in",
@@ -47,6 +55,7 @@
     "allDone": "All done – thanks for taking part!",
     "action": {
       "register": "Find a bazaar",
+      "applied": "View application",
       "products": "Add your first item",
       "moreProducts": "See your items",
       "labels": "Print labels",

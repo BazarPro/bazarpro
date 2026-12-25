@@ -534,6 +534,12 @@
     }
   },
   "application": {
+    "received": {
+      "subject": "We have your application: {{event}}",
+      "heading": "Your application has arrived",
+      "text": "You applied for a place as a seller at “{{event}}”. You do not have a place yet: the team chooses and sends you an email.",
+      "withdraw": "Changed your mind? You can withdraw your application on the page of the bazaar."
+    },
     "waiting": {
       "subject": "You are on the waiting list: {{event}}",
       "heading": "You are on the waiting list",

@@ -8,11 +8,10 @@ import { getUserFacingErrorMessage } from '../../lib/errors';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/text-area';
+import { TextLength } from '../ui/text-length';
+import { TEXT_LIMITS } from '../../shared/textLimits';
 
 export type Decision = 'accept' | 'wait' | 'decline';
-
-/** As the server accepts it */
-export const MAX_MESSAGE = 1000;
 
 /** Asks before a decision, as everyone concerned gets a mail; with a few words on demand. */
 export function DecisionDialog({
@@ -93,11 +92,12 @@ export function DecisionDialog({
           <Textarea
             id="decision-message"
             value={message}
-            maxLength={MAX_MESSAGE}
+            maxLength={TEXT_LIMITS.applicationMessage}
             rows={3}
             placeholder={t(`applications.${shown}.placeholder`)}
             onChange={(event) => setMessage(event.target.value)}
           />
+          <TextLength value={message} limit="applicationMessage" />
         </div>
       )}
     </ConfirmDialog>

@@ -9,11 +9,14 @@ import {
 } from '../../../../shared/eventFeatures';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
-import { useQuery } from '../../../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
 import { cn, formatDateRangeDE } from '../../../../lib/utils';
 import type { Doc } from '../../../../lib/api/types';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { Button } from '../../../../components/ui/button';
+import { Notice } from '../../../../components/ui/notice';
 import { Loading } from '../../../../components/ui/loading';
 import { Skeleton } from '../../../../components/ui/skeleton';
 
@@ -43,6 +46,29 @@ function OwnPlaces({ eventId, added }: { eventId: string; added: string[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Why there is no bazaar to choose: an application still running, or none joined (#486). */
+function NoBazaar() {
+  const { t } = useTranslation('seller');
+  const applications = useOptionalQuery(api.eventApplications.getMyApplications, {});
+  const running = applications?.find(({ status }) => status !== 'declined');
+  return (
+    <Notice
+      title={t(running ? 'form.applicationRuns' : 'form.noBazaar')}
+      action={
+        !running && (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/browse-events">{t('form.findBazaar')}</Link>
+          </Button>
+        )
+      }
+    >
+      {running
+        ? t('form.applicationRunsText', { event: running.event.title })
+        : t('form.noBazaarText')}
+    </Notice>
   );
 }
 
@@ -115,10 +141,16 @@ export function MyProductSelectEvents({
     <div className="space-y-3">
       <div className="px-1">
         <Label>{t('form.events')}</Label>
-        <p className="text-sm text-muted-foreground mt-1">{description ?? t('form.eventsHint')}</p>
+        {!!events?.length && (
+          <p className="text-sm text-muted-foreground mt-1">
+            {description ?? t('form.eventsHint')}
+          </p>
+        )}
       </div>
 
-      <div className="space-y-2">
+      {events?.length === 0 && <NoBazaar />}
+
+      <div className="space-y-2 empty:hidden">
         {events?.map((event: Doc<'events'>) => {
           const isPast = event.endDate < now;
           const locked = !canAdd(event) && !selectedEvents.includes(event._id);
@@ -153,7 +185,7 @@ export function MyProductSelectEvents({
         })}
       </div>
 
-      {selectedEvents.length === 0 && !hideDisclaimer && (
+      {selectedEvents.length === 0 && !hideDisclaimer && !!events?.length && (
         <p className="text-xs text-muted-foreground italic px-1">{t('form.eventsLater')}</p>
       )}
     </div>
