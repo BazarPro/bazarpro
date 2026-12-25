@@ -25,7 +25,8 @@ async function shot(page: Page, name: string) {
 
 test('the team returns what is left after the bazaar at once', async ({ page }, testInfo) => {
   const showcase = createShowcase(testInfo, 'Leftovers');
-  runBackend('seed.endEvent', { eventId: showcase.eventId, hoursAgo: 2 });
+  // With the pickup still open, so the cron of the test below leaves it alone
+  runBackend('seed.endEvent', { eventId: showcase.eventId, hoursAgo: 2, pickupHours: 3 });
 
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}/products`);
