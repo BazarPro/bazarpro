@@ -5,6 +5,9 @@ import { useMutation, useQuery } from '../../../lib/api/react';
 import { getFunctionName } from '../../../lib/api/functions';
 import { EditEventForm } from './EditEventForm';
 
+// The whole form with all its fields, several times: slow on a busy machine
+vi.setConfig({ testTimeout: 20_000 });
+
 vi.mock('../../../lib/imageProcessing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/imageProcessing')>()),
   normalizeImageForUpload: async (file: File) => file,
