@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { runBackend } from '../utils';
 import {
   createShowcase,
   expectToast,
@@ -9,6 +10,10 @@ import {
 } from '../helpers/features';
 
 test.describe.configure({ timeout: 90_000 });
+
+test.beforeAll(() => {
+  runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
+});
 
 test('time slots and further dates: create, book, reserve, check in', async ({ page }, info) => {
   const { eventId, title } = createShowcase(info, 'TimeSlots');
@@ -74,6 +79,14 @@ test('time slots and further dates: create, book, reserve, check in', async ({ p
   await expect(visitor.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible();
   await visitor.getByRole('button', { name: 'Andere Adresse eingeben' }).click();
   await expect(visitor.getByRole('button', { name: /^14:30–15:00 ?2 frei/ })).toBeVisible();
+
+  // The place is held; the link in the mail confirms it and shows the code
+  const token = runBackend<string>('slots.newTokenForE2E', {
+    email: `mia-${eventId}@example.org`,
+  });
+  await visitor.goto(`/slot/${token}`);
+  await visitor.getByRole('button', { name: 'Reservierung bestätigen' }).click();
+  await expect(visitor.getByText('Dein Code')).toBeVisible();
 
   // The team sees both without a reload and checks the visitor in
   await expect(page.getByRole('button', { name: /^14:30–15:00 ?3\/5/ })).toBeVisible();

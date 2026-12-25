@@ -63,7 +63,6 @@
     "cancelTitle": "Cancel the reservation?",
     "cancelText": "The items are then free for everyone at once.",
     "cancelled": "You cancelled. The items are free for everyone again.",
-    "toBazaar": "To the bazaar",
     "over": {
       "pickedUp": "You picked up your items. Enjoy them!",
       "cancelled": "You cancelled this reservation.",

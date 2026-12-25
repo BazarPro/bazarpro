@@ -188,7 +188,7 @@ async fn the_link_shows_released_tasks_and_free_places_but_no_names(db: PgPool) 
     // The same link works again
     p.set_open(true).await;
     let link = p.get("getLink", json!({ "eventId": p.event })).await;
-    assert_eq!(link, json!({ "token": p.link, "open": true }));
+    assert_eq!(link, json!({ "token": p.link, "open": true, "live": true }));
 
     // Only the organizer has the link
     let (_, seller) = p.seller("Anna").await;
@@ -708,4 +708,54 @@ async fn a_message_reaches_the_chosen_shifts_and_the_cash_desk_team_once(db: PgP
     }
     let sixth = send(both, &p.organizer).await;
     assert_eq!(sixth.status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn one_client_cannot_use_up_the_day_and_a_hidden_bazaar_sends_nothing(db: PgPool) {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    let p = Plan::new(db, &[task("Kasse", 30, 900, true)]).await;
+    let wish = json!([{ "task": p.task_id("Kasse").await }]);
+    let mut refused = 0;
+    for n in 0..12 {
+        let args = json!({ "token": p.link, "name": "X", "email": format!("n{n}@example.org"),
+                           "wishes": wish });
+        let request = Request::post("/api/mutation/volunteerGuests.signUp")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-forwarded-for", "203.0.113.7")
+            .body(Body::from(args.to_string()))
+            .unwrap();
+        let status = p.app.request(request).await.status;
+        refused += i32::from(status == StatusCode::TOO_MANY_REQUESTS);
+    }
+    assert_eq!(refused, 2);
+    p.sign_up("Eva", "eva@example.org", wish.clone()).await.ok();
+
+    // The export of an account with this address has the promise
+    let user = fixtures::user(&p.db, "Eva").await;
+    exec!(
+        &p.db,
+        "UPDATE users SET email = 'eva@example.org' WHERE id = $1",
+        user
+    );
+    let session = fixtures::session(&p.db, user).await;
+    let export = p
+        .app
+        .query("users.getExportData", json!({}), Some(&session));
+    let shift = export.await.ok().body["value"]["volunteerShifts"][0].clone();
+    assert_eq!(
+        (&shift["task"], &shift["confirmed"]),
+        (&json!("Kasse"), &json!(false))
+    );
+
+    let event = json!({ "eventId": p.event });
+    assert_eq!(p.get("getLink", event.clone()).await["live"], true);
+    exec!(
+        &p.db,
+        "UPDATE events SET held_back = true WHERE id = $1",
+        p.event
+    );
+    let reply = p.sign_up("Udo", "udo@example.org", wish).await;
+    assert_eq!(reply.body["code"], "volunteers.linkGone");
+    assert_eq!(p.get("getLink", event).await["live"], false);
 }

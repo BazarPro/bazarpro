@@ -131,6 +131,17 @@ async fn one_mail_when_a_registration_nearby_opens(db: PgPool) {
     );
     assert_eq!(s.announce().await, 0);
     assert!(s.mails().await.is_empty());
+
+    // Where the team chooses, nobody is promised a place
+    let chosen = s.bazaar("Auswahl", "89231").await;
+    exec!(
+        &s.db,
+        "UPDATE events SET features = '{\"applications\": true}' WHERE id = $1",
+        chosen
+    );
+    assert_eq!(s.announce().await, 1);
+    let mail = s.mails().await.remove(0);
+    assert!(mail.to_string().contains("bewerben"), "{mail}");
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

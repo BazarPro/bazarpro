@@ -19,6 +19,7 @@ use super::docs::{self, User};
 use super::event_roles::{Role, has_any_role, require_seller_view};
 use super::features::{postal_code_digits, profile_country};
 use super::offline;
+use super::payouts;
 use super::seller_records::{
     FIXED_PROFILE_FIELDS, is_postal_code_fixed, is_profile_fixed, missing_profile_fields,
     postal_code_fixed_by, profile_field,
@@ -540,6 +541,33 @@ struct ExportTimeSlot {
     arrived_at: Option<DateTime<Utc>>,
 }
 
+/// The place bazaars around are watched for (#445)
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportAlert {
+    place: String,
+    radius_km: i32,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+}
+
+/// A task promised or wished for, with the account or through the link by its address (#436)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportShift {
+    event: String,
+    task: String,
+    /// Milliseconds, as the plan holds them
+    start: i64,
+    end: i64,
+    /// As given when signing up without an account
+    name: Option<String>,
+    variant: Option<String>,
+    /// false: signed up, but the link in the mail was not used yet
+    confirmed: bool,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Export {
@@ -557,11 +585,15 @@ struct Export {
     pickup_passes: Vec<ExportPickupPass>,
     event_roles: Vec<ExportRole>,
     time_slots: Vec<ExportTimeSlot>,
+    payout_choices: Vec<payouts::ExportChoice>,
+    bazaar_alert: Option<ExportAlert>,
+    volunteer_shifts: Vec<ExportShift>,
     export_date: String,
 }
 
 /// The own data for download (GDPR, Art. 15 and 20): profile, items, organized events,
-/// sales and payouts, applications, offers, questions, donations, pickup passes and roles.
+/// sales and payouts with the bank details, applications, offers, questions, donations, pickup
+/// passes, roles, time slots, volunteer shifts and the place of the bazaar alerts.
 async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let (id, user) = me(ctx).await?;
     let products = sql_as!(
@@ -664,6 +696,31 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         id,
         &user.email
     );
+    let payout_choices = payouts::own_choices(ctx, id).await?;
+    let bazaar_alert = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT place, radius_km, created_at FROM bazaar_alerts WHERE user_id = $1",
+        id
+    );
+    let volunteer_shifts = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        r#"SELECT * FROM (
+             SELECT e.title AS event, t.title AS task, t.starts AS start, t.ends AS "end", v.guest AS name,
+               v.variant, true AS confirmed
+             FROM volunteer_entries v JOIN volunteer_tasks t ON t.id = v.task_id
+             JOIN events e ON e.id = v.event_id LEFT JOIN volunteer_guests g ON g.id = v.guest_id
+             WHERE v.user_id = $1 OR g.email = lower(btrim($2))
+             UNION ALL
+             SELECT e.title, t.title, t.starts, t.ends, g.name, w->>'variant', false
+             FROM volunteer_guests g CROSS JOIN jsonb_array_elements(g.wishes) w
+             JOIN volunteer_tasks t ON t.id = (w->>'task')::uuid JOIN events e ON e.id = g.event_id
+             WHERE g.email = lower(btrim($2))) shifts
+           ORDER BY start, task"#,
+        id,
+        &user.email
+    );
     Ok(Export {
         profile: ExportProfile {
             name: user.name,
@@ -689,6 +746,9 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         pickup_passes,
         event_roles,
         time_slots,
+        payout_choices,
+        bazaar_alert,
+        volunteer_shifts,
         export_date: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     })
 }

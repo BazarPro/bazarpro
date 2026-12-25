@@ -23,7 +23,7 @@ const task = (id: string, external: boolean, year = 2099): VolunteerTask => ({
   sellers: true,
   external,
 });
-let link: { token: string; open: boolean } | null;
+let link: { token: string; open: boolean; live?: boolean } | null;
 const setLink = vi.fn();
 const save = vi.fn();
 const show = (tasks: VolunteerTask[]) =>
@@ -48,7 +48,7 @@ describe('the link for helpers without an account, for the organizer', () => {
   });
 
   it('releases single tasks or all that are still to come', () => {
-    link = { token: 'abc', open: true };
+    link = { token: 'abc', open: true, live: false };
     show([task('Aufbau', true), task('Kasse', false), task('Vorbei', false, 2020)]);
     expect(screen.getByLabelText<HTMLInputElement>('Link zum Weitergeben').value).toMatch(
       /\/volunteer\/abc$/

@@ -450,6 +450,13 @@ pub const CRONS: &[CronJob] = &[
         kind: "reservations.sweep",
         payload: || serde_json::json!({}),
     },
+    // Entry slots held for an address nobody confirmed in time (#427)
+    CronJob {
+        name: "time slots",
+        schedule: "* * * * *",
+        kind: "slots.sweep",
+        payload: || serde_json::json!({}),
+    },
     // Totals of users and items for the admin overview
     CronJob {
         name: "platform stats",

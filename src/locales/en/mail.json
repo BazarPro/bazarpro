@@ -175,6 +175,19 @@
       "team": "The team of “{{event}}” cancelled your reservation with pickup number {{number}}. The items are no longer set aside for you.",
       "deleted": "“{{event}}” was deleted. Your reservation with pickup number {{number}} is therefore no longer valid."
     },
+    "moved": {
+      "moved": {
+        "subject": "New date: {{event}}",
+        "heading": "The bazaar was moved",
+        "text": "“{{event}}” has a new date. Your reservation with pickup number {{number}} is still valid."
+      },
+      "until": {
+        "subject": "New pickup time at “{{event}}”",
+        "heading": "Your pickup time has changed",
+        "text": "“{{event}}” has a new time for the pickup. Your reservation with pickup number {{number}} is still valid."
+      },
+      "cancel": "Does this not suit you? Then please cancel with the link in your first email."
+    },
     "lost": {
       "subject": "Change to your reservation at “{{event}}”",
       "heading_one": "One item is no longer available",
@@ -299,20 +312,26 @@
     "pickup": {
       "subject": "Pickup: {{event}}",
       "subjectTeardown": "Teardown: {{event}}",
+      "subjectTransfer": "Your money from “{{event}}”",
       "heading": "Pick up your items and your money",
       "headingTeardown": "Teardown and settlement",
+      "headingItems": "Pick up your items",
+      "headingTransfer": "Your money will be transferred",
       "over_one": "“{{event}}” is over. You sold {{count}} item.",
       "over_other": "“{{event}}” is over. You sold {{count}} items.",
       "more_one": " and {{count}} more",
       "more_other": " and {{count}} more",
       "toPickUp": "To pick up: {{items}}.",
       "toTakeBack": "Take back with you: {{items}}.",
+      "byTransfer": "The organizer transfers your money to the account you gave.",
+      "nothingLeft": "There is nothing for you to pick up.",
       "when": "Pickup: {{pickup}}, {{location}}.",
       "whenTeardown": "Teardown: {{pickup}}, {{location}}.",
       "where": "Location: {{location}}.",
       "sold": "Sold",
       "feeDue": "Intake fee to pay",
       "payout": "Payout",
+      "payoutTransfer": "Bank transfer",
       "unsold": "To pick up",
       "unsoldTeardown": "To take back",
       "link": "My sales"
@@ -358,6 +377,14 @@
     "showCode": "Show your code at the entrance, or the QR code behind the link.",
     "showId": "Show the digital ID from your account on site, it speeds things up.",
     "cannot": "Can't make it? Please cancel with the link, so that your place is free again.",
+    "confirm": {
+      "subject": "Please confirm: your place at “{{event}}”",
+      "heading": "Confirm your reservation",
+      "text": "A time slot at “{{event}}” was reserved with this email address.",
+      "until": "Confirm by {{time}}, otherwise the place is free again. You then get your code for the entrance.",
+      "link": "Confirm reservation",
+      "footnote": "You did not reserve anything? Then simply ignore this email."
+    },
     "booked": {
       "subject": "Your time slot ({{purpose}}): {{event}}",
       "heading": "Your time slot is booked",
@@ -434,6 +461,7 @@
       "heading": "Exclusion lifted",
       "text": "The organizer has taken back your exclusion from “{{event}}”. You are a seller there again and can register items.",
       "join": "The organizer has taken back your exclusion from “{{event}}”. You can register as a seller again.",
+      "apply": "The organizer has taken back your exclusion from “{{event}}”. You can apply for a place again.",
       "joinClosed": "The organizer has taken back your exclusion from “{{event}}”. Registration is closed right now: if you would like to take part, ask the organizer for an invitation."
     },
     "rejected": {
@@ -460,6 +488,7 @@
       "text": "The organizer of “{{event}}” has unregistered you as a seller because you have not registered any items yet. Your place is now free for others.",
       "message": "Message from the organizer: {{message}}",
       "join": "You can register again while places are left.",
+      "apply": "You can apply again while registration is open.",
       "joinClosed": "Registration is closed at the moment. If you would still like to take part, ask the organizer."
     },
     "joined": {
@@ -477,12 +506,13 @@
       "subject": "Registration open: {{event}}",
       "heading": "New bazaar near you",
       "text": "You can now register as a seller at “{{event}}”.",
+      "apply": "You can now apply for a place as a seller at “{{event}}”.",
       "link": "Open bazaar"
     },
     "many": {
       "subject": "{{count}} bazaars near you: registration open",
       "heading": "New bazaars near you",
-      "text": "You can now register as a seller at {{count}} bazaars:",
+      "text": "Registration for sellers is now open at {{count}} bazaars:",
       "link": "See all in the search"
     }
   },
@@ -537,5 +567,17 @@
     "text_one": "At “{{event}}”, {{count}} unsold item was picked up with your pickup pass. The pass is now used up.",
     "text_other": "At “{{event}}”, {{count}} unsold items were picked up with your pickup pass. The pass is now used up.",
     "payout": "No money was paid out."
+  },
+  "payoutChanged": {
+    "subject": "Your payout at “{{event}}” was changed",
+    "heading": "Your payout was changed",
+    "text": "The team of “{{event}}” entered how you get your money.",
+    "wrong": "Is this not right? Then please contact the organizer right away.",
+    "payout": "Payout",
+    "transfer": "Bank transfer",
+    "cash": "Cash on site",
+    "account": "Account",
+    "contact": "Contact",
+    "link": "Go to the bazaar"
   }
 }

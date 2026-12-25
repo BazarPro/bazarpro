@@ -10,12 +10,13 @@ use super::{
     docs::{self, Event},
     event_invitations::{new_token, token_hash},
     event_roles::{self, Role},
+    events::is_live,
     instance::EMAIL_PATTERN,
     notifications::{self, Content, T},
     volunteers::{self, Helper, Slot, Task},
 };
 use crate::{
-    auth::users::normalize_email,
+    auth::{rate_limit, users::normalize_email},
     error::{AppError, AppResult},
     i18n::Locale,
     mail::Detail,
@@ -35,6 +36,10 @@ use uuid::Uuid;
 pub const MAX_PER_DAY: i64 = 200;
 /// The same address at all bazaars together
 pub const MAX_PER_ADDRESS: i64 = 5;
+/// From one client: a family or a school behind one address gets all of theirs, and nobody
+/// alone uses up what a bazaar has per day
+const PER_CLIENT_AND_HOUR: f64 = 10.0;
+const PER_CLIENT_AND_DAY: f64 = 30.0;
 /// Tasks in one sign-up
 const MAX_WISHES: usize = 20;
 /// The longest address SMTP allows
@@ -57,10 +62,12 @@ struct EventArgs {
     event_id: Id,
 }
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 struct PlanLink {
     token: String,
     open: bool,
+    /// Strangers reach it only while the bazaar is published and approved
+    live: bool,
 }
 
 async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
@@ -76,12 +83,16 @@ async fn get_link(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<PlanLink>>
     let event = args.event_id.0;
     require_organizer(ctx, event).await?;
     ctx.read(Topic::Event(event));
-    Ok(sql_as!(
+    let link: Option<(String, bool)> = sql_as!(
         fetch_optional,
         ctx.conn(),
         "SELECT token, open FROM volunteer_links WHERE event_id = $1",
         event
-    ))
+    );
+    let live = docs::event(ctx.conn(), event)
+        .await?
+        .is_some_and(|event| is_live(&event));
+    Ok(link.map(|(token, open)| PlanLink { token, open, live }))
 }
 
 #[derive(Deserialize)]
@@ -126,7 +137,8 @@ fn is_usable(event: &Event) -> bool {
         && event.resolved_features().volunteer_plan
 }
 
-/// The bazaar behind the link of a plan, and whether its sign-up is open.
+/// The bazaar behind the link of a plan, and whether its sign-up is open. Only of a published
+/// and approved one: its title goes into mails to addresses nobody confirmed.
 async fn by_link(ctx: &mut Ctx, token: &str) -> AppResult<Option<(Event, bool)>> {
     let row: Option<(Uuid, bool)> = sql_as!(
         fetch_optional,
@@ -139,7 +151,9 @@ async fn by_link(ctx: &mut Ctx, token: &str) -> AppResult<Option<(Event, bool)>>
     };
     ctx.read(Topic::Event(event));
     let event = docs::event(ctx.conn(), event).await?;
-    Ok(event.filter(is_usable).map(|event| (event, open)))
+    Ok(event
+        .filter(|event| is_usable(event) && is_live(event))
+        .map(|event| (event, open)))
 }
 
 fn is_open_to_guests(task: &Task) -> bool {
@@ -294,7 +308,7 @@ async fn sign_up(ctx: &mut Ctx, args: SignUpArgs) -> AppResult<()> {
         event.id,
         &email
     );
-    if at_event >= MAX_PER_DAY || to_address >= MAX_PER_ADDRESS {
+    if at_event >= MAX_PER_DAY || to_address >= MAX_PER_ADDRESS || !client_may(ctx).await? {
         return Err(AppError::too_many_requests("volunteers.guestLimit"));
     }
     let token = new_token();
@@ -313,6 +327,23 @@ async fn sign_up(ctx: &mut Ctx, args: SignUpArgs) -> AppResult<()> {
         confirmation_mail(&event, &wanted, &token, t)
     })
     .await
+}
+
+/// In the transaction: only a sign-up that sends a mail counts.
+async fn client_may(ctx: &mut Ctx) -> sqlx::Result<bool> {
+    let Some(client) = ctx.client.clone() else {
+        return Ok(true);
+    };
+    let (Some(hour), Some(day)) = (
+        client.key("volunteerGuest"),
+        client.key("volunteerGuestDay"),
+    ) else {
+        return Ok(true);
+    };
+    Ok(
+        rate_limit::try_consume(ctx.conn(), &hour, PER_CLIENT_AND_HOUR).await?
+            && rate_limit::try_consume_daily(ctx.conn(), &day, PER_CLIENT_AND_DAY).await?,
+    )
 }
 
 /// Without the name they typed: the address may be somebody else's, and a stranger must not

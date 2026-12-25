@@ -270,6 +270,12 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
     end_event(&db, desk.event, "13 months").await;
     exec(
         &db,
+        "UPDATE events SET welcome_text = 'Ruf mich an: 0151 1234567' WHERE id = $1",
+        desk.event,
+    )
+    .await;
+    exec(
+        &db,
         "WITH task AS (
            INSERT INTO volunteer_tasks (event_id, title, starts, ends, capacity, supplies, variants, instructions)
            VALUES ($1, 'Kasse', 1, 2, 1, false, '{}', '') RETURNING id, event_id)
@@ -311,6 +317,7 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
         "SELECT count(*) FROM event_location_categories WHERE event_id = $1",
         "SELECT count(*) FROM event_products WHERE event_id = $1 AND internal_note IS NOT NULL",
         "SELECT count(*) FROM events WHERE id = $1 AND logistics_note IS NOT NULL",
+        "SELECT count(*) FROM events WHERE id = $1 AND welcome_text IS NOT NULL",
     ] {
         assert_eq!(count(&db, sql, desk.event).await, 0, "{sql}");
     }

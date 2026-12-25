@@ -123,6 +123,7 @@ async fn remove_sellers_without_items(
     let sellers = sellers_without_items(ctx.conn(), event.id).await?;
     let (title, path) = (event.title.clone(), format!("/public-events/{}", event.id));
     let reopens = super::features::registration_unavailable(&event, chrono::Utc::now()).is_none();
+    let applies = event.resolved_features().applications;
     // Rejected items stay, as when sellers leave on their own (`events::leave_event`)
     sql_exec!(
         ctx.conn(),
@@ -154,10 +155,12 @@ async fn remove_sellers_without_items(
                 ));
             }
             paragraphs.push(t.t(
-                if reopens {
-                    "participation.unregistered.join"
-                } else {
+                if !reopens {
                     "participation.unregistered.joinClosed"
+                } else if applies {
+                    "participation.unregistered.apply"
+                } else {
+                    "participation.unregistered.join"
                 },
                 &[],
             ));
@@ -309,6 +312,8 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Uuid> {
         Enrollment {
             fee_group: args.fee_group_id.as_deref(),
             by_region,
+            // Refused above without the statement
+            private_seller: true,
             reserved: reserved.as_ref(),
         },
     )
@@ -425,6 +430,8 @@ pub struct Enrollment<'a> {
     /// Chosen by the seller, checked at the intake
     pub fee_group: Option<&'a str>,
     pub by_region: bool,
+    /// They stated to sell privately; only recorded where the bazaar asks for it
+    pub private_seller: bool,
     /// Their entry on the list of regulars: its number and fee group
     pub reserved: Option<&'a event_invitations::Invitation>,
 }
@@ -456,7 +463,7 @@ pub async fn enroll(
         event.id,
         user,
         number,
-        event.resolved_features().private_sellers_only,
+        with.private_seller && event.resolved_features().private_sellers_only,
         assigned_group.as_deref().or(with.fee_group),
         with.by_region,
         assigned_group.is_some(),

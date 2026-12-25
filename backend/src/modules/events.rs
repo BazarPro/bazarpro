@@ -2262,12 +2262,16 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     };
     let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
     category_limits::keep_accepted(ctx.conn(), &mut features, &accepted).await?;
+    super::reservations::move_times(&mut features, &event, start);
     let resolved = features::resolve(Some(&features));
     if !resolved.volunteer_plan {
         super::volunteers::assert_unused(ctx, event.id).await?;
     }
     if !resolved.time_slots {
         super::slots::assert_unused(ctx, event.id).await?;
+    }
+    if !resolved.reservations {
+        super::reservations::assert_unused(ctx, event.id).await?;
     }
     // A sale is booked the way the event was set when it was made. Switching afterwards
     // would leave one cash summary with both kinds, and desks selling the old way
@@ -2435,6 +2439,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     }
     super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
     super::slots::move_with_event(ctx, &event, start).await?;
+    super::reservations::tell_moved(ctx, &event).await?;
     super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;
     if let Some(documents) = args.documents {

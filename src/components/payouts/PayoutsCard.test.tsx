@@ -48,6 +48,7 @@ function show(rest: Partial<PayoutOverview> = {}, incomplete = false) {
     bankTransfer: true,
     payouts: PAYOUTS,
     exports: [],
+    mayExport: true,
     ...rest,
   };
   vi.mocked(useOptionalQuery).mockReturnValue(overview as never);

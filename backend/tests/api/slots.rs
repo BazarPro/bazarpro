@@ -119,6 +119,21 @@ impl Bazaar {
         self.app.post("/api/slots/reserve", args, None).await
     }
 
+    /// Reserved and confirmed by the link in the mail; the mail with the code comes next.
+    async fn confirmed(&self, slot: &Value, email: &str, places: i32) -> String {
+        self.reserve(slot, email, places).await.ok();
+        let mails = self.mails().await;
+        let mail = mails.iter().rev().find(|(to, ..)| to == email).unwrap();
+        let secret = token(&mail.2);
+        self.confirm(&secret).await.ok();
+        secret
+    }
+
+    async fn confirm(&self, token: &str) -> Reply {
+        let args = json!({ "token": token });
+        self.app.mutation("slots.confirm", args, None).await
+    }
+
     /// The mails since the last call.
     async fn mails(&self) -> Vec<(String, String, String)> {
         self.app.run_jobs().await;
@@ -263,10 +278,11 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
         Value::Null,
         "says nothing about the reservation"
     );
-    let first = bazaar.mails().await.remove(0);
-    assert_eq!(first.0, "kurz@test.example");
-    assert_eq!(first.1, "Dein Zeitfenster (Einlass): Kinderbasar");
-    let secret = token(&first.2);
+    let ask = bazaar.mails().await.remove(0);
+    assert_eq!(ask.0, "kurz@test.example");
+    assert_eq!(ask.1, "Bitte bestätigen: Dein Platz bei „Kinderbasar“");
+    assert!(!ask.2.contains("Familie Kurz"), "{}", ask.2);
+    let secret = token(&ask.2);
     let by_token = async |token: &str| {
         bazaar
             .app
@@ -276,6 +292,24 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
             .body["value"]
             .clone()
     };
+    let held = by_token(&secret).await;
+    assert!(
+        held["confirmBy"].is_number() && held["code"].is_null(),
+        "{held}"
+    );
+    // The places are held, but nobody is on the list yet
+    let first_slot = bazaar.overview().await.remove(0);
+    assert_eq!(
+        (&first_slot["taken"], &first_slot["bookings"]),
+        (&json!(3), &json!(0))
+    );
+    for _ in 0..2 {
+        bazaar.confirm(&secret).await.ok();
+    }
+    let mut mails = bazaar.mails().await;
+    assert_eq!(mails.len(), 1, "confirming twice sends one mail");
+    let first = mails.remove(0);
+    assert_eq!(first.1, "Dein Zeitfenster (Einlass): Kinderbasar");
     let reservation = by_token(&secret).await;
     assert_eq!(reservation["places"], 3);
     assert_eq!(reservation["name"], "Familie Kurz");
@@ -358,7 +392,7 @@ async fn reservations_are_checked_and_limited(db: PgPool) {
             refused += 1;
         }
     }
-    assert_eq!(refused, 5);
+    assert_eq!(refused, 15);
 
     // Off, unpublished or over: nothing to book, nothing to see
     exec!(
@@ -389,6 +423,62 @@ async fn reservations_are_checked_and_limited(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn places_nobody_confirms_are_free_again(db: PgPool) {
+    let bazaar = Bazaar::new(&db).await;
+    let slots = bazaar.add("entry", 48, 2, 4).await;
+    let taken = async || {
+        let all = bazaar.overview().await;
+        all.iter()
+            .map(|slot| slot["taken"].as_i64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    // Another choice before confirming replaces the first, and both links lead to it
+    bazaar.reserve(&slots[0], "a@test.example", 4).await.ok();
+    let secret = token(&bazaar.mails().await.remove(0).2);
+    bazaar.reserve(&slots[1], "a@test.example", 2).await.ok();
+    assert_eq!(taken().await, [0, 2]);
+
+    // Nobody is written to about a slot they never confirmed
+    bazaar.mails().await;
+    bazaar
+        .organizer("slots.remove", json!({ "slotId": slots[1]["_id"] }))
+        .await
+        .ok();
+    assert_eq!(bazaar.mails().await.len(), 0);
+
+    bazaar.reserve(&slots[0], "b@test.example", 4).await.ok();
+    let late = token(&bazaar.mails().await.remove(0).2);
+    assert_eq!(
+        code(&bazaar.reserve(&slots[0], "c@test.example", 1).await),
+        "slots.full"
+    );
+    exec!(&db, "UPDATE slot_bookings SET confirm_by = now()");
+    for link in [&secret, &late] {
+        assert_eq!(code(&bazaar.confirm(link).await), "slots.confirmLate");
+    }
+    // Free for the next one at once, on open pages after the cron
+    bazaar.reserve(&slots[0], "c@test.example", 1).await.ok();
+    assert_eq!(taken().await, [1]);
+    exec!(&db, "UPDATE slot_bookings SET confirm_by = now()");
+    rpc::call(&bazaar.app.state, None, "slots.sweep", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(taken().await, [0]);
+
+    // Not more than ten mails a day to one address, however slowly
+    let mut refused = 0;
+    for _ in 0..12 {
+        exec!(
+            &db,
+            "DELETE FROM auth_rate_limits WHERE identifier LIKE 'slotMail:%'"
+        );
+        let reply = bazaar.reserve(&slots[0], "d@test.example", 1).await;
+        refused += i32::from(reply.status == StatusCode::TOO_MANY_REQUESTS);
+    }
+    assert_eq!(refused, 2);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn helpers_see_and_check_what_they_have_rights_for(db: PgPool) {
     let bazaar = Bazaar::new(&db).await;
     let (anna_id, anna) = bazaar.seller("Anna", 7).await;
@@ -399,7 +489,7 @@ async fn helpers_see_and_check_what_they_have_rights_for(db: PgPool) {
         let args = json!({ "slotId": slot["_id"] });
         bazaar.mutation("slots.book", args, Some(&anna)).await.ok();
     }
-    bazaar.reserve(&entry, "kurz@test.example", 2).await.ok();
+    bazaar.confirmed(&entry, "kurz@test.example", 2).await;
     bazaar.mails().await;
     let intake = bazaar.helper("Ina", &["intake"]).await;
 
@@ -579,7 +669,7 @@ async fn changing_a_slot_tells_who_booked(db: PgPool) {
     bazaar.mutation("slots.book", book, Some(&anna)).await.ok();
     let guest = json!({ "slotId": slots[0]["_id"], "name": "Frau Alt" });
     bazaar.organizer("slots.addGuest", guest).await.ok();
-    bazaar.reserve(&entry, "kurz@test.example", 1).await.ok();
+    bazaar.confirmed(&entry, "kurz@test.example", 1).await;
     bazaar.mails().await;
     let first = bazaar.overview().await.remove(0);
     assert_eq!(
@@ -661,7 +751,7 @@ async fn changing_a_slot_tells_who_booked(db: PgPool) {
 async fn a_moved_or_deleted_bazaar_tells_who_booked(db: PgPool) {
     let bazaar = Bazaar::new(&db).await;
     let slot = bazaar.add("entry", 48, 1, 5).await.remove(0);
-    bazaar.reserve(&slot, "kurz@test.example", 1).await.ok();
+    bazaar.confirmed(&slot, "kurz@test.example", 1).await;
     bazaar.mails().await;
     let mut args = edit_args(&bazaar.app, &bazaar.organizer, bazaar.event).await;
     let day = 24 * 3_600_000;

@@ -41,7 +41,10 @@ test('the team returns what is left after the bazaar at once', async ({ page }, 
   await dialog.getByRole('button', { name: 'Zurückgeben' }).click();
   await expectToast(page, /Artikel zurückgegeben/);
   // Live: nothing left to return, nothing marked as returned by the cron
-  await expect(page.getByRole('button', { name: 'Weitere Aktionen' })).toBeHidden();
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Alle übrigen zurückgeben/ })).toBeHidden();
+  await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: /Rückgabe/ }).click();
   await expect(page.getByTestId('auto-returned-notice')).toBeHidden();
 });

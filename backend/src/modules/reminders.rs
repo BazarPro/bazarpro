@@ -18,6 +18,7 @@ use super::event_roles::load_vendors_with_calculations;
 use super::events::{is_event_approved, is_published};
 use super::features::{item_registration_closes_at, item_registration_is_open};
 use super::notifications::{self, Category, Content, T};
+use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
 use super::slots::{self, Purpose};
 use crate::AppState;
@@ -509,14 +510,18 @@ fn no_items_reminder(event: &Event, now: DateTime<Utc>, t: T) -> Content {
     }
 }
 
-/// The reminder after the bazaar to pick up unsold items and the money.
+/// The reminder after the bazaar to pick up unsold items and the money. `unsold` without
+/// what stays as a donation; `transfer`: the money goes to the seller's account.
 pub fn pickup_reminder(
     event: &Event,
     sold: i64,
     payout: Decimal,
+    transfer: bool,
     unsold: &[String],
     t: T,
 ) -> Content {
+    // Fees are paid on site, also by who chose a transfer
+    let transfer = transfer && payout > Decimal::ZERO;
     let logistics = event.seller_logistics.clone().unwrap_or_default();
     let pickup = range(t, logistics.pickup_start, logistics.pickup_end);
     // Direct sale: sellers take down their stand and take the rest back (#299)
@@ -546,24 +551,35 @@ pub fn pickup_reminder(
             &[("items", &listed)],
         ));
     }
+    if transfer {
+        paragraphs.push(t.t("reminder.pickup.byTransfer", &[]));
+    }
     let place = event.place();
-    paragraphs.push(match &pickup {
-        Some(pickup) => t.t(
-            if direct {
-                "reminder.pickup.whenTeardown"
-            } else {
-                "reminder.pickup.when"
-            },
-            &[("pickup", pickup), ("location", &place)],
-        ),
-        None => t.t("reminder.pickup.where", &[("location", &place)]),
-    });
+    // Neither items nor money wait for them there
+    let nothing_left = transfer && unsold.is_empty() && !direct;
+    if nothing_left {
+        paragraphs.push(t.t("reminder.pickup.nothingLeft", &[]));
+    } else {
+        paragraphs.push(match &pickup {
+            Some(pickup) => t.t(
+                if direct {
+                    "reminder.pickup.whenTeardown"
+                } else {
+                    "reminder.pickup.when"
+                },
+                &[("pickup", pickup), ("location", &place)],
+            ),
+            None => t.t("reminder.pickup.where", &[("location", &place)]),
+        });
+    }
     paragraphs.extend(note_paragraphs(event));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t(
             if direct {
                 "reminder.pickup.subjectTeardown"
+            } else if nothing_left {
+                "reminder.pickup.subjectTransfer"
             } else {
                 "reminder.pickup.subject"
             },
@@ -572,6 +588,10 @@ pub fn pickup_reminder(
         heading: t.t(
             if direct {
                 "reminder.pickup.headingTeardown"
+            } else if nothing_left {
+                "reminder.pickup.headingTransfer"
+            } else if transfer {
+                "reminder.pickup.headingItems"
             } else {
                 "reminder.pickup.heading"
             },
@@ -587,6 +607,8 @@ pub fn pickup_reminder(
                 label: t.t(
                     if payout < Decimal::ZERO {
                         "reminder.pickup.feeDue"
+                    } else if transfer {
+                        "reminder.pickup.payoutTransfer"
                     } else {
                         "reminder.pickup.payout"
                     },
@@ -716,10 +738,14 @@ struct EventArgs {
     event_id: Id,
 }
 
-/// Items of the event per seller: (seller, status, title).
+/// Items of the event per seller: (seller, status, title). One left to the bazaar as a
+/// donation (#423) has the status "donated": nobody comes back for it.
 async fn items(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<(Uuid, String, String)>> {
     sqlx::query_as(
-        "SELECT p.vendor_id, ep.status::text, p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
+        "SELECT p.vendor_id,
+                CASE WHEN ep.status = 'available' AND ep.donation_released_at IS NOT NULL
+                     THEN 'donated' ELSE ep.status::text END,
+                p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 ORDER BY ep.created_at, ep.id",
     )
     .bind(event)
@@ -860,11 +886,16 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             .filter(|(_, status, _)| status == "available")
             .map(|(.., title)| title.clone())
             .collect();
+        let transfer = payouts::paid_by_transfer(ctx.conn(), &event, vendor.user.id).await?;
+        // Gave everything away and gets no money: nothing to come back for
+        if unsold.is_empty() && sold == 0 && vendor.payout == Decimal::ZERO {
+            continue;
+        }
         notifications::notify_user(
             ctx,
             vendor.user.id,
             |t: T| {
-                let mut mail = pickup_reminder(&event, sold, vendor.payout, &unsold, t);
+                let mut mail = pickup_reminder(&event, sold, vendor.payout, transfer, &unsold, t);
                 let slot = slots.get(&vendor.user.id);
                 mail.details
                     .extend(slot.map(|time| slots::reminder_detail(*time, t)));

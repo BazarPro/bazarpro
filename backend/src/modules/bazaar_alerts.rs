@@ -287,10 +287,15 @@ fn page(event: &Event) -> String {
 /// "The registration is open": one bazaar with its details, or several with a link each.
 fn opened_mail(News { events, search }: &News, t: T) -> Content {
     if let [event] = events.as_slice() {
+        // The team chooses there who gets a place (#419)
+        let text = match event.resolved_features().applications {
+            true => "nearby.one.apply",
+            false => "nearby.one.text",
+        };
         return Content {
             subject: t.t("nearby.one.subject", &[("event", &event.title)]),
             heading: t.t("nearby.one.heading", &[]),
-            paragraphs: vec![t.t("nearby.one.text", &[("event", &event.title)])],
+            paragraphs: vec![t.t(text, &[("event", &event.title)])],
             details: vec![
                 Detail {
                     label: t.t("reminder.bazaar", &[]),

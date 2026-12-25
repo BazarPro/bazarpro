@@ -32,6 +32,9 @@ use crate::shape::{Id, ms, ms_opt};
 pub const MAX_MESSAGE: usize = 1000;
 /// Shown to the team at once
 const MAX_LIST: i64 = 2000;
+/// Mails one applicant gets about "waiting" and "declined": they come with free text and
+/// cannot be switched off. Accepting is always possible.
+const MAX_ANSWERS: i32 = 5;
 /// Decided in one go
 const MAX_DECISIONS: usize = 200;
 /// Gap between two mails, like the messages to sellers
@@ -357,6 +360,8 @@ struct ToDecide {
     user_id: Uuid,
     fee_group_id: Option<String>,
     status: String,
+    answers: i32,
+    private_seller: bool,
 }
 
 /// The team decides about one or several applications, all or none, and each applicant is
@@ -384,7 +389,8 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
     // First of all: what is read below holds until the end
     let left = event_seller::places_left(ctx, &event).await?;
     let applications: Vec<ToDecide> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT a.id, a.user_id, a.fee_group_id, {STATUS} AS status
+        "SELECT a.id, a.user_id, a.fee_group_id, {STATUS} AS status, a.answers,
+                a.private_seller
          FROM event_applications a JOIN users u ON u.id = a.user_id
          WHERE a.event_id = $1 AND a.id = ANY($2) AND COALESCE(u.status, 'active') NOT IN ('deleted', 'banned')
          ORDER BY a.applied_at, a.id FOR UPDATE OF a"
@@ -420,10 +426,18 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
             accept(ctx, &event, application, delay).await?;
         }
     } else {
+        if applications.iter().any(|a| a.answers >= MAX_ANSWERS) {
+            return Err(AppError::coded(
+                axum::http::StatusCode::BAD_REQUEST,
+                "application.answeredOften",
+                &[("max", &MAX_ANSWERS.to_string())],
+            ));
+        }
         let ids: Vec<Uuid> = applications.iter().map(|a| a.id).collect();
         sql_exec!(
             ctx.conn(),
-            "UPDATE event_applications SET status = $2, decided_at = now(), decided_by = $3
+            "UPDATE event_applications SET status = $2, decided_at = now(), decided_by = $3,
+               answers = answers + 1
              WHERE id = ANY($1)",
             ids,
             decided,
@@ -483,6 +497,7 @@ async fn accept(
         Enrollment {
             fee_group,
             by_region,
+            private_seller: application.private_seller,
             reserved: reserved.as_ref(),
         },
     )

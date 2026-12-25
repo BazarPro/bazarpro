@@ -15,6 +15,7 @@
     "bookingGone": "Diese Buchung gibt es nicht mehr.",
     "capacity": "Gib 1 bis {{max}} Plätze an.",
     "capacityTaken": "Es sind schon {{taken}} Plätze gebucht. Weniger geht nicht.",
+    "confirmLate": "Diese Reservierung lässt sich nicht mehr bestätigen, die Zeit dafür ist um. Bitte reserviere neu.",
     "count": "Ein Basar kann höchstens {{max}} Zeitfenster haben.",
     "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
     "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
@@ -185,6 +186,7 @@
     "notHere": "Bei diesem Basar brauchst du keine Bewerbung. Du kannst dich direkt anmelden.",
     "sellsAlready": "Du bist bei diesem Basar schon als Verkäufer dabei.",
     "already": "Du hast dich hier schon beworben.",
+    "answeredOften": "Du hast {{max}}-mal auf diese Bewerbung geantwortet. Weitere Mails gehen nicht raus, annehmen kannst du sie weiterhin.",
     "messageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein.",
     "count": "Bitte wähle zwischen 1 und {{max}} Bewerbungen aus.",
     "changed": "Mindestens eine Bewerbung hat sich gerade geändert. Bitte prüfe die Auswahl noch einmal.",
@@ -231,7 +233,8 @@
     "tooMany": "Das waren gerade zu viele Reservierungen. Bitte versuche es später noch einmal.",
     "itemsGone": "Nicht mehr zu haben: {{titles}}. Nimm das aus deiner Auswahl und versuche es noch einmal.",
     "unknown": "Diese Reservierung gibt es nicht (mehr).",
-    "over": "Diese Reservierung ist schon beendet."
+    "over": "Diese Reservierung ist schon beendet.",
+    "inUse": "Die Reservierungen lassen sich nicht ausschalten, solange noch welche offen sind. Hebe sie zuerst unter „Reservierungen“ auf, dann bekommen alle eine Mail."
   },
   "offer": {
     "reserved": "Der Artikel ist gerade reserviert, dafür sind keine Preisvorschläge möglich.",
@@ -344,6 +347,7 @@
     "exported": "Deine Überweisung ist schon vorbereitet. Wende dich an den Veranstalter, wenn sich etwas ändern soll.",
     "cashFixed": "Der Basar ist vorbei und dein Geld wird bar vorbereitet. Wende dich an den Veranstalter, wenn du doch eine Überweisung möchtest.",
     "notOver": "Die Datei gibt es erst, wenn der Basar vorbei ist.",
+    "organizerOnly": "Die Datei für die Bank kann nur der Veranstalter erstellen.",
     "payer": "Gib das Konto an, von dem das Geld überwiesen wird.",
     "nothing": "Es gibt gerade nichts zu überweisen.",
     "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal."

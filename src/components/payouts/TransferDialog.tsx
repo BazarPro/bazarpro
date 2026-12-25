@@ -201,7 +201,7 @@ export function TransferDialog({
           </Notice>
         )}
 
-        {inFile > 0 && (
+        {overview.mayExport && inFile > 0 && (
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1 leading-snug">
               <Label
@@ -221,30 +221,34 @@ export function TransferDialog({
           </div>
         )}
 
-        <section className="space-y-3" aria-label={t('payouts.transfer.payer')}>
-          <h3 className="flex items-center gap-1 text-sm font-semibold">
-            {t('payouts.transfer.payer')}
-            <InfoTip>{t('payouts.transfer.payerInfo')}</InfoTip>
-          </h3>
-          {asksPayer ? (
-            <BankAccountFields
-              value={payer}
-              onChange={setPayer}
-              showErrors={showErrors}
-              disabled={busy}
-            />
-          ) : (
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <p className="min-w-0 tabular-nums">
-                {overview.payer?.holder}
-                <span className="block text-muted-foreground">{overview.payer?.iban}</span>
-              </p>
-              <Button variant="outline" size="sm" onClick={() => setChangePayer(true)}>
-                {t('payouts.choice.change')}
-              </Button>
-            </div>
-          )}
-        </section>
+        {overview.mayExport ? (
+          <section className="space-y-3" aria-label={t('payouts.transfer.payer')}>
+            <h3 className="flex items-center gap-1 text-sm font-semibold">
+              {t('payouts.transfer.payer')}
+              <InfoTip>{t('payouts.transfer.payerInfo')}</InfoTip>
+            </h3>
+            {asksPayer ? (
+              <BankAccountFields
+                value={payer}
+                onChange={setPayer}
+                showErrors={showErrors}
+                disabled={busy}
+              />
+            ) : (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <p className="min-w-0 tabular-nums">
+                  {overview.payer?.holder}
+                  <span className="block text-muted-foreground">{overview.payer?.iban}</span>
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setChangePayer(true)}>
+                  {t('payouts.choice.change')}
+                </Button>
+              </div>
+            )}
+          </section>
+        ) : (
+          <Notice>{t('payouts.transfer.organizerOnly')}</Notice>
+        )}
 
         <div className="divide-y border-y empty:hidden">
           {selection.count > 0 && (
@@ -294,15 +298,17 @@ export function TransferDialog({
           )}
         </div>
 
-        <DialogFooter>
-          <Button
-            className="h-auto min-h-10 whitespace-normal"
-            disabled={busy || !over || selection.count === 0}
-            onClick={download}
-          >
-            <FileDown /> {t(busy ? 'payouts.transfer.creating' : 'payouts.transfer.download')}
-          </Button>
-        </DialogFooter>
+        {overview.mayExport && (
+          <DialogFooter>
+            <Button
+              className="h-auto min-h-10 whitespace-normal"
+              disabled={busy || !over || selection.count === 0}
+              onClick={download}
+            >
+              <FileDown /> {t(busy ? 'payouts.transfer.creating' : 'payouts.transfer.download')}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

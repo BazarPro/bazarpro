@@ -57,15 +57,21 @@ describe('openPersistedQueries', () => {
     expect((await q.load('a'))?.value).toEqual({ n: 1 });
   });
 
-  it('keeps answers with bank details in memory only', async () => {
+  it('keeps answers with bank details or the link of a mail in memory only', async () => {
     const first = await openPersistedQueries();
     first.put('payouts.getMine:{}', { iban: 'DE89' });
+    first.put('slots.byToken:{"token":"geheim"}', {});
+    first.put('reservations.getByToken:{"token":"geheim"}', {});
+    first.put('volunteerGuests.getMine:{"token":"geheim"}', {});
     first.put('events.getEvent:{}', 1);
     expect(first.get('payouts.getMine:{}')?.value).toEqual({ iban: 'DE89' });
     expect(await first.flush()).toBe(true);
 
     const q = await openPersistedQueries();
     expect(q.has('payouts.getMine:{}')).toBe(false);
+    for (const name of ['slots.byToken', 'reservations.getByToken', 'volunteerGuests.getMine']) {
+      expect(q.has(`${name}:{"token":"geheim"}`)).toBe(false);
+    }
     expect(q.has('events.getEvent:{}')).toBe(true);
   });
 

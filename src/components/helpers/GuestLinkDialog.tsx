@@ -21,6 +21,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Notice } from '../ui/notice';
 import { Skeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 
@@ -95,6 +96,7 @@ export function GuestLinkDialog({
               />
             </div>
 
+            {link?.open && !link.live && <Notice>{t('notLive')}</Notice>}
             {link?.open && (
               <div className="space-y-2">
                 <Label htmlFor={`${id}-url`}>{t('url')}</Label>

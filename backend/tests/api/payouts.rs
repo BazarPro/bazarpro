@@ -444,17 +444,58 @@ async fn only_who_may_settle_sees_and_makes_it(db: PgPool) {
             assert_eq!(reply.status, StatusCode::FORBIDDEN, "{name}");
         }
     }
-    // With the right to pay out it works
+    // The right to pay out is enough to see and note, but the file with every IBAN and the
+    // account the money goes to are the organizer's
     exec!(
         &db,
         "UPDATE event_roles SET permissions = '{payout}' WHERE user_id = $1",
         helper
     );
     let (name, args) = &calls[0];
-    desk.app
+    let reply = desk
+        .app
         .mutation(name, args.clone(), Some(&sessions[0]))
-        .await
-        .ok();
+        .await;
+    assert_eq!(code(&reply), "payout.organizerOnly");
+    let seen = async |session: &str| {
+        let args = json!({ "eventId": event });
+        let reply = desk.app.query("payouts.getOverview", args, Some(session));
+        reply.await.ok().body["value"]["mayExport"].clone()
+    };
+    assert_eq!(seen(&sessions[0]).await, false);
+    assert_eq!(seen(&desk.team).await, true);
+
+    // Whose account the team changes hears of it, and it says who did
+    desk.mails().await;
+    let args = json!({ "eventId": event, "sellerId": desk.seller, "method": "transfer",
+                       "account": account("Seller", PAYER_IBAN) });
+    for _ in 0..2 {
+        desk.app
+            .mutation("payouts.setForSeller", args.clone(), Some(&sessions[0]))
+            .await
+            .ok();
+    }
+    let args = json!({ "eventId": event, "sellerId": desk.seller });
+    let choice = desk
+        .app
+        .query("payouts.getForSeller", args, Some(&desk.team));
+    assert_eq!(choice.await.ok().body["value"]["notedBy"], "Hilfe");
+    let mails: Vec<Value> = sqlx::query_scalar(
+        "SELECT payload FROM jobs WHERE kind = 'mail.notification' AND payload::text LIKE '%Auszahlung bei%'",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(mails.len(), 1, "the same account again is no news");
+    assert!(!mails[0].to_string().contains(PAYER_IBAN), "{}", mails[0]);
+
+    // The seller finds the own account in the download
+    let session = &sessions[2];
+    let export = desk
+        .app
+        .query("users.getExportData", json!({}), Some(session));
+    let export = export.await.ok().body["value"].clone();
+    assert_eq!(export["payoutChoices"][0]["iban"], PAYER_IBAN);
     // A seller of another bazaar cannot be noted here
     let reply = note(&desk, other, "cash", Value::Null).await;
     assert_eq!(code(&reply), "seller.notSeller");

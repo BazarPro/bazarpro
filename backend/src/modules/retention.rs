@@ -229,14 +229,14 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 type EventFiles = (Uuid, Option<Uuid>, Option<Uuid>, Option<Uuid>);
 
 /// Public archive over: the bazaar keeps title, dates, place and fees for the settlement;
-/// cover, map, picture of the region, description, logistics note, messages, documents, promo texts, storage locations and
-/// internal notes go. From now on only the team sees it (`is_archived`).
+/// cover, map, picture of the region, description, logistics note, welcome text, messages,
+/// documents, promo texts, storage locations and internal notes go. From now on only the team sees it (`is_archived`).
 async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<EventFiles> = sql_as!(
         fetch_all,
         ctx.conn(),
         "UPDATE events SET cover_image_id = NULL, map_image_id = NULL, region_map_image_id = NULL,
-           description = '', logistics_note = NULL, content_purged_at = now()
+           description = '', logistics_note = NULL, welcome_text = NULL, content_purged_at = now()
          FROM (SELECT id, cover_image_id, map_image_id, region_map_image_id FROM events
                WHERE content_purged_at IS NULL AND end_date < now() - make_interval(days => $1)
                ORDER BY end_date LIMIT $2 FOR UPDATE) old

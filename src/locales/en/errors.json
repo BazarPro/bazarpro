@@ -15,6 +15,7 @@
     "bookingGone": "This booking no longer exists.",
     "capacity": "Enter 1 to {{max}} places.",
     "capacityTaken": "{{taken}} places are already booked. You cannot go below that.",
+    "confirmLate": "This reservation can no longer be confirmed, the time for it is up. Please reserve again.",
     "count": "A bazaar can have at most {{max}} time slots.",
     "email": "Please enter a valid email address.",
     "endBeforeStart": "The end must be after the start.",
@@ -185,6 +186,7 @@
     "notHere": "This bazaar needs no application. You can register directly.",
     "sellsAlready": "You are already a seller at this bazaar.",
     "already": "You have already applied here.",
+    "answeredOften": "You have answered this application {{max}} times. No more emails are sent, but you can still accept it.",
     "messageTooLong": "The message can be at most {{max}} characters long.",
     "count": "Please select between 1 and {{max}} applications.",
     "changed": "At least one application has just changed. Please check your selection again.",
@@ -231,7 +233,8 @@
     "tooMany": "That was too many reservations just now. Please try again later.",
     "itemsGone": "No longer available: {{titles}}. Take this out of your selection and try again.",
     "unknown": "This reservation does not exist (any more).",
-    "over": "This reservation has already ended."
+    "over": "This reservation has already ended.",
+    "inUse": "Reservations cannot be switched off while some are still open. Cancel them under “Reservations” first, then everybody gets an email."
   },
   "offer": {
     "reserved": "The item is reserved at the moment, so no price offers are possible.",
@@ -344,6 +347,7 @@
     "exported": "Your transfer has already been prepared. Contact the organizer if something needs to change.",
     "cashFixed": "The bazaar is over and your money is being prepared in cash. Contact the organizer if you would prefer a transfer.",
     "notOver": "The file is only available once the bazaar is over.",
+    "organizerOnly": "Only the organizer can create the file for the bank.",
     "payer": "Enter the account the money is transferred from.",
     "nothing": "There is nothing to transfer right now.",
     "changed": "Something has changed in the meantime. Check the number and total, then create the file again."

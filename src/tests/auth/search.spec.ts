@@ -61,8 +61,11 @@ test('mails about new registrations nearby are switched on, changed and off', as
   await page.goto('/account#notifications');
   const toggle = page.getByRole('checkbox', { name: 'Neue Anmeldungen in deiner Nähe' });
   await expect(toggle).toBeChecked();
+  // Shown at once, stored a moment later
+  const saved = page.waitForResponse((response) => response.url().includes('/api/mutation/'));
   await toggle.click();
   await expect(toggle).not.toBeChecked();
+  await saved;
   await page.reload();
   await expect(toggle).not.toBeChecked();
   await page.getByRole('button', { name: 'Ändern' }).click();

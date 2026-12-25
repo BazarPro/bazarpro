@@ -19,11 +19,15 @@ use uuid::Uuid;
 
 use super::berlin_time;
 use super::docs::{self, Event, User};
-use super::event_roles::{Permission, load_vendors_with_calculations, require_permission};
+use super::event_roles::{
+    self, Permission, Role, load_vendors_with_calculations, require_permission,
+};
+use super::notifications::{self, Content, T};
 use super::sales::{SETTLEMENT_DAYS, assert_settlement_open};
 use super::sepa::{Account, CreditTransfer, MAX_NAME, Payment, mask_iban, parse_iban, sepa_text};
 use crate::auth::banned_identities;
 use crate::error::{AppError, AppResult};
+use crate::mail::Detail;
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
@@ -208,16 +212,19 @@ async fn store_choice(
             Some(seal(ctx, event, Some(seller), &account.checked()?).await?)
         }
     };
+    let by = ctx.user;
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO payout_choices (event_id, user_id, method, bank_details)
-         VALUES ($1, $2, $3, $4)
+        "INSERT INTO payout_choices (event_id, user_id, method, bank_details, updated_by)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (event_id, user_id) DO UPDATE
-           SET method = EXCLUDED.method, bank_details = EXCLUDED.bank_details, updated_at = now()",
+           SET method = EXCLUDED.method, bank_details = EXCLUDED.bank_details,
+             updated_by = EXCLUDED.updated_by, updated_at = now()",
         event,
         seller,
         method.as_str(),
-        details
+        details,
+        by
     );
     ctx.touch(Topic::Event(event));
     ctx.touch(Topic::User(seller));
@@ -520,6 +527,8 @@ struct Overview {
     payer: Option<PayerView>,
     /// The latest files, newest first
     exports: Vec<ExportView>,
+    /// The viewer may make the file
+    may_export: bool,
 }
 
 async fn stored_payer(ctx: &mut Ctx, event: Uuid) -> AppResult<Option<Account>> {
@@ -548,6 +557,7 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     let event = load_event(ctx, event_id).await?;
     let payouts = load_payouts(ctx, &event).await?;
     let payer = stored_payer(ctx, event_id).await?;
+    let may_export = may_export(ctx, event_id).await?;
     let exports: Vec<ExportRow> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -558,6 +568,7 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
         LISTED_EXPORTS
     );
     Ok(Overview {
+        may_export,
         bank_transfer: event.resolved_features().bank_transfer,
         title: event.title,
         end_date: event.end_date,
@@ -604,6 +615,13 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     })
 }
 
+/// The file has every full IBAN and says where the money goes: only for the organizer, also
+/// where helpers may settle.
+async fn may_export(ctx: &mut Ctx, event: Uuid) -> AppResult<bool> {
+    let user = ctx.require_user()?;
+    Ok(event_roles::has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await?)
+}
+
 /// The event, when its team may prepare transfers now.
 async fn require_transfers(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
     require_permission(ctx, event, Permission::Payout).await?;
@@ -635,6 +653,8 @@ struct SellerChoice {
     exported_at: Option<DateTime<Utc>>,
     /// The amount in that file; the payout may have changed since
     exported_amount: Option<Decimal>,
+    /// Who of the team noted it; missing when the seller chose
+    noted_by: Option<String>,
 }
 
 /// Null when the bazaar pays in cash only or the user does not sell there.
@@ -661,12 +681,22 @@ async fn get_for_seller(ctx: &mut Ctx, args: SellerArgs) -> AppResult<Option<Sel
         .unzip();
     let exported = last_exports(ctx.conn(), event_id, Some(seller)).await?;
     let (exported_at, exported_amount) = exported.get(&seller).copied().unzip();
+    let noted_by: Option<String> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT u.name FROM payout_choices c JOIN users u ON u.id = c.updated_by
+         WHERE c.event_id = $1 AND c.user_id = $2 AND c.updated_by <> c.user_id",
+        event_id,
+        seller
+    )
+    .flatten();
     Ok(Some(SellerChoice {
         method,
         holder,
         iban,
         exported_at,
         exported_amount,
+        noted_by,
     }))
 }
 
@@ -680,6 +710,8 @@ struct SetForSellerArgs {
 }
 
 /// The team notes the choice, e.g. for sellers without an account or who changed their mind.
+/// Whenever an account comes, changes or goes, the seller gets a mail: a swapped one would
+/// otherwise only show once the money is gone.
 async fn set_for_seller(ctx: &mut Ctx, args: SetForSellerArgs) -> AppResult<()> {
     let event = require_transfers(ctx, args.event_id.0).await?;
     let seller = args.seller_id.0;
@@ -693,7 +725,116 @@ async fn set_for_seller(ctx: &mut Ctx, args: SetForSellerArgs) -> AppResult<()> 
         // The cron would delete the details the same night
         assert_settlement_open(&event)?;
     }
-    store_choice(ctx, event.id, seller, args.method, args.account).await
+    let before = account_of(ctx, event.id, seller).await?;
+    store_choice(ctx, event.id, seller, args.method, args.account).await?;
+    let account = account_of(ctx, event.id, seller).await?;
+    if account == before || ctx.user == Some(seller) {
+        return Ok(());
+    }
+    notifications::notify_user(
+        ctx,
+        seller,
+        |t: T| changed_mail(&event, account.as_ref(), t),
+        None,
+        Duration::zero(),
+    )
+    .await
+}
+
+/// The account the seller gets the money on; none for cash and for unusable details.
+async fn account_of(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> AppResult<Option<Account>> {
+    let Some((_, Some(details), _)) = choice_of(ctx.conn(), event, seller).await? else {
+        return Ok(None);
+    };
+    Ok(unseal(
+        &stored_key(ctx).await?,
+        event,
+        Some(seller),
+        &details,
+    ))
+}
+
+/// Always sent, with the account masked.
+fn changed_mail(event: &Event, account: Option<&Account>, t: T) -> Content {
+    let values = [("event", event.title.as_str())];
+    let mut details = vec![Detail {
+        label: t.t("payoutChanged.payout", &[]),
+        value: t.t(
+            match account {
+                Some(_) => "payoutChanged.transfer",
+                None => "payoutChanged.cash",
+            },
+            &[],
+        ),
+    }];
+    if let Some(account) = account {
+        details.push(Detail {
+            label: t.t("payoutChanged.account", &[]),
+            value: format!("{}, {}", account.holder, mask_iban(&account.iban)),
+        });
+    }
+    let contact = event.contact_info.trim();
+    if !contact.is_empty() {
+        details.push(Detail {
+            label: t.t("payoutChanged.contact", &[]),
+            value: contact.to_owned(),
+        });
+    }
+    Content {
+        subject: t.t("payoutChanged.subject", &values),
+        heading: t.t("payoutChanged.heading", &[]),
+        paragraphs: vec![
+            t.t("payoutChanged.text", &values),
+            t.t("payoutChanged.wrong", &[]),
+        ],
+        details,
+        link: t.link("payoutChanged.link", format!("/public-events/{}", event.id)),
+        category: None,
+        ..Content::default()
+    }
+}
+
+/// A stored choice in the download of the own data
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportChoice {
+    event: String,
+    method: Method,
+    holder: Option<String>,
+    iban: Option<String>,
+    #[serde(with = "ms")]
+    updated_at: DateTime<Utc>,
+}
+
+/// What is stored about how the user gets the money, readable for the user only.
+pub async fn own_choices(ctx: &mut Ctx, user: Uuid) -> AppResult<Vec<ExportChoice>> {
+    type Row = (Uuid, String, String, Option<Vec<u8>>, DateTime<Utc>);
+    let rows: Vec<Row> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT c.event_id, e.title, c.method, c.bank_details, c.updated_at
+         FROM payout_choices c JOIN events e ON e.id = c.event_id
+         WHERE c.user_id = $1 ORDER BY c.updated_at, c.event_id",
+        user
+    );
+    let key = stored_key(ctx).await?;
+    Ok(rows
+        .into_iter()
+        .map(|(event_id, event, method, details, updated_at)| {
+            let account = details.and_then(|bytes| unseal(&key, event_id, Some(user), &bytes));
+            let (holder, iban) = account
+                .map(|account| (account.holder, account.iban))
+                .unzip();
+            ExportChoice {
+                event,
+                method: Method::stored(&method),
+                holder,
+                iban,
+                updated_at,
+            }
+        })
+        .collect())
 }
 
 #[derive(Deserialize)]
@@ -720,17 +861,19 @@ async fn pay_missing_in_cash(ctx: &mut Ctx, args: MissingArgs) -> AppResult<Chan
         .map(|payout| payout.seller)
         .filter(|seller| asked.contains(seller))
         .collect();
+    let by = ctx.user;
     let changed: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "INSERT INTO payout_choices (event_id, user_id, method)
-         SELECT event_id, user_id, 'cash' FROM event_sellers
+        "INSERT INTO payout_choices (event_id, user_id, method, updated_by)
+         SELECT event_id, user_id, 'cash', $3 FROM event_sellers
          WHERE event_id = $1 AND user_id = ANY($2)
          ON CONFLICT (event_id, user_id) DO UPDATE
-           SET method = 'cash', bank_details = NULL, updated_at = now()
+           SET method = 'cash', bank_details = NULL, updated_by = $3, updated_at = now()
          RETURNING user_id",
         event.id,
-        &missing
+        &missing,
+        by
     );
     for seller in &changed {
         ctx.touch(Topic::User(*seller));
@@ -768,6 +911,9 @@ struct ExportedFile {
 /// Pays nobody and settles nobody; who made it, when and with how many is recorded.
 async fn export_transfers(ctx: &mut Ctx, args: ExportArgs) -> AppResult<ExportedFile> {
     let event = require_transfers(ctx, args.event_id.0).await?;
+    if !may_export(ctx, event.id).await? {
+        return Err(AppError::forbidden("payout.organizerOnly"));
+    }
     let user = ctx.require_user()?;
     let now = Utc::now();
     if event.end_date > now {

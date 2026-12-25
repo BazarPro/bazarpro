@@ -195,7 +195,7 @@
       "tooFew": "There are not enough places left at that time. Choose another one.",
       "privacy": "We use your name and email only for this reservation and delete them after the bazaar. More in the <privacy>privacy policy</privacy>.",
       "sentTitle": "Check your inbox",
-      "sentText": "We are sending an email to {{email}}. It has your code for the entrance and a link to cancel.",
+      "sentText": "We have sent an email to {{email}}. Confirm your reservation in it within 30 minutes, otherwise your place is free again. You then get your code for the entrance.",
       "sentHint": "Nothing there? Check the spam folder too, and whether the address is right.",
       "other": "Enter another address",
       "goneTitle": "There is nothing to reserve here",
@@ -206,6 +206,9 @@
       "forName": "For {{name}}",
       "persons_one": "{{count}} person",
       "persons_other": "{{count}} people",
+      "confirmTitle": "Confirm your reservation",
+      "confirmText": "Confirm by {{time}}, otherwise your place is free again. You then see your code for the entrance here.",
+      "confirm": "Confirm reservation",
       "code": "Your code",
       "codeHint": "Show the code at the entrance.",
       "arrived": "You are already checked in.",
@@ -216,7 +219,7 @@
       "cancelledText": "Thanks for letting us know. Your place is free again.",
       "again": "Reserve again",
       "goneTitle": "This reservation no longer exists",
-      "goneText": "It was cancelled, or deleted after the bazaar."
+      "goneText": "It was not confirmed in time, was cancelled or was deleted after the bazaar."
     }
   },
   "search": {

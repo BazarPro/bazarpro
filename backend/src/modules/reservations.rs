@@ -14,7 +14,8 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Days, Duration, Utc};
+use chrono_tz::Europe::Berlin;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use rust_decimal::Decimal;
@@ -41,7 +42,7 @@ use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
-use crate::shape::{Id, ms, ms_opt};
+use crate::shape::{Id, from_ms, ms, ms_opt};
 
 pub const SWEEP_JOB: &str = "reservations.sweep";
 
@@ -51,12 +52,12 @@ pub const CONFIRM_MINUTES: i64 = 30;
 pub const MAX_ITEMS: usize = 20;
 const MAX_NAME_LENGTH: usize = 100;
 const MAX_EMAIL_LENGTH: usize = 254;
-/// Each one sends a mail to an address nobody confirmed
-const PER_ADDRESS_AND_HOUR: f64 = 5.0;
 const PER_CLIENT_AND_HOUR: f64 = 10.0;
 /// More than a bazaar can hand out; open ones come first
 const MAX_LISTED: i64 = 500;
 const SWEEP_BATCH_SIZE: i64 = 100;
+/// Gap between two mails, so the SMTP server does not throttle
+const SEND_GAP_MS: i64 = 1000;
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "reservations.getReservedProducts" => get_reserved_products);
@@ -108,6 +109,117 @@ pub fn check_times(
     let until = features.reservations_pickup_until.unwrap_or(end);
     if features.reservations_start_at.is_some_and(|at| at >= ends) || ends > until || until > end {
         return Err(AppError::bad_request("event.reservationTimes"));
+    }
+    Ok(())
+}
+
+/// The times follow a bazaar moved to another day, at the same times of day, like the time
+/// slots; those changed in the same edit stay as typed. Otherwise the reservations would end
+/// on the old day, before the bazaar.
+pub fn move_times(features: &mut Value, before: &Event, to: DateTime<Utc>) {
+    let days = days_between(before.start_date, to);
+    let Some(features) = features.as_object_mut() else {
+        return;
+    };
+    if days == 0 || before.start_date <= Utc::now() {
+        return;
+    }
+    let stored = before.features.as_ref();
+    for key in [
+        "reservationsStartAt",
+        "reservationsEndAt",
+        "reservationsPickupUntil",
+    ] {
+        let old = stored.and_then(|f| f.get(key)).and_then(Value::as_f64);
+        let new = features.get(key).and_then(Value::as_f64);
+        // Fields for date and time drop seconds
+        let kept = matches!((old, new), (Some(old), Some(new)) if (old - new).abs() < 60_000.0);
+        if let Some(at) = new.filter(|_| kept).and_then(from_ms) {
+            let (local, by) = (at.with_timezone(&Berlin), Days::new(days.unsigned_abs()));
+            let moved = if days < 0 { local - by } else { local + by };
+            features.insert(key.to_owned(), json!(moved.timestamp_millis()));
+        }
+    }
+}
+
+fn days_between(from: DateTime<Utc>, to: DateTime<Utc>) -> i64 {
+    let day = |time: DateTime<Utc>| time.with_timezone(&Berlin).date_naive();
+    (day(to) - day(from)).num_days()
+}
+
+/// Switched off, the team would no longer find what is packed for whom.
+pub async fn assert_unused(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
+    let used: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM reservations
+                        WHERE event_id = $1 AND closed_at IS NULL AND number IS NOT NULL)",
+        event
+    );
+    if used {
+        return Err(AppError::bad_request("reservation.inUse"));
+    }
+    Ok(())
+}
+
+/// After an edit: who has a pickup number hears of another day or another deadline.
+pub async fn tell_moved(ctx: &mut Ctx, before: &Event) -> AppResult<()> {
+    let Some(event) = docs::event(ctx.conn(), before.id).await? else {
+        return Ok(());
+    };
+    let (was, until) = (pickup_until(before), pickup_until(&event));
+    let moved = days_between(before.start_date, event.start_date) != 0;
+    if !moved && (until - was).num_seconds().abs() < 60 {
+        return Ok(());
+    }
+    let open: Vec<Reservation> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM reservations
+             WHERE event_id = $1 AND closed_at IS NULL AND number IS NOT NULL ORDER BY number"
+        )),
+        event.id
+    );
+    for (index, reservation) in open.iter().enumerate() {
+        let number = reservation.number.unwrap_or_default().to_string();
+        notifications::notify_address_later(
+            ctx,
+            reservation.email.clone(),
+            reservation.locale(),
+            |t: T| {
+                let values = [("event", event.title.as_str()), ("number", number.as_str())];
+                let part = |key: &str| {
+                    let kind = if moved { "moved" } else { "until" };
+                    format!("reservation.moved.{kind}.{key}")
+                };
+                Content {
+                    subject: t.t(&part("subject"), &values),
+                    heading: t.t(&part("heading"), &values),
+                    paragraphs: vec![
+                        t.t(&part("text"), &values),
+                        t.t("reservation.moved.cancel", &[]),
+                    ],
+                    details: vec![
+                        Detail {
+                            label: t.t("reservation.bazaar", &[]),
+                            value: format_range(event.start_date, Some(event.end_date), t.0),
+                        },
+                        Detail {
+                            label: t.t("reminder.location", &[]),
+                            value: event.place(),
+                        },
+                        Detail {
+                            label: t.t("reservation.until", &[]),
+                            value: deadline_text(until, t),
+                        },
+                    ],
+                    ..Content::default()
+                }
+            },
+            Duration::milliseconds(index as i64 * SEND_GAP_MS),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -480,14 +592,12 @@ async fn create(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Created> {
         .client
         .as_ref()
         .and_then(|client| client.key("reservation"));
-    let limits = client
-        .map(|key| (key, PER_CLIENT_AND_HOUR))
-        .into_iter()
-        .chain([(format!("reservationMail:{email}"), PER_ADDRESS_AND_HOUR)]);
-    for (key, per_hour) in limits {
-        if !rate_limit::try_consume(ctx.conn(), &key, per_hour).await? {
-            return Err(AppError::too_many_requests("reservation.tooMany"));
-        }
+    let within = match client {
+        Some(key) => rate_limit::try_consume(ctx.conn(), &key, PER_CLIENT_AND_HOUR).await?,
+        None => true,
+    };
+    if !within || !rate_limit::may_mail(ctx.conn(), "reservationMail", &email).await? {
+        return Err(AppError::too_many_requests("reservation.tooMany"));
     }
 
     let wanted: Vec<Wanted> = sql_as!(

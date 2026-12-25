@@ -112,7 +112,11 @@ test('volunteer plan with helpers who have no account', async ({ page }) => {
       released: false,
     })),
   });
-  await answerWith(page, 'volunteerGuests.getLink', { token: 'beispiel', open: true });
+  await answerWith(page, 'volunteerGuests.getLink', {
+    token: 'beispiel',
+    open: true,
+    live: true,
+  });
   await answerWith(page, 'broadcasts.getBroadcastPreview', { recipients: 1, withoutAddress: 1 });
   await page.goto(`${bazaar}/volunteers`);
   await expect(page.getByRole('button', { name: /Aufbau/ })).toBeVisible();

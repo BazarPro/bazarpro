@@ -57,7 +57,10 @@ export interface SlotEvent {
 export interface SlotReservation extends SlotTimes {
   name: string;
   places: number;
-  code: string;
+  /** Missing until the link in the mail confirmed the reservation */
+  code?: string | undefined;
+  /** Until when the place is held for whoever has not confirmed yet */
+  confirmBy?: number | undefined;
   arrived: boolean;
   event: SlotEvent;
 }

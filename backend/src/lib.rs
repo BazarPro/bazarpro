@@ -130,6 +130,7 @@ pub fn job_registry() -> jobs::Registry {
             modules::reservations::SWEEP_JOB,
             modules::reservations::sweep_job,
         )
+        .register(modules::slots::SWEEP_JOB, modules::slots::sweep_job)
         .register(modules::retention::RUN_JOB, modules::retention::run_job)
         .register(modules::reminders::DUE_JOB, modules::reminders::due_job)
         .register(

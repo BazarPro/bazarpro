@@ -8,10 +8,17 @@
 
 /**
  * Stay in memory: answers with bank details, which are encrypted in the database and should
- * not lie around on every device of a seller (#421), and those about pickup passes, whose
- * key holds the pass itself and which count only while checked with the backend (#420).
+ * not lie around on every device of a seller (#421), and those behind a link of a mail
+ * or a pickup pass: their key holds the link itself, and whoever has it can cancel or fetch
+ * the items (#420, #427, #430, #436).
  */
-const PRIVATE = ['payouts.', 'pickupPasses.'];
+const PRIVATE = [
+  'payouts.',
+  'pickupPasses.',
+  'reservations.getByToken',
+  'slots.byToken',
+  'volunteerGuests.getMine',
+];
 const isPrivate = (key: string) => PRIVATE.some((start) => key.startsWith(start));
 
 export type PersistedAnswer = { value: unknown; at: number };

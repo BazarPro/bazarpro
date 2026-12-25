@@ -1018,6 +1018,8 @@ export type SellerPayoutChoice = {
   exportedAt?: number | undefined;
   /** The amount in that file; the payout may have changed since */
   exportedAmount?: number | undefined;
+  /** Who of the team noted it; missing when the seller chose */
+  notedBy?: string | undefined;
 };
 
 /** A seller who gets or got money (#421, #429) */
@@ -1064,6 +1066,8 @@ export type PayoutOverview = {
     payments: number;
     total: number;
   }[];
+  /** Only the organizer makes the file: it holds every full IBAN */
+  mayExport: boolean;
 };
 
 /** A seller's fee group as the team sees it (#302) */
@@ -1222,6 +1226,7 @@ export interface Api {
     book: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
     cancel: FunctionReference<'mutation', { eventId: Id<'events'>; bookingId: string }, null>;
     byToken: FunctionReference<'query', { token: string }, SlotReservation | null>;
+    confirm: FunctionReference<'mutation', { token: string }, null>;
     cancelByToken: FunctionReference<'mutation', { token: string }, null>;
     overview: FunctionReference<'query', { eventId: Id<'events'> }, TeamSlot[]>;
     bookings: FunctionReference<'query', { eventId: Id<'events'>; slotId: string }, Attendee[]>;
@@ -1271,7 +1276,7 @@ export interface Api {
     getLink: FunctionReference<
       'query',
       { eventId: Id<'events'> },
-      { token: string; open: boolean } | null
+      { token: string; open: boolean; live: boolean } | null
     >;
     setLink: FunctionReference<'mutation', { eventId: Id<'events'>; open: boolean }, null>;
     getByLink: FunctionReference<'query', { token: string }, GuestPlan | null>;

@@ -10,6 +10,7 @@ import { test, expect, snap, login, bazaarPath, USERS, TRANSFER_BAZAAR } from '.
 async function note(page: Page, bazaar: string, seller: string, iban?: string) {
   await page.goto(`${bazaar}/sellers`);
   await page.getByText(seller).filter({ visible: true }).first().click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Abrechnung öffnen' }).click();
   await expect(page).toHaveURL(/vendor=/);
   await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
   await page.getByRole('button', { name: /^(Eintragen|Ändern)$/ }).click();

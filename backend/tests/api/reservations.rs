@@ -768,3 +768,83 @@ async fn the_switch_needs_the_catalogue_and_sensible_times(db: PgPool) {
     save(json!({ "directSale": true })).await.ok();
     assert!(!on().await);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_moved_bazaar_takes_its_reservations_along(db: PgPool) {
+    let desk = desk(db).await;
+    let start = Utc::now() + Duration::days(3);
+    let until = start + Duration::hours(4);
+    exec!(
+        &desk.db,
+        "UPDATE events SET start_date = $1, end_date = $1 + interval '6 hours',
+           features = features - 'reservationsEndAt' || jsonb_build_object('reservationsPickupUntil', $2::bigint)",
+        start,
+        until.timestamp_millis()
+    );
+    let (ski, _) = desk.item("Ski", 50.0).await;
+    let (token, _) = confirmed(&desk, &[ski], "erika@example.org").await;
+    desk.mails().await;
+    let edit = async |days: i64, change: Value| {
+        let mut args = edit_args(&desk.app, &desk.team, desk.event).await;
+        for key in ["startDate", "endDate"] {
+            args[key] = json!(args[key].as_f64().unwrap() as i64 + days * 86_400_000);
+        }
+        let event = desk
+            .app
+            .query(
+                "events.getEvent",
+                json!({ "id": desk.event }),
+                Some(&desk.team),
+            )
+            .await;
+        args["features"] = event.body["value"]["features"].clone();
+        for (key, value) in change.as_object().unwrap() {
+            args["features"][key] = value.clone();
+        }
+        desk.app
+            .mutation("events.editEvent", args, Some(&desk.team))
+            .await
+    };
+    let told = async || {
+        desk.app.run_jobs().await;
+        let mut sent = desk.app.sent.lock().unwrap();
+        let mails: Vec<_> = sent
+            .drain(..)
+            .filter(|mail| mail.to == "erika@example.org")
+            .map(|mail| mail.subject)
+            .collect();
+        mails
+    };
+    told().await;
+
+    // 28 days, so that no change of the clocks matters more than the hour it moves
+    edit(28, json!({})).await.ok();
+    assert_eq!(told().await, ["Neuer Termin: Basar"]);
+    let moved: f64 = scalar!(
+        &desk.db,
+        "SELECT (features->>'reservationsPickupUntil')::float8 FROM events"
+    );
+    let expected = (until + Duration::days(28)).timestamp_millis();
+    assert!((moved as i64 - expected).abs() <= 3_600_000);
+    sweep(&desk).await;
+    assert_eq!(view(&desk.app, &token).await["status"], "confirmed");
+    // Earlier again: also the old time, now after the end, comes along
+    edit(-14, json!({})).await.ok();
+    assert_eq!(told().await.len(), 1);
+
+    let later = expected - 14 * 86_400_000 + 3_600_000;
+    edit(0, json!({ "reservationsPickupUntil": later }))
+        .await
+        .ok();
+    assert_eq!(told().await, ["Neue Abholzeit bei „Basar“"]);
+    edit(0, json!({})).await.ok();
+    assert!(told().await.is_empty(), "nothing new");
+
+    // Not switched off while somebody comes for their items
+    let off = json!({ "reservations": false, "reservationsPickupUntil": null });
+    assert_eq!(edit(0, off.clone()).await.body["code"], "reservation.inUse");
+    with_token(&desk.app, "reservations.cancel", &token)
+        .await
+        .ok();
+    edit(0, off).await.ok();
+}

@@ -1,9 +1,11 @@
 //! Bookable time slots for the entry, the drop-off and the pickup of a bazaar (#427).
 //!
 //! Sellers book the drop-off and the pickup with their account, one slot each. Visitors
-//! reserve an entry with name and email through a link the organizer shares: the answer
-//! never tells whether an address has a reservation already, code and link to cancel are
-//! only in the mail. The organizer may put others down by name.
+//! reserve an entry with name and email through a link the organizer shares. Until the link
+//! in the mail confirms the address, the places are held for `CONFIRM_MINUTES` only; code
+//! and link to cancel come by mail. The answer never tells whether an address has a
+//! reservation already (the free places still move while a new one is held). The organizer
+//! may put others down by name.
 //!
 //! The dates that are only announced (`features.extraDates`, #422) are not here: nobody
 //! can book them.
@@ -18,12 +20,14 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
+use futures::FutureExt;
+use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
-use super::berlin_time::format_range;
+use super::berlin_time::{format_range, format_time};
 use super::docs::{self, Event};
 use super::event_exclusions;
 use super::event_invitations::{new_token, token_hash};
@@ -42,6 +46,10 @@ use crate::register;
 use crate::rpc::{Ctx, Registry};
 use crate::shape::{Id, from_ms, ms, ms_opt};
 
+pub const SWEEP_JOB: &str = "slots.sweep";
+
+/// How long places are held for an address nobody confirmed yet
+const CONFIRM_MINUTES: i64 = 30;
 const MAX_SLOTS: usize = 200;
 const MAX_CAPACITY: i32 = 999;
 /// Persons in one entry reservation, e.g. a family
@@ -61,7 +69,10 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "slots.cancel" => cancel);
     register!(registry, InternalMutation "slots.reserve" => reserve);
     register!(registry, Query "slots.byToken" => by_token);
+    register!(registry, Mutation "slots.confirm" => confirm);
     register!(registry, Mutation "slots.cancelByToken" => cancel_by_token);
+    register!(registry, InternalMutation "slots.sweep" => sweep);
+    register!(registry, Mutation "slots.newTokenForE2E" => new_token_for_e2e);
     register!(registry, Query "slots.overview" => overview);
     register!(registry, Query "slots.bookings" => bookings);
     register!(registry, Query "slots.find" => find);
@@ -362,23 +373,28 @@ struct Booked {
     purpose: Purpose,
     starts: DateTime<Utc>,
     ends: DateTime<Utc>,
+    confirm_by: Option<DateTime<Utc>>,
 }
 
 /// Bookings by a condition on the booking `b` and its slot `s`, with one parameter.
 async fn booked(ctx: &mut Ctx, condition: &str, id: Uuid) -> sqlx::Result<Vec<Booked>> {
     let sql = format!(
-        "SELECT b.id, b.user_id, b.email, b.locale, b.code, b.places, b.purpose, s.starts, s.ends
+        "SELECT b.id, b.user_id, b.email, b.locale, b.code, b.places, b.purpose, s.starts, s.ends,
+                b.confirm_by
          FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
          WHERE {condition} ORDER BY s.starts, b.created_at, b.id"
     );
     Ok(sql_as!(fetch_all, ctx.conn(), sqlx::AssertSqlSafe(sql), id))
 }
 
-/// Who still comes: later mails about a slot go only to them.
-const STILL_EXPECTED: &str = "b.arrived_at IS NULL AND s.ends > now()";
+/// Who still comes: later mails about a slot go only to them, not to an address somebody
+/// typed and nobody confirmed.
+const STILL_EXPECTED: &str = "b.arrived_at IS NULL AND b.confirm_by IS NULL AND s.ends > now()";
 
 #[derive(Clone, Copy)]
 enum News {
+    /// Held for an address: the link in the mail confirms it
+    Confirm,
     Booked,
     /// The address had a reservation already: the mail repeats it
     AlreadyReserved,
@@ -407,6 +423,9 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         label: t.t(key, &[]),
         value,
     };
+    if let News::Confirm = news {
+        return confirm_mail(booking, &values, token.unwrap_or_default(), t);
+    }
     let mut details = vec![Detail {
         label: purpose.clone(),
         value: format_range(booking.starts, Some(booking.ends), t.0),
@@ -426,7 +445,7 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         }
     }
     let key = match news {
-        News::Booked => "booked",
+        News::Confirm | News::Booked => "booked",
         News::AlreadyReserved => "already",
         News::Moved(..) => "moved",
         News::Removed => "removed",
@@ -458,6 +477,32 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         detail_style: DetailStyle::First,
         link,
         // Their own booking and what became of it: always sent
+        category: None,
+        ..Content::default()
+    }
+}
+
+/// Asks whoever reads the inbox whether they reserved. Without the name that was typed and
+/// without the code: the address may be somebody else's.
+fn confirm_mail(booking: &Booked, values: &[(&str, &str)], token: &str, t: T) -> Content {
+    let until = booking.confirm_by.map(format_time);
+    Content {
+        subject: t.t("slot.confirm.subject", values),
+        heading: t.t("slot.confirm.heading", &[]),
+        paragraphs: vec![
+            t.t("slot.confirm.text", values),
+            t.t(
+                "slot.confirm.until",
+                &[("time", until.as_deref().unwrap_or_default())],
+            ),
+        ],
+        details: vec![Detail {
+            label: t.t("slot.entry", &[]),
+            value: format_range(booking.starts, Some(booking.ends), t.0),
+        }],
+        detail_style: DetailStyle::First,
+        link: t.link("slot.confirm.link", format!("/slot/{token}")),
+        footnote: Some(t.t("slot.confirm.footnote", &[])),
         category: None,
         ..Content::default()
     }
@@ -623,8 +668,18 @@ pub async fn reserve_handler(
         .map(Json)
 }
 
-/// One reservation per address and bazaar. The answer is the same for a new and for an
-/// existing one, so nobody finds out who comes.
+/// Gives back the places of a bazaar held for addresses nobody confirmed in time.
+async fn free_unconfirmed(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM slot_bookings WHERE event_id = $1 AND confirm_by <= now()",
+        event
+    );
+    Ok(())
+}
+
+/// One reservation per address and bazaar, held until the link in the mail confirms it. The
+/// answer is the same for a new and for an existing one, so nobody finds out who comes.
 async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
     let event = load(ctx, args.event_id.0).await?;
     assert_bookable(&event)?;
@@ -647,25 +702,33 @@ async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
     if slot.ends <= Utc::now() {
         return Err(AppError::bad_request("slots.over"));
     }
-    assert_free(ctx, &slot, args.places, None).await?;
-    let before: Option<Uuid> = sql_scalar!(
+    free_unconfirmed(ctx, event.id).await?;
+    let before: Option<(Uuid, bool)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT id FROM slot_bookings WHERE email = $1 AND event_id = $2 AND purpose = $3",
+        "SELECT id, confirm_by IS NULL FROM slot_bookings
+         WHERE email = $1 AND event_id = $2 AND purpose = $3",
         &email,
         event.id,
         slot.purpose
     );
+    // Not confirmed yet: this one takes its place
+    let held = before.filter(|(_, confirmed)| !confirmed).map(|(id, _)| id);
+    assert_free(ctx, &slot, args.places, held).await?;
     let (id, news) = match before {
-        Some(id) => (id, News::AlreadyReserved),
-        None => {
+        Some((id, true)) => (id, News::AlreadyReserved),
+        _ => {
             let code = new_code(ctx, event.id).await?;
             let id = sql_scalar!(
                 fetch_one,
                 ctx.conn(),
                 "INSERT INTO slot_bookings (event_id, slot_id, purpose, name, email, locale, code,
-                   places)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+                   places, confirm_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(mins => $9))
+                 ON CONFLICT (email, event_id, purpose) DO UPDATE SET
+                   slot_id = EXCLUDED.slot_id, name = EXCLUDED.name, locale = EXCLUDED.locale,
+                   places = EXCLUDED.places, confirm_by = EXCLUDED.confirm_by
+                 RETURNING id",
                 event.id,
                 slot.id,
                 slot.purpose,
@@ -673,10 +736,11 @@ async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
                 &email,
                 args.locale,
                 code,
-                args.places
+                args.places,
+                CONFIRM_MINUTES as i32
             );
             ctx.touch(Topic::Slots(event.id));
-            (id, News::Booked)
+            (id, News::Confirm)
         }
     };
     let made = booked(ctx, "b.id = $1", id).await?;
@@ -708,6 +772,7 @@ struct TokenArgs {
     token: String,
 }
 
+#[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Reservation {
@@ -717,7 +782,11 @@ struct Reservation {
     end: DateTime<Utc>,
     name: String,
     places: i32,
-    code: String,
+    /// Only once it is confirmed
+    code: Option<String>,
+    /// Until when the place is held for who has not confirmed yet
+    #[serde(with = "ms_opt")]
+    confirm_by: Option<DateTime<Utc>>,
     arrived: bool,
     event: EventLine,
 }
@@ -730,18 +799,22 @@ async fn by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Reservatio
         DateTime<Utc>,
         String,
         i32,
-        String,
+        Option<String>,
+        Option<DateTime<Utc>>,
         bool,
     );
     let row: Option<Row> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT b.event_id, s.starts, s.ends, b.name, b.places, b.code, b.arrived_at IS NOT NULL
+        "SELECT b.event_id, s.starts, s.ends, b.name, b.places,
+                CASE WHEN b.confirm_by IS NULL THEN b.code END, b.confirm_by,
+                b.arrived_at IS NOT NULL
          FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
-         WHERE b.token_hashes @> ARRAY[$1] AND b.code IS NOT NULL",
+         WHERE b.token_hashes @> ARRAY[$1] AND b.code IS NOT NULL
+           AND (b.confirm_by IS NULL OR b.confirm_by > now())",
         token_hash(&args.token)
     );
-    let Some((id, start, end, name, places, code, arrived)) = row else {
+    let Some((id, start, end, name, places, code, confirm_by, arrived)) = row else {
         return Ok(None);
     };
     read_slots(ctx, id);
@@ -752,9 +825,89 @@ async fn by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Reservatio
         name,
         places,
         code,
+        confirm_by,
         arrived,
         event: EventLine::of(&event),
     }))
+}
+
+/// The button behind the link in the mail: now the place is theirs, and the code comes by
+/// mail. Pressing it again changes nothing.
+async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<()> {
+    let row: Option<(Uuid, Uuid, bool)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT b.id, b.event_id, b.confirm_by IS NULL
+         FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
+         WHERE b.token_hashes @> ARRAY[$1] AND (b.confirm_by IS NULL OR b.confirm_by > now())
+           AND s.ends > now() FOR UPDATE OF b",
+        token_hash(&args.token)
+    );
+    let (id, event, confirmed) = row.ok_or_else(|| AppError::bad_request("slots.confirmLate"))?;
+    if confirmed {
+        return Ok(());
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE slot_bookings SET confirm_by = NULL WHERE id = $1",
+        id
+    );
+    let event = load(ctx, event).await?;
+    let made = booked(ctx, "b.id = $1", id).await?;
+    tell(ctx, &event, &made, News::Booked).await?;
+    ctx.touch(Topic::Slots(event.id));
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SweepArgs {}
+
+/// Places nobody confirmed in time are free again, also on the pages open right now.
+async fn sweep(ctx: &mut Ctx, _: SweepArgs) -> AppResult<()> {
+    let mut events: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "DELETE FROM slot_bookings WHERE confirm_by <= now() RETURNING event_id"
+    );
+    events.sort_unstable();
+    events.dedup();
+    for event in events {
+        ctx.touch(Topic::Slots(event));
+    }
+    Ok(())
+}
+
+/// Minutely cron
+pub fn sweep_job(state: AppState, _: Value) -> BoxFuture<'static, anyhow::Result<()>> {
+    async move {
+        crate::rpc::call(&state, None, SWEEP_JOB, json!({}))
+            .await
+            .map(drop)
+            .map_err(|err| anyhow::anyhow!("{err}"))
+    }
+    .boxed()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmailArgs {
+    email: String,
+}
+
+/// The browser tests cannot read the mail: a new link for the last reservation of an address.
+async fn new_token_for_e2e(ctx: &mut Ctx, args: EmailArgs) -> AppResult<String> {
+    super::users::require_e2e(ctx).await?;
+    let token = new_token();
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE slot_bookings SET token_hashes = token_hashes || $2
+         WHERE id = (SELECT id FROM slot_bookings WHERE email = $1
+                     ORDER BY created_at DESC LIMIT 1)",
+        normalize_email(&args.email),
+        token_hash(&token)
+    );
+    Ok(token)
 }
 
 async fn cancel_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<()> {
@@ -783,7 +936,8 @@ struct TeamSlot {
     #[serde(with = "ms")]
     end: DateTime<Utc>,
     capacity: i32,
-    /// Places, not bookings: a family has one booking for several persons
+    /// Places, not bookings: a family has one booking for several persons. With those held
+    /// for an address nobody confirmed yet
     taken: i64,
     arrived: i64,
     bookings: i64,
@@ -802,7 +956,7 @@ async fn overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<TeamSlot>> {
         r#"SELECT s.id, s.purpose, s.starts AS start, s.ends AS "end", s.capacity,
                 COALESCE(sum(b.places), 0) AS taken,
                 COALESCE(sum(b.places) FILTER (WHERE b.arrived_at IS NOT NULL), 0) AS arrived,
-                count(b.id) AS bookings,
+                count(b.id) FILTER (WHERE b.confirm_by IS NULL) AS bookings,
                 count(b.id) FILTER (WHERE COALESCE(b.email, u.email, u.contact_email) IS NULL)
                   AS unreachable
          FROM time_slots s LEFT JOIN slot_bookings b ON b.slot_id = s.id
@@ -841,7 +995,7 @@ const ATTENDEES_SQL: &str = r#"
       FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
         LEFT JOIN users u ON u.id = b.user_id
         LEFT JOIN event_sellers es ON es.event_id = b.event_id AND es.user_id = b.user_id
-      WHERE b.event_id = $1 AND b.purpose = ANY($2)) found"#;
+      WHERE b.event_id = $1 AND b.purpose = ANY($2) AND b.confirm_by IS NULL) found"#;
 
 /// The purposes whose bookings the viewer may see; refuses everybody outside the team.
 async fn require_door(ctx: &mut Ctx, event: Uuid) -> AppResult<Vec<Purpose>> {

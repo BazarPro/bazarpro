@@ -49,6 +49,9 @@ const BOOKINGS: Attendee[] = [
   ...booking,
 }));
 
+// A page still asking when its test ends is no failure
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 async function answer(page: Page, query: string, value: unknown) {
   await page.route(`**/api/query/slots.${query}`, async (route) => {
     const response = await route.fetch();
@@ -104,16 +107,21 @@ test('reserving an entry as a visitor', async ({ page }) => {
   await page.getByRole('button', { name: /^10:00–10:30/ }).click();
   await snap(page, 'slots-entry');
 
-  await answer(page, 'byToken', {
+  const reservation = {
     event: skiLine(),
     start: ENTRY,
     end: ENTRY + HALF_HOUR,
     name: 'Mia Beck',
     places: 3,
-    code: 'AB23CD',
     arrived: false,
-  });
+  };
+  await answer(page, 'byToken', { ...reservation, confirmBy: Date.parse('2027-03-13T12:30:00Z') });
   await page.goto('/slot/beispiel');
+  await expect(page.getByRole('button', { name: 'Reservierung bestätigen' })).toBeVisible();
+  await snap(page, 'slots-reservation-pending');
+
+  await answer(page, 'byToken', { ...reservation, code: 'AB23CD' });
+  await page.reload();
   await expect(page.getByText('AB23CD')).toBeVisible();
   await snap(page, 'slots-reservation');
 });

@@ -199,6 +199,28 @@ describe('EntryPage', () => {
 });
 
 describe('SlotBookingPage', () => {
+  it('asks to confirm before it shows a code', () => {
+    answers['slots.byToken'] = {
+      ...slot('a', 'entry', 10, 0),
+      name: 'Mia Beck',
+      places: 2,
+      confirmBy: Date.now() + 60_000,
+      arrived: false,
+      event: { ...event, place: 'Ulm' },
+    };
+    render(
+      <MemoryRouter initialEntries={['/slot/geheim']}>
+        <Routes>
+          <Route path="/slot/:token" element={<SlotBookingPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.queryByText('Dein Code')).not.toBeInTheDocument();
+    expect(called('slots.confirm')).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservierung bestätigen' }));
+    expect(called('slots.confirm')).toHaveBeenCalledWith({ token: 'geheim' });
+  });
+
   it('shows the code and cancels only by the button', async () => {
     answers['slots.byToken'] = {
       ...slot('a', 'entry', 10, 0),

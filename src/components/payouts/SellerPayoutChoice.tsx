@@ -27,7 +27,7 @@ export function SellerPayoutChoice({
   const { t } = useTranslation('organizer');
   const save = useMutation(api.payouts.setForSeller);
   const [open, setOpen] = useState(false);
-  const { method, holder, iban, exportedAt, exportedAmount } = choice;
+  const { method, holder, iban, exportedAt, exportedAmount, notedBy } = choice;
   const Icon = !method ? CircleHelp : method === 'cash' ? Banknote : Landmark;
 
   const onSave = async (next: PayoutChoice) => {
@@ -54,6 +54,11 @@ export function SellerPayoutChoice({
                   : iban
                     ? `${holder} · ${iban}`
                     : t('payouts.choice.unreadable')}
+              </p>
+            )}
+            {notedBy && (
+              <p className="break-words text-xs text-muted-foreground">
+                {t('payouts.choice.notedBy', { name: notedBy })}
               </p>
             )}
           </div>

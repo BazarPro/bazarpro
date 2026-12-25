@@ -338,6 +338,8 @@ async fn readmit(ctx: &mut Ctx, args: ReadmitArgs) -> AppResult<Success> {
         } else if registration_unavailable(&event, now).is_some() {
             // Closed: only an invitation of the organizer lets them in
             "participation.readmitted.joinClosed"
+        } else if event.resolved_features().applications {
+            "participation.readmitted.apply"
         } else {
             "participation.readmitted.join"
         };

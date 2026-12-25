@@ -175,6 +175,19 @@
       "team": "Das Team von „{{event}}“ hat deine Reservierung mit der Abholnummer {{number}} aufgehoben. Die Artikel sind nicht mehr für dich zurückgelegt.",
       "deleted": "„{{event}}“ wurde gelöscht. Deine Reservierung mit der Abholnummer {{number}} gilt damit nicht mehr."
     },
+    "moved": {
+      "moved": {
+        "subject": "Neuer Termin: {{event}}",
+        "heading": "Der Basar wurde verschoben",
+        "text": "„{{event}}“ hat einen neuen Termin. Deine Reservierung mit der Abholnummer {{number}} gilt weiter."
+      },
+      "until": {
+        "subject": "Neue Abholzeit bei „{{event}}“",
+        "heading": "Deine Abholzeit hat sich geändert",
+        "text": "Bei „{{event}}“ gibt es eine neue Zeit für die Abholung. Deine Reservierung mit der Abholnummer {{number}} gilt weiter."
+      },
+      "cancel": "Passt dir das nicht? Dann sag bitte über den Link in deiner ersten E-Mail ab."
+    },
     "lost": {
       "subject": "Änderung an deiner Reservierung bei „{{event}}“",
       "heading_one": "Ein Artikel ist nicht mehr da",
@@ -299,20 +312,26 @@
     "pickup": {
       "subject": "Abholung: {{event}}",
       "subjectTeardown": "Abbau: {{event}}",
+      "subjectTransfer": "Dein Geld von „{{event}}“",
       "heading": "Hol deine Artikel und dein Geld ab",
       "headingTeardown": "Abbau und Abrechnung",
+      "headingItems": "Hol deine Artikel ab",
+      "headingTransfer": "Dein Geld wird überwiesen",
       "over_one": "„{{event}}“ ist vorbei. Du hast {{count}} Artikel verkauft.",
       "over_other": "„{{event}}“ ist vorbei. Du hast {{count}} Artikel verkauft.",
       "more_one": " und {{count}} weitere",
       "more_other": " und {{count}} weitere",
       "toPickUp": "Abzuholen: {{items}}.",
       "toTakeBack": "Nimm wieder mit: {{items}}.",
+      "byTransfer": "Dein Geld überweist dir der Veranstalter auf das Konto, das du angegeben hast.",
+      "nothingLeft": "Du musst nichts abholen.",
       "when": "Abholung: {{pickup}}, {{location}}.",
       "whenTeardown": "Abbau: {{pickup}}, {{location}}.",
       "where": "Ort: {{location}}.",
       "sold": "Verkauft",
       "feeDue": "Annahmegebühr zu zahlen",
       "payout": "Auszahlung",
+      "payoutTransfer": "Überweisung",
       "unsold": "Abzuholen",
       "unsoldTeardown": "Wieder mitnehmen",
       "link": "Meine Verkäufe"
@@ -358,6 +377,14 @@
     "showCode": "Zeig am Eingang deinen Code oder den QR-Code hinter dem Link.",
     "showId": "Zeig vor Ort deinen digitalen Ausweis aus deinem Konto, dann geht es schneller.",
     "cannot": "Du kannst doch nicht? Sag bitte über den Link ab, dann wird dein Platz wieder frei.",
+    "confirm": {
+      "subject": "Bitte bestätigen: Dein Platz bei „{{event}}“",
+      "heading": "Bestätige deine Reservierung",
+      "text": "Für „{{event}}“ wurde mit dieser E-Mail-Adresse ein Zeitfenster reserviert.",
+      "until": "Bestätige bis {{time}} Uhr, sonst wird der Platz wieder frei. Danach bekommst du deinen Code für den Eingang.",
+      "link": "Reservierung bestätigen",
+      "footnote": "Du hast nichts reserviert? Dann ignoriere diese E-Mail einfach."
+    },
     "booked": {
       "subject": "Dein Zeitfenster ({{purpose}}): {{event}}",
       "heading": "Dein Zeitfenster ist gebucht",
@@ -434,6 +461,7 @@
       "heading": "Ausschluss aufgehoben",
       "text": "Der Veranstalter hat deinen Ausschluss von „{{event}}“ zurückgenommen. Du bist wieder als Verkäufer dabei und kannst Artikel anmelden.",
       "join": "Der Veranstalter hat deinen Ausschluss von „{{event}}“ zurückgenommen. Du kannst dich wieder als Verkäufer anmelden.",
+      "apply": "Der Veranstalter hat deinen Ausschluss von „{{event}}“ zurückgenommen. Du kannst dich wieder um einen Platz bewerben.",
       "joinClosed": "Der Veranstalter hat deinen Ausschluss von „{{event}}“ zurückgenommen. Die Anmeldung ist gerade geschlossen: Wenn du mitmachen möchtest, frag beim Veranstalter nach einer Einladung."
     },
     "rejected": {
@@ -460,6 +488,7 @@
       "text": "Der Veranstalter von „{{event}}“ hat dich als Verkäufer abgemeldet, weil du noch keine Artikel angemeldet hast. Dein Platz ist damit für andere frei.",
       "message": "Nachricht des Veranstalters: {{message}}",
       "join": "Du kannst dich wieder anmelden, solange Plätze frei sind.",
+      "apply": "Du kannst dich wieder bewerben, solange die Anmeldung offen ist.",
       "joinClosed": "Die Anmeldung ist gerade geschlossen. Wenn du doch mitmachen möchtest, frag beim Veranstalter nach."
     },
     "joined": {
@@ -477,12 +506,13 @@
       "subject": "Anmeldung offen: {{event}}",
       "heading": "Neuer Basar in deiner Nähe",
       "text": "Bei „{{event}}“ kannst du dich ab jetzt als Verkäufer anmelden.",
+      "apply": "Bei „{{event}}“ kannst du dich ab jetzt um einen Platz als Verkäufer bewerben.",
       "link": "Zum Basar"
     },
     "many": {
       "subject": "{{count}} Basare in deiner Nähe: Anmeldung offen",
       "heading": "Neue Basare in deiner Nähe",
-      "text": "Bei {{count}} Basaren kannst du dich ab jetzt als Verkäufer anmelden:",
+      "text": "Bei {{count}} Basaren ist die Anmeldung für Verkäufer jetzt offen:",
       "link": "Alle in der Suche ansehen"
     }
   },
@@ -537,5 +567,17 @@
     "text_one": "Beim Basar „{{event}}“ wurde {{count}} nicht verkaufter Artikel mit deinem Abholschein abgeholt. Der Schein ist damit eingelöst.",
     "text_other": "Beim Basar „{{event}}“ wurden {{count}} nicht verkaufte Artikel mit deinem Abholschein abgeholt. Der Schein ist damit eingelöst.",
     "payout": "Geld wurde dabei nicht ausgezahlt."
+  },
+  "payoutChanged": {
+    "subject": "Deine Auszahlung bei „{{event}}“ wurde geändert",
+    "heading": "Deine Auszahlung wurde geändert",
+    "text": "Das Team von „{{event}}“ hat eingetragen, wie du dein Geld bekommst.",
+    "wrong": "Stimmt das nicht? Dann melde dich bitte gleich beim Veranstalter.",
+    "payout": "Auszahlung",
+    "transfer": "Überweisung",
+    "cash": "Bar vor Ort",
+    "account": "Konto",
+    "contact": "Kontakt",
+    "link": "Zum Basar"
   }
 }

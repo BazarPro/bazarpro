@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarPlus, CalendarX, Clock, MapPin, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -16,18 +16,19 @@ import { sharedLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
 import { useMutation } from '../../../lib/api/react';
 import { downloadIcsEvent } from '../../../lib/calendar';
-import { formatBerlinRange } from '../../../shared/berlinTime';
+import { formatBerlinRange, formatBerlinTime } from '../../../shared/berlinTime';
 import { slotQrValue } from '../../../shared/timeSlots';
 
 /**
- * Behind the link in the mail to a visitor: the code for the entrance and cancelling. Only
- * the button cancels: mail programs open links ahead.
+ * Behind the link in the mail to a visitor: confirming, then the code for the entrance and
+ * cancelling. Only the buttons confirm and cancel: mail programs open links ahead.
  */
 export function SlotBookingPage() {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const { token = '' } = useParams<{ token: string }>();
   const reservation = usePublicQuery(api.slots.byToken, { token });
-  const now = useNowPassing([reservation?.end]);
+  const now = useNowPassing([reservation?.end, reservation?.confirmBy]);
+  const confirm = useMutation(api.slots.confirm);
   const cancel = useMutation(api.slots.cancelByToken);
   const { run, busy } = useSlotChange();
   /** The bazaar of the reservation cancelled here */
@@ -51,7 +52,7 @@ export function SlotBookingPage() {
     );
   }
   if (reservation === undefined) return <PageSkeleton />;
-  if (!reservation) {
+  if (!reservation || (reservation.confirmBy && reservation.confirmBy <= now)) {
     return (
       <>
         {seo}
@@ -64,9 +65,25 @@ export function SlotBookingPage() {
     );
   }
 
-  const { event, start, end, name, places, code, arrived } = reservation;
+  const { event, start, end, name, places, code, confirmBy, arrived } = reservation;
   const time = formatBerlinRange(start, end, sharedLocale());
   const over = end <= now;
+  const cancelButton = (label: ReactNode) => (
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" disabled={busy}>
+          <CalendarX /> {label}
+        </Button>
+      }
+      title={t('reservation.cancelTitle')}
+      description={t('cancelText', { time })}
+      confirmLabel={t('reservation.cancel')}
+      destructive
+      onConfirm={() =>
+        void run(() => cancel({ token })).then((done) => done && setCancelledFor(event._id))
+      }
+    />
+  );
 
   return (
     <div className="mx-auto max-w-lg space-y-6 rounded-xl border bg-card p-5 sm:p-8">
@@ -100,6 +117,21 @@ export function SlotBookingPage() {
         <Notice variant="success">{t('reservation.arrived')}</Notice>
       ) : over ? (
         <Notice>{t('reservation.over')}</Notice>
+      ) : confirmBy || !code ? (
+        <div className="grid gap-2">
+          <Notice className="mb-2" title={t('reservation.confirmTitle')}>
+            {t('reservation.confirmText', { time: formatBerlinTime(confirmBy ?? end) })}
+          </Notice>
+          <Button
+            size="lg"
+            loading={busy}
+            disabled={busy}
+            onClick={() => void run(() => confirm({ token }))}
+          >
+            {t('reservation.confirm')}
+          </Button>
+          {cancelButton(t('reservation.cancel'))}
+        </div>
       ) : (
         <>
           <div className="flex flex-col items-center gap-3 rounded-lg border p-5 text-center">
@@ -123,20 +155,7 @@ export function SlotBookingPage() {
             >
               <CalendarPlus /> {t('calendar')}
             </Button>
-            <ConfirmDialog
-              trigger={
-                <Button variant="outline" disabled={busy}>
-                  <CalendarX /> {t('reservation.cancel')}
-                </Button>
-              }
-              title={t('reservation.cancelTitle')}
-              description={t('cancelText', { time })}
-              confirmLabel={t('reservation.cancel')}
-              destructive
-              onConfirm={() =>
-                void run(() => cancel({ token })).then((done) => done && setCancelledFor(event._id))
-              }
-            />
+            {cancelButton(t('reservation.cancel'))}
           </div>
         </>
       )}

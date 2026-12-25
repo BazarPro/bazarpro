@@ -597,3 +597,30 @@ async fn the_welcome_text_is_kept_by_older_apps_and_cleared(db: PgPool) {
         .ok();
     assert_eq!(stored().await, None);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn answers_are_limited_but_accepting_is_not(db: PgPool) {
+    let s = setup(db, None).await;
+    let (eva, session, application) = s.applicant("Eva").await;
+    for round in 0..5 {
+        let decision = if round % 2 == 0 { "wait" } else { "decline" };
+        s.decide(&[application], decision).await.ok();
+    }
+    refused(
+        &s.decide(&[application], "decline").await,
+        "application.answeredOften",
+    );
+    assert_eq!(s.status(&session).await, "waiting");
+    // Asked for the statement only after she applied: nothing is recorded she never said
+    exec!(
+        &s.db,
+        "UPDATE events SET features = features || '{\"privateSellersOnly\": true}'"
+    );
+    s.decide(&[application], "accept").await.ok();
+    let recorded: bool = scalar!(
+        &s.db,
+        "SELECT private_seller_confirmed_at IS NOT NULL FROM event_sellers WHERE user_id = $1",
+        eva
+    );
+    assert!(!recorded);
+}

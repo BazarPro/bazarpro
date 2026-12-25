@@ -195,7 +195,7 @@
       "tooFew": "So viele Plätze sind dann nicht mehr frei. Wähle eine andere Zeit.",
       "privacy": "Name und E-Mail nutzen wir nur für diese Reservierung und löschen sie nach dem Basar. Mehr dazu in der <privacy>Datenschutzerklärung</privacy>.",
       "sentTitle": "Schau in dein Postfach",
-      "sentText": "Wir schicken dir eine Mail an {{email}}. Darin stehen dein Code für den Eingang und ein Link zum Absagen.",
+      "sentText": "Wir haben dir eine Mail an {{email}} geschickt. Bestätige darin deine Reservierung innerhalb von 30 Minuten, sonst wird dein Platz wieder frei. Danach bekommst du deinen Code für den Eingang.",
       "sentHint": "Nichts angekommen? Schau auch im Spam-Ordner nach und prüfe, ob die Adresse stimmt.",
       "other": "Andere Adresse eingeben",
       "goneTitle": "Hier gibt es nichts zu reservieren",
@@ -206,6 +206,9 @@
       "forName": "Für {{name}}",
       "persons_one": "{{count}} Person",
       "persons_other": "{{count}} Personen",
+      "confirmTitle": "Bestätige deine Reservierung",
+      "confirmText": "Bestätige bis {{time}} Uhr, sonst wird dein Platz wieder frei. Danach siehst du hier deinen Code für den Eingang.",
+      "confirm": "Reservierung bestätigen",
       "code": "Dein Code",
       "codeHint": "Zeig den Code am Eingang.",
       "arrived": "Du bist schon eingecheckt.",
@@ -216,7 +219,7 @@
       "cancelledText": "Danke, dass du Bescheid gibst. Dein Platz ist wieder frei.",
       "again": "Neu reservieren",
       "goneTitle": "Diese Reservierung gibt es nicht mehr",
-      "goneText": "Sie wurde abgesagt oder nach dem Basar gelöscht."
+      "goneText": "Sie wurde nicht rechtzeitig bestätigt, abgesagt oder nach dem Basar gelöscht."
     }
   },
   "search": {
