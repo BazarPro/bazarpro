@@ -592,8 +592,8 @@ async fn helpers_without_an_account_read_of_files_but_get_no_link(db: PgPool) {
     let s = setup(db).await;
     sqlx::query(
         "WITH task AS (
-           INSERT INTO volunteer_tasks (event_id, title, starts, ends, capacity, external)
-           SELECT id, 'Aufbau', 4102444800000, 4102452000000, 3, true
+           INSERT INTO volunteer_tasks (event_id, title, starts, ends, capacity, supplies, variants, instructions, external)
+           SELECT id, 'Aufbau', 4102444800000, 4102452000000, 3, false, '[]', '', true
            FROM events WHERE id = $1 RETURNING id, event_id),
          guest AS (
            INSERT INTO volunteer_guests (event_id, name, email, locale, token_hash, wishes)
