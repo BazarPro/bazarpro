@@ -169,6 +169,15 @@ async fn an_application_is_no_place_until_it_is_accepted(db: PgPool) {
 
     let list = s.query("eventApplications.list", &s.organizer).await;
     assert_eq!(list[0]["message"], "Ich verkaufe Kinderkleidung.");
+    // It is part of their own data for download
+    let export = s
+        .app
+        .query("users.getExportData", json!({}), Some(&session))
+        .await
+        .ok();
+    let exported = &export.body["value"]["applications"][0];
+    assert_eq!(exported["message"], "Ich verkaufe Kinderkleidung.");
+    assert_eq!(exported["event"], "Herbstbasar");
     assert_eq!(list[0]["email"], "anna@test.example");
     let id: Uuid = list[0]["_id"].as_str().unwrap().parse().unwrap();
 

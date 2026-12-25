@@ -435,6 +435,17 @@ struct ExportParticipation {
 #[skip_serializing_none]
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
+struct ExportApplication {
+    event: String,
+    status: String,
+    message: Option<String>,
+    #[serde(with = "ms")]
+    applied_at: DateTime<Utc>,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
 struct ExportOffer {
     event: String,
     product: String,
@@ -474,6 +485,7 @@ struct Export {
     organized_events: Vec<ExportEvent>,
     sales: Vec<ExportSale>,
     seller_participations: Vec<ExportParticipation>,
+    applications: Vec<ExportApplication>,
     offers: Vec<ExportOffer>,
     questions: Vec<ExportQuestion>,
     event_roles: Vec<ExportRole>,
@@ -481,7 +493,7 @@ struct Export {
 }
 
 /// The own data for download (GDPR, Art. 15 and 20): profile, items, organized events,
-/// sales and payouts, offers, questions and roles.
+/// sales and payouts, applications, offers, questions and roles.
 async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let (id, user) = me(ctx).await?;
     let products = sql_as!(
@@ -517,6 +529,14 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
          WHERE s.user_id = $1 ORDER BY s.created_at",
         id
     );
+    let applications = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, a.status, a.message, a.applied_at
+         FROM event_applications a JOIN events e ON e.id = a.event_id
+         WHERE a.user_id = $1 ORDER BY a.applied_at",
+        id
+    );
     let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.message, o.status::text AS status,
                 o.created_at
          FROM product_offers o JOIN events e ON e.id = o.event_id JOIN products p ON p.id = o.product_id
@@ -549,6 +569,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         organized_events,
         sales,
         seller_participations,
+        applications,
         offers,
         questions,
         event_roles,

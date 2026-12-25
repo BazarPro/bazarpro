@@ -3701,6 +3701,12 @@ export interface Api {
           privateSellerConfirmedAt?: number | undefined;
           recordedDetails?: Record<string, string | number> | undefined;
         }[];
+        applications: {
+          event: string;
+          status: string;
+          message?: string | undefined;
+          appliedAt: number;
+        }[];
         offers: {
           event: string;
           product: string;
