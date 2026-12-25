@@ -839,4 +839,45 @@ mod tests {
             config.site_url
         )));
     }
+
+    #[test]
+    fn several_things_come_with_a_link_each() {
+        let config = Config::for_tests("");
+        let site = &config.site_url;
+        let mail = NotificationMail {
+            user_id: None,
+            to: "anna@example.org".into(),
+            subject: "Neu".into(),
+            heading: "Neu".into(),
+            paragraphs: vec!["Offen:".into()],
+            details: Vec::new(),
+            detail_style: DetailStyle::Plain,
+            entries: vec![Entry {
+                link: Link {
+                    label: "Rad & Helm".into(),
+                    path: "/public-events/1".into(),
+                },
+                text: "Samstag · Ulm".into(),
+            }],
+            link: None,
+            more: None,
+            footnote: None,
+            locale: Locale::De,
+            unsubscribe: None,
+        };
+        let rendered = render_notification(&config, &brand("BazarPro"), &mail);
+        assert!(
+            rendered
+                .html
+                .contains(&format!(r#"<a href="{site}/public-events/1""#))
+        );
+        assert!(
+            rendered
+                .html
+                .contains("Rad &amp; Helm</a><br>Samstag · Ulm")
+        );
+        assert!(rendered.text.contains(&format!(
+            "Offen:\n\nRad & Helm\nSamstag · Ulm\n{site}/public-events/1"
+        )));
+    }
 }

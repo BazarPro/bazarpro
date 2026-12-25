@@ -167,9 +167,17 @@ fn takes_sellers(event: &Event, now: DateTime<Utc>) -> bool {
 #[derive(sqlx::FromRow)]
 struct Match {
     user_id: Uuid,
+    place: String,
+    radius_km: i32,
     event_id: Uuid,
     zip_code: Option<String>,
     country: Option<String>,
+}
+
+/// What one person hears of, and the way to their search.
+struct News<'a> {
+    events: Vec<&'a Event>,
+    search: String,
 }
 
 /// Records the bazaars that opened since the last time and mails who waits for them, one
@@ -216,7 +224,7 @@ async fn announce(ctx: &mut Ctx) -> AppResult<usize> {
     let matches: Vec<Match> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT a.user_id, b.event_id, u.zip_code, u.country
+        "SELECT a.user_id, a.place, a.radius_km, b.event_id, u.zip_code, u.country
          FROM UNNEST($1::uuid[], $2::float8[], $3::float8[]) AS b(event_id, latitude, longitude)
          JOIN bazaar_alerts a ON 2 * 6371 * asin(sqrt(LEAST(1,
              sind((a.latitude - b.latitude) / 2) ^ 2
@@ -232,7 +240,7 @@ async fn announce(ctx: &mut Ctx) -> AppResult<usize> {
         longitudes
     );
     let events: BTreeMap<Uuid, &Event> = opened.iter().map(|event| (event.id, event)).collect();
-    let mut news: BTreeMap<Uuid, Vec<&Event>> = BTreeMap::new();
+    let mut news: BTreeMap<Uuid, News> = BTreeMap::new();
     for found in matches {
         let event = events[&found.event_id];
         // A bazaar for its region (#304) that would turn them away
@@ -241,35 +249,27 @@ async fn announce(ctx: &mut Ctx) -> AppResult<usize> {
             found.zip_code.as_deref(),
             found.country.as_deref(),
         );
-        if refused != Some("join.postalCode") {
-            news.entry(found.user_id).or_default().push(event);
+        if refused == Some("join.postalCode") {
+            continue;
         }
+        let entry = news.entry(found.user_id).or_insert_with(|| News {
+            search: format!(
+                "/browse-events?q={}&km={}",
+                urlencoding::encode(&found.place),
+                found.radius_km
+            ),
+            events: Vec::new(),
+        });
+        entry.events.push(event);
     }
-    if news.is_empty() {
-        return Ok(0);
+    let (users, mut news): (Vec<Uuid>, Vec<News>) = news.into_iter().unzip();
+    for News { events, .. } in &mut news {
+        events.sort_by_key(|event| (event.start_date, event.id));
     }
-    let (users, mut lists): (Vec<Uuid>, Vec<Vec<&Event>>) = news.into_iter().unzip();
-    for list in &mut lists {
-        list.sort_by_key(|event| (event.start_date, event.id));
-    }
-    let searches: Vec<String> = {
-        let rows: Vec<(Uuid, String, i32)> = sql_as!(
-            fetch_all,
-            ctx.conn(),
-            "SELECT user_id, place, radius_km FROM bazaar_alerts WHERE user_id = ANY($1)
-             ORDER BY user_id",
-            &users
-        );
-        rows.into_iter()
-            .map(|(_, place, km)| {
-                format!("/browse-events?q={}&km={km}", urlencoding::encode(&place))
-            })
-            .collect()
-    };
     notifications::notify_each(
         ctx,
         &users,
-        |index, t| opened_mail(&lists[index], &searches[index], t),
+        |index, t| opened_mail(&news[index], t),
         Duration::milliseconds(SEND_GAP_MS),
     )
     .await?;
@@ -285,8 +285,8 @@ fn page(event: &Event) -> String {
 }
 
 /// "The registration is open": one bazaar with its details, or several with a link each.
-fn opened_mail(events: &[&Event], search: &str, t: T) -> Content {
-    if let [event] = events {
+fn opened_mail(News { events, search }: &News, t: T) -> Content {
+    if let [event] = events.as_slice() {
         return Content {
             subject: t.t("nearby.one.subject", &[("event", &event.title)]),
             heading: t.t("nearby.one.heading", &[]),
@@ -327,7 +327,7 @@ fn opened_mail(events: &[&Event], search: &str, t: T) -> Content {
                 ),
             })
             .collect(),
-        link: t.link("nearby.many.link", search),
+        link: t.link("nearby.many.link", search.as_str()),
         category: Some(Category::Nearby),
         ..Content::default()
     }
