@@ -38,6 +38,7 @@ mod query_cache;
 mod query_counts;
 mod regional_sellers;
 mod reminders;
+mod reservations;
 mod retention;
 mod sale_snapshots;
 mod seed;

@@ -142,6 +142,45 @@
       "answer": "Answer: “{{answer}}”"
     }
   },
+  "reservation": {
+    "number": "Pickup number",
+    "bazaar": "Bazaar",
+    "until": "Pick up by",
+    "total": "To pay",
+    "deadline": "{{date}}, {{time}}",
+    "confirm": {
+      "subject": "Confirm your reservation at “{{event}}”",
+      "heading": "Confirm your reservation",
+      "text_one": "{{count}} item was chosen at “{{event}}” with this email address.",
+      "text_other": "{{count}} items were chosen at “{{event}}” with this email address.",
+      "until": "Confirm by {{time}}, otherwise the items are free for everyone again. You then get your pickup number.",
+      "link": "Confirm reservation",
+      "footnote": "You did not choose anything? Then simply ignore this email."
+    },
+    "confirmed": {
+      "subject": "Pickup number {{number}} at “{{event}}”",
+      "heading": "Your pickup number: {{number}}",
+      "text": "Your items are waiting for you at “{{event}}”. Give your pickup number at the cash desk, you pay on site.",
+      "link": "View reservation",
+      "footnote": "You do not need the items after all? You can cancel with the link, so someone else can have them."
+    },
+    "over": {
+      "subject": "Your reservation at “{{event}}” was cancelled",
+      "heading": "Reservation cancelled",
+      "team": "The team of “{{event}}” cancelled your reservation with pickup number {{number}}. The items are no longer set aside for you.",
+      "deleted": "“{{event}}” was deleted. Your reservation with pickup number {{number}} is therefore no longer valid."
+    },
+    "lost": {
+      "subject": "Change to your reservation at “{{event}}”",
+      "heading_one": "One item is no longer available",
+      "heading_other": "{{count}} items are no longer available",
+      "text_one": "Unfortunately this item is no longer available: {{titles}}. We are sorry.",
+      "text_other": "Unfortunately these items are no longer available: {{titles}}. We are sorry.",
+      "left_one": "{{count}} item is still reserved for you under pickup number {{number}}.",
+      "left_other": "{{count}} items are still reserved for you under pickup number {{number}}.",
+      "none": "This ends your reservation with pickup number {{number}}, there is nothing for you to do."
+    }
+  },
   "offer": {
     "new": {
       "subject": "New price offer for “{{title}}”",

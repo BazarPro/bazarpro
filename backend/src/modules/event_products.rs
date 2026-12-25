@@ -1125,6 +1125,9 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     } else if args.status == Status::Available && relation.status == "returned" {
         // Taken back in after a return: same as undoing it
         reopen_closed_offers(ctx, relation.id, &title, "return").await?;
+    } else if args.status == Status::Announced {
+        // Not at the bazaar after all: nothing to pick up
+        super::reservations::item_gone(ctx, relation.id, "removed").await?;
     }
     sql_exec!(
         ctx.conn(),

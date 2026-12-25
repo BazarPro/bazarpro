@@ -457,6 +457,18 @@ struct ExportQuestion {
     created_at: DateTime<Utc>,
 }
 
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportReservation {
+    event: String,
+    name: String,
+    pickup_number: Option<i32>,
+    items: Vec<String>,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct ExportRole {
@@ -476,6 +488,8 @@ struct Export {
     seller_participations: Vec<ExportParticipation>,
     offers: Vec<ExportOffer>,
     questions: Vec<ExportQuestion>,
+    /// Made without an account, with the address of this one
+    reservations: Vec<ExportReservation>,
     event_roles: Vec<ExportRole>,
     export_date: String,
 }
@@ -524,6 +538,17 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let questions = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, q.question, q.answer, q.created_at
          FROM product_questions q JOIN events e ON e.id = q.event_id JOIN products p ON p.id = q.product_id
          WHERE q.asker_id = $1 ORDER BY q.created_at", id);
+    let reservations = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, r.name, r.number AS pickup_number, r.created_at,
+                ARRAY(SELECT title FROM reservation_items i WHERE i.reservation_id = r.id
+                      ORDER BY position) AS items
+         FROM reservations r JOIN events e ON e.id = r.event_id
+         JOIN users u ON lower(btrim(u.email)) = r.email
+         WHERE u.id = $1 AND u.email_verified_at IS NOT NULL ORDER BY r.created_at",
+        id
+    );
     let event_roles = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -551,6 +576,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         seller_participations,
         offers,
         questions,
+        reservations,
         event_roles,
         export_date: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     })

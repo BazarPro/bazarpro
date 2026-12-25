@@ -20,6 +20,7 @@ use super::events::admitted_by_visibility;
 use super::features::are_offers_open;
 use super::notifications::{self, Area, Category, Content, T, format_euro};
 use super::purchases::current_list_price;
+use super::reservations;
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -123,6 +124,9 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     }
     if !are_offers_open(&relation.status, &event, now) {
         return Err(AppError::bad_request("offer.notOpenYet"));
+    }
+    if reservations::is_held(ctx, relation.id).await? {
+        return Err(AppError::bad_request("offer.reserved"));
     }
     let amount = Decimal::from_f64(args.amount)
         .map(|a| a.cents())
@@ -321,6 +325,9 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
             .is_some_and(|event| are_offers_open(&relation.status, event, now))
     {
         return Err(AppError::bad_request("offer.notOpenYet"));
+    }
+    if args.accept && reservations::is_held(ctx, relation.id).await? {
+        return Err(AppError::bad_request("offer.reserved"));
     }
     let others = offers_for(ctx, offer.event_product_id).await?;
     if args.accept && others.iter().any(|other| other.status == "accepted") {
@@ -753,13 +760,14 @@ async fn offers_of(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<Vec<OpenO
 }
 
 /// The item was sold, returned or taken out (`reason`): its open and accepted offers end
-/// and the buyers are told.
+/// and the buyers are told. So does a reservation that holds it (#430).
 pub async fn close_offers_for_event_product(
     ctx: &mut Ctx,
     event_product: Uuid,
     title: &str,
     reason: &str,
 ) -> AppResult<()> {
+    reservations::item_gone(ctx, event_product, reason).await?;
     for offer in offers_of(ctx, event_product).await? {
         if offer.status != "pending" && offer.status != "accepted" {
             continue;

@@ -7,8 +7,9 @@
 //! compares: of any number of parallel requests only as many get through as attempts are
 //! left. Whoever got it right gives the attempt back.
 //!
-//! Runs on the pool, not in the transaction of the request: the attempt must stay
-//! recorded although the request itself fails and rolls back.
+//! Guesses run on the pool, not in the transaction of the request: the attempt must stay
+//! recorded although the request itself fails and rolls back. Where only what succeeded
+//! counts (reservations), it is part of the transaction.
 
 use std::convert::Infallible;
 use std::net::IpAddr;
@@ -16,7 +17,7 @@ use std::net::IpAddr;
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 /// Wrong passwords, codes and access codes per hour
 pub const GUESSES_PER_HOUR: f64 = 10.0;
@@ -39,7 +40,11 @@ pub async fn may_sign_up(db: &PgPool, client: &Client) -> sqlx::Result<bool> {
 }
 
 /// Takes one attempt; false if none is left.
-pub async fn try_consume(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::Result<bool> {
+pub async fn try_consume(
+    db: impl PgExecutor<'_>,
+    identifier: &str,
+    per_hour: f64,
+) -> sqlx::Result<bool> {
     // A full bucket is not stored. An existing one is only updated while an attempt is
     // left: the row lock makes parallel requests see each other's attempt
     let taken: Option<bool> = sql_scalar!(
@@ -88,7 +93,11 @@ pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
         conn,
         "DELETE FROM auth_rate_limits
          WHERE identifier = ANY($1) OR starts_with(identifier, $2) OR starts_with(identifier, $3)",
-        [format!("password:{email}"), format!("codeMail:{email}")],
+        [
+            format!("password:{email}"),
+            format!("codeMail:{email}"),
+            format!("reservationMail:{email}"),
+        ],
         format!("password:{email}|"),
         format!("code:{email}|")
     );
@@ -122,6 +131,12 @@ impl Client {
             }
             None => UNKNOWN_CLIENT.to_owned(),
         })
+    }
+
+    /// The identifier of this client's own limit for `what`; None without a reverse proxy,
+    /// where one client's limit would be everybody's.
+    pub fn key(&self, what: &str) -> Option<String> {
+        self.is_known().then(|| format!("{what}:{}", self.0))
     }
 
     /// false without a reverse proxy in front, when all requests count as one client.

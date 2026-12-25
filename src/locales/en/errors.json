@@ -27,6 +27,8 @@
     "subjectLength": "The subject needs 3 to {{max}} characters."
   },
   "checkout": {
+    "reserved": "Reserved for pickup number {{number}}. Call up the reservation, or deliberately sell the item anyway.",
+    "beingReserved": "Someone is reserving this item online right now. It is held until {{time}} unless you deliberately sell it anyway.",
     "duplicate": "An item is in the cart twice.",
     "empty": "The cart is empty.",
     "invalidEmail": "Please enter a valid email address for the receipt.",
@@ -70,6 +72,7 @@
     "notYet": "Discounts are only possible from the time set by the organizer."
   },
   "event": {
+    "reservationTimes": "Check the reservation times: the start must be before the end, the pickup deadline after the end and before the bazaar closes.",
     "feeCapRange": "The fee cap must be between 0 and 10,000 €.",
     "full": "“{{event}}” is full: all {{limit}} places for items are taken.",
     "blocked": "This bazaar was blocked by moderation.",
@@ -166,7 +169,19 @@
     "tooMany": "Replay at most {{max}} offline actions at once.",
     "wrongEvent": "The action is about an item of another bazaar."
   },
+  "reservation": {
+    "closed": "Nothing can be reserved at this bazaar right now.",
+    "name": "Please enter your name.",
+    "email": "Please enter a valid email address.",
+    "empty": "Choose some items first.",
+    "limit": "You can reserve at most {{max}} items at a time at one bazaar.",
+    "tooMany": "That was too many reservations just now. Please try again later.",
+    "itemsGone": "No longer available: {{titles}}. Take this out of your selection and try again.",
+    "unknown": "This reservation does not exist (any more).",
+    "over": "This reservation has already ended."
+  },
   "offer": {
+    "reserved": "The item is reserved at the moment, so no price offers are possible.",
     "alreadyAcceptedOther": "The seller has already accepted another offer.",
     "alreadyAcceptedYours": "The seller has already accepted an offer from you.",
     "belowPrice": "Your offer must be below the current price.",
