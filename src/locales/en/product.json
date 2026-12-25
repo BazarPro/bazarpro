@@ -102,6 +102,7 @@
     "answerLabel": "Answer: ",
     "edit": "edit",
     "unanswered": "Not answered yet",
+    "contactDetails": "Everyone can read this. Better leave out phone numbers, email addresses and links.",
     "askPlaceholder": "Your question to the seller (visible to everyone)",
     "sending": "Sending…",
     "ask": "Ask question",

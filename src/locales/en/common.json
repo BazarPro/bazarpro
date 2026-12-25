@@ -66,11 +66,16 @@
     "participant": "Sell",
     "admin": "Admin",
     "badge": {
-      "notifications": "{{count}} new notifications",
-      "sales": "{{count}} new sales",
-      "reports": "{{count}} open reports",
-      "approvals": "{{count}} bazaars awaiting approval",
-      "messages": "{{count}} open contact requests"
+      "notifications_one": "{{count}} new notification",
+      "notifications_other": "{{count}} new notifications",
+      "sales_one": "{{count}} new sale",
+      "sales_other": "{{count}} new sales",
+      "reports_one": "{{count}} open report",
+      "reports_other": "{{count}} open reports",
+      "approvals_one": "{{count}} bazaar awaiting approval",
+      "approvals_other": "{{count}} bazaars awaiting approval",
+      "messages_one": "{{count}} open contact request",
+      "messages_other": "{{count}} open contact requests"
     },
     "categories": "Categories & services",
     "allBazaars": "All bazaars",

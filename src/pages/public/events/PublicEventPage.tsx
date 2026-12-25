@@ -14,6 +14,7 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
+import { eventApproval } from '../../../lib/eventApproval';
 import { useMutation, useOptionalQuery, useQuery, useAuthState } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 
@@ -457,6 +458,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               id: event._id,
               label: event.title,
               hidden: !!event.moderation,
+              pending: eventApproval(event) === 'pending',
             }}
           />
         </div>

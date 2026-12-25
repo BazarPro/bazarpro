@@ -232,13 +232,16 @@ export const MIN_PASSWORD_LENGTH = 10;
 export const COUNTRIES = ['DE', 'AT', 'CH', 'LI', 'LU'] as const;
 export type Country = (typeof COUNTRIES)[number];
 
-/** Postal codes per country: five digits in Germany, four in the others. */
+/**
+ * Postal codes per country: five digits in Germany, four in the others. None starts with
+ * 00 in Germany or with 0 in the others.
+ */
 export const POSTAL_CODE_PATTERNS: Record<Country, RegExp> = {
-  DE: /^\d{5}$/,
-  AT: /^\d{4}$/,
-  CH: /^\d{4}$/,
-  LI: /^\d{4}$/,
-  LU: /^(L-)?\d{4}$/i,
+  DE: /^(?!00)\d{5}$/,
+  AT: /^[1-9]\d{3}$/,
+  CH: /^[1-9]\d{3}$/,
+  LI: /^[1-9]\d{3}$/,
+  LU: /^(L-)?[1-9]\d{3}$/i,
 };
 
 /** No country counts as Germany; free text of older profiles has no known format. */

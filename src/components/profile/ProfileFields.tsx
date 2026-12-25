@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { TEXT_LIMITS } from '../../shared/textLimits';
 import { CountrySelect } from '../ui/country-select';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -49,7 +48,6 @@ export function ProfileNameFields({
         <Field key={name} name={name} errors={errors}>
           <Input
             id={name}
-            maxLength={TEXT_LIMITS.personName}
             placeholder={t(`profile.${name}Placeholder`)}
             readOnly={readOnly}
             {...register(name)}
