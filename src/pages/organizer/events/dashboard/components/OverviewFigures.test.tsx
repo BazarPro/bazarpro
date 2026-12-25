@@ -5,6 +5,7 @@ import '../../../../../i18n';
 import type { EventOverview, Id } from '../../../../../lib/api/types';
 import type { FiguresPhase } from '../../../../../lib/nextSteps';
 import type { HelperPermission } from '../../../../../shared/constants';
+import type { StoredEventFeatures } from '../../../../../shared/eventFeatures';
 import { OverviewFigures } from './OverviewFigures';
 import { OverviewShortcuts } from './OverviewShortcuts';
 
@@ -140,13 +141,18 @@ describe('the figures of the overview (#431)', () => {
 });
 
 describe('the shortcuts by phase (#431)', () => {
-  const shortcuts = (rights: HelperPermission[], phase: FiguresPhase = 'sale') => {
+  const shortcuts = (
+    rights: HelperPermission[],
+    phase: FiguresPhase = 'sale',
+    features?: StoredEventFeatures
+  ) => {
     render(
       <MemoryRouter>
         <OverviewShortcuts
           eventId={EVENT}
           phase={phase}
           volunteerPlan
+          features={features}
           canLead={false}
           can={(permission) => rights.includes(permission)}
         />
@@ -170,13 +176,27 @@ describe('the shortcuts by phase (#431)', () => {
       'Einkäufe & Belege',
     ]);
   });
+  it('has the pages of what the bazaar has switched on', () => {
+    expect(
+      shortcuts(['sale'], 'sale', { applications: true, timeSlots: true, reservations: true })
+    ).toEqual([
+      'Werbung',
+      'Verkäufer',
+      'Bewerbungen',
+      'Zeitfenster',
+      'Einstellungen',
+      'Reservierungen',
+      'Kasse',
+      'Einkäufe & Belege',
+    ]);
+  });
   it('leads to the comparison once there is something to compare', () => {
     expect(shortcuts(['cashSummary'], 'wrapUp').slice(-2)).toEqual([
-      'Kassenstand',
+      'Abrechnung',
       'Mit früherem Basar vergleichen',
     ]);
   });
   it('has no comparison before the start', () => {
-    expect(shortcuts(['cashSummary'], 'prepare').at(-1)).toBe('Kassenstand');
+    expect(shortcuts(['cashSummary'], 'prepare').at(-1)).toBe('Abrechnung');
   });
 });

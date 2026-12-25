@@ -107,7 +107,13 @@ export function SellerConditions({
         {(schedule.rows.length > 0 || schedule.note) && (
           <ConditionsSection title={schedule.title}>
             {schedule.rows.length > 0 && (
-              <dl className="space-y-2 text-sm">
+              // Beside the list of all dates (EventSchedule) the same times are not told twice
+              <dl
+                className={cn(
+                  'space-y-2 text-sm',
+                  compact && 'group-has-[#event-schedule]/dates:hidden'
+                )}
+              >
                 {schedule.rows.map((row) => (
                   <div key={row.label}>
                     <dt className="font-medium">{row.label}</dt>
@@ -115,6 +121,14 @@ export function SellerConditions({
                   </div>
                 ))}
               </dl>
+            )}
+            {compact && schedule.rows.length > 0 && (
+              <a
+                href="#event-schedule"
+                className="hidden text-sm font-medium text-primary underline-offset-2 group-has-[#event-schedule]/dates:block hover:underline"
+              >
+                {t('conditions.allDates')}
+              </a>
             )}
             {schedule.note && (
               <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">

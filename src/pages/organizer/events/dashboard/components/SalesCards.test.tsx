@@ -103,7 +103,7 @@ describe('comparison with an earlier bazaar (#448)', () => {
 
   it('compares the same time after the start, without a percentage of nothing', () => {
     show(<ComparisonCard eventId={EVENT} startDate={start} />);
-    expect(screen.getByText(/^Beide bis 2 Std\. 0 Min\. nach Verkaufsbeginn/)).toBeInTheDocument();
+    expect(screen.getByText(/^Beide bis 2 Stunden nach Verkaufsbeginn/)).toBeInTheDocument();
     expect(screen.getByTestId('compare-revenue')).toHaveTextContent('50 % mehr');
     expect(screen.getByTestId('compare-purchases')).toHaveTextContent('gleich viel');
     expect(screen.getByTestId('compare-items')).not.toHaveTextContent('%');

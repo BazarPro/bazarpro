@@ -61,7 +61,8 @@
   "header": {
     "title": "Meine Artikel",
     "newProduct": "Neuer Artikel",
-    "import": "Aus Tabelle importieren"
+    "import": "Aus Tabelle importieren",
+    "more": "Weitere Aktionen"
   },
   "myImport": {
     "title": "Artikel aus einer Tabelle importieren",

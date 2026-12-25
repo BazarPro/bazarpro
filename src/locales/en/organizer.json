@@ -570,7 +570,7 @@
       "receipts": "Purchases & receipts",
       "returns": "Returns",
       "settle": "Settle with sellers",
-      "cash": "Cash summary",
+      "cash": "Settlement",
       "compare": "Compare with an earlier bazaar"
     }
   },
@@ -878,13 +878,12 @@
     "open_one": "{{count}} seller, {{amount}} €",
     "open_other": "{{count}} sellers, {{amount}} €",
     "none": "Nothing open",
+    "nobodyYet": "Nobody yet",
     "inCash": "Cash",
     "byTransfer": "By bank transfer",
     "printButton": "Envelopes & signatures",
     "transferButton": "File for the bank",
     "undecided": {
-      "short_one": "{{count}} seller has not chosen yet.",
-      "short_other": "{{count}} sellers have not chosen yet.",
       "title_one": "{{count}} seller is missing here ({{amount}} €)",
       "title_other": "{{count}} sellers are missing here ({{amount}} €)",
       "text": "No choice yet between cash and a transfer.",
@@ -1024,7 +1023,9 @@
     "period": "{{date}}, {{from}} to {{to}}",
     "minutes_one": "{{count}} minute",
     "minutes_other": "{{count}} minutes",
-    "hours": "{{hours}} h {{minutes}} min",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "hoursAndMinutes": "{{hours}} and {{minutes}}",
     "revenue": "Revenue",
     "items": "Items sold",
     "purchases": "Purchases",
@@ -1623,9 +1624,9 @@
       "items_other": "{{count}} items",
       "calledUp_one": "Reservation {{number}}: {{count}} item in the cart",
       "calledUp_other": "Reservation {{number}}: {{count}} items in the cart",
-      "all_one": "Pickup {{number}} · {{name}}: {{count}} item",
-      "all_other": "Pickup {{number}} · {{name}}: all {{count}} items",
-      "some": "Pickup {{number}} · {{name}}: {{inCart}} of {{count}} items. What is missing is free for everyone again after the sale.",
+      "all_one": "Reservation {{number}} · {{name}}: {{count}} item",
+      "all_other": "Reservation {{number}} · {{name}}: all {{count}} items",
+      "some": "Reservation {{number}} · {{name}}: {{inCart}} of {{count}} items. What is missing is free for everyone again after the sale.",
       "held": "Reserved for no. {{number}} ({{name}})",
       "pending": "Being reserved online right now, held until {{time}}",
       "callUpNumber": "Call up no. {{number}}",
@@ -2126,6 +2127,16 @@
     },
     "advanced": "Advanced",
     "advancedHint": "Most bazaars do not need this.",
+    "rare": {
+      "sale": {
+        "title": "More about the sale",
+        "hint": "Haggling, questions, reservations and bank transfer."
+      },
+      "items": {
+        "title": "More about the items",
+        "hint": "Donations, required details, further limits and proofs of purchase."
+      }
+    },
     "merged": {
       "items": {
         "title": "Items and sale",

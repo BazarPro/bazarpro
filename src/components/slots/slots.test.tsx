@@ -87,20 +87,17 @@ describe('EventSchedule', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('leads visitors to the entry and only sellers to the drop-off', () => {
+  it('leads to the entry; the slots of sellers are on top of the page', () => {
     answers['slots.forEvent'] = {
       slots: [slot('a', 'entry', 10, 3), slot('b', 'dropoff', 8, 3)],
       mine: [],
     };
-    const { unmount } = show();
+    show(event, true);
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Einlass reservieren' })).toHaveAttribute(
       'href',
       '/public-events/basar/entry'
     );
-    unmount();
-    show(event, true);
-    expect(screen.getByRole('link', { name: 'Zeitfenster buchen' })).toBeInTheDocument();
   });
 });
 

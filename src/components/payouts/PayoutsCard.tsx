@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { InfoTip } from '../ui/info-tip';
 import { CashPrintDialog } from './CashPrintDialog';
 import { TransferDialog } from './TransferDialog';
+import { UndecidedNotice } from './UndecidedNotice';
 
 function Way({
   icon: Icon,
@@ -67,8 +68,11 @@ export function PayoutsCard({
   const cash = openCashPayouts(overview);
   const transfers = openTransfers(overview, true);
   const undecided = undecidedPayouts(overview).count;
+  // "Nothing open" would be wrong while money waits for somebody's answer
   const summary = ({ count, total }: { count: number; total: number }) =>
-    count > 0 ? t('payouts.open', { count, amount: formatPrice(total) }) : t('payouts.none');
+    count > 0
+      ? t('payouts.open', { count, amount: formatPrice(total) })
+      : t(undecided > 0 ? 'payouts.nobodyYet' : 'payouts.none');
 
   return (
     <section
@@ -80,10 +84,11 @@ export function PayoutsCard({
         {t('payouts.title')}
         <InfoTip className="mt-1">{t('payouts.info')}</InfoTip>
       </h2>
-      {(incomplete || undecided > 0) && (
-        <p className="text-sm text-muted-foreground">
-          {incomplete ? t('export.incomplete') : t('payouts.undecided.short', { count: undecided })}
-        </p>
+      {incomplete && <p className="text-sm text-muted-foreground">{t('export.incomplete')}</p>}
+      {!incomplete && undecided > 0 && (
+        <div className="mt-3">
+          <UndecidedNotice eventId={eventId} overview={overview} />
+        </div>
       )}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Way

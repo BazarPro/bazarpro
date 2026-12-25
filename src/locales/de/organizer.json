@@ -570,7 +570,7 @@
       "receipts": "Einkäufe & Belege",
       "returns": "Rückgabe",
       "settle": "Verkäufer abrechnen",
-      "cash": "Kassenstand",
+      "cash": "Abrechnung",
       "compare": "Mit früherem Basar vergleichen"
     }
   },
@@ -878,13 +878,12 @@
     "open_one": "{{count}} Verkäufer, {{amount}} €",
     "open_other": "{{count}} Verkäufer, {{amount}} €",
     "none": "Nichts offen",
+    "nobodyYet": "Noch niemand",
     "inCash": "Bar",
     "byTransfer": "Per Überweisung",
     "printButton": "Umschläge & Unterschriften",
     "transferButton": "Datei für die Bank",
     "undecided": {
-      "short_one": "{{count}} Verkäufer hat noch nicht gewählt.",
-      "short_other": "{{count}} Verkäufer haben noch nicht gewählt.",
       "title_one": "{{count}} Verkäufer fehlt hier ({{amount}} €)",
       "title_other": "{{count}} Verkäufer fehlen hier ({{amount}} €)",
       "text": "Noch keine Angabe, ob bar oder per Überweisung.",
@@ -989,7 +988,7 @@
     "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter."
   },
   "cashiers": {
-    "title": "Einnahmen je Kasse",
+    "title": "Einnahmen je Kassierer",
     "info": "Was jede Person an der Kasse eingenommen hat, vor Auszahlungen. Bei Direktverkäufen zählt nur die Provision. Steht länger keine neue Buchung da, war vielleicht nur wenig los.",
     "none": "Noch nichts verkauft.",
     "purchases_one": "{{count}} Einkauf",
@@ -1024,7 +1023,9 @@
     "period": "{{date}}, {{from}} bis {{to}}",
     "minutes_one": "{{count}} Minute",
     "minutes_other": "{{count}} Minuten",
-    "hours": "{{hours}} Std. {{minutes}} Min.",
+    "hours_one": "{{count}} Stunde",
+    "hours_other": "{{count}} Stunden",
+    "hoursAndMinutes": "{{hours}} und {{minutes}}",
     "revenue": "Umsatz",
     "items": "Verkaufte Artikel",
     "purchases": "Einkäufe",
@@ -1623,9 +1624,9 @@
       "items_other": "{{count}} Artikel",
       "calledUp_one": "Reservierung {{number}}: {{count}} Artikel im Warenkorb",
       "calledUp_other": "Reservierung {{number}}: {{count}} Artikel im Warenkorb",
-      "all_one": "Abholung {{number}} · {{name}}: {{count}} Artikel",
-      "all_other": "Abholung {{number}} · {{name}}: alle {{count}} Artikel",
-      "some": "Abholung {{number}} · {{name}}: {{inCart}} von {{count}} Artikeln. Was fehlt, ist nach dem Verkauf wieder für alle frei.",
+      "all_one": "Reservierung {{number}} · {{name}}: {{count}} Artikel",
+      "all_other": "Reservierung {{number}} · {{name}}: alle {{count}} Artikel",
+      "some": "Reservierung {{number}} · {{name}}: {{inCart}} von {{count}} Artikeln. Was fehlt, ist nach dem Verkauf wieder für alle frei.",
       "held": "Reserviert für Nr. {{number}} ({{name}})",
       "pending": "Wird gerade online reserviert, festgehalten bis {{time}} Uhr",
       "callUpNumber": "Nr. {{number}} abrufen",
@@ -2126,6 +2127,16 @@
     },
     "advanced": "Erweitert",
     "advancedHint": "Brauchen die meisten Basare nicht.",
+    "rare": {
+      "sale": {
+        "title": "Mehr zum Verkauf",
+        "hint": "Verhandeln, Fragen, Reservieren und Überweisung."
+      },
+      "items": {
+        "title": "Mehr zu den Artikeln",
+        "hint": "Spenden, Pflichtangaben, weitere Grenzen und Kaufnachweise."
+      }
+    },
     "merged": {
       "items": {
         "title": "Artikel und Verkauf",

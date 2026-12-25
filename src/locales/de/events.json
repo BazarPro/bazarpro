@@ -158,7 +158,6 @@
     "schedule": "Termine",
     "bazaar": "Basar",
     "reserveEntry": "Einlass reservieren",
-    "bookOwn": "Zeitfenster buchen",
     "ownTitle": "Deine Zeitfenster",
     "ownText": "Such dir aus, wann du kommst. Bis dahin kannst du es ändern oder absagen.",
     "none": "Noch kein Zeitfenster gebucht",
@@ -198,6 +197,7 @@
       "sentText": "Wir haben dir eine Mail an {{email}} geschickt. Bestätige darin deine Reservierung innerhalb von 30 Minuten, sonst wird dein Platz wieder frei. Danach bekommst du deinen Code für den Eingang.",
       "sentHint": "Nichts angekommen? Schau auch im Spam-Ordner nach und prüfe, ob die Adresse stimmt.",
       "other": "Andere Adresse eingeben",
+      "toBazaar": "Zum Basar",
       "goneTitle": "Hier gibt es nichts zu reservieren",
       "goneText": "Für diesen Basar gibt es gerade keine Zeitfenster für den Einlass."
     },
@@ -351,6 +351,7 @@
     "comingSoon": "Die Angebote erscheinen hier, sobald Artikel abgegeben sind."
   },
   "conditions": {
+    "allDates": "Alle Termine",
     "proof": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen mitzuteilen.",
     "proofAddress": "Du beauftragst das Kassenteam, dem Käufer bei einem Kaufnachweis deinen Namen und deine Anschrift mitzuteilen.",
     "title": "Bedingungen für Verkäufer",

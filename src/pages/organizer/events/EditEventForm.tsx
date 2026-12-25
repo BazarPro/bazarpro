@@ -1263,6 +1263,44 @@ function AdvancedDisclosure({
   );
 }
 
+/** Settings of the wizard step "items and sale" that few bazaars need, by their group */
+const RARE_SETTINGS = {
+  sale: ['priceOffers', 'minimumPrice', 'questions', 'reservations', 'bankTransfer'],
+  items: [
+    'donations',
+    'requiredFields',
+    'maxItemsTotal',
+    'maxItemsPerCategory',
+    'purchaseProofs.mode',
+  ],
+} as const;
+const RARE_FIELDS = {
+  sale: ['features.reservationsEndAt'],
+  items: ['features.donationPurpose', 'features.maxItemsTotal', 'features.maxItemsPerCategory'],
+};
+
+/** Folded, but open from the start once the template or the last bazaar uses one of them */
+function RareSettings({ part }: { part: keyof typeof RARE_SETTINGS }) {
+  const { t } = useTranslation('organizer');
+  const { getValues } = useFormContext();
+  const used = RARE_SETTINGS[part].some((name) => {
+    const value: unknown = getValues(`features.${name}`);
+    return typeof value === 'object' && value !== null
+      ? Object.keys(value).length > 0
+      : !!value && value !== 'off';
+  });
+  return (
+    <Disclosure
+      title={t(`wizard.rare.${part}.title`)}
+      hint={t(`wizard.rare.${part}.hint`)}
+      fields={RARE_FIELDS[part]}
+      defaultOpen={used}
+    >
+      <EditEventFeatures parts={[part]} showHeader={false} advanced="only" />
+    </Disclosure>
+  );
+}
+
 /** "details" exists only in the wizard; the edit page keeps them with the basics */
 type EventSectionId = SettingsTab | 'details';
 
@@ -1340,12 +1378,25 @@ function EventSection({
         </div>
       );
     case 'sale':
-      return <EditEventFeatures parts={['sale']} showHeader={false} eventId={editing?.eventId} />;
+      return editing ? (
+        <EditEventFeatures parts={['sale']} showHeader={false} eventId={editing.eventId} />
+      ) : (
+        <>
+          <EditEventFeatures parts={['sale']} showHeader={false} advanced="exclude" />
+          <RareSettings part="sale" />
+        </>
+      );
     case 'items':
       return (
         <>
           <EditEventCategories categoryList={categories} />
-          <EditEventFeatures parts={['items']} showHeader={false} feeLock={feeLock} />
+          <EditEventFeatures
+            parts={['items']}
+            showHeader={false}
+            feeLock={feeLock}
+            advanced={editing ? 'include' : 'exclude'}
+          />
+          {!editing && <RareSettings part="items" />}
         </>
       );
     case 'fees':
@@ -2292,6 +2343,7 @@ export function EditEventForm({
                   className="gap-5"
                 >
                   <SettingsTabsList
+                    active={activeTab}
                     directSale={directSale}
                     invalid={(id) =>
                       editSectionFields(id).some((field) => get(methods.formState.errors, field))

@@ -345,6 +345,7 @@ export function EventManagementDashboard() {
             eventId={eventId}
             phase={phase}
             volunteerPlan={helpers.total > 0}
+            features={event.features}
             canLead={canLead}
             can={can}
           />

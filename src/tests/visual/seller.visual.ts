@@ -72,10 +72,14 @@ test('my items: dialogs', async ({ page }) => {
   }
 });
 
-test('my items: import from a table', async ({ page }) => {
+test('my items: import from a table', async ({ page, isPhone }) => {
   await login(page, USERS.seller);
   await page.goto('/my-products');
-  await page.getByRole('button', { name: 'Aus Tabelle importieren' }).click();
+  if (isPhone) {
+    await page.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+    await snap(page, 'seller-items-menu', { viewport: true });
+    await page.getByRole('menuitem', { name: 'Aus Tabelle importieren' }).click();
+  } else await page.getByRole('button', { name: 'Aus Tabelle importieren' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Noch keine Tabelle?')).toBeVisible();
   await snap(page, 'seller-items-import');

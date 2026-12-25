@@ -128,7 +128,7 @@ export function SettingsPage() {
         onValueChange={(value) => isSettingsTab(value) && openTab(value)}
         className="gap-5"
       >
-        <SettingsTabsList directSale={event.features?.directSale} />
+        <SettingsTabsList active={tab} directSale={event.features?.directSale} />
         <TabsContent value={tab} className="space-y-6">
           <div className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
             <EventSettingsSummary event={event} section={tab} />

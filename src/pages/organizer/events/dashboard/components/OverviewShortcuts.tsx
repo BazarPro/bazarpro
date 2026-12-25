@@ -1,6 +1,7 @@
 import {
   Banknote,
   Calendar,
+  CalendarCheck,
   ChevronRight,
   HandHelping,
   Megaphone,
@@ -9,7 +10,9 @@ import {
   Repeat,
   Scale,
   Settings,
+  ShoppingBag,
   ShoppingCart,
+  UserCheck,
   Users,
   Wallet,
   type LucideIcon,
@@ -22,6 +25,7 @@ import type { Id } from '../../../../../lib/api/types';
 import type { FiguresPhase } from '../../../../../lib/nextSteps';
 import { cn } from '../../../../../lib/utils';
 import type { HelperPermission } from '../../../../../shared/constants';
+import type { StoredEventFeatures } from '../../../../../shared/eventFeatures';
 
 type Group = 'prepare' | 'day' | 'after';
 type Shortcut = { icon: LucideIcon; label: string; to: string; show: boolean };
@@ -38,12 +42,14 @@ export function OverviewShortcuts({
   eventId,
   phase,
   volunteerPlan,
+  features,
   canLead,
   can,
 }: {
   eventId: Id<'events'>;
   phase: FiguresPhase;
   volunteerPlan: boolean;
+  features?: StoredEventFeatures;
   canLead: boolean;
   can: (permission: HelperPermission) => boolean;
 }) {
@@ -59,12 +65,24 @@ export function OverviewShortcuts({
     prepare: [
       { icon: Megaphone, label: t('overview.links.promo'), to: `${base}/promo`, show: true },
       { icon: Users, label: t('overview.links.sellers'), to: `${base}/sellers`, show: true },
+      {
+        icon: UserCheck,
+        label: t('applications.title'),
+        to: `${base}/applications`,
+        show: !!features?.applications,
+      },
       { icon: Repeat, label: t('overview.links.regulars'), to: `${base}/regulars`, show: canLead },
       {
         icon: Calendar,
         label: t('overview.links.volunteers'),
         to: `${base}/volunteers`,
         show: canLead && volunteerPlan,
+      },
+      {
+        icon: CalendarCheck,
+        label: t('slots.title', { ns: 'events' }),
+        to: `${base}/slots`,
+        show: !!features?.timeSlots,
       },
       { icon: Settings, label: t('overview.links.settings'), to: `${base}/settings`, show: true },
     ],
@@ -74,6 +92,12 @@ export function OverviewShortcuts({
         label: t('overview.links.intake'),
         to: `${base}/products?tab=announced`,
         show: can('intake'),
+      },
+      {
+        icon: ShoppingBag,
+        label: t('menu.reservations', { ns: 'common' }),
+        to: `${base}/reservations`,
+        show: !!features?.reservations,
       },
       {
         icon: ShoppingCart,

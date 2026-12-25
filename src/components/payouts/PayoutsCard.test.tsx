@@ -62,6 +62,7 @@ function show(rest: Partial<PayoutOverview> = {}, incomplete = false) {
 const openFile = () => fireEvent.click(screen.getByRole('button', { name: 'Datei für die Bank' }));
 const openPrints = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Umschläge & Unterschriften' }));
+const dialog = () => within(screen.getByRole('dialog'));
 const figures = () => screen.getByTestId('payout-figures').textContent;
 
 beforeEach(() => {
@@ -79,7 +80,7 @@ describe('file for the bank (#421)', () => {
     openFile();
     expect(figures()).toContain('1 Überweisung');
     expect(figures()).toContain('40,50 €');
-    expect(screen.getByText('1 Verkäufer fehlt hier (10,00 €)')).toBeTruthy();
+    expect(dialog().getByText('1 Verkäufer fehlt hier (10,00 €)')).toBeTruthy();
     expect(screen.getByText('Nicht in der Datei: 1 bar (10,00 €)')).toBeTruthy();
     expect(screen.getByText('Nicht in der Datei: 1 schon abgerechnet (10,00 €)')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /aus einer früheren Datei/ }));
@@ -171,7 +172,7 @@ describe('prints for cash (#429)', () => {
     show();
     openPrints();
     calls['payouts.payMissingInCash'].mockResolvedValue({ changed: 1 });
-    const notice = screen.getByText('1 Verkäufer fehlt hier (10,00 €)').closest('[role=note]')!;
+    const notice = dialog().getByText('1 Verkäufer fehlt hier (10,00 €)').closest('[role=note]')!;
     fireEvent.click(within(notice as HTMLElement).getByRole('button', { name: /Alle bar/ }));
     await waitFor(() =>
       expect(calls['payouts.payMissingInCash']).toHaveBeenCalledWith({
@@ -186,6 +187,13 @@ describe('prints for cash (#429)', () => {
     openPrints();
     expect(screen.getByText(/Nr. 3 stand schon in einer Datei/)).toBeTruthy();
   });
+});
+
+it('names in the card who has not chosen; nothing is not the word for their money', () => {
+  show({ payouts: [payout(4, { group: 'missing' })] });
+  expect(screen.getByText('1 Verkäufer fehlt hier (10,00 €)')).toBeTruthy();
+  expect(screen.getAllByText('Noch niemand')).toHaveLength(2);
+  expect(screen.queryByText('Nichts offen')).toBeNull();
 });
 
 it('offers no transfers where the bazaar has none, and waits for sales of the device', () => {

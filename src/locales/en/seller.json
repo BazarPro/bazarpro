@@ -61,7 +61,8 @@
   "header": {
     "title": "My items",
     "newProduct": "New item",
-    "import": "Import from table"
+    "import": "Import from table",
+    "more": "More actions"
   },
   "myImport": {
     "title": "Import items from a table",

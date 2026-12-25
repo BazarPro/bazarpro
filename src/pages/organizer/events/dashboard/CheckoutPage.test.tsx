@@ -804,7 +804,7 @@ describe('CheckoutPage', () => {
       expect(screen.getByText(/Keine offene Reservierung mit „8“/)).toBeInTheDocument();
       fireEvent.change(search, { target: { value: '7' } });
       fireEvent.submit(search);
-      expect(screen.getByText('Abholung 7 · Erika Muster: alle 2 Artikel')).toBeInTheDocument();
+      expect(screen.getByText('Reservierung 7 · Erika Muster: alle 2 Artikel')).toBeInTheDocument();
       expect(await sold()).toEqual([
         expect.objectContaining({ eventProductId: 'ep1', reservationId: 'r1' }),
         expect.objectContaining({ eventProductId: 'ep2', reservationId: 'r1' }),

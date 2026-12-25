@@ -49,12 +49,12 @@ export function EntryPage() {
     <div className="mx-auto max-w-xl space-y-6 rounded-xl border bg-card p-5 sm:p-8">
       {seo}
       {sentTo ? (
-        <Sent email={sentTo} onOther={() => setSentTo(undefined)} />
+        <Sent eventId={eventId} email={sentTo} onOther={() => setSentTo(undefined)} />
       ) : (
         <>
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold">{t('reserveEntry')}</h1>
-            <EventFacts event={entry.event} />
+            <EventFacts eventId={eventId} event={entry.event} />
             <p className="text-sm text-muted-foreground">{t('entry.text')}</p>
           </div>
           <ReserveForm eventId={eventId} slots={slots} onSent={setSentTo} />
@@ -64,10 +64,17 @@ export function EntryPage() {
   );
 }
 
-function EventFacts({ event }: { event: SlotEvent }) {
+function EventFacts({ eventId, event }: { eventId: Id<'events'>; event: SlotEvent }) {
   return (
     <ul className="space-y-1.5 text-sm">
-      <li className="break-words text-base font-medium">{event.title}</li>
+      <li className="break-words text-base font-medium">
+        <Link
+          to={`/public-events/${eventId}`}
+          className="text-primary underline-offset-2 hover:underline"
+        >
+          {event.title}
+        </Link>
+      </li>
       <li className="flex items-start gap-2">
         <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         {formatBerlinRange(event.startDate, event.endDate, sharedLocale())}
@@ -203,7 +210,15 @@ function ReserveForm({
   );
 }
 
-function Sent({ email, onOther }: { email: string; onOther: () => void }) {
+function Sent({
+  eventId,
+  email,
+  onOther,
+}: {
+  eventId: Id<'events'>;
+  email: string;
+  onOther: () => void;
+}) {
   const { t } = useTranslation('events', { keyPrefix: 'slots.entry' });
   const heading = useRef<HTMLHeadingElement>(null);
   // The form is gone: screen readers go on with what happened
@@ -218,9 +233,14 @@ function Sent({ email, onOther }: { email: string; onOther: () => void }) {
       </h1>
       <p className="break-words">{t('sentText', { email })}</p>
       <p className="text-sm text-muted-foreground">{t('sentHint')}</p>
-      <Button variant="outline" onClick={onOther}>
-        {t('other')}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" onClick={onOther}>
+          {t('other')}
+        </Button>
+        <Button asChild variant="outline">
+          <Link to={`/public-events/${eventId}`}>{t('toBazaar')}</Link>
+        </Button>
+      </div>
     </div>
   );
 }

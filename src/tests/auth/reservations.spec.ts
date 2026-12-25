@@ -69,7 +69,7 @@ test('reserved online, packed by the team, picked up at the cash desk', async ({
   await page.getByRole('button', { name: /Reservierung abrufen/ }).click();
   await page.getByLabel('Abholnummer oder Name').fill('1');
   await page.getByLabel('Abholnummer oder Name').press('Enter');
-  await expect(page.getByText('Abholung 1 · Erika Muster: 1 Artikel')).toBeVisible();
+  await expect(page.getByText('Reservierung 1 · Erika Muster: 1 Artikel')).toBeVisible();
   await expect(line).toContainText('600,00 €');
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();

@@ -565,8 +565,8 @@ export function EditEventFeatures({
   /** Without its own card, e.g. the intake fee next to the commission */
   bare?: boolean;
   /**
-   * Settings most bazaars leave alone (fee cap, private sellers, fixed data): the wizard
-   * shows them apart, under "Erweitert" (`exclude` here, `only` there)
+   * Settings most bazaars leave alone (fee cap, reservations, private sellers): the wizard
+   * shows them apart, folded (`exclude` here, `only` there)
    */
   advanced?: 'include' | 'exclude' | 'only';
 }) {
@@ -607,242 +607,265 @@ export function EditEventFeatures({
     <>
       {show('sale') && (
         <>
-          <FeatureToggle
-            name="directSale"
-            title={t('features.directSale')}
-            description={t('features.directSaleText')}
-          />
+          {basic && (
+            <>
+              <FeatureToggle
+                name="directSale"
+                title={t('features.directSale')}
+                description={t('features.directSaleText')}
+              />
 
-          <FeatureToggle
-            name="publicCatalog"
-            title={t('features.publicCatalog')}
-            description={t('features.publicCatalogText')}
-          />
+              <FeatureToggle
+                name="publicCatalog"
+                title={t('features.publicCatalog')}
+                description={t('features.publicCatalogText')}
+              />
 
-          <FeatureToggle
-            name="discounts"
-            title={t('features.discounts')}
-            description={t('features.discountsText')}
-          >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <DiscountStartField />
-              <div className="space-y-2">
-                <LabelWithInfo htmlFor="maxDiscountPercent">
-                  {t('features.maxDiscount')}
-                </LabelWithInfo>
-                <Input
-                  id="maxDiscountPercent"
-                  type="number"
-                  min={1}
-                  max={MAX_DISCOUNT_PERCENT}
-                  {...register('features.maxDiscountPercent', { valueAsNumber: true })}
-                />
-                {featureErrors?.maxDiscountPercent && (
-                  <FieldError>{featureErrors.maxDiscountPercent.message}</FieldError>
-                )}
-              </div>
-            </div>
-          </FeatureToggle>
-          {/* The field is hidden once the discounts are off, its error must not be */}
-          {!discounts && featureErrors?.maxDiscountPercent && (
-            <FieldError>{featureErrors.maxDiscountPercent.message}</FieldError>
+              <FeatureToggle
+                name="discounts"
+                title={t('features.discounts')}
+                description={t('features.discountsText')}
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <DiscountStartField />
+                  <div className="space-y-2">
+                    <LabelWithInfo htmlFor="maxDiscountPercent">
+                      {t('features.maxDiscount')}
+                    </LabelWithInfo>
+                    <Input
+                      id="maxDiscountPercent"
+                      type="number"
+                      min={1}
+                      max={MAX_DISCOUNT_PERCENT}
+                      {...register('features.maxDiscountPercent', { valueAsNumber: true })}
+                    />
+                    {featureErrors?.maxDiscountPercent && (
+                      <FieldError>{featureErrors.maxDiscountPercent.message}</FieldError>
+                    )}
+                  </div>
+                </div>
+              </FeatureToggle>
+              {/* The field is hidden once the discounts are off, its error must not be */}
+              {!discounts && featureErrors?.maxDiscountPercent && (
+                <FieldError>{featureErrors.maxDiscountPercent.message}</FieldError>
+              )}
+            </>
           )}
-          <FeatureToggle
-            name="priceOffers"
-            title={t('features.offers')}
-            description={`${t('features.offersText')} ${t('features.payOnSite')}`}
-            disabledHint={needsCatalog}
-          />
+          {expert && (
+            <>
+              <FeatureToggle
+                name="priceOffers"
+                title={t('features.offers')}
+                description={`${t('features.offersText')} ${t('features.payOnSite')}`}
+                disabledHint={needsCatalog}
+              />
 
-          <FeatureToggle
-            name="minimumPrice"
-            title={t('features.minimum')}
-            description={t('features.minimumText')}
-          />
+              <FeatureToggle
+                name="minimumPrice"
+                title={t('features.minimum')}
+                description={t('features.minimumText')}
+              />
 
-          <FeatureToggle
-            name="questions"
-            title={t('features.questions')}
-            description={t('features.questionsText')}
-            disabledHint={needsCatalog}
-          >
-            <SwitchField
-              name="features.questionsDuringEventOnly"
-              title={t('features.questionsDuringEvent')}
-              description={t('features.questionsDuringEventText')}
+              <FeatureToggle
+                name="questions"
+                title={t('features.questions')}
+                description={t('features.questionsText')}
+                disabledHint={needsCatalog}
+              >
+                <SwitchField
+                  name="features.questionsDuringEventOnly"
+                  title={t('features.questionsDuringEvent')}
+                  description={t('features.questionsDuringEventText')}
+                />
+              </FeatureToggle>
+
+              <FeatureToggle
+                name="reservations"
+                title={t('features.reservations')}
+                description={t('features.reservationsText')}
+                disabledHint={
+                  needsCatalog ?? (directSale ? t('features.notWithDirectSale') : undefined)
+                }
+              >
+                <ReservationTimeFields />
+              </FeatureToggle>
+            </>
+          )}
+          {basic && (
+            <FeatureToggle
+              name="cardPayments"
+              title={t('features.cardPayments')}
+              description={t('features.cardPaymentsText')}
+            >
+              {eventId && <SumUpConnectionSettings eventId={eventId} />}
+            </FeatureToggle>
+          )}
+          {expert && (
+            <FeatureToggle
+              name="bankTransfer"
+              title={t('features.bankTransfer')}
+              description={t('features.bankTransferText')}
+              disabledHint={directSale ? t('features.bankTransferDirect') : undefined}
             />
-          </FeatureToggle>
-
-          <FeatureToggle
-            name="reservations"
-            title={t('features.reservations')}
-            description={t('features.reservationsText')}
-            disabledHint={
-              needsCatalog ?? (directSale ? t('features.notWithDirectSale') : undefined)
-            }
-          >
-            <ReservationTimeFields />
-          </FeatureToggle>
-
-          <FeatureToggle
-            name="cardPayments"
-            title={t('features.cardPayments')}
-            description={t('features.cardPaymentsText')}
-          >
-            {eventId && <SumUpConnectionSettings eventId={eventId} />}
-          </FeatureToggle>
-
-          <FeatureToggle
-            name="bankTransfer"
-            title={t('features.bankTransfer')}
-            description={t('features.bankTransferText')}
-            disabledHint={directSale ? t('features.bankTransferDirect') : undefined}
-          />
+          )}
         </>
       )}
 
       {show('items') && (
         <>
-          <FeatureToggle
-            name="photosOptional"
-            title={t('features.photosOptional')}
-            description={t('features.photosOptionalText')}
-          />
-
-          <FeatureToggle
-            name="donations"
-            title={t('features.donations')}
-            description={t('features.donationsText')}
-          >
-            <div className="space-y-2">
-              <LabelWithInfo htmlFor="donationPurpose" info={t('features.donationPurposeHint')}>
-                {t('features.donationPurpose')}
-              </LabelWithInfo>
-              <Input
-                id="donationPurpose"
-                maxLength={MAX_DONATION_PURPOSE}
-                placeholder={t('features.donationPurposePlaceholder')}
-                aria-invalid={!!featureErrors?.donationPurpose}
-                {...register('features.donationPurpose')}
-              />
-              {featureErrors?.donationPurpose && (
-                <FieldError>{featureErrors.donationPurpose.message}</FieldError>
-              )}
-            </div>
-          </FeatureToggle>
-
-          <div className="space-y-2">
+          {basic && (
             <FeatureToggle
-              name="itemRegistrationOpen"
-              title={t('features.itemRegistrationOpen')}
-              description={t('features.itemRegistrationOpenText')}
+              name="photosOptional"
+              title={t('features.photosOptional')}
+              description={t('features.photosOptionalText')}
+            />
+          )}
+          {expert && (
+            <FeatureToggle
+              name="donations"
+              title={t('features.donations')}
+              description={t('features.donationsText')}
             >
-              <div className="max-w-xs space-y-2">
-                <LabelWithInfo
-                  htmlFor="itemRegistrationEndsAt"
-                  info={t('features.itemRegistrationUntilHint')}
-                >
-                  {t('features.itemRegistrationUntil')}
+              <div className="space-y-2">
+                <LabelWithInfo htmlFor="donationPurpose" info={t('features.donationPurposeHint')}>
+                  {t('features.donationPurpose')}
                 </LabelWithInfo>
                 <Input
-                  id="itemRegistrationEndsAt"
-                  type="datetime-local"
-                  {...register('features.itemRegistrationEndsAt')}
+                  id="donationPurpose"
+                  maxLength={MAX_DONATION_PURPOSE}
+                  placeholder={t('features.donationPurposePlaceholder')}
+                  aria-invalid={!!featureErrors?.donationPurpose}
+                  {...register('features.donationPurpose')}
                 />
+                {featureErrors?.donationPurpose && (
+                  <FieldError>{featureErrors.donationPurpose.message}</FieldError>
+                )}
               </div>
             </FeatureToggle>
-            {!itemRegistrationOpen && <Notice>{t('features.itemRegistrationClosedHint')}</Notice>}
-          </div>
-
-          <RequiredFieldsPicker />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="min-w-0 space-y-2">
-              <LabelWithInfo
-                htmlFor="maxItemsPerSeller"
-                info={`${t('features.maxItemsHint')} ${feeLock ? t('features.maxItemsLocked') : t('features.maxItemsLater')}`}
+          )}
+          {basic && (
+            <div className="space-y-2">
+              <FeatureToggle
+                name="itemRegistrationOpen"
+                title={t('features.itemRegistrationOpen')}
+                description={t('features.itemRegistrationOpenText')}
               >
-                {t('features.maxItems')}
-              </LabelWithInfo>
-              <Input
-                id="maxItemsPerSeller"
-                type="number"
-                min={1}
-                className="max-w-40"
-                placeholder={t('features.unlimited')}
-                {...register('features.maxItemsPerSeller', { valueAsNumber: true })}
-              />
-              {featureErrors?.maxItemsPerSeller && (
-                <FieldError>{featureErrors.maxItemsPerSeller.message}</FieldError>
-              )}
+                <div className="max-w-xs space-y-2">
+                  <LabelWithInfo
+                    htmlFor="itemRegistrationEndsAt"
+                    info={t('features.itemRegistrationUntilHint')}
+                  >
+                    {t('features.itemRegistrationUntil')}
+                  </LabelWithInfo>
+                  <Input
+                    id="itemRegistrationEndsAt"
+                    type="datetime-local"
+                    {...register('features.itemRegistrationEndsAt')}
+                  />
+                </div>
+              </FeatureToggle>
+              {!itemRegistrationOpen && <Notice>{t('features.itemRegistrationClosedHint')}</Notice>}
             </div>
-            <div className="min-w-0 space-y-2">
-              <LabelWithInfo htmlFor="maxItemsTotal" info={t('features.maxItemsTotalHint')}>
-                {t('features.maxItemsTotal')}
-              </LabelWithInfo>
-              <Input
-                id="maxItemsTotal"
-                type="number"
-                min={1}
-                className="max-w-40"
-                placeholder={t('features.unlimited')}
-                {...register('features.maxItemsTotal', { valueAsNumber: true })}
-              />
-              {featureErrors?.maxItemsTotal && (
-                <FieldError>{featureErrors.maxItemsTotal.message}</FieldError>
-              )}
-            </div>
-            <div className="min-w-0 sm:col-span-2">
-              <CategoryLimits feeLock={feeLock} />
-            </div>
-          </div>
+          )}
+          {expert && <RequiredFieldsPicker />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="min-w-0 space-y-2">
-              <LabelWithInfo htmlFor="labelFormat" info={t('features.labelsHint')}>
-                {t('features.labels')}
-              </LabelWithInfo>
-              <NativeSelect id="labelFormat" {...register('features.labelFormat')}>
-                <option value="standard">{t('features.labelsLarge')}</option>
-                <option value="small">{t('features.labelsSmall')}</option>
-              </NativeSelect>
-            </div>
-            <div className="min-w-0 space-y-2">
-              <LabelWithInfo
-                htmlFor="labelMark"
-                info={t(
-                  labelMark === 'none'
-                    ? 'features.labelMarkNoneHint'
-                    : labelMark === 'sellerNumber'
-                      ? 'features.labelMarkSellerNumberHint'
-                      : 'features.labelMarkUniversalHint'
+            {basic && (
+              <div className="min-w-0 space-y-2">
+                <LabelWithInfo
+                  htmlFor="maxItemsPerSeller"
+                  info={`${t('features.maxItemsHint')} ${feeLock ? t('features.maxItemsLocked') : t('features.maxItemsLater')}`}
+                >
+                  {t('features.maxItems')}
+                </LabelWithInfo>
+                <Input
+                  id="maxItemsPerSeller"
+                  type="number"
+                  min={1}
+                  className="max-w-40"
+                  placeholder={t('features.unlimited')}
+                  {...register('features.maxItemsPerSeller', { valueAsNumber: true })}
+                />
+                {featureErrors?.maxItemsPerSeller && (
+                  <FieldError>{featureErrors.maxItemsPerSeller.message}</FieldError>
                 )}
-              >
-                {t('features.labelMark')}
-              </LabelWithInfo>
-              <NativeSelect id="labelMark" {...register('features.labelMark')}>
-                <option value="universal">{t('features.labelMarkUniversal')}</option>
-                <option value="sellerNumber">{t('features.labelMarkSellerNumber')}</option>
-                <option value="none">{t('features.labelMarkNone')}</option>
-              </NativeSelect>
-            </div>
-            {labelMark === 'sellerNumber' && (
-              <Notice variant="warning" className="sm:col-span-2">
-                {t('features.labelMarkSellerNumberWarning')}
-              </Notice>
+              </div>
+            )}
+            {expert && (
+              <>
+                <div className="min-w-0 space-y-2">
+                  <LabelWithInfo htmlFor="maxItemsTotal" info={t('features.maxItemsTotalHint')}>
+                    {t('features.maxItemsTotal')}
+                  </LabelWithInfo>
+                  <Input
+                    id="maxItemsTotal"
+                    type="number"
+                    min={1}
+                    className="max-w-40"
+                    placeholder={t('features.unlimited')}
+                    {...register('features.maxItemsTotal', { valueAsNumber: true })}
+                  />
+                  {featureErrors?.maxItemsTotal && (
+                    <FieldError>{featureErrors.maxItemsTotal.message}</FieldError>
+                  )}
+                </div>
+                <div className="min-w-0 sm:col-span-2">
+                  <CategoryLimits feeLock={feeLock} />
+                </div>
+              </>
             )}
           </div>
+          {basic && (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="min-w-0 space-y-2">
+                  <LabelWithInfo htmlFor="labelFormat" info={t('features.labelsHint')}>
+                    {t('features.labels')}
+                  </LabelWithInfo>
+                  <NativeSelect id="labelFormat" {...register('features.labelFormat')}>
+                    <option value="standard">{t('features.labelsLarge')}</option>
+                    <option value="small">{t('features.labelsSmall')}</option>
+                  </NativeSelect>
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <LabelWithInfo
+                    htmlFor="labelMark"
+                    info={t(
+                      labelMark === 'none'
+                        ? 'features.labelMarkNoneHint'
+                        : labelMark === 'sellerNumber'
+                          ? 'features.labelMarkSellerNumberHint'
+                          : 'features.labelMarkUniversalHint'
+                    )}
+                  >
+                    {t('features.labelMark')}
+                  </LabelWithInfo>
+                  <NativeSelect id="labelMark" {...register('features.labelMark')}>
+                    <option value="universal">{t('features.labelMarkUniversal')}</option>
+                    <option value="sellerNumber">{t('features.labelMarkSellerNumber')}</option>
+                    <option value="none">{t('features.labelMarkNone')}</option>
+                  </NativeSelect>
+                </div>
+                {labelMark === 'sellerNumber' && (
+                  <Notice variant="warning" className="sm:col-span-2">
+                    {t('features.labelMarkSellerNumberWarning')}
+                  </Notice>
+                )}
+              </div>
 
-          {/* The notice belongs to its switch: one row, no line between them */}
-          <div className="space-y-3">
-            <FeatureToggle
-              name="priceOnLabel"
-              title={t('features.priceOnLabel')}
-              description={t('features.priceOnLabelText')}
-            />
-            {priceOnLabel && discounts && (
-              <Notice variant="warning">{t('features.priceOnLabelDiscounts')}</Notice>
-            )}
-          </div>
-          <ProofSettingsEditor />
+              {/* The notice belongs to its switch: one row, no line between them */}
+              <div className="space-y-3">
+                <FeatureToggle
+                  name="priceOnLabel"
+                  title={t('features.priceOnLabel')}
+                  description={t('features.priceOnLabelText')}
+                />
+                {priceOnLabel && discounts && (
+                  <Notice variant="warning">{t('features.priceOnLabelDiscounts')}</Notice>
+                )}
+              </div>
+            </>
+          )}
+          {expert && <ProofSettingsEditor />}
         </>
       )}
 

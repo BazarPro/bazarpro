@@ -124,9 +124,15 @@ function Comparison({
   const notes = comparisonNotes(shown);
   const duration = (ms: number) => {
     const minutes = Math.floor(ms / 60_000);
-    return minutes < 120
-      ? t('comparison.minutes', { count: minutes })
-      : t('comparison.hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+    if (minutes < 120) return t('comparison.minutes', { count: minutes });
+    const hours = t('comparison.hours', { count: Math.floor(minutes / 60) });
+    const rest = minutes % 60;
+    return rest === 0
+      ? hours
+      : t('comparison.hoursAndMinutes', {
+          hours,
+          minutes: t('comparison.minutes', { count: rest }),
+        });
   };
   const texts = notes.map((note) =>
     t(`comparison.notes.${note}`, {

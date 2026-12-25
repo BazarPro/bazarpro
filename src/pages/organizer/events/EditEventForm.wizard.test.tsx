@@ -304,7 +304,14 @@ describe('event creation wizard', () => {
     fillWhenAndWhere('Skibasar');
     next();
     expect(await screen.findByText('Wie wird verkauft?')).toBeInTheDocument();
+    // What few need is folded, but open where the template uses it
+    expect(screen.getByRole('button', { name: /^Mehr zum Verkauf/ })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
     expect(screen.getByRole('checkbox', { name: /Verhandeln vor Ort/ })).toBeChecked();
+    const items = screen.getByRole('button', { name: /^Mehr zu den Artikeln/ });
+    expect(items).toHaveAttribute('aria-expanded', 'false');
     scrollTo.mockRestore();
   }, 20_000);
 

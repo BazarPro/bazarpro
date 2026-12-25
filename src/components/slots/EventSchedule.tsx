@@ -15,7 +15,6 @@ import {
   type ScheduledEvent,
 } from '../../shared/timeSlots';
 import { Button } from '../ui/button';
-import { SLOTS_HASH } from './slotsHash';
 
 /**
  * Every date of the bazaar in one list (#422), with the way to what can be booked (#427).
@@ -38,7 +37,7 @@ export function EventSchedule({
 
   return (
     <section aria-labelledby="event-schedule" className="rounded-xl border bg-card p-6">
-      <h3 id="event-schedule" className="mb-4 text-lg font-semibold">
+      <h3 id="event-schedule" className="mb-4 scroll-mt-24 text-lg font-semibold">
         {t('schedule')}
       </h3>
       <ol className="space-y-4">
@@ -68,18 +67,11 @@ export function EventSchedule({
       </ol>
       <div className="mt-5 grid gap-2 empty:hidden">
         {open.some((slot) => slot.purpose === 'entry') && (
-          <Button asChild>
+          // Sellers come for their items: their own slots are on top of the page
+          <Button asChild variant={isSeller ? 'outline' : 'default'}>
             <Link to={`/public-events/${event._id}/entry`}>
               <CalendarCheck />
               {t('reserveEntry')}
-            </Link>
-          </Button>
-        )}
-        {isSeller && open.some((slot) => slot.purpose !== 'entry') && (
-          <Button asChild variant="outline">
-            <Link to={SLOTS_HASH}>
-              <CalendarCheck />
-              {t('bookOwn')}
             </Link>
           </Button>
         )}

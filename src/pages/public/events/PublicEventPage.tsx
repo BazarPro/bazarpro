@@ -588,7 +588,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             {isSeller && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
-          <div className="space-y-6 max-md:order-first">
+          <div className="group/dates space-y-6 max-md:order-first">
             {(features.timeSlots || !!features.extraDates?.length) && (
               <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
             )}

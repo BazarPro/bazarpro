@@ -158,7 +158,6 @@
     "schedule": "Dates",
     "bazaar": "Bazaar",
     "reserveEntry": "Reserve your entry",
-    "bookOwn": "Book a time slot",
     "ownTitle": "Your time slots",
     "ownText": "Choose when you come. Until then you can change or cancel it.",
     "none": "No time slot booked yet",
@@ -198,6 +197,7 @@
       "sentText": "We have sent an email to {{email}}. Confirm your reservation in it within 30 minutes, otherwise your place is free again. You then get your code for the entrance.",
       "sentHint": "Nothing there? Check the spam folder too, and whether the address is right.",
       "other": "Enter another address",
+      "toBazaar": "To the bazaar",
       "goneTitle": "There is nothing to reserve here",
       "goneText": "This bazaar has no time slots for the entry right now."
     },
@@ -351,6 +351,7 @@
     "comingSoon": "The offers appear here once items are handed in."
   },
   "conditions": {
+    "allDates": "All dates",
     "proof": "You authorise the checkout team to include your name in the buyer’s proof of purchase.",
     "proofAddress": "You authorise the checkout team to include your name and postal address in the buyer’s proof of purchase.",
     "title": "Conditions for sellers",
