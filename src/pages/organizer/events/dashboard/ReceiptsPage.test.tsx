@@ -94,7 +94,7 @@ describe('ReceiptsPage (#433)', () => {
 
   it('lists the purchases with what was undone in them', () => {
     show();
-    expect(screen.getByText('1 Einkauf')).toBeInTheDocument();
+    expect(screen.getByText('1 Einkauf · 1 storniert')).toBeInTheDocument();
     const [first, second] = screen.getAllByRole('link');
     expect(first).toHaveTextContent('Ball, Laufrad, Puzzle und 3 weitere');
     expect(first).toHaveTextContent('1 storniert');

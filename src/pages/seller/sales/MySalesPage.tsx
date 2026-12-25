@@ -172,7 +172,7 @@ export function MySalesPage() {
                     <dt className="text-muted-foreground">{t('mySales.totalSold')}</dt>
                     <dd>{formatPrice(group.totals.revenue)} €</dd>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">
                       {group.event.feeGroup
                         ? t(least ? 'mySales.bazaarFeeGroupLeast' : 'mySales.bazaarFeeGroup', {
@@ -183,7 +183,10 @@ export function MySalesPage() {
                         : t(least ? 'mySales.bazaarFeeLeast' : 'mySales.bazaarFee', {
                             percent: group.event.commissionPercent,
                             least,
-                          })}
+                          })}{' '}
+                      {group.items.length > 1 && group.totals.commission > 0 && (
+                        <InfoTip>{t('mySales.rounding')}</InfoTip>
+                      )}
                     </dt>
                     <dd>
                       {group.totals.commission > 0 ? '−' : ''}

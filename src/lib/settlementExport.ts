@@ -117,8 +117,18 @@ export function saleHeaders(): string[] {
     text('salePrice'),
     text('priceSource'),
     text('commission'),
-    text('payout'),
+    // Before the intake fee, so not what the seller table calls the payout (#495)
+    text('salePayout'),
   ];
+}
+
+/** Where the price came from; a direct sale was paid to the seller, its 0 € is no omission */
+function sourceText({ priceSource, discountPercent, directSale }: SettlementSale): string {
+  const source =
+    priceSource === 'list' && discountPercent
+      ? text('discount', { percent: discountPercent })
+      : text(`source.${priceSource}`);
+  return directSale ? `${source}, ${text('direct')}` : source;
 }
 
 export function saleRows(sales: SettlementSale[]): string[][] {
@@ -129,10 +139,7 @@ export function saleRows(sales: SettlementSale[]): string[][] {
     sale.category,
     formatPrice(sale.listPrice),
     formatPrice(sale.totalAmount),
-    // A direct sale was paid to the seller; the payout of 0 € is no omission
-    sale.directSale
-      ? `${text(`source.${sale.priceSource}`)}, ${text('direct')}`
-      : text(`source.${sale.priceSource}`),
+    sourceText(sale),
     formatPrice(sale.commission),
     formatPrice(sale.payout),
   ]);
@@ -153,10 +160,10 @@ function saleTotals(sales: SettlementSale[]): string[] {
 }
 
 /** Column widths in mm on A4 landscape (297 mm minus margins). */
-const SELLER_COLUMNS = [12, 50, 90, 25, 25, 28, 25, 22];
+export const SELLER_COLUMNS = [12, 50, 90, 25, 25, 28, 25, 22];
 /** With the fee cap column the address makes room */
-const SELLER_COLUMNS_CAP = [12, 50, 65, 25, 25, 28, 25, 25, 22];
-const SALE_COLUMNS = [32, 12, 70, 45, 22, 24, 24, 22, 26];
+export const SELLER_COLUMNS_CAP = [12, 50, 65, 25, 25, 28, 25, 25, 22];
+export const SALE_COLUMNS = [32, 12, 70, 45, 22, 24, 24, 22, 26];
 const MARGIN = 10;
 
 export function buildSettlementPdf(settlement: SettlementExport): jsPDF {

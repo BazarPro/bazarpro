@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { VendorWithCalculations } from '../../lib/api/types';
 import { formatPrice } from '../../lib/utils';
+import { InfoTip } from '../ui/info-tip';
 
 /**
  * The seller's sales, what is taken off and what is paid out or collected. All amounts come
@@ -35,7 +36,8 @@ export function SettlementSums({
                 least,
                 group: vendor.feeGroup.label,
               })
-            : t(least ? 'settle.commissionLeast' : 'settle.commission', { percent, least })}
+            : t(least ? 'settle.commissionLeast' : 'settle.commission', { percent, least })}{' '}
+          {soldCount > 1 && vendor.commission > 0 && <InfoTip>{t('settle.rounding')}</InfoTip>}
         </dt>
         <dd className="whitespace-nowrap">
           {vendor.commission > 0 ? '−' : ''}
