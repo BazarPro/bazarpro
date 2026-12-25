@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
-import type { BazaarAlert } from '../../lib/api/types';
+import type { AlertInterest, BazaarAlert } from '../../lib/api/types';
 import { RADII, loadPlaces, suggestPlaces, type Places } from '../../lib/bazaarSearch';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { Button } from '../ui/button';
@@ -19,6 +19,9 @@ import { FieldError } from '../ui/field-error';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+
+const INTERESTS: AlertInterest[] = ['sell', 'shop', 'both'];
 
 interface BazaarAlertDialogProps {
   open: boolean;
@@ -29,7 +32,7 @@ interface BazaarAlertDialogProps {
   searched?: { place: string; radiusKm: number | undefined; here: boolean };
 }
 
-/** Where a seller wants to hear of new registrations (#445). Saving switches the mails on. */
+/** Where somebody wants to hear of new bazaars, to sell, to shop or both (#445, #487). Saving switches the mails on. */
 export function BazaarAlertDialog(props: BazaarAlertDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -49,6 +52,7 @@ function AlertForm({ onOpenChange, alert, searched }: BazaarAlertDialogProps) {
   const [radiusKm, setRadiusKm] = useState<number>(
     alert?.radiusKm ?? (searched ? (searched.radiusKm ?? Math.max(...RADII)) : 25)
   );
+  const [interest, setInterest] = useState<AlertInterest>(alert?.interest ?? 'both');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [places, setPlaces] = useState<Places>();
@@ -81,7 +85,7 @@ function AlertForm({ onOpenChange, alert, searched }: BazaarAlertDialogProps) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(() => save({ place: place.trim(), radiusKm }), t('alert.saved'));
+    void run(() => save({ place: place.trim(), radiusKm, interest }), t('alert.saved'));
   };
 
   return (
@@ -134,6 +138,39 @@ function AlertForm({ onOpenChange, alert, searched }: BazaarAlertDialogProps) {
           <p className="text-sm text-muted-foreground">{t('alert.notHere')}</p>
         )}
       </div>
+      <fieldset className="space-y-2">
+        <legend id={`${id}-interest`} className="text-sm font-medium">
+          {t('alert.interest.label')}
+        </legend>
+        <RadioGroup
+          value={interest}
+          onValueChange={(value) => setInterest(value as AlertInterest)}
+          aria-labelledby={`${id}-interest`}
+          className="gap-2"
+        >
+          {INTERESTS.map((option) => (
+            <Label
+              key={option}
+              htmlFor={`${id}-${option}`}
+              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+            >
+              <RadioGroupItem
+                id={`${id}-${option}`}
+                value={option}
+                aria-describedby={`${id}-${option}-hint`}
+                aria-label={t(`alert.interest.${option}`)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block font-medium">{t(`alert.interest.${option}`)}</span>
+                <span id={`${id}-${option}-hint`} className="block text-xs text-muted-foreground">
+                  {t(`alert.interest.${option}Hint`)}
+                </span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
+      </fieldset>
       <DialogFooter>
         {alert ? (
           <Button

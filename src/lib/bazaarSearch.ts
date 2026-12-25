@@ -176,6 +176,16 @@ export function meetsCondition(event: SearchEvent, condition: Condition, now: nu
   }
 }
 
+/** Whether every word is in the name or the place of a bazaar: "Lindenhalle", "basar tsv". */
+export function matchesName(
+  event: Pick<SearchEvent, 'title' | 'location' | 'city'>,
+  query: string
+): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const text = fold([event.title, event.location, event.city].filter(Boolean).join(' '));
+  return words.length > 0 && words.every((word) => text.includes(word));
+}
+
 export interface Found<E> {
   event: E;
   /** km from the place searched for; undefined without a place or a known address */

@@ -17,6 +17,7 @@ import { chosenTree, expandCategories } from '../../../../shared/categoryTree';
 import type { ProofSettings } from '../../../../shared/eventFeatures';
 import { CategoryLimits } from './CategoryLimits';
 import { CategoryTreePicker } from './CategoryTreePicker';
+import { ReservationTimesNotice } from './ReservationTimesNotice';
 import { useRequirableFields } from '../../../../hooks/useCategoryFields';
 import { feeLockHint, feeLockShort } from '../../../../lib/feeLock';
 import type { FeeLock } from '../../../../lib/sellerFees';
@@ -398,6 +399,7 @@ function ReservationTimeFields() {
         )}
       </div>
       {error && <FieldError>{error.message}</FieldError>}
+      <ReservationTimesNotice className="pt-2" />
     </div>
   );
 }

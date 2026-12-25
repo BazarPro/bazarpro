@@ -1,9 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { getFunctionName } from '../../../lib/api/functions';
 import { EditEventForm } from './EditEventForm';
+
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  }),
+}));
 
 // The whole form with all its fields, several times: slow on a busy machine
 vi.setConfig({ testTimeout: 20_000 });
@@ -191,6 +201,52 @@ describe('reservations of a moved bazaar (#430)', () => {
     // The other times of a bazaar that is set up stay as they are
     expect(saved.sellerLogistics.dropoffStart).toBeUndefined();
   }, 15_000);
+});
+
+describe('reservations that end before the drop-off (#463)', () => {
+  const at = (time: string) => new Date(time).getTime();
+  const openWith = (reservationsEndAt: number) => {
+    const event = storedEvent(at('2099-10-10T10:00'));
+    mockBackend({
+      event: {
+        ...event,
+        features: Object.assign(event.features, {
+          publicCatalog: true,
+          reservations: true,
+          reservationsEndAt,
+        }),
+        sellerLogistics: Object.assign(event.sellerLogistics, {
+          dropoffStart: at('2099-10-10T07:00'),
+          dropoffEnd: at('2099-10-10T08:30'),
+        }),
+      },
+    });
+    renderAt('/events/edit/event1?tab=sale');
+  };
+
+  it('are named below the times and once more when saving', async () => {
+    openWith(at('2099-10-09T18:00'));
+    expect(await screen.findByText('So kann niemand etwas reservieren')).toBeInTheDocument();
+    const end = document.getElementById('reservationsPickupUntil')!;
+    fireEvent.change(end, { target: { value: '2099-10-10T12:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      'So kann niemand etwas reservieren',
+      expect.objectContaining({ description: expect.stringContaining('die Abgabe beginnt erst') })
+    );
+  });
+
+  it('are fine once they end after the drop-off began', async () => {
+    openWith(at('2099-10-09T18:00'));
+    await screen.findByText('So kann niemand etwas reservieren');
+    fireEvent.change(document.getElementById('reservationsEndAt')!, {
+      target: { value: '2099-10-10T09:00' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('So kann niemand etwas reservieren')).not.toBeInTheDocument()
+    );
+  });
 });
 
 describe('editing an event', () => {

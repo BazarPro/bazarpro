@@ -1,6 +1,7 @@
 {
   "card": {
     "add": "Choose",
+    "addExplained": "Choose to reserve",
     "addLabel": "Choose “{{title}}” to reserve it",
     "added": "Chosen",
     "removeLabel": "Take “{{title}}” out of your selection",
@@ -11,6 +12,7 @@
     "text": "You can reserve until {{until}}, pick up and pay by {{pickup}}. You need no account for this.",
     "textSame": "You can reserve, pick up and pay until {{until}}. You need no account for this.",
     "onlyThere": "You can choose everything that was already handed in at the bazaar.",
+    "empty": "As soon as items are there, you can reserve them here until {{until}} and pick them up at the bazaar. You need no account for this.",
     "notYet": "You can reserve items from {{from}}."
   },
   "bar": {
@@ -77,6 +79,41 @@
       "removed": "No longer at the bazaar",
       "team": "Taken out by the team",
       "closed": "Free again"
+    }
+  },
+  "receipt": {
+    "title": "Your receipt",
+    "number": "No. {{number}}",
+    "total": "Paid",
+    "paid": {
+      "cash": "Paid in cash on {{time}}",
+      "card": "Paid by card on {{time}}",
+      "direct": "Paid directly to the seller on {{time}}"
+    },
+    "save": "Receipt as PDF",
+    "failed": "The receipt could not be created.",
+    "keep": "You find the receipt here until {{days}} days after the bazaar. Save it if you need it for longer.",
+    "left": "Not taken"
+  },
+  "mine": {
+    "title": "My reservations",
+    "none": "You have not reserved anything yet",
+    "noneText": "At some bazaars you can reserve items online beforehand. Whatever you reserve with the email address of your account then appears here.",
+    "find": "Find bazaars",
+    "number": "No.",
+    "until": "Pick up by {{time}}",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "unknownText": "We delete reservations some days after the bazaar.",
+    "status": {
+      "pending": "Not confirmed yet",
+      "confirmed": "Reserved",
+      "packed": "Ready for you",
+      "pickedUp": "Picked up",
+      "cancelled": "Cancelled",
+      "team": "Cancelled by the team",
+      "expired": "Expired",
+      "lost": "No longer available"
     }
   }
 }

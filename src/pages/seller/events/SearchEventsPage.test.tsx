@@ -109,7 +109,7 @@ function renderPage() {
 }
 
 function search(text: string) {
-  const field = screen.getByLabelText('PLZ oder Ort');
+  const field = screen.getByLabelText('PLZ, Ort oder Name des Basars');
   fireEvent.change(field, { target: { value: text } });
   fireEvent.submit(field.closest('form')!);
 }
@@ -170,6 +170,28 @@ describe('find bazaars', () => {
     expect(
       await screen.findByText(/Im Umkreis von 25 km gibt es gerade keinen Basar/)
     ).toBeTruthy();
+  });
+
+  it('says which bazaars a search around a place cannot tell about, and finds names', async () => {
+    mockQueries([]);
+    renderPage();
+    search('89075');
+    // MINE has no postal code
+    expect(await screen.findByText(/^1 Basar fehlt hier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Basare zeigen' }));
+    expect(screen.queryByText(/fehlt hier/)).toBeNull();
+    expect(screen.getByText(MINE.title)).toBeTruthy();
+
+    search(MINE.title);
+    expect(await screen.findByRole('heading', { name: /^1 Basar mit „/ })).toBeTruthy();
+    expect(screen.queryByText(LONG_TITLE)).toBeNull();
+    expect(screen.queryByText(/finden wir weder/)).toBeNull();
+
+    // Only over ones have the name
+    search('Frühjahrsbasar');
+    expect(await screen.findByText(/Zu „Frühjahrsbasar“ gibt es hier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vergangene zeigen' }));
+    expect(screen.getByText('Frühjahrsbasar')).toBeTruthy();
   });
 
   it('loads past bazaars on request and marks them as over', () => {

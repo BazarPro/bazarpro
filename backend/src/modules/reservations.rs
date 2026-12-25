@@ -33,6 +33,7 @@ use super::events::{admitted_by_visibility, is_live};
 use super::features::discounted_price;
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Content, T, format_euro};
+use super::receipts::{self, BuyerReceipt};
 use crate::AppState;
 use crate::auth::rate_limit;
 use crate::auth::users::normalize_email;
@@ -64,6 +65,8 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "reservations.getReservedProducts" => get_reserved_products);
     register!(registry, Mutation "reservations.create" => create);
     register!(registry, Query "reservations.getByToken" => get_by_token);
+    register!(registry, Query "reservations.getMine" => get_mine);
+    register!(registry, Query "reservations.getMyReservation" => get_my_reservation);
     register!(registry, Mutation "reservations.confirm" => confirm);
     register!(registry, Mutation "reservations.cancel" => cancel);
     register!(registry, Query "reservations.listForTeam" => list_for_team);
@@ -463,8 +466,8 @@ pub async fn at_sale(ctx: &mut Ctx, relation: &EventProduct, desk: AtSale) -> Ap
 }
 
 /// After a sale with items of these reservations: they are picked up. What the person did
-/// not take is free again.
-pub async fn picked_up(ctx: &mut Ctx, reservations: &[Uuid]) -> AppResult<()> {
+/// not take is free again. `desk_sale` is their receipt.
+pub async fn picked_up(ctx: &mut Ctx, reservations: &[Uuid], desk_sale: Uuid) -> AppResult<()> {
     if reservations.is_empty() {
         return Ok(());
     }
@@ -474,6 +477,12 @@ pub async fn picked_up(ctx: &mut Ctx, reservations: &[Uuid]) -> AppResult<()> {
         "SELECT DISTINCT reservation_id FROM reservation_items
          WHERE reservation_id = ANY($1) AND released_as = 'pickedUp'",
         reservations
+    );
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reservations SET desk_sale_id = $2 WHERE id = ANY($1) AND closed_at IS NULL",
+        &done,
+        desk_sale
     );
     close(ctx, &done, "pickedUp").await
 }
@@ -715,6 +724,16 @@ async fn create(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Created> {
         }
     }
     touch(ctx, event.id, &products).await;
+    // "My reservations" of the account with this address
+    let account: Option<Uuid> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT id FROM users WHERE lower(email) = $1 LIMIT 1",
+        &email
+    );
+    if let Some(account) = account {
+        ctx.touch(Topic::User(account));
+    }
     notifications::notify_address(ctx, email, locale, |t: T| {
         let count = wanted.len() as i64;
         let values = [
@@ -766,9 +785,11 @@ struct Reservation {
     number: Option<i32>,
     packed_at: Option<DateTime<Utc>>,
     closed_as: Option<String>,
+    desk_sale_id: Option<Uuid>,
 }
 
-const COLUMNS: &str = "id, event_id, name, email, locale, confirm_by, number, packed_at, closed_as";
+const COLUMNS: &str =
+    "id, event_id, name, email, locale, confirm_by, number, packed_at, closed_as, desk_sale_id";
 
 impl Reservation {
     fn locale(&self) -> Locale {
@@ -785,6 +806,17 @@ impl Reservation {
         self.closed_as
             .as_deref()
             .or((until <= Utc::now()).then_some("expired"))
+    }
+
+    /// `pending` (not confirmed), `confirmed`, `packed` or how it ended (`closed_as`)
+    fn status(&self, event: &Event) -> String {
+        let status = match self.ended(event) {
+            Some(ended) => ended,
+            None if self.number.is_none() => "pending",
+            None if self.packed_at.is_some() => "packed",
+            None => "confirmed",
+        };
+        status.to_owned()
     }
 }
 
@@ -863,7 +895,6 @@ struct OwnEvent {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OwnReservation {
-    /// `pending` (not confirmed), `confirmed`, `packed` or how it ended (`closed_as`)
     status: String,
     number: Option<i32>,
     name: String,
@@ -874,6 +905,8 @@ struct OwnReservation {
     event: OwnEvent,
     items: Vec<OwnItem>,
     total: Decimal,
+    /// Picked up: what was paid
+    receipt: Option<BuyerReceipt>,
 }
 
 #[derive(Deserialize)]
@@ -884,23 +917,30 @@ struct TokenArgs {
 
 /// The reservation behind the link of the mails; the link alone opens it.
 async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<OwnReservation>> {
-    let Some(reservation) = by_token(ctx, &args.token).await? else {
-        return Ok(None);
-    };
+    match by_token(ctx, &args.token).await? {
+        Some(reservation) => own_view(ctx, reservation).await,
+        None => Ok(None),
+    }
+}
+
+async fn own_view(ctx: &mut Ctx, reservation: Reservation) -> AppResult<Option<OwnReservation>> {
     ctx.read(Topic::Reservations(reservation.event_id));
     ctx.read(Topic::Event(reservation.event_id));
     let Some(event) = docs::event(ctx.conn(), reservation.event_id).await? else {
         return Ok(None);
     };
     let items = own_items(ctx, reservation.id).await?;
-    let status = match reservation.ended(&event) {
-        Some(ended) => ended,
-        None if reservation.number.is_none() => "pending",
-        None if reservation.packed_at.is_some() => "packed",
-        None => "confirmed",
+    let receipt = match reservation.desk_sale_id {
+        Some(sale) => {
+            // An item of it can be undone later
+            ctx.read(Topic::Sale(event.id));
+            receipts::for_buyer(ctx, event.id, sale).await?
+        }
+        None => None,
     };
     Ok(Some(OwnReservation {
-        status: status.to_owned(),
+        status: reservation.status(&event),
+        receipt,
         number: reservation.number,
         confirm_by: reservation.confirm_by,
         pickup_until: pickup_until(&event),
@@ -917,6 +957,137 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<OwnRes
     }))
 }
 
+/// The reservations made with the confirmed address of the account `$1`: whoever can read its
+/// mails has their links as well.
+const OWN_SQL: &str = "email = (SELECT lower(btrim(u.email)) FROM users u
+     WHERE u.id = $1 AND u.email_verified_at IS NOT NULL)";
+const MAX_OWN: i64 = 50;
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MyReservation {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    status: String,
+    number: Option<i32>,
+    item_count: i64,
+    #[serde(with = "ms")]
+    pickup_until: DateTime<Utc>,
+    event_title: String,
+    #[serde(with = "ms")]
+    start_date: DateTime<Utc>,
+    #[serde(with = "ms")]
+    end_date: DateTime<Utc>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+
+/// What the current user reserved, without the links in the mails (#493): open ones first.
+async fn get_mine(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<MyReservation>> {
+    let Some(user) = ctx.user else {
+        return Ok(Vec::new());
+    };
+    ctx.read(Topic::User(user));
+    let found: Vec<Reservation> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM reservations WHERE {OWN_SQL}
+             ORDER BY closed_at IS NOT NULL, created_at DESC LIMIT {MAX_OWN}"
+        )),
+        user
+    );
+    let ids: Vec<Uuid> = found.iter().map(|reservation| reservation.id).collect();
+    let counts: HashMap<Uuid, i64> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        // What there is to pick up or was; of one that came to nothing all it once was
+        "SELECT reservation_id, COALESCE(
+                  NULLIF(count(*) FILTER (WHERE released_as IS NULL OR released_as = 'pickedUp'), 0),
+                  count(*))
+         FROM reservation_items WHERE reservation_id = ANY($1) GROUP BY reservation_id",
+        ids
+    )
+    .into_iter()
+    .collect();
+    let ids: Vec<Uuid> = found
+        .iter()
+        .map(|reservation| reservation.event_id)
+        .collect();
+    let events: HashMap<Uuid, Event> = docs::events_where(ctx.conn(), "e.id = ANY($1)", &ids)
+        .await?
+        .into_iter()
+        .map(|event| (event.id, event))
+        .collect();
+    for event in events.keys() {
+        ctx.read(Topic::Reservations(*event));
+        ctx.read(Topic::Event(*event));
+    }
+    Ok(found
+        .into_iter()
+        .filter_map(|reservation| {
+            let event = events.get(&reservation.event_id)?;
+            Some(MyReservation {
+                status: reservation.status(event),
+                number: reservation.number,
+                item_count: counts.get(&reservation.id).copied().unwrap_or(0),
+                pickup_until: pickup_until(event),
+                event_title: event.title.clone(),
+                start_date: event.start_date,
+                end_date: event.end_date,
+                id: reservation.id,
+            })
+        })
+        .collect())
+}
+
+/// One's own reservation, by its id. Nothing about whose it is otherwise.
+async fn mine(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<Reservation>> {
+    let Some(user) = ctx.user else {
+        return Ok(None);
+    };
+    ctx.read(Topic::User(user));
+    Ok(sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM reservations WHERE {OWN_SQL} AND id = $2"
+        )),
+        user,
+        id
+    ))
+}
+
+async fn get_my_reservation(
+    ctx: &mut Ctx,
+    args: ReservationArgs,
+) -> AppResult<Option<OwnReservation>> {
+    match mine(ctx, args.reservation_id.0).await? {
+        Some(reservation) => own_view(ctx, reservation).await,
+        None => Ok(None),
+    }
+}
+
+/// The person comes with the link of the mail or signed in with its address.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OwnArgs {
+    token: Option<String>,
+    reservation_id: Option<Id>,
+}
+
+async fn own(ctx: &mut Ctx, args: OwnArgs) -> AppResult<Reservation> {
+    let found = match (args.token, args.reservation_id) {
+        (Some(token), None) => by_token(ctx, &token).await?,
+        (None, Some(id)) => mine(ctx, id.0).await?,
+        _ => None,
+    };
+    found.ok_or_else(|| AppError::not_found("reservation.unknown"))
+}
+
 #[derive(Serialize)]
 struct Confirmed {
     number: i32,
@@ -924,10 +1095,11 @@ struct Confirmed {
 
 /// The person confirmed their address: the reservation gets its pickup number and holds
 /// until the pickup deadline. Clicking twice gives the same number.
-async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Confirmed> {
-    let reservation = by_token(ctx, &args.token)
-        .await?
-        .ok_or_else(|| AppError::not_found("reservation.unknown"))?;
+async fn confirm(ctx: &mut Ctx, args: OwnArgs) -> AppResult<Confirmed> {
+    // Only the hash of the token is stored: whoever comes signed in gets the way there
+    let link = args.token.as_deref().map(link_path);
+    let reservation = own(ctx, args).await?;
+    let link = link.unwrap_or_else(|| format!("/my-reservations/{}", reservation.id));
     let event = docs::event(ctx.conn(), reservation.event_id)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.event"))?;
@@ -998,7 +1170,7 @@ async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Confirmed> {
                 paragraphs: vec![t.t("reservation.confirmed.text", &values)],
                 details,
                 detail_style: DetailStyle::Sum,
-                link: t.link("reservation.confirmed.link", link_path(&args.token)),
+                link: t.link("reservation.confirmed.link", link.as_str()),
                 footnote: Some(t.t("reservation.confirmed.footnote", &[])),
                 ..Content::default()
             }
@@ -1027,10 +1199,8 @@ struct Success {
 const DONE: Success = Success { success: true };
 
 /// The person does not want the items any more, before or after confirming.
-async fn cancel(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Success> {
-    let reservation = by_token(ctx, &args.token)
-        .await?
-        .ok_or_else(|| AppError::not_found("reservation.unknown"))?;
+async fn cancel(ctx: &mut Ctx, args: OwnArgs) -> AppResult<Success> {
+    let reservation = own(ctx, args).await?;
     close(ctx, &[reservation.id], "cancelled").await?;
     Ok(DONE)
 }

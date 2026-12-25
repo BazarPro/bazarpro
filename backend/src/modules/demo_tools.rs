@@ -472,10 +472,11 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
     );
     ctx.touch(Topic::Slots(event.id));
     if forgets {
-        // Mailed to who waits for bazaars nearby once its registration opens again
+        // Mailed to who waits for bazaars nearby once it is there and opens again
         sql_exec!(
             ctx.conn(),
-            "DELETE FROM bazaar_openings WHERE event_id = $1",
+            "WITH shown AS (DELETE FROM bazaar_appearances WHERE event_id = $1)
+             DELETE FROM bazaar_openings WHERE event_id = $1",
             event.id
         );
     }

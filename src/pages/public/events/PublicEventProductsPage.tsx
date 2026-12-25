@@ -30,6 +30,7 @@ import { Footer } from '../../../components/layout/Footer';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
+import { formatDayTime } from '../../../i18n/format';
 import { withSubcategories } from '../../../shared/categoryTree';
 import {
   autoViewMode,
@@ -38,7 +39,11 @@ import {
   type ProductViewMode,
 } from '../../../lib/productDisplay';
 import { cn } from '../../../lib/utils';
-import { getReservationState, resolveEventFeatures } from '../../../shared/eventFeatures';
+import {
+  discountedPrice,
+  getReservationState,
+  resolveEventFeatures,
+} from '../../../shared/eventFeatures';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { ReservationIntro } from '../../../components/reservations/ReservationIntro';
 import { ReservationBar } from '../../../components/reservations/ReservationBar';
@@ -111,7 +116,12 @@ export function PublicEventProductsPage() {
   );
   const reservedProducts = useMemo(() => new Set<string>(reservedIds), [reservedIds]);
   const reservationTimes = event && getReservationState(event, 0);
-  const now = useNowPassing([reservationTimes?.opensAt, reservationTimes?.closesAt]);
+  const now = useNowPassing([
+    reservationTimes?.opensAt,
+    reservationTimes?.closesAt,
+    event?.sellerLogistics?.dropoffStart,
+    event?.endDate,
+  ]);
 
   const filteredProducts = useMemo(() => {
     // Type definition for product with potential discountPercent
@@ -119,6 +129,9 @@ export function PublicEventProductsPage() {
       discountPercent?: number;
       status: string;
     }
+    // As on the card: what the item costs now, not what it cost before the discount (#477)
+    const priceNow = (p: ProductWithDiscount) =>
+      Math.round(discountedPrice(p.price, p.discountPercent) * 100) / 100;
     const productList = (products as ProductWithDiscount[] | undefined) ?? [];
     const inCategory =
       filterCategory === 'all' ? undefined : withSubcategories(filterCategory, categoryList);
@@ -126,17 +139,17 @@ export function PublicEventProductsPage() {
       const matchesSearch = p.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = !inCategory || inCategory.has(p.productCategory);
       const matchesStatus = isOnOffer(p);
-      const matchesMinPrice = minPrice === '' || !(p.price < amountValue(minPrice));
-      const matchesMaxPrice = maxPrice === '' || !(p.price > amountValue(maxPrice));
+      const matchesMinPrice = minPrice === '' || !(priceNow(p) < amountValue(minPrice));
+      const matchesMaxPrice = maxPrice === '' || !(priceNow(p) > amountValue(maxPrice));
       return (
         matchesSearch && matchesCategory && matchesStatus && matchesMinPrice && matchesMaxPrice
       );
     });
 
     if (sortBy === 'price-asc') {
-      result = [...result].sort((a, b) => a.price - b.price);
+      result = [...result].sort((a, b) => priceNow(a) - priceNow(b));
     } else if (sortBy === 'price-desc') {
-      result = [...result].sort((a, b) => b.price - a.price);
+      result = [...result].sort((a, b) => priceNow(b) - priceNow(a));
     } else if (sortBy === 'name') {
       result = [...result].sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === 'discount') {
@@ -224,6 +237,23 @@ export function PublicEventProductsPage() {
   }
 
   const reservationsOpen = getReservationState(event, now).open;
+  // Why there is nothing: too early, sold or over
+  const nothingOffered = () => {
+    if (now >= event.endDate) {
+      return { title: t('offers.nothing.over'), text: t('offers.nothing.overText') };
+    }
+    if (products.some((product) => product.status === 'sold')) {
+      return { title: t('offers.nothing.soldOut'), text: t('offers.nothing.soldOutText') };
+    }
+    const from = event.sellerLogistics?.dropoffStart;
+    return {
+      title: t('offers.none'),
+      text:
+        from !== undefined && now < from
+          ? t('offers.nothing.from', { from: formatDayTime(from) })
+          : t('offers.noneText'),
+    };
+  };
   const coverImageUrl = coverImageUrls?.[0];
   const dateRange = formatDateRange(event.startDate, event.endDate);
   const description = buildSeoDescription(
@@ -272,7 +302,7 @@ export function PublicEventProductsPage() {
           </span>
         </h2>
 
-        {takesReservations && <ReservationIntro event={event} now={now} />}
+        {takesReservations && <ReservationIntro event={event} now={now} empty={offered === 0} />}
 
         <ProductFilters
           searchTerm={searchTerm}
@@ -347,7 +377,7 @@ export function PublicEventProductsPage() {
 
         {filteredProducts.length === 0 &&
           (offered === 0 ? (
-            <EmptyState icon={Tag} title={t('offers.none')} text={t('offers.noneText')}>
+            <EmptyState icon={Tag} {...nothingOffered()}>
               <Button variant="outline" asChild>
                 <Link to={`/public-events/${eventId}`} state={location.state}>
                   {t('offers.toEvent')}

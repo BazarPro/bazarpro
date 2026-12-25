@@ -44,6 +44,30 @@ impl Setup {
             .await
     }
 
+    async fn wait_for(&self, interest: &str) {
+        let args = json!({ "place": "Ulm", "radiusKm": 25, "interest": interest });
+        self.app
+            .mutation("bazaarAlerts.save", args, Some(&self.session))
+            .await
+            .ok();
+    }
+
+    async fn set(&self, event: Uuid, features: Value) {
+        exec!(
+            &self.db,
+            "UPDATE events SET features = $2 WHERE id = $1",
+            event,
+            features
+        );
+    }
+
+    async fn subjects(&self) -> Vec<String> {
+        self.announce().await;
+        let mails = self.mails().await;
+        let subjects = mails.iter().map(|mail| mail["subject"].as_str().unwrap());
+        subjects.map(str::to_owned).collect()
+    }
+
     async fn mine(&self) -> Value {
         self.app
             .query("bazaarAlerts.getMine", json!({}), Some(&self.session))
@@ -215,7 +239,7 @@ async fn what_is_open_already_is_no_news(db: PgPool) {
     assert_eq!(s.announce().await, 0);
     assert_eq!(
         s.mine().await,
-        json!({ "place": "80331", "radiusKm": 50, "enabled": true })
+        json!({ "place": "80331", "radiusKm": 50, "interest": "sell", "enabled": true })
     );
 
     // Off for a while: what opened then does not come later
@@ -336,7 +360,7 @@ async fn the_link_in_the_mail_switches_only_these_mails_off(db: PgPool) {
     assert!(s.mails().await.is_empty());
     assert_eq!(
         s.mine().await,
-        json!({ "place": "Ulm", "radiusKm": 25, "enabled": false })
+        json!({ "place": "Ulm", "radiusKm": 25, "interest": "sell", "enabled": false })
     );
     let prefs: Value = scalar!(
         &s.db,
@@ -367,4 +391,123 @@ async fn places_are_checked_and_can_be_removed(db: PgPool) {
     assert_eq!(s.mine().await, Value::Null);
     s.bazaar("Herbstbasar", "89073").await;
     assert_eq!(s.announce().await, 0);
+}
+
+fn in_days(days: i64) -> i64 {
+    (chrono::Utc::now() + chrono::Duration::days(days)).timestamp_millis()
+}
+
+/// Whoever wants to shop hears of a bazaar once everybody can see it (#487).
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn shoppers_hear_of_a_bazaar_when_it_becomes_visible(db: PgPool) {
+    let s = setup(db).await;
+    s.wait_for("shop").await;
+    assert_eq!(s.mine().await["interest"], "shop");
+    let event = s.bazaar("Herbstbasar", "89231").await;
+    s.set(event, json!({ "registrationOpen": false })).await;
+    exec!(&s.db, "UPDATE events SET held_back = true");
+    assert!(s.subjects().await.is_empty());
+    exec!(&s.db, "UPDATE events SET held_back = false");
+    s.announce().await;
+    let mails = s.mails().await;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0]["subject"], "Neuer Basar: Herbstbasar");
+    assert_eq!(mails[0]["link"]["path"], format!("/public-events/{event}"));
+    let one_click = mails[0]["unsubscribe"]["oneClickPath"].as_str().unwrap();
+    assert!(one_click.ends_with("&k=nearby"), "{one_click}");
+
+    // Neither the registration nor hiding and showing it again is news to shoppers
+    s.set(event, json!({})).await;
+    assert!(s.subjects().await.is_empty());
+    exec!(&s.db, "UPDATE events SET held_back = true");
+    assert!(s.subjects().await.is_empty());
+    exec!(&s.db, "UPDATE events SET held_back = false");
+    assert!(s.subjects().await.is_empty());
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_older_app_keeps_the_choice(db: PgPool) {
+    let s = setup(db).await;
+    assert_eq!(s.mine().await["interest"], "sell");
+    s.wait_for("both").await;
+    assert_eq!(s.save("Ulm", 50).await.status, StatusCode::OK);
+    assert_eq!(s.mine().await["interest"], "both");
+    let args = json!({ "place": "Ulm", "radiusKm": 25, "interest": "steal" });
+    let wrong = s
+        .app
+        .mutation("bazaarAlerts.save", args, Some(&s.session))
+        .await;
+    assert!(wrong.status.is_client_error());
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn both_in_one_mail_where_possible(db: PgPool) {
+    let s = setup(db).await;
+    s.wait_for("both").await;
+    // Visible and open at once
+    s.bazaar("Sofort", "89073").await;
+    assert_eq!(s.subjects().await, ["Anmeldung offen: Sofort"]);
+    assert!(s.subjects().await.is_empty());
+
+    // The registration opens at a set time: the mail about it says both
+    let later = s.bazaar("Später", "89073").await;
+    s.set(later, json!({ "registrationStartsAt": in_days(1) }))
+        .await;
+    assert!(s.subjects().await.is_empty());
+    s.set(later, json!({ "registrationStartsAt": in_days(-1) }))
+        .await;
+    assert_eq!(s.subjects().await, ["Anmeldung offen: Später"]);
+
+    // Invited sellers only: still a bazaar to shop at
+    let closed = s.bazaar("Nur geladen", "89073").await;
+    s.set(closed, json!({ "registrationOpen": false })).await;
+    assert_eq!(s.subjects().await, ["Neuer Basar: Nur geladen"]);
+
+    // Not for them as a seller, whenever it opens
+    exec!(
+        &s.db,
+        "UPDATE users SET zip_code = '89073' WHERE id = $1",
+        s.anna
+    );
+    let region = s.bazaar("Region", "89073").await;
+    s.set(
+        region,
+        json!({ "registrationStartsAt": in_days(1), "allowedPostalCodes": { "DE": ["88"] } }),
+    )
+    .await;
+    assert_eq!(s.subjects().await, ["Neuer Basar: Region"]);
+
+    // One mail for several, saying where they can sell
+    s.bazaar("Offen", "89073").await;
+    let closed = s.bazaar("Zu", "89073").await;
+    s.set(closed, json!({ "registrationOpen": false })).await;
+    s.announce().await;
+    let mails = s.mails().await;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0]["subject"], "2 neue Basare in deiner Nähe");
+    let open = mails[0]["entries"].as_array().unwrap().iter();
+    let open: Vec<bool> = open
+        .map(|entry| {
+            entry["text"]
+                .as_str()
+                .unwrap()
+                .contains("Anmeldung für Verkäufer offen")
+        })
+        .collect();
+    assert_eq!(open.iter().filter(|open| **open).count(), 1, "{mails:?}");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn what_is_visible_already_is_no_news_to_shoppers(db: PgPool) {
+    let s = setup(db).await;
+    let there = s.bazaar("Schon da", "89073").await;
+    s.set(there, json!({ "registrationOpen": false })).await;
+    s.wait_for("shop").await;
+    assert!(s.subjects().await.is_empty());
+    let own = s.bazaar("Eigener", "89073").await;
+    fixtures::role(&s.db, own, s.anna, "seller").await;
+    assert!(s.subjects().await.is_empty());
+    s.bazaar("Neu", "89073").await;
+    let sent = futures::future::join_all((0..4).map(|_| s.announce())).await;
+    assert_eq!(sent.iter().sum::<i64>(), 1, "{sent:?}");
 }

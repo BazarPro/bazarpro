@@ -528,6 +528,13 @@
     "emptyText": "Versuche es mit anderen Filtereinstellungen.",
     "none": "Noch keine Artikel im Angebot",
     "noneText": "Sobald Verkäufer ihre Artikel abgeben, erscheinen sie hier.",
+    "nothing": {
+      "from": "Die Abgabe beginnt am {{from}}. Was der Basar angenommen hat, erscheint hier.",
+      "over": "Der Basar ist vorbei",
+      "overText": "Hier gibt es keine Artikel mehr.",
+      "soldOut": "Gerade ist nichts mehr da",
+      "soldOutText": "Alles, was bisher abgegeben wurde, ist verkauft."
+    },
     "toEvent": "Zum Basar"
   },
   "hero": {
@@ -661,6 +668,8 @@
     "lead": "Gib deine Postleitzahl oder deinen Ort ein – wir zeigen dir Basare im Umkreis.",
     "where": "PLZ oder Ort",
     "wherePlaceholder": "z. B. 89073 oder Ulm",
+    "whereOrName": "PLZ, Ort oder Name des Basars",
+    "whereOrNamePlaceholder": "PLZ, Ort oder Basar",
     "search": "Suchen",
     "radius": "Umkreis",
     "anyDistance": "Egal",
@@ -668,7 +677,7 @@
     "myLocation": "Meinen Standort verwenden",
     "here": "deinem Standort",
     "locationFailed": "Dein Standort ließ sich nicht bestimmen. Gib stattdessen PLZ oder Ort ein.",
-    "unknownPlace": "„{{query}}“ kennen wir nicht. Versuch es mit der Postleitzahl.",
+    "unknownPlace": "„{{query}}“ finden wir weder als Ort noch als Basar. Versuch es mit der Postleitzahl.",
     "when": {
       "label": "Wann",
       "upcoming": "Demnächst",
@@ -704,6 +713,12 @@
     "away": "ca. {{km}} km",
     "nearby": "unter 5 km",
     "noneAround": "Im Umkreis von {{km}} km gibt es gerade keinen Basar, der passt.",
+    "noneNamed": "Zu „{{name}}“ gibt es hier gerade keinen Basar.",
+    "showPast": "Vergangene zeigen",
+    "withName": "mit „{{name}}“ im Namen oder Ort",
+    "withoutPlace_one": "{{count}} Basar fehlt hier, weil seine Postleitzahl nicht bekannt ist.",
+    "withoutPlace_other": "{{count}} Basare fehlen hier, weil ihre Postleitzahl nicht bekannt ist.",
+    "showAll": "Alle Basare zeigen",
     "widen": "Auf {{km}} km erweitern",
     "noneFiltered": "Kein Basar passt zu allen Filtern.",
     "noneAtAll": "Gerade sind keine Basare eingetragen.",
@@ -741,15 +756,27 @@
   },
   "alert": {
     "button": "Benachrichtigen",
+    "buttonGuest": "Bei neuen Basaren benachrichtigen",
+    "emptyText": "Oder warte einfach ab: Wir schreiben dir, sobald es hier einen neuen Basar gibt.",
+    "guestHint": "Dafür brauchst du ein kostenloses Konto.",
     "buttonOn": "{{place}} · {{km}} km",
     "buttonOnLabel": "Mails zu neuen Basaren: {{place}}, {{km}} km. Ändern",
     "title": "Neue Basare per E-Mail",
-    "text": "Du bekommst eine Mail, sobald du dich bei einem Basar im Umkreis als Verkäufer anmelden kannst.",
+    "text": "Du bekommst eine Mail, sobald es im Umkreis einen passenden Basar gibt.",
+    "interest": {
+      "label": "Was möchtest du dort?",
+      "sell": "Verkaufen",
+      "sellHint": "Mail, sobald du dich als Verkäufer anmelden kannst",
+      "shop": "Einkaufen",
+      "shopHint": "Mail, sobald der Basar hier zu finden ist",
+      "both": "Beides",
+      "bothHint": "Beides, möglichst in einer Mail"
+    },
     "notHere": "Deinen Standort speichern wir nicht. Gib stattdessen PLZ oder Ort ein.",
     "enable": "E-Mails einschalten",
     "remove": "Nicht mehr benachrichtigen",
     "forget": "Ort löschen",
-    "saved": "Wir schreiben dir, sobald in der Nähe eine Anmeldung öffnet.",
+    "saved": "Wir schreiben dir, sobald es in der Nähe einen passenden Basar gibt.",
     "removed": "Du bekommst keine Mails zu neuen Basaren mehr."
   },
   "map": {

@@ -916,7 +916,7 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
         .iter()
         .filter_map(|item| item.reservation_id.map(|id| id.0))
         .collect();
-    reservations::picked_up(ctx, &pickups).await?;
+    reservations::picked_up(ctx, &pickups, desk_sale.id).await?;
     notify_sellers(ctx, &event, &sold).await?;
     let proof_token = proofs::create(ctx, &event, &sold, args.proofs.as_deref()).await?;
     let result = CartResult {
@@ -1388,7 +1388,7 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             .iter()
             .filter_map(|item| item.reservation_id.map(|id| id.0))
             .collect();
-        reservations::picked_up(ctx, &pickups).await?;
+        reservations::picked_up(ctx, &pickups, desk_sale.id).await?;
         if !sold.is_empty() {
             let event = docs::event(ctx.conn(), event_id)
                 .await?

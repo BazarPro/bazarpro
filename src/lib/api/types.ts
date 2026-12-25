@@ -656,6 +656,16 @@ export type PurchaseReceipt = {
   /** Paid at an offline desk, but not booked: the team still has to settle it */
   unbooked: { title: string; amount: number }[];
 };
+/** What the buyer gets of it, printed, as a PDF or behind the link of a reservation. */
+export type BuyerReceipt = Pick<
+  PurchaseReceipt,
+  'number' | 'eventTitle' | 'eventPlace' | 'soldAt' | 'paymentMethod' | 'total'
+> & {
+  items: Pick<
+    PurchaseReceipt['items'][number],
+    'title' | 'amount' | 'directSale' | 'cancelledAt'
+  >[];
+};
 export type ProofSelection = { productId: string; coding?: string };
 export type EventFeatures = {
   purchaseProofs?: ProofSettings;
@@ -727,7 +737,21 @@ export type PublicReservation = {
     releasedAs?: ReservationItemEnd;
   }[];
   total: number;
+  /** Picked up: what was paid at the cash desk */
+  receipt?: Omit<BuyerReceipt, 'eventTitle' | 'eventPlace'>;
 };
+
+/** Entry of "my reservations" of an account. */
+export type MyReservation = Pick<PublicReservation, 'status' | 'number' | 'pickupUntil'> & {
+  _id: Id<'reservations'>;
+  itemCount: number;
+  eventTitle: string;
+  startDate: number;
+  endDate: number;
+};
+
+/** With the link of the mail, or signed in with its address */
+export type ReservationKey = { token: string } | { reservationId: Id<'reservations'> };
 
 export type TeamReservation = {
   _id: Id<'reservations'>;
@@ -1223,11 +1247,15 @@ export interface SourceSeller {
   conflict?: 'known' | 'excluded' | 'numberTaken';
 }
 
-/** The place a seller waits for bazaars around (#445) */
+/** What somebody waits for: bazaars to sell at, to shop at, or both (#487) */
+export type AlertInterest = 'sell' | 'shop' | 'both';
+
+/** The place somebody waits for bazaars around (#445) */
 export interface BazaarAlert {
   /** As the search shows it: "89073", "6900 (AT)", "Ulm" */
   place: string;
   radiusKm: number;
+  interest: AlertInterest;
   enabled: boolean;
 }
 
@@ -1309,11 +1337,15 @@ export interface Api {
     confirm: FunctionReference<'mutation', { token: string }, { joined: number; missed: string[] }>;
     withdraw: FunctionReference<'mutation', { token: string; entryId: string }, null>;
   };
-  /** Mails about newly opened registrations near a place (#445) */
+  /** Mails about new bazaars and opened registrations near a place (#445, #487) */
   bazaarAlerts: {
     getMine: FunctionReference<'query', EmptyObject, BazaarAlert | null>;
     /** Switches the mails on as well */
-    save: FunctionReference<'mutation', { place: string; radiusKm: number }, null>;
+    save: FunctionReference<
+      'mutation',
+      { place: string; radiusKm: number; interest: AlertInterest },
+      null
+    >;
     setEnabled: FunctionReference<'mutation', { enabled: boolean }, null>;
     remove: FunctionReference<'mutation', EmptyObject, null>;
   };
@@ -3794,8 +3826,15 @@ export interface Api {
       { confirmBy: number }
     >;
     getByToken: FunctionReference<'query', { token: string }, PublicReservation | null>;
-    confirm: FunctionReference<'mutation', { token: string }, { number: number }>;
-    cancel: FunctionReference<'mutation', { token: string }, { success: boolean }>;
+    /** Of the account with the address, open ones first */
+    getMine: FunctionReference<'query', EmptyObject, MyReservation[]>;
+    getMyReservation: FunctionReference<
+      'query',
+      { reservationId: Id<'reservations'> },
+      PublicReservation | null
+    >;
+    confirm: FunctionReference<'mutation', ReservationKey, { number: number }>;
+    cancel: FunctionReference<'mutation', ReservationKey, { success: boolean }>;
     listForTeam: FunctionReference<
       'query',
       { eventId: Id<'events'> },

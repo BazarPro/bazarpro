@@ -13,7 +13,13 @@ const LAST_PATH_KEY: Record<UserRole, string> = {
 
 /** Pages with an entry in the side menu of a role (src/components/layout/useNavigation.ts) */
 const MENU_PAGES: Record<UserRole, RegExp[]> = {
-  participant: [/^\/$/, /^\/my-products$/, /^\/my-sales$/, /^\/browse-events$/],
+  participant: [
+    /^\/$/,
+    /^\/my-products$/,
+    /^\/my-sales$/,
+    /^\/my-reservations$/,
+    /^\/browse-events$/,
+  ],
   organizer: [
     /^\/my-events$/,
     /^\/events\/view\/[^/]+(\/(sellers|products|checkout|cash|promo|settings))?$/,
@@ -53,6 +59,7 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
     if (
       pathname.startsWith('/my-products') ||
       pathname.startsWith('/my-sales') ||
+      pathname.startsWith('/my-reservations') ||
       pathname.startsWith('/browse-events') ||
       pathname.startsWith('/products/new') ||
       pathname.startsWith('/products/edit')

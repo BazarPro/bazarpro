@@ -70,7 +70,8 @@ export function EventHero({
       </div>
       <div className="relative col-start-1 row-start-1 bg-gradient-to-t from-black/85 via-black/55 to-black/15 flex items-end">
         <div className="p-6 pt-10 md:p-10 text-white w-full flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
+          {/* A long word breaks instead of pushing the button out of the picture (#496) */}
+          <div className="min-w-0 wrap-anywhere">
             {status && (
               <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tag px-2.5 py-0.5 text-xs font-bold text-tag-foreground shadow">
                 {status}
@@ -92,7 +93,7 @@ export function EventHero({
             </div>
           </div>
           {hasActions && (
-            <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center md:max-w-1/2 md:shrink-0">
               {publicEventButton}
               {children}
             </div>

@@ -45,7 +45,7 @@
     "labelsDirect": "Print labels and bring them to setup",
     "labelsText": "The organizer tells you when to hand in",
     "labelsTextDirect": "The organizer will tell you when setup is",
-    "dropoff": "Hand-in from {{date}}",
+    "dropoff": "Drop-off from {{date}}",
     "setup": "Setup from {{date}}",
     "payout": "Sale and payout",
     "payoutDirect": "Sales and settlement",

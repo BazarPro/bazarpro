@@ -5,8 +5,10 @@ import type { Doc } from '../lib/api/types';
 import {
   CONDITIONS,
   WHEN,
+  eventPosition,
   loadPlaces,
   locate,
+  matchesName,
   searchBazaars,
   type Condition,
   type Origin,
@@ -79,7 +81,13 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `here` follows the address
     [places, query, params.get('at'), here?.label]
   );
-  const unknown = !!places && !!query && !here && !origin;
+  // No place: the name of a bazaar or its hall, "Lindenhalle"
+  const named = useMemo(() => {
+    if (!places || !query || origin) return undefined;
+    const found = events?.filter((event) => matchesName(event, query));
+    return found?.length ? found : undefined;
+  }, [places, query, origin, events]);
+  const unknown = !!places && !!query && !origin && !!events && !named;
 
   const update = (changes: Record<string, string | undefined>, keepScroll = false) =>
     setParams(
@@ -95,21 +103,26 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     );
 
   const now = useNow();
-  const results = useMemo(
-    () =>
-      !events
-        ? undefined
-        : // An unknown place filters nothing: all bazaars by date, the field says why
-          searchBazaars(events, {
-            places,
-            origin,
-            radius,
-            filters: { when, conditions, categories: chosenCategories },
-            categories,
-            now,
-          }),
+  const [results, unplaced] = useMemo(
+    () => {
+      if (!events) return [undefined, 0];
+      const options = {
+        places,
+        origin,
+        radius,
+        filters: { when, conditions, categories: chosenCategories },
+        categories,
+        now,
+      };
+      // An unknown place filters nothing: all bazaars by date, the field says why
+      const found = searchBazaars(named ?? events, options);
+      if (!origin || !places) return [found, 0];
+      // Without a known address they could be around the corner: said below the results
+      const anywhere = searchBazaars(events, { ...options, origin: undefined });
+      return [found, anywhere.filter(({ event }) => !eventPosition(places, event)).length];
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the arrays follow the address
-    [events, places, origin?.label, unknown, radius, when, params, categories, now]
+    [events, named, places, origin?.label, radius, when, params, categories, now]
   );
 
   return {
@@ -122,6 +135,10 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     conditions,
     chosenCategories,
     results,
+    /** The text is the name of these bazaars, not a place */
+    named: !!named,
+    /** Bazaars left out around a place, as nobody knows where they are */
+    unplaced,
     filtered: conditions.length > 0 || chosenCategories.length > 0 || when !== 'upcoming',
     search: (text: string) =>
       // Another place: the map goes there, not to where it was before

@@ -13,7 +13,7 @@
     "buyer": "My offers and questions",
     "reminders": "Bazaar reminders",
     "organizer": "Messages from the organizer",
-    "nearby": "New registrations near you"
+    "nearby": "New bazaars near you"
   },
   "common": {
     "unknown": "Unknown",
@@ -323,7 +323,7 @@
   "reminder": {
     "bazaar": "Bazaar",
     "location": "Location",
-    "dropoff": "Hand-in",
+    "dropoff": "Drop-off",
     "setup": "Setup",
     "yourNumber": "Your number",
     "yourItems": "Your items",
@@ -331,7 +331,7 @@
     "dayBefore": {
       "subject": "Almost time: {{event}}",
       "heading": "Everything you need for “{{event}}”",
-      "digitalId": "Show the digital ID from your account at the hand-in, it makes things faster.",
+      "digitalId": "Show the digital ID from your account at the drop-off, it makes things faster.",
       "digitalIdSetup": "Show the digital ID from your account at setup, it makes things faster.",
       "link": "My items",
       "labels": "Print the labels under “My items” beforehand and attach them to the items."
@@ -546,6 +546,17 @@
     }
   },
   "nearby": {
+    "shop": {
+      "one": {
+        "subject": "New bazaar: {{event}}",
+        "text": "“{{event}}” takes place near you. Its page has everything you need to know for shopping there."
+      },
+      "many": {
+        "subject": "{{count}} new bazaars near you",
+        "text": "There are {{count}} new bazaars near you:",
+        "sell": "registration for sellers open"
+      }
+    },
     "one": {
       "subject": "Registration open: {{event}}",
       "heading": "New bazaar near you",

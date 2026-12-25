@@ -1637,6 +1637,11 @@
       "again": "Noch einmal üben"
     }
   },
+  "reservationTimes": {
+    "title": "So kann niemand etwas reservieren",
+    "beforeDropoff": "Reservieren endet am {{end}}, die Abgabe beginnt erst am {{dropoff}}. Reservieren lassen sich nur angenommene Artikel. Verschiebt „Reservieren bis“ hinter den Beginn der Abgabe oder nehmt Artikel schon vorher an.",
+    "beforeStart": "Reservieren endet am {{end}}, noch vor dem Basar. Reservieren lassen sich nur Artikel, die ihr bis dahin angenommen habt. Nehmt sie rechtzeitig an oder verschiebt „Reservieren bis“."
+  },
   "reservations": {
     "title": "Reservierungen",
     "menu": "Reservierungen",

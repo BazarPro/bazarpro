@@ -189,7 +189,16 @@ async fn reserved_confirmed_packed_and_picked_up(db: PgPool) {
     .await
     .ok();
     assert!(desk.purchase(ski).await.is_some());
-    assert_eq!(view(&desk.app, &token).await["status"], "pickedUp");
+    let done = view(&desk.app, &token).await;
+    assert_eq!(done["status"], "pickedUp");
+    // The receipt: what was paid, not what stayed behind (#493)
+    let receipt = &done["receipt"];
+    assert_eq!(receipt["total"], 50.0);
+    assert_eq!(receipt["items"].as_array().unwrap().len(), 1);
+    assert_eq!(receipt["items"][0]["title"], "Ski");
+    assert_eq!(receipt["paymentMethod"], "cash");
+    assert!(receipt["soldAt"].is_number() && receipt["number"].is_string());
+    assert!(receipt.get("cashier").is_none(), "{receipt}");
     assert_eq!(reserved(&desk).await, 0);
     sweep(&desk).await;
     assert_eq!(
@@ -904,4 +913,126 @@ async fn a_moved_bazaar_keeps_reservations_open(db: PgPool) {
     assert!((end as i64 - expected).abs() <= 3_600_000);
     let (ski, _) = desk.item("Ski", 50.0).await;
     reserve(&desk, &[ski], "erika@example.org").await.ok();
+}
+
+/// Whoever comes by the label or a shared link reserves on the page of the item (#462).
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_item_page_knows_the_reservation_times(db: PgPool) {
+    let desk = desk(db).await;
+    let (ski, _) = desk.item("Ski", 50.0).await;
+    let at = |hours: i64| (Utc::now() + Duration::hours(hours)).timestamp_millis();
+    let (start, end, until) = (at(-2), at(2), at(3));
+    let listed = async || {
+        desk.app
+            .query("products.getProduct", json!({ "productId": ski }), None)
+            .await
+            .ok()
+            .body["value"]["activeListing"]["features"]
+            .clone()
+    };
+    exec!(
+        &desk.db,
+        "UPDATE events SET features = features || $2 WHERE id = $1",
+        desk.event,
+        json!({ "reservationsStartAt": start, "reservationsEndAt": end,
+                "reservationsPickupUntil": until })
+    );
+    let features = listed().await;
+    assert_eq!(features["reservations"], true, "{features}");
+    let time = |key: &str| features[key].as_f64().unwrap() as i64;
+    assert_eq!(time("reservationsStartAt"), start);
+    assert_eq!(time("reservationsEndAt"), end);
+    assert_eq!(time("reservationsPickupUntil"), until);
+
+    exec!(
+        &desk.db,
+        "UPDATE events SET features = '{\"publicCatalog\": true}' WHERE id = $1",
+        desk.event
+    );
+    let features = listed().await;
+    assert_eq!(features["reservations"], false);
+    assert!(features.get("reservationsEndAt").is_none(), "{features}");
+}
+
+/// Whoever has an account with the address finds the reservations again without the mails.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_account_finds_its_reservations(db: PgPool) {
+    let desk = desk(db).await;
+    let (ski, _) = desk.item("Ski", 50.0).await;
+    let (boots, relation) = desk.item("Boots", 20.0).await;
+    let (sled, _) = desk.item("Sled", 10.0).await;
+    let erika = fixtures::user(&desk.db, "Erika").await;
+    let session = fixtures::session(&desk.db, erika).await;
+    let stranger = fixtures::session(&desk.db, fixtures::user(&desk.db, "Fremd").await).await;
+    let ask = async |function: &str, args: Value, session: Option<&str>| {
+        desk.app.query(function, args, session).await.ok().body["value"].clone()
+    };
+    let (_, picked) = confirmed(&desk, &[ski, boots], "erika@test.example").await;
+    let list = async |session: Option<&str>| {
+        ask("reservations.getMine", json!({}), session)
+            .await
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    // Anybody can sign up with any address: only a confirmed one counts
+    assert!(list(Some(&session)).await.is_empty());
+    let id = json!({ "reservationId": picked });
+    let one = "reservations.getMyReservation";
+    assert_eq!(ask(one, id.clone(), Some(&session)).await, Value::Null);
+    exec!(&desk.db, "UPDATE users SET email_verified_at = now()");
+
+    let mine = list(Some(&session)).await;
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0]["status"], "confirmed");
+    assert_eq!(mine[0]["number"], 1);
+    assert_eq!(mine[0]["itemCount"], 2);
+    let detail = ask(one, id.clone(), Some(&session)).await;
+    assert_eq!(detail["total"], 70.0);
+    for other in [None, Some(stranger.as_str())] {
+        assert!(list(other).await.is_empty());
+        assert_eq!(ask(one, id.clone(), other).await, Value::Null);
+        for function in ["reservations.cancel", "reservations.confirm"] {
+            let refused = desk.app.mutation(function, id.clone(), other).await;
+            assert_eq!(refused.status, StatusCode::NOT_FOUND, "{function}");
+        }
+    }
+    desk.cart(
+        json!([{ "eventProductId": relation, "reservationId": picked }]),
+        None,
+    )
+    .await
+    .ok();
+    let detail = ask(one, id, Some(&session)).await;
+    assert_eq!(detail["receipt"]["total"], 20.0);
+    assert_eq!(list(Some(&session)).await[0]["itemCount"], 1);
+
+    // Confirmed and called off from the account
+    reserve(&desk, &[sled], "erika@test.example").await.ok();
+    let mine = list(Some(&session)).await;
+    assert_eq!(mine[0]["status"], "pending", "open ones first");
+    let id = json!({ "reservationId": mine[0]["_id"] });
+    let number = desk
+        .app
+        .mutation("reservations.confirm", id.clone(), Some(&session))
+        .await
+        .ok();
+    assert_eq!(number.body["value"]["number"], 2);
+    desk.app.run_jobs().await;
+    let path = format!("/my-reservations/{}", mine[0]["_id"].as_str().unwrap());
+    assert!(
+        desk.app
+            .sent
+            .lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .text
+            .contains(&path)
+    );
+    desk.app
+        .mutation("reservations.cancel", id, Some(&session))
+        .await
+        .ok();
+    assert_eq!(list(Some(&session)).await[0]["status"], "cancelled");
 }
