@@ -151,7 +151,7 @@ export function ReservationDialog({
                     </li>
                   ))}
                 </ul>
-                <p className="flex justify-between border-t py-2.5 pl-3 pr-13 text-sm font-semibold">
+                <p className="flex justify-between border-t py-2.5 pl-3 pr-12 text-sm font-semibold">
                   <span>{t('dialog.total')}</span>
                   <span className="tabular-nums">{formatPrice(total)} €</span>
                 </p>

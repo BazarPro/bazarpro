@@ -77,6 +77,10 @@ Käufer können ihr PDF lokal ergänzen. Nur mit gesonderter freiwilliger Einwil
 
 Die Nachweise einschließlich Freigabezeitpunkt, Version der Einwilligung und gegebenenfalls Widerrufszeitpunkt sind 30 Tage ab Erstellung abrufbar und werden anschließend beim nächsten Bereinigungslauf gelöscht. Bei Stornierung endet der Zugriff sofort. Die getrennten Abrechnungsdaten des Veranstalters unterliegen den unten genannten Fristen.
 
+### Reservierungen aus dem Katalog
+
+Wenn der Veranstalter Reservierungen anbietet, können Besucher Artikel ohne Konto zur Abholung reservieren. Dafür verarbeiten wir Name, E-Mail-Adresse, die ausgewählten Artikel und die Abholnummer, um die Reservierung per E-Mail bestätigen zu lassen, sie bereitzulegen und an der Kasse aufzurufen (Art. 6 Abs. 1 lit. b DSGVO). Namen, Abholnummer und Artikel sieht das Team des Basars, die E-Mail-Adresse nur, wer dort Kontaktdaten sehen darf. Verkäufer und andere Besucher erfahren nicht, wer reserviert hat. Geräte an der Kasse speichern Name, Abholnummer und Artikel für den Betrieb ohne Internet. Über den Link in der E-Mail lässt sich die Reservierung jederzeit stornieren.
+
 ## Veröffentlichte Inhalte und Funktionen bei Veranstaltungen
 
 Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen. Je nach Auswahl werden folgende Daten verarbeitet:
@@ -159,6 +163,7 @@ Ein automatischer Löschlauf prüft täglich diese Fristen:
 | Basare mit festem Nachweis, wer was angeboten hat (z. B. Fahrradbörsen)                                                                      | Anschrift und Kontaktdaten [[3 Jahre, siehe RETENTION_SELLER_RECORD_YEARS]] nach Ende des Jahres des Basars (Verjährung, § 195 BGB), danach bleiben nur Name und Verkäufernummer         |
 | Vor Ort angelegte Verkäufer ohne Konto: E-Mail-Adresse und Telefonnummer                                                                     | [[3 Monate, siehe RETENTION_WALK_IN_CONTACT_DAYS]] nach ihrem letzten Basar                                                                                                              |
 | Verbindung eines Veranstalters mit SumUp (Händlernummer, Zugangsschlüssel)                                                                   | bis der Veranstalter die Verbindung trennt oder sein Konto löscht                                                                                                                        |
+| Reservierungen aus dem Katalog (Name, E-Mail-Adresse, Artikel, Abholnummer)                                                                  | 14 Tage nach dem Basar, nicht bestätigte 1 Tag nach Ablauf der Bestätigungsfrist                                                                                                         |
 | Einladungen per E-Mail mit der angegebenen Adresse                                                                                           | 2 Tage nachdem sie angenommen, zurückgenommen oder ersetzt wurden, spätestens zum Ende des Basars                                                                                        |
 | Liste der Stammverkäufer (Name, E-Mail-Adresse, Verkäufernummer, Antwort)                                                                    | mit dem Ende des Basars                                                                                                                                                                  |
 | Was das Team eines Basars ohne Internet erledigt hat (z. B. Annahme, interne Notiz)                                                          | 3 Monate nach dem Basar                                                                                                                                                                  |

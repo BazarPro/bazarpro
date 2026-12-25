@@ -1,4 +1,4 @@
-Stand: 16.12.2026
+Stand: 25.12.2026
 
 ## § 1 Anbieter, Geltungsbereich, Begriffsbestimmungen
 
@@ -22,7 +22,7 @@ Stand: 16.12.2026
 
 (6) Veranstalter legen für jede Veranstaltung fest, welche Funktionen zur Verfügung stehen, insbesondere Rabatte, Preisvorschläge, ein Mindestpreis für Verhandlungen an der Kasse, öffentliche Fragen an Verkäufer und die Kartenzahlung an der Kasse. Eine Bezahlung über die Plattform findet nicht statt; bezahlt wird vor Ort bei der Veranstaltung, bar oder, wenn der Veranstalter es anbietet, mit Karte (§ 2a).
 
-(7) Nimmt ein Verkäufer einen Preisvorschlag an, kann der Käufer den Artikel während der Veranstaltung zu diesem Preis an der Kasse kaufen. Der Kaufvertrag kommt erst vor Ort zustande. Bis dahin kann der Artikel nicht garantiert werden, etwa wenn er vorher verkauft oder zurückgegeben wird.
+(7) Nimmt ein Verkäufer einen Preisvorschlag an, kann der Käufer den Artikel während der Veranstaltung zu diesem Preis an der Kasse kaufen. Der Kaufvertrag kommt erst vor Ort zustande. Bis dahin kann der Artikel nicht garantiert werden, etwa wenn er vorher verkauft oder zurückgegeben wird. Dasselbe gilt für Artikel, die ein Besucher im Katalog zur Abholung reserviert: Die Reservierung ist kostenlos, verpflichtet nicht zum Kauf und verfällt nach der Frist des Veranstalters.
 
 (8) Mit der Angabe eines Mindestpreises ermächtigt der Verkäufer das Kassenteam des Veranstalters, den Artikel zu einem Preis zwischen Mindestpreis und angegebenem Preis zu verkaufen.
 
