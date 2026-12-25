@@ -319,7 +319,7 @@ export function DocumentUpload({
           <Upload />
           {value.length ? t('documents.chooseMore') : t('documents.choose')}
         </Button>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-balance text-xs text-muted-foreground">
           {full ? t('documents.full', { max }) : t('documents.hint', { max, mb: MAX_MB })}
         </p>
       </div>

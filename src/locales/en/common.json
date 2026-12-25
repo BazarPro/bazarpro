@@ -156,7 +156,7 @@
     "download": "Download",
     "choose": "Choose files",
     "chooseMore": "More files",
-    "hint": "Images or PDF, at most {{max}} files of {{mb}} MB each",
+    "hint": "Images or PDF, at most {{max}} files of {{mb}} MB each",
     "full": "No more than {{max}} files are possible. Remove one first.",
     "title": "Title of file {{number}}",
     "titlePlaceholder": "Title, e.g. site plan",
