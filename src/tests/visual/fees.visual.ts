@@ -106,13 +106,14 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
     }
   } else {
     // Same total, different commission. A previous confirmation must stay invalid.
-    await page.getByRole('main').getByRole('combobox').nth(1).selectOption('negotiated');
-    const prices = page.getByRole('textbox', { name: 'Vereinbarter Preis' });
-    await prices.nth(1).fill('40');
+    const other = page.getByTestId('checkout-line').filter({ hasNotText: 'Marke: Rose' });
+    const price = (item: typeof line) => item.getByRole('textbox', { name: 'Vereinbarter Preis' });
+    await other.getByRole('combobox').selectOption('negotiated');
+    await price(other).fill('40');
     await expect(received).toHaveAccessibleName(/13,00 €/);
     await received.click();
-    await prices.first().fill('30');
-    await prices.nth(1).fill('30');
+    await price(line).fill('30');
+    await price(other).fill('30');
     await expect(received).toHaveAccessibleName(/12,00 €/);
     await expect(received).not.toBeChecked();
     await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
