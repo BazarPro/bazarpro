@@ -91,7 +91,10 @@ async fn the_overview_counts_like_the_lists(db: PgPool) {
     let value = figures(&desk, "getOverview").await;
     assert_eq!(
         value["items"],
-        json!({ "total": 5, "announced": 1, "available": 2, "sold": 2, "returned": 0 })
+        json!({
+            "total": 5, "announced": 1, "available": 2, "released": 0, "sold": 2, "returned": 0,
+            "donated": 0
+        })
     );
     assert_eq!(value["purchases"], 1);
     assert_eq!(value["itemsSold"], 2);

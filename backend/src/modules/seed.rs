@@ -59,6 +59,8 @@ struct EndArgs {
     event_id: Id,
     /// How long ago the bazaar ended
     hours_ago: i32,
+    /// For how long sellers still pick up, so the nightly return leaves the items
+    pickup_hours: Option<i32>,
 }
 
 /// Moves a test bazaar into the past, without the dates around it, e.g. for what happens
@@ -71,12 +73,16 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
         ctx.conn(),
         "UPDATE events SET start_date = now() - make_interval(hours => $2 + 6),
            end_date = now() - make_interval(hours => $2),
-           dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL,
+           dropoff_start = NULL, dropoff_end = NULL,
+           pickup_start = CASE WHEN $3::int IS NOT NULL
+             THEN now() - make_interval(hours => $2) END,
+           pickup_end = now() + make_interval(hours => $3),
            features = features - 'discountStartsAt' - 'itemRegistrationEndsAt'
              - 'reservationsStartAt' - 'reservationsEndAt' - 'reservationsPickupUntil'
          WHERE id = $1",
         args.event_id.0,
-        args.hours_ago
+        args.hours_ago,
+        args.pickup_hours
     );
     ctx.touch(Topic::Event(args.event_id.0));
     Ok(())

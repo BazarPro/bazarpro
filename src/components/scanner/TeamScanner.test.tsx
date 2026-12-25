@@ -14,13 +14,16 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   query: vi.fn(),
   permissions: ['intake', 'sale'],
+  event: {} as object,
+  donate: vi.fn(),
 }));
 vi.mock('../../lib/api/react', () => ({
   useApiClient: () => ({ query: state.query }),
-  useMutation: () => vi.fn(),
+  useMutation: (ref: FunctionReference<'mutation'>) =>
+    getFunctionName(ref) === 'donations.confirm' ? state.donate : vi.fn(),
   useQuery: (ref: FunctionReference<'query'>) =>
     ({
-      'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000 },
+      'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000, ...state.event },
       'eventRoles.getVendorsForEvent': [
         { _id: 'v1', name: 'Erika Muster', sellerNumber: 7, detailsRecorded: true },
         { _id: 'v2', name: 'Paul Beispiel', sellerNumber: 8 },
@@ -68,6 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   state.permissions = ['intake', 'sale'];
+  state.event = {};
   state.run.mockResolvedValue({ queued: false });
   state.query.mockResolvedValue(null);
   state.products = Array.from({ length: 10 }, (_, n) => ({
@@ -137,6 +141,43 @@ describe('TeamScanner (#412)', () => {
     state.scan(label(99));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.queryByTestId('scanned-item')).toBeNull();
+  });
+
+  describe('sorting back after a bazaar with donations (#423)', () => {
+    beforeEach(() => {
+      state.permissions = ['return', 'sale'];
+      state.event = {
+        endDate: Date.now() - 1000,
+        features: { donations: true, donationPurpose: 'Kleiderkammer' },
+      };
+      for (const product of state.products) product.status = 'available';
+    });
+
+    it('confirms a released item as donated', async () => {
+      Object.assign(state.products[1], { donationReleased: true });
+      renderScanner();
+      state.scan(label(1));
+      fireEvent.click(await screen.findByRole('button', { name: 'Als Spende einsortiert' }));
+      await waitFor(() =>
+        expect(state.donate).toHaveBeenCalledWith({ eventId: 'e1', productIds: [id(1)] })
+      );
+      expect(screen.getByText('Für: Kleiderkammer')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Zurückgeben' })).toBeNull();
+    });
+
+    it('sends every other item back', async () => {
+      renderScanner();
+      state.scan(label(2));
+      fireEvent.click(await screen.findByRole('button', { name: 'Zurückgeben' }));
+      expect(screen.getByText('Nicht freigegeben: geht zurück')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(state.run.mock.calls[0][0].args).toEqual({
+          eventProductId: 'ep2',
+          status: 'returned',
+        })
+      );
+      expect(state.donate).not.toHaveBeenCalled();
+    });
   });
 });
 

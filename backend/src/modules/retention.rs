@@ -145,9 +145,9 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     Ok(Done::of(events.len(), args.size()))
 }
 
-/// Settlement over: sold items go with their images, questions and offers; the sales keep
-/// title, category and seller (#167). So do the questions and offers of returned items,
-/// the notes on sellers and the record of accepted items unless the bazaar keeps one
+/// Settlement over: sold and donated items go with their images, questions and offers; the
+/// sales keep title, category and seller (#167). So do the questions and offers of returned
+/// items, the notes on sellers and the record of accepted items unless the bazaar keeps one
 /// (fixedSellerData).
 async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<Uuid> = sql_scalar!(
@@ -164,11 +164,14 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
             fetch_all,
             ctx.conn(),
             "SELECT i.file_id FROM product_images i
-             JOIN purchases pu ON pu.product_id = i.product_id WHERE pu.event_id = $1",
+             JOIN purchases pu ON pu.product_id = i.product_id WHERE pu.event_id = $1
+             UNION SELECT i.file_id FROM product_images i
+             JOIN event_products ep ON ep.product_id = i.product_id
+             WHERE ep.event_id = $1 AND ep.status = 'donated'",
             event
         );
         // Relations, images, offers and questions go with the product (foreign keys)
-        let deleted: Vec<(Uuid, Uuid)> = sql_as!(
+        let mut deleted: Vec<(Uuid, Uuid)> = sql_as!(
             fetch_all,
             ctx.conn(),
             "DELETE FROM products p USING purchases pu
@@ -176,7 +179,23 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
              RETURNING p.id, p.vendor_id",
             event
         );
-        for table in ["product_questions", "product_offers", "seller_notes"] {
+        // Donated ones are gone as well (#423)
+        let donated: Vec<(Uuid, Uuid)> = sql_as!(
+            fetch_all,
+            ctx.conn(),
+            "DELETE FROM products p USING event_products ep
+             WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'donated'
+             RETURNING p.id, p.vendor_id",
+            event
+        );
+        deleted.extend(donated);
+        // Pickup passes (#420): what was handed over by one is settled
+        for table in [
+            "product_questions",
+            "product_offers",
+            "seller_notes",
+            "pickup_passes",
+        ] {
             sql_exec!(
                 ctx.conn(),
                 sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE event_id = $1")),

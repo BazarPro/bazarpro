@@ -19,6 +19,7 @@ const ROLELESS = [
 const VISITOR = [
   '/events/new',
   '/invite/',
+  '/pickup/',
   '/reservation',
   '/slot/',
   '/volunteer/',

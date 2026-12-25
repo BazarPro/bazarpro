@@ -52,7 +52,13 @@ export default defineConfig({
               test: /\/src\/locales\/[^/]+\/(?!mail\.json)[^/]+\.json$/,
               name: (id: string) => {
                 const [, locale, file] = id.match(/\/locales\/([^/]+)\/([^/]+)\.json$/) ?? [];
-                const team = ['organizer', 'admin', 'onboarding'].includes(file);
+                const team = [
+                  'organizer',
+                  'admin',
+                  'onboarding',
+                  'dashboard',
+                  'leftovers',
+                ].includes(file);
                 return `texts-${locale}${team ? '-team' : ''}`;
               },
             },

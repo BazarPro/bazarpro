@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
   Check,
+  Gift,
+  HandHelping,
   Image as ImageIcon,
   List,
   MoreHorizontal,
@@ -22,7 +24,8 @@ import { getEventProductStatusTitle } from '../../lib/eventProductStatus';
 import { useOfflineIntake } from '../../lib/offlineActions';
 import { formatItemPrice } from '../../lib/productDisplay';
 import type { HelperPermission } from '../../shared/constants';
-import { discountedPrice } from '../../shared/eventFeatures';
+import { awaitsDonation, isStillThere } from '../../lib/donations';
+import { discountedPrice, resolveEventFeatures } from '../../shared/eventFeatures';
 import { FeeGroupCheck } from '../sellers/FeeGroupCheck';
 import { SellerIdCheck } from '../sellers/SellerIdCheck';
 import { Button } from '../ui/button';
@@ -93,6 +96,19 @@ export function ScannedItemCard({
   // The intake compares the details with the ID card and checks a self-declared group first
   const idCheck = announced && vendor?.detailsRecorded === false;
   const groupCheck = announced && !!vendor?.feeGroup?.pending;
+  // Sorting back after a bazaar that takes donations (#423): every item gets a clear answer
+  const features = event ? resolveEventFeatures(event) : undefined;
+  const mayDonate = !sold && can('return') && awaitsDonation(item, event?.endDate, now);
+  const goesBack =
+    !!features?.donations &&
+    !!event &&
+    event.endDate < now &&
+    status === 'available' &&
+    !item.donationReleased &&
+    !paid &&
+    can('return');
+  const released =
+    !sold && !!item.donationReleased && (status === 'announced' || isStillThere(item));
   const chosen = locations.some((l) => l._id === location) ? location : null;
   const seller = [
     vendor?.sellerNumber && i18n.t('sellerNumberShort', { number: vendor.sellerNumber }),
@@ -131,6 +147,20 @@ export function ScannedItemCard({
     setAccepted(queued ? 'offline' : 'online');
     onAccepted();
     await saveNote();
+  };
+
+  const donate = () =>
+    performAction('donate', {
+      eventId: event?._id,
+      productId: item._id,
+      label: item.title,
+    });
+  const giveBack = async () => {
+    const { queued } = await performAction('return', {
+      eventProductId: item.eventProductId,
+      label: item.title,
+    });
+    if (queued) toast.success(t('products.offline.saved'));
   };
 
   const rejectItem = async () => {
@@ -245,7 +275,65 @@ export function ScannedItemCard({
         </form>
       )}
 
-      {announced && !accepted ? (
+      {(mayDonate || goesBack || released || item.donationLabelOutdated) && (
+        <div className="space-y-1 text-sm">
+          {(mayDonate || released) && (
+            <p className="flex items-start gap-2 font-medium">
+              <Gift className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0">
+                {t('team.released', { ns: 'leftovers' })}
+                {features?.donationPurpose && (
+                  <span className="block break-words font-normal text-muted-foreground">
+                    {t('team.purpose', { ns: 'leftovers', purpose: features.donationPurpose })}
+                  </span>
+                )}
+              </span>
+            </p>
+          )}
+          {goesBack && (
+            <p className="flex items-start gap-2 font-medium">
+              <HandHelping className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {t('team.goesBack', { ns: 'leftovers' })}
+            </p>
+          )}
+          {item.donationLabelOutdated && (status === 'announced' || isStillThere(item)) && (
+            <p className="text-warning-soft-foreground">
+              {t('team.labelOutdated', { ns: 'leftovers' })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {mayDonate ? (
+        <>
+          {intake.offline && (
+            <p className="text-sm text-warning-soft-foreground">
+              {t('team.offline', { ns: 'leftovers' })}
+            </p>
+          )}
+          <Button
+            size="lg"
+            className="h-12 w-full"
+            loading={isSubmitting}
+            // Only the backend knows what the seller wants by now
+            disabled={isSubmitting || intake.offline}
+            onClick={() => void donate()}
+          >
+            {!isSubmitting && <Gift className="size-5" />} {t('team.confirm', { ns: 'leftovers' })}
+          </Button>
+        </>
+      ) : goesBack ? (
+        <Button
+          size="lg"
+          variant="outline"
+          className="h-12 w-full"
+          loading={isSubmitting}
+          disabled={isSubmitting}
+          onClick={() => void giveBack()}
+        >
+          {!isSubmitting && <HandHelping className="size-5" />} {t('list.return')}
+        </Button>
+      ) : announced && !accepted ? (
         <div className="flex flex-wrap gap-2">
           {locations.length > 0 && (
             <Select

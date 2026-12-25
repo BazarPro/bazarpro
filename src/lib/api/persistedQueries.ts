@@ -7,10 +7,12 @@
  */
 
 /**
- * Answers with bank details stay in memory: they are encrypted in the database and should
- * not lie around on every device of a seller (#421).
+ * Stay in memory: answers with bank details, which are encrypted in the database and should
+ * not lie around on every device of a seller (#421), and those about pickup passes, whose
+ * key holds the pass itself and which count only while checked with the backend (#420).
  */
-const isPrivate = (key: string) => key.startsWith('payouts.');
+const PRIVATE = ['payouts.', 'pickupPasses.'];
+const isPrivate = (key: string) => PRIVATE.some((start) => key.startsWith(start));
 
 export type PersistedAnswer = { value: unknown; at: number };
 

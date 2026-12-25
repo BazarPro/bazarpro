@@ -32,6 +32,10 @@ export interface MyProductCardProduct {
   price: number;
   productCategory: Id<'categories'>;
   sold: boolean;
+  /** Kept by a bazaar as a donation (#423) */
+  donated?: boolean;
+  /** Bazaars that may keep it as a donation when it does not sell */
+  donationEvents?: string[];
   /** When its label was last printed; none: "label missing" */
   labelPrintedAt?: number;
   isLocked: boolean;
@@ -148,8 +152,9 @@ export function MyProductCard({
 
   // The label is only needed until the item is sold; printing all of them is in the header,
   // so here a quiet icon beside the menu
+  const gone = product.sold || !!product.donated;
   const qrButton = () =>
-    !product.sold && (
+    !gone && (
       <Button
         variant="ghost"
         size="sm"
@@ -215,10 +220,10 @@ export function MyProductCard({
             images={product.images}
             imageSrc={product.imageSrc}
             size="sm"
-            dimmed={product.sold}
+            dimmed={gone}
             className="h-11 w-11 rounded-md sm:h-12 sm:w-12"
           />
-          {product.sold && <SoldStamp small />}
+          {gone && <GoneStamp small donated={!product.sold} />}
         </div>
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -247,10 +252,10 @@ export function MyProductCard({
           title={product.title}
           images={product.images}
           imageSrc={product.imageSrc}
-          dimmed={product.sold}
+          dimmed={gone}
           className="aspect-[2/1] sm:aspect-[16/10]"
         />
-        {product.sold && <SoldStamp />}
+        {gone && <GoneStamp donated={!product.sold} />}
         {checkbox && <div className="absolute left-3 top-3">{checkbox}</div>}
         <MyProductAlerts
           product={product}
@@ -309,7 +314,7 @@ export function MyProductCard({
   );
 }
 
-function SoldStamp({ small = false }: { small?: boolean }) {
+function GoneStamp({ small = false, donated }: { small?: boolean; donated: boolean }) {
   const { t } = useTranslation('seller');
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
@@ -319,7 +324,7 @@ function SoldStamp({ small = false }: { small?: boolean }) {
           small ? 'px-1.5 py-px text-[0.6rem]' : '-rotate-3 px-4 py-1.5 text-sm'
         )}
       >
-        {t('card.sold')}
+        {donated ? t('list.donated', { ns: 'leftovers' }) : t('card.sold')}
       </span>
     </div>
   );

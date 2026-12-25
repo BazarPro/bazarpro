@@ -881,6 +881,9 @@ struct FeaturesArgs {
     time_slots: Option<bool>,
     /// Further dates, only announced (#422); absent (older apps): the stored ones stay
     extra_dates: Option<Vec<ExtraDateArgs>>,
+    /// Absent (older apps): switch and purpose stay as stored
+    donations: Option<bool>,
+    donation_purpose: Option<String>,
     public_catalog: Option<bool>,
     #[serde(default, with = "serde_with::rust::double_option")]
     required_fields: Option<Option<Vec<String>>>,
@@ -992,6 +995,8 @@ fn sanitize_extra_dates(dates: Vec<ExtraDateArgs>) -> AppResult<Value> {
     })
 }
 
+/// Characters of what the donations are for, e.g. "Kleiderkammer der Gemeinde"
+const MAX_DONATION_PURPOSE: usize = 120;
 /// Most prefixes a bazaar's region may have; the map joins whole areas to shorter ones
 const MAX_POSTAL_PREFIXES: usize = 500;
 
@@ -1601,6 +1606,29 @@ fn sanitize_features(
                 .unwrap_or(Value::Null),
         },
     );
+    let donations = features
+        .donations
+        .or(previous_bool("donations"))
+        .unwrap_or(false);
+    let purpose = match features.donation_purpose {
+        Some(purpose) => purpose.trim().to_owned(),
+        None => previous
+            .and_then(|p| p.get("donationPurpose"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+    };
+    if purpose.chars().count() > MAX_DONATION_PURPOSE {
+        return Err(invalid("donationPurpose"));
+    }
+    // Sellers decide by what becomes of their items
+    if donations && purpose.is_empty() {
+        return Err(AppError::bad_request("donation.purposeMissing"));
+    }
+    put("donations", json!(donations));
+    if !purpose.is_empty() {
+        put("donationPurpose", json!(purpose));
+    }
     let previous_postal = |key: &str| previous.and_then(|p| p.get(key)).cloned();
     let postal_codes = match features.allowed_postal_codes {
         Some(region) => sanitize_postal_region(region.unwrap_or_default())?,

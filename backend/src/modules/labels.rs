@@ -10,7 +10,8 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{self, Event, Product};
-use super::event_products::{find_active_listing, relation};
+use super::donations;
+use super::event_products::{find_active_listing, relation, relations_of_products};
 use super::event_roles::{TEAM, has_any_role_or_admin};
 use super::features::{keeps_seller_numbers, label_mark, shows_price_on_label};
 use crate::error::{AppError, AppResult};
@@ -54,6 +55,8 @@ struct Label {
     seller_number: Option<i32>,
     size: Option<String>,
     price: Option<Decimal>,
+    /// The seller leaves it to the bazaar when it does not sell (#423): a small mark
+    donation: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -82,6 +85,8 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
         None => None,
     };
     let now = Utc::now();
+    let ids: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();
+    let relations = relations_of_products(ctx.conn(), &ids).await?;
     for id in &args.product_ids {
         let Some(product) = docs::product(ctx.conn(), id.0).await? else {
             continue;
@@ -107,15 +112,33 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
         };
         sql_exec!(
             ctx.conn(),
-            "UPDATE products SET label_printed_at = now(), label_seller_id = $2 WHERE id = $1",
+            "UPDATE products SET label_printed_at = now(), label_seller_id = $2,
+               label_donation_event = $3 WHERE id = $1",
             product.id,
-            numbered.map(|(seller, _)| seller)
+            numbered.map(|(seller, _)| seller),
+            label_event
+                .filter(|event| is_released(&relations, event, product.id, now))
+                .map(|event| event.id)
         );
         ctx.touch(Topic::Product(product.id));
         ctx.touch(Topic::User(product.vendor_id));
     }
     ctx.touch(Topic::Table("products"));
     Ok(())
+}
+
+/// Whether the label of the item for `event` gets the donation mark.
+fn is_released(
+    relations: &HashMap<Uuid, Vec<docs::EventProduct>>,
+    event: &Event,
+    product: Uuid,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    relations
+        .get(&product)
+        .into_iter()
+        .flatten()
+        .any(|r| r.event_id == event.id && donations::released_at(r, event, now))
 }
 
 /// The seller's participation and number, where the labels of the bazaar show it.
@@ -133,7 +156,8 @@ async fn numbered_seller(
 }
 
 /// An item announced at `event`: a label with the number of another bazaar does not fit
-/// there, and one without a number does not fit a bazaar that sorts by numbers.
+/// there, and one without a number does not fit a bazaar that sorts by numbers. Nor does
+/// one with the donation mark of another bazaar: the choice was for that one only (#423).
 pub async fn outdate_foreign_label(
     ctx: &mut Ctx,
     event: &Event,
@@ -143,9 +167,11 @@ pub async fn outdate_foreign_label(
     sql_exec!(
         ctx.conn(),
         "UPDATE products SET label_printed_at = NULL
-         WHERE id = $1 AND label_printed_at IS NOT NULL AND label_seller_id IS DISTINCT FROM $2",
+         WHERE id = $1 AND label_printed_at IS NOT NULL
+           AND (label_seller_id IS DISTINCT FROM $2 OR label_donation_event <> $3)",
         product.id,
-        numbered.map(|(seller, _)| seller)
+        numbered.map(|(seller, _)| seller),
+        event.id
     );
     Ok(())
 }
@@ -195,6 +221,8 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
         None => false,
     };
     let now = Utc::now();
+    let ids: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();
+    let relations = relations_of_products(ctx.conn(), &ids).await?;
     let mut formats: Vec<String> = Vec::new();
     let mut labels = Vec::new();
     for id in args.product_ids {
@@ -243,7 +271,11 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
                 price = Some(product.price);
             }
         }
+        let donation = label_event
+            .as_ref()
+            .is_some_and(|event| is_released(&relations, event, product.id, now));
         labels.push(Label {
+            donation: donation.then_some(true),
             format: label_format.unwrap_or_default(),
             product_id: product.id,
             size: product

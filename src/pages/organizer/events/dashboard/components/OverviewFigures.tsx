@@ -136,7 +136,8 @@ export function OverviewFigures({
       {
         icon: HandHelping,
         label: t('overview.toReturn'),
-        value: count(items.available),
+        value: count(items.available - items.released),
+        hint: items.released > 0 ? t('overview.toDonate', { count: items.released }) : undefined,
         urgent: items.available > 0,
         to: `${base}/products?tab=available`,
       },

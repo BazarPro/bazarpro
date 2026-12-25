@@ -12,24 +12,33 @@ export type ItemCounts = {
   sold: number;
   /** Unsold and still at the bazaar */
   toReturn: number;
+  /** The same, but it stays as a donation (#423) */
+  toDonate: number;
   returned: number;
+  donated: number;
   rejected: number;
 };
 
-export function countItems(items: { status: string }[]): ItemCounts {
+export function countItems(items: { status: string; donationReleased?: boolean }[]): ItemCounts {
   const count = (status: string) => items.filter((item) => item.status === status).length;
   const announced = count('announced');
-  const toReturn = count('available');
+  const toDonate = items.filter(
+    (item) => item.status === 'available' && item.donationReleased
+  ).length;
+  const toReturn = count('available') - toDonate;
   const sold = count('sold');
   const returned = count('returned');
-  const accepted = toReturn + sold + returned;
+  const donated = count('donated');
+  const accepted = toReturn + toDonate + sold + returned + donated;
   return {
     registered: announced + accepted,
     announced,
     accepted,
     sold,
     toReturn,
+    toDonate,
     returned,
+    donated,
     rejected: count('rejected'),
   };
 }
@@ -62,7 +71,7 @@ export function sellerSteps(
   if (over && items.toReturn > 0) {
     steps.push({ kind: 'return', count: items.toReturn, needs: 'return' });
   }
-  const nothingLeft = items.announced === 0 && items.toReturn === 0;
+  const nothingLeft = items.announced + items.toReturn + items.toDonate === 0;
   // The backend says whether money is due (#330)
   if (vendor.settlement === 'due' && (over || nothingLeft)) {
     const owed = vendor.payout;

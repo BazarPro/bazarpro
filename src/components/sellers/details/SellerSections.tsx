@@ -115,6 +115,8 @@ export function ItemsSection({ items }: { items: ItemCounts }) {
   ] as const;
   const also = [
     items.returned > 0 && t('sellerDetails.alsoReturned', { count: items.returned }),
+    items.toDonate > 0 && t('sellerDetails.alsoToDonate', { count: items.toDonate }),
+    items.donated > 0 && t('sellerDetails.alsoDonated', { count: items.donated }),
     items.rejected > 0 && t('sellerDetails.alsoRejected', { count: items.rejected }),
   ].filter(Boolean);
   return (

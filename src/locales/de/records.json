@@ -34,6 +34,10 @@
       "title": "Zurückgegeben",
       "description": "Der Artikel wurde nicht verkauft und dem Verkäufer ausgehändigt."
     },
+    "donated": {
+      "title": "Gespendet",
+      "description": "Der Artikel wurde nicht verkauft und bleibt als Spende beim Basar, wie der Verkäufer es freigegeben hat."
+    },
     "rejected": {
       "title": "Abgelehnt",
       "description": "Der Artikel wurde nicht rechtzeitig abgegeben und deshalb abgelehnt. Er wird bei diesem Basar nicht angeboten."

@@ -34,6 +34,7 @@ import {
   MAX_DISCOUNT_PERCENT,
   MAX_EXTRA_DATES,
   MAX_EXTRA_DATE_TEXT,
+  MAX_DONATION_PURPOSE,
   itemRegistrationClosesAt,
   resolveEventFeatures,
   type EventFeatures,
@@ -223,6 +224,8 @@ const buildEventSchema = (
         questions: z.boolean(),
         questionsDuringEventOnly: z.boolean(),
         photosOptional: z.boolean(),
+        donations: z.boolean(),
+        donationPurpose: z.string().max(MAX_DONATION_PURPOSE),
         volunteerPlan: z.boolean(),
         timeSlots: z.boolean(),
         extraDates: z
@@ -497,6 +500,10 @@ const buildEventSchema = (
         path: ['features', 'registrationStartsAt'],
       }
     )
+    .refine(({ features }) => !features.donations || !!features.donationPurpose.trim(), {
+      ...zodMessage('features.donationPurposeMissing', 'organizer'),
+      path: ['features', 'donationPurpose'],
+    })
     .refine(
       ({ features: { regionOnly, allowedPostalCodes } }) =>
         !regionOnly || regionSize(allowedPostalCodes) > 0,
@@ -667,6 +674,8 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     questions: features.questions,
     questionsDuringEventOnly: features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose ?? '',
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
     extraDates: (features.extraDates ?? []).map(({ label, start, end, place }) => ({
@@ -775,6 +784,8 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     questionsDuringEventOnly:
       features.publicCatalog && features.questions && features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose.trim(),
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
     // Always sent: an empty list removes them
@@ -944,6 +955,7 @@ const SECTION_FIELDS = {
     'features.maxItemsPerSeller',
     'features.maxItemsTotal',
     'features.maxItemsPerCategory',
+    'features.donationPurpose',
   ],
   fees: [
     'commission',
@@ -2158,6 +2170,10 @@ export function EditEventForm({
         // edit must still send false to turn card payments off again.
         if (!features.cardPayments) delete features.cardPayments;
         if (!features.bankTransfer) delete features.bankTransfer;
+        if (!features.donations) {
+          delete features.donations;
+          delete features.donationPurpose;
+        }
         const newEventId = await createEvent({
           title: data.title,
           description: data.description,

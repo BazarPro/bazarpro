@@ -164,6 +164,8 @@ export interface Docs {
           priceOffers?: boolean | undefined;
           questionsDuringEventOnly?: boolean | undefined;
           photosOptional?: boolean | undefined;
+          donations?: boolean | undefined;
+          donationPurpose?: string | undefined;
           volunteerPlan?: boolean | undefined;
           timeSlots?: boolean | undefined;
           extraDates?: ExtraDate[] | undefined;
@@ -564,7 +566,16 @@ export type EventOverview = {
   placesTaken?: number;
   places?: number;
   /** As the tabs of the item list count them */
-  items: { total: number; announced: number; available: number; sold: number; returned: number };
+  items: {
+    total: number;
+    announced: number;
+    available: number;
+    /** Of the available ones those that stay as a donation */
+    released: number;
+    sold: number;
+    returned: number;
+    donated: number;
+  };
   toSettle: number;
   settled: number;
   purchases: number;
@@ -651,6 +662,8 @@ export type EventFeatures = {
   questions: boolean;
   questionsDuringEventOnly: boolean;
   photosOptional: boolean;
+  donations: boolean;
+  donationPurpose?: string | undefined;
   volunteerPlan: boolean;
   timeSlots: boolean;
   extraDates?: ExtraDate[];
@@ -765,7 +778,28 @@ export type ProductWithEvents = {
   eventStatus?: string | undefined;
   isAvailable?: boolean | undefined;
   sale?: SaleInfo | undefined;
+  /** Kept by a bazaar as a donation (#423): like a sold item it is gone */
+  donated?: boolean | undefined;
+  /** Bazaars that may keep it as a donation when it does not sell */
+  donationEvents?: string[] | undefined;
 };
+
+/** One of the seller's items at a bazaar with what happens to it unsold (#423). */
+export type DonationItem = {
+  productId: Id<'products'>;
+  title: string;
+  price: number;
+  image?: Id<'_storage'> | undefined;
+  size?: string | undefined;
+  status: EventProductStatus;
+  released: boolean;
+  autoReturned: boolean;
+  /** Neither sold, handed back nor donated yet */
+  changeable: boolean;
+};
+
+/** A pass for somebody else to pick up the unsold items (#420). */
+export type PickupPassState = 'valid' | 'expired' | 'revoked' | 'used';
 
 export type ProofItem = {
   /** Missing for a sold item whose product was deleted */
@@ -1441,6 +1475,8 @@ export interface Api {
         productId: Id<'products'>;
         status: EventProductStatus;
         discountPercent: number | undefined;
+        /** Left to the bazaar as a donation when it does not sell (#423) */
+        donationReleased?: boolean | undefined;
       }[]
     >;
     getFixedItemData: FunctionReference<
@@ -1490,6 +1526,10 @@ export interface Api {
         autoReturnedAt?: number | undefined;
         /** Returned by settling the seller; taking that back can restore it (#411) */
         returnedBySettlement?: boolean | undefined;
+        /** The seller leaves it to the bazaar as a donation when it does not sell (#423) */
+        donationReleased?: boolean | undefined;
+        /** The mark on its label does not fit that choice any more */
+        donationLabelOutdated?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -1922,6 +1962,8 @@ export interface Api {
       {
         eventId: Id<'events'>;
         vendorUserId: Id<'users'>;
+        /** Unsold items the team keeps as a donation (#423); the others go back */
+        donatedProductIds?: Id<'products'>[] | undefined;
       },
       { returned: number }
     >;
@@ -2022,6 +2064,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2115,6 +2159,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2210,6 +2256,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2305,6 +2353,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2414,6 +2464,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2514,6 +2566,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2607,6 +2661,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2702,6 +2758,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2782,6 +2840,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -2905,6 +2965,8 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
@@ -3200,8 +3262,94 @@ export interface Api {
           sortCode: number | undefined;
           size: string | undefined;
           price: number | undefined;
+          /** Unsold it stays as a donation (#423) */
+          donation?: boolean | undefined;
         }[];
       }
+    >;
+  };
+  donations: {
+    getMyItems: FunctionReference<'query', { eventId: Id<'events'> }, DonationItem[]>;
+    setReleased: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; productIds: Id<'products'>[]; released: boolean },
+      { updatedCount: number }
+    >;
+    confirm: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; productIds: Id<'products'>[] },
+      { donatedCount: number }
+    >;
+    undo: FunctionReference<
+      'mutation',
+      { eventProductId: Id<'eventProducts'> },
+      { success: boolean }
+    >;
+  };
+  pickupPasses: {
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        /** Unsold items still at the bazaar, without the released donations */
+        openCount: number;
+        possible: boolean;
+        pass?:
+          | {
+              state: PickupPassState;
+              createdAt: number;
+              validUntil: number;
+              usedAt?: number | undefined;
+              returnedCount?: number | undefined;
+            }
+          | undefined;
+      }
+    >;
+    /** The token is only in this answer */
+    create: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'> },
+      { token: string; validUntil: number }
+    >;
+    revoke: FunctionReference<'mutation', { eventId: Id<'events'> }, { success: boolean }>;
+    getByToken: FunctionReference<
+      'query',
+      { token: string },
+      {
+        state: PickupPassState;
+        eventTitle: string;
+        validUntil: number;
+        place?: string | undefined;
+        pickupStart?: number | undefined;
+        pickupEnd?: number | undefined;
+        sellerNumber?: number | undefined;
+      } | null
+    >;
+    check: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; token: string },
+      {
+        state: PickupPassState;
+        eventTitle: string;
+        sellerId: Id<'users'>;
+        sellerNumber?: number | undefined;
+        validUntil: number;
+        usedAt?: number | undefined;
+        returnedCount?: number | undefined;
+        items: {
+          productId: Id<'products'>;
+          title: string;
+          image?: Id<'_storage'> | undefined;
+          locationLabel?: string | undefined;
+        }[];
+        /** Released donations: they stay at the bazaar */
+        donationCount: number;
+      } | null
+    >;
+    handOver: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; token: string; productIds: Id<'products'>[] },
+      { returnedCount: number }
     >;
   };
   messages: {

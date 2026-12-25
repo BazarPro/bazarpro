@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::access::is_platform_admin;
 use super::docs::{self, Event, TAKEN_SQL};
+use super::donations::RELEASED;
 use super::event_roles::{
     Permission, load_vendors_with_calculations, permissions, require_permission, require_team,
 };
@@ -88,8 +89,11 @@ struct ItemCounts {
     total: i64,
     announced: i64,
     available: i64,
+    /// Of the available ones those that stay as a donation instead of going back (#423)
+    released: i64,
     sold: i64,
     returned: i64,
+    donated: i64,
 }
 
 #[skip_serializing_none]
@@ -137,12 +141,16 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     let items: ItemCounts = sql_as!(
         fetch_one,
         ctx.conn(),
-        "SELECT count(*) AS total,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) AS total,
                 count(*) FILTER (WHERE status = 'announced') AS announced,
                 count(*) FILTER (WHERE status = 'available') AS available,
+                count(*) FILTER (WHERE status = 'available' AND {RELEASED}) AS released,
                 count(*) FILTER (WHERE status = 'sold') AS sold,
-                count(*) FILTER (WHERE status = 'returned') AS returned
-         FROM event_products WHERE event_id = $1",
+                count(*) FILTER (WHERE status = 'returned') AS returned,
+                count(*) FILTER (WHERE status = 'donated') AS donated
+         FROM event_products ep WHERE event_id = $1"
+        )),
         id
     );
     let vendors = load_vendors_with_calculations(ctx, id).await?;

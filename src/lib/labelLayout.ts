@@ -37,6 +37,8 @@ export interface LabelText {
   size?: string;
   /** Only when the bazaar prints prices; with discounts the starting price */
   price?: number;
+  /** Unsold it stays as a donation (#423): a small heart */
+  donation?: boolean;
 }
 
 /** "5,00"; prices from 1000 € on are whole euros and go without cents ("1200"). */
@@ -108,8 +110,24 @@ export interface LabelPlan {
   height: number;
   qr: { x: number; y: number; size: number };
   mark?: { x: number; y: number; width: number; height: number };
+  /** The heart of an item released as a donation */
+  heart?: { x: number; y: number; size: number };
   texts: PlacedText[];
 }
+
+/**
+ * The heart in a box of 1 by 1, from its tip at `HEART_TIP` around: Bézier curves, each
+ * relative to the end of the one before, as SVG (`c`) and jsPDF (`lines`) both take them.
+ */
+export const HEART_TIP = { x: 0.5, y: 0.95 };
+export const HEART_CURVES: [number, number, number, number, number, number][] = [
+  [-0.1, -0.1, -0.5, -0.35, -0.5, -0.63],
+  [0, -0.16, 0.12, -0.27, 0.26, -0.27],
+  [0.1, 0, 0.19, 0.05, 0.24, 0.14],
+  [0.05, -0.09, 0.14, -0.14, 0.24, -0.14],
+  [0.14, 0, 0.26, 0.11, 0.26, 0.27],
+  [0, 0.28, -0.4, 0.53, -0.5, 0.63],
+];
 
 /** Width to height of the sorting mark on labels */
 export const MARK_RATIO = 16.9691 / 10.2;
@@ -183,7 +201,16 @@ function planStandard(label: LabelText, measure: MeasureText): LabelPlan {
     });
   }
   if (info) texts.push({ text: info, x: centerX, y: bottom, pt: 10, bold: true, align: 'center' });
-  return { width, height, qr: { x: centerX - qrSize / 2, y: qrY, size: qrSize }, mark, texts };
+  // In the free corner beside the QR code
+  const heart = label.donation ? { x: width - padding - 7, y: padding, size: 7 } : undefined;
+  return {
+    width,
+    height,
+    qr: { x: centerX - qrSize / 2, y: qrY, size: qrSize },
+    mark,
+    heart,
+    texts,
+  };
 }
 
 /** Largest font size from `size` down to `min` pt at which the text fits into `width`. */
@@ -258,10 +285,16 @@ function planSmall(label: LabelText, measure: MeasureText): LabelPlan {
   const lineHeight = 2.45;
   const firstLine = markBottom + 2.6;
   const titleWidth = (text: string) => measure(text, titlePt, false);
+  // The heart stands at the end of the title, which gets narrower
+  const heartSize = 3.6;
+  const heart = label.donation
+    ? { x: right - heartSize, y: markBottom + 0.7, size: heartSize }
+    : undefined;
+  const titleRoom = heart ? textWidth - heartSize - 0.8 : textWidth;
   let maxLines = 2;
-  let lines = wrapText(titleWidth, label.title, textWidth, maxLines);
+  let lines = wrapText(titleWidth, label.title, titleRoom, maxLines);
   while (lines.length > 0 && firstLine + (lines.length - 1) * lineHeight + 0.6 > top - 0.6) {
-    lines = maxLines > 1 ? wrapText(titleWidth, label.title, textWidth, --maxLines) : [];
+    lines = maxLines > 1 ? wrapText(titleWidth, label.title, titleRoom, --maxLines) : [];
   }
   lines.forEach((line, i) =>
     texts.push({
@@ -273,7 +306,7 @@ function planSmall(label: LabelText, measure: MeasureText): LabelPlan {
       align: 'left',
     })
   );
-  return { width, height, qr: { x: padding, y: padding, size: qrSize }, mark, texts };
+  return { width, height, qr: { x: padding, y: padding, size: qrSize }, mark, heart, texts };
 }
 
 /** Everything on one label, relative to its upper left corner. */

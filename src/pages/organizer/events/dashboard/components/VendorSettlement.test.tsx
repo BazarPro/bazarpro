@@ -262,3 +262,32 @@ describe('VendorSettlement: bank transfer (#421)', () => {
     expect(confirmButton()).toHaveProperty('disabled', false);
   });
 });
+
+describe('VendorSettlement: donations (#423)', () => {
+  it('keeps the released items apart and settles with them', async () => {
+    const onSettle = vi.fn().mockResolvedValue(undefined);
+    render(
+      <VendorSettlement
+        vendor={makeVendor(20, false)}
+        commissionPercent={10}
+        itemsToReturn={[
+          { _id: 'p1', title: 'Helm' },
+          { _id: 'p2', title: 'Mantel', donationReleased: true },
+        ]}
+        soldCount={1}
+        returnedCount={0}
+        notHandedInCount={0}
+        isSubmitting={false}
+        onSettle={onSettle}
+        onUndo={vi.fn()}
+      />
+    );
+    const donations = screen.getByTestId('settle-donations');
+    expect(donations).toHaveTextContent('Mantel');
+    expect(donations).not.toHaveTextContent('Helm');
+    fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
+    expect(screen.getByText('Ein Artikel gespendet')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Erledigt, abschließen' }));
+    await waitFor(() => expect(onSettle).toHaveBeenCalledWith(['p2']));
+  });
+});

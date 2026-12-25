@@ -8,9 +8,9 @@ import {
 } from '../shared/eventFeatures';
 import type { CompletionProduct } from './productCompletion';
 
-export type TakeAlongState = 'ready' | 'there' | 'sold' | 'category' | 'incomplete';
+export type TakeAlongState = 'ready' | 'there' | 'sold' | 'donated' | 'category' | 'incomplete';
 
-type Product = CompletionProduct & { sold: boolean };
+type Product = CompletionProduct & { sold: boolean; donated?: boolean };
 type Target = {
   _id: string;
   title: string;
@@ -27,6 +27,8 @@ export function takeAlongState(
   categories: Categories | undefined
 ): TakeAlongState {
   if (product.sold) return 'sold';
+  // Kept by a bazaar (#423): gone like a sold one
+  if (product.donated) return 'donated';
   if (product.eventIds?.includes(target._id)) return 'there';
   if (!isCategoryAllowed(product.productCategory, target.categories, categories)) return 'category';
   const fields = getCategoryFields(product.productCategory, categories);

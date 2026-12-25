@@ -430,6 +430,9 @@ pub struct Product {
     /// When its label was last printed; reset when what the label shows changes
     #[serde(with = "ms_opt")]
     pub label_printed_at: Option<DateTime<Utc>>,
+    /// The bazaar whose donation mark the last printed label carries (#423)
+    #[serde(skip)]
+    pub label_donation_event: Option<Uuid>,
 }
 
 impl Product {
@@ -462,6 +465,7 @@ struct ProductRow {
     hidden_by: Option<Uuid>,
     hidden_reason: Option<String>,
     label_printed_at: Option<DateTime<Utc>>,
+    label_donation_event: Option<Uuid>,
 }
 
 impl From<ProductRow> for Product {
@@ -488,6 +492,7 @@ impl From<ProductRow> for Product {
             minimum_price: row.minimum_price,
             moderation: moderation(row.hidden_at, row.hidden_by, row.hidden_reason),
             label_printed_at: row.label_printed_at,
+            label_donation_event: row.label_donation_event,
         }
     }
 }
@@ -499,7 +504,7 @@ pub const PRODUCT_COLUMNS: &str = "p.id, p.created_at, p.title, p.vendor_id, p.d
       AS images,
     p.category_id, p.updated_at, p.price, p.ready_for_sale, p.sold, p.attributes,
     p.accepts_offers, p.minimum_price, p.hidden_at, p.hidden_by, p.hidden_reason,
-    p.label_printed_at";
+    p.label_printed_at, p.label_donation_event";
 
 pub async fn product(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Product>> {
     let row: Option<ProductRow> = sql_as!(
@@ -555,11 +560,15 @@ pub struct EventProduct {
     /// Returned by settling the seller (#411)
     #[serde(skip)]
     pub returned_by_settlement: bool,
+    /// The seller leaves it to this bazaar as a donation when it does not sell (#423); see
+    /// `donations::released_at`
+    #[serde(skip)]
+    pub donation_released_at: Option<DateTime<Utc>>,
 }
 
 pub const EVENT_PRODUCT_COLUMNS: &str = "ep.id, ep.created_at, ep.event_id, ep.product_id,
     ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note,
-    ep.auto_returned_at, ep.returned_by_settlement";
+    ep.auto_returned_at, ep.returned_by_settlement, ep.donation_released_at";
 
 #[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]

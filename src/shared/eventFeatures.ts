@@ -10,6 +10,8 @@ import type { FeeGroup } from './feeGroups';
 
 /** Highest discount a seller may ever grant, regardless of the event setting. */
 export const MAX_DISCOUNT_PERCENT = 50;
+/** Characters of the purpose of donations; the backend checks the same. */
+export const MAX_DONATION_PURPOSE = 120;
 
 export interface ProofSettings {
   mode: 'off' | 'suggest' | 'request' | 'all';
@@ -49,6 +51,12 @@ export interface EventFeatures {
   questionsDuringEventOnly: boolean;
   /** Items without a photo are allowed, e.g. for a children's bazaar with many small items. */
   photosOptional: boolean;
+  /**
+   * Sellers may release single items as a donation; the unsold ones stay when the team
+   * sorts back (#423). `donationPurpose` says what becomes of them.
+   */
+  donations: boolean;
+  donationPurpose?: string;
   /**
    * Visitors see the items online, before and during the bazaar. Off: nothing lists them,
    * the QR code on a label still opens the item's price page. Offers and questions need it.
@@ -192,6 +200,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   questions: false,
   questionsDuringEventOnly: false,
   photosOptional: false,
+  donations: false,
   volunteerPlan: false,
   timeSlots: false,
   publicCatalog: true,

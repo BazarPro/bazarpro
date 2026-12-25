@@ -6,7 +6,13 @@ import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../lib/errors';
 import type { useOfflineIntake } from '../lib/offlineActions';
 
-export type InventoryActionType = 'return' | 'undoSale' | 'undoReturn' | 'markAvailable';
+export type InventoryActionType =
+  | 'return'
+  | 'undoSale'
+  | 'undoReturn'
+  | 'markAvailable'
+  | 'donate'
+  | 'undoDonation';
 
 /**
  * The team's actions on an item. With `intake` (useOfflineIntake) accepting and returning
@@ -18,6 +24,8 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
   const updateStatusMutation = useMutation(api.eventProducts.updateProductStatus);
   const undoSaleMutation = useMutation(api.purchases.undoSale);
   const undoReturnMutation = useMutation(api.eventProducts.undoReturn);
+  const donateMutation = useMutation(api.donations.confirm);
+  const undoDonationMutation = useMutation(api.donations.undo);
   const markAllAvailableMutation = useMutation(api.eventProducts.markAllVendorProductsAvailable);
 
   const performAction = async (
@@ -25,6 +33,8 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
     args: {
       eventProductId?: Id<'eventProducts'>;
       eventId?: Id<'events'>;
+      /** For a donation, which the backend takes for several items at once */
+      productId?: Id<'products'>;
       vendorId?: Id<'users'>;
       locationCategoryId?: Id<'eventLocationCategories'>;
       /** The item title, for an action the backend refuses after offline */
@@ -56,6 +66,15 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
         case 'undoReturn':
           if (!args.eventProductId) throw new Error('Missing ID');
           await undoReturnMutation({ eventProductId: args.eventProductId });
+          break;
+        case 'donate':
+          // Never queued: only the backend knows what the seller wants by now (#423)
+          if (!args.eventId || !args.productId) throw new Error('Missing ID');
+          await donateMutation({ eventId: args.eventId, productIds: [args.productId] });
+          break;
+        case 'undoDonation':
+          if (!args.eventProductId) throw new Error('Missing ID');
+          await undoDonationMutation({ eventProductId: args.eventProductId });
           break;
         case 'markAvailable': {
           if (!args.eventProductId) throw new Error('Missing ID');

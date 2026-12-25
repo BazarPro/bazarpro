@@ -487,6 +487,13 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         event.id,
         args.minutes as i32
     );
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE pickup_passes SET valid_until = valid_until + make_interval(mins => $2)
+         WHERE event_id = $1",
+        event.id,
+        args.minutes as i32
+    );
     // Single invitations have no plan, they only wait for the publication. Mails already sent
     // get older with the bazaar, so the reminder comes due
     sql_exec!(

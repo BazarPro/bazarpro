@@ -7,6 +7,8 @@ export interface ProductForFilter {
   title: string;
   price: number;
   sold: boolean;
+  /** Kept by a bazaar as a donation: gone like a sold one */
+  donated?: boolean;
   eventIds: string[];
   description: string;
   images: Id<'_storage'>[];
@@ -33,10 +35,11 @@ export interface MyProductsFilterState {
 
 /** Unsold, never printed (or changed since), and not yet taken in at a bazaar. */
 export function labelMissing(
-  p: Pick<ProductForFilter, 'sold' | 'labelPrintedAt' | 'eventStatus'>
+  p: Pick<ProductForFilter, 'sold' | 'donated' | 'labelPrintedAt' | 'eventStatus'>
 ): boolean {
   return (
     !p.sold &&
+    !p.donated &&
     p.labelPrintedAt === undefined &&
     (p.eventStatus === undefined || p.eventStatus === 'announced')
   );
@@ -61,7 +64,7 @@ export function filterAndSortProducts<T extends ProductForFilter>(
     const matchesStatus =
       state.filterStatus === 'all' ||
       (state.filterStatus === 'sold' && p.sold) ||
-      (state.filterStatus === 'available' && !p.sold) ||
+      (state.filterStatus === 'available' && !p.sold && !p.donated) ||
       (state.filterStatus === 'labelMissing' && labelMissing(p));
     const matchesMinPrice = state.minPrice === '' || !(p.price < amountValue(state.minPrice));
     const matchesMaxPrice = state.maxPrice === '' || !(p.price > amountValue(state.maxPrice));

@@ -18,6 +18,7 @@ describe('takeAlongState', () => {
   it.each([
     ['ready', item, target],
     ['sold', { ...item, sold: true }, target],
+    ['donated', { ...item, donated: true }, target],
     ['there', { ...item, eventIds: ['old', 'new'] }, target],
     ['category', item, { ...target, categories: ['clothes'] }],
     ['incomplete', { ...item, images: [] }, target],

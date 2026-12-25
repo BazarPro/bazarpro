@@ -81,7 +81,7 @@ pub fn sale_info(purchase: &Purchase) -> SaleInfo {
 }
 
 /// Items the bazaar took in at intake; they pay the fee whether they sell or not.
-pub const ACCEPTED_STATUSES: &str = "('available', 'sold', 'returned')";
+pub const ACCEPTED_STATUSES: &str = "('available', 'sold', 'returned', 'donated')";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

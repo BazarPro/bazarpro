@@ -425,6 +425,29 @@
   "leftovers": {
     "notOver": "Remaining items can only be returned all at once after the bazaar."
   },
+  "donation": {
+    "off": "This bazaar takes no donations.",
+    "purposeMissing": "Please say what the donated items are for.",
+    "decided": "“{{title}}” has already been decided on and can no longer be changed.",
+    "notReleased": "“{{title}}” is not released as a donation and goes back to the seller.",
+    "notAccepted": "“{{title}}” was not handed in and cannot be donated.",
+    "handedBack": "“{{title}}” has already been returned.",
+    "elsewhere": "“{{title}}” has already been handed in at another bazaar.",
+    "donated": "The item is recorded as donated.",
+    "notDonated": "The item is not recorded as donated.",
+    "gone": "“{{title}}” was donated and can no longer be registered.",
+    "tooMany": "At most {{max}} items at once."
+  },
+  "pickup": {
+    "unknown": "This pickup pass is not valid for this bazaar.",
+    "used": "This pickup pass has already been used.",
+    "revoked": "This pickup pass was withdrawn.",
+    "expired": "This pickup pass has expired.",
+    "changed": "The open items have just changed. Please check again.",
+    "nothingLeft": "There is nothing left to return.",
+    "nothingThere": "None of your items are at the bazaar for anyone to pick up.",
+    "tooMany": "Too many pickup passes in a short time. Please try again later."
+  },
   "featureFlags": {
     "unknown": "There is no such switch."
   },

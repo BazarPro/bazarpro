@@ -51,7 +51,8 @@ export function isPriceInRange(price: number): boolean {
 
 /**
  * Status progression for products in events/fairs. `rejected`: the team turned an announced
- * item down; it is neither listed nor sold.
+ * item down; it is neither listed nor sold. `donated`: unsold and kept by the bazaar as a
+ * donation, as its seller chose (#423).
  */
 export const EVENT_PRODUCT_STATUSES = [
   'announced',
@@ -59,6 +60,7 @@ export const EVENT_PRODUCT_STATUSES = [
   'sold',
   'returned',
   'rejected',
+  'donated',
 ] as const;
 export type EventProductStatus = (typeof EVENT_PRODUCT_STATUSES)[number];
 

@@ -22,9 +22,22 @@ describe('countItems', () => {
       accepted: 4,
       sold: 1,
       toReturn: 2,
+      toDonate: 0,
       returned: 1,
+      donated: 0,
       rejected: 1,
     });
+  });
+});
+
+describe('countItems with donations', () => {
+  it('keeps what stays as a donation apart from what goes back', () => {
+    const counts = countItems([
+      { status: 'available' },
+      { status: 'available', donationReleased: true },
+      { status: 'donated', donationReleased: true },
+    ]);
+    expect(counts).toMatchObject({ accepted: 3, toReturn: 1, toDonate: 1, donated: 1 });
   });
 });
 

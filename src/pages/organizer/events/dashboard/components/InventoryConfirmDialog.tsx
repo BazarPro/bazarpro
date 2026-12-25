@@ -90,6 +90,18 @@ export function InventoryConfirmDialog({
           description: t('confirm.undoReturnText', { title: productTitle }),
           actionLabel: t('confirm.undoReturnAction'),
         };
+      case 'donate':
+        return {
+          title: t('team.confirmTitle', { ns: 'leftovers' }),
+          description: t('team.confirmText', { ns: 'leftovers', title: productTitle }),
+          actionLabel: t('team.confirmAction', { ns: 'leftovers' }),
+        };
+      case 'undoDonation':
+        return {
+          title: t('team.undoTitle', { ns: 'leftovers' }),
+          description: t('team.undoText', { ns: 'leftovers', title: productTitle }),
+          actionLabel: t('team.undo', { ns: 'leftovers' }),
+        };
       case 'markAvailable':
         return {
           title: t('confirm.acceptTitle'),
@@ -130,7 +142,7 @@ export function InventoryConfirmDialog({
       description={content.description}
       confirmLabel={isSubmitting ? t('confirm.processing') : content.actionLabel}
       loading={isSubmitting}
-      destructive={type === 'undoSale' || type === 'undoReturn'}
+      destructive={type === 'undoSale' || type === 'undoReturn' || type === 'undoDonation'}
       // A self-declared fee group is confirmed or removed first
       disabled={type === 'markAvailable' && !!feeGroupCheck}
       onConfirm={(e) => {

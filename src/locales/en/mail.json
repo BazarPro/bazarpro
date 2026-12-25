@@ -520,6 +520,8 @@
     "feePaid": "Paid by you",
     "returned_one": "{{count}} unsold item went back to you.",
     "returned_other": "{{count}} unsold items went back to you.",
+    "donated_one": "You donated {{count}} item. Thank you!",
+    "donated_other": "You donated {{count}} items. Thank you!",
     "footnote": "Something is not right? Please contact the organizer.",
     "undone": {
       "subject": "Settlement taken back: {{event}}",
@@ -528,5 +530,12 @@
       "restored_one": "{{count}} item is on sale again.",
       "restored_other": "{{count}} items are on sale again."
     }
+  },
+  "pickedUp": {
+    "subject": "Your unsold items were picked up: {{event}}",
+    "heading": "Your unsold items were picked up",
+    "text_one": "At “{{event}}”, {{count}} unsold item was picked up with your pickup pass. The pass is now used up.",
+    "text_other": "At “{{event}}”, {{count}} unsold items were picked up with your pickup pass. The pass is now used up.",
+    "payout": "No money was paid out."
   }
 }

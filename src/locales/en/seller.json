@@ -326,6 +326,7 @@
       "added": "Registered",
       "there": "Was registered already",
       "sold": "Already sold",
+      "donated": "Already donated",
       "category": "The bazaar does not take this category",
       "incomplete": "Details are missing",
       "unknown": "Not an item of your account",

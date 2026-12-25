@@ -101,8 +101,11 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
 });
 
-/** Texts only the pages of the team and the admins use, 60 % of all: loaded with those pages. */
-const TEAM_TEXTS = /\/(organizer|admin|onboarding)\.json$/;
+/**
+ * Texts only the pages of the team, the admins and signed-in sellers use, 60 % of all: loaded
+ * with those pages.
+ */
+const TEAM_TEXTS = /\/(organizer|admin|onboarding|dashboard|leftovers)\.json$/;
 let teamTexts = false;
 
 /** Whether the texts are there that the open pages need. */

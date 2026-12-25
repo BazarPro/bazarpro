@@ -177,8 +177,8 @@ function withSeenState(client: ApiClient, eventId: string, action: IntakeAction)
   if (action.name !== 'eventProducts.updateProductStatus') {
     return { ...action, args: { ...action.args, fromNote: known.internalNote ?? '' } };
   }
-  // A rejected item does not move on; the backend says so without a status to compare
-  return known.status === 'rejected'
+  // A rejected or donated item does not move on; the backend says so without a status to compare
+  return known.status === 'rejected' || known.status === 'donated'
     ? action
     : { ...action, args: { ...action.args, fromStatus: known.status } };
 }

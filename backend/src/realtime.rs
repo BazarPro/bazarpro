@@ -39,6 +39,8 @@ pub enum Topic {
     /// The bookings of time slots (`slots`): somebody books all the time, which does not
     /// reload the event page of every visitor
     Slots(uuid::Uuid),
+    /// A pickup pass, for the person who holds its link: the topic must not name the seller
+    PickupPass(uuid::Uuid),
     /// Data only this user sees: own products, sales, offers, notices
     User(uuid::Uuid),
     /// Lists across all events (overview, admin dashboard)
@@ -57,6 +59,7 @@ impl Topic {
             Self::Reservations(id) => format!("reservations:{id}"),
             Self::Promo(id) => format!("promo:{id}"),
             Self::Slots(id) => format!("slots:{id}"),
+            Self::PickupPass(id) => format!("pickupPass:{id}"),
             Self::User(id) => format!("user:{id}"),
             Self::Events => "events".to_owned(),
             Self::Admin => "admin".to_owned(),

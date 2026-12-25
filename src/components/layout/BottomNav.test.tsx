@@ -93,7 +93,7 @@ describe('tab bar', () => {
         sellers: 0,
         toSettle: 0,
         settled: 0,
-        items: { total: 0, announced: 0, available: 0, sold: 0, returned: 0 },
+        items: { total: 0, announced: 0, available: 0, released: 0, sold: 0, returned: 0, donated: 0 },
       },
     });
     render(
