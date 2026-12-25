@@ -195,6 +195,7 @@
       "privacy": "Name und E-Mail nutzen wir nur für diese Reservierung und löschen sie nach dem Basar. Mehr dazu in der <privacy>Datenschutzerklärung</privacy>.",
       "sentTitle": "Schau in dein Postfach",
       "sentText": "Wir haben dir eine Mail an {{email}} geschickt. Bestätige darin deine Reservierung innerhalb von 30 Minuten, sonst wird dein Platz wieder frei. Danach bekommst du deinen Code für den Eingang.",
+      "sentAgain": "Du hattest mit dieser Adresse schon reserviert? Dann gilt weiter die erste Reservierung, und sie steht in der Mail.",
       "sentHint": "Nichts angekommen? Schau auch im Spam-Ordner nach und prüfe, ob die Adresse stimmt.",
       "other": "Andere Adresse eingeben",
       "toBazaar": "Zum Basar",

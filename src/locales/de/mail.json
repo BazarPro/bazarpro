@@ -377,6 +377,8 @@
     "showCode": "Zeig am Eingang deinen Code oder den QR-Code hinter dem Link.",
     "showId": "Zeig vor Ort deinen digitalen Ausweis aus deinem Konto, dann geht es schneller.",
     "cannot": "Du kannst doch nicht? Sag bitte über den Link ab, dann wird dein Platz wieder frei.",
+    "cannotSeller": "Du kannst zu dieser Zeit doch nicht? Wähl über den Link eine andere oder sag ab. Du bleibst als Verkäufer angemeldet.",
+    "stillSeller": "Du bleibst als Verkäufer angemeldet.",
     "confirm": {
       "subject": "Bitte bestätigen: Dein Platz bei „{{event}}“",
       "heading": "Bestätige deine Reservierung",
@@ -390,6 +392,21 @@
       "heading": "Dein Zeitfenster ist gebucht",
       "text": "Wir haben für „{{event}}“ einen Platz für dich."
     },
+    "bookedSeller": {
+      "subject": "Dein Zeitfenster ({{purpose}}): {{event}}",
+      "heading": "Dein Zeitfenster ist gebucht",
+      "text": "Zu dieser Zeit erwartet dich das Team von „{{event}}“."
+    },
+    "changed": {
+      "subject": "Zeitfenster geändert ({{purpose}}): {{event}}",
+      "heading": "Du hast dein Zeitfenster geändert",
+      "text": "Das Team von „{{event}}“ erwartet dich jetzt zur neuen Zeit. Die bisherige gilt nicht mehr."
+    },
+    "cancelled": {
+      "subject": "Zeitfenster abgesagt ({{purpose}}): {{event}}",
+      "heading": "Du hast dein Zeitfenster abgesagt",
+      "text": "Danke, dass du „{{event}}“ Bescheid gegeben hast. Passt dir eine andere Zeit besser, dann such dir eine neue aus."
+    },
     "already": {
       "subject": "Deine Reservierung ({{purpose}}): {{event}}",
       "heading": "Du hast schon reserviert",
@@ -398,7 +415,7 @@
     "moved": {
       "subject": "Neue Uhrzeit ({{purpose}}): {{event}}",
       "heading": "Dein Zeitfenster hat sich geändert",
-      "text": "Der Veranstalter von „{{event}}“ hat dein Zeitfenster verschoben. Dein Platz bleibt gebucht."
+      "text": "Der Veranstalter von „{{event}}“ hat dein Zeitfenster verschoben. Es bleibt für dich gebucht."
     },
     "removed": {
       "subject": "Zeitfenster abgesagt ({{purpose}}): {{event}}",

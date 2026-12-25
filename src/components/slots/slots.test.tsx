@@ -271,6 +271,38 @@ describe('SlotPlanner', () => {
     });
   });
 
+  it('lists a place held for an address nobody confirmed, which can be freed', async () => {
+    const taken = teamSlot('a', 'entry', 11, 1);
+    answers['slots.overview'] = [{ ...taken, bookings: 0 }];
+    answers['slots.bookings'] = [
+      {
+        ...taken,
+        _id: 'held',
+        slotId: 'a',
+        name: 'Nina',
+        places: 1,
+        confirmBy: at('2099-10-01T15:12+02:00'),
+      },
+    ];
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /11:00/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Noch nicht bestätigt')).toBeInTheDocument();
+    expect(dialog.getByText(/Bis 15:12 Uhr gehalten/)).toBeInTheDocument();
+    expect(dialog.queryByText('Noch keine Buchungen')).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Nina ist da' })).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung von Nina löschen' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Buchung löschen' })
+    );
+    await waitFor(() =>
+      expect(called('slots.removeBooking')).toHaveBeenCalledWith({
+        eventId: 'basar',
+        bookingId: 'held',
+      })
+    );
+  });
+
   it('says who gets a mail and whom to tell before a booked slot is deleted', () => {
     answers['slots.overview'] = [{ ...teamSlot('a', 'entry', 11, 3), unreachable: 1 }];
     answers['slots.bookings'] = [];

@@ -396,6 +396,10 @@ enum News {
     /// Held for an address: the link in the mail confirms it
     Confirm,
     Booked,
+    /// The seller chose another time; the one before
+    Changed(DateTime<Utc>, DateTime<Utc>),
+    /// Whoever booked gave the place back
+    Cancelled,
     /// The address had a reservation already: the mail repeats it
     AlreadyReserved,
     /// The organizer changed the time; the one before
@@ -430,11 +434,12 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         label: purpose.clone(),
         value: format_range(booking.starts, Some(booking.ends), t.0),
     }];
-    if let News::Moved(starts, ends) = news {
+    if let News::Moved(starts, ends) | News::Changed(starts, ends) = news {
         details.push(detail("slot.before", format_range(starts, Some(ends), t.0)));
     }
     details.push(detail("reminder.bazaar", event.title.clone()));
-    let stays = !matches!(news, News::Removed | News::EventDeleted);
+    let stays = !matches!(news, News::Cancelled | News::Removed | News::EventDeleted);
+    let seller = booking.user_id.is_some();
     if stays {
         details.push(detail("reminder.location", event.place()));
         if booking.places > 1 {
@@ -445,7 +450,10 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         }
     }
     let key = match news {
+        News::Confirm | News::Booked if seller => "bookedSeller",
         News::Confirm | News::Booked => "booked",
+        News::Changed(..) => "changed",
+        News::Cancelled => "cancelled",
         News::AlreadyReserved => "already",
         News::Moved(..) => "moved",
         News::Removed => "removed",
@@ -461,11 +469,23 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
             },
             &[],
         ));
-        paragraphs.push(t.t("slot.cannot", &[]));
+        paragraphs.push(t.t(
+            if seller {
+                "slot.cannotSeller"
+            } else {
+                "slot.cannot"
+            },
+            &[],
+        ));
+    } else if seller && !matches!(news, News::EventDeleted) {
+        // Only the time is gone, not the place as a seller
+        paragraphs.push(t.t("slot.stillSeller", &[]));
     }
     let link = match (news, token) {
         (News::EventDeleted, _) => None,
-        (News::Removed, _) => t.link("slot.again", booking_path(event.id, booking.purpose)),
+        (News::Removed | News::Cancelled, _) => {
+            t.link("slot.again", booking_path(event.id, booking.purpose))
+        }
         (_, Some(token)) => t.link("slot.manage", format!("/slot/{token}")),
         _ => t.link("slot.manage", booking_path(event.id, booking.purpose)),
     };
@@ -568,20 +588,24 @@ async fn book(ctx: &mut Ctx, args: SlotArgs) -> AppResult<()> {
     if slot.ends <= Utc::now() {
         return Err(AppError::bad_request("slots.over"));
     }
-    let before: Option<(Uuid, Uuid, bool)> = sql_as!(
+    let before: Option<(Uuid, bool, DateTime<Utc>, DateTime<Utc>)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT id, slot_id, arrived_at IS NOT NULL FROM slot_bookings
-         WHERE user_id = $1 AND event_id = $2 AND purpose = $3 FOR UPDATE",
+        "SELECT b.slot_id, b.arrived_at IS NOT NULL, s.starts, s.ends
+         FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
+         WHERE b.user_id = $1 AND b.event_id = $2 AND b.purpose = $3 FOR UPDATE OF b",
         user,
         event.id,
         slot.purpose
     );
     match before {
-        Some((_, slot_id, _)) if slot_id == slot.id => return Ok(()),
-        Some((.., true)) => return Err(AppError::bad_request("slots.arrived")),
+        Some((slot_id, ..)) if slot_id == slot.id => return Ok(()),
+        Some((_, true, ..)) => return Err(AppError::bad_request("slots.arrived")),
         _ => {}
     }
+    let news = before.map_or(News::Booked, |(_, _, starts, ends)| {
+        News::Changed(starts, ends)
+    });
     assert_free(ctx, &slot, 1, None).await?;
     let id: Uuid = sql_scalar!(
         fetch_one,
@@ -595,7 +619,7 @@ async fn book(ctx: &mut Ctx, args: SlotArgs) -> AppResult<()> {
         user
     );
     let made = booked(ctx, "b.id = $1", id).await?;
-    tell(ctx, &event, &made, News::Booked).await?;
+    tell(ctx, &event, &made, news).await?;
     ctx.touch(Topic::Slots(event.id));
     Ok(())
 }
@@ -610,25 +634,36 @@ struct BookingArgs {
 /// A seller gives the own place back.
 async fn cancel(ctx: &mut Ctx, args: BookingArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    let event = args.event_id.0;
-    let condition = "b.id = $1 AND b.user_id = $2 AND b.event_id = $3";
-    let deleted = sql_exec!(
+    let own: Option<Uuid> = sql_scalar!(
+        fetch_optional,
         ctx.conn(),
-        sqlx::AssertSqlSafe(format!("{CANCEL_SQL} AND {condition}")),
+        "SELECT id FROM slot_bookings WHERE id = $1 AND user_id = $2 AND event_id = $3",
         args.booking_id.0,
         user,
-        event
+        args.event_id.0
     );
+    give_back(ctx, args.event_id.0, own).await
+}
+
+/// Deletes a booking for whoever made it and confirms that by mail.
+async fn give_back(ctx: &mut Ctx, event: Uuid, booking: Option<Uuid>) -> AppResult<()> {
+    let refused = || AppError::bad_request("slots.notCancellable");
+    let booking = booking.ok_or_else(refused)?;
+    let before = booked(ctx, "b.id = $1 AND b.confirm_by IS NULL", booking).await?;
+    let deleted = sql_exec!(ctx.conn(), CANCEL_SQL, booking);
     if deleted.rows_affected() == 0 {
-        return Err(AppError::bad_request("slots.notCancellable"));
+        return Err(refused());
     }
-    ctx.touch(Topic::Slots(event));
+    let event = load(ctx, event).await?;
+    // Not confirmed: the address may be somebody else's, who never heard of a place
+    tell(ctx, &event, &before, News::Cancelled).await?;
+    ctx.touch(Topic::Slots(event.id));
     Ok(())
 }
 
 /// Not once the slot is over or the person was there: that is part of the attendance.
 const CANCEL_SQL: &str = "DELETE FROM slot_bookings b USING time_slots s
-    WHERE s.id = b.slot_id AND s.ends > now() AND b.arrived_at IS NULL";
+    WHERE b.id = $1 AND s.id = b.slot_id AND s.ends > now() AND b.arrived_at IS NULL";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -914,17 +949,14 @@ async fn new_token_for_e2e(ctx: &mut Ctx, args: EmailArgs) -> AppResult<String> 
 }
 
 async fn cancel_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<()> {
-    let event: Option<Uuid> = sql_scalar!(
+    let found: Option<(Uuid, Uuid)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        sqlx::AssertSqlSafe(format!(
-            "{CANCEL_SQL} AND b.token_hashes @> ARRAY[$1] RETURNING b.event_id"
-        )),
+        "SELECT id, event_id FROM slot_bookings WHERE token_hashes @> ARRAY[$1]",
         token_hash(&args.token)
     );
-    let event = event.ok_or_else(|| AppError::bad_request("slots.notCancellable"))?;
-    ctx.touch(Topic::Slots(event));
-    Ok(())
+    let (booking, event) = found.ok_or_else(|| AppError::bad_request("slots.notCancellable"))?;
+    give_back(ctx, event, Some(booking)).await
 }
 
 /// A slot as the team sees it.
@@ -987,6 +1019,9 @@ struct Attendee {
     places: i32,
     #[serde(with = "ms_opt")]
     arrived_at: Option<DateTime<Utc>>,
+    /// Until when the place is held for an address nobody confirmed yet
+    #[serde(with = "ms_opt")]
+    confirm_by: Option<DateTime<Utc>>,
 }
 
 const ATTENDEES_SQL: &str = r#"
@@ -994,11 +1029,11 @@ const ATTENDEES_SQL: &str = r#"
       SELECT b.id, b.slot_id, b.purpose, s.starts AS start, s.ends AS "end", b.code, b.user_id,
         COALESCE(b.name, NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name, '')
           AS name,
-        es.number AS seller_number, b.places, b.arrived_at
+        es.number AS seller_number, b.places, b.arrived_at, b.confirm_by
       FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
         LEFT JOIN users u ON u.id = b.user_id
         LEFT JOIN event_sellers es ON es.event_id = b.event_id AND es.user_id = b.user_id
-      WHERE b.event_id = $1 AND b.purpose = ANY($2) AND b.confirm_by IS NULL) found"#;
+      WHERE b.event_id = $1 AND b.purpose = ANY($2)) found"#;
 
 /// The purposes whose bookings the viewer may see; refuses everybody outside the team.
 async fn require_door(ctx: &mut Ctx, event: Uuid) -> AppResult<Vec<Purpose>> {
@@ -1009,7 +1044,7 @@ async fn require_door(ctx: &mut Ctx, event: Uuid) -> AppResult<Vec<Purpose>> {
     Ok(visible_purposes(&permissions))
 }
 
-/// Who booked a slot.
+/// Who booked a slot, also those not confirmed yet: they take a place as well.
 async fn bookings(ctx: &mut Ctx, args: SlotArgs) -> AppResult<Vec<Attendee>> {
     let event = args.event_id.0;
     read_slots(ctx, event);
@@ -1051,8 +1086,8 @@ async fn find(ctx: &mut Ctx, args: FindArgs) -> AppResult<Vec<Attendee>> {
         fetch_all,
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
-            "{ATTENDEES_SQL} WHERE code = $3 OR seller_number = $4 OR user_id = $5
-               OR position($6 IN lower(name)) > 0
+            "{ATTENDEES_SQL} WHERE confirm_by IS NULL AND (code = $3 OR seller_number = $4
+               OR user_id = $5 OR position($6 IN lower(name)) > 0)
              ORDER BY start, lower(name), id LIMIT $7"
         )),
         event,
@@ -1082,7 +1117,7 @@ async fn set_arrived(ctx: &mut Ctx, args: ArrivedArgs) -> AppResult<()> {
         ctx.conn(),
         "UPDATE slot_bookings
          SET arrived_at = CASE WHEN $4 THEN COALESCE(arrived_at, now()) END
-         WHERE event_id = $1 AND id = $2 AND purpose = ANY($3)",
+         WHERE event_id = $1 AND id = $2 AND purpose = ANY($3) AND confirm_by IS NULL",
         event,
         args.booking_id.0,
         text(&purposes),

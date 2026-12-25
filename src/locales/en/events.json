@@ -195,6 +195,7 @@
       "privacy": "We use your name and email only for this reservation and delete them after the bazaar. More in the <privacy>privacy policy</privacy>.",
       "sentTitle": "Check your inbox",
       "sentText": "We have sent an email to {{email}}. Confirm your reservation in it within 30 minutes, otherwise your place is free again. You then get your code for the entrance.",
+      "sentAgain": "Did you already have a reservation with this address? Then the first one still counts, and the email shows it.",
       "sentHint": "Nothing there? Check the spam folder too, and whether the address is right.",
       "other": "Enter another address",
       "toBazaar": "To the bazaar",

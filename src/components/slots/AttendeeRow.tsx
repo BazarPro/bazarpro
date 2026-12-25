@@ -31,7 +31,7 @@ export function AttendeeRow({
   const { t } = useTranslation('organizer', { keyPrefix: 'slots' });
   const setArrived = useMutation(api.slots.setArrived);
   const remove = useMutation(api.slots.removeBooking);
-  const { _id: bookingId, name, arrivedAt } = attendee;
+  const { _id: bookingId, name, arrivedAt, confirmBy } = attendee;
   const mark = (arrived: boolean) =>
     void run(
       () => setArrived({ eventId, bookingId, arrived }),
@@ -48,10 +48,17 @@ export function AttendeeRow({
             <Badge variant="secondary">{t('persons', { count: attendee.places })}</Badge>
           )}
         </div>
+        {confirmBy !== undefined && (
+          <div className="text-xs text-muted-foreground">
+            {t('heldUntil', { time: formatSlotTime(confirmBy, undefined, sharedLocale()) })}
+          </div>
+        )}
         {detail && <div className="text-xs tabular-nums text-muted-foreground">{detail}</div>}
       </div>
       <div className="flex items-center gap-1">
-        {arrivedAt ? (
+        {confirmBy !== undefined ? (
+          <Badge variant="warning">{t('unconfirmed')}</Badge>
+        ) : arrivedAt ? (
           <>
             <Badge variant="success">
               <Check />
@@ -95,7 +102,7 @@ export function AttendeeRow({
               </Button>
             }
             title={t('removeTitle')}
-            description={t('removeText', { name })}
+            description={t(confirmBy === undefined ? 'removeText' : 'removeHeldText', { name })}
             confirmLabel={t('removeConfirm')}
             destructive
             onConfirm={() => void run(() => remove({ eventId, bookingId }), t('removed'))}

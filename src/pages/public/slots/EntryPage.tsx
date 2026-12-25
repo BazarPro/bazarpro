@@ -232,6 +232,7 @@ function Sent({
         {t('sentTitle')}
       </h1>
       <p className="break-words">{t('sentText', { email })}</p>
+      <p className="text-sm">{t('sentAgain')}</p>
       <p className="text-sm text-muted-foreground">{t('sentHint')}</p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button variant="outline" onClick={onOther}>
