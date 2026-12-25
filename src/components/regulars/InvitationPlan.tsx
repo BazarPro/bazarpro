@@ -15,6 +15,7 @@ import {
   getRegistrationState,
   itemRegistrationClosesAt,
   registrationTimes,
+  resolveEventFeatures,
 } from '../../shared/eventFeatures';
 import { spotsLeft } from '../participation/registrationText';
 import { Button } from '../ui/button';
@@ -35,15 +36,24 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
   const { t } = useTranslation('organizer');
   const plan = useMutation(api.invitationLists.plan);
   const setStart = useMutation(api.events.setRegistrationStart);
-  const [open, setOpen] = useState<'regulars' | 'everyone' | null>(null);
+  const reserve = useMutation(api.invitationLists.reserveNumbers);
+  const [open, setOpen] = useState<'regulars' | 'everyone' | 'numbers' | null>(null);
   const waiting = list.entries.filter((entry) => entry.status === 'waiting');
   const sendAt = waiting.find((entry) => entry.sendAt !== undefined)?.sendAt;
-  const now = useNowPassing([...registrationTimes(event), sendAt, event.publishAt]);
+  const { labelMark, sellerNumbersUntil: numbersUntil } = resolveEventFeatures(event);
+  const now = useNowPassing([...registrationTimes(event), sendAt, event.publishAt, numbersUntil]);
   const state = getRegistrationState(event, now);
   const pending = list.entries.filter(
     (entry) => entry.status === 'waiting' || entry.status === 'invited'
   ).length;
   const places = spotsLeft(event);
+  // Numbers are only promised where the labels show them (#418)
+  const numbers =
+    labelMark === 'sellerNumber' &&
+    list.entries.some(
+      (entry) => entry.status !== 'joined' && entry.status !== 'left' && entry.sellerNumber
+    );
+  const numbersPassed = numbersUntil !== undefined && numbersUntil <= now;
   const deadline = Math.min(itemRegistrationClosesAt(event), event.endDate);
 
   const attempt = async (action: () => Promise<unknown>, done: string) => {
@@ -156,6 +166,26 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
             )
           }
         />
+        {numbers && (
+          <Step
+            number={3}
+            done={numbersPassed}
+            title={t('regulars.numbers.title')}
+            text={
+              numbersUntil === undefined
+                ? t('regulars.numbers.always')
+                : t(numbersPassed ? 'regulars.numbers.passed' : 'regulars.numbers.until', {
+                    time: formatDateTimeDE(numbersUntil),
+                  })
+            }
+            action={
+              <Button size="sm" variant="outline" onClick={() => setOpen('numbers')}>
+                <CalendarClock className="size-4" />
+                {t(numbersUntil === undefined ? 'regulars.numbers.set' : 'regulars.plan.change')}
+              </Button>
+            }
+          />
+        )}
       </ol>
       {places !== undefined && places < pending && (
         <p className="flex items-start gap-2 border-t px-4 py-3 text-sm sm:px-5">
@@ -241,6 +271,37 @@ export function InvitationPlan({ event, list }: { event: Doc<'events'>; list: In
             time === null
               ? t('regulars.open.openedNow')
               : t('regulars.open.planned', { time: formatDateTimeDE(time) })
+          )
+        }
+      />
+      <ScheduleDialog
+        open={open === 'numbers'}
+        onOpenChange={(next) => setOpen(next ? 'numbers' : null)}
+        title={t('regulars.numbers.dialogTitle')}
+        text={t('regulars.numbers.dialogText')}
+        now={{
+          title: t('regulars.numbers.alwaysOption'),
+          hint: t('regulars.numbers.alwaysHint'),
+          submit: t('regulars.numbers.submit'),
+        }}
+        later={{
+          title: t('regulars.numbers.untilOption'),
+          hint: t('regulars.numbers.untilHint'),
+          submit: t('regulars.numbers.submit'),
+        }}
+        value={numbersPassed ? undefined : numbersUntil}
+        // Two weeks to answer, if the bazaar is far enough away
+        suggestion={Math.min(
+          morning(Math.max(sendAt ?? 0, now) + 14 * DAY),
+          Math.max(event.startDate - DAY, now + 3600_000)
+        )}
+        max={event.endDate}
+        onSave={(time) =>
+          attempt(
+            () => reserve({ eventId: event._id, until: time }),
+            time === null
+              ? t('regulars.numbers.savedAlways')
+              : t('regulars.numbers.saved', { time: formatDateTimeDE(time) })
           )
         }
       />

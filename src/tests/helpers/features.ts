@@ -59,8 +59,8 @@ export async function expectToast(page: Page, text: string | RegExp) {
  * The registration dialog asks demo buyers for phone and address first; other tests may
  * have saved them already. Ends at the button that confirms the registration.
  */
-export async function completeProfile(dialog: Locator) {
-  const confirm = dialog.getByRole('button', { name: 'Anmelden bestätigen' });
+export async function completeProfile(dialog: Locator, button = 'Anmelden bestätigen') {
+  const confirm = dialog.getByRole('button', { name: button });
   const phone = dialog.getByRole('textbox', { name: 'Telefonnummer' });
   const street = dialog.getByRole('textbox', { name: 'Straße und Hausnummer' });
   await expect(confirm.or(phone).or(street)).toBeVisible();

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
-import { useMutation, useQuery } from '../../lib/api/react';
+import { useMutation, useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { formatDateDEShort } from '../../lib/utils';
@@ -17,14 +17,20 @@ import {
 } from '../ui/dialog';
 import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Skeleton } from '../ui/skeleton';
 import { addedText } from './addedText';
+import { SellerPicker } from './SellerPicker';
+import { canCome } from './sourceSellers';
 
-/** The sellers of an earlier bazaar go on the list, with their fee group and, on demand, number. */
+/**
+ * The sellers of an earlier bazaar go on the list, all or some of them, with their fee group
+ * and, where labels show it, their number.
+ */
 export function FromEventDialog({
   eventId,
   events,
   numbered,
+  places,
   open,
   onOpenChange,
 }: {
@@ -33,17 +39,26 @@ export function FromEventDialog({
   events: { _id: Id<'events'>; title: string; startDate: number }[];
   /** The labels show the seller number: only then it comes along */
   numbered: boolean;
+  /** Places neither taken nor meant for somebody invited; undefined without a limit */
+  places?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(['organizer', 'common']);
   const addFromEvent = useMutation(api.invitationLists.addFromEvent);
-  const [chosen, setChosen] = useState<Id<'events'>>();
-  const [who, setWho] = useState<'sellers' | 'active'>('sellers');
+  const [fromId, setFromId] = useState<Id<'events'>>();
+  // Untouched: everyone who can come
+  const [picked, setPicked] = useState<Set<Id<'users'>>>();
   const [saving, setSaving] = useState(false);
-  const from = chosen ?? events[0]?._id;
+  const from = fromId ?? events[0]?._id;
   const source = useQuery(api.invitationLists.getSource, open && from ? { eventId: from } : 'skip');
-  const count = source?.[who] ?? 0;
+  const people = useOptionalQuery(
+    api.invitationLists.previewSource,
+    open && from && source ? { fromEventId: from, eventId } : 'skip'
+  );
+  const possible = people?.filter(canCome) ?? [];
+  const chosen = picked ? possible.filter((person) => picked.has(person.userId)) : possible;
+  const count = chosen.length;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -53,10 +68,11 @@ export function FromEventDialog({
       const added = await addFromEvent({
         eventId,
         fromEventId: from,
-        onlyActive: who === 'active',
+        sellerIds: chosen.map((person) => person.userId),
       });
       const { title, description } = addedText(t, added);
       toast.success(title, { description });
+      setPicked(undefined);
       onOpenChange(false);
     } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
@@ -80,7 +96,10 @@ export function FromEventDialog({
             <NativeSelect
               id="regulars-from"
               value={from}
-              onChange={(event) => setChosen(event.target.value as Id<'events'>)}
+              onChange={(event) => {
+                setFromId(event.target.value as Id<'events'>);
+                setPicked(undefined);
+              }}
             >
               {events.map((event) => (
                 <option key={event._id} value={event._id}>
@@ -91,28 +110,18 @@ export function FromEventDialog({
           </div>
           {source === null ? (
             <p className="text-sm text-muted-foreground">{t('regulars.fromEvent.notYours')}</p>
+          ) : !people ? (
+            <Skeleton className="h-64 w-full rounded-lg" />
+          ) : people.length > 0 ? (
+            <SellerPicker
+              people={people}
+              value={new Set(chosen.map((person) => person.userId))}
+              onChange={setPicked}
+              numbered={numbered}
+              places={places}
+            />
           ) : (
-            <RadioGroup
-              aria-label={t('regulars.fromEvent.who')}
-              value={who}
-              onValueChange={(next) => setWho(next as 'sellers' | 'active')}
-            >
-              {(['sellers', 'active'] as const).map((option) => (
-                <Label
-                  key={option}
-                  htmlFor={`regulars-${option}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
-                >
-                  <RadioGroupItem id={`regulars-${option}`} value={option} className="mt-0.5" />
-                  <span className="min-w-0 flex-1 font-medium">
-                    {t(`regulars.fromEvent.${option}`)}
-                  </span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {source?.[option] ?? '…'}
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
+            <p className="text-sm text-muted-foreground">{t('regulars.fromEvent.nobody')}</p>
           )}
           {!!source?.withoutEmail && (
             <p className="text-xs text-muted-foreground">

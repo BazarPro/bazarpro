@@ -25,6 +25,8 @@ import {
 import { useMutation, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
+import { isPending } from '../applications/applicationStatus';
+import { Textarea } from '../ui/text-area';
 import { toast } from 'sonner';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { getUserFacingErrorMessage } from '../../lib/errors';
@@ -73,6 +75,7 @@ export function EventRegistrationDialog({
   const [feeGroup, setFeeGroup] = useState<string | null>(null);
   const [accessCode, setAccessCode] = useState('');
   const [accessCodeValid, setAccessCodeValid] = useState<boolean | null>(null);
+  const [message, setMessage] = useState('');
   const [isJoining, setIsJoining] = useState(false);
   const [isCheckingCode, setIsCheckingCode] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export function EventRegistrationDialog({
   const { isDemoMode } = useFeatureFlags();
   const user = useQuery(api.users.viewer);
   const joinEvent = useMutation(api.eventSeller.joinEvent);
+  const apply = useMutation(api.eventApplications.apply);
   // On demand, not live while typing: every wrong code counts against a limit
   const checkAccessCode = useMutation(api.eventSeller.checkAccessCode);
 
@@ -97,6 +101,11 @@ export function EventRegistrationDialog({
   // registration, and only a helper invitation passes the seller limit.
   const exclusion = useQuery(api.eventExclusions.getMine, open && user ? { eventId } : 'skip');
   const roles = useQuery(api.eventRoles.getMyRolesForEvent, open && user ? { eventId } : 'skip');
+  // Where the team chooses its sellers (#419): applied already, or invited and free to join
+  const application = useQuery(
+    api.eventApplications.getMine,
+    open && user && resolveEventFeatures(conditions).applications ? { eventId } : 'skip'
+  );
   const team = !!roles?.some((role) => role === 'organizer' || role === 'coorganizer');
   const admission: Admission | undefined = team
     ? 'team'
@@ -104,8 +113,11 @@ export function EventRegistrationDialog({
       ? invitedAsHelper
         ? 'helperInvitation'
         : 'invitation'
-      : undefined;
+      : application?.invited
+        ? 'listed'
+        : undefined;
   const registration: RegistrationInfo = describeRegistration(conditions, Date.now(), admission);
+  const applies = !!registration.applies;
   // Joins as a seller, so a region holds their postal code (#304); the team and helpers not
   const seller = admission !== 'team' && admission !== 'helperInvitation';
   // The team needs no access code
@@ -115,7 +127,7 @@ export function EventRegistrationDialog({
   const region = postalRegion(conditions.features);
   const outsideRegion =
     !!region &&
-    !admission &&
+    (!admission || admission === 'listed') &&
     !!user &&
     !hasMissingProfileData &&
     !admitsPostalCode(region, user.zipCode, user.country);
@@ -124,43 +136,53 @@ export function EventRegistrationDialog({
         t('join.excluded'),
         exclusion.reason && t('join.excludedReason', { reason: exclusion.reason }),
       ]
-    : registration.blocked
-      ? [
-          registration.blocked,
-          registration.invitationHelps ? t('join.closedHint') : t('join.fullHint'),
-        ]
-      : outsideRegion && [
-          // The map below shows the region better than its codes
-          conditions.regionMapImage
-            ? t('join.regionOnlyMap')
-            : t('join.regionOnly', { codes: formatRegion(region, 12, countryName) }),
-          user.zipCode &&
-            t('join.regionYours', {
-              code: user.zipCode,
-              country: countryName(user.country || 'DE'),
-            }),
-          t('join.regionHint'),
-        ];
+    : applies && isPending(application?.status)
+      ? [t(`application.status.${application.status}`), t(`application.text.${application.status}`)]
+      : registration.blocked
+        ? [
+            registration.blocked,
+            registration.invitationHelps ? t('join.closedHint') : t('join.fullHint'),
+          ]
+        : outsideRegion && [
+            // The map below shows the region better than its codes
+            conditions.regionMapImage
+              ? t('join.regionOnlyMap')
+              : t('join.regionOnly', { codes: formatRegion(region, 12, countryName) }),
+            user.zipCode &&
+              t('join.regionYours', {
+                code: user.zipCode,
+                country: countryName(user.country || 'DE'),
+              }),
+            t('join.regionHint'),
+          ];
 
   const handleJoin = async () => {
     setErrorMessage(null);
     try {
       setIsJoining(true);
-      await joinEvent({
+      const answers = {
         eventId,
         accessCode: needsCode ? accessCode : undefined,
-        invitation,
         ...(askPrivateSeller ? { privateSeller } : {}),
         ...(feeGroup ? { feeGroupId: feeGroup } : {}),
-      });
-      toast.success(t('join.joined', { event: eventTitle }));
-      onSuccess();
+      };
+      if (applies) {
+        await apply({ ...answers, message: message.trim() || undefined });
+        // No place yet, so nothing of what follows a registration
+        toast.success(t('application.sent', { event: eventTitle }));
+      } else {
+        await joinEvent({ ...answers, invitation });
+        toast.success(t('join.joined', { event: eventTitle }));
+        onSuccess();
+      }
       onOpenChange(false);
     } catch (error) {
       console.error(error);
-      const msg = getUserFacingErrorMessage(error, { fallback: t('join.failed') });
+      const msg = getUserFacingErrorMessage(error, {
+        fallback: t(applies ? 'application.failed' : 'join.failed'),
+      });
       setErrorMessage(msg);
-      toast.error(t('join.joinFailed'), { description: msg });
+      toast.error(t(applies ? 'application.failed' : 'join.joinFailed'), { description: msg });
     } finally {
       setIsJoining(false);
     }
@@ -191,7 +213,9 @@ export function EventRegistrationDialog({
       <DialogContent className="flex flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto p-2">
           <DialogHeader>
-            <DialogTitle>{t('join.title', { event: eventTitle })}</DialogTitle>
+            <DialogTitle>
+              {t(applies ? 'application.title' : 'join.title', { event: eventTitle })}
+            </DialogTitle>
             <DialogDescription>
               {blocked
                 ? t('join.notPossible')
@@ -199,7 +223,7 @@ export function EventRegistrationDialog({
                   ? t('join.needsCode')
                   : hasMissingProfileData
                     ? t('join.needsProfile')
-                    : t('join.confirmQuestion')}
+                    : t(applies ? 'application.question' : 'join.confirmQuestion')}
             </DialogDescription>
           </DialogHeader>
           {blocked ? (
@@ -225,6 +249,13 @@ export function EventRegistrationDialog({
           ) : (
             <div className="space-y-4 pt-4">
               {errorMessage && <Notice variant="destructive">{errorMessage}</Notice>}
+
+              {/* Before anything is filled in: this is not a place yet */}
+              {applies && (
+                <Notice variant="warning" title={t('application.noPlaceYet')}>
+                  {t('application.noPlaceYetText')}
+                </Notice>
+              )}
 
               {/* The region shows once, among the conditions below */}
               {(registration.until || registration.spots) && (
@@ -319,6 +350,20 @@ export function EventRegistrationDialog({
                   </Label>
                 </div>
               )}
+              {applies && (!needsCode || accessCodeValid) && !hasMissingProfileData && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="application-message">{t('application.message')}</Label>
+                  <Textarea
+                    id="application-message"
+                    value={message}
+                    onChange={(event) => setMessage(event.target.value)}
+                    maxLength={1000}
+                    rows={3}
+                    placeholder={t('application.messagePlaceholder')}
+                    disabled={isJoining}
+                  />
+                </div>
+              )}
               {(!needsCode || accessCodeValid) && !hasMissingProfileData && (
                 <DialogFooter>
                   <Button
@@ -333,7 +378,9 @@ export function EventRegistrationDialog({
                     onClick={handleJoin}
                     disabled={isJoining || (askPrivateSeller && !privateSeller)}
                   >
-                    {isJoining ? t('join.joining') : t('join.confirm')}
+                    {applies
+                      ? t(isJoining ? 'application.sending' : 'application.send')
+                      : t(isJoining ? 'join.joining' : 'join.confirm')}
                   </Button>
                 </DialogFooter>
               )}

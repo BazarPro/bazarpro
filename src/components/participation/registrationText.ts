@@ -4,6 +4,7 @@ import { formatDateTimeDE } from '../../lib/utils';
 import { formatRegion, postalRegion } from '../../shared/postalCodes';
 import {
   getRegistrationState,
+  resolveEventFeatures,
   type RegistrationState,
   type ItemRegistrationEvent,
 } from '../../shared/eventFeatures';
@@ -44,6 +45,11 @@ export interface RegistrationInfo {
   /** While open with a seller limit: "Noch 12 von 50 Plätzen frei" */
   spots?: string;
   /**
+   * They apply and the team chooses (#419), also once all places are taken: then for the
+   * waiting list. "Das Team wählt die Verkäufer aus"
+   */
+  applies?: string;
+  /**
    * Only for sellers from the region (#304): "Nur aus PLZ 89…, 7322…", or "Nur aus der
    * Region" where a map of it shows the codes (`regionCodes`)
    */
@@ -72,8 +78,10 @@ export function regionText(
  * - `team`: organizer and helpers, at any time and without taking a place
  * - `helperInvitation`: invited as helper, also without taking a place
  * - `invitation`: invited as seller, past a closed registration but not past the limit
+ * - `listed`: invited too, but here without the link of the mail: like everyone else, only
+ *   that they need not apply
  */
-export type Admission = 'team' | 'helperInvitation' | 'invitation';
+export type Admission = 'team' | 'helperInvitation' | 'invitation' | 'listed';
 
 /**
  * The registration as sellers see it on the bazaar page, in the list and in the join
@@ -89,14 +97,21 @@ export function describeRegistration(
   const closed = admission === 'invitation' ? undefined : registrationClosedText(state);
   if (closed) return { blocked: closed, invitationHelps: true };
   const left = spotsLeft(event);
-  if (left === 0) return { blocked: i18n.t('registration.full', { ns: 'events' }) };
+  const applies = !admission && resolveEventFeatures(event).applications;
+  if (left === 0 && !applies) return { blocked: i18n.t('registration.full', { ns: 'events' }) };
   return {
     until:
       admission !== 'invitation' && state.open
-        ? i18n.t('registration.until', { ns: 'events', time: formatDateTimeDE(state.closesAt) })
+        ? i18n.t(applies ? 'registration.applyUntil' : 'registration.until', {
+            ns: 'events',
+            time: formatDateTimeDE(state.closesAt),
+          })
         : undefined,
+    applies: applies
+      ? i18n.t(left === 0 ? 'registration.appliesFull' : 'registration.applies', { ns: 'events' })
+      : undefined,
     spots:
-      left === undefined
+      left === undefined || applies
         ? undefined
         : i18n.t('registration.spotsLeft', { ns: 'events', count: left, limit: event.vendorLimit }),
     // An invitation passes the region

@@ -32,6 +32,7 @@ import {
   HandHeart,
   Handshake,
   ImageOff,
+  Inbox,
   Lock,
   MessageCircleQuestion,
   PackagePlus,
@@ -59,6 +60,7 @@ type FeatureKey =
   | 'fixedSellerData'
   | 'directSale'
   | 'registrationOpen'
+  | 'applications'
   | 'itemRegistrationOpen'
   | 'cardPayments';
 
@@ -75,6 +77,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
   registrationOpen: UserPlus,
+  applications: Inbox,
   itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
 };
@@ -774,6 +777,13 @@ export function EditEventFeatures({
                 </Notice>
               )}
             </div>
+          )}
+          {basic && (
+            <FeatureToggle
+              name="applications"
+              title={t('features.applications')}
+              description={t('features.applicationsText')}
+            />
           )}
           {basic && (
             <FeatureToggle

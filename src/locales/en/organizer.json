@@ -225,6 +225,8 @@
     "discountFromNeedsDates": "Choose the start and end of the bazaar first.",
     "registrationOpen": "Sellers can register",
     "registrationOpenText": "Sellers register themselves on the bazaar page. Switched off, only the people you invite get in.",
+    "applications": "Sellers apply for a place",
+    "applicationsText": "You decide who gets a place and keep a waiting list. Until then applicants cannot register items. People you invite do not have to apply.",
     "registrationFrom": "Registration from (optional)",
     "registrationUntil": "Registration until (optional)",
     "registrationWindowHint": "Leave empty if registration opens right away and ends with the item registration. It never ends later than that. Invitations work outside this time too.",
@@ -1385,6 +1387,7 @@
       "accessCode": "Joining only with a code",
       "spots": "{{count}} places for sellers",
       "privateOnly": "Private sellers only",
+      "applications": "By application",
       "fixedData": "Data fixed from registration",
       "join": "Register as seller",
       "dateOpen": "Date to follow",
@@ -1469,7 +1472,17 @@
       "teamHint": "In right away, with the same rights.",
       "sellers_one": "{{count}} regular seller",
       "sellers_other": "{{count}} regular sellers",
-      "sellersHint": "Nobody is invited until you say so."
+      "sellersHint": "Nobody is invited until you say so.",
+      "chosen": "{{count}} of {{total}} sellers go on the invitation list",
+      "places_one": "The bazaar only has {{count}} place.",
+      "places_other": "The bazaar only has {{count}} places.",
+      "choose": "Choose",
+      "chooseTitle": "Who comes along?",
+      "apply": "Apply",
+      "numbersUntil": "Numbers reserved until",
+      "numbersInfo": "Until then invited sellers keep their old number if they accept. After that free numbers go to new sellers. The invitation names the deadline.",
+      "numbersAlways": "If left empty, until the bazaar ends",
+      "numbersWrong": "Please choose a time in the future and before the bazaar ends."
     }
   },
   "eventTypes": {
@@ -1723,6 +1736,8 @@
   "registrationPanel": {
     "title": "Registration",
     "open": "Registration open",
+    "applications": "Applications open",
+    "noCodeApplyHint": "Everyone with an account can apply",
     "full": "Fully booked",
     "notYet": "Registration scheduled",
     "closed": "Registration closed",
@@ -1754,6 +1769,12 @@
     "summarySellers_one": "{{count}} seller",
     "summarySellers_other": "{{count}} sellers",
     "placesUnit": "places"
+  },
+  "welcomeText": {
+    "label": "Welcome text for sellers",
+    "info": "Sellers read it once they are in: right after registering, in the confirmation email and on the bazaar's page. People who only applied do not see it. Rules to agree to beforehand belong in the description.",
+    "placeholder": "e.g. “Great that you are joining! Please bring your clothes on hangers.”",
+    "preview": "What sellers will see"
   },
   "itemRegistrationPanel": {
     "title": "Item registration",
@@ -1990,6 +2011,40 @@
       "afterPublication_other": "{{count}} invitations go out once the bazaar is published.",
       "withPublication": "Registration opens once the bazaar is published."
     },
+    "pick": {
+      "all": "Everyone ({{count}})",
+      "active": "With items ({{count}})",
+      "none": "Nobody",
+      "search": "Name or number",
+      "list": "Sellers of the earlier bazaar",
+      "known": "Already on the list or taking part",
+      "excluded": "Excluded from this bazaar",
+      "numberTaken": "Number already taken, gets a new one",
+      "inactive": "Handed nothing in",
+      "chosen_one": "{{count}} selected",
+      "chosen_other": "{{count}} selected",
+      "places_one": "{{count}} place left",
+      "places_other": "{{count}} places left",
+      "renumbered_one": "{{count}} with a new number",
+      "renumbered_other": "{{count}} with a new number"
+    },
+    "numbers": {
+      "title": "Reserved numbers",
+      "always": "Reserved until the bazaar ends",
+      "until": "Reserved until {{time}}",
+      "passed": "Deadline passed on {{time}}. Free numbers go to new sellers.",
+      "set": "Set a deadline",
+      "released": "Number is free again",
+      "dialogTitle": "How long are the numbers reserved?",
+      "dialogText": "Whoever accepts by then keeps their number. If someone declines, the number is free at once.",
+      "alwaysOption": "Until the bazaar ends",
+      "alwaysHint": "Nobody else gets these numbers.",
+      "untilOption": "Until a set time",
+      "untilHint": "After that free numbers go to new sellers. The invitation names the deadline.",
+      "submit": "Save",
+      "saved": "Numbers reserved until {{time}}",
+      "savedAlways": "Numbers reserved until the bazaar ends"
+    },
     "schedule": {
       "time": "Time",
       "past": "This time has already passed.",
@@ -2029,10 +2084,8 @@
       "title": "Copy from an earlier bazaar",
       "text": "With fee group. Helpers and excluded people are left out.",
       "event": "Bazaar",
-      "who": "Whom to copy?",
-      "sellers": "All sellers",
-      "active": "Only those who handed something in",
       "notYours": "Only the organizer of that bazaar can copy its sellers.",
+      "nobody": "This bazaar had no sellers with an email address.",
       "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
       "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
       "submit_one": "Copy {{count}} person",
@@ -2087,6 +2140,87 @@
     "textTogether": "Invite those who took part before. To give them a head start, open registration for everyone else later.",
     "textTogetherNumbered": "Those who took part before keep their number. To give them a head start, open registration for everyone else later.",
     "removeSentTextNumbered": "The invitation already sent becomes void and the number is free again."
+  },
+  "applications": {
+    "title": "Applications",
+    "intro": "You choose who takes part as a seller. Every decision is sent by email.",
+    "off": "Sellers currently register directly at this bazaar. You can still decide on these applications.",
+    "toSettings": "Go to settings",
+    "places_one": "One place of {{limit}} is free",
+    "places_other": "{{count}} of {{limit}} places are free",
+    "full": "All {{limit}} places are taken",
+    "fullText": "If someone leaves, you can move people up from the waiting list.",
+    "raiseLimit": "Change limit",
+    "refill_one": "{{count}} person on the waiting list can move up.",
+    "refill_other": "{{count}} people are on the waiting list and can move up.",
+    "empty": "No applications yet",
+    "emptyText": "Share the link to the bazaar. People who want to take part apply there.",
+    "tab": {
+      "open": "New",
+      "waiting": "Waiting list",
+      "accepted": "Taking part",
+      "declined": "Declined"
+    },
+    "none": {
+      "open": "No new applications",
+      "waiting": "Nobody on the waiting list",
+      "accepted": "Nobody accepted yet",
+      "declined": "Nobody declined"
+    },
+    "search": "Name, email or town",
+    "chooseAll": "Select all",
+    "choose": "Select {{name}}",
+    "chosen_one": "{{count}} selected",
+    "chosen_other": "{{count}} selected",
+    "tooMany_one": "Only {{count}} place is left.",
+    "tooMany_other": "Only {{count}} places are left.",
+    "earlier_one": "Took part before",
+    "earlier_other": "Took part {{count}} times before",
+    "since": "applied on {{date}}",
+    "acceptName": "Accept {{name}}",
+    "more": "More about {{name}}",
+    "andMore_one": "{{names}} and {{count}} more",
+    "andMore_other": "{{names}} and {{count}} more",
+    "message": "Message in the email (optional)",
+    "accept": {
+      "title_one": "Accept this application?",
+      "title_other": "Accept {{count}} applications?",
+      "text_one": "The person gets a place and an email. From then on they can register items.",
+      "text_other": "Everyone gets a place and an email. From then on they can register items.",
+      "confirm": "Accept",
+      "done_one": "{{count}} seller accepted",
+      "done_other": "{{count}} sellers accepted"
+    },
+    "wait": {
+      "title_one": "Put on the waiting list?",
+      "title_other": "Put {{count}} people on the waiting list?",
+      "text_one": "The person is told by email that they do not have a place yet.",
+      "text_other": "Everyone is told by email that they do not have a place yet.",
+      "confirm": "Waiting list",
+      "placeholder": "e.g. when you will decide",
+      "done_one": "{{count}} person put on the waiting list",
+      "done_other": "{{count}} people put on the waiting list"
+    },
+    "decline": {
+      "title_one": "Decline this application?",
+      "title_other": "Decline {{count}} applications?",
+      "text_one": "The person gets an email. You can still accept them later.",
+      "text_other": "Everyone gets an email. You can still accept them later.",
+      "confirm": "Decline",
+      "placeholder": "e.g. a few kind words",
+      "done_one": "{{count}} application declined",
+      "done_other": "{{count}} applications declined"
+    },
+    "bar": {
+      "open_one": "{{count}} new application",
+      "open_other": "{{count}} new applications",
+      "free_one": "One place is free, {{waiting}} on the waiting list",
+      "free_other": "{{count}} places are free, {{waiting}} on the waiting list",
+      "waiting_one": "{{count}} person on the waiting list",
+      "waiting_other": "{{count}} people on the waiting list",
+      "none": "Nothing to decide",
+      "decide": "Decide"
+    }
   },
   "publication": {
     "badge": {

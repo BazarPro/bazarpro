@@ -217,6 +217,43 @@
     "regionWarningTitle": "Deine Postleitzahl {{code}} gilt",
     "regionWarning": "Nach der Anmeldung kannst du sie bis zum Ende des Basars nicht mehr ändern. Bei der Abgabe wird dein Ausweis kontrolliert, gib also nur deine echte Postleitzahl an."
   },
+  "application": {
+    "apply": "Bewerben",
+    "applyLong": "Um einen Platz bewerben",
+    "title": "Bewerbung für {{event}}",
+    "question": "Willst du dich als Verkäufer für den Basar bewerben?",
+    "noPlaceYet": "Damit hast du noch keinen Platz",
+    "noPlaceYetText": "Das Team wählt die Verkäufer aus und schreibt dir eine E-Mail. Artikel meldest du erst an, wenn du einen Platz hast.",
+    "message": "Nachricht an das Team (freiwillig)",
+    "messagePlaceholder": "z. B. was du verkaufen möchtest",
+    "send": "Bewerbung senden",
+    "sending": "Sende…",
+    "sent": "Bewerbung für {{event}} gesendet",
+    "failed": "Die Bewerbung ließ sich nicht senden.",
+    "mine": "Meine Bewerbungen",
+    "badge": {
+      "open": "Beworben",
+      "waiting": "Warteliste",
+      "declined": "Kein Platz"
+    },
+    "status": {
+      "open": "Du hast dich beworben",
+      "waiting": "Du stehst auf der Warteliste",
+      "declined": "Diesmal hast du keinen Platz bekommen"
+    },
+    "text": {
+      "open": "Noch hast du keinen Platz. Das Team entscheidet und schreibt dir eine E-Mail.",
+      "waiting": "Noch hast du keinen Platz. Wird einer frei, kann dich das Team nachrücken lassen. Dann bekommst du eine E-Mail.",
+      "declined": "Das Team hat sich für andere Verkäufer entschieden."
+    },
+    "withdraw": "Bewerbung zurückziehen",
+    "withdrawTitle": "Bewerbung zurückziehen?",
+    "withdrawText": "Du bewirbst dich dann nicht mehr um einen Platz bei „{{event}}“. Bewirbst du dich später neu, stehst du wieder hinten an.",
+    "withdrawn": "Bewerbung zurückgezogen"
+  },
+  "welcome": {
+    "title": "Vom Veranstalter"
+  },
   "profile": {
     "firstNameRequired": "Vorname ist erforderlich",
     "lastNameRequired": "Nachname ist erforderlich",
@@ -426,6 +463,7 @@
     "registrationClosed": "Neue Konten sind hier gerade nicht möglich. Melde dich mit einem bestehenden Konto an, um die Einladung anzunehmen.",
     "headingName": "Hallo {{name}}, bist du dabei?",
     "number": "Deine Verkäufernummer {{number}} ist reserviert.",
+    "numberUntil": "Reserviert bis {{date}}.",
     "feeGroup": "Du bist in der Gruppe „{{group}}“.",
     "decline": "Diesmal nicht",
     "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen."
@@ -435,6 +473,9 @@
     "opensAt": "Anmeldung ab {{time}}",
     "until": "Anmeldung bis {{time}}",
     "full": "Alle Plätze belegt",
+    "applies": "Das Team wählt die Verkäufer aus",
+    "appliesFull": "Alle Plätze belegt, Warteliste möglich",
+    "applyUntil": "Bewerben bis {{time}}",
     "spotsLeft_one": "Nur noch ein Platz von {{limit}} frei",
     "spotsLeft_other": "Noch {{count}} von {{limit}} Plätzen frei",
     "region": "Nur aus PLZ {{codes}}",
@@ -525,6 +566,7 @@
     "organizeText": "Organisiere selbst einen – BazarPro ist kostenlos und schnell eingerichtet.",
     "organize": "Basar anlegen",
     "registrationOpen": "Anmeldung offen",
+    "applicationOpen": "Bewerbung möglich",
     "addressMissing": "Ort unbekannt",
     "more": "Mehr Filter",
     "span": {

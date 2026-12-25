@@ -66,6 +66,7 @@ interface SummaryValues {
     feeGroups?: FeeGroup[];
     volunteerPlan?: boolean;
     registrationOpen?: boolean;
+    applications?: boolean;
     itemRegistrationOpen?: boolean;
     regionOnly?: boolean;
     allowedPostalCodes?: PostalCodesByCountry;
@@ -198,6 +199,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
     features.registrationOpen === false || features.itemRegistrationOpen === false
       ? t('wizard.summary.registrationClosed')
       : t('wizard.summary.registrationOpen'),
+    features.applications ? t('features.applications') : undefined,
     features.volunteerPlan ? t('features.volunteerPlan') : undefined,
     region ? t('region.short', { codes: formatRegion(region, 4) }) : undefined,
   ].filter(Boolean);

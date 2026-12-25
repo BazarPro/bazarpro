@@ -14,6 +14,7 @@ import { dateLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
 import { useAuthActions, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
+import { formatDateTimeDE } from '../../../lib/utils';
 import { loginPath } from '../../../lib/loginRedirect';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
@@ -61,7 +62,8 @@ export function InvitePage() {
     );
   }
 
-  const { event, email, helper, firstName, sellerNumber, feeGroup, declined } = invitation;
+  const { event, email, helper, firstName, sellerNumber, sellerNumberUntil, feeGroup, declined } =
+    invitation;
   const here = `/invite/${encodeURIComponent(token)}`;
   const place = formatEventPlace(event);
   const wrongAccount =
@@ -93,7 +95,10 @@ export function InvitePage() {
       </ul>
       {sellerNumber !== undefined && (
         <Notice icon={Hash} title={t('invitation.number', { number: sellerNumber })}>
-          {feeGroup && t('invitation.feeGroup', { group: feeGroup })}
+          {sellerNumberUntil !== undefined && (
+            <p>{t('invitation.numberUntil', { date: formatDateTimeDE(sellerNumberUntil) })}</p>
+          )}
+          {feeGroup && <p>{t('invitation.feeGroup', { group: feeGroup })}</p>}
         </Notice>
       )}
       {!helper && <SellerConditions event={event} className="rounded-lg border bg-muted/30 p-4" />}
@@ -167,7 +172,10 @@ export function InvitePage() {
         invitedAsHelper={helper}
         assignedFeeGroup={!!feeGroup}
         conditions={event}
-        onSuccess={() => navigate(`/public-events/${event._id}`)}
+        // The page of the bazaar goes on with what the organizer says and the next step
+        onSuccess={() =>
+          navigate(`/public-events/${event._id}`, { state: { justJoined: !helper } })
+        }
       />
     </div>
   );

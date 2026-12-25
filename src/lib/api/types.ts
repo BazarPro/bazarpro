@@ -21,6 +21,7 @@ export type TableName =
   | 'eventRole'
   | 'eventSeller'
   | 'eventInvitations'
+  | 'eventApplications'
   | 'events'
   | 'featureFlags'
   | 'messages'
@@ -775,6 +776,8 @@ export interface InvitationListEntry {
   firstName?: string;
   lastName?: string;
   sellerNumber?: number;
+  /** They declined or the deadline has passed: the number is for others again */
+  numberReleased?: boolean;
   feeGroup?: string;
   status: InvitationStatus;
   sendAt?: number;
@@ -798,6 +801,36 @@ export interface InvitationListAdded {
   excluded: number;
   withoutEmail: number;
   renumbered: number;
+}
+
+/** Where an application for a place as seller stands (#419) */
+export type ApplicationStatus = 'open' | 'waiting' | 'accepted' | 'declined' | 'withdrawn';
+
+export interface EventApplication {
+  _id: Id<'eventApplications'>;
+  userId: Id<'users'>;
+  name?: string;
+  email?: string;
+  zipCode?: string;
+  city?: string;
+  status: Exclude<ApplicationStatus, 'withdrawn'>;
+  message?: string;
+  feeGroupId?: string;
+  appliedAt: number;
+  decidedAt?: number;
+  /** Earlier bazaars of the same organizer they sold at */
+  earlier: number;
+}
+
+/** A seller of an earlier bazaar, and what stands in the way of taking them over (#418) */
+export interface SourceSeller {
+  userId: Id<'users'>;
+  name: string;
+  number?: number;
+  /** Handed something in there */
+  active: boolean;
+  /** numberTaken: they come along with a new number */
+  conflict?: 'known' | 'excluded' | 'numberTaken';
 }
 
 export interface Api {
@@ -1266,8 +1299,26 @@ export interface Api {
     >;
     addFromEvent: FunctionReference<
       'mutation',
-      { eventId: Id<'events'>; fromEventId: Id<'events'>; onlyActive: boolean },
+      {
+        eventId: Id<'events'>;
+        fromEventId: Id<'events'>;
+        onlyActive?: boolean;
+        /** Only these of its sellers */
+        sellerIds?: Id<'users'>[];
+      },
       InvitationListAdded
+    >;
+    /** Who can come along from an earlier bazaar; eventId: the bazaar they go to */
+    previewSource: FunctionReference<
+      'query',
+      { fromEventId: Id<'events'>; eventId?: Id<'events'> },
+      SourceSeller[]
+    >;
+    /** Until when the numbers wait; null: until the bazaar is over */
+    reserveNumbers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; until: number | null },
+      null
     >;
     /** null takes the plan back */
     plan: FunctionReference<
@@ -1279,6 +1330,47 @@ export interface Api {
     remove: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; invitationIds: Id<'eventInvitations'>[] },
+      { count: number }
+    >;
+  };
+  eventApplications: {
+    apply: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        accessCode?: string | undefined;
+        privateSeller?: boolean | undefined;
+        feeGroupId?: string | undefined;
+        message?: string | undefined;
+      },
+      { success: boolean }
+    >;
+    withdraw: FunctionReference<'mutation', { eventId: Id<'events'> }, { success: boolean }>;
+    /** null for visitors; without status: never applied */
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { status?: ApplicationStatus; appliedAt?: number; invited: boolean } | null
+    >;
+    getMyApplications: FunctionReference<
+      'query',
+      EmptyObject,
+      {
+        event: Doc<'events'>;
+        status: Extract<ApplicationStatus, 'open' | 'waiting' | 'declined'>;
+        appliedAt: number;
+      }[]
+    >;
+    /** For the organizer only */
+    list: FunctionReference<'query', { eventId: Id<'events'> }, EventApplication[]>;
+    decide: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        applicationIds: Id<'eventApplications'>[];
+        decision: 'accept' | 'wait' | 'decline';
+        message?: string | undefined;
+      },
       { count: number }
     >;
   };
@@ -1316,6 +1408,8 @@ export interface Api {
         lastName?: string;
         /** Kept for them from the bazaars before */
         sellerNumber?: number;
+        /** So long the number waits; without: until the bazaar is over */
+        sellerNumberUntil?: number;
         /** Name of the fee group the organizer put them in */
         feeGroup?: string;
         /** They said no; the link still lets them change their mind */
@@ -1365,6 +1459,8 @@ export interface Api {
       { eventId: Id<'events'>; message?: string | undefined },
       number
     >;
+    /** What the organizer tells those who are in (#447); null for everyone else */
+    getWelcome: FunctionReference<'query', { eventId: Id<'events'> }, string | null>;
     isEventSellerForEvent: FunctionReference<'query', { eventId: Id<'events'> }, boolean>;
     checkAccessCode: FunctionReference<
       'mutation',
@@ -1785,6 +1881,8 @@ export interface Api {
       'query',
       { id: Id<'events'> },
       {
+        /** Only for the team */
+        welcomeText?: string;
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
         categoryLabels: string[];
@@ -2047,7 +2145,19 @@ export interface Api {
       'mutation',
       {
         /** People of an earlier bazaar: helpers join at once, sellers go on the list */
-        takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
+        takeOver?:
+          | {
+              eventId: Id<'events'>;
+              team: boolean;
+              sellers: boolean;
+              /** Only these of its sellers */
+              sellerIds?: Id<'users'>[];
+              /** So long their numbers wait for them */
+              numbersUntil?: number;
+            }
+          | undefined;
+        /** For those who joined, never for visitors (#447) */
+        welcomeText?: string | undefined;
         /** Published later, at publishAt */
         heldBack?: boolean | undefined;
         publishAt?: number | undefined;
@@ -2085,6 +2195,7 @@ export interface Api {
               privateSellersOnly?: boolean | undefined;
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
+              applications?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }
@@ -2117,6 +2228,8 @@ export interface Api {
     editEvent: FunctionReference<
       'mutation',
       {
+        /** Empty removes it */
+        welcomeText?: string | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2151,6 +2264,7 @@ export interface Api {
               privateSellersOnly?: boolean | undefined;
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
+              applications?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
             }

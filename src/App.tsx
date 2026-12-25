@@ -183,6 +183,10 @@ const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
   'VolunteerPage'
 );
+const ApplicationsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ApplicationsPage'),
+  'ApplicationsPage'
+);
 const RegularSellersPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/RegularSellersPage'),
   'RegularSellersPage'
@@ -487,6 +491,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/volunteers"
                               element={<VolunteerPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/applications"
+                              element={<ApplicationsPage />}
                             />
                             <Route
                               path="/events/view/:eventId/regulars"

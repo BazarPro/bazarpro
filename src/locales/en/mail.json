@@ -319,6 +319,7 @@
       "text": "{{name}} would like to know whether you take part in “{{event}}” as a seller. You have not answered yet."
     },
     "number": "Your seller number {{number}} is reserved for you.",
+    "numberUntil": "Your seller number {{number}} is reserved for you until {{date}}.",
     "early": "You can register right now. Registration opens for everyone else on {{date}}.",
     "next": "Follow the link to accept with a free account or to decline with one click.",
     "link": "Accept or decline",
@@ -368,10 +369,32 @@
     },
     "joined": {
       "subject": "You are in: {{event}}",
+      "acceptedSubject": "You have a place: {{event}}",
+      "accepted": "The team has accepted your application.",
       "heading": "You are selling at “{{event}}”",
       "text": "Add your items next. Then print the labels under “My items”.",
       "textClosed": "You find everything else on the bazaar page.",
       "link": "Add items"
+    }
+  },
+  "application": {
+    "waiting": {
+      "subject": "You are on the waiting list: {{event}}",
+      "heading": "You are on the waiting list",
+      "text": "You do not have a place as a seller at “{{event}}” yet. If one becomes free, the team can move you up. You will get an email then.",
+      "withdraw": "You do not want to wait any longer? Withdraw your application on the bazaar's page."
+    },
+    "declined": {
+      "subject": "No place this time: {{event}}",
+      "heading": "It did not work out this time",
+      "text": "Unfortunately the team of “{{event}}” cannot give you a place as a seller this time."
+    },
+    "freed": {
+      "subject": "A place is free: {{event}}",
+      "heading": "A place is free again",
+      "text_one": "A seller has left “{{event}}”. {{count}} person is on the waiting list.",
+      "text_other": "A seller has left “{{event}}”. {{count}} people are on the waiting list.",
+      "link": "View applications"
     }
   },
   "settled": {

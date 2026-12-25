@@ -159,7 +159,8 @@ export function meetsCondition(event: SearchEvent, condition: Condition, now: nu
       return (
         !isEventOver(event, now) &&
         getRegistrationState(event, now).open &&
-        spotsLeft(event) !== 0 &&
+        // With applications there is a waiting list
+        (features.applications || spotsLeft(event) !== 0) &&
         !event.accessCode
       );
     case 'lowCommission':

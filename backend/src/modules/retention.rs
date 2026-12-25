@@ -363,11 +363,13 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 15] = [
+    let statements: [(&str, Option<i32>); 16] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
         ),
+        // Who is in stands in the sellers; the others' applications matter until the end
+        (super::event_applications::CLEAN_UP_SQL, None),
         // Only the last day counts (`invitation_lists::MAX_PER_DAY`)
         (
             "DELETE FROM invitation_mails WHERE sent_at < now() - make_interval(days => $1)",

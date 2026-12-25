@@ -108,4 +108,28 @@ describe('spotsLeft', () => {
     expect(spotsLeft({ vendorLimit: 10 })).toBeUndefined();
     expect(spotsLeft({ sellerCount: 4 })).toBeUndefined();
   });
+
+  it('lets people apply where the team chooses, full or not (#419)', () => {
+    const features = { applications: true };
+    const open = describeRegistration({ features, vendorLimit: 5, sellerCount: 1 }, now);
+    expect(open.applies).toBe('Das Team wählt die Verkäufer aus');
+    // Free places would sound like one's own
+    expect(open.spots).toBeUndefined();
+    const full = describeRegistration({ features, vendorLimit: 5, sellerCount: 5 }, now);
+    expect(full.blocked).toBeUndefined();
+    expect(full.applies).toBe('Alle Plätze belegt, Warteliste möglich');
+    const closed = { ...features, registrationOpen: false };
+    expect(describeRegistration({ features: closed }, now).blocked).toBe('Anmeldung geschlossen');
+  });
+
+  it('lets invited people join without applying, but not past the limit', () => {
+    const features = { applications: true };
+    const event = { features, vendorLimit: 5, sellerCount: 5 };
+    for (const admission of ['invitation', 'listed'] as const) {
+      const free = describeRegistration({ ...event, sellerCount: 4 }, now, admission);
+      expect(free.applies).toBeUndefined();
+      expect(free.blocked).toBeUndefined();
+      expect(describeRegistration(event, now, admission).blocked).toBe('Alle Plätze belegt');
+    }
+  });
 });

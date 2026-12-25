@@ -319,6 +319,7 @@
       "text": "{{name}} wüsste gern, ob du bei „{{event}}“ als Verkäufer mitmachst. Du hast noch nicht geantwortet."
     },
     "number": "Deine Verkäufernummer {{number}} ist für dich reserviert.",
+    "numberUntil": "Deine Verkäufernummer {{number}} ist bis {{date}} Uhr für dich reserviert.",
     "early": "Du kannst dich ab sofort anmelden. Für alle anderen öffnet die Anmeldung erst am {{date}}.",
     "next": "Über den Link sagst du mit einem kostenlosen Konto zu oder mit einem Klick ab.",
     "link": "Zusagen oder absagen",
@@ -368,10 +369,32 @@
     },
     "joined": {
       "subject": "Du bist dabei: {{event}}",
+      "acceptedSubject": "Du hast einen Platz: {{event}}",
+      "accepted": "Das Team hat deine Bewerbung angenommen.",
       "heading": "Du verkaufst bei „{{event}}“",
       "text": "Lege als Nächstes deine Artikel an. Danach druckst du unter „Meine Artikel“ die Etiketten.",
       "textClosed": "Alles Weitere findest du auf der Seite des Basars.",
       "link": "Artikel anlegen"
+    }
+  },
+  "application": {
+    "waiting": {
+      "subject": "Du stehst auf der Warteliste: {{event}}",
+      "heading": "Du stehst auf der Warteliste",
+      "text": "Du hast bei „{{event}}“ noch keinen Platz als Verkäufer. Wenn einer frei wird, kann dich das Team nachrücken lassen. Dann bekommst du eine E-Mail.",
+      "withdraw": "Du möchtest nicht länger warten? Auf der Seite des Basars ziehst du deine Bewerbung zurück."
+    },
+    "declined": {
+      "subject": "Diesmal kein Platz: {{event}}",
+      "heading": "Diesmal hat es nicht geklappt",
+      "text": "Das Team von „{{event}}“ kann dir diesmal leider keinen Platz als Verkäufer geben."
+    },
+    "freed": {
+      "subject": "Ein Platz ist frei: {{event}}",
+      "heading": "Ein Platz ist wieder frei",
+      "text_one": "Bei „{{event}}“ hat sich ein Verkäufer abgemeldet. Auf der Warteliste steht {{count}} Person.",
+      "text_other": "Bei „{{event}}“ hat sich ein Verkäufer abgemeldet. Auf der Warteliste stehen {{count}} Personen.",
+      "link": "Bewerbungen ansehen"
     }
   },
   "settled": {

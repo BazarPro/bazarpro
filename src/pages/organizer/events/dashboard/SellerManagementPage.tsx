@@ -67,6 +67,7 @@ import { OpenInvitations } from '../../../../components/invitations/OpenInvitati
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
+import { ApplicationsBar } from '../../../../components/applications/ApplicationsBar';
 import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import {
@@ -344,6 +345,8 @@ export function SellerManagementPage() {
           sellers={vendors?.filter((v) => !v.isHelper).length}
         />
       )}
+
+      {canBroadcast && event && <ApplicationsBar event={event} />}
 
       {canBroadcast && (
         <RegularsBar

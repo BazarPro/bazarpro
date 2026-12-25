@@ -15,12 +15,14 @@ import { SettingsTabsList } from './SettingsTabsList';
 import { useApiClient, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 import type { Doc, Id } from '../../../lib/api/types';
+import { TEXT_LIMITS } from '../../../shared/textLimits';
 import { LABEL_FORMATS, LABEL_MARKS } from '../../../shared/constants';
 import { EditEventBasicInfo } from './components/EditEventBasicInfo';
 import { EditEventCategories } from './components/EditEventCategories';
 import { EditEventContact } from './components/EditEventContact';
 import { EditEventAccess } from './components/EditEventAccess';
 import { EditEventMapSection } from './components/EditEventMapSection';
+import { EditEventWelcome } from './components/EditEventWelcome';
 import { EditEventFeatures } from './components/EditEventFeatures';
 import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
 import { followEventDates, type EventTimes } from '../../../lib/eventDates';
@@ -173,6 +175,8 @@ const buildEventSchema = (
       visibility: z.enum(EVENT_VISIBILITY),
       accessCode: z.string().optional(),
       vendorLimit: z.number().optional().or(z.nan()),
+      /** For those who joined (#447) */
+      welcomeText: z.string().max(TEXT_LIMITS.eventWelcome).optional(),
       coverImageFile: z.any().optional(),
       removeCoverImage: z.boolean().optional(),
       coverTemplate: z.string().optional(),
@@ -223,6 +227,7 @@ const buildEventSchema = (
           address: z.boolean(),
         }),
         registrationOpen: z.boolean(),
+        applications: z.boolean(),
         registrationStartsAt: z.string(),
         registrationEndsAt: z.string(),
         itemRegistrationOpen: z.boolean(),
@@ -586,6 +591,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
       address: false,
     },
     registrationOpen: features.registrationOpen,
+    applications: features.applications,
     registrationStartsAt: features.registrationStartsAt
       ? formatForDateTimeLocal(features.registrationStartsAt)
       : '',
@@ -679,6 +685,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     purchaseProofs: features.purchaseProofs,
     // Sent in full: without a time the window is gone
     registrationOpen: features.registrationOpen,
+    applications: features.applications,
     registrationStartsAt: timeFromForm(features.registrationOpen, features.registrationStartsAt),
     registrationEndsAt: timeFromForm(features.registrationOpen, features.registrationEndsAt),
     itemRegistrationOpen: features.itemRegistrationOpen,
@@ -788,6 +795,7 @@ const SECTION_FIELDS = {
     'features.registrationStartsAt',
     'features.registrationEndsAt',
     'features.allowedPostalCodes',
+    'welcomeText',
   ],
   logistics: ['sellerLogistics'],
   details: ['description', 'contactInfo'],
@@ -1202,12 +1210,15 @@ function EventSection({
               bare
             />
             {editing ? (
-              <EditEventRegion />
+              <>
+                <EditEventRegion />
+                <EditEventWelcome />
+              </>
             ) : (
               // Private sellers, fixed data and postal codes: rarely needed, folded. A plain
               // wrapper: the row padding of FORM_ROWS goes around the box, not into it
               <div>
-                <AdvancedDisclosure fields={['features.allowedPostalCodes']}>
+                <AdvancedDisclosure fields={['features.allowedPostalCodes', 'welcomeText']}>
                   <div className={cn(FORM_ROWS, 'p-5 sm:p-6')}>
                     <EditEventFeatures
                       parts={['registration']}
@@ -1216,6 +1227,7 @@ function EventSection({
                       bare
                     />
                     <EditEventRegion />
+                    <EditEventWelcome />
                   </div>
                 </AdvancedDisclosure>
               </div>
@@ -1369,6 +1381,7 @@ export function EditEventForm({
       visibility: event ? (event.visibility as EventVisibility) : EVENT_VISIBILITY[0],
       accessCode: event ? event.accessCode : '',
       vendorLimit: event ? event.vendorLimit : undefined,
+      welcomeText: event?.welcomeText ?? '',
       coverImageFile: undefined,
       removeCoverImage: false,
       coverTemplate: eventId ? undefined : DEFAULT_COVER,
@@ -1462,6 +1475,7 @@ export function EditEventForm({
       visibility: event.visibility as EventVisibility,
       accessCode: event.accessCode || '',
       vendorLimit: event.vendorLimit,
+      welcomeText: event.welcomeText ?? '',
       coverImageFile: undefined,
       removeCoverImage: false,
       eventMapImageFile: undefined,
@@ -1475,11 +1489,12 @@ export function EditEventForm({
     const template = pastEvents?.find((e) => e._id === templateId);
     if (template) {
       // Not everything hangs on the bazaar itself; without these the copy still works
-      const [locations, source] = await Promise.all([
+      const [locations, source, welcome] = await Promise.all([
         client
           .query(api.eventLocationCategories.listForEvent, { eventId: template._id })
           .catch(() => []),
         client.query(api.invitationLists.getSource, { eventId: template._id }).catch(() => null),
+        client.query(api.eventSeller.getWelcome, { eventId: template._id }).catch(() => null),
       ]);
       setPendingLocationCategories(locations.map((location) => location.label));
       setTakeOver({
@@ -1505,6 +1520,7 @@ export function EditEventForm({
         visibility: template.visibility as EventVisibility,
         accessCode: template.accessCode || '',
         vendorLimit: template.vendorLimit,
+        welcomeText: welcome ?? '',
         coverImageFile: undefined,
         removeCoverImage: false,
         coverTemplate: template.coverImage ? undefined : DEFAULT_COVER,
@@ -1882,6 +1898,7 @@ export function EditEventForm({
           services: string[];
           accessCode?: string;
           vendorLimit?: number;
+          welcomeText: string;
           clearVendorLimit?: boolean;
           coverImage?: Id<'_storage'>;
           eventMapImage?: Id<'_storage'>;
@@ -1906,6 +1923,7 @@ export function EditEventForm({
           services: data.services,
           // Empty removes the code; left out it would stay
           accessCode: data.accessCode ?? '',
+          welcomeText: data.welcomeText ?? '',
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit
@@ -1961,6 +1979,7 @@ export function EditEventForm({
           categories: data.categories as Id<'categories'>[],
           services: data.services,
           accessCode: data.accessCode || undefined,
+          welcomeText: data.welcomeText?.trim() || undefined,
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit
@@ -1976,6 +1995,14 @@ export function EditEventForm({
                   eventId: takeOver.eventId as Id<'events'>,
                   team: takeOver.team,
                   sellers: takeOver.sellers,
+                  ...(takeOver.sellers && {
+                    sellerIds: takeOver.sellerIds as Id<'users'>[] | undefined,
+                    // Only labels with the number promise one
+                    ...(takeOver.numbersUntil &&
+                      data.features.labelMark === 'sellerNumber' && {
+                        numbersUntil: new Date(takeOver.numbersUntil).getTime(),
+                      }),
+                  }),
                 }
               : undefined,
           ...(publishAt !== null && { heldBack: true, publishAt }),

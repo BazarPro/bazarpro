@@ -20,6 +20,7 @@ use uuid::Uuid;
 use super::access::{active_admins, is_platform_admin, require_admin};
 use super::category_fields::{self, requirable_fields};
 use super::docs::{self, Event};
+use super::event_applications;
 use super::event_exclusions::{exclusion, has_handed_in};
 use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
@@ -27,8 +28,9 @@ use super::event_roles::{
 };
 use super::features::{
     self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT, default_item_deadline,
-    item_registration_closes_at,
+    item_registration_closes_at, keeps_seller_numbers,
 };
+use super::invitation_lists::Chosen;
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
 use super::{invitation_lists, retention, sales, seller_numbers};
@@ -621,9 +623,32 @@ pub struct EventDetails {
     pub cover_image_url: Option<String>,
     pub event_map_image_url: Option<String>,
     pub category_labels: Vec<String>,
+    /// For new sellers (#447); only the team gets it here, for the form
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub welcome_text: Option<String>,
     /// Places for items left on the whole market; only with a limit (maxItemsTotal)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_places_left: Option<i64>,
+}
+
+/// What the organizer tells new sellers (#447). Not in `Event`: visitors get that one.
+pub async fn welcome_text(
+    conn: &mut sqlx::PgConnection,
+    event: Uuid,
+) -> sqlx::Result<Option<String>> {
+    Ok(sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT welcome_text FROM events WHERE id = $1",
+        event
+    )
+    .flatten())
+}
+
+/// The text as stored: trimmed, none when empty.
+fn sanitize_welcome(text: &str) -> AppResult<Option<String>> {
+    super::text_limits::check("eventWelcome", text, None)?;
+    Ok(Some(text.trim().to_owned()).filter(|text| !text.is_empty()))
 }
 
 pub(super) async fn details(
@@ -646,8 +671,14 @@ pub(super) async fn details(
         ),
         None => None,
     };
+    let welcome_text = if show_access_code {
+        welcome_text(ctx.conn(), event.id).await?
+    } else {
+        None
+    };
     Ok(EventDetails {
         item_places_left,
+        welcome_text,
         cover_image_url: event.cover_image.map(|id| storage::url(&config, id)),
         event_map_image_url: event.event_map_image.map(|id| storage::url(&config, id)),
         category_labels: labels,
@@ -850,6 +881,8 @@ struct FeaturesArgs {
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    /// Absent (older apps): stays as stored
+    applications: Option<bool>,
     /// Absent (older apps): switch and deadline stay as stored
     item_registration_open: Option<bool>,
     item_registration_ends_at: Option<f64>,
@@ -1374,6 +1407,20 @@ fn sanitize_features(
     put("registrationOpen", json!(registration_open));
     put("registrationStartsAt", json!(starts));
     put("registrationEndsAt", json!(ends));
+    put(
+        "applications",
+        json!(
+            features
+                .applications
+                .or(previous_bool("applications"))
+                .unwrap_or(false)
+        ),
+    );
+    // Set on the page of the regulars (`invitationLists.reserveNumbers`), not in the form
+    put(
+        "sellerNumbersUntil",
+        json!(previous_time("sellerNumbersUntil")),
+    );
     put("itemRegistrationOpen", json!(items_open));
     put("itemRegistrationEndsAt", json!(items_end));
     let fee_groups = match features.fee_groups {
@@ -1721,6 +1768,8 @@ struct CreateArgs {
     commission: f64,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// Shown to sellers once they are in (#447)
+    welcome_text: Option<String>,
     /// People of an earlier bazaar to take along
     take_over: Option<TakeOverArgs>,
     /// Published later (#376); absent: at once
@@ -1737,6 +1786,10 @@ struct TakeOverArgs {
     team: bool,
     /// The sellers go on the list of invitations, which the organizer sends later
     sellers: bool,
+    /// Only these of them (#418); absent: all
+    seller_ids: Option<Vec<Id>>,
+    /// Until when their numbers wait for them; absent: until the bazaar is over
+    numbers_until: Option<f64>,
 }
 
 /// Creates an event with the creator as organizer. Public events on the platform wait for
@@ -1813,15 +1866,16 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     )?;
     let publish_at = publication(args.held_back, args.publish_at, start)?;
     let address = sanitize_address(args.address)?;
+    let welcome = sanitize_welcome(args.welcome_text.as_deref().unwrap_or_default())?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
            logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id,
-           held_back, publish_at)
+           held_back, publish_at, welcome_text)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-           $26, $27, $28, $29)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at);
+           $26, $27, $28, $29, $30)
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at, welcome);
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     if let Some(from) = args.take_over {
@@ -1831,7 +1885,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
             invitation_lists::take_team(ctx, &event, from.event_id.0, user).await?;
         }
         if from.sellers {
-            invitation_lists::take_sellers(ctx, &event, from.event_id.0, user, false).await?;
+            let only = match from.seller_ids {
+                Some(ids) => Chosen::These(ids.into_iter().map(|id| id.0).collect()),
+                None => Chosen::All,
+            };
+            invitation_lists::take_sellers(ctx, &event, from.event_id.0, user, only).await?;
+            if keeps_seller_numbers(&event) && from.numbers_until.is_some() {
+                invitation_lists::store_numbers_until(ctx, &event, from.numbers_until).await?;
+            }
         }
     }
     if public {
@@ -1936,6 +1997,8 @@ struct EditArgs {
     clear_region_map_image: Option<bool>,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// Empty removes it; absent (older apps): the stored one stays
+    welcome_text: Option<String>,
 }
 
 /// Edits an event (organizer only). A running event keeps its dates, commission and
@@ -2080,6 +2143,11 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         None => event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
     };
     check_registration_start(Some(&features), start, end, dropoff_end)?;
+    let welcome = args
+        .welcome_text
+        .as_deref()
+        .map(sanitize_welcome)
+        .transpose()?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
     sqlx::query(
@@ -2103,7 +2171,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
            city = CASE WHEN $27 THEN city ELSE $30 END,
            country = CASE WHEN $27 THEN country ELSE $31 END,
            region_map_image_id =
-             CASE WHEN $32 THEN NULL ELSE COALESCE($33, region_map_image_id) END
+             CASE WHEN $32 THEN NULL ELSE COALESCE($33, region_map_image_id) END,
+           welcome_text = CASE WHEN $34 THEN $35 ELSE welcome_text END
          WHERE id = $1",
     )
     .bind(event.id)
@@ -2148,6 +2217,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(&address.country)
     .bind(args.clear_region_map_image == Some(true))
     .bind(args.region_map_image.map(|id| id.0))
+    .bind(welcome.is_some())
+    .bind(welcome.flatten())
     .execute(ctx.conn())
     .await?;
     let old_mark = event.resolved_features().label_mark;
@@ -2392,6 +2463,7 @@ async fn leave_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
         );
     }
     event_roles::remove_role(ctx, event.id, user, Role::Seller).await?;
+    event_applications::place_freed(ctx, &event).await?;
     // Their sign-ups went with the seller row
     event_roles::sync_shift_rights(ctx, event.id, user).await?;
     Ok(())

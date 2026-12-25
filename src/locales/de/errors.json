@@ -133,7 +133,18 @@
     "excluded": "Der Veranstalter hat dich von diesem Basar ausgeschlossen.",
     "postalCode": "Dieser Basar ist nur für Verkäufer aus seiner Region: Postleitzahlen {{codes}}. Wenn du trotzdem mitmachen möchtest, frag beim Veranstalter nach einer Einladung.",
     "postalCodeMissing": "Bitte trag zuerst deine Postleitzahl in dein Profil ein: Dieser Basar ist nur für Verkäufer aus seiner Region.",
-    "notPublished": "Dieser Basar ist noch nicht veröffentlicht."
+    "notPublished": "Dieser Basar ist noch nicht veröffentlicht.",
+    "applicationNeeded": "Bei diesem Basar wählt das Team die Verkäufer aus. Bitte bewirb dich um einen Platz."
+  },
+  "application": {
+    "notHere": "Bei diesem Basar brauchst du keine Bewerbung. Du kannst dich direkt anmelden.",
+    "sellsAlready": "Du bist bei diesem Basar schon als Verkäufer dabei.",
+    "already": "Du hast dich hier schon beworben.",
+    "messageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein.",
+    "count": "Bitte wähle zwischen 1 und {{max}} Bewerbungen aus.",
+    "changed": "Mindestens eine Bewerbung hat sich gerade geändert. Bitte prüfe die Auswahl noch einmal.",
+    "full": "Es ist kein Platz mehr frei. Erhöhe das Limit für Verkäufer oder setze die Bewerbung auf die Warteliste.",
+    "tooMany": "So viele Plätze sind nicht mehr frei. Noch frei: {{left}}."
   },
   "leave": {
     "itemsHandledIn": "Du kannst dich nicht abmelden, solange Artikel bereits angenommen, verkauft oder zurückgegeben sind.",
@@ -289,7 +300,9 @@
     "notApproved": "Der Basar ist noch nicht freigegeben. Einladungen gehen erst danach raus.",
     "nobodyToRemind": "Gerade gibt es niemanden zu erinnern.",
     "notPublished": "Der Basar ist noch nicht veröffentlicht. Einladungen gehen erst danach raus.",
-    "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen."
+    "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen.",
+    "noNumbers": "Verkäufernummern werden nur reserviert, wenn sie bei diesem Basar auf den Etiketten stehen.",
+    "numbersUntil": "Bitte wähle einen Zeitpunkt in der Zukunft und vor dem Ende des Basars."
   },
   "helper": {
     "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",
@@ -363,6 +376,7 @@
       "eventLocation": "Der Ort darf höchstens {{max}} Zeichen lang sein.",
       "eventDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
       "eventContact": "Die Kontaktdaten dürfen höchstens {{max}} Zeichen lang sein.",
+      "eventWelcome": "Der Willkommenstext darf höchstens {{max}} Zeichen lang sein.",
       "itemTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
       "itemDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
       "personName": "Vor- und Nachname dürfen je höchstens {{max}} Zeichen lang sein.",
