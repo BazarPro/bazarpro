@@ -128,7 +128,7 @@ async fn apply(ctx: &mut Ctx, args: ApplyArgs) -> AppResult<Success> {
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (event_id, user_id) DO UPDATE
            SET status = 'open', message = $3, fee_group_id = $4, private_seller = $5,
-               applied_at = now(), decided_at = NULL, decided_by = NULL
+               answer = NULL, applied_at = now(), decided_at = NULL, decided_by = NULL
            WHERE a.status IN ('withdrawn', 'accepted')",
         event.id,
         user,
@@ -139,6 +139,8 @@ async fn apply(ctx: &mut Ctx, args: ApplyArgs) -> AppResult<Success> {
     if applied.rows_affected() == 0 {
         return Err(AppError::bad_request("application.already"));
     }
+    let content = |t: T| received(&event, t);
+    notifications::notify_user(ctx, user, content, None, Duration::zero()).await?;
     touch(ctx, event.id, user);
     Ok(Success { success: true })
 }
@@ -163,7 +165,7 @@ async fn withdraw(ctx: &mut Ctx, args: EventArgs) -> AppResult<Success> {
     }
     sql_exec!(
         ctx.conn(),
-        "UPDATE event_applications SET status = 'withdrawn', message = NULL
+        "UPDATE event_applications SET status = 'withdrawn', message = NULL, answer = NULL
          WHERE event_id = $1 AND user_id = $2 AND status IN ('open', 'waiting')",
         event,
         user
@@ -176,7 +178,8 @@ async fn withdraw(ctx: &mut Ctx, args: EventArgs) -> AppResult<Success> {
 pub async fn settle(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<()> {
     sql_exec!(
         ctx.conn(),
-        "UPDATE event_applications SET status = 'accepted', decided_at = now(), decided_by = $3
+        "UPDATE event_applications
+         SET status = 'accepted', answer = NULL, decided_at = now(), decided_by = $3
          WHERE event_id = $1 AND user_id = $2",
         event,
         user,
@@ -193,6 +196,8 @@ struct Mine {
     status: Option<String>,
     #[serde(with = "ms_opt")]
     applied_at: Option<DateTime<Utc>>,
+    /// What the team wrote with "waiting" or "declined"
+    answer: Option<String>,
     /// Invited by the organizer: they join without applying
     invited: bool,
 }
@@ -205,22 +210,28 @@ async fn get_mine(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<Mine>> {
     let event = args.event_id.0;
     ctx.read(Topic::User(user));
     ctx.read(Topic::Event(event));
-    let row: Option<(String, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {STATUS}, a.applied_at FROM event_applications a
+    let row: Option<(String, DateTime<Utc>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {STATUS}, a.applied_at, a.answer FROM event_applications a
          WHERE a.event_id = $1 AND a.user_id = $2"
-    )))
-    .bind(event)
-    .bind(user)
-    .fetch_optional(ctx.conn())
-    .await?;
-    let (status, applied_at) = row.unzip();
+        )))
+        .bind(event)
+        .bind(user)
+        .fetch_optional(ctx.conn())
+        .await?;
+    let (status, applied_at, answer) = match row {
+        Some((status, applied_at, answer)) => (Some(status), Some(applied_at), answer),
+        None => (None, None, None),
+    };
     Ok(Some(Mine {
         status,
         applied_at,
+        answer,
         invited: event_invitations::is_invited(ctx, event, user).await?,
     }))
 }
 
+#[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct MyApplication {
@@ -228,6 +239,7 @@ struct MyApplication {
     status: String,
     #[serde(with = "ms")]
     applied_at: DateTime<Utc>,
+    answer: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -242,28 +254,30 @@ async fn get_my_applications(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<MyApplic
     };
     ctx.read(Topic::User(user));
     ctx.read(Topic::Events);
-    let rows: Vec<(Uuid, String, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT a.event_id, {STATUS}, a.applied_at FROM event_applications a
+    let rows: Vec<(Uuid, String, DateTime<Utc>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT a.event_id, {STATUS}, a.applied_at, a.answer FROM event_applications a
          JOIN events e ON e.id = a.event_id
          WHERE a.user_id = $1 AND a.status IN ('open', 'waiting', 'declined')
            AND e.end_date >= now() AND e.hidden_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM event_exclusions x
                            WHERE x.event_id = a.event_id AND x.user_id = a.user_id)"
-    )))
-    .bind(user)
-    .fetch_all(ctx.conn())
-    .await?;
+        )))
+        .bind(user)
+        .fetch_all(ctx.conn())
+        .await?;
     let ids: Vec<Uuid> = rows.iter().map(|(event, ..)| *event).collect();
     let events = docs::events_where(ctx.conn(), "e.id = ANY($1)", &ids).await?;
     Ok(events
         .into_iter()
         .filter_map(|event| {
-            let (_, status, applied_at) = rows.iter().find(|(id, ..)| *id == event.id)?;
+            let (_, status, applied_at, answer) = rows.iter().find(|(id, ..)| *id == event.id)?;
             // Accepted meanwhile, e.g. by an invitation: among the bazaars they sell at
             (status != "accepted").then(|| MyApplication {
                 event: events::view(event, false),
                 status: status.clone(),
                 applied_at: *applied_at,
+                answer: answer.clone(),
             })
         })
         .collect())
@@ -345,7 +359,7 @@ struct DecideArgs {
     event_id: Id,
     application_ids: Vec<Id>,
     decision: Decision,
-    /// Goes into the mail when somebody is turned down or put on the waiting list
+    /// For who is turned down or put on the waiting list: in the mail and in the app
     message: Option<String>,
 }
 
@@ -437,11 +451,12 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
         sql_exec!(
             ctx.conn(),
             "UPDATE event_applications SET status = $2, decided_at = now(), decided_by = $3,
-               answers = answers + 1
+               answers = answers + 1, answer = $4
              WHERE id = ANY($1)",
             ids,
             decided,
-            ctx.user
+            ctx.user,
+            &text
         );
         for (index, application) in applications.iter().enumerate() {
             let delay = Duration::milliseconds(index as i64 * MAIL_GAP_MS);
@@ -506,6 +521,24 @@ async fn accept(
         event_invitations::redeem(ctx, &entry, user).await?;
     }
     event_seller::confirm(ctx, event, user, number, true, delay).await
+}
+
+/// Confirms the application, so nobody wonders whether it arrived. No place yet either.
+fn received(event: &Event, t: T) -> Content {
+    let values = [("event", event.title.as_str())];
+    Content {
+        subject: t.t("application.received.subject", &values),
+        heading: t.t("application.received.heading", &[]),
+        paragraphs: vec![
+            t.t("application.received.text", &values),
+            t.t("application.received.withdraw", &[]),
+        ],
+        link: t.link(
+            "participation.openEvent",
+            format!("/public-events/{}", event.id),
+        ),
+        ..Content::default()
+    }
 }
 
 /// The mail when nobody gets a place (yet). It never sounds like a promise.

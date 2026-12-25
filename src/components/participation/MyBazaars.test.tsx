@@ -135,6 +135,15 @@ describe('my bazaars on the overview', () => {
     expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
   });
 
+  it('asks what happens to unsold items in the last days before the bazaar (#491)', () => {
+    mockQueries([MINE, OTHER]);
+    renderPage();
+    const links = screen.getAllByRole('link', { name: 'Was passiert mit Unverkauftem?' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/my-products/leftovers?event=e1',
+    ]);
+  });
+
   it('leaves out a hand-in that is already over', () => {
     const past = Date.now() - 2 * DAY;
     mockQueries([
@@ -210,5 +219,12 @@ describe('my bazaars on the overview', () => {
     expect(screen.getByText(/^Noch hast du keinen Platz/)).toBeVisible();
     expect(screen.queryByText('Angemeldet')).toBeNull();
     expect(screen.getByRole('button', { name: 'Bewerbung zurückziehen' })).toBeEnabled();
+  });
+
+  it('shows what the team wrote when it declined (#486)', () => {
+    const answer = 'Diesmal waren es zu viele.';
+    mockQueries([], {}, [], {}, null, [{ event: OTHER, status: 'declined', appliedAt: 1, answer }]);
+    renderPage();
+    expect(screen.getByText(`Nachricht vom Team: ${answer}`)).toBeVisible();
   });
 });

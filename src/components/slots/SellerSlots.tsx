@@ -124,6 +124,14 @@ function OwnSlot({
           <div className={booked ? 'tabular-nums' : 'text-muted-foreground'}>
             {time ?? t('none')}
           </div>
+          {label === 'pickup' && !booking?.arrived && (
+            <Link
+              to={`/my-products/leftovers?event=${event._id}`}
+              className="mt-1 inline-block font-medium text-primary underline-offset-2 hover:underline"
+            >
+              {t('someoneElse')}
+            </Link>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {booked && changeable && (

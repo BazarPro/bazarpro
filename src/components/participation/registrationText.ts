@@ -27,17 +27,36 @@ export function spotsLeft(
   return Math.max(0, vendorLimit - sellerCount);
 }
 
-/** "Anmeldung geschlossen" or "Anmeldung ab 14.03.2026, 10:00"; nothing while it is open. */
-export function registrationClosedText(state: RegistrationState): string | undefined {
+/**
+ * "Anmeldung geschlossen", "Anmeldung ab 14.03.2026, 10:00" or, where the team chooses,
+ * "Bewerben ab …", with what that means for who has no place; nothing while it is open.
+ */
+function registrationClosed(
+  state: RegistrationState,
+  applies: boolean
+): Pick<RegistrationInfo, 'blocked' | 'hint'> | undefined {
   if (state.open) return undefined;
-  return state.reason === 'notYet'
-    ? i18n.t('registration.opensAt', { ns: 'events', time: formatDateTimeDE(state.opensAt) })
-    : i18n.t('registration.closed', { ns: 'events' });
+  if (state.reason !== 'notYet') {
+    return {
+      blocked: i18n.t('registration.closed', { ns: 'events' }),
+      hint: i18n.t('join.closedHint', { ns: 'events' }),
+    };
+  }
+  const time = formatDateTimeDE(state.opensAt);
+  return {
+    blocked: i18n.t(applies ? 'registration.applyFrom' : 'registration.opensAt', {
+      ns: 'events',
+      time,
+    }),
+    hint: i18n.t(applies ? 'join.applyLaterHint' : 'join.laterHint', { ns: 'events' }),
+  };
 }
 
 export interface RegistrationInfo {
   /** Why nobody joins on their own right now: closed, not open yet, or all places taken */
   blocked?: string;
+  /** With `blocked`: what they can do about it */
+  hint?: string;
   /** Only an invitation helps (closed or not open yet), not with all places taken */
   invitationHelps?: boolean;
   /** While open: "Anmeldung bis 14.03.2026, 18:00" */
@@ -94,11 +113,16 @@ export function describeRegistration(
 ): RegistrationInfo {
   if (admission === 'team' || admission === 'helperInvitation') return {};
   const state = getRegistrationState(event, now);
-  const closed = admission === 'invitation' ? undefined : registrationClosedText(state);
-  if (closed) return { blocked: closed, invitationHelps: true };
-  const left = spotsLeft(event);
   const applies = !admission && resolveEventFeatures(event).applications;
-  if (left === 0 && !applies) return { blocked: i18n.t('registration.full', { ns: 'events' }) };
+  const closed = admission === 'invitation' ? undefined : registrationClosed(state, applies);
+  if (closed) return { ...closed, invitationHelps: true };
+  const left = spotsLeft(event);
+  if (left === 0 && !applies) {
+    return {
+      blocked: i18n.t('registration.full', { ns: 'events' }),
+      hint: i18n.t('join.fullHint', { ns: 'events' }),
+    };
+  }
   return {
     until:
       admission !== 'invitation' && state.open

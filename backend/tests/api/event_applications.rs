@@ -199,16 +199,68 @@ async fn an_application_is_no_place_until_it_is_accepted(db: PgPool) {
     assert_eq!(
         subjects,
         [
+            "Deine Bewerbung ist angekommen: Herbstbasar",
             "Du stehst auf der Warteliste: Herbstbasar",
             "Du hast einen Platz: Herbstbasar"
         ]
     );
-    assert!(!mails[0].1.contains("Kleiderbügel"));
-    assert!(mails[1].1.contains("Bringt Kleiderbügel mit."));
-    assert!(mails[1].1.contains("Parken hinter der Halle."));
-    assert!(mails[1].1.contains("Deine Nummer: 1"));
+    assert!(mails[0].1.contains("Noch hast du keinen Platz"));
+    assert!(!mails[1].1.contains("Kleiderbügel"));
+    assert!(mails[2].1.contains("Bringt Kleiderbügel mit."));
+    assert!(mails[2].1.contains("Parken hinter der Halle."));
+    assert!(mails[2].1.contains("Deine Nummer: 1"));
     // Nothing left to decide
     refused(&s.decide(&[id], "decline").await, "application.changed");
+}
+
+/// The personal words of the team are not only in the mail (#486), and go with the decision.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_applicant_reads_the_answer_of_the_team_in_the_app(db: PgPool) {
+    let s = setup(db, None).await;
+    let (_, session, id) = s.applicant("Anna").await;
+    let decide = async |decision: &str, message: Option<&str>| {
+        let mut args = json!({ "applicationIds": [id], "decision": decision });
+        if let Some(message) = message {
+            args["message"] = json!(message);
+        }
+        s.call("eventApplications.decide", args, &s.organizer)
+            .await
+            .ok();
+    };
+    let answer = async || s.query("eventApplications.getMine", &session).await["answer"].clone();
+
+    assert!(answer().await.is_null());
+    decide("wait", Some("Ab März wissen wir mehr.")).await;
+    assert_eq!(answer().await, "Ab März wissen wir mehr.");
+    // The next decision without words does not keep the ones before
+    decide("decline", None).await;
+    assert!(answer().await.is_null());
+    decide("wait", None).await;
+    decide("decline", Some(" Diesmal waren es zu viele. ")).await;
+    let mine = s
+        .app
+        .query(
+            "eventApplications.getMyApplications",
+            json!({}),
+            Some(&session),
+        )
+        .await
+        .ok();
+    assert_eq!(
+        mine.body["value"][0]["answer"],
+        "Diesmal waren es zu viele."
+    );
+    let export = s
+        .app
+        .query("users.getExportData", json!({}), Some(&session))
+        .await
+        .ok();
+    assert_eq!(
+        export.body["value"]["applications"][0]["answerFromTeam"],
+        "Diesmal waren es zu viele."
+    );
+    decide("accept", None).await;
+    assert!(answer().await.is_null());
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -337,10 +389,10 @@ async fn parallel_acceptances_never_exceed_the_limit(db: PgPool) {
     for reply in futures::future::join_all(open).await {
         assert!(reply.status.is_client_error());
     }
-    // Everybody who got in has exactly one answer
+    // Everybody who got in has exactly one answer, next to the confirmation all of them got
     let mut answered = 0;
     for i in 0..8 {
-        answered += s.mails(&format!("s{i}@test.example")).await.len();
+        answered += s.mails(&format!("s{i}@test.example")).await.len() - 1;
     }
     assert_eq!(answered, 3);
 }

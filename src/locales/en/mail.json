@@ -377,6 +377,8 @@
     "showCode": "Show your code at the entrance, or the QR code behind the link.",
     "showId": "Show the digital ID from your account on site, it speeds things up.",
     "cannot": "Can't make it? Please cancel with the link, so that your place is free again.",
+    "cannotSeller": "Can't make it at this time? Use the link to choose another one or cancel. You stay registered as a seller.",
+    "stillSeller": "You stay registered as a seller.",
     "confirm": {
       "subject": "Please confirm: your place at “{{event}}”",
       "heading": "Confirm your reservation",
@@ -390,6 +392,21 @@
       "heading": "Your time slot is booked",
       "text": "We have a place for you at “{{event}}”."
     },
+    "bookedSeller": {
+      "subject": "Your time slot ({{purpose}}): {{event}}",
+      "heading": "Your time slot is booked",
+      "text": "The team of “{{event}}” expects you at this time."
+    },
+    "changed": {
+      "subject": "Time slot changed ({{purpose}}): {{event}}",
+      "heading": "You changed your time slot",
+      "text": "The team of “{{event}}” now expects you at the new time. The one before is no longer valid."
+    },
+    "cancelled": {
+      "subject": "Time slot cancelled ({{purpose}}): {{event}}",
+      "heading": "You cancelled your time slot",
+      "text": "Thank you for letting “{{event}}” know. If another time suits you better, choose a new one."
+    },
     "already": {
       "subject": "Your reservation ({{purpose}}): {{event}}",
       "heading": "You have a reservation already",
@@ -398,7 +415,7 @@
     "moved": {
       "subject": "New time ({{purpose}}): {{event}}",
       "heading": "Your time slot has changed",
-      "text": "The organizer of “{{event}}” moved your time slot. Your place stays booked."
+      "text": "The organizer of “{{event}}” moved your time slot. It stays booked for you."
     },
     "removed": {
       "subject": "Time slot cancelled ({{purpose}}): {{event}}",
@@ -517,6 +534,12 @@
     }
   },
   "application": {
+    "received": {
+      "subject": "We have your application: {{event}}",
+      "heading": "Your application has arrived",
+      "text": "You applied for a place as a seller at “{{event}}”. You do not have a place yet: the team chooses and sends you an email.",
+      "withdraw": "Changed your mind? You can withdraw your application on the page of the bazaar."
+    },
     "waiting": {
       "subject": "You are on the waiting list: {{event}}",
       "heading": "You are on the waiting list",

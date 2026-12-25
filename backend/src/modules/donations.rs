@@ -88,6 +88,8 @@ struct MyItem {
     released: bool,
     /// Returned by the cron only: nobody saw it picked up
     auto_returned: bool,
+    /// Its label was printed, no longer fits and is not on a handed-in item yet
+    reprint: bool,
     #[sqlx(skip)]
     changeable: bool,
 }
@@ -105,7 +107,9 @@ async fn get_my_items(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<MyItem>> 
                (SELECT file_id FROM product_images i WHERE i.product_id = p.id
                 ORDER BY position LIMIT 1) AS image,
                ep.status::text AS status, {RELEASED} AS released,
-               ep.auto_returned_at IS NOT NULL AS auto_returned
+               ep.auto_returned_at IS NOT NULL AS auto_returned,
+               ep.status = 'announced' AND NOT p.sold AND p.label_printed_before
+                 AND p.label_printed_at IS NULL AS reprint
              FROM event_products ep JOIN products p ON p.id = ep.product_id
              WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status <> 'rejected'
              ORDER BY p.created_at DESC, p.id"

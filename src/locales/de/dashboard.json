@@ -32,6 +32,14 @@
     "title": "So geht es weiter",
     "register": "Für einen Basar anmelden",
     "registered": "Für den Basar angemeldet",
+    "applied": {
+      "open": "Um einen Platz beworben",
+      "waiting": "Auf der Warteliste"
+    },
+    "appliedText": {
+      "open": "Deine Bewerbung bei „{{event}}“ läuft, das Team meldet sich per E-Mail.",
+      "waiting": "Wird bei „{{event}}“ ein Platz frei, meldet sich das Team per E-Mail."
+    },
     "products": "Artikel anlegen",
     "labels": "Etiketten drucken und abgeben",
     "labelsDirect": "Etiketten drucken und zum Aufbau mitbringen",
@@ -47,6 +55,7 @@
     "allDone": "Alles erledigt – danke fürs Mitmachen!",
     "action": {
       "register": "Basar finden",
+      "applied": "Bewerbung ansehen",
       "products": "Ersten Artikel anlegen",
       "moreProducts": "Artikel ansehen",
       "labels": "Etiketten drucken",

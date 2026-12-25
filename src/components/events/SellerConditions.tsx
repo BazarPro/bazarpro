@@ -22,6 +22,7 @@ import { formatPrice } from '../../lib/utils';
 import { useCategoryFieldDefinitions } from '../../hooks/useCategoryFields';
 import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
@@ -185,6 +186,14 @@ export function SellerConditions({
                       </ConditionLine>
                     ))}
                   </ul>
+                  {key === 'options' && eventId && !event.features?.directSale && (
+                    <Link
+                      to={`/my-products/leftovers?event=${eventId}`}
+                      className="mt-3 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      {t('conditions.leftovers')}
+                    </Link>
+                  )}
                 </ConditionsSection>
               )
           )}

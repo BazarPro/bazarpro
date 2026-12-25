@@ -418,10 +418,19 @@ async fn the_label_shows_the_choice_and_goes_out_of_date_with_it(db: PgPool) {
         )
     };
 
+    // Never printed: there is nothing to print again, whatever is chosen
+    let reprint = async || my_items(&desk, &seller).await[0]["reprint"].clone();
+    assert_eq!(reprint().await, false);
+    release(&desk, &[coat], true, &seller).await.ok();
+    assert_eq!(reprint().await, false);
+    release(&desk, &[coat], false, &seller).await.ok();
+
     print().await;
+    assert_eq!(reprint().await, false);
     assert!(mark().await.is_null());
     release(&desk, &[coat], true, &seller).await.ok();
     assert!(!printed().await);
+    assert_eq!(reprint().await, true);
     assert_eq!(managed(&desk, coat).await["donationLabelOutdated"], true);
     assert_eq!(mark().await, true);
     print().await;

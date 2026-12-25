@@ -442,6 +442,7 @@ struct ExportApplication {
     event: String,
     status: String,
     message: Option<String>,
+    answer_from_team: Option<String>,
     #[serde(with = "ms")]
     applied_at: DateTime<Utc>,
 }
@@ -635,7 +636,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let applications = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT e.title AS event, a.status, a.message, a.applied_at
+        "SELECT e.title AS event, a.status, a.message, a.answer AS answer_from_team, a.applied_at
          FROM event_applications a JOIN events e ON e.id = a.event_id
          WHERE a.user_id = $1 ORDER BY a.applied_at",
         id

@@ -40,4 +40,12 @@ describe('leftoverEvents', () => {
       )
     ).toEqual(['last', 'next', 'far']);
   });
+
+  it('puts a bazaar already settled behind the next one (#491)', () => {
+    const events = [event('last', -2), event('next', 10)];
+    expect(leftoverEvents(events, items, NOW, new Set(['last'])).map((e) => e._id)).toEqual([
+      'next',
+      'last',
+    ]);
+  });
 });

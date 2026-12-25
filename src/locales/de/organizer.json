@@ -431,6 +431,9 @@
     "deleteTell_other": "{{count}} Buchungen entfallen. Wer gebucht hat, bekommt eine Mail und kann neu buchen.",
     "bookings": "Buchungen",
     "nobody": "Noch keine Buchungen",
+    "unconfirmed": "Noch nicht bestätigt",
+    "heldUntil": "Bis {{time}} gehalten, danach ist der Platz wieder frei",
+    "removeHeldText": "Der Platz ist sofort wieder frei. Der Link in der Mail an {{name}} geht dann nicht mehr.",
     "notYours": "Wer gebucht hat, sehen nur Helfer, die Artikel annehmen oder zurückgeben dürfen.",
     "persons_one": "{{count}} Person",
     "persons_other": "{{count}} Personen",
@@ -3046,7 +3049,7 @@
     "more": "Mehr zu {{name}}",
     "andMore_one": "{{names}} und {{count}} weitere",
     "andMore_other": "{{names}} und {{count}} weitere",
-    "message": "Nachricht in der E-Mail (freiwillig)",
+    "message": "Nachricht in der E-Mail und in der App (freiwillig)",
     "accept": {
       "title_one": "Bewerbung annehmen?",
       "title_other": "{{count}} Bewerbungen annehmen?",

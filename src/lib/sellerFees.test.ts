@@ -215,6 +215,7 @@ describe('describeSellerRules', () => {
       'Käufer können dir online Preise vorschlagen, du entscheidest',
       'Verhandeln an der Kasse bis zu deinem Mindestpreis',
       'Käufer können online Fragen zu deinen Artikeln stellen',
+      'Jemand anderes kann abholen, was nicht verkauft wurde',
     ]);
     expect([...duties, ...options].every((rule) => rule.allowed)).toBe(true);
   });
@@ -252,10 +253,30 @@ describe('describeSellerRules', () => {
   it('leaves out what the bazaar does not offer (#303)', () => {
     const { duties, options } = describeSellerRules({
       commission: 0,
-      features: { discounts: false, priceOffers: false, minimumPrice: false },
+      features: {
+        discounts: false,
+        priceOffers: false,
+        minimumPrice: false,
+        photosOptional: false,
+        directSale: true,
+      },
     });
-    expect(duties.map((rule) => rule.text)).toEqual(['Mindestens ein Foto pro Artikel']);
+    expect(duties.map((rule) => rule.text)).toEqual([
+      'Mindestens ein Foto pro Artikel',
+      'Direktverkauf: Käufer bezahlen dich direkt an deinem Artikel',
+    ]);
     expect(options).toEqual([]);
+  });
+
+  it('names what can happen to unsold items (#491)', () => {
+    const { options } = describeSellerRules({
+      commission: 0,
+      features: { discounts: false, donations: true, donationPurpose: 'Tafel Ulm' },
+    });
+    expect(options.map((rule) => rule.text)).toEqual([
+      'Unverkauftes kannst du spenden: Tafel Ulm',
+      'Jemand anderes kann abholen, was nicht verkauft wurde',
+    ]);
   });
 });
 

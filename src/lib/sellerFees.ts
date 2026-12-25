@@ -391,6 +391,11 @@ export function describeSellerRules(
   if (features.questions) {
     options.push(rule(features.questionsDuringEventOnly ? 'questionsDuringEvent' : 'questions'));
   }
+  if (features.donations) {
+    options.push(rule('donations', { purpose: features.donationPurpose }));
+  }
+  // At a direct sale the items are never in the hands of the team
+  if (!features.directSale) options.push(rule('someoneElse'));
   return { duties, options };
 }
 

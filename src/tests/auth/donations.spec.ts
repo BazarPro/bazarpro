@@ -54,7 +54,7 @@ async function scan(page: Page, code: string) {
 test('released items stay as a donation, the rest goes to somebody else', async ({
   page,
 }, testInfo) => {
-  const { eventId, products } = createShowcase(testInfo, 'Restware');
+  const { eventId, products, title } = createShowcase(testInfo, 'Restware');
 
   // The organizer says what the donations are for
   await login(page, ORGANIZER);
@@ -73,15 +73,25 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   await page.getByLabel('Wofür wird gespendet?').press('Enter');
   await expectToast(page, /gespeichert|aktualisiert/i);
 
-  // The seller releases one item and makes a pass for the others
+  // The labels of this bazaar are printed already
   const seller = await loginAs(page, SELLER);
+  await seller.goto('/my-products');
+  await seller.getByRole('button', { name: 'Drucken', exact: true }).click();
+  await seller.getByRole('menuitem', { name: 'Artikel-Etiketten' }).click();
+  const labels = seller.getByRole('dialog');
+  await labels.getByRole('combobox', { name: 'Basar' }).click();
+  await seller.getByRole('option', { name: title }).click();
+  await labels.getByRole('button', { name: 'PDF herunterladen' }).click();
+  await expect(labels).toBeHidden();
+
+  // The seller releases one item and makes a pass for the others
   await seller.goto(`/my-products/leftovers?event=${eventId}`);
   await expect(seller.getByText('Kleiderkammer der Gemeinde')).toBeVisible();
   const trekking = seller.getByRole('checkbox', { name: /Trekking.* zur Spende freigeben/ });
   await trekking.click();
   await expect(trekking).toBeChecked();
   await expect(trekking).toBeEnabled();
-  // One not handed in yet: its label gets the mark
+  // One not handed in yet: its printed label no longer fits, the new one gets the mark
   const cityrad = seller.getByRole('checkbox', { name: /Cityrad.* zur Spende freigeben/ });
   await cityrad.click();
   await expect(cityrad).toBeEnabled();

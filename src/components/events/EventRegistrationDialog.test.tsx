@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id } from '../../lib/api/types';
 import { EventRegistrationDialog } from './EventRegistrationDialog';
@@ -172,6 +172,16 @@ describe('EventRegistrationDialog', () => {
     expect(screen.getByLabelText('Nachricht an das Team (freiwillig)')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Bewerbung senden' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+  });
+
+  it('counts the characters of the message once it gets long (#486)', () => {
+    answers.current['eventApplications.getMine'] = { invited: false };
+    renderDialog({ applications: true });
+    const field = screen.getByLabelText('Nachricht an das Team (freiwillig)');
+    fireEvent.change(field, { target: { value: 'a'.repeat(700) } });
+    expect(screen.queryByText(/von 1000 Zeichen/)).toBeNull();
+    fireEvent.change(field, { target: { value: 'a'.repeat(1000) } });
+    expect(screen.getByText('1000 von 1000 Zeichen')).toBeVisible();
   });
 
   it('lets people the organizer invited join without applying', () => {

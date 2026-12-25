@@ -183,6 +183,8 @@ async fn a_seller_books_moves_and_cancels_the_dropoff(db: PgPool) {
     assert_eq!(mails[0].0, "anna.müller@test.example");
     assert_eq!(mails[0].1, "Dein Zeitfenster (Abgabe): Kinderbasar");
     assert!(mails[0].2.contains("#zeitfenster"), "{}", mails[0].2);
+    // Not to be read as losing the place as a seller
+    assert!(!mails[0].2.contains("Platz"), "{}", mails[0].2);
 
     // Full for the next one, who sees that but not by whom
     let refused = bazaar
@@ -199,6 +201,10 @@ async fn a_seller_books_moves_and_cancels_the_dropoff(db: PgPool) {
         .mutation("slots.book", book(&slots[1]), Some(&anna))
         .await
         .ok();
+    // The mail says that the time before no longer holds, and nothing about losing a place
+    let changed = bazaar.mails().await.remove(0);
+    assert_eq!(changed.1, "Zeitfenster geändert (Abgabe): Kinderbasar");
+    assert!(changed.2.contains("Bisher"), "{}", changed.2);
     let page = bazaar.page(Some(&anna)).await;
     assert_eq!(page["mine"].as_array().unwrap().len(), 1);
     assert_eq!(page["mine"][0]["slotId"], slots[1]["_id"]);
@@ -214,10 +220,17 @@ async fn a_seller_books_moves_and_cancels_the_dropoff(db: PgPool) {
         .mutation("slots.cancel", booking.clone(), Some(&ben))
         .await;
     assert_eq!(code(&refused), "slots.notCancellable");
+    bazaar.mails().await;
     bazaar
         .mutation("slots.cancel", booking, Some(&anna))
         .await
         .ok();
+    let mails = bazaar.mails().await;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0].0, "anna.müller@test.example");
+    assert_eq!(mails[0].1, "Zeitfenster abgesagt (Abgabe): Kinderbasar");
+    let kept = "Du bleibst als Verkäufer angemeldet";
+    assert!(mails[0].2.contains(kept), "{}", mails[0].2);
     let page = bazaar.page(Some(&anna)).await;
     assert_eq!(page["mine"], json!([]));
     assert_eq!(page["slots"][1]["free"], 1);
@@ -297,12 +310,28 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
         held["confirmBy"].is_number() && held["code"].is_null(),
         "{held}"
     );
-    // The places are held, but nobody is on the list yet
+    // The places are held, and the team sees for whom and how long
     let first_slot = bazaar.overview().await.remove(0);
     assert_eq!(
         (&first_slot["taken"], &first_slot["bookings"]),
         (&json!(3), &json!(0))
     );
+    let listed = async || {
+        let args = json!({ "slotId": slots[0]["_id"] });
+        bazaar
+            .query("slots.bookings", args, Some(&bazaar.organizer))
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    };
+    let unconfirmed = listed().await;
+    assert_eq!(unconfirmed[0]["name"], "Familie Kurz");
+    assert_eq!(unconfirmed[0]["confirmBy"], held["confirmBy"]);
+    // Nobody is checked in with a place that is free again in a moment
+    let here = json!({ "bookingId": unconfirmed[0]["_id"], "arrived": true });
+    let refused = bazaar.organizer("slots.setArrived", here).await;
+    assert_eq!(code(&refused), "slots.bookingGone");
     for _ in 0..2 {
         bazaar.confirm(&secret).await.ok();
     }
@@ -310,6 +339,7 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
     assert_eq!(mails.len(), 1, "confirming twice sends one mail");
     let first = mails.remove(0);
     assert_eq!(first.1, "Dein Zeitfenster (Einlass): Kinderbasar");
+    assert!(listed().await[0]["confirmBy"].is_null());
     let reservation = by_token(&secret).await;
     assert_eq!(reservation["places"], 3);
     assert_eq!(reservation["name"], "Familie Kurz");
@@ -341,6 +371,9 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
         bazaar.app.mutation("slots.cancelByToken", args, None).await
     };
     cancel().await.ok();
+    let mails = bazaar.mails().await;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0].1, "Zeitfenster abgesagt (Einlass): Kinderbasar");
     assert_eq!(by_token(&other).await, Value::Null);
     assert_eq!(code(&cancel().await), "slots.notCancellable");
     bazaar.reserve(&slots[0], "next@test.example", 4).await.ok();
@@ -432,6 +465,33 @@ async fn places_nobody_confirms_are_free_again(db: PgPool) {
             .map(|slot| slot["taken"].as_i64().unwrap())
             .collect::<Vec<_>>()
     };
+    // Given back before it was confirmed: no mail, the address may be somebody else's
+    bazaar.reserve(&slots[0], "z@test.example", 4).await.ok();
+    let args = json!({ "token": token(&bazaar.mails().await.remove(0).2) });
+    bazaar
+        .app
+        .mutation("slots.cancelByToken", args, None)
+        .await
+        .ok();
+    assert_eq!(bazaar.mails().await.len(), 0);
+
+    // The organizer frees a place held for an address as well
+    bazaar.reserve(&slots[0], "y@test.example", 4).await.ok();
+    bazaar.mails().await;
+    let args = json!({ "slotId": slots[0]["_id"] });
+    let held = bazaar
+        .query("slots.bookings", args, Some(&bazaar.organizer))
+        .await
+        .ok()
+        .body["value"][0]
+        .clone();
+    bazaar
+        .organizer("slots.removeBooking", json!({ "bookingId": held["_id"] }))
+        .await
+        .ok();
+    assert_eq!(bazaar.mails().await.len(), 0);
+    assert_eq!(taken().await, [0, 0]);
+
     // Another choice before confirming replaces the first, and both links lead to it
     bazaar.reserve(&slots[0], "a@test.example", 4).await.ok();
     let secret = token(&bazaar.mails().await.remove(0).2);

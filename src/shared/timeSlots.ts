@@ -83,6 +83,8 @@ export interface Attendee extends SlotTimes {
   sellerNumber?: number;
   places: number;
   arrivedAt?: number;
+  /** Until when the place is held for an address nobody confirmed yet */
+  confirmBy?: number;
 }
 
 type SlotLabel = 'entry' | 'dropoff' | 'pickup' | 'setup' | 'teardown';

@@ -43,6 +43,7 @@ describe('describeRegistration', () => {
     const running = { startDate: now - HOUR };
     expect(describeRegistration(running, now)).toEqual({
       blocked: 'Anmeldung geschlossen',
+      hint: 'Neue Verkäufer kommen nur mit einer Einladung des Veranstalters hinein.',
       invitationHelps: true,
     });
     expect(describeRegistration(running, now, 'invitation').blocked).toBeUndefined();
@@ -50,12 +51,13 @@ describe('describeRegistration', () => {
 
   it('is blocked when all places are taken; an invitation does not make room', () => {
     const info = describeRegistration({ vendorLimit: 20, sellerCount: 21 }, now);
-    expect(info).toEqual({ blocked: 'Alle Plätze belegt' });
+    expect(info.blocked).toBe('Alle Plätze belegt');
+    expect(info.invitationHelps).toBeUndefined();
   });
 
   it('is blocked while closed; an invitation still lets people in', () => {
     const info = describeRegistration({ features: { registrationOpen: false } }, now);
-    expect(info).toEqual({ blocked: 'Anmeldung geschlossen', invitationHelps: true });
+    expect(info).toMatchObject({ blocked: 'Anmeldung geschlossen', invitationHelps: true });
   });
 });
 
@@ -72,9 +74,9 @@ describe('describeRegistration with an admission', () => {
   });
 
   it('lets invited sellers past a closed registration, not past the limit', () => {
-    expect(describeRegistration(closedAndFull, now, 'invitation')).toEqual({
-      blocked: 'Alle Plätze belegt',
-    });
+    expect(describeRegistration(closedAndFull, now, 'invitation').blocked).toBe(
+      'Alle Plätze belegt'
+    );
     const room = describeRegistration({ ...closedAndFull, sellerCount: 19 }, now, 'invitation');
     expect(room.blocked).toBeUndefined();
     expect(room.spots).toBe('Nur noch ein Platz von 20 frei');
@@ -120,6 +122,18 @@ describe('spotsLeft', () => {
     expect(full.applies).toBe('Alle Plätze belegt, Warteliste möglich');
     const closed = { ...features, registrationOpen: false };
     expect(describeRegistration({ features: closed }, now).blocked).toBe('Anmeldung geschlossen');
+  });
+
+  it('says before the start from when they can apply, not that only invitations help (#486)', () => {
+    const features = { applications: true, registrationStartsAt: now + HOUR };
+    const later = describeRegistration({ features, startDate: now + 9 * HOUR }, now);
+    expect(later.blocked).toMatch(/^Bewerben ab 14\.03\.2026/);
+    expect(later.hint).toMatch(/^Dann kannst du dich um einen Platz bewerben/);
+    const open = { features: { ...features, applications: false }, startDate: now + 9 * HOUR };
+    expect(describeRegistration(open, now)).toMatchObject({
+      blocked: expect.stringMatching(/^Anmeldung ab 14\.03\.2026/),
+      hint: 'Vorher kommst du nur mit einer Einladung des Veranstalters hinein.',
+    });
   });
 
   it('lets invited people join without applying, but not past the limit', () => {

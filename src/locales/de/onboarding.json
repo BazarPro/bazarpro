@@ -33,7 +33,7 @@
   },
   "participant-finish": {
     "title": "Das war’s!",
-    "description": "Du kannst jetzt loslegen: Melde dich zu deinem ersten Basar an und füge deine Artikel hinzu. Wenn du später noch einmal Hilfe brauchst, kannst du das Tutorial jederzeit über das Icon unten rechts erneut starten."
+    "description": "Du kannst jetzt loslegen: Melde dich zu deinem ersten Basar an und füge deine Artikel hinzu. Wenn du später noch einmal Hilfe brauchst, kannst du den App-Rundgang jederzeit im Benutzermenü oben rechts erneut starten."
   },
   "organizer-role-switch": {
     "title": "Bereich jederzeit wechseln",
@@ -58,7 +58,7 @@
     "organizerHint": "Einen Basar anlegen und Verkäufer einladen.",
     "stopTitle": "Willst du das Onboarding wirklich beenden?",
     "stopShort": "Es dauert nur 1–2 Minuten und hilft dir, schnell loszulegen.",
-    "stopRestart": "Du kannst das Onboarding jederzeit über den Button unten rechts erneut starten, wenn du später Hilfe brauchst.",
+    "stopRestart": "Wenn du später Hilfe brauchst, startest du den App-Rundgang im Benutzermenü oben rechts erneut.",
     "backToTour": "Zurück zum Onboarding",
     "stop": "Beenden",
     "step": "Schritt {{current}} von {{total}}",

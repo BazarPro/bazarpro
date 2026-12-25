@@ -227,8 +227,9 @@ function fitFontSize(
 
 /**
  * QR code on the left; on the right the sorting mark or number, up to two title lines and at the
- * bottom size (large, left) and price (right, without "€"). When both do not fit next to
- * each other, the size moves above the price; the title gives way to them.
+ * bottom size (large, left) and price (right, without "€"). Both get a little smaller to stay
+ * next to each other ("116" and "12,50"); only when that is not enough, the size moves above
+ * the price. The title gives way to them.
  */
 function planSmall(label: LabelText, measure: MeasureText): LabelPlan {
   const { width, height } = labelSize('small');
@@ -261,17 +262,21 @@ function planSmall(label: LabelText, measure: MeasureText): LabelPlan {
   const gap = 2;
   const widthAt = (text: string, pt: number) => measure(text, pt, true);
   // 10 % reserve, so the row does not touch when a printer driver swaps the font
-  const inRow =
-    !size || !price || (widthAt(size, sizePt) + widthAt(price, pricePt)) * 1.1 + gap <= textWidth;
+  const shrink =
+    size && price
+      ? Math.min(1, (textWidth - gap) / ((widthAt(size, sizePt) + widthAt(price, pricePt)) * 1.1))
+      : 1;
+  const inRow = shrink >= 0.8;
+  const rowPrice = inRow ? pricePt * shrink : pricePt;
   let top = baseline;
   if (price) {
-    const pt = fitFontSize(measure, price, textWidth, pricePt);
+    const pt = fitFontSize(measure, price, textWidth, rowPrice);
     texts.push({ text: price, x: right, y: baseline, pt, bold: true, align: 'right' });
     top = baseline - capHeight(pt);
   }
   if (size && inRow) {
-    const room = price ? textWidth - widthAt(price, pricePt) - gap : textWidth;
-    const pt = fitFontSize(measure, size, room, sizePt);
+    const room = price ? textWidth - widthAt(price, rowPrice) - gap : textWidth;
+    const pt = fitFontSize(measure, size, room, sizePt * shrink);
     texts.push({ text: size, x: textX, y: baseline, pt, bold: true, align: 'left' });
     top = Math.min(top, baseline - capHeight(pt));
   } else if (size) {

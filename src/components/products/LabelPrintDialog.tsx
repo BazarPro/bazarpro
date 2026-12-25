@@ -122,6 +122,10 @@ export function LabelPrintDialog({
     mark === 'sellerNumber' ||
     (!bazaar && !!loaded?.labels.some((label) => label.sellerNumber !== undefined));
 
+  const sortMarked =
+    mark === 'universal' ||
+    (!bazaar && !!loaded?.labels.some((label) => label.sortCode !== undefined));
+
   // Another seller of this bazaar has the same pattern, the labels differ by the extra letter only
   const clashes = useQuery(
     api.labels.getSortMarkClashes,
@@ -195,6 +199,7 @@ export function LabelPrintDialog({
                 </p>
               </div>
             ))}
+            {sortMarked && <p className="text-muted-foreground">{t('labels.sortMark')}</p>}
             {mark === 'universal' && (
               <p className="text-muted-foreground">{t('labels.reusableUniversal')}</p>
             )}

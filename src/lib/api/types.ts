@@ -794,6 +794,8 @@ export type DonationItem = {
   status: EventProductStatus;
   released: boolean;
   autoReturned: boolean;
+  /** Its label was printed and no longer fits; false while there never was one */
+  reprint: boolean;
   /** Neither sold, handed back nor donated yet */
   changeable: boolean;
 };
@@ -1848,7 +1850,13 @@ export interface Api {
     getMine: FunctionReference<
       'query',
       { eventId: Id<'events'> },
-      { status?: ApplicationStatus; appliedAt?: number; invited: boolean } | null
+      {
+        status?: ApplicationStatus;
+        appliedAt?: number;
+        /** What the team wrote with "waiting" or "declined" */
+        answer?: string;
+        invited: boolean;
+      } | null
     >;
     getMyApplications: FunctionReference<
       'query',
@@ -1857,6 +1865,7 @@ export interface Api {
         event: Doc<'events'>;
         status: Extract<ApplicationStatus, 'open' | 'waiting' | 'declined'>;
         appliedAt: number;
+        answer?: string;
       }[]
     >;
     /** For the organizer only */

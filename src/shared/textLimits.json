@@ -7,5 +7,6 @@
   "itemTitle": 80,
   "itemDescription": 2000,
   "personName": 50,
-  "address": 120
+  "address": 120,
+  "applicationMessage": 1000
 }

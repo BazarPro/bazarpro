@@ -7,6 +7,11 @@ import type { TargetRect } from './types';
 import { OnboardingStartPanel } from './OnboardingStartPanel';
 import { OnboardingStepPanel } from './OnboardingStepPanel';
 
+/** How long to look for the element of a step: some come only after a query or an animation */
+const FIND_MS = 3000;
+/** Frames at the same place before the highlight goes there: the mobile menu slides in */
+const STILL_FRAMES = 3;
+
 /** Minimal distance to top/bottom of the visible viewport when deciding if we need to scroll. */
 const VIEWPORT_EDGE_PADDING = 16;
 
@@ -96,6 +101,9 @@ export function OnboardingOverlay() {
       setMobileSidebarOpen(true);
     }
 
+    let last: DOMRect | undefined;
+    let stillFrames = 0;
+
     function trySetRect(): boolean {
       if (cancelled) return false;
 
@@ -118,6 +126,10 @@ export function OnboardingOverlay() {
         }
 
         const rect = el.getBoundingClientRect();
+        const still = last?.top === rect.top && last.left === rect.left;
+        stillFrames = still ? stillFrames + 1 : 0;
+        last = rect;
+        if (stillFrames < STILL_FRAMES) return false;
         setTargetRect({
           top: rect.top,
           left: rect.left,
@@ -132,43 +144,37 @@ export function OnboardingOverlay() {
         }
         return true;
       }
+      last = undefined;
       setTargetRect(null);
       return false;
     }
 
     // Robust timing:
     // - some targets (e.g. event cards) appear after async queries
-    // - some targets (mobile sidebar) appear after a sheet animation
-    // So we retry for a short time until the element exists and is visible.
-    let rafId: number | null = null;
-    let timeoutId: number | null = null;
-
-    const maxAttempts = isMobile && isSidebarTarget ? 10 : 12;
-    const startDelayMs = isMobile && isSidebarTarget ? 150 : 0;
-    let attempts = 0;
+    // - some targets (mobile sidebar) slide in with a sheet animation
+    // So we retry for a short time until the element is visible and stands still.
+    let rafId = 0;
+    let deadline = 0;
 
     const tick = () => {
-      if (cancelled) return;
-      if (trySetRect()) return;
-      attempts += 1;
-      if (attempts < maxAttempts) {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      if (trySetRect() || performance.now() > deadline) return;
+      rafId = window.requestAnimationFrame(tick);
+    };
+    const find = () => {
+      window.cancelAnimationFrame(rafId);
+      deadline = performance.now() + FIND_MS;
+      stillFrames = 0;
+      tick();
     };
 
-    // start after a short delay so animations / layout settle
-    timeoutId = window.setTimeout(() => {
-      tick();
-    }, startDelayMs);
+    find();
+    // Turning the phone moves the element
+    window.addEventListener('resize', find);
 
     return () => {
       cancelled = true;
-      if (timeoutId != null) {
-        window.clearTimeout(timeoutId);
-      }
-      if (rafId != null) {
-        window.cancelAnimationFrame(rafId);
-      }
+      window.removeEventListener('resize', find);
+      window.cancelAnimationFrame(rafId);
     };
   }, [isActive, currentStep, location.pathname, setMobileSidebarOpen]);
 
@@ -194,6 +200,7 @@ export function OnboardingOverlay() {
                 ? '0 0 0 9999px rgba(134, 134, 134, 0.55)'
                 : '0 0 0 9999px rgba(0,0,0,0.35)',
           }}
+          data-testid="onboarding-highlight"
           aria-hidden
         />
       ) : (
