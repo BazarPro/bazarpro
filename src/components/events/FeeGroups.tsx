@@ -136,7 +136,7 @@ export function MyFeeGroup({
 
   return (
     <div
-      className="mb-3 flex items-start gap-2 rounded-md border bg-background p-3 text-sm"
+      className="mb-3 flex flex-wrap items-start gap-2 rounded-md border bg-background p-3 text-sm"
       data-testid="my-fee-group"
     >
       <Icon
@@ -149,7 +149,8 @@ export function MyFeeGroup({
               : 'text-muted-foreground'
         )}
       />
-      <div className="min-w-0 flex-1">
+      {/* At least so wide that words stay whole: in a narrow column the button goes below */}
+      <div className="min-w-32 flex-1">
         <p className="font-medium">
           {applied
             ? t('conditions.myGroup', { group: feeGroupLabel(applied) })

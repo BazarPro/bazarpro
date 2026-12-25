@@ -133,6 +133,11 @@ test('wizard: fees', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Weiter', exact: true });
   await next.click();
   await expect(page.getByRole('heading', { name: 'Artikel und Verkauf' })).toBeVisible();
+  await snap(page, 'wizard-items');
+  // What few bazaars need is folded
+  await page.getByRole('button', { name: /^Mehr zum Verkauf/ }).click();
+  await page.getByRole('button', { name: /^Mehr zu den Artikeln/ }).click();
+  await snap(page, 'wizard-items-more');
   await next.click();
   await expect(page.getByRole('heading', { name: 'Gebühren und Anmeldung' })).toBeVisible();
   await page.locator('#commission').fill('10');
