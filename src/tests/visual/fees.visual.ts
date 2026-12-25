@@ -62,18 +62,16 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
     await page.waitForURL(/\/checkout$/);
   }
   await expect(page.getByTestId('checkout-commission')).toHaveCount(2);
+  // The item scanned first stands below the newest one
+  const line = page.getByTestId('checkout-line').filter({ hasText: 'Marke: Rose' });
   // Agreed on 20 €: 20 % would be 4 €
-  await page.getByRole('main').getByRole('combobox').first().selectOption('negotiated');
-  await page.getByRole('textbox', { name: /reis/ }).first().fill('20');
+  await line.getByRole('combobox').selectOption('negotiated');
+  await line.getByRole('textbox', { name: /reis/ }).fill('20');
   await snap(page, 'fees-checkout-direct', { viewport: isPhone });
   const collect = page.getByRole('button', { name: 'Kassieren', exact: true });
   const received = page.locator('#checkout-money-received');
   if (isPhone) {
-    const details = page
-      .getByTestId('checkout-line')
-      .first()
-      .getByRole('button', { name: /Details/ });
-    await details.click();
+    await line.getByRole('button', { name: /Details/ }).click();
     await expect(page.getByText('Marke: Rose')).toBeVisible();
     await page.getByRole('button', { name: 'Weniger' }).click();
     await expect(page.getByText('Marke: Rose')).toBeHidden();
@@ -108,13 +106,14 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
     }
   } else {
     // Same total, different commission. A previous confirmation must stay invalid.
-    await page.getByRole('main').getByRole('combobox').nth(1).selectOption('negotiated');
-    const prices = page.getByRole('textbox', { name: 'Vereinbarter Preis' });
-    await prices.nth(1).fill('40');
+    const other = page.getByTestId('checkout-line').filter({ hasNotText: 'Marke: Rose' });
+    const price = (item: typeof line) => item.getByRole('textbox', { name: 'Vereinbarter Preis' });
+    await other.getByRole('combobox').selectOption('negotiated');
+    await price(other).fill('40');
     await expect(received).toHaveAccessibleName(/13,00 €/);
     await received.click();
-    await prices.first().fill('30');
-    await prices.nth(1).fill('30');
+    await price(line).fill('30');
+    await price(other).fill('30');
     await expect(received).toHaveAccessibleName(/12,00 €/);
     await expect(received).not.toBeChecked();
     await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
