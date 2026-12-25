@@ -78,7 +78,11 @@ export function DocumentList({
             </a>
           ) : (
             <button type="button" className={ROW} onClick={() => void openLocalFile(document)}>
-              <RowContent {...document} />
+              <RowContent
+                title={document.title}
+                contentType={document.contentType}
+                size={document.size}
+              />
             </button>
           )}
         </li>
