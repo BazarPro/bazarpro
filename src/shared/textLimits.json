@@ -6,5 +6,6 @@
   "eventWelcome": 2000,
   "itemTitle": 80,
   "itemDescription": 2000,
-  "personName": 50
+  "personName": 50,
+  "address": 120
 }

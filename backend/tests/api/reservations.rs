@@ -614,21 +614,22 @@ async fn offers_and_reservations_exclude_each_other(db: PgPool) {
 async fn returned_removed_blocked_and_deleted_items(db: PgPool) {
     let desk = desk(db).await;
     let mut items = Vec::new();
-    for title in ["Returned", "Announced", "Hidden", "Deleted"] {
+    for title in ["Returned", "Accepted", "Hidden", "Deleted"] {
         items.push(desk.item(title, 5.0).await);
     }
     let products: Vec<Uuid> = items.iter().map(|(product, _)| *product).collect();
     let (token, _) = confirmed(&desk, &products, "a@example.org").await;
-    for (index, status) in [(0, "returned"), (1, "announced")] {
-        desk.app
-            .mutation(
-                "eventProducts.updateProductStatus",
-                json!({ "eventProductId": items[index].1, "status": status }),
-                Some(&desk.team),
-            )
-            .await
-            .ok();
-    }
+    let set_status = |index: usize, status: &str| {
+        desk.app.mutation(
+            "eventProducts.updateProductStatus",
+            json!({ "eventProductId": items[index].1, "status": status }),
+            Some(&desk.team),
+        )
+    };
+    set_status(0, "returned").await.ok();
+    // Somebody comes to pick it up: taking the intake back has to wait (#469)
+    let reply = set_status(1, "announced").await;
+    assert_eq!(reply.body["code"], "product.undoAcceptReserved");
     let admin = fixtures::session(&desk.db, fixtures::admin(&desk.db, "Admin").await).await;
     desk.app
         .mutation(
@@ -644,7 +645,7 @@ async fn returned_removed_blocked_and_deleted_items(db: PgPool) {
         released,
         [
             &json!("returned"),
-            &json!("removed"),
+            &Value::Null,
             &json!("removed"),
             &Value::Null
         ]

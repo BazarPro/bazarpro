@@ -96,6 +96,7 @@ type Changes = {
   locationCategoryId?: Id<'eventLocationCategories'>;
   locationLabel?: string;
   internalNote?: string;
+  missing?: undefined;
 };
 
 /**
@@ -117,6 +118,12 @@ export function applyToKnownAnswers(client: ApiClient, eventId: string, action: 
         const location = action.args.locationCategoryId;
         return {
           status: action.args.status,
+          // Whoever scans or hands it back has it in their hands
+          missing: undefined,
+          // Taken back out of the intake: it lies nowhere yet
+          ...(action.args.status === 'announced'
+            ? { locationCategoryId: undefined, locationLabel: undefined }
+            : {}),
           ...(location
             ? {
                 locationCategoryId: location,
@@ -287,5 +294,14 @@ export function useOfflineIntake(
     [available, client, disconnected, eventId]
   );
 
-  return { pending, refusedWith, retry, discard, run, offline: available && disconnected };
+  return {
+    pending,
+    refusedWith,
+    retry,
+    discard,
+    run,
+    offline: available && disconnected,
+    /** Offline in the browser, which keeps nothing: nothing can be booked (#492) */
+    blocked: !available && disconnected,
+  };
 }

@@ -295,3 +295,28 @@ async fn donations_stay_and_helpers_need_the_return_right(db: PgPool) {
     );
     assert!(!auto);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn what_the_team_cannot_find_is_not_handed_over(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let seller = fixtures::session(&db, desk.seller).await;
+    let (coat, coat_rel) = desk.item("Mantel", 20.0).await;
+    let (puzzle, puzzle_rel) = desk.item("Puzzle", 4.0).await;
+    let token = new_pass(&desk, &seller).await;
+    exec!(
+        &db,
+        "UPDATE event_products SET missing_at = now() WHERE id = $1",
+        puzzle_rel
+    );
+    let reply = check(&desk, desk.event, &token, &desk.team).await.ok();
+    let checked = &reply.body["value"];
+    assert_eq!(checked["sellerName"], "Seller");
+    assert_eq!(checked["items"].as_array().unwrap().len(), 1);
+    assert_eq!(checked["missingTitles"], json!(["Puzzle"]));
+    let reply = hand_over(&desk, &token, &[coat, puzzle], &desk.team).await;
+    assert_eq!(reply.body["code"], "pickup.changed");
+    let reply = hand_over(&desk, &token, &[coat], &desk.team).await.ok();
+    assert_eq!(reply.body["value"]["returnedCount"], 1);
+    assert_eq!(status(&desk, coat_rel).await, "returned");
+    assert_eq!(status(&desk, puzzle_rel).await, "available");
+}

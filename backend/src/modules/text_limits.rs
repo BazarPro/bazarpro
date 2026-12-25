@@ -61,6 +61,7 @@ mod tests {
             "itemTitle",
             "itemDescription",
             "personName",
+            "address",
         ] {
             assert!(limit(field) > 0, "{field}");
         }

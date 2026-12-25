@@ -564,11 +564,14 @@ pub struct EventProduct {
     /// `donations::released_at`
     #[serde(skip)]
     pub donation_released_at: Option<DateTime<Utc>>,
+    /// The team did not find it when giving back what was not sold (#495)
+    #[serde(skip)]
+    pub missing_at: Option<DateTime<Utc>>,
 }
 
 pub const EVENT_PRODUCT_COLUMNS: &str = "ep.id, ep.created_at, ep.event_id, ep.product_id,
     ep.status::text AS status, ep.discount_percent, ep.location_category_id, ep.internal_note,
-    ep.auto_returned_at, ep.returned_by_settlement, ep.donation_released_at";
+    ep.auto_returned_at, ep.returned_by_settlement, ep.donation_released_at, ep.missing_at";
 
 #[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]

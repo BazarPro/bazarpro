@@ -98,7 +98,8 @@
     "usedAt": "Schon eingelöst am {{time}}",
     "revoked": "Vom Verkäufer zurückgezogen",
     "expired": "Abgelaufen am {{time}}",
-    "openSeller": "Zum Verkäufer"
+    "openSeller": "Zum Verkäufer",
+    "missing": "Nicht auffindbar: {{titles}}"
   },
   "team": {
     "badge": "Spende",
@@ -107,7 +108,7 @@
     "released": "Zur Spende freigegeben",
     "goesBack": "Nicht freigegeben: geht zurück",
     "purpose": "Für: {{purpose}}",
-    "confirm": "Als Spende einsortiert",
+    "confirm": "Als Spende behalten",
     "confirmShort": "Spende",
     "undo": "Spende zurücknehmen",
     "confirmTitle": "Als gespendet vermerken?",
@@ -133,7 +134,19 @@
     "settleStay_other": "<b>{{count}} Artikel</b> sind zur Spende freigegeben und bleiben hier:",
     "settleDonated_one": "Ein Artikel gespendet",
     "settleDonated_other": "{{count}} Artikel gespendet",
-    "settleOnSale_one": "Ein Artikel ist noch im Verkauf und danach nicht mehr zu kaufen.",
-    "settleOnSale_other": "{{count}} Artikel sind noch im Verkauf und danach nicht mehr zu kaufen."
+    "settleOnSale_one": "Ein Artikel steht noch zum Verkauf und ist danach nicht mehr zu kaufen.",
+    "settleOnSale_other": "{{count}} Artikel stehen noch zum Verkauf und sind danach nicht mehr zu kaufen.",
+    "listTitle": "Gespendete Artikel",
+    "listText": "Druck die Liste aus und gib sie bei der Übergabe mit. Verkäufer stehen nicht darauf.",
+    "printList": "Liste drucken"
+  },
+  "donationList": {
+    "title": "Spendenliste",
+    "purpose": "Für: {{purpose}}",
+    "count_one": "{{count}} Artikel, Stand {{time}}",
+    "count_other": "{{count}} Artikel, Stand {{time}}",
+    "item": "Artikel",
+    "place": "Standort",
+    "signature": "Erhalten: Datum, Name, Unterschrift"
   }
 }

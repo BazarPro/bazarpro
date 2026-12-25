@@ -94,6 +94,70 @@ pub async fn record_offers(
     Ok(())
 }
 
+/// The acceptance was a mistake (#469): the record of the item goes. With the last one the
+/// seller's details go too, so they can be corrected again; not those kept of a deleted
+/// account.
+pub async fn forget_offer(
+    conn: &mut PgConnection,
+    event: Uuid,
+    seller: Uuid,
+    product: Uuid,
+) -> sqlx::Result<()> {
+    sql_exec!(
+        &mut *conn,
+        "DELETE FROM offer_records WHERE event_id = $1 AND product_id = $2",
+        event,
+        product
+    );
+    sql_exec!(
+        conn,
+        "UPDATE event_sellers s SET seller_snapshot = NULL
+         FROM users u
+         WHERE s.event_id = $1 AND s.user_id = $2 AND u.id = s.user_id
+           AND u.status IS DISTINCT FROM 'deleted' AND NOT s.payout_received
+           AND NOT EXISTS (SELECT 1 FROM offer_records r
+                           WHERE r.event_id = s.event_id AND r.seller_id = s.user_id)
+           AND NOT EXISTS (SELECT 1 FROM purchases p
+                           WHERE p.event_id = s.event_id AND p.seller_id = s.user_id)",
+        event,
+        seller
+    );
+    Ok(())
+}
+
+/// What the record needs of an address, as in the profile.
+const ADDRESS_FIELDS: [&str; 3] = ["street", "zipCode", "city"];
+
+/// A bazaar that keeps a record of its sellers takes nothing in from one without account
+/// until their address is known (#473); everyone else gave it in the profile.
+pub async fn assert_address_known(
+    conn: &mut PgConnection,
+    event: &Event,
+    seller: Uuid,
+) -> AppResult<()> {
+    if !keeps_seller_record(event) {
+        return Ok(());
+    }
+    let user = docs::user(conn, seller).await?;
+    if user.is_some_and(|user| user.managed_by_event_id.is_some() && !has_address(&user)) {
+        return Err(AppError::bad_request("seller.addressMissing"));
+    }
+    Ok(())
+}
+
+pub fn has_address(user: &User) -> bool {
+    ADDRESS_FIELDS
+        .into_iter()
+        .all(|field| profile_field(user, field).is_some_and(|value| !value.trim().is_empty()))
+}
+
+/// Whether the record of a seller row has the address; without one it can still be added.
+pub fn records_address(snapshot: &Value) -> bool {
+    ADDRESS_FIELDS
+        .into_iter()
+        .all(|field| snapshot_str(snapshot, field).is_some_and(|value| !value.trim().is_empty()))
+}
+
 /// Copies name, address and contact of the seller to their seller row, so the settlement
 /// keeps them when the profile changes or the account is deleted. Taken at the first
 /// accepted item; `refresh` (the payout) takes them again, except the fixed record of a

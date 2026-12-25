@@ -94,6 +94,9 @@ struct OpenItem {
     /// Released as a donation: it stays with the bazaar
     #[serde(skip)]
     released: bool,
+    /// The team looked for it in vain (#495): not handed over with the others
+    #[serde(skip)]
+    missing: bool,
 }
 
 async fn open_items(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> sqlx::Result<Vec<OpenItem>> {
@@ -101,7 +104,8 @@ async fn open_items(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> sqlx::Result<Ve
         "SELECT ep.id, p.id AS product_id, p.title,
            (SELECT file_id FROM product_images i WHERE i.product_id = p.id
             ORDER BY position LIMIT 1) AS image,
-           l.label AS location_label, {RELEASED} AS released
+           l.label AS location_label, {RELEASED} AS released,
+           ep.missing_at IS NOT NULL AS missing
          FROM event_products ep JOIN products p ON p.id = ep.product_id
          LEFT JOIN event_location_categories l ON l.id = ep.location_category_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 AND {NOT_HANDED_BACK}
@@ -337,6 +341,7 @@ struct Checked {
     event_title: String,
     seller_id: Uuid,
     seller_number: Option<i32>,
+    seller_name: Option<String>,
     #[serde(with = "ms")]
     valid_until: DateTime<Utc>,
     #[serde(with = "ms_opt")]
@@ -346,6 +351,8 @@ struct Checked {
     items: Vec<OpenItem>,
     /// Released as a donation: these stay
     donation_count: usize,
+    /// Not found by the team: these are open
+    missing_titles: Vec<String>,
 }
 
 /// The team scanned a pass: whose it is and what is still to hand back. Nothing for a pass
@@ -374,8 +381,17 @@ async fn check(ctx: &mut Ctx, args: CheckArgs) -> AppResult<Option<Checked>> {
     } else {
         Vec::new()
     };
-    let all = items.len();
+    let donation_count = items.iter().filter(|item| item.released).count();
     items.retain(|item| !item.released);
+    let missing_titles = items
+        .iter()
+        .filter(|item| item.missing)
+        .map(|item| item.title.clone())
+        .collect();
+    items.retain(|item| !item.missing);
+    let seller_name = docs::user(ctx.conn(), pass.user_id)
+        .await?
+        .and_then(|user| user.name);
     Ok(Some(Checked {
         state,
         event_title: event.title,
@@ -384,7 +400,9 @@ async fn check(ctx: &mut Ctx, args: CheckArgs) -> AppResult<Option<Checked>> {
         valid_until: pass.valid_until,
         used_at: pass.used_at,
         returned_count: pass.returned_count,
-        donation_count: all - items.len(),
+        donation_count,
+        missing_titles,
+        seller_name,
         items,
     }))
 }
@@ -430,7 +448,7 @@ async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
     }
     sales::assert_settlement_open(&event)?;
     let mut items = open_items(ctx, event_id, pass.user_id).await?;
-    items.retain(|item| !item.released);
+    items.retain(|item| !item.released && !item.missing);
     let mut seen: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();
     seen.sort_unstable();
     seen.dedup();

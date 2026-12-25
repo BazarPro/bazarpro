@@ -265,7 +265,7 @@ async fn book(
 
     sql_exec!(
         ctx.conn(),
-        "UPDATE event_products SET status = 'sold' WHERE id = $1",
+        "UPDATE event_products SET status = 'sold', missing_at = NULL WHERE id = $1",
         relation.id
     );
     // The redeemed offer cannot be used again; every other open offer is void now

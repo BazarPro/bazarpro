@@ -1040,6 +1040,10 @@ async fn kids_bazaar(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                 "firstName": demo.text(WALK_IN.first),
                 "lastName": demo.text(WALK_IN.last),
                 "phone": "0731 556677",
+                "street": "Münsterplatz 7",
+                "zipCode": "89073",
+                "city": "Ulm",
+                "country": "DE",
             }),
         )
         .await?;

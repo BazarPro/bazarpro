@@ -1535,6 +1535,8 @@ export interface Api {
         donationReleased?: boolean | undefined;
         /** The mark on its label does not fit that choice any more */
         donationLabelOutdated?: boolean | undefined;
+        /** The team did not find it when giving back what was not sold (#495) */
+        missing?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -1651,7 +1653,10 @@ export interface Api {
       'mutation',
       {
         locationCategoryId?: Id<'eventLocationCategories'> | undefined;
-        /** Sold only by purchases.*; rejecting has its own functions */
+        /**
+         * Sold only by purchases.*; rejecting has its own functions. `announced` takes back an
+         * acceptance: not once reserved, sold, handed back or settled (#469)
+         */
         status: 'announced' | 'available' | 'returned';
         eventProductId: Id<'eventProducts'>;
         /** The status the team saw; refused if the item has moved on since */
@@ -1710,6 +1715,12 @@ export interface Api {
       'mutation',
       { eventProductId: Id<'eventProducts'> },
       { success: boolean }
+    >;
+    /** Marks an unsold item nobody finds, or found again; its status and fees stay (#495) */
+    setMissing: FunctionReference<
+      'mutation',
+      { eventProductId: Id<'eventProducts'>; missing: boolean },
+      null
     >;
     /** The signed-in seller's items turned down at this bazaar, newest first */
     getMyRejections: FunctionReference<'query', { eventId: Id<'events'> }, MyRejection[]>;
@@ -3338,6 +3349,8 @@ export interface Api {
         eventTitle: string;
         sellerId: Id<'users'>;
         sellerNumber?: number | undefined;
+        /** Missing from older backends, like `missingTitles` */
+        sellerName?: string | undefined;
         validUntil: number;
         usedAt?: number | undefined;
         returnedCount?: number | undefined;
@@ -3349,6 +3362,8 @@ export interface Api {
         }[];
         /** Released donations: they stay at the bazaar */
         donationCount: number;
+        /** Items the team did not find (#495): not handed over */
+        missingTitles?: string[] | undefined;
       } | null
     >;
     handOver: FunctionReference<
@@ -4699,9 +4714,31 @@ export interface Api {
         contactEmail?: string | undefined;
         firstName: string;
         lastName: string;
+        /** Street, postal code and town are needed where the bazaar keeps a record (#473) */
+        street?: string | undefined;
+        zipCode?: string | undefined;
+        city?: string | undefined;
+        country?: string | undefined;
         eventId: Id<'events'>;
       },
       Id<'users'>
+    >;
+    /** Fields left out stay as they are; name and address stay once recorded for the proof */
+    updateWalkInSeller: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        firstName?: string | undefined;
+        lastName?: string | undefined;
+        phone?: string | undefined;
+        contactEmail?: string | undefined;
+        street?: string | undefined;
+        zipCode?: string | undefined;
+        city?: string | undefined;
+        country?: string | undefined;
+      },
+      null
     >;
     saveWalkInProduct: FunctionReference<
       'mutation',

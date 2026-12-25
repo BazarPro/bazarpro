@@ -282,6 +282,8 @@
     "titleTooShort": "The item title needs at least 3 characters.",
     "tooManyImages": "At most {{max}} images per item.",
     "tooManyLabels": "At most {{max}} labels at once.",
+    "undoAcceptReturned": "The item was already returned. Undo the return first.",
+    "undoAcceptReserved": "The item is reserved. End the reservation first, then you can undo the check-in.",
     "unavailable": "The item is no longer available.",
     "walkInOnly": "Only items of sellers created on site can be recorded here.",
     "fieldRequired": "“{{event}}” requires the detail “{{field}}”.",
@@ -337,6 +339,8 @@
     "paidOutUndoFirst": "The seller is already settled. Undo the payout first to change their items.",
     "payoutStaffOnly": "Only organizers and helpers can mark payouts as done.",
     "undoPayoutStaffOnly": "Only organizers and helpers can undo payouts.",
+    "addressMissing": "This bazaar keeps a record of its sellers. Enter the seller’s street, postal code and town first.",
+    "detailsRecorded": "Name and address are already recorded for the proof and can no longer be changed.",
     "unregisterPast": "Nobody can be unregistered after the bazaar.",
     "unregisterMessageTooLong": "The message may be at most {{max}} characters long."
   },

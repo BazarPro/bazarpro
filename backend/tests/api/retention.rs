@@ -558,8 +558,10 @@ async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let walk_in: Uuid = scalar!(
         &db,
-        "INSERT INTO users (name, contact_email, phone, status, managed_by_event_id)
-         VALUES ('Walk', 'walk@example.org', '0731', 'active', $1) RETURNING id",
+        "INSERT INTO users (name, contact_email, phone, street, zip_code, city, country, status,
+           managed_by_event_id)
+         VALUES ('Walk', 'walk@example.org', '0731', 'Gasse 1', '89073', 'Ulm', 'DE', 'active', $1)
+         RETURNING id",
         desk.event
     );
     end_event(&db, desk.event, "4 months").await;
@@ -609,6 +611,7 @@ async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
         count(
             &db,
             "SELECT count(*) FROM users WHERE id = $1 AND contact_email IS NULL AND phone IS NULL
+               AND street IS NULL AND zip_code IS NULL AND city IS NULL AND country IS NULL
                AND name = 'Walk'",
             walk_in
         )

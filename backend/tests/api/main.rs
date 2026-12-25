@@ -59,6 +59,7 @@ mod site_pages;
 mod slots;
 mod storage;
 mod sumup;
+mod undo_acceptance;
 mod users;
 mod volunteer_guests;
 mod walk_in_sellers;

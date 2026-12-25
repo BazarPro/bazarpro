@@ -98,7 +98,8 @@
     "usedAt": "Already used on {{time}}",
     "revoked": "Revoked by the seller",
     "expired": "Expired on {{time}}",
-    "openSeller": "To the seller"
+    "openSeller": "To the seller",
+    "missing": "Cannot be found: {{titles}}"
   },
   "team": {
     "badge": "Donation",
@@ -107,7 +108,7 @@
     "released": "Released as a donation",
     "goesBack": "Not released: goes back",
     "purpose": "For: {{purpose}}",
-    "confirm": "Sorted to the donations",
+    "confirm": "Keep as a donation",
     "confirmShort": "Donate",
     "undo": "Undo donation",
     "confirmTitle": "Record as donated?",
@@ -134,6 +135,18 @@
     "settleDonated_one": "One item donated",
     "settleDonated_other": "{{count}} items donated",
     "settleOnSale_one": "One item is still on sale and cannot be bought afterwards.",
-    "settleOnSale_other": "{{count}} items are still on sale and cannot be bought afterwards."
+    "settleOnSale_other": "{{count}} items are still on sale and cannot be bought afterwards.",
+    "listTitle": "Donated items",
+    "listText": "Print the list and hand it over with the items. It names no sellers.",
+    "printList": "Print list"
+  },
+  "donationList": {
+    "title": "Donation list",
+    "purpose": "For: {{purpose}}",
+    "count_one": "{{count}} item, as of {{time}}",
+    "count_other": "{{count}} items, as of {{time}}",
+    "item": "Item",
+    "place": "Place",
+    "signature": "Received: date, name, signature"
   }
 }

@@ -318,17 +318,20 @@ async fn reduce_seller_records(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
     Ok(Done::of(items.max(sellers) as usize, batch))
 }
 
-/// Walk-in sellers gave an address and phone only to be told about their items; both go
-/// some time after their last bazaar. Name and address stay with the seller rows.
+/// Walk-in sellers gave contact details and their address only for this bazaar; both go some
+/// time after their last one. What the settlement and the proof need stays with the seller
+/// rows.
 async fn clear_walk_in_contacts(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let cleared: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "UPDATE users SET contact_email = NULL, phone = NULL
+        "UPDATE users SET contact_email = NULL, phone = NULL, street = NULL, zip_code = NULL,
+           city = NULL, country = NULL
          WHERE id IN (
            SELECT u.id FROM users u
            WHERE u.managed_by_event_id IS NOT NULL
-             AND (u.contact_email IS NOT NULL OR u.phone IS NOT NULL)
+             AND (u.contact_email IS NOT NULL OR u.phone IS NOT NULL OR u.street IS NOT NULL
+                  OR u.zip_code IS NOT NULL OR u.city IS NOT NULL)
              AND NOT EXISTS (
                SELECT 1 FROM events e
                WHERE e.end_date >= now() - make_interval(days => $1)

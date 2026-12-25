@@ -282,6 +282,8 @@
     "titleTooShort": "Der Titel muss mindestens 3 Zeichen haben",
     "tooManyImages": "Höchstens {{max}} Bilder pro Artikel.",
     "tooManyLabels": "Höchstens {{max}} Etiketten auf einmal.",
+    "undoAcceptReturned": "Der Artikel wurde schon zurückgegeben. Nimm zuerst die Rückgabe zurück.",
+    "undoAcceptReserved": "Der Artikel ist reserviert. Beende zuerst die Reservierung, dann lässt sich die Annahme zurücknehmen.",
     "unavailable": "Der Artikel ist nicht mehr verfügbar.",
     "walkInOnly": "Nur Artikel von vor Ort angelegten Verkäufern können hier erfasst werden.",
     "fieldRequired": "Für „{{event}}“ ist die Angabe „{{field}}“ nötig.",
@@ -337,6 +339,8 @@
     "paidOutUndoFirst": "Der Verkäufer ist bereits abgerechnet. Nimm zuerst die Auszahlung zurück, um seine Artikel zu ändern.",
     "payoutStaffOnly": "Nur Veranstalter und Helfer können Auszahlungen als erledigt markieren",
     "undoPayoutStaffOnly": "Nur Veranstalter und Helfer können Auszahlungen zurücknehmen",
+    "addressMissing": "Dieser Basar führt einen Verkäufernachweis. Trage zuerst Straße, Postleitzahl und Ort des Verkäufers ein.",
+    "detailsRecorded": "Name und Anschrift sind schon für den Nachweis festgehalten und lassen sich nicht mehr ändern.",
     "unregisterPast": "Nach dem Basar kann niemand mehr abgemeldet werden.",
     "unregisterMessageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein."
   },

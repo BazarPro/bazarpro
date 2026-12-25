@@ -37,7 +37,7 @@ use super::notifications::{self, Area, Content, T};
 use super::offers::{close_offers_for_event_product, reopen_closed_offers};
 use super::sales::{self, SaleInfo};
 use super::seller_numbers::assert_item_limit;
-use super::seller_records::{fixed_item_data, record_offers};
+use super::seller_records::{assert_address_known, fixed_item_data, forget_offer, record_offers};
 use crate::error::{AppError, AppResult};
 use crate::flags;
 use crate::money::Cents;
@@ -76,6 +76,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventProducts.rejectNotHandedIn" => reject_not_handed_in);
     register!(registry, Mutation "eventProducts.undoRejection" => undo_rejection);
     register!(registry, Query "eventProducts.getMyRejections" => get_my_rejections);
+    register!(registry, Mutation "eventProducts.setMissing" => set_missing);
 }
 
 /// Loads events at most once per function (many relations share one event).
@@ -744,6 +745,8 @@ pub struct ListedProduct {
     pub donation_released: Option<bool>,
     /// The label shows another choice; the current one counts
     pub donation_label_outdated: Option<bool>,
+    /// Looked for and not found when giving back what was not sold (#495)
+    pub missing: Option<bool>,
 }
 
 async fn listed_products(
@@ -854,6 +857,7 @@ async fn get_products_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec
             returned_by_settlement: None,
             donation_released: None,
             donation_label_outdated: None,
+            missing: None,
         })
         .collect())
 }
@@ -886,6 +890,7 @@ async fn get_products_for_event_management(
                 .flatten()
                 .map(sales::sale_info);
             let released = donations && relation.donation_released_at.is_some();
+            let missing = relation.missing_at.is_some() && may_be_missing(&relation.status);
             let label_outdated = donations
                 && donations::label_outdated(event_id, released, product.label_donation_event);
             ListedProduct {
@@ -901,6 +906,7 @@ async fn get_products_for_event_management(
                 returned_by_settlement: relation.returned_by_settlement.then_some(true),
                 donation_released: released.then_some(true),
                 donation_label_outdated: label_outdated.then_some(true),
+                missing: missing.then_some(true),
             }
         })
         .collect())
@@ -1149,7 +1155,12 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
         // The intake checks a self-declared fee group first (#302)
         if args.status == Status::Available && relation.status == "announced" {
             fee_groups::assert_group_decided(ctx.conn(), &event, product.vendor_id).await?;
+            assert_address_known(ctx.conn(), &event, product.vendor_id).await?;
         }
+    }
+    if args.status == Status::Announced {
+        undo_acceptance(ctx, &event, &relation, product.as_ref()).await?;
+        return Ok(relation.id);
     }
     if let Some(location) = args.location_category_id {
         if args.status != Status::Available {
@@ -1166,13 +1177,12 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     } else if args.status == Status::Available && relation.status == "returned" {
         // Taken back in after a return: same as undoing it
         reopen_closed_offers(ctx, relation.id, &title, "return").await?;
-    } else if args.status == Status::Announced {
-        // Not at the bazaar after all: nothing to pick up
-        super::reservations::item_gone(ctx, relation.id, "removed").await?;
     }
+    // Whoever hands an item back or takes it in has it in their hands: not missing any more
     sql_exec!(
         ctx.conn(),
         "UPDATE event_products SET status = $2::event_product_status, auto_returned_at = NULL,
+           missing_at = NULL,
            location_category_id = CASE WHEN $3 THEN $4 ELSE location_category_id END
          WHERE id = $1",
         relation.id,
@@ -1187,6 +1197,76 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
         touch_listing(ctx, relation.event_id, product.id, product.vendor_id);
     }
     Ok(relation.id)
+}
+
+/// The item was taken in by mistake (#469): it is announced again, as if it never came, and
+/// costs no intake fee, which counts the accepted items. Not once it was sold, donated or
+/// handed back (checked before), nor while somebody reserved it to pick it up. The row is
+/// locked, so a sale or reservation at the same moment comes before or after.
+async fn undo_acceptance(
+    ctx: &mut Ctx,
+    event: &Event,
+    relation: &EventProduct,
+    product: Option<&Product>,
+) -> AppResult<()> {
+    if relation.status == "announced" {
+        return Ok(());
+    }
+    sql_exec!(
+        ctx.conn(),
+        "SELECT 1 FROM event_products WHERE id = $1 FOR UPDATE",
+        relation.id
+    );
+    // What only the cron returned nobody handed back, see `donations::NOT_HANDED_BACK`
+    if relation.status == "returned" && relation.auto_returned_at.is_none() {
+        return Err(AppError::bad_request("product.undoAcceptReturned"));
+    }
+    if super::reservations::is_held(ctx, relation.id).await? {
+        return Err(AppError::bad_request("product.undoAcceptReserved"));
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET status = 'announced', auto_returned_at = NULL,
+           location_category_id = NULL, missing_at = NULL
+         WHERE id = $1",
+        relation.id
+    );
+    if let Some(product) = product {
+        forget_offer(ctx.conn(), event.id, product.vendor_id, product.id).await?;
+        touch_listing(ctx, event.id, product.id, product.vendor_id);
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MissingArgs {
+    event_product_id: Id,
+    missing: bool,
+}
+
+/// Items that can be missing: unsold ones the bazaar has or thinks it gave back.
+fn may_be_missing(status: &str) -> bool {
+    matches!(status, "available" | "returned")
+}
+
+/// The team did not find the item when giving back what was not sold, or found it again
+/// (#495). It only tells the others; what the item counts for stays as it is.
+async fn set_missing(ctx: &mut Ctx, args: MissingArgs) -> AppResult<()> {
+    let relation = team_relation(ctx, args.event_product_id.0).await?;
+    require_permission(ctx, relation.event_id, Permission::Return).await?;
+    if args.missing && !may_be_missing(&relation.status) {
+        return Err(AppError::bad_request("product.statusChanged"));
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_products SET missing_at = CASE WHEN $2 THEN COALESCE(missing_at, now()) END
+         WHERE id = $1",
+        relation.id,
+        args.missing
+    );
+    ctx.touch(Topic::Event(relation.event_id));
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -1246,6 +1326,7 @@ async fn mark_all_vendor_products_available(
     {
         let event = event_of(ctx, event).await?;
         fee_groups::assert_group_decided(ctx.conn(), &event, vendor).await?;
+        assert_address_known(ctx.conn(), &event, vendor).await?;
     }
     let seen: Option<Vec<Uuid>> = args
         .seen_product_ids

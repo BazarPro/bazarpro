@@ -31,7 +31,8 @@ use super::features::{keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{Content, T};
 use super::seller_numbers::{RELEASED, keep_numbers_up_to};
-use super::{text_limits, walk_in_sellers};
+use super::text_limits;
+use super::walk_in_sellers::{self, WalkInDetails};
 use crate::AppState;
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
@@ -540,10 +541,12 @@ async fn add_people(
         walk_in_sellers::insert_seller(
             ctx,
             event,
-            person.first_name.as_deref().unwrap_or_default(),
-            person.last_name.as_deref().unwrap_or_default(),
-            None,
-            person.phone.as_deref(),
+            &WalkInDetails {
+                first_name: person.first_name.unwrap_or_default(),
+                last_name: person.last_name.unwrap_or_default(),
+                phone: person.phone,
+                ..WalkInDetails::default()
+            },
             person.number,
         )
         .await?;
