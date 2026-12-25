@@ -60,9 +60,11 @@ test('my items', async ({ page }) => {
 test('my items: dialogs', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/my-products');
-  await expect(page.getByRole('button', { name: 'Neuer Artikel' }).first()).toBeVisible();
+  // Both layouts have it, and it comes with the items: before that the optional pictures were skipped
+  const actions = page.getByRole('button', { name: /^Weitere Aktionen für/ });
+  await expect(actions.filter({ visible: true }).first()).toBeVisible();
   for (const [name, opener] of [
-    ['actions', page.getByRole('button', { name: /^Weitere Aktionen für/ }).first()],
+    ['actions', actions],
     ['discount', page.getByRole('button', { name: 'Rabatt' }).first()],
     ['qr-code', page.getByRole('button', { name: 'QR-Code' }).first()],
     ['print-labels', page.getByRole('button', { name: 'Drucken' }).first()],
