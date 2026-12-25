@@ -105,6 +105,7 @@ const TakeAlongPage = lazyPage(
   'TakeAlongPage'
 );
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
+const ReservationPage = lazyPage(() => import('./pages/ReservationPage'), 'ReservationPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
 const ProductForm = lazyPage(() => import('./pages/seller/products/ProductForm'), 'ProductForm');
@@ -178,6 +179,10 @@ const AdminSettingsPage = lazyPage(
 const AdminLegalPagesPage = lazyPage(
   () => import('./pages/administrator/AdminLegalPagesPage'),
   'AdminLegalPagesPage'
+);
+const ReservationsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ReservationsPage'),
+  'ReservationsPage'
 );
 const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
@@ -380,6 +385,7 @@ function App() {
                       <Suspense fallback={<PageSkeleton />}>
                         <Routes>
                           <Route path="/proof" element={<PurchaseProofPage />} />
+                          <Route path="/reservation" element={<ReservationPage />} />
                           <Route path="/login" element={<LoginRoute />} />
                           <Route path="/" element={<HomePage landing={visitorStart()} />} />
                           {Capacitor.isNativePlatform() && (
@@ -491,6 +497,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/volunteers"
                               element={<VolunteerPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/reservations"
+                              element={<ReservationsPage />}
                             />
                             <Route
                               path="/events/view/:eventId/regulars"

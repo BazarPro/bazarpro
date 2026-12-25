@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../../components/ui/button';
+import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { ImageWithFallback } from '../../../../../components/ui/image-with-fallback';
 import { InfoTip } from '../../../../../components/ui/info-tip';
 import { Input } from '../../../../../components/ui/input';
+import { dateLocale } from '../../../../../i18n/format';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
 import type { Id } from '../../../../../lib/api/types';
 import type { CartEntry, PriceChoice } from '../../../../../lib/checkout';
@@ -71,6 +73,7 @@ export function CartLine({
   onChange,
   onRemove,
   onResolved,
+  onCallUp,
 }: {
   /** Looks the item up; stays the same hook while the desk is open */
   useItem: Desk['useItem'];
@@ -87,9 +90,27 @@ export function CartLine({
   onChange: (change: Partial<CartEntry>) => void;
   onRemove: () => void;
   onResolved: (productId: Id<'products'>, line: ResolvedLine | undefined) => void;
+  /** Adds the other items of the reservation that holds this one */
+  onCallUp: (reservation: Id<'reservations'>) => void;
 }) {
   const { t } = useTranslation('organizer');
   const { item, offers, noCopy, waits } = useItem(entry.productId);
+
+  // Held for somebody (#430): sold with their reservation, or on purpose to somebody else
+  const held = item?.reservation;
+  const pickedUp = !!held && held._id === entry.pickup?.id;
+  const released = !!held && held._id === entry.releaseFrom;
+  const heldForOther = !!held && !pickedUp && !released && held.until > Date.now();
+  const holdProblem = !held
+    ? ''
+    : held.number === undefined
+      ? t('checkout.reservation.pending', {
+          time: new Date(held.until).toLocaleTimeString(dateLocale(), {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        })
+      : t('checkout.reservation.held', { number: held.number, name: held.name });
 
   const negotiated = Number(entry.negotiatedInput.replace(',', '.'));
   const line = useMemo<ResolvedLine | undefined>(() => {
@@ -104,7 +125,12 @@ export function CartLine({
     if (item.sellerPaidOut) return problem(t('checkout.problem.sellerPaid'));
     if (item.status === 'sold') return problem(t('checkout.problem.sold'));
     if (item.status !== 'available') return problem(t('checkout.problem.notAccepted'));
-    const request = { eventProductId: item.eventProductId };
+    if (heldForOther) return problem(holdProblem);
+    const request = {
+      eventProductId: item.eventProductId,
+      ...(pickedUp && { reservationId: item.reservation?._id }),
+      ...(released && { releaseReservationId: item.reservation?._id }),
+    };
     const sale = {
       title: item.title,
       productId: entry.productId,
@@ -147,7 +173,20 @@ export function CartLine({
       };
     }
     return { ok: true, price: item.listPrice, ...sale, source: 'list', request };
-  }, [item, offers, entry.choice, entry.productId, negotiated, noCopy, directSale, t]);
+  }, [
+    item,
+    offers,
+    entry.choice,
+    entry.productId,
+    negotiated,
+    noCopy,
+    directSale,
+    heldForOther,
+    holdProblem,
+    pickedUp,
+    released,
+    t,
+  ]);
 
   useEffect(() => onResolved(entry.productId, line), [entry.productId, line, onResolved]);
 
@@ -353,6 +392,37 @@ export function CartLine({
         {line && !line.ok && (
           <p className="flex items-center gap-1 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" /> {line.problem}
+          </p>
+        )}
+        {heldForOther && line && !line.ok && item.status === 'available' && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {held.number !== undefined && (
+              <Button size="sm" onClick={() => onCallUp(held._id)}>
+                {t('checkout.reservation.callUpNumber', { number: held.number })}
+              </Button>
+            )}
+            <ConfirmDialog
+              trigger={
+                <Button size="sm" variant="outline">
+                  {t('checkout.reservation.sellAnyway')}
+                </Button>
+              }
+              title={t('checkout.reservation.sellAnywayTitle')}
+              description={t(
+                held.number === undefined
+                  ? 'checkout.reservation.sellAnywayPending'
+                  : 'checkout.reservation.sellAnywayText',
+                { title: item.title, name: held.name }
+              )}
+              confirmLabel={t('checkout.reservation.sellAnyway')}
+              destructive
+              onConfirm={() => onChange({ releaseFrom: held._id })}
+            />
+          </div>
+        )}
+        {released && line?.ok && (
+          <p className="text-sm text-warning-soft-foreground">
+            {t('checkout.reservation.released', { name: held.name })}
           </p>
         )}
       </div>

@@ -10,6 +10,7 @@ import { APP_LOCALIZED_ROUTES, splitLocalePrefix } from './localizedRoutes.ts';
 export const APP_ROUTES = [
   '/',
   '/proof',
+  '/reservation',
   '/login',
   '/register',
   '/start/organizer',
@@ -41,6 +42,7 @@ export const APP_ROUTES = [
   '/events/view/:eventId/sellers',
   '/events/view/:eventId/regulars',
   '/events/view/:eventId/volunteers',
+  '/events/view/:eventId/reservations',
   '/events/view/:eventId/products',
   '/events/view/:eventId/checkout',
   '/events/view/:eventId/checkout/fullscreen',

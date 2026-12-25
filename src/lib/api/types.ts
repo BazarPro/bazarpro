@@ -30,6 +30,7 @@ export type TableName =
   | 'products'
   | 'purchase'
   | 'reports'
+  | 'reservations'
   | 'sitePages'
   | 'users';
 
@@ -136,6 +137,10 @@ export interface Docs {
           fixedSellerData?: boolean | undefined;
           cardPayments?: boolean | undefined;
           directSale?: boolean | undefined;
+          reservations?: boolean | undefined;
+          reservationsStartAt?: number | undefined;
+          reservationsEndAt?: number | undefined;
+          reservationsPickupUntil?: number | undefined;
           registrationOpen?: boolean | undefined;
           registrationStartsAt?: number | undefined;
           registrationEndsAt?: number | undefined;
@@ -494,11 +499,66 @@ export type EventFeatures = {
   fixedSellerData: boolean;
   cardPayments: boolean;
   directSale: boolean;
+  reservations: boolean;
+  reservationsStartAt?: number | undefined;
+  reservationsEndAt?: number | undefined;
+  reservationsPickupUntil?: number | undefined;
   registrationOpen?: boolean | undefined;
   registrationStartsAt?: number | undefined;
   registrationEndsAt?: number | undefined;
   itemRegistrationOpen?: boolean | undefined;
   itemRegistrationEndsAt?: number | undefined;
+};
+
+/** How a reservation ended. */
+export type ReservationEnd = 'pickedUp' | 'cancelled' | 'team' | 'expired' | 'lost';
+/** Why a reservation does not hold an item any more. */
+export type ReservationItemEnd = 'pickedUp' | 'sold' | 'returned' | 'removed' | 'team' | 'closed';
+
+/** What the link in the mail shows. */
+export type PublicReservation = {
+  status: 'pending' | 'confirmed' | 'packed' | ReservationEnd;
+  number?: number;
+  name: string;
+  confirmBy: number;
+  pickupUntil: number;
+  event: {
+    _id: Id<'events'>;
+    title: string;
+    place: string;
+    startDate: number;
+    endDate: number;
+  };
+  items: {
+    productId?: Id<'products'>;
+    title: string;
+    price?: number;
+    releasedAs?: ReservationItemEnd;
+  }[];
+  total: number;
+};
+
+export type TeamReservation = {
+  _id: Id<'reservations'>;
+  number: number;
+  name: string;
+  /** Only for who may see the contact data of sellers */
+  email?: string;
+  confirmedAt: number;
+  packedAt?: number;
+  closedAt?: number;
+  closedAs?: ReservationEnd;
+  items: {
+    productId?: Id<'products'>;
+    title: string;
+    price?: number;
+    image?: Id<'_storage'>;
+    sellerNumber?: number;
+    sortCode?: number;
+    locationLabel?: string;
+    internalNote?: string;
+    releasedAs?: ReservationItemEnd;
+  }[];
 };
 
 export type IntakeFee = { perItem: number; items: number; total: number };
@@ -1489,6 +1549,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1573,6 +1637,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1659,6 +1727,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1745,6 +1817,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1841,6 +1917,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1930,6 +2010,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2014,6 +2098,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2087,6 +2175,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2153,6 +2245,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2265,6 +2361,10 @@ export interface Api {
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2867,6 +2967,62 @@ export interface Api {
       { keys: string; products: string }
     >;
   };
+  reservations: {
+    /** The items somebody holds right now, for the public list */
+    getReservedProducts: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
+    create: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        productIds: Id<'products'>[];
+        name: string;
+        email: string;
+        locale?: string;
+      },
+      { confirmBy: number }
+    >;
+    getByToken: FunctionReference<'query', { token: string }, PublicReservation | null>;
+    confirm: FunctionReference<'mutation', { token: string }, { number: number }>;
+    cancel: FunctionReference<'mutation', { token: string }, { success: boolean }>;
+    listForTeam: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        pickupUntil: number;
+        /** Not confirmed yet */
+        pending: number;
+        reservations: TeamReservation[];
+      }
+    >;
+    /** Open ones for the cash desk, also part of the offline copy (`reservation` of items) */
+    getForDesk: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        _id: Id<'reservations'>;
+        number: number;
+        name: string;
+        until: number;
+        packed: boolean;
+        productIds: Id<'products'>[];
+      }[]
+    >;
+    setPacked: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'>; packed: boolean },
+      { success: boolean }
+    >;
+    cancelForTeam: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'> },
+      { success: boolean }
+    >;
+    releaseItem: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'>; productId: Id<'products'> },
+      { success: boolean }
+    >;
+  };
   offers: {
     makeOffer: FunctionReference<
       'mutation',
@@ -3140,6 +3296,10 @@ export interface Api {
           offerId?: Id<'productOffers'> | undefined;
           negotiatedPrice?: number | undefined;
           eventProductId: Id<'eventProducts'>;
+          /** The reservation the item is picked up with */
+          reservationId?: Id<'reservations'> | undefined;
+          /** Sold to somebody else although this reservation holds it */
+          releaseReservationId?: Id<'reservations'> | undefined;
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;
@@ -3169,6 +3329,8 @@ export interface Api {
         discountPercent: number | undefined;
         listPrice: number;
         minimumPrice: number | undefined;
+        /** Held for somebody until `until`; without a number not confirmed yet */
+        reservation?: { _id: Id<'reservations'>; number?: number; name: string; until: number };
         sellerPaidOut: boolean;
         categoryId?: string;
         attributes: CategoryAttribute[];
@@ -3213,6 +3375,7 @@ export interface Api {
             paid: number;
             priceSource: 'list' | 'offer' | 'negotiated';
             offerId?: Id<'productOffers'> | undefined;
+            reservationId?: Id<'reservations'> | undefined;
           }[];
         }[];
       },

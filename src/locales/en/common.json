@@ -48,6 +48,7 @@
     "events": "Bazaars",
     "participants": "Sellers",
     "products": "Items",
+    "reservations": "Reservations",
     "checkout": "Cash desk",
     "cash": "Settlement",
     "promo": "Promotion",

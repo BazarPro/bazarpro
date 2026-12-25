@@ -101,6 +101,17 @@ export interface EventFeatures {
    * agreed price and takes only the commission from the seller; nothing is paid out later.
    */
   directSale: boolean;
+  /**
+   * Visitors reserve items of the online list for pickup, without an account (#430). Needs
+   * the public catalogue and a cash desk that takes the money, so no direct sale.
+   */
+  reservations: boolean;
+  /** Reserving is possible from this time on; unset: right away. */
+  reservationsStartAt?: number;
+  /** Reserving ends at this time; unset: when the bazaar starts. */
+  reservationsEndAt?: number;
+  /** Not picked up by then, the items are free again; unset: the end of the bazaar. */
+  reservationsPickupUntil?: number;
   /** Sellers may join on their own. Off: only people the organizer invites get in. */
   registrationOpen: boolean;
   /** Joining is possible from this time on; unset: right away. */
@@ -150,6 +161,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   fixedSellerData: false,
   cardPayments: false,
   directSale: false,
+  reservations: false,
   registrationOpen: true,
   itemRegistrationOpen: true,
 };
@@ -210,6 +222,22 @@ export function missingForEvent(
     if (!product.attributes?.[key]?.trim()) missing.push(`field:${key}`);
   }
   return missing;
+}
+
+/**
+ * Whether visitors can reserve items right now, and the times around it. Same rule as
+ * `is_open` in backend/src/modules/reservations.rs.
+ */
+export function getReservationState(
+  event: { startDate: number; endDate: number; features?: StoredEventFeatures },
+  now: number
+): { open: boolean; opensAt?: number; closesAt: number; pickupUntil: number } {
+  const features = resolveEventFeatures(event);
+  const opensAt = features.reservationsStartAt;
+  const pickupUntil = Math.min(features.reservationsPickupUntil ?? event.endDate, event.endDate);
+  const closesAt = Math.min(features.reservationsEndAt ?? event.startDate, pickupUntil);
+  const open = features.reservations && now >= (opensAt ?? 0) && now < closesAt;
+  return { open, opensAt, closesAt, pickupUntil };
 }
 
 /** Whether questions on items of this event can be asked right now. */

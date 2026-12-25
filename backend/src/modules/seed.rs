@@ -26,6 +26,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, InternalMutation "seed.removeAllData" => remove_all_data);
     register!(registry, InternalMutation "seed.createFeatureShowcase" => create_feature_showcase);
     register!(registry, InternalMutation "seed.endEvent" => end_event);
+    register!(registry, InternalMutation "seed.reservationToken" => reservation_token);
 }
 
 #[derive(Deserialize)]
@@ -72,6 +73,7 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
            end_date = now() - make_interval(hours => $2),
            dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL,
            features = features - 'discountStartsAt' - 'itemRegistrationEndsAt'
+             - 'reservationsStartAt' - 'reservationsEndAt' - 'reservationsPickupUntil'
          WHERE id = $1",
         args.event_id.0,
         args.hours_ago
@@ -84,6 +86,35 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UserArgs {
     user_id: Id,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReservationTokenArgs {
+    event_id: Id,
+    email: String,
+}
+
+/// A new token for the last reservation of an address: end-to-end tests get no mails, and
+/// only its hash is stored (#430). Only where test data may be wiped.
+async fn reservation_token(ctx: &mut Ctx, args: ReservationTokenArgs) -> AppResult<String> {
+    if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
+        return Err(AppError::forbidden("DEMO_DATA_NOT_ALLOWED"));
+    }
+    let token = super::event_invitations::new_token();
+    let renewed = sql_exec!(
+        ctx.conn(),
+        "UPDATE reservations SET token_hash = $3 WHERE id =
+           (SELECT id FROM reservations WHERE event_id = $1 AND email = $2
+            ORDER BY created_at DESC LIMIT 1)",
+        args.event_id.0,
+        &args.email,
+        super::event_invitations::token_hash(&token)
+    );
+    if renewed.rows_affected() == 0 {
+        return Err(AppError::not_found("reservation.unknown"));
+    }
+    Ok(token)
 }
 
 /// Two example items for a new account (flag is_create_products_on_signup_enabled),

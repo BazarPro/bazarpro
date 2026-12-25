@@ -15,6 +15,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  ShoppingBag,
   ShoppingCart,
   Tags,
   ToggleRight,
@@ -222,6 +223,15 @@ export function useNavigation({
           tab: true,
           current: at('intake'),
         },
+        ...(event?.features?.reservations
+          ? [
+              {
+                icon: ShoppingBag,
+                label: t('menu.reservations'),
+                page: `/events/view/${eventId}/reservations`,
+              },
+            ]
+          : []),
         ...(allows('sale')
           ? [
               {

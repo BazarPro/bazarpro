@@ -10,6 +10,9 @@ const empty = {
   registrationEndsAt: '',
   itemRegistrationEndsAt: '',
   discountStartsAt: '',
+  reservationsStartAt: '',
+  reservationsEndAt: '',
+  reservationsPickupUntil: '',
 };
 
 describe('event dates', () => {
@@ -53,6 +56,8 @@ describe('event dates', () => {
         registrationStartsAt: '2099-04-01T10:00',
         registrationEndsAt: '2099-04-15T20:00',
         itemRegistrationEndsAt: '2099-04-16T20:00',
+        reservationsEndAt: '2099-04-18T09:00',
+        reservationsPickupUntil: '2099-04-18T13:00',
       }
     );
     expect(changes).toEqual({
@@ -63,6 +68,8 @@ describe('event dates', () => {
       registrationStartsAt: '2099-04-08T10:00',
       registrationEndsAt: '2099-04-22T20:00',
       itemRegistrationEndsAt: '2099-04-23T20:00',
+      reservationsEndAt: '2099-04-25T09:00',
+      reservationsPickupUntil: '2099-04-25T14:00',
     });
   });
 

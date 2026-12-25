@@ -45,6 +45,11 @@ const PublicProductOrganizerActions = lazyPart(
   () => import('./components/PublicProductOrganizerActions'),
   'PublicProductOrganizerActions'
 );
+// Only at bazaars that take reservations
+const ReserveOnProductPage = lazyPart(
+  () => import('../../../components/reservations/ReserveOnProductPage'),
+  'ReserveOnProductPage'
+);
 const ProductNegotiationForStaff = lazyPart(
   () => import('./components/ProductNegotiationForStaff'),
   'ProductNegotiationForStaff'
@@ -328,6 +333,13 @@ export function PublicProduct() {
                     </p>
                   )}
                 </div>
+
+                {listing?.features.reservations &&
+                  mode.buyerActions &&
+                  mayParticipate &&
+                  !product.moderation && (
+                    <ReserveOnProductPage product={product} listing={listing} />
+                  )}
 
                 {canMakeOffer && product.activeListing && (
                   <PublicProductOffer

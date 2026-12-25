@@ -98,6 +98,7 @@ export function useTrainingDesk({
     },
     read,
     useItem,
+    reservations: null,
     offline: OFFLINE,
     connected: true,
     card: null,
