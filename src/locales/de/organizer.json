@@ -183,6 +183,12 @@
     "volunteerPlanOff": "Der Helferplan ist für diesen Basar ausgeschaltet. Mit ihm planst du Schichten und Mitbringlisten, für die sich Verkäufer selbst eintragen.",
     "volunteerPlanOpen": "In den Einstellungen einschalten",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
+    "donations": "Restware spenden",
+    "donationsText": "Verkäufer geben einzelne Artikel zur Spende frei. Bleiben sie unverkauft, sortiert das Team sie nach dem Basar zur Spende statt zurück. Ohne Freigabe geht alles zurück. Auf dem Etikett steht ein kleines Zeichen.",
+    "donationPurpose": "Wofür wird gespendet?",
+    "donationPurposeHint": "Das lesen Verkäufer, bevor sie etwas freigeben. Höchstens 120 Zeichen.",
+    "donationPurposePlaceholder": "z. B. Kleiderkammer der Gemeinde",
+    "donationPurposeMissing": "Schreib kurz dazu, wofür gespendet wird",
     "publicCatalog": "Artikel online zeigen",
     "publicCatalogText": "Besucher sehen die Artikel online mit Preis und Fotos, sobald sie abgegeben sind; verkaufte verschwinden. Ausgeschaltet gibt es keine Online-Liste – vor Ort zeigt das QR-Etikett trotzdem den Preis. Preisvorschläge und Fragen gibt es nur mit Online-Liste.",
     "needsCatalog": "Ohne Online-Liste nicht möglich",
@@ -416,6 +422,7 @@
     "minimum": "Verhandeln vor Ort (Mindestpreis / VB)",
     "questions": "Fragen an den Verkäufer",
     "photosOptional": "Artikel ohne Foto",
+    "donations": "Restware spenden",
     "publicCatalog": "Artikel online sichtbar",
     "maxItems": "Höchstens {{count}} Artikel pro Verkäufer",
     "intakeFee": "Annahmegebühr {{amount}} € pro Artikel",
@@ -1193,7 +1200,8 @@
       "available": "Nicht verkauft",
       "sold": "Verkauft",
       "soldFor": "Verkauft für {{price}} €",
-      "returned": "Zurückgegeben"
+      "returned": "Zurückgegeben",
+      "donated": "Gespendet"
     },
     "itemsFileName": "Artikelliste",
     "settlementFileName": "Abrechnung"

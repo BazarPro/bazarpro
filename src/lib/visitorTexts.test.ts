@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * Load such a part with `lazyPart` or `lazyDialog`, or move its text to another file.
  */
 const TEAM_NAMESPACE =
-  /(?:useTranslation|getFixedT)\([^)]*'(?:organizer|admin|onboarding)'|\bns:\s*\[?\s*'(?:organizer|admin|onboarding)'/;
+  /(?:useTranslation|getFixedT)\([^)]*'(?:organizer|admin|onboarding|dashboard|leftovers)'|\bns:\s*\[?\s*'(?:organizer|admin|onboarding|dashboard|leftovers)'/;
 /** Read by the tour only, which is loaded with the texts */
 const EXCEPTIONS = ['constants/onboardingSteps.ts'];
 

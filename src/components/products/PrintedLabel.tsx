@@ -1,7 +1,14 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { LabelFormat } from '../../shared/constants';
 import { helveticaWidth } from '../../lib/labelFontMetrics';
-import { MM_PER_PT, planLabel, type LabelText, type MeasureText } from '../../lib/labelLayout';
+import {
+  HEART_CURVES,
+  HEART_TIP,
+  MM_PER_PT,
+  planLabel,
+  type LabelText,
+  type MeasureText,
+} from '../../lib/labelLayout';
 import { qrRuns, screenQr } from '../../lib/qrCode';
 import { cn } from '../../lib/utils';
 import { SortMarkBadge } from '../sellers/SortMarkBadge';
@@ -27,6 +34,8 @@ const measure: MeasureText = (text, pt, bold) => {
   context.font = `${bold ? 'bold ' : ''}100px ${FONT_FAMILY}`;
   return (context.measureText(text).width / 100) * em;
 };
+
+const HEART_PATH = `M${HEART_TIP.x} ${HEART_TIP.y}${HEART_CURVES.map((c) => `c${c.join(' ')}`).join('')}Z`;
 
 const ANCHOR = { left: 'start', center: 'middle', right: 'end' } as const;
 
@@ -85,6 +94,14 @@ export function PrintedLabel({
         </svg>
         {label.sortCode !== undefined && plan.mark && (
           <SortMarkBadge code={label.sortCode} place={plan.mark} />
+        )}
+        {plan.heart && (
+          <path
+            d={HEART_PATH}
+            transform={`translate(${plan.heart.x} ${plan.heart.y}) scale(${plan.heart.size})`}
+            fill="black"
+            data-testid="donation-mark"
+          />
         )}
         {plan.texts.map((text, index) => (
           <text

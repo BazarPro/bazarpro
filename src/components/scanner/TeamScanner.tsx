@@ -10,12 +10,14 @@ import type { Id, VendorWithCalculations } from '../../lib/api/types';
 import { sellerOfId } from '../../lib/checkInCode';
 import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
+import { pickupTokenFromCode } from '../../lib/pickupPass';
 import { usePendingChanges } from '../../lib/pendingChanges';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Skeleton } from '../ui/skeleton';
 import { QRCodeScanner } from '../ui/QRCodeScanner';
+import { PickupPassCard } from './PickupPassCard';
 import { ScannedItemCard } from './ScannedItemCard';
 
 /** The same code stays in front of the camera for a moment */
@@ -43,6 +45,8 @@ export function TeamScanner({
   const location = useLocation();
   const input = useRef<HTMLInputElement>(null);
   const [scannedId, setScannedId] = useState<string | null>(null);
+  /** A scanned pickup pass (#420); it and an item take each other's place */
+  const [passToken, setPassToken] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const args = open ? { eventId } : ('skip' as const);
   const { can } = useEventAccess(eventId);
@@ -61,7 +65,10 @@ export function TeamScanner({
   const productsPath = `/events/view/${eventId}/products`;
 
   const close = (next: boolean) => {
-    if (!next) setScannedId(null);
+    if (!next) {
+      setScannedId(null);
+      setPassToken(null);
+    }
     onOpenChange(next);
   };
 
@@ -82,6 +89,7 @@ export function TeamScanner({
 
   const show = (productId: string) => {
     setScannedId(productId);
+    setPassToken(null);
     setCode('');
   };
 
@@ -93,6 +101,13 @@ export function TeamScanner({
     lastScan.current = { code: value, at: now };
     busy.current = true;
     try {
+      const pass = pickupTokenFromCode(value);
+      if (pass) {
+        setPassToken(pass);
+        setScannedId(null);
+        setCode('');
+        return;
+      }
       const seller = await sellerOfId(client, eventId, value);
       if (seller === 'unknown') {
         toast.error(t('products.idUnknownOffline'));
@@ -155,10 +170,20 @@ export function TeamScanner({
           <QRCodeScanner
             onScanSuccess={(value) => void process(value)}
             fullOnPhones
-            hint={!scannedId}
+            hint={!scannedId && !passToken}
           />
         )}
         <div className="space-y-3 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20">
+          {passToken && (
+            <PickupPassCard
+              key={passToken}
+              eventId={eventId}
+              token={passToken}
+              eventEnd={event?.endDate}
+              canReturn={can('return')}
+              onOpenSeller={(id) => findSeller(id)}
+            />
+          )}
           {scannedId && !scanned && <Skeleton className="h-32 w-full rounded-2xl" />}
           {scanned && (
             <ScannedItemCard

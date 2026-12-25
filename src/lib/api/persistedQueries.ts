@@ -6,6 +6,12 @@
  * user: another one starts empty.
  */
 
+/**
+ * Answers about pickup passes stay in memory: their key holds the pass itself, and one
+ * counts only while it is checked with the backend (#420).
+ */
+const isPrivate = (key: string) => key.startsWith('pickupPasses.');
+
 export type PersistedAnswer = { value: unknown; at: number };
 
 export interface PersistedQueries {
@@ -235,6 +241,7 @@ export async function openPersistedQueries(maxAnswers = MAX_ANSWERS): Promise<Pe
     put(key, value) {
       const answer = { value, at: Date.now() };
       answers.set(key, answer);
+      if (isPrivate(key)) return;
       known.add(key);
       write(key, answer);
       if (known.size > maxAnswers * 1.1) void prune();

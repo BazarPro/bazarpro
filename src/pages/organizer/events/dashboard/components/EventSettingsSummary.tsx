@@ -160,6 +160,7 @@ export function EventSettingsSummary({
       </Row>,
       <Features key="features" label={t('summary.features')}>
         {feature(features.photosOptional, t('summary.photosOptional'))}
+        {feature(features.donations, t('summary.donations'), features.donationPurpose)}
         {(features.requiredFields?.length ?? 0) > 0 &&
           feature(
             true,

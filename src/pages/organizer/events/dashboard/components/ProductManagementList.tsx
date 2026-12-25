@@ -9,6 +9,7 @@ import {
   UserCircle,
   Image as ImageIcon,
   DollarSign,
+  Gift,
   StickyNote,
   Pencil,
   Trash2,
@@ -29,6 +30,7 @@ import type { InventoryActionType } from '../../../../../hooks/useInventoryActio
 import type { ProductWithStatus } from './inventoryTypes';
 import { cn, formatPrice } from '../../../../../lib/utils';
 import { getEventProductStatusTitle } from '../../../../../lib/eventProductStatus';
+import { isStillThere } from '../../../../../lib/donations';
 import { priceSourceLabel } from '../../../../../lib/saleBreakdown';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../../components/ui/tabs';
 import { Pagination } from '../../../../../components/ui/pagination';
@@ -42,6 +44,7 @@ export type ProductManagementTab =
   | 'available'
   | 'sold'
   | 'returned'
+  | 'donated'
   | 'rejected';
 
 interface ProductManagementListProps {
@@ -72,6 +75,10 @@ interface ProductManagementListProps {
   onDeleteWalkInProduct: (product: ProductWithStatus) => void;
   /** A rejected item is announced again */
   onUndoRejection: (product: ProductWithStatus) => void;
+  /** The bazaar is over and the item released: it can be recorded as donated (#423) */
+  awaitsDonation: (product: ProductWithStatus) => boolean;
+  /** For a seller without an account: release an item as a donation, or take that back */
+  onReleaseDonation?: (product: ProductWithStatus) => void;
   /** Changes with the search, so the list starts on page 1 again */
   filterKey: string;
   /** The "Rückgabe" tab shows only what the cron returned after the bazaar (#305) */
@@ -90,6 +97,7 @@ const TABS: {
   { value: 'available', icon: ShoppingCart },
   { value: 'sold', icon: DollarSign },
   { value: 'returned', icon: HandHelping },
+  { value: 'donated', icon: Gift },
   { value: 'rejected', icon: PackageX },
 ];
 
@@ -101,7 +109,12 @@ const STATUS_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']
   sold: 'secondary',
   returned: 'warning',
   rejected: 'danger',
+  donated: 'secondary',
 };
+
+/** Neither sold, handed back nor donated: the seller's choice still counts */
+const isUndecided = (product: ProductWithStatus) =>
+  product.status === 'announced' || isStillThere(product);
 
 /** Compact rows: small fixed thumbnail, item and seller, status, price and the next action. */
 export function ProductManagementList({
@@ -121,6 +134,8 @@ export function ProductManagementList({
   onEditWalkInProduct,
   onDeleteWalkInProduct,
   onUndoRejection,
+  awaitsDonation,
+  onReleaseDonation,
   filterKey,
   autoReturnedOnly,
   onAutoReturnedOnlyChange,
@@ -135,9 +150,10 @@ export function ProductManagementList({
 
   const countFor = (tab: ProductManagementTab) =>
     tab === 'all' ? products.length : products.filter((p) => p.status === tab).length;
-  // Rejections are rare: their tab only shows once there is one
+  // Rejections and donations are rare: their tabs only show once there is one
   const tabs = TABS.filter(
-    (tab) => tab.value !== 'rejected' || activeTab === 'rejected' || countFor('rejected') > 0
+    ({ value }) =>
+      (value !== 'rejected' && value !== 'donated') || activeTab === value || countFor(value) > 0
   );
   const autoReturnedCount = products.filter(
     (p) => p.status === 'returned' && p.autoReturnedAt !== undefined
@@ -154,7 +170,7 @@ export function ProductManagementList({
         className={cn(
           // Phones: one row that scrolls sideways instead of two uneven rows
           'mb-4 flex h-auto w-full justify-start overflow-x-auto scroll-edges [scrollbar-width:none] md:grid',
-          tabs.length > 5 ? 'md:grid-cols-6' : 'md:grid-cols-5'
+          { 5: 'md:grid-cols-5', 6: 'md:grid-cols-6', 7: 'md:grid-cols-7' }[tabs.length]
         )}
         id="product-list-top"
       >
@@ -165,7 +181,9 @@ export function ProductManagementList({
             className="shrink-0 gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm md:px-1"
           >
             <tab.icon className="h-4 w-4 hidden sm:block" />
-            {t(`list.${tab.value}`)}
+            {tab.value === 'donated'
+              ? t('list.donated', { ns: 'leftovers' })
+              : t(`list.${tab.value}`)}
             <span className="text-xs text-muted-foreground tabular-nums">
               {countFor(tab.value)}
             </span>
@@ -229,6 +247,8 @@ export function ProductManagementList({
                     onEditWalkInProduct={onEditWalkInProduct}
                     onDeleteWalkInProduct={onDeleteWalkInProduct}
                     onUndoRejection={onUndoRejection}
+                    awaitsDonation={awaitsDonation(product)}
+                    onReleaseDonation={onReleaseDonation}
                   />
                 ))}
               </ul>
@@ -262,6 +282,8 @@ function ProductRow({
   onEditWalkInProduct,
   onDeleteWalkInProduct,
   onUndoRejection,
+  awaitsDonation,
+  onReleaseDonation,
 }: {
   product: ProductWithStatus;
   vendorName: string;
@@ -277,6 +299,8 @@ function ProductRow({
   onEditWalkInProduct: (product: ProductWithStatus) => void;
   onDeleteWalkInProduct: (product: ProductWithStatus) => void;
   onUndoRejection: (product: ProductWithStatus) => void;
+  awaitsDonation: boolean;
+  onReleaseDonation: ProductManagementListProps['onReleaseDonation'];
 }) {
   const { t } = useTranslation('organizer');
   // Sellers without account cannot fix their items themselves
@@ -340,6 +364,15 @@ function ProductRow({
                 <MoonStar className="h-3 w-3" /> {t('list.autoReturnedBadge')}
               </Badge>
             )}
+            {product.donationReleased && isUndecided(product) && (
+              <Badge
+                variant="outline"
+                className="shrink-0 gap-1"
+                title={t('team.badgeHint', { ns: 'leftovers' })}
+              >
+                <Gift className="h-3 w-3" /> {t('team.badge', { ns: 'leftovers' })}
+              </Badge>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <button
@@ -368,12 +401,29 @@ function ProductRow({
                 >
                   <Trash2 className="h-3 w-3" /> {t('list.delete')}
                 </button>
+                {onReleaseDonation && (
+                  <button
+                    type="button"
+                    onClick={() => onReleaseDonation(product)}
+                    className="flex items-center gap-1 hover:text-primary hover:underline"
+                  >
+                    <Gift className="h-3 w-3" />
+                    {t(product.donationReleased ? 'team.takeBack' : 'team.release', {
+                      ns: 'leftovers',
+                    })}
+                  </button>
+                )}
               </>
             )}
             {product.internalNote && (
               <span className="flex min-w-0 items-center gap-1 text-warning-soft-foreground">
                 <StickyNote className="h-3 w-3 shrink-0" />
                 <span className="truncate">{product.internalNote}</span>
+              </span>
+            )}
+            {product.donationLabelOutdated && isUndecided(product) && (
+              <span className="text-warning-soft-foreground">
+                {t('team.labelOutdated', { ns: 'leftovers' })}
               </span>
             )}
             {product.moderation && (
@@ -419,7 +469,7 @@ function ProductRow({
         {/* Phones: the rest of the row; below the price where a high one or large text
             leaves too little room */}
         <div className="flex justify-end gap-2 max-sm:flex-1 sm:w-44 sm:shrink-0">
-          {isVendorPaid && product.status !== 'sold' && (
+          {isVendorPaid && product.status !== 'sold' && !(awaitsDonation && can('return')) && (
             <span className="self-center text-xs text-muted-foreground">{t('list.settled')}</span>
           )}
 
@@ -445,9 +495,21 @@ function ProductRow({
             </Button>
           )}
 
+          {awaitsDonation && can('return') && (
+            <Button
+              variant="soft"
+              className="flex-1 gap-2"
+              onClick={() => trigger('donate')}
+              disabled={isSubmitting}
+              aria-label={t('team.confirmAction', { ns: 'leftovers' })}
+            >
+              <Gift className="h-4 w-4" /> {t('team.confirmShort', { ns: 'leftovers' })}
+            </Button>
+          )}
+
           {product.status === 'available' && !isVendorPaid && (
             <>
-              {can('sale') && (
+              {can('sale') && !(awaitsDonation && can('return')) && (
                 <Button
                   // One per row: quiet, the item stays what the eye reads first
                   variant="ghost"
@@ -494,11 +556,25 @@ function ProductRow({
           {product.status === 'returned' &&
             isUndoInventoryActionsEnabled &&
             !isVendorPaid &&
+            !awaitsDonation &&
             can('return') && (
               <Button
                 variant="ghost"
                 className="flex-1 gap-2"
                 onClick={() => trigger('undoReturn')}
+              >
+                <Undo2 className="h-4 w-4" /> {t('list.undo')}
+              </Button>
+            )}
+
+          {product.status === 'donated' &&
+            isUndoInventoryActionsEnabled &&
+            !isVendorPaid &&
+            can('return') && (
+              <Button
+                variant="ghost"
+                className="flex-1 gap-2"
+                onClick={() => trigger('undoDonation')}
               >
                 <Undo2 className="h-4 w-4" /> {t('list.undo')}
               </Button>

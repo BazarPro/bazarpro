@@ -104,6 +104,15 @@ const TakeAlongPage = lazyPage(
   () => import('./pages/seller/products/TakeAlongPage'),
   'TakeAlongPage'
 );
+const LeftoversPage = lazyPage(
+  () => import('./pages/seller/leftovers/LeftoversPage'),
+  'LeftoversPage'
+);
+// Its texts load with those of the signed-in pages, to keep the bazaar page small
+const PickupPassPage = lazyPage(
+  () => import('./pages/public/pickup/PickupPassPage'),
+  'PickupPassPage'
+);
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
@@ -395,6 +404,7 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
+                          <Route path="/pickup/:token" element={<PickupPassPage />} />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />
@@ -471,6 +481,7 @@ function App() {
                           <Route element={<PrivateMainAppContent />}>
                             <Route path="/my-products" element={<MyProductsPage />} />
                             <Route path="/my-products/take-along" element={<TakeAlongPage />} />
+                            <Route path="/my-products/leftovers" element={<LeftoversPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
                             <Route path="/products/new" element={<ProductForm />} />
                             <Route path="/products/edit/:productId" element={<ProductForm />} />

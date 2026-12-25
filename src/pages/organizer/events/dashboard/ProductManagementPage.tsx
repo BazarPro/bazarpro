@@ -41,6 +41,7 @@ import {
   MapPin,
   Package,
   FileUp,
+  Gift,
   Ban,
   PackageX,
   MoreHorizontal,
@@ -60,6 +61,8 @@ import {
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
+import { awaitsDonation } from '../../../../lib/donations';
+import { DonateLeftoversDialog } from './components/DonateLeftoversDialog';
 import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PendingChanges } from '../../../../components/layout/PendingChanges';
@@ -273,6 +276,14 @@ export function ProductManagementPage() {
   );
   const canReturnLeftovers = !selectedVendor && can('return') && leftovers.length > 0;
   const [returnLeftoversOpen, setReturnLeftoversOpen] = useState(false);
+  // Those released as a donation stay: a person confirms them (#423)
+  const donations = useMemo(
+    () => products?.filter((p) => awaitsDonation(p, event?.endDate, now)) ?? [],
+    [products, event?.endDate, now]
+  );
+  const canDonateAll = !selectedVendor && can('return') && donations.length > 0 && !disconnected;
+  const [donateOpen, setDonateOpen] = useState(false);
+  const setReleased = useMutation(api.donations.setReleased);
   // Organizer only, like helpers; sellers without an account belong to the bazaar anyway
   const canExclude =
     canLead &&
@@ -300,7 +311,8 @@ export function ProductManagementPage() {
     const sold = vendorProducts.filter((p) => p.status === 'sold').length;
     const returned = vendorProducts.filter((p) => p.status === 'returned').length;
     const rejected = vendorProducts.filter((p) => p.status === 'rejected').length;
-    return { announced, available, sold, returned, rejected };
+    const donated = vendorProducts.filter((p) => p.status === 'donated').length;
+    return { announced, available, sold, returned, rejected, donated };
   }, [vendorProducts]);
 
   // Auto-switch to payout mode if all products are already accepted upon vendor selection
@@ -432,11 +444,18 @@ export function ProductManagementPage() {
     }
   };
 
-  const handleSettle = async () => {
+  const handleSettle = async (donatedProductIds: string[]) => {
     if (!selectedVendorId) return;
     setIsBulkSubmitting(true);
     try {
-      await settleVendor({ eventId, vendorUserId: selectedVendorId });
+      await settleVendor({
+        eventId,
+        vendorUserId: selectedVendorId,
+        // Older backends do not know it
+        ...(donatedProductIds.length > 0 && {
+          donatedProductIds: donatedProductIds as Id<'products'>[],
+        }),
+      });
       toast.success(t('products.settled'));
     } catch (e) {
       toast.error(getUserFacingErrorMessage(e));
@@ -535,6 +554,8 @@ export function ProductManagementPage() {
     if (!activeAction) return;
     const { success, queued } = await performAction(activeAction.type, {
       eventProductId: activeAction.eventProductId,
+      eventId,
+      productId: activeProduct?._id,
       label: activeAction.productTitle,
       ...(activeAction.type === 'markAvailable' && opts?.locationCategoryId !== undefined
         ? { locationCategoryId: opts.locationCategoryId }
@@ -594,6 +615,18 @@ export function ProductManagementPage() {
     try {
       await undoRejection({ eventProductId: product.eventProductId });
       toast.success(t('products.rejectionUndone', { title: product.title }));
+    } catch (error) {
+      toast.error(getUserFacingErrorMessage(error));
+    }
+  };
+
+  const handleReleaseDonation = async (product: ProductWithStatus) => {
+    try {
+      await setReleased({
+        eventId,
+        productIds: [product._id],
+        released: !product.donationReleased,
+      });
     } catch (error) {
       toast.error(getUserFacingErrorMessage(error));
     }
@@ -705,7 +738,7 @@ export function ProductManagementPage() {
             <QrCode className="h-5 w-5" />
           </Button>
           {/* Rarely needed before the drop-off ends: kept out of the way like the seller menu */}
-          {((canRejectAll && !showRejectNotice) || canReturnLeftovers) && (
+          {((canRejectAll && !showRejectNotice) || canReturnLeftovers || canDonateAll) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -731,6 +764,14 @@ export function ProductManagementPage() {
                     <HandHelping /> {t('products.returnLeftovers')}
                     <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
                       {leftovers.length}
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                {canDonateAll && (
+                  <DropdownMenuItem onSelect={() => setDonateOpen(true)}>
+                    <Gift /> {t('team.allMenu', { ns: 'leftovers' })}
+                    <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                      {donations.length}
                     </span>
                   </DropdownMenuItem>
                 )}
@@ -1047,6 +1088,10 @@ export function ProductManagementPage() {
                               t('products.countReturned', { count: stats.returned }),
                             ],
                             [
+                              stats.donated,
+                              t('team.count', { ns: 'leftovers', count: stats.donated }),
+                            ],
+                            [
                               stats.rejected,
                               t('products.countRejected', { count: stats.rejected }),
                             ],
@@ -1119,6 +1164,7 @@ export function ProductManagementPage() {
                 itemsToReturn={vendorProducts.filter((p) => p.status === 'available')}
                 soldCount={stats.sold}
                 returnedCount={stats.returned}
+                donatedCount={stats.donated}
                 notHandedInCount={stats.announced}
                 isSubmitting={isBulkSubmitting}
                 onSettle={handleSettle}
@@ -1178,6 +1224,12 @@ export function ProductManagementPage() {
         onEditWalkInProduct={setEditingWalkIn}
         onDeleteWalkInProduct={setDeletingWalkIn}
         onUndoRejection={(product) => void handleUndoRejection(product)}
+        awaitsDonation={(product) => !disconnected && awaitsDonation(product, event?.endDate, now)}
+        onReleaseDonation={
+          event && resolveEventFeatures(event).donations && !disconnected
+            ? (product) => void handleReleaseDonation(product)
+            : undefined
+        }
         filterKey={`${deferredSearchTerm}|${selectedVendorId ?? ''}`}
         autoReturnedOnly={autoReturnedOnly}
         onAutoReturnedOnlyChange={(only) => updateParams({ returned: only ? 'auto' : null })}
@@ -1236,6 +1288,13 @@ export function ProductManagementPage() {
         undoEnabled={isUndoInventoryActionsEnabled}
         open={returnLeftoversOpen}
         onOpenChange={setReturnLeftoversOpen}
+      />
+
+      <DonateLeftoversDialog
+        eventId={eventId}
+        items={donations}
+        open={donateOpen}
+        onOpenChange={setDonateOpen}
       />
 
       <HelperRoleDialog eventId={eventId} action={helperAction} onActionChange={setHelperAction} />

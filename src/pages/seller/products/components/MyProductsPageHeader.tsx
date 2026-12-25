@@ -1,5 +1,5 @@
 import { PageHeader } from '../../../../components/ui/page-header';
-import { ChevronDown, Plus, Printer, ShoppingBasket, Tags } from 'lucide-react';
+import { ChevronDown, PackageOpen, Plus, Printer, ShoppingBasket, Tags } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import {
   DropdownMenu,
@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -19,12 +20,15 @@ interface MyProductsPageHeaderProps {
   onPrintLabels?: () => void;
   /** Missing without a sorting mark or a bazaar with universal labels */
   onPrintBasketLabel?: () => void;
+  /** Where the seller says what happens to unsold items; missing without a bazaar */
+  leftoversPath?: string;
 }
 
 export function MyProductsPageHeader({
   onCreateProduct,
   onPrintLabels,
   onPrintBasketLabel,
+  leftoversPath,
 }: MyProductsPageHeaderProps) {
   const { t } = useTranslation('seller');
   return (
@@ -33,6 +37,14 @@ export function MyProductsPageHeader({
       title={t('header.title')}
       actions={
         <div className="flex flex-wrap gap-2">
+          {leftoversPath && (
+            <Button asChild size="lg" variant="outline">
+              <Link to={leftoversPath} title={t('page.open', { ns: 'leftovers' })}>
+                <PackageOpen className="mr-2 h-5 w-5" />
+                {t('page.openShort', { ns: 'leftovers' })}
+              </Link>
+            </Button>
+          )}
           {onPrintLabels && onPrintBasketLabel ? (
             // Both kinds: one button with a menu keeps the header short
             <DropdownMenu>

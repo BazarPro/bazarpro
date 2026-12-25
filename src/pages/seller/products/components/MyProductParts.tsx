@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   Copy,
   EyeOff,
+  Gift,
   HandCoins,
   MessageCircle,
   MoreHorizontal,
@@ -44,6 +45,7 @@ const STATUS_TONE: Record<EventProductStatus, string> = {
   sold: 'bg-foreground',
   returned: 'bg-warning-soft-foreground',
   rejected: 'bg-destructive',
+  donated: 'bg-primary',
 };
 
 /** Small facts under the title: category, state at the bazaar, negotiation, open replies. */
@@ -60,7 +62,9 @@ export function MyProductFacts({
   className?: string;
 }) {
   const { t } = useTranslation('seller');
-  const knownStatus = status && status in STATUS_TONE ? (status as EventProductStatus) : null;
+  // Donated at one bazaar, it is gone everywhere
+  const shown = product.donated ? 'donated' : status;
+  const knownStatus = shown && shown in STATUS_TONE ? (shown as EventProductStatus) : null;
   const unassigned = !product.sold && (product.eventIds?.length ?? 0) === 0;
   return (
     <div
@@ -85,6 +89,12 @@ export function MyProductFacts({
       {labelMissing({ ...product, eventStatus: status }) && (
         <span className="whitespace-nowrap rounded-full bg-warning-soft px-1.5 py-px font-semibold text-warning-soft-foreground">
           {t('card.labelMissing')}
+        </span>
+      )}
+      {!product.sold && !product.donated && !!product.donationEvents?.length && (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+          <Gift className="h-3 w-3" aria-hidden />
+          {t('list.released', { ns: 'leftovers' })}
         </span>
       )}
       {unassigned && (

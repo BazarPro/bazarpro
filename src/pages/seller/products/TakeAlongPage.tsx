@@ -42,7 +42,7 @@ interface Scanned {
   /** Unknown: a label of somebody else, or no label at all */
   title?: string;
   price?: number;
-  result: 'added' | 'there' | 'sold' | 'category' | 'incomplete' | 'unknown' | 'failed';
+  result: 'added' | 'there' | 'sold' | 'donated' | 'category' | 'incomplete' | 'unknown' | 'failed';
   /** What the server said */
   error?: string;
 }

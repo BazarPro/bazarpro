@@ -37,3 +37,16 @@ describe('the label of an item', () => {
     expect(screen.queryByText('Etikett fehlt')).toBeNull();
   });
 });
+
+describe('an item released as a donation (#423)', () => {
+  it('says so until it is donated, then only that', () => {
+    const released = { ...product, donationEvents: ['e1'], labelPrintedAt: 1 };
+    const { rerender } = render(<MyProductFacts product={released} status="available" />);
+    expect(screen.getByText('Zur Spende freigegeben')).toBeVisible();
+    // Also where the item is shown for another bazaar
+    rerender(<MyProductFacts product={{ ...released, donated: true }} status="announced" />);
+    expect(screen.queryByText('Zur Spende freigegeben')).toBeNull();
+    expect(screen.getByText('Gespendet')).toBeVisible();
+    expect(screen.queryByText('Etikett fehlt')).toBeNull();
+  });
+});

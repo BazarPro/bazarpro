@@ -42,8 +42,9 @@ export default defineConfig({
             // compresses better
             {
               name: 'shared',
-              // Not the select list: many pages of the team have it, but no public one (#295)
-              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib|shared|hooks|i18n)\//,
+              // Not the select list and the QR code: many pages have them, but not the first
+              // ones of a visitor (#295)
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode)\.)|lib(?!\/qrCode\.)|shared|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },
@@ -51,7 +52,13 @@ export default defineConfig({
               test: /\/src\/locales\/[^/]+\/(?!mail\.json)[^/]+\.json$/,
               name: (id: string) => {
                 const [, locale, file] = id.match(/\/locales\/([^/]+)\/([^/]+)\.json$/) ?? [];
-                const team = ['organizer', 'admin', 'onboarding'].includes(file);
+                const team = [
+                  'organizer',
+                  'admin',
+                  'onboarding',
+                  'dashboard',
+                  'leftovers',
+                ].includes(file);
                 return `texts-${locale}${team ? '-team' : ''}`;
               },
             },

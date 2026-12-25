@@ -34,6 +34,10 @@
       "title": "Returned",
       "description": "The item was not sold and has been handed back to the seller."
     },
+    "donated": {
+      "title": "Donated",
+      "description": "The item was not sold and stays with the bazaar as a donation, as its seller released it."
+    },
     "rejected": {
       "title": "Rejected",
       "description": "The item was not handed in on time and was therefore rejected. It is not offered at this bazaar."

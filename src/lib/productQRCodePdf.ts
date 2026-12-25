@@ -7,6 +7,8 @@ import { drawLabelQr, labelUrl } from './qrCode';
 import { drawSortMark } from './sortMarkPdf';
 import { savePdf } from './saveFile';
 import {
+  HEART_CURVES,
+  HEART_TIP,
   LABEL_LAYOUTS,
   MARGIN_MM,
   PAGE_HEIGHT,
@@ -61,6 +63,18 @@ function drawLabel(doc: jsPDF, label: LabelData, format: LabelFormat, cell: Cell
   drawLabelQr(doc, labelUrl(label.productId), cell.x + qr.x, cell.y + qr.y, qr.size);
   if (label.sortCode !== undefined && mark) {
     drawSortMark(doc, label.sortCode, cell.x + mark.x, cell.y + mark.y, mark.width, mark.height);
+  }
+  if (plan.heart) {
+    const { x, y, size } = plan.heart;
+    doc.setFillColor(0, 0, 0);
+    doc.lines(
+      HEART_CURVES,
+      cell.x + x + HEART_TIP.x * size,
+      cell.y + y + HEART_TIP.y * size,
+      [size, size],
+      'F',
+      true
+    );
   }
   doc.setTextColor(0, 0, 0);
   for (const text of plan.texts) {

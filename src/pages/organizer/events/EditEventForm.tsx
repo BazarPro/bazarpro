@@ -29,6 +29,7 @@ import { logisticsFromForm } from '../../../lib/sellerLogistics';
 import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
+  MAX_DONATION_PURPOSE,
   itemRegistrationClosesAt,
   resolveEventFeatures,
   type StoredEventFeatures,
@@ -193,6 +194,8 @@ const buildEventSchema = (
         questions: z.boolean(),
         questionsDuringEventOnly: z.boolean(),
         photosOptional: z.boolean(),
+        donations: z.boolean(),
+        donationPurpose: z.string().max(MAX_DONATION_PURPOSE),
         volunteerPlan: z.boolean(),
         publicCatalog: z.boolean(),
         requiredFields: z.array(z.string()),
@@ -401,6 +404,10 @@ const buildEventSchema = (
         path: ['features', 'registrationStartsAt'],
       }
     )
+    .refine(({ features }) => !features.donations || !!features.donationPurpose.trim(), {
+      ...zodMessage('features.donationPurposeMissing', 'organizer'),
+      path: ['features', 'donationPurpose'],
+    })
     .refine(
       ({ features: { regionOnly, allowedPostalCodes } }) =>
         !regionOnly || regionSize(allowedPostalCodes) > 0,
@@ -553,6 +560,8 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     questions: features.questions,
     questionsDuringEventOnly: features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose ?? '',
     volunteerPlan: features.volunteerPlan,
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields ?? [],
@@ -641,6 +650,8 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     questionsDuringEventOnly:
       features.publicCatalog && features.questions && features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose.trim(),
     volunteerPlan: features.volunteerPlan,
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields,
@@ -773,7 +784,12 @@ function formatForDateTimeLocal(timestamp: number): string {
 const SECTION_FIELDS = {
   basics: ['title', 'location', 'address', 'startDate', 'endDate'],
   sale: ['features.maxDiscountPercent', 'features.discountStartsAt'],
-  items: ['categories', 'features.maxItemsPerSeller', 'features.maxItemsTotal'],
+  items: [
+    'categories',
+    'features.maxItemsPerSeller',
+    'features.maxItemsTotal',
+    'features.donationPurpose',
+  ],
   fees: [
     'commission',
     'features.minCommission',
@@ -1948,6 +1964,10 @@ export function EditEventForm({
         // Older servers reject unknown fields. On creation the default is off, but an
         // edit must still send false to turn card payments off again.
         if (!features.cardPayments) delete features.cardPayments;
+        if (!features.donations) {
+          delete features.donations;
+          delete features.donationPurpose;
+        }
         const newEventId = await createEvent({
           title: data.title,
           description: data.description,

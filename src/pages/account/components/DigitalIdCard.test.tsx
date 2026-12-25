@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMutation, useQuery } from '../../../lib/api/react';
@@ -33,7 +34,7 @@ describe('DigitalIdCard', () => {
 
   it('drops the time-based codes once the keys are gone', async () => {
     vi.mocked(fetchOwnKeys).mockResolvedValue(KEYS);
-    render(<DigitalIdCard />);
+    render(<DigitalIdCard />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByRole('button', { name: 'Ausweis anzeigen' }));
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(`bazarpro://user/tok?o=${USER}.12345678`)

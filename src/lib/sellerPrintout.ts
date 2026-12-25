@@ -20,7 +20,7 @@ export type SellerPrintoutKind = 'items' | 'settlement';
 export interface SellerPrintoutItem {
   title: string;
   price: number;
-  status: 'announced' | 'available' | 'sold' | 'returned';
+  status: 'announced' | 'available' | 'sold' | 'returned' | 'donated';
   productCategory: string;
   attributes?: Record<string, string>;
   sale?: { totalAmount: number };

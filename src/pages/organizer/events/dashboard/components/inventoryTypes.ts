@@ -17,4 +17,8 @@ export type ProductWithStatus = Doc<'products'> & {
   autoReturnedAt?: number;
   /** Returned by settling the seller (#411) */
   returnedBySettlement?: boolean;
+  /** The seller leaves it to the bazaar as a donation when it does not sell (#423) */
+  donationReleased?: boolean;
+  /** The mark on its label does not fit that choice any more */
+  donationLabelOutdated?: boolean;
 };

@@ -11,7 +11,7 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
-import { MAX_DISCOUNT_PERCENT } from '../../../../shared/eventFeatures';
+import { MAX_DISCOUNT_PERCENT, MAX_DONATION_PURPOSE } from '../../../../shared/eventFeatures';
 import { getCategoryFields } from '../../../../shared/categoryFields';
 import { chosenTree, expandCategories } from '../../../../shared/categoryTree';
 import type { ProofSettings } from '../../../../shared/eventFeatures';
@@ -28,6 +28,7 @@ import {
   CreditCard,
   Globe,
   FileCheck,
+  Gift,
   HandCoins,
   HandHeart,
   Handshake,
@@ -52,6 +53,7 @@ type FeatureKey =
   | 'minimumPrice'
   | 'questions'
   | 'photosOptional'
+  | 'donations'
   | 'volunteerPlan'
   | 'publicCatalog'
   | 'priceOnLabel'
@@ -68,6 +70,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   minimumPrice: Handshake,
   questions: MessageCircleQuestion,
   photosOptional: ImageOff,
+  donations: Gift,
   volunteerPlan: HandHeart,
   publicCatalog: Globe,
   priceOnLabel: Printer,
@@ -542,6 +545,7 @@ export function EditEventFeatures({
           | 'intakeFee'
           | 'maxItemsPerSeller'
           | 'maxItemsTotal'
+          | 'donationPurpose'
           | 'maxFeesPerSeller',
           { message?: string }
         >
@@ -639,6 +643,28 @@ export function EditEventFeatures({
             title={t('features.photosOptional')}
             description={t('features.photosOptionalText')}
           />
+
+          <FeatureToggle
+            name="donations"
+            title={t('features.donations')}
+            description={t('features.donationsText')}
+          >
+            <div className="space-y-2">
+              <LabelWithInfo htmlFor="donationPurpose" info={t('features.donationPurposeHint')}>
+                {t('features.donationPurpose')}
+              </LabelWithInfo>
+              <Input
+                id="donationPurpose"
+                maxLength={MAX_DONATION_PURPOSE}
+                placeholder={t('features.donationPurposePlaceholder')}
+                aria-invalid={!!featureErrors?.donationPurpose}
+                {...register('features.donationPurpose')}
+              />
+              {featureErrors?.donationPurpose && (
+                <FieldError>{featureErrors.donationPurpose.message}</FieldError>
+              )}
+            </div>
+          </FeatureToggle>
 
           <div className="space-y-2">
             <FeatureToggle
