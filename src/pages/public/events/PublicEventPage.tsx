@@ -21,7 +21,7 @@ import { api } from '../../../lib/api/functions';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -49,9 +49,6 @@ import type { StoredEventFeatures } from '../../../shared/eventFeatures';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
-import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
-import { MyRejections } from '../../../components/participation/MyRejections';
-import { TeamNote } from '../../../components/participation/TeamNote';
 import { useTranslation } from 'react-i18next';
 import { eventCategoryNames } from '../../../i18n/categories';
 import { useServiceLabel } from '../../../i18n/services';
@@ -69,6 +66,10 @@ const loadMarkdown = () => import('../../../components/markdown/SafeMarkdown');
 const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 
 // With the profile form and its validation: only for those who register
+const SellerNews = lazyPart(
+  () => import('../../../components/participation/SellerNews'),
+  'SellerNews'
+);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
@@ -410,9 +411,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         {isSeller && (
           <div className="mb-6 space-y-6 empty:hidden">
-            <TeamNote eventId={event._id} />
-            <MyRejections eventId={event._id} />
-            <SellerBroadcasts eventId={event._id} />
+            <SellerNews eventId={event._id} />
           </div>
         )}
 
