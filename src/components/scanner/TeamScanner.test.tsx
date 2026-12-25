@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../lib/api/functions';
 import type { FunctionReference, Id } from '../../lib/api/types';
+import { labelUrl } from '../../lib/qrCode';
+import { TRAINING_ITEMS } from '../../lib/trainingLabels';
 import { TeamScanner } from './TeamScanner';
 
 const state = vi.hoisted(() => ({
@@ -120,6 +122,13 @@ describe('TeamScanner (#412)', () => {
     state.scan(label(3));
     expect(await screen.findByText('Artikel 3')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /annehmen/i })).toBeNull();
+  });
+
+  it('says what a label of the cash desk training is, without asking the backend', () => {
+    renderScanner();
+    state.scan(labelUrl(TRAINING_ITEMS[0].id));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Das ist ein Testetikett/));
+    expect(state.query).not.toHaveBeenCalled();
   });
 
   it('reports a label of another bazaar', async () => {

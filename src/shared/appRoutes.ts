@@ -44,6 +44,7 @@ export const APP_ROUTES = [
   '/events/view/:eventId/products',
   '/events/view/:eventId/checkout',
   '/events/view/:eventId/checkout/fullscreen',
+  '/events/view/:eventId/checkout/training',
   '/events/view/:eventId/cash',
   '/events/view/:eventId/promo',
   '/events/view/:eventId/settings',

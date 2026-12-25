@@ -30,6 +30,7 @@ export function ConfirmDialog({
   destructive = false,
   loading = false,
   disabled = false,
+  onCloseAutoFocus,
 }: {
   trigger?: ReactNode;
   open?: boolean;
@@ -42,12 +43,14 @@ export function ConfirmDialog({
   destructive?: boolean;
   loading?: boolean;
   disabled?: boolean;
+  /** Where the focus goes afterwards, when not back to the trigger */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation('common');
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description && (

@@ -140,7 +140,17 @@ export function _resetAudioContext(): void {
   audioContextInstance = null;
 }
 
+/** The one sound for an item the desk can sell: once per scan, after the item was checked. */
 export function playScanBeep(): void {
+  playTone(1046, 0.1);
+}
+
+/** Low and longer, so nobody takes it for the beep of a good scan. */
+export function playErrorTone(): void {
+  playTone(220, 0.25);
+}
+
+function playTone(frequency: number, seconds: number): void {
   if (typeof window === 'undefined') return;
   try {
     const AudioCtx =
@@ -156,13 +166,13 @@ export function playScanBeep(): void {
     const osc = audioContextInstance.createOscillator();
     const gain = audioContextInstance.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(1046, audioContextInstance.currentTime);
+    osc.frequency.setValueAtTime(frequency, audioContextInstance.currentTime);
     gain.gain.setValueAtTime(0.15, audioContextInstance.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioContextInstance.currentTime + 0.1);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioContextInstance.currentTime + seconds);
     osc.connect(gain);
     gain.connect(audioContextInstance.destination);
     osc.start();
-    osc.stop(audioContextInstance.currentTime + 0.1);
+    osc.stop(audioContextInstance.currentTime + seconds);
   } catch {
     // Ignore errors from browser autoplay policies or audio failures
   }

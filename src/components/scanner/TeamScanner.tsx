@@ -11,6 +11,7 @@ import { sellerOfId } from '../../lib/checkInCode';
 import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
 import { usePendingChanges } from '../../lib/pendingChanges';
+import { trainingItemOf } from '../../lib/trainingLabels';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -91,6 +92,10 @@ export function TeamScanner({
     if (!value || busy.current) return;
     if (lastScan.current?.code === value && now - lastScan.current.at < REPEAT_SCAN_MS) return;
     lastScan.current = { code: value, at: now };
+    if (trainingItemOf(value)) {
+      toast.error(t('training.labelAtDesk'));
+      return;
+    }
     busy.current = true;
     try {
       const seller = await sellerOfId(client, eventId, value);

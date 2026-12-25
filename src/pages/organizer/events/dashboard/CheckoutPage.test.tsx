@@ -1,18 +1,21 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useConnected, useMutation, useQuery } from '../../../../lib/api/react';
+import { useConnected, useIsFromDevice, useMutation, useQuery } from '../../../../lib/api/react';
 import { type FunctionReference } from '../../../../lib/api/types';
 import { getFunctionName } from '../../../../lib/api/functions';
 import { ApiError } from '../../../../lib/api/client';
 import { productIdFromCode } from '../../../../lib/checkout';
+import { labelUrl } from '../../../../lib/qrCode';
+import { TRAINING_ITEMS } from '../../../../lib/trainingLabels';
 import { OFFLINE_FLAG_KEY, resetOfflineCheckout } from '../../../../lib/offlineCheckout';
 import { CheckoutPage } from './CheckoutPage';
 import i18n from '../../../../i18n';
 
 vi.mock('../../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useIsFromDevice: vi.fn(() => false),
   useMutation: vi.fn(),
   useConnected: vi.fn(() => true),
   useApiClient: vi.fn(() => apiClient),
@@ -163,6 +166,7 @@ vi.mock('../../../../lib/checkout', async (importOriginal) => {
   return {
     ...actual,
     playScanBeep: vi.fn(),
+    playErrorTone: vi.fn(),
   };
 });
 
@@ -304,7 +308,11 @@ describe('CheckoutPage', () => {
         proofs: [{ productId: 'jacke0000000000000001', coding: 'EIN-123' }],
       })
     );
+    // Later than a label that just stays in front of the camera
+    const later = Date.now() + 5000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
     scan('jack');
+    now.mockRestore();
     expect(screen.queryByLabelText('QR-Code')).not.toBeInTheDocument();
   });
 
@@ -513,9 +521,11 @@ describe('CheckoutPage', () => {
     scan('jack'); // the camera sees the same label again
     scan('hose');
 
+    // The newest first, right below the scanner; sold in the order they were scanned
     const lines = screen.getAllByTestId('checkout-line');
     expect(lines).toHaveLength(2);
-    expect(within(lines[0]).getByText('Größe: 104')).toBeInTheDocument();
+    expect(within(lines[0]).getByText('Hose')).toBeInTheDocument();
+    expect(within(lines[1]).getByText('Größe: 104')).toBeInTheDocument();
     expect(screen.getByText('15,00 €')).toBeInTheDocument();
 
     expect(screen.getByText('15,00 € erhalten')).toBeInTheDocument();
@@ -621,7 +631,7 @@ describe('CheckoutPage', () => {
     expect(screen.getByText('Online')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Kasse verlassen' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Kasse' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^Kasse/ })).toBeInTheDocument();
   });
 
   it('links scanned products to their product page', () => {
@@ -680,18 +690,54 @@ describe('CheckoutPage', () => {
 
     const reloadedLines = screen.getAllByTestId('checkout-line');
     expect(reloadedLines).toHaveLength(2);
-    expect(within(reloadedLines[0]).getByText('Jacke')).toBeInTheDocument();
-    expect(within(reloadedLines[1]).getByText('Hose')).toBeInTheDocument();
+    expect(within(reloadedLines[0]).getByText('Hose')).toBeInTheDocument();
+    expect(within(reloadedLines[1]).getByText('Jacke')).toBeInTheDocument();
   });
 
-  it('clears cached cart when clicking Leeren', () => {
-    renderPage();
+  it('empties the cart only after asking, and keeps everything on cancel', async () => {
+    const first = renderPage();
     scan('jack');
-    expect(screen.getAllByTestId('checkout-line')).toHaveLength(1);
+    scan('hose');
+    scan('buch');
+    fireEvent.change(screen.getByLabelText('Gegeben'), { target: { value: '20' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preis' }), {
+      target: { value: 'negotiated' },
+    });
+    fireEvent.change(screen.getByLabelText('Verhandelter Preis'), { target: { value: '5' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Leeren' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Warenkorb leeren?' });
+    expect(dialog).toHaveTextContent(
+      'Das entfernt 2 Artikel für 14,00 €. Dazu 1 Eintrag, der noch nicht verkauft werden kann.'
+    );
+    const cancel = within(dialog).getByRole('button', { name: 'Abbrechen' });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getAllByTestId('checkout-line')).toHaveLength(3);
+    expect(screen.getByLabelText('Gegeben')).toHaveValue('20');
+    expect(screen.getByLabelText('Verhandelter Preis')).toHaveValue('5');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leeren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Alles entfernen' }));
     expect(screen.queryAllByTestId('checkout-line')).toHaveLength(0);
     expect(localStorage.getItem('bazarpro:checkout:cart:evt1')).toBeNull();
+    first.unmount();
+    renderPage();
+    expect(screen.queryAllByTestId('checkout-line')).toHaveLength(0);
+  });
+
+  it('goes back to the code field of a hand scanner, not to the button that empties', async () => {
+    localStorage.setItem('bazarpro:checkout:hand-scanner', 'true');
+    renderPage();
+    scan('jack');
+    fireEvent.click(screen.getByRole('button', { name: 'Leeren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.getByLabelText('Artikel-Code')).toHaveFocus());
+    const remove = screen.getByRole('button', { name: 'Aus dem Warenkorb' });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(screen.getByLabelText('Artikel-Code')).toHaveFocus();
   });
 
   it('negotiated price within the minimum price only', async () => {
@@ -724,7 +770,7 @@ describe('CheckoutPage', () => {
     expect(screen.getByText('Bereits verkauft.')).toBeInTheDocument();
     expect(finish()).toBeDisabled();
 
-    const buch = screen.getAllByTestId('checkout-line')[1];
+    const buch = screen.getAllByTestId('checkout-line')[0];
     fireEvent.click(within(buch).getByRole('button', { name: 'Aus dem Warenkorb' }));
     expect(finish()).toBeDisabled();
     fireEvent.click(received());
@@ -732,12 +778,236 @@ describe('CheckoutPage', () => {
   });
 });
 
+describe('CheckoutPage: what a scan sounds and looks like (#438)', () => {
+  const answers: Record<string, object | null | undefined> = {};
+  const { jacke0000000000000001: jacke, hose00000000000000002: hose } = ITEMS;
+  let beep: ReturnType<typeof vi.fn>;
+  let error: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem('bazarpro:checkout:camera-enabled', 'true');
+    for (const id of Object.keys(answers)) delete answers[id];
+    vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+      if (args === 'skip') return undefined;
+      const name = getFunctionName(query as FunctionReference<'query'>);
+      return name === 'purchases.getCheckoutItem'
+        ? answers[(args as { productId: string }).productId]
+        : NO_OFFERS;
+    }) as typeof useQuery);
+    const checkout = await import('../../../../lib/checkout');
+    beep = vi.mocked(checkout.playScanBeep);
+    error = vi.mocked(checkout.playErrorTone);
+    beep.mockClear();
+    error.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const page = () => (
+    <MemoryRouter initialEntries={['/events/view/evt1/checkout']}>
+      <Routes>
+        <Route path="/events/view/:eventId/checkout" element={<CheckoutPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  const said = () =>
+    screen
+      .getAllByRole('status')
+      .map((region) => region.textContent)
+      .join('');
+
+  it('beeps once per item when its answer is there, in whatever order the answers come', () => {
+    const desk = render(page());
+    scan('jack');
+    scan('hose');
+    expect(screen.getAllByText('Wird geprüft…')).toHaveLength(2);
+    expect(beep).not.toHaveBeenCalled();
+    expect(screen.queryByText('9,00 €')).not.toBeInTheDocument();
+    expect(finish()).toBeDisabled();
+
+    answers.hose00000000000000002 = hose;
+    desk.rerender(page());
+    expect(beep).toHaveBeenCalledTimes(1);
+    expect(said()).toBe('Hose: 6,00 €');
+    // One still waits: no sale yet
+    expect(received()).toBeDisabled();
+
+    answers.jacke0000000000000001 = jacke;
+    desk.rerender(page());
+    expect(beep).toHaveBeenCalledTimes(2);
+    expect(said()).toBe('Jacke: 9,00 €');
+    expect(received()).toBeEnabled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('is silent when a price changes and after a reload', () => {
+    answers.hose00000000000000002 = hose;
+    const desk = render(page());
+    scan('hose');
+    expect(beep).toHaveBeenCalledTimes(1);
+    answers.hose00000000000000002 = { ...hose, listPrice: 5 };
+    desk.rerender(page());
+    expect(screen.getByText('5,00 € erhalten')).toBeInTheDocument();
+    // Sold at another desk meanwhile: shown, but nobody scanned it
+    answers.hose00000000000000002 = { ...hose, status: 'sold' };
+    desk.rerender(page());
+    expect(screen.getByText('Bereits verkauft.')).toBeInTheDocument();
+    desk.unmount();
+    answers.hose00000000000000002 = hose;
+    render(page());
+    expect(screen.getByText('6,00 € erhalten')).toBeInTheDocument();
+    expect(beep).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('counts only what can be sold, and tells the rest apart', () => {
+    Object.assign(answers, ITEMS);
+    render(page());
+    scan('jack');
+    scan('hose');
+    scan('buch');
+    expect(beep).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(said()).toBe('Buch: Bereits verkauft.');
+    expect(screen.getByRole('heading', { name: /Warenkorb/ })).toHaveTextContent(
+      '2 Artikel · 1 zu klären'
+    );
+    expect(screen.getByText('Summe (2 Artikel)')).toBeInTheDocument();
+    expect(screen.getByText('15,00 € erhalten')).toBeInTheDocument();
+    expect(received()).toBeDisabled();
+  });
+
+  it.each([
+    ['unknown', null, 'Gehört nicht zu diesem Basar.'],
+    ['not accepted', { ...hose, status: 'announced' }, /Nicht angenommen/],
+    ['sold', { ...hose, status: 'sold' }, 'Bereits verkauft.'],
+  ])('an item that is %s adds nothing and can be removed right there', (_, answer, problem) => {
+    answers.hose00000000000000002 = answer;
+    render(page());
+    scan('hose');
+    expect(beep).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('0,00 € erhalten')).toBeInTheDocument();
+    const line = screen.getByTestId('checkout-line');
+    expect(within(line).getByText(problem)).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole('button', { name: 'Aus dem Warenkorb' }));
+    expect(screen.queryByTestId('checkout-line')).not.toBeInTheDocument();
+  });
+
+  it('takes the answer kept on the device for unchecked until the backend confirmed it', () => {
+    answers.hose00000000000000002 = hose;
+    vi.mocked(useIsFromDevice).mockReturnValue(true);
+    const desk = render(page());
+    scan('hose');
+    expect(screen.getByText('Wird geprüft…')).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+    vi.mocked(useIsFromDevice).mockReturnValue(false);
+    answers.hose00000000000000002 = { ...hose, status: 'sold' };
+    desk.rerender(page());
+    expect(screen.getByText('Bereits verkauft.')).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+  });
+
+  it('names a duplicate, but not while the label just stays in front of the camera', () => {
+    Object.assign(answers, ITEMS);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    render(page());
+    for (let i = 0; i < 5; i++) {
+      scan('hose');
+      vi.setSystemTime(Date.now() + 2000);
+    }
+    expect(beep).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 3000);
+    scan('hose');
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('„Hose“ liegt schon im Warenkorb.')).toBeVisible();
+    expect(screen.getAllByTestId('checkout-line')).toHaveLength(1);
+  });
+
+  it('says what a wrong code is, also that of a training label', () => {
+    render(page());
+    const type = (code: string) => {
+      fireEvent.change(screen.getByLabelText('Artikel-Code'), { target: { value: code } });
+      fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    };
+    type('4006381333931');
+    expect(screen.getByText('Das ist kein Artikel-Etikett.')).toBeVisible();
+    for (const code of [labelUrl(TRAINING_ITEMS[0].id), 'TEST2']) {
+      type(code);
+      expect(
+        screen.getByText(
+          'Das ist ein Testetikett. Es gilt nur in der Übung, nicht an der echten Kasse.'
+        )
+      ).toBeVisible();
+    }
+    expect(screen.queryByTestId('checkout-line')).not.toBeInTheDocument();
+    expect(error).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('CheckoutPage on a phone', () => {
+  const width = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+    localStorage.clear();
+    localStorage.setItem('bazarpro:checkout:camera-enabled', 'true');
+    vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
+      if (args === 'skip') return undefined;
+      const name = getFunctionName(query as FunctionReference<'query'>);
+      if (name === 'purchases.getCheckoutItem') {
+        return ITEMS[(args as { productId: string }).productId] ?? null;
+      }
+      return NO_OFFERS;
+    }) as typeof useQuery);
+  });
+  afterEach(() => void (window.innerWidth = width));
+
+  it('offers amounts above the sum due, which fill in "Gegeben" and confirm nothing (#440)', () => {
+    renderPage();
+    scan('jack');
+    scan('hose');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preis' }), {
+      target: { value: 'negotiated' },
+    });
+    fireEvent.change(screen.getByLabelText('Verhandelter Preis'), { target: { value: '4,5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kassieren/ }));
+    const sheet = screen.getByRole('dialog');
+    const amounts = within(sheet)
+      .getAllByRole('button', { name: /^[\d.]+ €$/ })
+      .map((button) => button.textContent);
+    expect(amounts).toEqual(['14 €', '15 €', '20 €']);
+    fireEvent.click(within(sheet).getByRole('button', { name: '15 €' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '20 €' }));
+    expect(within(sheet).getByLabelText('Gegeben')).toHaveValue('20');
+    expect(within(sheet).getByTestId('checkout-change')).toHaveTextContent('Rückgeld 6,50 €');
+    expect(received()).not.toBeChecked();
+    expect(finish()).toBeDisabled();
+  });
+
+  it('shows the same count in the cart and in the bar (#438)', () => {
+    renderPage();
+    scan('jack');
+    scan('hose');
+    scan('buch');
+    expect(screen.getAllByText('2 Artikel', { exact: false })).toHaveLength(2);
+    expect(screen.queryByText('3 Artikel', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kassieren/ })).toBeDisabled();
+  });
+});
+
 describe('CheckoutPage and the scanner of the tab bar (#412)', () => {
   function ScannerStub() {
     const navigate = useNavigate();
+    const current = useLocation().state as { addProductId?: string } | null;
     const state = { addProductId: 'jacke0000000000000001' };
     return (
-      <button onClick={() => navigate('/events/view/evt1/checkout', { state })}>to checkout</button>
+      <>
+        <span data-testid="state">{current?.addProductId}</span>
+        <button onClick={() => navigate('/events/view/evt1/checkout', { state })}>
+          to checkout
+        </button>
+      </>
     );
   }
 
@@ -758,6 +1028,8 @@ describe('CheckoutPage and the scanner of the tab bar (#412)', () => {
     expect(screen.getByText('Hose')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'to checkout' }));
     expect(screen.getAllByText('Jacke')).toHaveLength(1);
+    // The way here is used up: the browser would repeat it after a reload
+    expect(screen.getByTestId('state')).toBeEmptyDOMElement();
   });
 });
 
@@ -801,9 +1073,11 @@ describe('CheckoutPage without internet (browser tab)', () => {
         </Routes>
       </MemoryRouter>
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Keine Verbindung. Bitte noch kein Geld annehmen.'
-    );
+    expect(
+      await screen.findByText('Keine Verbindung. Bitte noch kein Geld annehmen.', {
+        selector: '[role=status] *',
+      })
+    ).toBeInTheDocument();
     expect(finish()).toBeDisabled();
     expect(received()).toBeDisabled();
     expect(screen.queryByText('Online')).not.toBeInTheDocument();
@@ -898,14 +1172,16 @@ describe('CheckoutPage without internet (app)', () => {
     scan('jack');
     scan('buch');
     const lines = screen.getAllByTestId('checkout-line');
-    expect(within(lines[0]).getByText('Haken 12')).toBeInTheDocument();
-    expect(within(lines[1]).getByText('Bereits verkauft.')).toBeInTheDocument();
-    fireEvent.click(within(lines[1]).getByRole('button', { name: 'Aus dem Warenkorb' }));
+    expect(within(lines[1]).getByText('Haken 12')).toBeInTheDocument();
+    expect(within(lines[0]).getByText('Bereits verkauft.')).toBeInTheDocument();
+    fireEvent.click(within(lines[0]).getByRole('button', { name: 'Aus dem Warenkorb' }));
     // Not in the copy: not part of this bazaar
     scan('hose');
-    expect(screen.getByText('Gehört nicht zu diesem Basar.')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('checkout-line')[0]).getByText('Gehört nicht zu diesem Basar.')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(screen.getAllByTestId('checkout-line')[1]).getByRole('button', {
+      within(screen.getAllByTestId('checkout-line')[0]).getByRole('button', {
         name: 'Aus dem Warenkorb',
       })
     );
@@ -936,7 +1212,9 @@ describe('CheckoutPage without internet (app)', () => {
     expect(screen.getByLabelText('Artikel-Code')).not.toHaveFocus();
 
     // Scanned again at this desk: sold
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
     scan('jack');
+    now.mockRestore();
     expect(screen.getByText('Bereits verkauft.')).toBeInTheDocument();
   });
 

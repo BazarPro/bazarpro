@@ -203,6 +203,10 @@ const CheckoutPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CheckoutPage'),
   'CheckoutPage'
 );
+const CheckoutTrainingPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/CheckoutTrainingPage'),
+  'CheckoutTrainingPage'
+);
 const FullscreenCheckoutPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CheckoutPage'),
   'FullscreenCheckoutPage'
@@ -507,6 +511,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/checkout/fullscreen"
                               element={<FullscreenCheckoutPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/checkout/training"
+                              element={<CheckoutTrainingPage />}
                             />
                             <Route
                               path="/events/view/:eventId/cash"

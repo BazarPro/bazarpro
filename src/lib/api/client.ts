@@ -34,6 +34,8 @@ export type QueryState = {
   loaded: boolean;
   value?: unknown;
   error?: unknown;
+  /** The answer came from the device, not yet from the backend: it may be out of date */
+  fromDevice?: true;
 };
 
 const EMPTY: QueryState = { loaded: false };
@@ -57,8 +59,6 @@ interface Entry {
   again: boolean;
   /** Failed fetches in a row (network or server errors) */
   retries: number;
-  /** The answer came from the device, not yet from the backend */
-  fromDevice: boolean;
   /** Values of optimistic updates still running, newest last */
   optimistic: { id: number; value: unknown }[];
   evictTimer?: ReturnType<typeof setTimeout>;
@@ -384,7 +384,7 @@ export class ApiClient {
     this.persisted?.put(key, value);
     const entry = this.entries.get(key);
     if (entry) {
-      entry.state = { loaded: true, value };
+      entry.state = { ...entry.state, loaded: true, value, error: undefined };
       entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
       this.emit(entry);
@@ -396,11 +396,10 @@ export class ApiClient {
     const key = keyOf(name, args);
     this.persisted?.put(key, value);
     const entry = this.entries.get(key);
-    if (entry && (!entry.state.loaded || entry.fromDevice)) {
+    if (entry && (!entry.state.loaded || entry.state.fromDevice)) {
       entry.state = { loaded: true, value };
       entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
-      entry.fromDevice = false;
       this.emit(entry);
     }
   }
@@ -503,7 +502,6 @@ export class ApiClient {
         waiting: [],
         again: false,
         retries: 0,
-        fromDevice: false,
         optimistic: [],
         lastLoad: 0,
       };
@@ -529,9 +527,8 @@ export class ApiClient {
 
   /** The answer kept on the device, until the backend answers; emit tells the pages */
   private showFromDevice(entry: Entry, value: unknown) {
-    entry.state = { loaded: true, value };
+    entry.state = { loaded: true, value, fromDevice: true };
     entry.json = JSON.stringify(value);
-    entry.fromDevice = true;
   }
 
   /**
@@ -544,7 +541,6 @@ export class ApiClient {
       entry.optimistic = [];
       entry.topics = [];
       entry.retries = 0;
-      entry.fromDevice = false;
       entry.catalogVersion = undefined;
       entry.json = undefined;
       entry.state = EMPTY;
@@ -558,7 +554,8 @@ export class ApiClient {
     if (
       view.loaded === entry.view.loaded &&
       view.value === entry.view.value &&
-      view.error === entry.view.error
+      view.error === entry.view.error &&
+      view.fromDevice === entry.view.fromDevice
     ) {
       return;
     }
@@ -616,11 +613,13 @@ export class ApiClient {
           }
           entry.catalogVersion = catalogVersion;
           const json = JSON.stringify(value);
-          if (json !== entry.json || entry.fromDevice) {
+          if (json !== entry.json || entry.state.fromDevice) {
             this.persisted?.put(keyOf(entry.name, entry.args), value);
-            entry.fromDevice = false;
           }
-          if (json !== entry.json || !entry.state.loaded || entry.state.error) {
+          if (entry.state.fromDevice && json === entry.json) {
+            // The same answer keeps its identity, now confirmed by the backend
+            entry.state = { loaded: true, value: entry.state.value };
+          } else if (json !== entry.json || !entry.state.loaded || entry.state.error) {
             entry.json = json;
             entry.state = { loaded: true, value };
           }

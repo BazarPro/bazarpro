@@ -351,6 +351,25 @@ html [data-sonner-toaster] [data-sonner-toast] [data-title] {
   }
 }
 
+/* The line of an item just scanned lights up and fades; still a short mark with reduced motion */
+@utility animate-scanned {
+  opacity: 0;
+  animation: scanned 1.6s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation-timing-function: step-end;
+  }
+}
+
+@keyframes scanned {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes shake {
   20%,
   60% {

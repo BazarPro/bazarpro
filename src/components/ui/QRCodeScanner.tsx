@@ -192,7 +192,9 @@ export function QRCodeScanner({
       <div
         className={cn(
           'w-full max-w-sm bg-black rounded-lg overflow-hidden border-2 border-primary/20 shadow-inner relative',
-          compact ? 'aspect-video lg:aspect-square' : 'aspect-square',
+          compact
+            ? 'aspect-video max-lg:max-h-[max(7.5rem,20svh)] max-lg:max-w-none lg:aspect-square'
+            : 'aspect-square',
           fullOnPhones &&
             'max-lg:aspect-auto max-lg:h-full max-lg:max-w-none max-lg:rounded-none max-lg:border-0'
         )}
