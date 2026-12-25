@@ -199,6 +199,7 @@ export function ProductManagementPage() {
     canManage ? { eventId } : 'skip'
   );
   const event = useQuery(api.events.getEvent, { id: eventId });
+  const categories = useQuery(api.categories.getAllCategories);
   const payoutChoice = useOptionalQuery(
     api.payouts.getForSeller,
     selectedVendorId && can('payout') && event && resolveEventFeatures(event).bankTransfer
