@@ -22,8 +22,9 @@ vi.mock('../../../../lib/api/react', () => ({
   useConnected: () => connection.connected,
   useApiClient: () => client,
 }));
+const access = vi.hoisted(() => ({ missing: '' }));
 vi.mock('../../../../hooks/useEventAccess', () => ({
-  useEventAccess: () => ({ isLoading: false, can: () => true }),
+  useEventAccess: () => ({ isLoading: false, can: (right: string) => right !== access.missing }),
 }));
 vi.mock('./components/SaleConflictsCard', () => ({ SaleConflictsCard: () => null }));
 vi.mock('../../../../components/payouts/PayoutsCard', () => ({ PayoutsCard: () => null }));
@@ -77,6 +78,7 @@ describe('CashReconciliationPage', () => {
     localStorage.setItem(OFFLINE_FLAG_KEY, '1');
     resetOfflineCheckout();
     connection.connected = true;
+    access.missing = '';
     vi.mocked(useQuery).mockImplementation(((query: unknown) =>
       getFunctionName(query) === 'events.getEventFinancialSummary'
         ? SUMMARY
@@ -88,6 +90,13 @@ describe('CashReconciliationPage', () => {
     expect(screen.getByRole('link', { name: /Verkäufer abrechnen/ })).toBeInTheDocument();
     expect(exportPdf()).toBeEnabled();
     expect(screen.queryByText(/noch nicht übertragen/)).not.toBeInTheDocument();
+  });
+
+  it('leads only those to settle who may (#481)', () => {
+    access.missing = 'payout';
+    renderPage();
+    expect(screen.getAllByText('In der Kasse sollten sein')).not.toHaveLength(0);
+    expect(screen.queryByRole('link', { name: /Verkäufer abrechnen/ })).not.toBeInTheDocument();
   });
 
   it('keeps money paid by transfer in the cash box (#421)', () => {
