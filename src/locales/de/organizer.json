@@ -1167,7 +1167,7 @@
     "returnLeftovers": "Alle übrigen zurückgeben",
     "returnLeftoversTitle_one": "{{count}} übrigen Artikel als zurückgegeben markieren?",
     "returnLeftoversTitle_other": "{{count}} übrige Artikel als zurückgegeben markieren?",
-    "returnLeftoversText": "Alles, was noch als „Erhältlich“ gilt, geht zurück an {{sellers}}. Verkaufte und nie abgegebene Artikel bleiben, wie sie sind.",
+    "returnLeftoversText": "Alles, was noch als „Angenommen“ gilt, geht zurück an {{sellers}}. Verkaufte und nie abgegebene Artikel bleiben, wie sie sind.",
     "returnLeftoversPickup": "Mach das erst, wenn niemand mehr zur Abholung kommt. Abgerechnet wird dabei niemand.",
     "returnLeftoversUndo": "Einzelne Rückgaben kannst du im Reiter „Rückgabe“ rückgängig machen.",
     "returnLeftoversConfirm": "Zurückgeben",
@@ -1343,6 +1343,12 @@
       "otherFile": "Andere Datei",
       "readFailed": "Die Datei konnte nicht gelesen werden.",
       "noRows": "Die Datei enthält keine Artikel.",
+      "missing": {
+        "text": "Es fehlt eine Spalte für: {{columns}}. Ordne sie oben zu, dann erscheinen die Artikel hier.",
+        "single": "Die Datei hat nur eine Spalte. Speichere sie mit einer eigenen Spalte für Titel und Preis, z. B. als Excel-Datei.",
+        "title": "Titel",
+        "price": "Preis"
+      },
       "columns": "Spalten zuordnen",
       "column": "Spalte",
       "example": "Beispiel",
@@ -1370,6 +1376,7 @@
       "problems": {
         "titleTooShort": "Titel fehlt oder ist kürzer als 3 Zeichen",
         "priceMissing": "Preis „{{value}}“ ist keine Zahl",
+        "priceNegative": "Preis „{{value}}“ muss mindestens 0 sein",
         "priceTooHigh": "Preis zu hoch für das Etikett",
         "categoryUnknown": "Kategorie „{{value}}“ gibt es nicht",
         "categoryIsMain": "„{{value}}“ hat Unterkategorien. Nimm eine davon.",

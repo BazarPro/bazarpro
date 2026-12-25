@@ -65,6 +65,13 @@ export const EVENT_PRODUCT_STATUSES = [
 export type EventProductStatus = (typeof EVENT_PRODUCT_STATUSES)[number];
 
 /**
+ * What seller and team read about an item: its status at the bazaar, and `reserved` for one
+ * that is taken in and spoken for.
+ */
+export const ITEM_STATUSES = [...EVENT_PRODUCT_STATUSES, 'reserved'] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+/**
  * User roles within event organization.
  */
 export const EVENT_ROLES = ['organizer', 'coorganizer', 'seller'] as const;

@@ -12,7 +12,7 @@
 //! - Whatever else happens to an item (returned, taken out, blocked) ends its hold
 //!   (`item_gone`). `sweep` tells the person once a minute, one mail for all lost items.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Days, Duration, Utc};
 use chrono_tz::Europe::Berlin;
@@ -22,6 +22,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use serde_with::skip_serializing_none;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
@@ -301,6 +302,30 @@ pub async fn is_held(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<bool> {
     ))
 }
 
+/// SQL: whether the item `ep` is taken in and spoken for. An agreed price reserves it too:
+/// for the buyer who made the offer.
+pub const RESERVED: &str = "(ep.status = 'available'
+           AND (EXISTS (SELECT 1 FROM reservation_items i
+                        WHERE i.event_product_id = ep.id AND i.released_at IS NULL)
+             OR EXISTS (SELECT 1 FROM product_offers o
+                        WHERE o.event_product_id = ep.id AND o.status = 'accepted')))";
+
+/// Which of these event products are reserved, see RESERVED.
+pub async fn reserved_among(
+    conn: &mut PgConnection,
+    event_products: &[Uuid],
+) -> sqlx::Result<HashSet<Uuid>> {
+    let ids: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        conn,
+        sqlx::AssertSqlSafe(format!(
+            "SELECT ep.id FROM event_products ep WHERE ep.id = ANY($1) AND {RESERVED}"
+        )),
+        event_products
+    );
+    Ok(ids.into_iter().collect())
+}
+
 /// Items of these reservations are held or free now: catalogue, item pages and desks.
 async fn touch(ctx: &mut Ctx, event: Uuid, products: &[Uuid]) {
     ctx.touch(Topic::Reservations(event));
@@ -521,16 +546,12 @@ async fn get_reserved_products(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<
     if !sees_catalog(ctx, &event).await? {
         return Ok(Vec::new());
     }
-    // An agreed price reserves the item too: for the buyer who made the offer
     Ok(sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT ep.product_id FROM event_products ep
-         WHERE ep.event_id = $1 AND ep.status = 'available'
-           AND (EXISTS (SELECT 1 FROM reservation_items i
-                        WHERE i.event_product_id = ep.id AND i.released_at IS NULL)
-             OR EXISTS (SELECT 1 FROM product_offers o
-                        WHERE o.event_product_id = ep.id AND o.status = 'accepted'))",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT ep.product_id FROM event_products ep WHERE ep.event_id = $1 AND {RESERVED}"
+        )),
         id
     ))
 }

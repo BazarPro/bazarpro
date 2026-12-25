@@ -115,7 +115,7 @@ export function PublicProductOffer({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
               <div className="text-sm">
                 <Trans
-                  i18nKey="offer.yours"
+                  i18nKey={myOffer.proposedAmount === undefined ? 'offer.yours' : 'offer.agreed'}
                   ns="product"
                   values={{ amount: formatPrice(myOffer.amount) }}
                   components={{ b: <b /> }}
@@ -123,6 +123,14 @@ export function PublicProductOffer({
               </div>
               <Badge variant={STATUS_VARIANT[myOffer.status]}>{t(`offer.${myOffer.status}`)}</Badge>
             </div>
+          )}
+          {myOffer?.status === 'accepted' && myOffer.proposedAmount !== undefined && (
+            <p className="text-sm">
+              {t('offer.countered', {
+                proposed: formatPrice(myOffer.proposedAmount),
+                amount: formatPrice(myOffer.amount),
+              })}
+            </p>
           )}
           {myOffer?.status === 'accepted' && (
             <p className="text-sm text-muted-foreground">

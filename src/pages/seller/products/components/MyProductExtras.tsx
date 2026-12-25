@@ -18,10 +18,13 @@ import { categoryFieldText } from '../../../../i18n/categoryFields';
 export function MyProductCategoryFields({
   requiredFields = [],
   fixedFields = [],
+  allFixed = false,
 }: {
   requiredFields?: string[];
   /** Keys a bazaar keeps on record; they cannot change any more */
   fixedFields?: string[];
+  /** The item is at a bazaar: none of them can change */
+  allFixed?: boolean;
 }) {
   const {
     register,
@@ -39,7 +42,7 @@ export function MyProductCategoryFields({
     <div className="grid md:grid-cols-2 gap-4">
       {fields.map((field) => {
         const name = `attributes.${field.key}`;
-        const readOnly = fixedFields.includes(field.key) && !!watch(name);
+        const readOnly = allFixed || (fixedFields.includes(field.key) && !!watch(name));
         const notFound = field.notFoundButton
           ? categoryFieldText(field, 'notFoundValue')
           : undefined;

@@ -215,6 +215,12 @@
       "payAt": "Bezahlt wird vor Ort bei „{{event}}“. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt.",
       "payAtEvent": "Bezahlt wird vor Ort beim Basar. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt."
     },
+    "countered": {
+      "subject": "Vereinbart für {{amount}}: „{{title}}“",
+      "heading": "Der Verkäufer nennt einen anderen Preis",
+      "text": "Du hast für „{{title}}“ {{proposed}} vorgeschlagen. Der Verkäufer gibt den Artikel für {{amount}} ab.",
+      "free": "Du musst nichts kaufen. Passt dir der Preis nicht, komm einfach nicht oder zieh den Vorschlag auf der Seite des Artikels zurück."
+    },
     "rejected": {
       "subject": "Dein Preisvorschlag für „{{title}}“ wurde abgelehnt",
       "heading": "Vorschlag abgelehnt",
@@ -548,10 +554,10 @@
     "paidOut": "Ausgezahlt",
     "transferred": "Überwiesen",
     "feePaid": "Von dir bezahlt",
-    "returned_one": "{{count}} nicht verkaufter Artikel ging an dich zurück.",
-    "returned_other": "{{count}} nicht verkaufte Artikel gingen an dich zurück.",
-    "donated_one": "{{count}} Artikel hast du gespendet. Danke!",
-    "donated_other": "{{count}} Artikel hast du gespendet. Danke!",
+    "returned_one": "{{count}} nicht verkaufter Artikel ging an dich zurück: {{items}}.",
+    "returned_other": "{{count}} nicht verkaufte Artikel gingen an dich zurück: {{items}}.",
+    "donated_one": "{{count}} Artikel hast du gespendet: {{items}}. Danke!",
+    "donated_other": "{{count}} Artikel hast du gespendet: {{items}}. Danke!",
     "footnote": "Stimmt etwas nicht? Wende dich bitte an den Veranstalter.",
     "undone": {
       "subject": "Abrechnung zurückgenommen: {{event}}",

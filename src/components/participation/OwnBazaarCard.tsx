@@ -7,6 +7,7 @@ import {
   LogOut,
   Megaphone,
   MessageSquareText,
+  PackageCheck,
   PackagePlus,
   Printer,
 } from 'lucide-react';
@@ -55,6 +56,11 @@ export function OwnBazaarCard({
 }) {
   const { t } = useTranslation('events');
   const productCount = useQuery(api.events.getMyProductCountForEvent, { eventId: event._id });
+  const statuses = useOptionalQuery(api.eventProducts.getMyEventProductStatuses, {
+    eventId: event._id,
+  });
+  const taking = (statuses ?? []).filter(({ status }) => status !== 'rejected');
+  const accepted = taking.filter(({ status }) => status !== 'announced').length;
   const sellerNumber = useQuery(
     api.sellerNumbers.getMySellerNumber,
     exclusion ? 'skip' : { eventId: event._id }
@@ -105,7 +111,12 @@ export function OwnBazaarCard({
         }
         status={
           // Only what is news; the items are counted on the button
-          (exclusion || teamNote || unreadMessages > 0 || schedule.length > 0 || !over) && (
+          (exclusion ||
+            teamNote ||
+            unreadMessages > 0 ||
+            schedule.length > 0 ||
+            accepted > 0 ||
+            !over) && (
             <ul className="space-y-1.5 text-sm">
               {exclusion && (
                 <li className={cn(line, 'text-destructive')}>
@@ -131,6 +142,12 @@ export function OwnBazaarCard({
                   >
                     {t('noteFromTeam.card', { text: teamNote.text })}
                   </Link>
+                </li>
+              )}
+              {accepted > 0 && (
+                <li className={line}>
+                  <PackageCheck className="mt-0.5 size-4 shrink-0 text-success-soft-foreground" />
+                  {t('search.acceptedItems', { accepted, total: taking.length })}
                 </li>
               )}
               {!over && !exclusion && (

@@ -16,6 +16,8 @@ import type { Doc } from '../../../../lib/api/types';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '../../../../components/ui/loading';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { ItemStatusBadge } from '../../../../components/products/ItemStatusBadge';
+import type { ItemStatus } from '../../../../shared/constants';
 
 interface MyProductSelectEventsProps {
   selectedEvents?: string[];
@@ -24,6 +26,8 @@ interface MyProductSelectEventsProps {
   description?: string;
   /** Bazaars the item is announced for already: they can be ticked again after the deadline */
   announcedEvents?: readonly string[];
+  /** State of the item at its bazaars: beyond "announced" the team decides, not the seller */
+  statusAt?: ReadonlyMap<string, ItemStatus>;
   /** Categories of the items that would be new at the bazaar; default: the item of the form */
   newCategoriesAt?: (eventId: string) => string[];
 }
@@ -52,6 +56,7 @@ export function MyProductSelectEvents({
   hideDisclaimer = false,
   description,
   announcedEvents = [],
+  statusAt,
   newCategoriesAt,
 }: MyProductSelectEventsProps) {
   const { t } = useTranslation('seller');
@@ -67,7 +72,10 @@ export function MyProductSelectEvents({
     if (onEventsChange) {
       onEventsChange(newEvents);
     } else if (formContext) {
-      formContext.setValue('eventIds', newEvents);
+      // Ticked off and on again is no change, whatever the order
+      const saved = (formContext.formState.defaultValues?.eventIds ?? []) as string[];
+      const same = saved.length === newEvents.length && saved.every((id) => newEvents.includes(id));
+      formContext.setValue('eventIds', same ? saved : newEvents, { shouldDirty: true });
     }
   };
 
@@ -89,7 +97,10 @@ export function MyProductSelectEvents({
     return e.endDate >= now || selectedEvents.includes(e._id);
   });
 
+  const isDecided = (eventId: string) => (statusAt?.get(eventId) ?? 'announced') !== 'announced';
+
   const toggleEvent = (eventId: string) => {
+    if (isDecided(eventId)) return;
     const event = allMyEvents?.find((e) => e._id === eventId);
     if (event && !canAdd(event) && !selectedEvents.includes(eventId)) {
       return;
@@ -121,7 +132,8 @@ export function MyProductSelectEvents({
       <div className="space-y-2">
         {events?.map((event: Doc<'events'>) => {
           const isPast = event.endDate < now;
-          const locked = !canAdd(event) && !selectedEvents.includes(event._id);
+          const decided = isDecided(event._id);
+          const locked = decided || (!canAdd(event) && !selectedEvents.includes(event._id));
           return (
             <label
               key={event._id}
@@ -133,18 +145,24 @@ export function MyProductSelectEvents({
                 disabled={locked}
               />
               <div className="flex-1">
-                <div className={cn('text-sm font-medium', locked && 'text-muted-foreground')}>
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium',
+                    locked && 'text-muted-foreground'
+                  )}
+                >
                   {event.title} {isPast && t('form.ended')}
+                  {decided && <ItemStatusBadge status={statusAt?.get(event._id)} />}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {formatDateRangeDE(event.startDate, event.endDate)} · {formatEventPlace(event)}
                 </div>
-                {!isPast && (
+                {!isPast && !decided && (
                   <div className="text-xs text-muted-foreground">
                     {itemRegistrationText(event, now)}
                   </div>
                 )}
-                {!isPast && selectedEvents.includes(event._id) && (
+                {!isPast && !decided && selectedEvents.includes(event._id) && (
                   <OwnPlaces eventId={event._id} added={added(event._id)} />
                 )}
               </div>

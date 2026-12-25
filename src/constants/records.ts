@@ -1,7 +1,7 @@
-import type { ProductContitions, EventProductStatus, EventVisibility } from '../shared/constants';
+import type { ProductContitions, EventVisibility, ItemStatus } from '../shared/constants';
 
 import i18n from '../i18n';
-import { EVENT_PRODUCT_STATUSES, EVENT_VISIBILITY, PRODUCT_CONDITIONS } from '../shared/constants';
+import { EVENT_VISIBILITY, ITEM_STATUSES, PRODUCT_CONDITIONS } from '../shared/constants';
 
 type Labels = { readonly title: string; readonly description: string };
 
@@ -30,10 +30,7 @@ export const CONDITION_OPTIONS: Record<ProductContitions, Labels> = labels(
   PRODUCT_CONDITIONS
 );
 
-export const STATUS_OPTIONS: Record<EventProductStatus, Labels> = labels(
-  'status',
-  EVENT_PRODUCT_STATUSES
-);
+export const STATUS_OPTIONS: Record<ItemStatus, Labels> = labels('status', ITEM_STATUSES);
 
 export const VISIBILITY_OPTIONS: Record<EventVisibility, Labels> = labels(
   'visibility',

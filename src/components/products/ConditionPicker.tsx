@@ -8,11 +8,13 @@ export function ConditionPicker({
   onChange,
   label,
   errorId,
+  disabled = false,
 }: {
   value: string | undefined;
   onChange: (condition: ProductContitions) => void;
   label: string;
   errorId?: string;
+  disabled?: boolean;
 }) {
   return (
     <div
@@ -30,14 +32,15 @@ export function ConditionPicker({
             type="button"
             role="radio"
             aria-checked={checked}
+            disabled={disabled}
             title={CONDITION_OPTIONS[condition].description}
             onClick={() => onChange(condition)}
             className={cn(
-              'min-h-9 rounded-md border px-3 py-1.5 text-left text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+              'min-h-9 rounded-md border px-3 py-1.5 text-left text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
               errorId && 'border-destructive',
               checked
                 ? 'border-primary bg-primary/10 font-medium text-primary dark:bg-primary/25 dark:text-foreground'
-                : 'bg-card hover:bg-accent'
+                : 'bg-card enabled:hover:bg-accent'
             )}
           >
             {CONDITION_OPTIONS[condition].title}

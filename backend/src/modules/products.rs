@@ -1,6 +1,6 @@
 //! Items of sellers.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
@@ -18,13 +18,14 @@ use super::category_limits;
 use super::docs::{self, Event, EventProduct, Product};
 use super::donations;
 use super::event_products::{
-    Events, are_relations_locked, assert_category_allowed, fields_of, is_product_locked,
-    missing_for_event, missing_label, pick_active_listing, relations_of_product,
-    relations_of_products,
+    Events, announce_at, are_relations_locked, assert_category_allowed, fields_of,
+    is_product_locked, missing_for_event, missing_label, pick_active_listing, relations_of_product,
+    relations_of_products, withdraw_except,
 };
 use super::event_roles::find_organizer_event;
 use super::events::{admitted_by_visibility, is_live};
 use super::features::discount_unavailable;
+use super::reservations::reserved_among;
 use super::sales::{self, SaleInfo};
 use super::seller_records::{ItemChange, assert_item_data_unchanged};
 use crate::error::{AppError, AppResult};
@@ -275,12 +276,33 @@ async fn own_unlocked_product(ctx: &mut Ctx, id: Uuid) -> AppResult<Product> {
     Ok(product)
 }
 
+/// The own item unless it is gone: sold or donated. Whether it is at a bazaar right now,
+/// where only what does not touch the label or the sale may change.
+async fn own_kept_product(ctx: &mut Ctx, id: Uuid) -> AppResult<(Product, bool)> {
+    let product = own_product(ctx, id).await?;
+    let relations = relations_of_product(ctx.conn(), id).await?;
+    if product.sold
+        || relations
+            .iter()
+            .any(|r| r.status == "sold" || r.status == "donated")
+    {
+        return Err(AppError::bad_request("product.locked"));
+    }
+    let handed_in =
+        are_relations_locked(ctx.conn(), &relations, &mut Events::default(), Utc::now()).await?;
+    Ok((product, handed_in))
+}
+
 /// An edit must not remove what an upcoming event of the item requires, e.g. its last
 /// photo or a required field like the frame number.
 async fn assert_ready_for_upcoming_events(ctx: &mut Ctx, product: &Product) -> AppResult<()> {
     let fields = &fields_of(ctx.conn(), product.product_category).await?;
     let now = Utc::now();
     for relation in relations_of_product(ctx.conn(), product.id).await? {
+        // Back with the seller or turned down: that bazaar asks for nothing any more
+        if relation.status != "announced" && relation.status != "available" {
+            continue;
+        }
         let Some(event) = docs::event(ctx.conn(), relation.event_id).await? else {
             continue;
         };
@@ -323,13 +345,89 @@ struct UpdateArgs {
     attributes: Option<BTreeMap<String, String>>,
     accepts_offers: Option<bool>,
     minimum_price: Option<f64>,
+    /// The bazaars it is announced for from now on, saved in one step with the data they
+    /// ask for; without it they stay
+    event_ids: Option<Vec<Id>>,
 }
 
-/// The seller edits an item; not while it is handed in or sold, and not the fixed data
-/// of a bazaar that keeps a record.
+/// The seller edits an item and chooses its bazaars. The data is checked against the
+/// bazaars it is for afterwards: one it leaves asks for nothing any more, one it joins
+/// sees the new data. All or nothing.
 async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
-    let product = own_unlocked_product(ctx, args.product_id.0).await?;
-    check_item_texts(&args.title, &args.description, Some(&product))?;
+    let (product, handed_in) = own_kept_product(ctx, args.product_id.0).await?;
+    let wanted: Option<Vec<Uuid>> = args
+        .event_ids
+        .as_ref()
+        .map(|ids| ids.iter().map(|id| id.0).collect());
+    if let Some(wanted) = &wanted {
+        withdraw_except(ctx, &product, wanted).await?;
+    }
+    if handed_in {
+        update_handed_in(ctx, &product, &args).await?;
+    } else {
+        update_all(ctx, &product, &args).await?;
+    }
+    if let Some(wanted) = &wanted {
+        let product = docs::product(ctx.conn(), product.id)
+            .await?
+            .ok_or_else(|| AppError::not_found("notFound.product"))?;
+        announce_at(ctx, &product, wanted).await?;
+    }
+    Ok(())
+}
+
+/// At a bazaar the item stays what the team took in and the label says. Description,
+/// photos and negotiating are still up to the seller (#482).
+async fn update_handed_in(ctx: &mut Ctx, product: &Product, args: &UpdateArgs) -> AppResult<()> {
+    check_item_texts(&product.title, &args.description, Some(product))?;
+    let (attributes, minimum) = normalize_extras(
+        ctx.conn(),
+        product.product_category,
+        product.price,
+        args.attributes.as_ref(),
+        args.minimum_price,
+    )
+    .await?;
+    let stored: BTreeMap<String, String> = product
+        .attributes
+        .as_ref()
+        .and_then(|a| serde_json::from_value(a.clone()).ok())
+        .unwrap_or_default();
+    if args.title != product.title
+        || args.condition != product.condition
+        || args.product_category.0 != product.product_category
+        || price(args.price)? != product.price
+        || attributes.unwrap_or_default() != stored
+    {
+        return Err(AppError::bad_request("product.handedInFixed"));
+    }
+    let next = Product {
+        images: args.images.iter().map(|id| id.0).collect(),
+        ..product.clone()
+    };
+    // Only the photos can lack now; what the item never had is not asked for afterwards
+    if next.images.is_empty() && !product.images.is_empty() {
+        assert_ready_for_upcoming_events(ctx, &next).await?;
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE products SET description = $2, accepts_offers = $3, minimum_price = $4,
+           updated_at = now()
+         WHERE id = $1",
+        product.id,
+        &args.description,
+        args.accepts_offers,
+        minimum
+    );
+    set_images(ctx, product.id, &args.images).await?;
+    touch_product(ctx, product.id, product.vendor_id).await?;
+    Ok(())
+}
+
+/// Everything about an item that is with its seller, except the fixed data of a bazaar
+/// that keeps a record.
+async fn update_all(ctx: &mut Ctx, product: &Product, args: &UpdateArgs) -> AppResult<()> {
+    check_item_texts(&args.title, &args.description, Some(product))?;
     check_condition(&args.condition)?;
     check_category(ctx.conn(), args.product_category.0).await?;
     if args.product_category.0 != product.product_category {
@@ -343,8 +441,8 @@ async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
         );
         for event in events {
             if let Some(event) = docs::event(ctx.conn(), event).await? {
-                assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
                 if event.end_date >= Utc::now() {
+                    assert_category_allowed(ctx.conn(), args.product_category.0, &event).await?;
                     category_limits::assert_space(
                         ctx,
                         &event,
@@ -369,7 +467,7 @@ async fn update_product(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
     let empty = BTreeMap::new();
     assert_item_data_unchanged(
         ctx.conn(),
-        &product,
+        product,
         &ItemChange {
             title: Some(&args.title),
             category: Some(args.product_category.0),
@@ -412,7 +510,7 @@ struct ImagesArgs {
 
 /// Adds photos, e.g. when an event requires one before the item can be announced.
 async fn add_product_images(ctx: &mut Ctx, args: ImagesArgs) -> AppResult<()> {
-    let product = own_unlocked_product(ctx, args.product_id.0).await?;
+    let (product, _) = own_kept_product(ctx, args.product_id.0).await?;
     let mut images: Vec<Id> = product.images.iter().map(|id| Id(*id)).collect();
     images.extend(args.images);
     set_images(ctx, product.id, &images).await?;
@@ -607,11 +705,10 @@ fn discount_rules(event: &Event, now: DateTime<Utc>) -> DiscountRules {
 struct RunningInfo {
     discount_percent: Option<Decimal>,
     discount_rules: Option<DiscountRules>,
-    event_status: Option<String>,
     is_available: Option<bool>,
 }
 
-/// Discount and status of the item in the event running right now, if any.
+/// Discount and availability of the item in the event running right now, if any.
 async fn running_event_info(
     conn: &mut PgConnection,
     relations: &[EventProduct],
@@ -626,12 +723,97 @@ async fn running_event_info(
             return Ok(RunningInfo {
                 discount_percent: relation.discount_percent,
                 discount_rules: Some(discount_rules(event, now)),
-                event_status: Some(relation.status.clone()),
                 is_available: Some(relation.status == "available"),
             });
         }
     }
     Ok(RunningInfo::default())
+}
+
+/// Where the item is at one of its bazaars, for its seller.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EventStatus {
+    event_id: Uuid,
+    event_title: String,
+    /// As stored, or `reserved` for an item taken in that somebody reserved
+    status: String,
+    #[serde(with = "crate::shape::ms")]
+    end_date: DateTime<Utc>,
+}
+
+/// The item at its bazaars, the one that tells where it is now first: taken in, then
+/// announced for the next one, then back from a running one, then the past ones from the
+/// latest on. A past bazaar it was never handed in at says nothing and is left out.
+async fn event_statuses(
+    conn: &mut PgConnection,
+    relations: &[EventProduct],
+    events: &mut Events,
+    reserved: &HashSet<Uuid>,
+    now: DateTime<Utc>,
+) -> sqlx::Result<Vec<EventStatus>> {
+    let mut statuses = Vec::new();
+    for relation in relations {
+        let Some(event) = events.get(&mut *conn, relation.event_id).await? else {
+            continue;
+        };
+        let past = event.end_date < now;
+        if past && matches!(relation.status.as_str(), "announced" | "rejected") {
+            continue;
+        }
+        let rank = match relation.status.as_str() {
+            _ if past => (3, -event.end_date.timestamp()),
+            "available" => (0, event.start_date.timestamp()),
+            "announced" => (1, event.start_date.timestamp()),
+            _ => (2, event.start_date.timestamp()),
+        };
+        let status = if reserved.contains(&relation.id) {
+            "reserved".to_owned()
+        } else {
+            relation.status.clone()
+        };
+        statuses.push((
+            rank,
+            EventStatus {
+                event_id: event.id,
+                event_title: event.title.clone(),
+                status,
+                end_date: event.end_date,
+            },
+        ));
+    }
+    statuses.sort_by_key(|(rank, _)| *rank);
+    Ok(statuses.into_iter().map(|(_, status)| status).collect())
+}
+
+/// The bazaars of the item as its page prefers them for the team: the running one, then
+/// where it is or will be on sale, the next first, then the past ones from the latest on.
+async fn events_by_relevance(
+    conn: &mut PgConnection,
+    relations: &[EventProduct],
+    events: &mut Events,
+    now: DateTime<Utc>,
+) -> sqlx::Result<Vec<Uuid>> {
+    let mut ranked = Vec::new();
+    for relation in relations {
+        let Some(event) = events.get(&mut *conn, relation.event_id).await? else {
+            continue;
+        };
+        let offered = relation.status == "announced" || relation.status == "available";
+        let rank = if event.end_date < now {
+            (3, -event.end_date.timestamp())
+        } else {
+            let group = match (event.start_date <= now, offered) {
+                (true, true) => 0,
+                (true, false) => 1,
+                (false, _) => 2,
+            };
+            (group, event.start_date.timestamp())
+        };
+        ranked.push((rank, event.id));
+    }
+    ranked.sort_by_key(|(rank, _)| *rank);
+    Ok(ranked.into_iter().map(|(_, id)| id).collect())
 }
 
 #[derive(Serialize)]
@@ -674,7 +856,8 @@ struct ProductDetails {
     discount_percent: Option<Decimal>,
     discount_rules: Option<DiscountRules>,
     is_locked: bool,
-    event_status: Option<String>,
+    /// For the seller only: the item at each of its bazaars, the one that matters now first
+    event_statuses: Option<Vec<EventStatus>>,
     is_available: Option<bool>,
 }
 
@@ -775,7 +958,7 @@ async fn get_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Option<Produ
     let mut events = Events::default();
     let organizer_event = match viewer {
         Some(user) => {
-            let ids: Vec<Uuid> = relations.iter().map(|r| r.event_id).collect();
+            let ids = events_by_relevance(ctx.conn(), &relations, &mut events, now).await?;
             find_organizer_event(ctx.conn(), &ids, user).await?
         }
         None => None,
@@ -829,6 +1012,16 @@ async fn get_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Option<Produ
         "SELECT label FROM categories WHERE id = $1",
         product.product_category
     );
+    let event_statuses = if is_owner {
+        for relation in &relations {
+            ctx.read(Topic::Reservations(relation.event_id));
+        }
+        let ids: Vec<Uuid> = relations.iter().map(|r| r.id).collect();
+        let reserved = reserved_among(ctx.conn(), &ids).await?;
+        Some(event_statuses(ctx.conn(), &relations, &mut events, &reserved, now).await?)
+    } else {
+        None
+    };
     let is_negotiable = listing.as_ref().is_some_and(|(event, _)| {
         event.resolved_features().minimum_price && product.minimum_price.is_some()
     });
@@ -865,7 +1058,7 @@ async fn get_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Option<Produ
         discount_percent: running.discount_percent,
         discount_rules: running.discount_rules,
         is_locked,
-        event_status: running.event_status,
+        event_statuses,
         is_available: running.is_available,
         product: if is_owner || is_organizer {
             product
@@ -911,6 +1104,7 @@ struct ProductWithEvents {
     unanswered_question_count: Option<i64>,
     is_locked: bool,
     can_delete: Option<bool>,
+    /// Where the item is: its state at the bazaar that matters now, see event_statuses
     event_status: Option<String>,
     is_available: Option<bool>,
     /// Kept by a bazaar as a donation (#423): like a sold item it is gone
@@ -939,6 +1133,15 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
     event_ids.dedup();
     let mut events = Events::default();
     events.load(ctx.conn(), &event_ids).await?;
+    for event in &event_ids {
+        ctx.read(Topic::Reservations(*event));
+    }
+    let relation_ids: Vec<Uuid> = relations_by_product
+        .values()
+        .flatten()
+        .map(|r| r.id)
+        .collect();
+    let reserved = reserved_among(ctx.conn(), &relation_ids).await?;
     let sold: Vec<Uuid> = products.iter().filter(|p| p.sold).map(|p| p.id).collect();
     let mut purchases: HashMap<Uuid, docs::Purchase> = HashMap::new();
     for purchase in docs::purchases_where(ctx.conn(), "product_id = ANY($1)", sold).await? {
@@ -995,6 +1198,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         }
         let is_locked = are_relations_locked(ctx.conn(), &relations, &mut events, now).await?;
         let running = running_event_info(ctx.conn(), &relations, &mut events, now).await?;
+        let statuses = event_statuses(ctx.conn(), &relations, &mut events, &reserved, now).await?;
         let mut donation_events = Vec::new();
         for relation in &relations {
             if relation.donation_released_at.is_some()
@@ -1012,7 +1216,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
             unanswered_question_count: Some(unanswered.get(&product.id).copied().unwrap_or(0)),
             is_locked,
             can_delete: Some(can_delete),
-            event_status: running.event_status,
+            event_status: statuses.into_iter().next().map(|status| status.status),
             is_available: running.is_available,
             donated: donations::is_donated(&relations).then_some(true),
             donation_events,

@@ -44,7 +44,7 @@ export interface MyProductCardProduct {
   isAvailable?: boolean;
   /** Discount at the bazaar running now */
   discountPercent?: number;
-  /** State at the bazaar running now */
+  /** Where it is: its state at the bazaar that matters now */
   eventStatus?: string;
   discountRules?: DiscountRules;
   acceptsOffers?: boolean;
@@ -68,7 +68,7 @@ interface MyProductCardProps extends MyProductHandlers {
   onToggleSelect: (id: Id<'products'>) => void;
   /** Discount at the filtered bazaar; the running one otherwise */
   discountPercent?: number;
-  /** State at the filtered bazaar; the running one otherwise */
+  /** State at the filtered bazaar; at the one that matters now otherwise */
   status?: string;
   /** A bazaar of the item runs, so discounts can be set */
   isOngoingEvent?: boolean;
@@ -187,7 +187,7 @@ export function MyProductCard({
       product={product}
       handlers={handlers}
       canDiscount={isOngoingEvent}
-      hideEdit={layout !== 'list'}
+      hideEdit={layout !== 'list' && !discount.visible}
     />
   );
 
@@ -282,17 +282,10 @@ export function MyProductCard({
         </div>
 
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {!product.sold && !product.isLocked ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={() => handlers.onEdit(product._id)}
-            >
-              {t('card.edit')}
-            </Button>
+          {gone ? (
+            <div className="flex-1" />
           ) : discount.visible ? (
-            // Handed in: no editing any more, but the price can still go down
+            // At the running bazaar the price going down matters most, editing is in the menu
             <Button
               variant="outline"
               size="sm"
@@ -304,7 +297,14 @@ export function MyProductCard({
               {discount.label}
             </Button>
           ) : (
-            <div className="flex-1" />
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              onClick={() => handlers.onEdit(product._id)}
+            >
+              {t('card.edit')}
+            </Button>
           )}
           {qrButton()}
           {menu}

@@ -1580,15 +1580,29 @@ struct SalesGroup {
     paid_by_transfer: bool,
     seller_number: Option<i32>,
     items: Vec<SaleItem>,
+    /// What did not sell and is back with the seller or was donated
+    unsold: Vec<UnsoldItem>,
     totals: Totals,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct UnsoldItem {
+    #[serde(skip)]
+    event_id: Uuid,
+    product_id: Uuid,
+    title: String,
+    /// `returned` or `donated`
+    status: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NoArgs {}
 
-/// The seller's sales per event with totals and payout state; bazaars without a sale
-/// count where an intake fee is due. Newest event first.
+/// The seller's sales per event with totals and payout state, and the items that came back.
+/// Bazaars without a sale count where items came back or an intake fee is due. Newest
+/// event first.
 async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
     let Some(user) = ctx.user else {
         return Ok(Vec::new());
@@ -1617,6 +1631,19 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
         if !events.contains(&event) {
             events.push(event);
         }
+    }
+    let mut unsold: HashMap<Uuid, Vec<UnsoldItem>> = HashMap::new();
+    let unsold_items: Vec<UnsoldItem> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT ep.event_id, p.id AS product_id, p.title, ep.status::text AS status
+         FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE p.vendor_id = $1 AND ep.status IN ('returned', 'donated')
+         ORDER BY p.title, p.id",
+        user
+    );
+    for item in unsold_items {
+        unsold.entry(item.event_id).or_default().push(item);
     }
     let mut products: HashMap<Uuid, Option<Product>> = HashMap::new();
     let mut groups = Vec::new();
@@ -1656,7 +1683,8 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
         }
         items.sort_by_key(|item| std::cmp::Reverse(item.sale.sold_at));
         let intake_fee = intake_fee_for_seller(ctx.conn(), &event, user, seller.as_ref()).await?;
-        if items.is_empty() && intake_fee.total.is_zero() {
+        let unsold = unsold.remove(&event_id).unwrap_or_default();
+        if items.is_empty() && unsold.is_empty() && intake_fee.total.is_zero() {
             continue;
         }
         let revenue: Decimal = items.iter().map(|i| i.sale.total_amount).sum();
@@ -1702,6 +1730,7 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
             paid: seller.as_ref().is_some_and(|s| s.payout_received),
             seller_number: seller.and_then(|s| s.number),
             items,
+            unsold,
             totals: Totals {
                 revenue,
                 commission,

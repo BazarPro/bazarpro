@@ -447,6 +447,28 @@ async fn my_sales_per_event_with_the_intake_fee(db: PgPool) {
         json!({ "revenue": 30.0, "commission": 3.0, "intakeFee": { "perItem": 0.5, "items": 2, "total": 1.0 }, "feeCapCredit": 0.0, "payout": 26.0 })
     );
     assert_eq!(group["paid"], false);
+    // What came back is named, also at a bazaar without any sale (#472)
+    assert_eq!(group["unsold"], json!([]));
+    let organizer = fixtures::user(&db, "Andere Orga").await;
+    let elsewhere = fixtures::event(
+        &db,
+        EventSpec {
+            start_hours: -90,
+            end_hours: -80,
+            ..EventSpec::new("Früher", organizer)
+        },
+    )
+    .await;
+    fixtures::role(&db, elsewhere, desk.seller, "seller").await;
+    let kept = fixtures::product(&db, desk.seller, "Puzzle", 3.0).await;
+    fixtures::event_product(&db, elsewhere, kept, "returned").await;
+    let fresh = common::TestApp::new(db.clone())
+        .query("purchases.getMySales", json!({}), Some(&seller))
+        .await;
+    assert_eq!(
+        fresh.body["value"][1]["unsold"],
+        json!([{ "productId": kept, "title": "Puzzle", "status": "returned" }])
+    );
     assert_eq!(
         desk.app
             .query("purchases.getMySales", json!({}), None)

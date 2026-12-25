@@ -246,6 +246,7 @@
     "notAllowed": "Für diesen Artikel sind keine Preisvorschläge möglich.",
     "notOpen": "Dieser Vorschlag ist nicht mehr offen.",
     "ownItem": "Für eigene Artikel kannst du keinen Preis vorschlagen.",
+    "counterRange": "Dein Preis muss zwischen dem Vorschlag und dem aktuellen Preis liegen.",
     "youAccepted": "Du hast für diesen Artikel bereits einen Vorschlag angenommen.",
     "notOpenYet": "Preisvorschläge sind erst möglich, wenn der Artikel angenommen wurde und der Basar läuft."
   },
@@ -285,6 +286,7 @@
     "unavailable": "Der Artikel ist nicht mehr verfügbar.",
     "walkInOnly": "Nur Artikel von vor Ort angelegten Verkäufern können hier erfasst werden.",
     "fieldRequired": "Für „{{event}}“ ist die Angabe „{{field}}“ nötig.",
+    "handedInFixed": "Der Artikel ist beim Basar angenommen. Bis zur Rückgabe kannst du nur Beschreibung, Fotos, Verhandeln und weitere Basare ändern.",
     "dataFixed": "Titel, Kategorie, Preis und Pflichtangaben sind fest: Der Artikel wurde bei einem laufenden Basar mit Nachweis angenommen.",
     "importEmpty": "Die Liste enthält keine Artikel.",
     "importTooMany": "Höchstens {{max}} Artikel auf einmal importieren.",

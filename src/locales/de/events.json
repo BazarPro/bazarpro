@@ -247,6 +247,7 @@
     "myItems": "Meine Artikel",
     "printLabels": "Etiketten drucken",
     "myItemsCount": "Meine Artikel ({{count}})",
+    "acceptedItems": "{{accepted}} von {{total}} Artikeln angenommen",
     "toOverview": "In meiner Übersicht"
   },
   "filters": {
@@ -347,7 +348,8 @@
   "preview": {
     "offers": "Angebote",
     "sold": "Verkauft",
-    "all": "Alle {{count}} Angebote ansehen",
+    "all_one": "{{count}} Angebot ansehen",
+    "all_other": "Alle {{count}} Angebote ansehen",
     "comingSoon": "Die Angebote erscheinen hier, sobald Artikel abgegeben sind."
   },
   "conditions": {

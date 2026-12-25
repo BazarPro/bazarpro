@@ -289,6 +289,104 @@ async fn accepting_one_offer_rejects_the_others(db: PgPool) {
     assert!(to_anna.subject.contains("angenommen") && to_anna.html.contains("Basar"));
 }
 
+/// #494: the seller accepts at another price, between the offer and what the item costs.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn accepting_at_another_price(db: PgPool) {
+    let market = Market::new(db.clone()).await;
+    let (anna, bernd) = (market.buyer("Anna").await, market.buyer("Bernd").await);
+    let offer = market.offer(&anna, 30.0).await.body["value"].clone();
+    let other = market.offer(&bernd, 25.0).await.body["value"].clone();
+    let counter = async |amount: f64, session: &str| {
+        market
+            .app
+            .mutation(
+                "offers.respondToOffer",
+                json!({ "offerId": offer, "accept": true, "amount": amount }),
+                Some(session),
+            )
+            .await
+    };
+    // Neither the buyer nor the team decides, and no price outside of the two
+    for session in [&anna, &market.team] {
+        assert_eq!(counter(35.0, session).await.body["code"], "auth.forbidden");
+    }
+    for amount in [29.99, 50.0, 60.0, -1.0] {
+        assert_eq!(
+            counter(amount, &market.seller).await.body["code"],
+            "offer.counterRange",
+            "{amount}"
+        );
+    }
+    assert_eq!(market.status(&offer).await, "pending");
+
+    counter(35.0, &market.seller).await.ok();
+    assert_eq!(market.status(&offer).await, "accepted");
+    assert_eq!(market.status(&other).await, "rejected");
+    // The desk and the buyer read the price agreed
+    let at_desk = market
+        .app
+        .query(
+            "offers.getAcceptedOffersForEventProduct",
+            json!({ "eventProductId": market.relation }),
+            Some(&market.team),
+        )
+        .await;
+    assert_eq!(at_desk.body["value"][0]["amount"], 35.0);
+    let mine = market
+        .app
+        .query(
+            "offers.getMyOfferForProduct",
+            json!({ "productId": market.product }),
+            Some(&anna),
+        )
+        .await;
+    assert_eq!(
+        (
+            mine.body["value"]["amount"].clone(),
+            mine.body["value"]["proposedAmount"].clone()
+        ),
+        (json!(35.0), json!(30.0))
+    );
+    market.app.run_jobs().await;
+    {
+        let sent = market.app.sent.lock().unwrap();
+        let mail = sent.iter().rfind(|m| m.to == "anna@test.example").unwrap();
+        for text in ["35,00", "30,00", "Du musst nichts kaufen"] {
+            assert!(mail.text.contains(text), "{text}: {}", mail.text);
+        }
+    }
+
+    // The buyer is free to go: withdrawn like any agreed price
+    market
+        .app
+        .mutation(
+            "offers.withdrawOffer",
+            json!({ "offerId": offer }),
+            Some(&anna),
+        )
+        .await
+        .ok();
+
+    // Accepting at the price proposed is a plain acceptance
+    let plain = market.offer(&bernd, 40.0).await.body["value"].clone();
+    market
+        .app
+        .mutation(
+            "offers.respondToOffer",
+            json!({ "offerId": plain, "accept": true, "amount": 40 }),
+            Some(&market.seller),
+        )
+        .await
+        .ok();
+    let id: Uuid = serde_json::from_value(plain).unwrap();
+    let proposed: Option<f64> = scalar!(
+        &db,
+        "SELECT proposed_amount::float8 FROM product_offers WHERE id = $1",
+        id
+    );
+    assert_eq!(proposed, None);
+}
+
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_withdrawn_offer_disappears_and_cannot_be_redeemed(db: PgPool) {
     let market = Market::new(db.clone()).await;

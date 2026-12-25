@@ -640,7 +640,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
          WHERE a.user_id = $1 ORDER BY a.applied_at",
         id
     );
-    let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.message, o.status::text AS status,
+    let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.proposed_amount, o.message, o.status::text AS status,
                 o.created_at
          FROM product_offers o JOIN events e ON e.id = o.event_id JOIN products p ON p.id = o.product_id
          WHERE o.buyer_id = $1 ORDER BY o.created_at", id);

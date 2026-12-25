@@ -12,6 +12,7 @@ import { priceSourceLabel, sellerKeeps } from '../../../lib/saleBreakdown';
 import { formatPrice } from '../../../lib/utils';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { InfoTip } from '../../../components/ui/info-tip';
 import { dateLocale } from '../../../i18n/format';
 import { lazyPart } from '../../../lib/lazyPage';
@@ -90,7 +91,9 @@ export function MySalesPage() {
               {group.items.length === 0 && (
                 <p className="flex items-center gap-1 px-5 py-4 text-sm text-muted-foreground">
                   {t('mySales.nothingSold')}
-                  <InfoTip>{t('mySales.nothingSoldInfo')}</InfoTip>
+                  {group.totals.intakeFee.total > 0 && (
+                    <InfoTip>{t('mySales.nothingSoldInfo')}</InfoTip>
+                  )}
                 </p>
               )}
               <ul className="divide-y">
@@ -165,6 +168,31 @@ export function MySalesPage() {
                   );
                 })}
               </ul>
+
+              {(['returned', 'donated'] as const).map((status) => {
+                const items = group.unsold.filter((item) => item.status === status);
+                if (items.length === 0) return null;
+                return (
+                  <div key={status} className="border-t px-5 py-4 text-sm">
+                    <h3 className="font-medium">
+                      {t(status === 'returned' ? 'mySales.backWithYou' : 'mySales.donated')}{' '}
+                      <span className="font-normal text-muted-foreground">({items.length})</span>
+                    </h3>
+                    <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      {items.map((item) => (
+                        <li key={item.productId}>
+                          <Link
+                            to={`/products/view/${item.productId}`}
+                            className="text-muted-foreground hover:text-foreground hover:underline"
+                          >
+                            {item.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
 
               <footer className="border-t bg-muted/20 px-5 py-4">
                 <dl className="ml-auto max-w-sm space-y-1 text-sm tabular-nums [&_dd]:whitespace-nowrap">

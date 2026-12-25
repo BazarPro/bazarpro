@@ -56,6 +56,8 @@
     "paidFee": "Bezahlt",
     "payFee": "Annahmegebühr beim Veranstalter bezahlen",
     "nothingSold": "Nichts verkauft.",
+    "backWithYou": "Zurück an dich",
+    "donated": "Gespendet",
     "youPay": "Du zahlst",
     "feeCap": "Gebühren-Deckel",
     "bazaarFeeGroup": "Provision ({{percent}} %, {{group}})",
