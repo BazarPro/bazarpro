@@ -212,8 +212,8 @@
       "subject": "Dein Preisvorschlag für „{{title}}“ wurde angenommen",
       "heading": "Vorschlag angenommen",
       "text": "Der Verkäufer ist mit {{amount}} für „{{title}}“ einverstanden.",
-      "payAt": "Bezahlt wird vor Ort bei „{{event}}“. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt.",
-      "payAtEvent": "Bezahlt wird vor Ort beim Basar. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt."
+      "payAt": "Bezahlt wird vor Ort bei „{{event}}“. Nenne an der Kasse deinen Namen und den Code {{code}}, dort ist der vereinbarte Preis hinterlegt.",
+      "payAtEvent": "Bezahlt wird vor Ort beim Basar. Nenne an der Kasse deinen Namen und den Code {{code}}, dort ist der vereinbarte Preis hinterlegt."
     },
     "rejected": {
       "subject": "Dein Preisvorschlag für „{{title}}“ wurde abgelehnt",
@@ -269,9 +269,16 @@
       "text_one": "Bei „{{event}}“ wurden gerade {{count}} deiner Artikel verkauft.",
       "text_other": "Bei „{{event}}“ wurden gerade {{count}} deiner Artikel verkauft.",
       "link": "Meine Verkäufe"
+    },
+    "undone": {
+      "subject": "Verkauf storniert: {{title}}",
+      "heading": "Der Verkauf wurde storniert",
+      "text": "Der Verkauf von „{{title}}“ für {{amount}} bei „{{event}}“ wurde an der Kasse storniert. Die Mail über diesen Verkauf gilt nicht mehr.",
+      "next": "Der Artikel ist wieder im Verkauf. Du musst nichts tun."
     }
   },
   "receipt": {
+    "labelPrice": "Etikettpreis",
     "withdrawn": "Einwilligung zur Kontaktweitergabe widerrufen",
     "remove": "Bitte verwende die Käuferdaten dieses Kaufs nicht mehr und lösche sie, soweit keine andere Rechtsgrundlage ihre Aufbewahrung erlaubt.",
     "proof": "Kaufnachweise öffnen (30 Tage)",

@@ -61,14 +61,18 @@ async fn require_receipts(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
 }
 
 /// Every item sold at the event `$1`, also the undone ones, with the receipt it is on.
+///
+/// `list_price`, `discount_percent` and `price_source` say how the price came about; of an
+/// undone sale only the price is kept.
 const LINES: &str = "SELECT COALESCE(desk_sale_id, id) AS receipt, desk_sale_id IS NULL AS single,
            product_id, COALESCE(product_title, '') AS title, seller_number,
            total_amount AS amount, direct_sale, payment_method, created_at AS sold_at,
-           NULL::timestamptz AS cancelled_at
+           NULL::timestamptz AS cancelled_at, list_price, discount_percent,
+           price_source::text AS price_source
     FROM purchases WHERE event_id = $1
     UNION ALL
     SELECT COALESCE(desk_sale_id, purchase_id), desk_sale_id IS NULL, NULL, title, seller_number,
-           amount, direct_sale, payment_method, sold_at, cancelled_at
+           amount, direct_sale, payment_method, sold_at, cancelled_at, NULL, NULL, NULL
     FROM sale_cancellations WHERE event_id = $1";
 
 #[derive(Deserialize)]
@@ -208,6 +212,10 @@ struct ReceiptItem {
     /// For the team; not on the buyer's print
     seller_number: Option<i32>,
     amount: Decimal,
+    /// The price on the label, where the buyer paid less
+    list_price: Option<Decimal>,
+    /// ... because of the seller's discount in percent; else the price was agreed
+    discount_percent: Option<Decimal>,
     /// The buyer paid the seller at the item
     direct_sale: bool,
     #[serde(with = "ms_opt")]
@@ -278,7 +286,12 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
             "SELECT title, seller_number, amount, direct_sale, cancelled_at, single, sold_at,
-                    payment_method::text AS payment_method
+                    payment_method::text AS payment_method,
+                    CASE WHEN list_price > amount THEN list_price END AS list_price,
+                    -- An offline desk may have sold with an older discount than the one stored
+                    CASE WHEN list_price > amount AND price_source = 'list'
+                           AND round(list_price * (1 - discount_percent / 100), 2) = amount
+                      THEN discount_percent END AS discount_percent
              FROM ({LINES}) lines WHERE receipt = $2
              ORDER BY cancelled_at IS NOT NULL, title, cancelled_at"
         )),

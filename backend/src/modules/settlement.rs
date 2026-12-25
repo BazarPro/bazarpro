@@ -52,6 +52,8 @@ struct ExportSale {
     category: String,
     seller_number: Option<i32>,
     list_price: Decimal,
+    /// The seller's discount, when the item was sold with one
+    discount_percent: Option<Decimal>,
     /// What the buyer paid
     total_amount: Decimal,
     price_source: String,
@@ -127,6 +129,7 @@ async fn get_export(ctx: &mut Ctx, args: EventArgs) -> AppResult<Export> {
                     .seller_number
                     .or_else(|| numbers.get(&purchase.seller_id).copied()),
                 list_price: sale.list_price,
+                discount_percent: sales::applied_discount(&sale),
                 total_amount: sale.total_amount,
                 price_source: sale.price_source,
                 commission: sale.commission,

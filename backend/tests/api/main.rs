@@ -14,6 +14,7 @@ mod categories;
 mod category_limits;
 mod demo;
 mod demo_tools;
+mod desk_fixes;
 mod documents;
 mod donations;
 mod event_applications;

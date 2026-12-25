@@ -10,6 +10,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{Event, EventSeller, Purchase};
+use super::features::discounted_price;
 use super::fee_groups::{self, SellerFees};
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -78,6 +79,16 @@ pub fn sale_info(purchase: &Purchase) -> SaleInfo {
         min_commission_applied: purchase.min_commission_applied,
         sold_at: purchase.created_at,
     }
+}
+
+/// The discount the price came from. An offline desk may have sold with an older one than the
+/// one stored; then the price alone counts.
+pub fn applied_discount(sale: &SaleInfo) -> Option<Decimal> {
+    sale.discount_percent.filter(|percent| {
+        sale.price_source == "list"
+            && sale.total_amount < sale.list_price
+            && discounted_price(sale.list_price, Some(*percent)).cents() == sale.total_amount
+    })
 }
 
 /// Items the bazaar took in at intake; they pay the fee whether they sell or not.

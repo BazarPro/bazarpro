@@ -249,8 +249,23 @@ pub async fn notify_user_at_event(
     reason: Option<&str>,
     delay: Duration,
 ) -> AppResult<()> {
+    queue_for_user(ctx, user, content, area, event, reason, delay).await?;
+    Ok(())
+}
+
+/// `notify_user_at_event` with the job of the mail, for a mail that may be taken back before
+/// it goes out; None when the user gets none.
+pub async fn queue_for_user(
+    ctx: &mut Ctx,
+    user: Uuid,
+    content: impl Fn(T) -> Content,
+    area: Option<Area>,
+    event: Option<Uuid>,
+    reason: Option<&str>,
+    delay: Duration,
+) -> AppResult<Option<Uuid>> {
     let Some(recipient) = recipient(ctx, user).await? else {
-        return Ok(());
+        return Ok(None);
     };
     // Walk-in sellers cannot log in, so they never see a marker
     if let Some(area) = area
@@ -260,11 +275,10 @@ pub async fn notify_user_at_event(
         add_tagged_notice(ctx, user, area, event, reason).await?;
     }
     match prepare(user, &recipient, &content) {
-        Some(mail) => {
-            crate::jobs::enqueue(ctx.conn(), NOTIFICATION_JOB, &mail, Utc::now() + delay).await?;
-            Ok(())
-        }
-        None => Ok(()),
+        Some(mail) => Ok(Some(
+            crate::jobs::enqueue(ctx.conn(), NOTIFICATION_JOB, &mail, Utc::now() + delay).await?,
+        )),
+        None => Ok(None),
     }
 }
 
