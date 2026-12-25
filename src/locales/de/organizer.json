@@ -1091,7 +1091,7 @@
     "pdfFailed": "Der Beleg ließ sich nicht erstellen.",
     "footnote": "Verkauft von Privatpersonen, der Basar vermittelt nur.",
     "single": "Dieser Verkauf ist älter als die Belege. Ob noch andere Artikel dazugehörten, ist nicht gespeichert.",
-    "unbooked": "Bezahlt, aber kein gültiger Verkauf. Bitte im Kassenstand klären:",
+    "unbooked": "Bezahlt, aber kein gültiger Verkauf. Bitte in der Abrechnung klären:",
     "file": "Beleg"
   },
   "products": {
@@ -2274,7 +2274,7 @@
     "valid": "Gültig ist Beleg {{number}}.",
     "validBy": "Gültig ist Beleg {{number}} von {{name}}.",
     "atDesk": "„{{title}}“ ({{time}}):",
-    "atDeskSettle": "Danach im Kassenstand als erledigt markieren lassen.",
+    "atDeskSettle": "Danach in der Abrechnung als erledigt markieren lassen.",
     "refund": {
       "title": "Geld zurückgegeben?",
       "buyer": "Hat der Käufer die {{amount}} € zurückbekommen?",

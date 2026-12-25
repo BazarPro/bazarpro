@@ -22,7 +22,7 @@ import { useMutation, useQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
 import i18n from '../../../../../i18n';
 import { getUserFacingErrorMessage, translateAppError } from '../../../../../lib/errors';
-import { formatPrice } from '../../../../../lib/utils';
+import { cn, formatPrice } from '../../../../../lib/utils';
 import { conflictText, surplusOf, type SaleConflict } from './conflictText';
 import { formatMoment } from './useProvisional';
 
@@ -188,7 +188,7 @@ export function SaleConflictsCard({
           <AlertDialogFooter>
             <AlertDialogCancel>{t('actions.cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
-              className={buttonVariants({ variant: 'outline' })}
+              className={cn(buttonVariants({ variant: 'outline' }), 'shadow-none')}
               onClick={() => answer(false)}
             >
               {t('conflicts.refund.no')}

@@ -1091,7 +1091,7 @@
     "pdfFailed": "The receipt could not be created.",
     "footnote": "Sold by private persons, the bazaar only acts as an intermediary.",
     "single": "This sale is older than the receipts. Whether other items belonged to it is not stored.",
-    "unbooked": "Paid, but not a valid sale. Please settle it in the cash summary:",
+    "unbooked": "Paid, but not a valid sale. Please settle it in the settlement:",
     "file": "Receipt"
   },
   "products": {
@@ -2278,7 +2278,7 @@
     "valid": "Receipt {{number}} is the valid one.",
     "validBy": "Receipt {{number}} of {{name}} is the valid one.",
     "atDesk": "“{{title}}” ({{time}}):",
-    "atDeskSettle": "Then have it marked as resolved in the cash summary.",
+    "atDeskSettle": "Then have it marked as resolved in the settlement.",
     "refund": {
       "title": "Money given back?",
       "buyer": "Did the buyer get the {{amount}} € back?",

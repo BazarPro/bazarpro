@@ -259,7 +259,7 @@ export function CartLine({
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute inset-0 animate-scanned rounded-[inherit]',
-            line && !line.ok ? 'bg-destructive/25' : 'bg-primary/25'
+            line && !line.ok && !asksWho ? 'bg-destructive/25' : 'bg-primary/25'
           )}
         />
       )}
