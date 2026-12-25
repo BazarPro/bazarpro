@@ -298,6 +298,47 @@
       "leave": "Changed your mind? Leave on the bazaar page, so somebody else can have the place."
     }
   },
+  "slot": {
+    "entry": "Entry",
+    "dropoff": "Drop-off",
+    "setup": "Setup",
+    "pickup": "Pickup",
+    "teardown": "Teardown",
+    "yours": "Your time slot",
+    "before": "Before",
+    "persons": "People",
+    "code": "Your code",
+    "manage": "View or cancel the time slot",
+    "again": "Choose a new time slot",
+    "showCode": "Show your code at the entrance, or the QR code behind the link.",
+    "showId": "Show the digital ID from your account on site, it speeds things up.",
+    "cannot": "Can't make it? Please cancel with the link, so that your place is free again.",
+    "booked": {
+      "subject": "Your time slot ({{purpose}}): {{event}}",
+      "heading": "Your time slot is booked",
+      "text": "We have a place for you at “{{event}}”."
+    },
+    "already": {
+      "subject": "Your reservation ({{purpose}}): {{event}}",
+      "heading": "You have a reservation already",
+      "text": "There is already a reservation for your address for “{{event}}”. A second one is not possible. If you would like another time, cancel this one first."
+    },
+    "moved": {
+      "subject": "New time ({{purpose}}): {{event}}",
+      "heading": "Your time slot has changed",
+      "text": "The organizer of “{{event}}” moved your time slot. Your place stays booked."
+    },
+    "removed": {
+      "subject": "Time slot cancelled ({{purpose}}): {{event}}",
+      "heading": "Your time slot is cancelled",
+      "text": "The organizer of “{{event}}” cancelled your time slot. Perhaps another time suits you."
+    },
+    "eventDeleted": {
+      "subject": "Cancelled: {{event}}",
+      "heading": "The bazaar will not take place",
+      "text": "The organizer deleted “{{event}}”. Your time slot is no longer valid."
+    }
+  },
   "invitation": {
     "subject": "Invitation to the bazaar: {{event}}",
     "heading": "You are invited",

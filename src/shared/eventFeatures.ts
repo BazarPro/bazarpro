@@ -19,6 +19,18 @@ export interface ProofSettings {
   address: boolean;
 }
 
+/** A further date of a bazaar, e.g. a second drop-off day or the pickup of the cakes. */
+export interface ExtraDate {
+  label: string;
+  start: number;
+  end: number;
+  place?: string;
+}
+
+/** As the backend checks them (`sanitize_extra_dates`) */
+export const MAX_EXTRA_DATES = 20;
+export const MAX_EXTRA_DATE_TEXT = 100;
+
 export interface EventFeatures {
   purchaseProofs?: ProofSettings;
   /** Sellers may discount their own items during the event. */
@@ -83,6 +95,13 @@ export interface EventFeatures {
   feeGroups?: FeeGroup[];
   /** Sellers sign up for shifts and supply lists (src/shared/volunteers.ts). */
   volunteerPlan: boolean;
+  /** Entry, drop-off and pickup can be booked in time slots (src/shared/timeSlots.ts, #427). */
+  timeSlots: boolean;
+  /**
+   * Dates besides the bazaar, the drop-off and the pickup, only announced on its page (#422),
+   * in the order they happen; unset means none. No deadline and no reminder depends on them.
+   */
+  extraDates?: ExtraDate[];
   /** Sellers confirm when joining that they sell as private persons, not as traders. */
   privateSellersOnly: boolean;
   /**
@@ -147,6 +166,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   questionsDuringEventOnly: false,
   photosOptional: false,
   volunteerPlan: false,
+  timeSlots: false,
   publicCatalog: true,
   labelFormat: 'standard',
   priceOnLabel: false,

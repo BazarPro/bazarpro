@@ -6,6 +6,7 @@ import type {
   SumUpSoloCalls,
 } from './types';
 import { getFunctionName } from './functions';
+import type { Locale } from '../../shared/constants';
 import { isNetworkError } from '../networkError';
 import { openPersistedQueries, type PersistedQueries } from './persistedQueries';
 import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
@@ -905,6 +906,18 @@ export class ApiClient {
     const { token } = (await response.json()) as { token?: string };
     if (token) this.app?.setToken(token);
     await this.refreshSession();
+  }
+
+  /** A visitor without an account reserves an entry; the answer comes by email. */
+  async reserveSlot(args: {
+    eventId: string;
+    slotId: string;
+    name: string;
+    email: string;
+    places: number;
+    locale: Locale;
+  }): Promise<void> {
+    await this.post('/api/slots/reserve', args);
   }
 
   /** The app's OAuth deep link `bazarpro://auth?code=…` came back. */

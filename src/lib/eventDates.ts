@@ -106,3 +106,21 @@ export function followEventDates(
   follow('discountStartsAt', endDelta);
   return changes;
 }
+
+/**
+ * The further dates of a bazaar (#422) when its start moves: they keep their distance to it.
+ * Undefined when nothing changes.
+ */
+export function followExtraDates<T extends { start: string; end: string }>(
+  previousStart: string,
+  nextStart: string,
+  dates: T[]
+): T[] | undefined {
+  const delta = localTime(nextStart) - localTime(previousStart);
+  if (!delta || dates.length === 0) return undefined;
+  return dates.map((date) => ({
+    ...date,
+    start: shifted(date.start, delta),
+    end: shifted(date.end, delta),
+  }));
+}

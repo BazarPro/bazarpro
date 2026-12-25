@@ -365,7 +365,7 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 17] = [
+    let statements: [(&str, Option<i32>); 18] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
@@ -406,6 +406,13 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
             Some(SETTLEMENT_DAYS as i32),
         ),
         (payouts::DELETE_PAYERS_SQL, Some(SETTLEMENT_DAYS as i32)),
+        // Who came when is of no use once the bazaar and the slot are over (`slots`)
+        (
+            "DELETE FROM slot_bookings b USING time_slots s, events e
+             WHERE s.id = b.slot_id AND e.id = s.event_id
+               AND GREATEST(s.ends, e.end_date) < now()",
+            None,
+        ),
         // Offline actions of the team (item titles, notes) are settled with the bazaar
         (
             "DELETE FROM offline_actions a USING events e

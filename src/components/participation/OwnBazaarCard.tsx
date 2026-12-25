@@ -1,4 +1,5 @@
 import { VolunteerCardLines } from '../helpers/VolunteerSignup';
+import { SlotCardLines } from '../slots/SellerSlots';
 import { Ban, Check, Clock, LogOut, Megaphone, PackagePlus, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -124,6 +125,7 @@ export function OwnBazaarCard({
                   </span>
                 </li>
               ))}
+              {!over && !exclusion && <SlotCardLines event={event} page={page} from={from} />}
               {!over && !exclusion && <VolunteerCardLines event={event} page={page} from={from} />}
             </ul>
           )

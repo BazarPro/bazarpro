@@ -1,6 +1,7 @@
 import {
   Banknote,
   Box,
+  CalendarCheck,
   Calendar,
   FileText,
   Flag,
@@ -212,6 +213,15 @@ export function useNavigation({
                 icon: Calendar,
                 label: t('events:volunteers.title'),
                 page: `/events/view/${eventId}/volunteers`,
+              },
+            ]
+          : []),
+        ...(event?.features?.timeSlots
+          ? [
+              {
+                icon: CalendarCheck,
+                label: t('events:slots.title'),
+                page: `/events/view/${eventId}/slots`,
               },
             ]
           : []),

@@ -1,4 +1,14 @@
 import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
+import type { ExtraDate } from '../../shared/eventFeatures';
+import type {
+  Attendee,
+  OpenSlot,
+  OwnSlotBooking,
+  SlotEvent,
+  SlotPurpose,
+  SlotReservation,
+  TeamSlot,
+} from '../../shared/timeSlots';
 /**
  * Types of the backend functions and documents, the contract between app and backend
  * (backend/src/modules). Generated once from the former Convex definitions; keep it in
@@ -120,6 +130,8 @@ export interface Docs {
           questionsDuringEventOnly?: boolean | undefined;
           photosOptional?: boolean | undefined;
           volunteerPlan?: boolean | undefined;
+          timeSlots?: boolean | undefined;
+          extraDates?: ExtraDate[] | undefined;
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
@@ -573,6 +585,8 @@ export type EventFeatures = {
   questionsDuringEventOnly: boolean;
   photosOptional: boolean;
   volunteerPlan: boolean;
+  timeSlots: boolean;
+  extraDates?: ExtraDate[];
   publicCatalog: boolean;
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
@@ -971,6 +985,60 @@ export interface InvitationListAdded {
 }
 
 export interface Api {
+  slots: {
+    forEvent: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { slots: OpenSlot[]; mine: OwnSlotBooking[] }
+    >;
+    entry: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { event: SlotEvent; slots: OpenSlot[] } | null
+    >;
+    book: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
+    cancel: FunctionReference<'mutation', { eventId: Id<'events'>; bookingId: string }, null>;
+    byToken: FunctionReference<'query', { token: string }, SlotReservation | null>;
+    cancelByToken: FunctionReference<'mutation', { token: string }, null>;
+    overview: FunctionReference<'query', { eventId: Id<'events'> }, TeamSlot[]>;
+    bookings: FunctionReference<'query', { eventId: Id<'events'>; slotId: string }, Attendee[]>;
+    find: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; text?: string; sellerId?: Id<'users'> },
+      Attendee[]
+    >;
+    setArrived: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; bookingId: string; arrived: boolean },
+      null
+    >;
+    add: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        purpose: SlotPurpose;
+        slots: { start: number; end: number }[];
+        capacity: number;
+      },
+      null
+    >;
+    edit: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; slotId: string; start: number; end: number; capacity: number },
+      null
+    >;
+    remove: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
+    addGuest: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; slotId: string; name: string },
+      null
+    >;
+    removeBooking: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; bookingId: string },
+      null
+    >;
+  };
   volunteers: {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
     change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
@@ -1643,6 +1711,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1728,6 +1798,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1815,6 +1887,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1902,6 +1976,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -1999,6 +2075,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2089,6 +2167,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2174,6 +2254,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2247,6 +2329,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2314,6 +2398,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -2428,6 +2514,8 @@ export interface Api {
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
@@ -3887,6 +3975,16 @@ export interface Api {
           createdAt: number;
         }[];
         eventRoles: { event: string; role: string; createdAt: number }[];
+        timeSlots: {
+          event: string;
+          purpose: SlotPurpose;
+          start: number;
+          end: number;
+          name?: string;
+          places: number;
+          bookedAt: number;
+          arrivedAt?: number;
+        }[];
         exportDate: string;
       }
     >;

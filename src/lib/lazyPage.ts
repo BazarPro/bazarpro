@@ -162,12 +162,21 @@ export function visitorPage<M, K extends keyof M>(
 
 /** Part of a page that only some see: nothing is there until its code has loaded. */
 export function lazyPart<M, K extends keyof M>(load: () => Promise<M>, name: K) {
-  const Part = lazyPage(load, name) as ComponentType<object>;
-  return function LazyPart(props: PropsOf<M[K]>) {
+  return withoutWaiting<PropsOf<M[K]>>(lazyPage(load, name));
+}
+
+/** `lazyPart` for a part that visitors see: like `visitorPage` without the team's texts. */
+export function visitorPart<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  return withoutWaiting<PropsOf<M[K]>>(visitorPage(load, name));
+}
+
+function withoutWaiting<Props>(component: unknown) {
+  const Part = component as ComponentType<object>;
+  return function LazyPart(props: Props) {
     return createElement(
       LoadBoundary,
       null,
-      createElement(Suspense, { fallback: null }, createElement(Part, props))
+      createElement(Suspense, { fallback: null }, createElement(Part, props as object))
     );
   };
 }

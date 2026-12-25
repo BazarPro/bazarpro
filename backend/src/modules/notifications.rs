@@ -370,8 +370,19 @@ pub async fn notify_address(
     locale: Locale,
     content: impl Fn(T) -> Content,
 ) -> AppResult<()> {
+    notify_address_later(ctx, to, locale, content, Duration::zero()).await
+}
+
+/// `notify_address` for one of many mails: `delay` spreads them, as in `notify_user`.
+pub async fn notify_address_later(
+    ctx: &mut Ctx,
+    to: String,
+    locale: Locale,
+    content: impl Fn(T) -> Content,
+    delay: Duration,
+) -> AppResult<()> {
     let mail = content(T(locale));
-    queue(ctx, None, to, locale, mail, None, Duration::zero()).await
+    queue(ctx, None, to, locale, mail, None, delay).await
 }
 
 async fn queue(

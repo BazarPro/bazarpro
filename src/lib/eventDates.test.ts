@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToTime, followEventDates, joinLocal, splitLocal } from './eventDates';
+import { addToTime, followEventDates, followExtraDates, joinLocal, splitLocal } from './eventDates';
 
 const empty = {
   dropoffStart: '',
@@ -74,5 +74,21 @@ describe('event dates', () => {
         empty
       )
     ).toBeUndefined();
+  });
+});
+
+describe('followExtraDates', () => {
+  const dates = [{ label: 'Kuchen', start: '2099-04-17T16:00', end: '2099-04-17T18:00' }];
+
+  it('keeps the distance to the start', () => {
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-25T10:00', dates)).toEqual([
+      { label: 'Kuchen', start: '2099-04-24T16:00', end: '2099-04-24T18:00' },
+    ]);
+  });
+
+  it('changes nothing without a move or without a time before', () => {
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-18T10:00', dates)).toBeUndefined();
+    expect(followExtraDates('', '2099-04-18T10:00', dates)).toBeUndefined();
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-25T10:00', [])).toBeUndefined();
   });
 });

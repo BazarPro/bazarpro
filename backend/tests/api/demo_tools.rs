@@ -296,7 +296,9 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
     sqlx::query(
         "UPDATE events SET dropoff_start = start_date - interval '3 hours',
            pickup_end = end_date + interval '1 hour', reminder_day_before_sent_for = start_date,
-           features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint)
+           features = jsonb_build_object('questions', true, 'registrationEndsAt', $2::bigint,
+             'extraDates', jsonb_build_array(
+               jsonb_build_object('label', 'Kuchen', 'start', $2::bigint, 'end', $2::bigint + 1000)))
          WHERE id = $1",
     )
     .bind(event)
@@ -316,6 +318,12 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
+    exec!(
+        &db,
+        "INSERT INTO time_slots (event_id, purpose, starts, ends, capacity)
+         SELECT id, 'entry', start_date, end_date, 5 FROM events WHERE id = $1",
+        event
+    );
     // Published and inviting its regulars ahead of the registration; one was asked already
     exec!(
         &db,
@@ -365,6 +373,22 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         after.4["registrationEndsAt"].as_f64().unwrap() as i64,
         ms(start - Duration::days(6))
     );
+    let extra = &after.4["extraDates"][0];
+    assert_eq!(
+        extra["start"].as_f64().unwrap() as i64,
+        ms(start - Duration::days(6))
+    );
+    assert_eq!(
+        extra["end"].as_f64().unwrap() as i64,
+        ms(start - Duration::days(6)) + 1000
+    );
+    let slot: (DateTime<Utc>, DateTime<Utc>) =
+        sqlx::query_as("SELECT starts, ends FROM time_slots WHERE event_id = $1")
+            .bind(event)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(slot, (after.0, after.1));
     assert_eq!(after.5, Some(after.0), "the reminder still counts as sent");
     assert_eq!(published().await, start + by - Duration::days(2));
     assert_eq!(

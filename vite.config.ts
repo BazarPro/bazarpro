@@ -42,8 +42,8 @@ export default defineConfig({
             // compresses better
             {
               name: 'shared',
-              // Not the select list and the QR code library: many pages of the team have them,
-              // but no public one before it shows (#295)
+              // Not the select list and the QR codes: many pages of the team have them, but
+              // no public one needs them to show (#295)
               test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib(?!\/qrCode\.)|shared|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,

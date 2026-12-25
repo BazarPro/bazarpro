@@ -266,6 +266,14 @@ export function EventSettingsSummary({
           ? formatRange(logistics.pickupStart, logistics.pickupEnd)
           : t('summary.notGiven')}
       </Row>,
+      ...(features.extraDates ?? []).map(({ label, start, end, place }) => (
+        <Row key={`${label} ${start}`} label={label}>
+          {[formatRange(start, end), place].filter(Boolean).join(', ')}
+        </Row>
+      )),
+      <Features key="features" label={t('summary.features')}>
+        {[feature(features.timeSlots, t('slots.switch'))]}
+      </Features>,
     ],
   };
 

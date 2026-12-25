@@ -25,6 +25,7 @@ import type { Id } from '../../../../lib/api/types';
 import { SumUpConnectionSettings } from './SumUpConnectionSettings';
 import {
   BadgeEuro,
+  CalendarCheck,
   CreditCard,
   Globe,
   FileCheck,
@@ -54,6 +55,7 @@ type FeatureKey =
   | 'questions'
   | 'photosOptional'
   | 'volunteerPlan'
+  | 'timeSlots'
   | 'publicCatalog'
   | 'priceOnLabel'
   | 'privateSellersOnly'
@@ -71,6 +73,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   questions: MessageCircleQuestion,
   photosOptional: ImageOff,
   volunteerPlan: HandHeart,
+  timeSlots: CalendarCheck,
   publicCatalog: Globe,
   priceOnLabel: Printer,
   privateSellersOnly: UserCheck,
@@ -147,7 +150,7 @@ function SwitchRow({
 }
 
 /** The switch of one feature of the bazaar. */
-function FeatureToggle({
+export function FeatureToggle({
   name,
   ...props
 }: {

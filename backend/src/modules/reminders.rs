@@ -19,6 +19,7 @@ use super::events::{is_event_approved, is_published};
 use super::features::{item_registration_closes_at, item_registration_is_open};
 use super::notifications::{self, Category, Content, T};
 use super::sales::SETTLEMENT_DAYS;
+use super::slots::{self, Purpose};
 use crate::AppState;
 use crate::config::Retention;
 use crate::error::AppResult;
@@ -752,6 +753,7 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller' ORDER BY created_at",
         event.id
     );
+    let slots = slots::booked_times(ctx, &event, Purpose::Dropoff).await?;
     let mut sent = 0;
     for seller in sellers {
         let count = items
@@ -769,7 +771,13 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         notifications::notify_user(
             ctx,
             seller,
-            |t: T| day_before_info(&event, count, number, t),
+            |t: T| {
+                let mut mail = day_before_info(&event, count, number, t);
+                let slot = slots.get(&seller);
+                mail.details
+                    .extend(slot.map(|time| slots::reminder_detail(*time, t)));
+                mail
+            },
             None,
             Duration::milliseconds(sent * SEND_GAP_MS),
         )
@@ -794,6 +802,7 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         event.id
     );
     let items = items(ctx, event.id).await?;
+    let slots = slots::booked_times(ctx, &event, Purpose::Pickup).await?;
     let mut sent = 0;
     for vendor in load_vendors_with_calculations(ctx, event.id).await? {
         if vendor.paid {
@@ -819,7 +828,13 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         notifications::notify_user(
             ctx,
             vendor.user.id,
-            |t: T| pickup_reminder(&event, sold, vendor.payout, &unsold, t),
+            |t: T| {
+                let mut mail = pickup_reminder(&event, sold, vendor.payout, &unsold, t);
+                let slot = slots.get(&vendor.user.id);
+                mail.details
+                    .extend(slot.map(|time| slots::reminder_detail(*time, t)));
+                mail
+            },
             None,
             Duration::milliseconds(sent * SEND_GAP_MS),
         )
