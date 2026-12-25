@@ -159,6 +159,13 @@ describe('describeSellerFees', () => {
 });
 
 describe('describeSellerRules', () => {
+  it('says when the money can be transferred (#421)', () => {
+    const texts = (bankTransfer: boolean) =>
+      describeSellerRules({ commission: 0, features: { bankTransfer } }).options.map((r) => r.text);
+    expect(texts(true)).toContain('Auszahlung bar oder per Überweisung');
+    expect(texts(false)).not.toContain('Auszahlung bar oder per Überweisung');
+  });
+
   it('names the region first (#304)', () => {
     const { duties } = describeSellerRules({
       commission: 0,

@@ -3,7 +3,7 @@ import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { Notice } from '../../../../components/ui/notice';
 import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
 import { countryName } from '../../../../i18n/countries';
-import { useMutation, useQuery } from '../../../../lib/api/react';
+import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
@@ -60,6 +60,7 @@ import {
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
+import { SellerPayoutChoice } from '../../../../components/payouts/SellerPayoutChoice';
 import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PendingChanges } from '../../../../components/layout/PendingChanges';
@@ -199,6 +200,12 @@ export function ProductManagementPage() {
     canManage ? { eventId } : 'skip'
   );
   const event = useQuery(api.events.getEvent, { id: eventId });
+  const payoutChoice = useOptionalQuery(
+    api.payouts.getForSeller,
+    selectedVendorId && can('payout') && event && resolveEventFeatures(event).bankTransfer
+      ? { eventId, sellerId: selectedVendorId }
+      : 'skip'
+  );
   const categories = useQuery(api.categories.getAllCategories);
   // The intake works offline from what is on the device
   useOfflinePreparation(eventId, event, canManage);
@@ -1112,24 +1119,37 @@ export function ProductManagementPage() {
             )}
 
             {sellerMode === 'payout' && can('payout') && (
-              <VendorSettlement
-                vendor={selectedVendor}
-                // The seller's fee group may have its own commission (#302); paid out: as settled
-                commissionPercent={selectedVendor.commissionPercent}
-                itemsToReturn={vendorProducts.filter((p) => p.status === 'available')}
-                soldCount={stats.sold}
-                returnedCount={stats.returned}
-                notHandedInCount={stats.announced}
-                isSubmitting={isBulkSubmitting}
-                onSettle={handleSettle}
-                onUndo={handleUndoSettlement}
-                runningUntil={
-                  event && event.startDate <= now && event.endDate > now ? event.endDate : undefined
-                }
-                restorableCount={
-                  can('return') ? vendorProducts.filter((p) => p.returnedBySettlement).length : 0
-                }
-              />
+              <div className="space-y-4">
+                {payoutChoice && !selectedVendor.paid && (
+                  <SellerPayoutChoice
+                    eventId={eventId}
+                    sellerId={selectedVendor._id}
+                    name={selectedVendor.name ?? t('settle.seller')}
+                    choice={payoutChoice}
+                  />
+                )}
+                <VendorSettlement
+                  payoutMethod={payoutChoice?.method}
+                  vendor={selectedVendor}
+                  // The seller's fee group may have its own commission (#302); paid out: as settled
+                  commissionPercent={selectedVendor.commissionPercent}
+                  itemsToReturn={vendorProducts.filter((p) => p.status === 'available')}
+                  soldCount={stats.sold}
+                  returnedCount={stats.returned}
+                  notHandedInCount={stats.announced}
+                  isSubmitting={isBulkSubmitting}
+                  onSettle={handleSettle}
+                  onUndo={handleUndoSettlement}
+                  runningUntil={
+                    event && event.startDate <= now && event.endDate > now
+                      ? event.endDate
+                      : undefined
+                  }
+                  restorableCount={
+                    can('return') ? vendorProducts.filter((p) => p.returnedBySettlement).length : 0
+                  }
+                />
+              </div>
             )}
           </Tabs>
         </div>

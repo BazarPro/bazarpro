@@ -97,6 +97,11 @@ export interface EventFeatures {
    */
   cardPayments: boolean;
   /**
+   * Sellers choose between cash and a bank transfer for their payout; the team gets a file
+   * for its online banking (#421). Never at a direct sale: nothing is paid out there.
+   */
+  bankTransfer: boolean;
+  /**
    * Direct sale: buyers pay the seller at the item. The cash desk books the sale at the
    * agreed price and takes only the commission from the seller; nothing is paid out later.
    */
@@ -149,6 +154,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   privateSellersOnly: false,
   fixedSellerData: false,
   cardPayments: false,
+  bankTransfer: false,
   directSale: false,
   registrationOpen: true,
   itemRegistrationOpen: true,
@@ -169,6 +175,7 @@ export function resolveEventFeatures(event: { features?: StoredEventFeatures }):
         ? stored.labelMark
         : 'universal',
     maxDiscountPercent,
+    bankTransfer: !!stored.bankTransfer && !stored.directSale,
   };
 }
 

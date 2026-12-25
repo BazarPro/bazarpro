@@ -40,7 +40,9 @@
     "soldCount_one": "{{count}} item sold",
     "soldCount_other": "{{count}} items sold",
     "paid": "Paid out",
+    "transferred": "Transferred",
     "pickUp": "Collect your payout from the organizer",
+    "notYet": "Not paid out yet",
     "soldFor": "Sold for",
     "fee": "Fee",
     "forYou": "For you",
@@ -61,5 +63,24 @@
     "even": "Nothing left to settle",
     "nothingSoldInfo": "The intake fee is due for every accepted item, even if it was not sold.",
     "keptDirectlyInfo": "The buyer paid you directly; the commission went to the organizer."
+  },
+  "payoutChoice": {
+    "title": "How you get your money",
+    "privacy": "Your bank details are stored encrypted. The team only sees the last 4 digits of the IBAN; in full it is only in the file for the bank. It is deleted 90 days after the bazaar.",
+    "transfer": "Bank transfer",
+    "transferText": "To the bank account after the bazaar",
+    "cash": "Cash",
+    "cashText": "Pick-up from the organizer",
+    "holder": "Account holder",
+    "iban": "IBAN",
+    "holderError": "Enter who the account belongs to.",
+    "ibanMissing": "Enter the IBAN.",
+    "ibanError": "This IBAN is not correct. Please check it again.",
+    "change": "Change",
+    "saved": "Saved",
+    "failed": "This could not be saved",
+    "unreadable": "Your bank details can no longer be read. Please contact the organizer.",
+    "lockedExported": "The transfer is prepared. Only the organizer can still change this.",
+    "lockedCash": "Your cash is being prepared. Only the organizer can still change this."
   }
 }

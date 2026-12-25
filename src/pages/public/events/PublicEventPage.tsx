@@ -73,6 +73,12 @@ const EventRegistrationDialog = lazyDialog(
   'EventRegistrationDialog'
 );
 
+// Only for sellers of bazaars that offer transfers
+const OwnPayoutChoice = visitorPage(
+  () => import('../../../components/payouts/OwnPayoutChoice'),
+  'OwnPayoutChoice'
+);
+
 /**
  *  Main Landingpage for a Public Event
  */
@@ -411,6 +417,11 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           <div className="mb-6 space-y-6 empty:hidden">
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
+            {resolveEventFeatures(event).bankTransfer && (
+              <Suspense fallback={null}>
+                <OwnPayoutChoice eventId={event._id} />
+              </Suspense>
+            )}
           </div>
         )}
 

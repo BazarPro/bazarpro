@@ -57,6 +57,18 @@ describe('openPersistedQueries', () => {
     expect((await q.load('a'))?.value).toEqual({ n: 1 });
   });
 
+  it('keeps answers with bank details in memory only', async () => {
+    const first = await openPersistedQueries();
+    first.put('payouts.getMine:{}', { iban: 'DE89' });
+    first.put('events.getEvent:{}', 1);
+    expect(first.get('payouts.getMine:{}')?.value).toEqual({ iban: 'DE89' });
+    expect(await first.flush()).toBe(true);
+
+    const q = await openPersistedQueries();
+    expect(q.has('payouts.getMine:{}')).toBe(false);
+    expect(q.has('events.getEvent:{}')).toBe(true);
+  });
+
   it('answers undefined for an answer the device does not keep', async () => {
     const q = await openPersistedQueries();
     expect(q.has('missing')).toBe(false);

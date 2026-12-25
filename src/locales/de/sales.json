@@ -40,7 +40,9 @@
     "soldCount_one": "{{count}} Artikel verkauft",
     "soldCount_other": "{{count}} Artikel verkauft",
     "paid": "Ausgezahlt",
+    "transferred": "Überwiesen",
     "pickUp": "Geld beim Veranstalter abholen",
+    "notYet": "Noch nicht ausgezahlt",
     "soldFor": "Verkauft für",
     "fee": "Gebühr",
     "forYou": "Für dich",
@@ -61,5 +63,24 @@
     "even": "Nichts mehr offen",
     "nothingSoldInfo": "Die Annahmegebühr fällt für jeden angenommenen Artikel an, auch wenn er nicht verkauft wurde.",
     "keptDirectlyInfo": "Der Käufer hat dich direkt bezahlt; die Provision ging an den Veranstalter."
+  },
+  "payoutChoice": {
+    "title": "So bekommst du dein Geld",
+    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht.",
+    "transfer": "Überweisung",
+    "transferText": "Nach dem Basar aufs Konto",
+    "cash": "Bar",
+    "cashText": "Abholung beim Veranstalter",
+    "holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "holderError": "Gib an, wem das Konto gehört.",
+    "ibanMissing": "Gib die IBAN an.",
+    "ibanError": "Diese IBAN stimmt nicht. Prüfe sie bitte noch einmal.",
+    "change": "Ändern",
+    "saved": "Gespeichert",
+    "failed": "Das konnte nicht gespeichert werden",
+    "unreadable": "Deine Bankverbindung ist nicht mehr lesbar. Melde dich beim Veranstalter.",
+    "lockedExported": "Die Überweisung ist vorbereitet. Ändern kann das nur noch der Veranstalter.",
+    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter."
   }
 }

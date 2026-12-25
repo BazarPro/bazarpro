@@ -214,6 +214,7 @@ const buildEventSchema = (
         privateSellersOnly: z.boolean(),
         fixedSellerData: z.boolean(),
         cardPayments: z.boolean(),
+        bankTransfer: z.boolean(),
         directSale: z.boolean(),
         purchaseProofs: z.object({
           mode: z.enum(['off', 'request', 'suggest', 'all']),
@@ -577,6 +578,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     privateSellersOnly: features.privateSellersOnly,
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
+    bankTransfer: features.bankTransfer,
     directSale: features.directSale,
     purchaseProofs: features.purchaseProofs ?? {
       mode: 'off',
@@ -675,6 +677,8 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     privateSellersOnly: features.privateSellersOnly,
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
+    // Nothing is paid out at a direct sale
+    bankTransfer: features.bankTransfer && !features.directSale,
     directSale: features.directSale,
     purchaseProofs: features.purchaseProofs,
     // Sent in full: without a time the window is gone
@@ -1948,6 +1952,7 @@ export function EditEventForm({
         // Older servers reject unknown fields. On creation the default is off, but an
         // edit must still send false to turn card payments off again.
         if (!features.cardPayments) delete features.cardPayments;
+        if (!features.bankTransfer) delete features.bankTransfer;
         const newEventId = await createEvent({
           title: data.title,
           description: data.description,
