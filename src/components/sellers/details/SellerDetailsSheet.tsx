@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { api } from '../../../lib/api/functions';
-import { useQuery, useQueryResult } from '../../../lib/api/react';
+import { useOptionalQuery, useQuery, useQueryResult } from '../../../lib/api/react';
 import type { Doc, Id, VendorWithCalculations } from '../../../lib/api/types';
 import type { HelperPermission } from '../../../shared/constants';
+import { resolveEventFeatures } from '../../../shared/eventFeatures';
 import type { VolunteerPlan } from '../../../shared/volunteers';
 import { needsRelease } from '../../helpers/volunteerNames';
 import { ExcludedBadge } from '../../participation/ExcludedBadge';
+import { SellerPayoutChoice } from '../../payouts/SellerPayoutChoice';
 import { Button } from '../../ui/button';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { Notice } from '../../ui/notice';
@@ -219,6 +221,12 @@ function Details({
   const { t } = useTranslation('organizer');
   const products = useQuery(api.eventProducts.getProductsForEventManagement, { eventId });
   const notes = useQueryResult(api.sellerNotes.listForEvent, { eventId });
+  const payoutChoice = useOptionalQuery(
+    api.payouts.getForSeller,
+    can('payout') && resolveEventFeatures(event).bankTransfer
+      ? { eventId, sellerId: vendor._id }
+      : 'skip'
+  );
   const now = useNowPassing([event.endDate]);
   const own = useMemo(
     () => products?.filter((product) => product.vendorId === vendor._id),
@@ -262,7 +270,16 @@ function Details({
           vendor={vendor}
           soldCount={items.sold}
           path={can('payout') ? paths.settlement : undefined}
-        />
+        >
+          {payoutChoice && !vendor.paid && (
+            <SellerPayoutChoice
+              eventId={eventId}
+              sellerId={vendor._id}
+              name={vendor.name ?? t('settle.seller')}
+              choice={payoutChoice}
+            />
+          )}
+        </SettlementSection>
         <ParticipationSection vendor={vendor} isOwner={event.organizerId === vendor._id} />
         {plan && plan.tasks.length > 0 && (
           <HelpSection

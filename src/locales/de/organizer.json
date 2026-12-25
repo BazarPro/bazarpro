@@ -424,7 +424,7 @@
     "guestAdd": "Eintragen",
     "guestAdded": "{{name}} ist eingetragen",
     "checkIn": "Wer ist da?",
-    "find": "Code, Name oder Verkäufernummer",
+    "find": "Code, Name oder Nummer",
     "scan": "QR-Code scannen",
     "scanTitle": "Code oder Ausweis scannen",
     "scanUnknown": "Dieser QR-Code gehört zu keiner Buchung.",

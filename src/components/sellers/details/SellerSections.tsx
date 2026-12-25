@@ -188,9 +188,12 @@ export function SettlementSection({
   vendor,
   soldCount,
   path,
+  children,
 }: {
   vendor: VendorWithCalculations;
   soldCount: number;
+  /** How the seller gets the money */
+  children?: ReactNode;
   /** Missing when the viewer may not settle */
   path?: string;
 }) {
@@ -211,6 +214,7 @@ export function SettlementSection({
       ) : (
         <SettlementSums vendor={vendor} soldCount={soldCount} />
       )}
+      {children}
       {path && !nothing && (
         <Link to={path} className={linkClass}>
           {t('sellerDetails.openSettlement')}

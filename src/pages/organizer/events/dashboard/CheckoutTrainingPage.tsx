@@ -210,7 +210,6 @@ function TrainingRun({
   return (
     <div className="page-wide space-y-2 lg:space-y-6">
       <Notice
-        variant="warning"
         icon={GraduationCap}
         title={
           <span className="flex flex-wrap items-center justify-between gap-x-3">

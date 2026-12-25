@@ -78,7 +78,7 @@ test('time slots and further dates: create, book, reserve, check in', async ({ p
   // The team sees both without a reload and checks the visitor in
   await expect(page.getByRole('button', { name: /^14:30–15:00 ?3\/5/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^15:00–15:30 ?1\/1/ })).toBeVisible();
-  await page.getByLabel('Code, Name oder Verkäufernummer').fill('besucherin');
+  await page.getByLabel('Code, Name oder Nummer').fill('besucherin');
   const found = page.getByRole('region', { name: 'Wer ist da?' });
   await expect(found.getByRole('listitem')).toContainText('3 Personen');
   await found.getByRole('button', { name: 'Mia Besucherin ist da' }).click();

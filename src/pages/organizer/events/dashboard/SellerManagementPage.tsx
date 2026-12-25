@@ -437,14 +437,14 @@ export function SellerManagementPage() {
         <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-4">
         <Tabs
           value={activeFilter}
           onValueChange={(v) => setActiveFilter(v as SellerFilter)}
-          className="w-full sm:w-auto"
+          className="w-full sm:w-auto sm:shrink-0"
         >
           {/* Phones: one row to swipe, a fade at the edge says so */}
-          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-5">
+          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 *:sm:px-3">
             <TabsTrigger value="all">{t('sellers.all')}</TabsTrigger>
             <TabsTrigger value="open">{t('sellers.open')}</TabsTrigger>
             <TabsTrigger value="paid">{t('sellers.paid')}</TabsTrigger>
@@ -490,7 +490,7 @@ export function SellerManagementPage() {
           {activeFilter !== 'helpers' && feeGroups.length > 0 && (
             <NativeSelect
               aria-label={t('sellerFeeGroup.filter')}
-              className="w-full sm:w-52"
+              className="w-full sm:w-44"
               value={shownGroupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
             >
@@ -510,7 +510,7 @@ export function SellerManagementPage() {
           )}
           <div className="flex w-full gap-2 sm:w-auto">
             <SearchInput
-              className="min-w-0 flex-1 sm:w-64 sm:flex-none"
+              className="min-w-0 flex-1 sm:w-56 sm:flex-none"
               placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
