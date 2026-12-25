@@ -78,7 +78,8 @@ describe('the link for helpers without an account', () => {
       target: { value: 'eva@example.org' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Für 2 Aufgaben zusagen' }));
-    expect(await screen.findByRole('heading', { name: 'Schau in dein Postfach' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Schau in dein Postfach' });
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(run).toHaveBeenCalledWith(
       'volunteerGuests.signUp',
       expect.objectContaining({
