@@ -24,9 +24,15 @@
       "confirm": "Block",
       "success": "User blocked"
     },
+    "resolveReport": {
+      "title": "Violation, handled otherwise",
+      "description": "The content breaks the rules, but instead of hiding it you blocked the account or wrote to the person, for example.",
+      "confirm": "Close report",
+      "success": "Report resolved"
+    },
     "dismissReport": {
       "title": "Dismiss report",
-      "description": "The content stays visible. The reporting person receives your reason by email.",
+      "description": "The content stays visible. The person who reported learns that we see no violation.",
       "confirm": "Dismiss",
       "success": "Report dismissed"
     },
@@ -35,6 +41,23 @@
     "reason": "Reason",
     "reasonPlaceholder": "e.g. breach of § 5 (2) of the terms: offensive description",
     "reasonHint": "The person concerned receives the reason by email. It is also stored in the moderation log.",
+    "reasonInternal": "Only for the moderation log, nobody gets it by email.",
+    "reporterMessage": "Message to the person who reported (optional)",
+    "reporterMessageHint": "They always learn what was decided. They do not get to read your reason.",
+    "ban": {
+      "hideContent": "Hide the items and questions of this account",
+      "info": "Open reservations and price offers for the items end, the buyers are told. Items already dropped off can still be sold and settled by the bazaar team. If you unblock the account, everything is visible again except reported items and questions.",
+      "and": " and ",
+      "products_one": "{{count}} item",
+      "products_other": "{{count}} items",
+      "questions_one": "{{count}} question",
+      "questions_other": "{{count}} questions",
+      "staysVisible": "Still visible to everyone: {{what}}.",
+      "reports_one": "The open report about it will be closed.",
+      "reports_other": "The {{count}} open reports about them will be closed.",
+      "events_one": "One bazaar of this account stays visible. If needed, block it separately under “Bazaars”.",
+      "events_other": "{{count}} bazaars of this account stay visible. If needed, block them separately under “Bazaars”."
+    },
     "restored": "Restriction lifted",
     "hiddenNow": "Currently hidden.",
     "visible": "Visible to everyone.",
@@ -98,6 +121,9 @@
     "restrictionLifted": "Restriction lifted",
     "liftRestriction": "Lift restriction",
     "deletedMeanwhile": "The content has been deleted in the meantime.",
+    "onItem": "About the item “{{title}}”",
+    "handledOtherwise": "Violation, handled otherwise",
+    "toReporter": "To the person who reported: {{text}}",
     "noViolation": "No violation"
   },
   "events": {
@@ -123,6 +149,7 @@
     "organizer": "Organizer",
     "status": "Status",
     "action": "Action",
+    "reviewText": "This bazaar is waiting for your review. Until then it is not public.",
     "blockedReason": "Blocked: {{reason}}",
     "unknown": "Unknown",
     "manage": "Manage",
@@ -180,6 +207,11 @@
     "unbanned": "Account unblocked",
     "error": "Error",
     "unban": "Unblock account",
+    "unbanTitle": "Unblock account?",
+    "unbanText": "The person can log in again and gets an email.",
+    "unbanContent": "Hidden with the block and visible again afterwards: {{products}} items, {{questions}} questions.",
+    "unbanStaysHidden_one": "One item that was hidden separately or reported stays hidden.",
+    "unbanStaysHidden_other": "{{count}} items that were hidden separately or reported stay hidden.",
     "history": "History",
     "on": "on {{date}}",
     "delete": "Delete permanently",
@@ -202,6 +234,7 @@
     "onlyHidden": "Only hidden items",
     "noProducts": "No items found.",
     "hidden": "Hidden: {{reason}}",
+    "questionHidden": "Hidden with the block of the account",
     "sold": "Sold",
     "visibleAgain": "Item visible again",
     "error": "Error",

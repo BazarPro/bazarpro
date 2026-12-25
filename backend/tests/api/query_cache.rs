@@ -490,3 +490,56 @@ async fn catalog_recovers_missed_parallel_sales_and_role_change(db: PgPool) {
     wait(&mut changes, &event_key).await;
     assert_eq!(app.request(request()).await.body["value"], json!([]));
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_first_name_of_a_deleted_account_leaves_the_questions_at_once(db: PgPool) {
+    let app = live_app(&db).await;
+    let organizer = fixtures::user(&db, "Orga").await;
+    let event = fixtures::event(
+        &db,
+        EventSpec {
+            start_hours: -1,
+            features: json!({ "questions": true }),
+            ..EventSpec::new("Basar", organizer)
+        },
+    )
+    .await;
+    let seller = fixtures::user(&db, "Seller").await;
+    let ski = fixtures::product(&db, seller, "Ski", 50.0).await;
+    fixtures::event_product(&db, event, ski, "available").await;
+    let asker = fixtures::session(&db, fixtures::user(&db, "Erika").await).await;
+    app.mutation(
+        "productQuestions.ask",
+        json!({ "productId": ski, "question": "Wie lang?" }),
+        Some(&asker),
+    )
+    .await
+    .ok();
+    let name = || async {
+        let args = json!({ "productId": ski });
+        let reply = app.query("productQuestions.listForProduct", args, None);
+        reply.await.body["value"][0]["askerName"].clone()
+    };
+    // The change of the question itself arrives a moment after its commit
+    for _ in 0..100 {
+        if name().await == "Erika" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(name().await, "Erika");
+
+    app.mutation(
+        "users.setDeleted",
+        json!({ "immediately": true }),
+        Some(&asker),
+    )
+    .await
+    .ok();
+    let deleted = std::time::Instant::now();
+    while name().await != "Jemand" {
+        // Far below the 10 seconds an answer lives without a change
+        assert!(deleted.elapsed() < Duration::from_secs(5), "still named");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}

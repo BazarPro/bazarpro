@@ -59,6 +59,7 @@
   "moderation": {
     "reason": "Begründung: {{reason}}",
     "appeal": "Wenn du die Entscheidung für falsch hältst, antworte uns über das Kontaktformular. Wir prüfen sie dann erneut.",
+    "contact": "Zum Kontaktformular",
     "viewProduct": "Artikel ansehen",
     "openEvent": "Basar öffnen",
     "productHidden": {
@@ -92,14 +93,28 @@
       "subject": "Dein {{brand}}-Konto wurde gesperrt",
       "heading": "Konto gesperrt",
       "text": "Wir haben dein Konto wegen eines Verstoßes gegen unsere Nutzungsbedingungen gesperrt.",
-      "appeal": "Wenn du die Entscheidung für falsch hältst, schreib uns über das Kontaktformular."
+      "content": "Deine Artikel und öffentlichen Fragen sind für andere ausgeblendet. Was du schon bei einem Basar abgegeben hast, kann das Team dort weiter verkaufen und mit dir abrechnen."
+    },
+    "unbanned": {
+      "subject": "Dein {{brand}}-Konto ist wieder frei",
+      "heading": "Sperre aufgehoben",
+      "text": "Wir haben die Sperre deines Kontos aufgehoben. Du kannst dich wieder anmelden. Was nur wegen der Sperre ausgeblendet war, ist wieder sichtbar.",
+      "link": "Anmelden"
     }
   },
   "report": {
+    "product": "Artikel",
+    "received": {
+      "subject": "Deine Meldung ist angekommen",
+      "heading": "Danke für deine Meldung",
+      "text": "Wir prüfen den Inhalt und schreiben dir, wie wir entschieden haben.",
+      "date": "Gemeldet am"
+    },
     "closed": {
       "subject": "Deine Meldung wurde bearbeitet",
       "heading": "Danke für deine Meldung",
       "resolved": "Wir haben deine Meldung geprüft und den Inhalt eingeschränkt.",
+      "handled": "Wir haben deine Meldung geprüft. Du hast recht, der Inhalt verstößt gegen unsere Regeln. Wir haben etwas dagegen unternommen.",
       "dismissed": "Wir haben deine Meldung geprüft. Der Inhalt verstößt aus unserer Sicht nicht gegen unsere Regeln und bleibt deshalb sichtbar.",
       "target": "Gemeldeter Inhalt"
     },
@@ -107,7 +122,6 @@
       "subject": "Neue Meldung: {{label}}",
       "heading": "Neue Meldung eingegangen",
       "text": "Ein Inhalt auf {{brand}} wurde gemeldet. Bitte prüfe ihn zeitnah.",
-      "content": "Inhalt",
       "reason": "Grund",
       "link": "Meldungen ansehen",
       "footnote": "Du erhältst diese E-Mail, weil du Administrator bei {{brand}} bist."
@@ -117,7 +131,7 @@
     "rejected": {
       "subject": "Dein Basar „{{title}}“ wurde nicht freigegeben",
       "heading": "Basar nicht freigegeben",
-      "text": "Wir haben deinen öffentlichen Basar geprüft und können ihn so leider nicht veröffentlichen.",
+      "text": "Wir haben deinen öffentlichen Basar „{{title}}“ geprüft und können ihn so leider nicht veröffentlichen.",
       "resubmit": "Du kannst den Basar anpassen und in den Einstellungen erneut zur Prüfung einreichen.",
       "link": "Basar öffnen"
     },

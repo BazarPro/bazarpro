@@ -59,6 +59,7 @@
   "moderation": {
     "reason": "Reason: {{reason}}",
     "appeal": "If you think the decision is wrong, reply via the contact form. We will review it again.",
+    "contact": "Open contact form",
     "viewProduct": "View item",
     "openEvent": "Open bazaar",
     "productHidden": {
@@ -92,14 +93,28 @@
       "subject": "Your {{brand}} account was suspended",
       "heading": "Account suspended",
       "text": "We suspended your account for violating our terms of use.",
-      "appeal": "If you think the decision is wrong, write to us via the contact form."
+      "content": "Your items and public questions are hidden from others. What you already dropped off at a bazaar can still be sold there, and the team settles up with you."
+    },
+    "unbanned": {
+      "subject": "Your {{brand}} account is active again",
+      "heading": "Suspension lifted",
+      "text": "We lifted the suspension of your account. You can sign in again. Whatever was hidden only because of the suspension is visible again.",
+      "link": "Sign in"
     }
   },
   "report": {
+    "product": "Item",
+    "received": {
+      "subject": "We received your report",
+      "heading": "Thank you for your report",
+      "text": "We will review the content and write to you with our decision.",
+      "date": "Reported on"
+    },
     "closed": {
       "subject": "Your report was handled",
       "heading": "Thank you for your report",
       "resolved": "We reviewed your report and restricted the content.",
+      "handled": "We reviewed your report. You are right, the content breaks our rules. We have taken action against it.",
       "dismissed": "We reviewed your report. In our view the content does not break our rules, so it stays visible.",
       "target": "Reported content"
     },
@@ -107,7 +122,6 @@
       "subject": "New report: {{label}}",
       "heading": "New report received",
       "text": "Content on {{brand}} was reported. Please review it soon.",
-      "content": "Content",
       "reason": "Reason",
       "link": "View reports",
       "footnote": "You get this email because you are an administrator at {{brand}}."
@@ -117,7 +131,7 @@
     "rejected": {
       "subject": "Your bazaar “{{title}}” was not approved",
       "heading": "Bazaar not approved",
-      "text": "We reviewed your public bazaar and unfortunately cannot publish it like this.",
+      "text": "We reviewed your public bazaar “{{title}}” and unfortunately cannot publish it like this.",
       "resubmit": "You can adjust the bazaar and submit it for review again in the settings.",
       "link": "Open bazaar"
     },

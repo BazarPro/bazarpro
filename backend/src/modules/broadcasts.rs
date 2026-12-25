@@ -318,11 +318,25 @@ async fn chosen_titles(ctx: &mut Ctx, event: Uuid, chosen: &Chosen) -> AppResult
     Ok(titles)
 }
 
+/// The mail and the list of messages say "Important" themselves; a subject that starts with
+/// it would say so twice.
+fn without_important(subject: &str) -> &str {
+    static MARK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)^((wichtig|important)\s*[:!–-]+\s*)+").unwrap());
+    match MARK.find(subject) {
+        Some(mark) => &subject[mark.end()..],
+        None => subject,
+    }
+}
+
 /// Emails the organizer's message to the sellers, text only. "Important" messages ignore
 /// the sellers' email settings.
 async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize> {
     let (user, event) = require_organizer(ctx, args.event_id.0).await?;
-    let subject = args.subject.trim().to_owned();
+    let subject = match args.important {
+        true => without_important(args.subject.trim()).to_owned(),
+        false => args.subject.trim().to_owned(),
+    };
     let body = args.body.trim().to_owned();
     if !(3..=MAX_SUBJECT).contains(&subject.chars().count()) {
         return Err(AppError::coded(

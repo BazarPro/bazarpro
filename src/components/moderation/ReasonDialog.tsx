@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import {
@@ -23,11 +23,15 @@ interface ReasonDialogProps {
   /** Receives the trimmed reason; the dialog closes when it resolves. */
   onConfirm: (reason: string) => Promise<void>;
   successMessage: string;
+  /** Who reads the reason; by default the person concerned */
+  reasonHint?: string;
+  /** Further choices below the reason */
+  children?: ReactNode;
 }
 
 /**
- * Asks an administrator for the reason of a moderation decision. The reason is sent to
- * the person concerned (statement of reasons) and stored in the moderation log.
+ * Asks an administrator for the reason of a moderation decision. The reason is stored in
+ * the moderation log and, unless `reasonHint` says otherwise, sent to the person concerned.
  */
 export function ReasonDialog({
   open,
@@ -37,6 +41,8 @@ export function ReasonDialog({
   confirmLabel,
   onConfirm,
   successMessage,
+  reasonHint,
+  children,
 }: ReasonDialogProps) {
   const { t } = useTranslation('admin');
   const [reason, setReason] = useState('');
@@ -72,9 +78,13 @@ export function ReasonDialog({
             placeholder={t('moderate.reasonPlaceholder')}
             rows={4}
             maxLength={1000}
+            aria-describedby="moderation-reason-hint"
           />
-          <p className="text-xs text-muted-foreground">{t('moderate.reasonHint')}</p>
+          <p id="moderation-reason-hint" className="text-xs text-muted-foreground">
+            {reasonHint ?? t('moderate.reasonHint')}
+          </p>
         </div>
+        {children}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel', { ns: 'common' })}

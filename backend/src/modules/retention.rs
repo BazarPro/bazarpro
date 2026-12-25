@@ -415,7 +415,8 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
             Some(retention.contact_message_days),
         ),
         (
-            "UPDATE reports SET reporter_email = NULL, reporter_id = NULL, details = ''
+            "UPDATE reports SET reporter_email = NULL, reporter_id = NULL, details = '',
+               reporter_message = NULL
              WHERE resolved_at < now() - make_interval(days => $1)
                AND (reporter_email IS NOT NULL OR reporter_id IS NOT NULL OR details <> '')",
             Some(retention.report_days),

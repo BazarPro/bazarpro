@@ -520,6 +520,9 @@ pub struct NotificationMail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub more: Option<Link>,
     pub footnote: Option<String>,
+    /// A decision of the moderation, also sent to a banned account
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moderation: bool,
     pub locale: Locale,
     pub unsubscribe: Option<Unsubscribe>,
 }
@@ -703,10 +706,18 @@ pub fn send_notification(
         if flags::get(&mut conn, flags::E2E_AUTH_SKIP_EMAIL, false).await? {
             return Ok(());
         }
-        // Delayed mails may come due after the user deleted the account or was banned
+        // Delayed mails may come due after the user deleted the account or was banned. The
+        // moderation tells a banned account why, so its own mails still go out.
         if let Some(user) = mail.user_id {
-            let blocked: Option<bool> = sql_scalar!(fetch_optional, &mut *conn, "SELECT COALESCE(status IN ('deleted', 'banned'), false) OR anonymized_at IS NOT NULL
-                 FROM users WHERE id = $1", user)
+            let blocked: Option<bool> = sql_scalar!(
+                fetch_optional,
+                &mut *conn,
+                "SELECT COALESCE(status = 'deleted' OR (status = 'banned' AND NOT $2), false)
+                   OR anonymized_at IS NOT NULL
+                 FROM users WHERE id = $1",
+                user,
+                mail.moderation
+            )
             .flatten();
             if blocked != Some(false) {
                 return Ok(());
@@ -825,6 +836,7 @@ mod tests {
             }),
             more: None,
             footnote: None,
+            moderation: false,
             locale: Locale::De,
             unsubscribe: None,
         };
@@ -862,6 +874,7 @@ mod tests {
             link: None,
             more: None,
             footnote: None,
+            moderation: false,
             locale: Locale::De,
             unsubscribe: None,
         };

@@ -564,7 +564,7 @@ async fn reject_event_for_admin(ctx: &mut Ctx, args: RejectArgs) -> AppResult<()
             subject: t.t("event.rejected.subject", &[("title", &title)]),
             heading: t.t("event.rejected.heading", &[]),
             paragraphs: vec![
-                t.t("event.rejected.text", &[]),
+                t.t("event.rejected.text", &[("title", &title)]),
                 t.t("moderation.reason", &[("reason", &reason)]),
                 t.t("event.rejected.resubmit", &[]),
             ],

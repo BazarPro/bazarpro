@@ -325,3 +325,27 @@ async fn nothing_to_send_without_recipients(db: PgPool) {
             .contains("niemanden erreichen")
     );
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_important_message_says_so_once(db: PgPool) {
+    let s = setup(db).await;
+    let subject = "Wichtig: wichtig! Abgabe erst ab 9 Uhr";
+    s.send(json!({ "subject": subject, "important": true }))
+        .await
+        .ok();
+    let mail = &s.queued().await[0].2;
+    assert_eq!(
+        mail["subject"],
+        "Wichtig: Abgabe erst ab 9 Uhr – Fahrradbörse"
+    );
+    let stored: String = scalar!(&s.db, "SELECT subject FROM event_broadcasts");
+    assert_eq!(stored, "Abgabe erst ab 9 Uhr");
+    // Without the mark it is the organizer's own word
+    s.send(json!({ "subject": subject })).await.ok();
+    let stored: i64 = scalar!(
+        &s.db,
+        "SELECT count(*) FROM event_broadcasts WHERE subject = $1",
+        subject
+    );
+    assert_eq!(stored, 1);
+}

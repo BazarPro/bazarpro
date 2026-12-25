@@ -103,6 +103,11 @@ export function AdminReportsPage() {
                         label
                       )}
                     </p>
+                    {target.productTitle && (
+                      <p className="break-words text-sm text-muted-foreground">
+                        {t('reports.onItem', { title: target.productTitle })}
+                      </p>
+                    )}
                     {target.ownerName && (
                       <p className="text-sm text-muted-foreground">
                         {t('reports.responsible')}{' '}
@@ -127,31 +132,49 @@ export function AdminReportsPage() {
                 </blockquote>
 
                 {report.status !== 'open' ? (
-                  <p className="text-sm text-muted-foreground">
-                    {report.status === 'resolved' ? t('reports.resolved') : t('reports.dismissed')}
-                    {report.resolvedAt
-                      ? t('reports.on', { date: formatDateTime(report.resolvedAt) })
-                      : ''}
-                    {report.resolverName ? t('reports.by', { name: report.resolverName }) : ''}
-                    {report.resolutionNote ? `: ${report.resolutionNote}` : ''}
-                  </p>
+                  <div className="space-y-1 break-words text-sm text-muted-foreground">
+                    <p>
+                      {report.status === 'resolved'
+                        ? t('reports.resolved')
+                        : t('reports.dismissed')}
+                      {report.resolvedAt
+                        ? t('reports.on', { date: formatDateTime(report.resolvedAt) })
+                        : ''}
+                      {report.resolverName ? t('reports.by', { name: report.resolverName }) : ''}
+                      {report.resolutionNote ? `: ${report.resolutionNote}` : ''}
+                    </p>
+                    {report.reporterMessage && (
+                      <p>{t('reports.toReporter', { text: report.reporterMessage })}</p>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {target.exists && !target.isRestricted && (
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() =>
-                          setRequest({
-                            kind: RESTRICT[report.targetType].kind,
-                            id: report.targetId,
-                            label,
-                            reportId: report._id,
-                          } as ModerationRequest)
-                        }
-                      >
-                        {t(RESTRICT[report.targetType].label)}
-                      </Button>
+                      <>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() =>
+                            setRequest({
+                              kind: RESTRICT[report.targetType].kind,
+                              id: report.targetId,
+                              label,
+                              reportId: report._id,
+                            } as ModerationRequest)
+                          }
+                        >
+                          {t(RESTRICT[report.targetType].label)}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setRequest({ kind: 'resolveReport', id: report._id, label })
+                          }
+                        >
+                          {t('reports.handledOtherwise')}
+                        </Button>
+                      </>
                     )}
                     {target.exists && target.isRestricted && (
                       <>
@@ -172,24 +195,27 @@ export function AdminReportsPage() {
                         >
                           {t('reports.markDone')}
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            attempt(async () => {
-                              const id = report.targetId;
-                              if (report.targetType === 'product') {
-                                await restoreProduct({ productId: id as Id<'products'> });
-                              } else if (report.targetType === 'event') {
-                                await restoreEvent({ eventId: id as Id<'events'> });
-                              } else if (report.targetType === 'user') {
-                                await unbanUser({ userId: id as Id<'users'> });
-                              }
-                            }, t('reports.restrictionLifted'))
-                          }
-                        >
-                          {t('reports.liftRestriction')}
-                        </Button>
+                        {/* A question hidden with the ban of its account has no switch of its own */}
+                        {report.targetType !== 'question' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              attempt(async () => {
+                                const id = report.targetId;
+                                if (report.targetType === 'product') {
+                                  await restoreProduct({ productId: id as Id<'products'> });
+                                } else if (report.targetType === 'event') {
+                                  await restoreEvent({ eventId: id as Id<'events'> });
+                                } else if (report.targetType === 'user') {
+                                  await unbanUser({ userId: id as Id<'users'> });
+                                }
+                              }, t('reports.restrictionLifted'))
+                            }
+                          >
+                            {t('reports.liftRestriction')}
+                          </Button>
+                        )}
                       </>
                     )}
                     {!target.exists && (

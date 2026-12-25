@@ -24,9 +24,15 @@
       "confirm": "Sperren",
       "success": "Nutzer gesperrt"
     },
+    "resolveReport": {
+      "title": "Verstoß, anders gelöst",
+      "description": "Der Inhalt verstößt gegen die Regeln, du hast ihn aber nicht ausgeblendet, sondern zum Beispiel das Konto gesperrt oder die Person angeschrieben.",
+      "confirm": "Abschließen",
+      "success": "Meldung erledigt"
+    },
     "dismissReport": {
       "title": "Meldung abweisen",
-      "description": "Der Inhalt bleibt sichtbar. Die meldende Person erhält deine Begründung per E-Mail.",
+      "description": "Der Inhalt bleibt sichtbar. Die meldende Person erfährt, dass wir keinen Verstoß sehen.",
       "confirm": "Abweisen",
       "success": "Meldung abgewiesen"
     },
@@ -35,6 +41,23 @@
     "reason": "Begründung",
     "reasonPlaceholder": "z. B. Verstoß gegen § 5 Abs. 2 der AGB: beleidigende Beschreibung",
     "reasonHint": "Die betroffene Person erhält die Begründung per E-Mail. Sie wird außerdem im Moderationsprotokoll gespeichert.",
+    "reasonInternal": "Nur für das Moderationsprotokoll, niemand bekommt sie zugeschickt.",
+    "reporterMessage": "Text an die meldende Person (freiwillig)",
+    "reporterMessageHint": "Wie entschieden wurde, erfährt sie in jedem Fall. Deine Begründung bekommt sie nicht zu lesen.",
+    "ban": {
+      "hideContent": "Artikel und Fragen dieses Kontos ausblenden",
+      "info": "Offene Reservierungen und Preisvorschläge für die Artikel enden, die Käufer bekommen Bescheid. Schon abgegebene Artikel kann das Team des Basars weiter verkaufen und abrechnen. Hebst du die Sperre auf, ist alles wieder sichtbar, außer gemeldeten Artikeln und Fragen.",
+      "and": " und ",
+      "products_one": "{{count}} Artikel",
+      "products_other": "{{count}} Artikel",
+      "questions_one": "{{count}} Frage",
+      "questions_other": "{{count}} Fragen",
+      "staysVisible": "Weiter für alle sichtbar: {{what}}.",
+      "reports_one": "Die offene Meldung dazu wird abgeschlossen.",
+      "reports_other": "Die {{count}} offenen Meldungen dazu werden abgeschlossen.",
+      "events_one": "Ein Basar dieses Kontos bleibt sichtbar. Sperre ihn bei Bedarf einzeln unter „Basare“.",
+      "events_other": "{{count}} Basare dieses Kontos bleiben sichtbar. Sperre sie bei Bedarf einzeln unter „Basare“."
+    },
     "restored": "Einschränkung aufgehoben",
     "hiddenNow": "Derzeit ausgeblendet.",
     "visible": "Für alle sichtbar.",
@@ -98,6 +121,9 @@
     "restrictionLifted": "Einschränkung aufgehoben",
     "liftRestriction": "Einschränkung aufheben",
     "deletedMeanwhile": "Der Inhalt wurde inzwischen gelöscht.",
+    "onItem": "Zum Artikel „{{title}}“",
+    "handledOtherwise": "Verstoß, anders gelöst",
+    "toReporter": "An die meldende Person: {{text}}",
     "noViolation": "Kein Verstoß"
   },
   "events": {
@@ -123,6 +149,7 @@
     "organizer": "Veranstalter",
     "status": "Status",
     "action": "Aktion",
+    "reviewText": "Dieser Basar wartet auf deine Prüfung. Bis dahin ist er nicht öffentlich.",
     "blockedReason": "Gesperrt: {{reason}}",
     "unknown": "Unbekannt",
     "manage": "Verwalten",
@@ -180,6 +207,11 @@
     "unbanned": "Konto entsperrt",
     "error": "Fehler",
     "unban": "Konto entsperren",
+    "unbanTitle": "Konto entsperren?",
+    "unbanText": "Die Person kann sich wieder anmelden und bekommt eine E-Mail.",
+    "unbanContent": "Mit der Sperre ausgeblendet und danach wieder sichtbar: {{products}} Artikel, {{questions}} Fragen.",
+    "unbanStaysHidden_one": "Ein einzeln ausgeblendeter oder gemeldeter Artikel bleibt ausgeblendet.",
+    "unbanStaysHidden_other": "{{count}} einzeln ausgeblendete oder gemeldete Artikel bleiben ausgeblendet.",
     "history": "Verlauf",
     "on": "am {{date}}",
     "delete": "Endgültig löschen",
@@ -202,6 +234,7 @@
     "onlyHidden": "Nur ausgeblendete Artikel",
     "noProducts": "Keine Artikel gefunden.",
     "hidden": "Ausgeblendet: {{reason}}",
+    "questionHidden": "Mit der Sperre des Kontos ausgeblendet",
     "sold": "Verkauft",
     "visibleAgain": "Artikel wieder sichtbar",
     "error": "Fehler",
