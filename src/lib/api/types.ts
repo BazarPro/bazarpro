@@ -1203,11 +1203,15 @@ export interface SourceSeller {
   conflict?: 'known' | 'excluded' | 'numberTaken';
 }
 
-/** The place a seller waits for bazaars around (#445) */
+/** What somebody waits for: bazaars to sell at, to shop at, or both (#487) */
+export type AlertInterest = 'sell' | 'shop' | 'both';
+
+/** The place somebody waits for bazaars around (#445) */
 export interface BazaarAlert {
   /** As the search shows it: "89073", "6900 (AT)", "Ulm" */
   place: string;
   radiusKm: number;
+  interest: AlertInterest;
   enabled: boolean;
 }
 
@@ -1289,11 +1293,15 @@ export interface Api {
     confirm: FunctionReference<'mutation', { token: string }, { joined: number; missed: string[] }>;
     withdraw: FunctionReference<'mutation', { token: string; entryId: string }, null>;
   };
-  /** Mails about newly opened registrations near a place (#445) */
+  /** Mails about new bazaars and opened registrations near a place (#445, #487) */
   bazaarAlerts: {
     getMine: FunctionReference<'query', EmptyObject, BazaarAlert | null>;
     /** Switches the mails on as well */
-    save: FunctionReference<'mutation', { place: string; radiusKm: number }, null>;
+    save: FunctionReference<
+      'mutation',
+      { place: string; radiusKm: number; interest: AlertInterest },
+      null
+    >;
     setEnabled: FunctionReference<'mutation', { enabled: boolean }, null>;
     remove: FunctionReference<'mutation', EmptyObject, null>;
   };

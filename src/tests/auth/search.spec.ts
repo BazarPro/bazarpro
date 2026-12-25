@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { runBackend } from '../utils';
-import { OTHER_BUYER, expectToast, login } from '../helpers/features';
+import { OTHER_BUYER, PASSWORD, expectToast, login } from '../helpers/features';
 
 /** The bazaar search: its results on the map (#446) and as mails about new ones (#445). */
 
@@ -41,7 +41,7 @@ test('the map opens a bazaar and shows the same part again on the way back', asy
   expect(new URL(page.url()).searchParams.get('pos')).toBe(position);
 });
 
-test('mails about new registrations nearby are switched on, changed and off', async ({ page }) => {
+test('mails about new bazaars nearby are switched on, changed and off', async ({ page }) => {
   await login(page, OTHER_BUYER);
   await page.goto('/browse-events?q=Ulm&km=50');
   await page.getByRole('button', { name: /^(Benachrichtigen|Mails zu neuen Basaren)/ }).click();
@@ -51,6 +51,7 @@ test('mails about new registrations nearby are switched on, changed and off', as
   await expect(dialog).toContainText('Diesen Ort kennen wir nicht.');
   await dialog.getByLabel('PLZ oder Ort').fill('ulm');
   await dialog.getByLabel('Umkreis').selectOption('50');
+  await dialog.getByRole('radio', { name: 'Einkaufen' }).click();
   await dialog.getByRole('button', { name: /^(E-Mails einschalten|Speichern)$/ }).click();
   await expect(dialog).toBeHidden();
   await expect(
@@ -59,7 +60,7 @@ test('mails about new registrations nearby are switched on, changed and off', as
 
   // The same in the account, where a switch pauses them
   await page.goto('/account#notifications');
-  const toggle = page.getByRole('checkbox', { name: 'Neue Anmeldungen in deiner Nähe' });
+  const toggle = page.getByRole('checkbox', { name: 'Neue Basare in deiner Nähe' });
   await expect(toggle).toBeChecked();
   // Shown at once, stored a moment later
   const saved = page.waitForResponse((response) => response.url().includes('/api/mutation/'));
@@ -71,5 +72,31 @@ test('mails about new registrations nearby are switched on, changed and off', as
   await page.getByRole('button', { name: 'Ändern' }).click();
   await page.getByRole('button', { name: 'Ort löschen' }).click();
   await expectToast(page, 'Du bekommst keine Mails zu neuen Basaren mehr.');
-  await expect(page.getByRole('button', { name: 'Neue Anmeldungen in deiner Nähe' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Neue Basare in deiner Nähe' })).toBeVisible();
+});
+
+test('a search without an account does not end in a dead end (#487)', async ({ page }) => {
+  await page.goto('/bazaars?q=Flensburg&km=10');
+  await expect(page.getByText(/Im Umkreis von 10 km gibt es gerade keinen Basar/)).toBeVisible();
+  await page.getByRole('link', { name: 'Bei neuen Basaren benachrichtigen' }).click();
+  await page.getByRole('textbox', { name: 'E-Mail-Adresse' }).fill(OTHER_BUYER);
+  await page.getByRole('textbox', { name: 'Passwort' }).fill(PASSWORD);
+  await page.getByTestId('button-login-submit').click();
+
+  // The place and the radius are still there
+  const dialog = page.getByRole('dialog', { name: 'Neue Basare per E-Mail' });
+  await expect(dialog.getByLabel('PLZ oder Ort')).toHaveValue('Flensburg');
+  await expect(dialog.getByLabel('Umkreis')).toHaveValue('10');
+  await expect(dialog.getByRole('radio', { name: 'Beides' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/browse-events\?q=Flensburg&km=10$/);
+});
+
+test('a bazaar is found by the name of its place', async ({ page }) => {
+  await page.goto('/bazaars');
+  await page.getByLabel('PLZ, Ort oder Name des Basars').fill('blautal');
+  await page.getByRole('button', { name: 'Suchen' }).click();
+  await expect(page.getByRole('link', { name: SKI_BAZAAR })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^\d+ Basare? mit „blautal“/ })).toBeVisible();
 });

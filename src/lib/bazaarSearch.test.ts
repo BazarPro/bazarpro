@@ -6,6 +6,7 @@ import {
   loadPlaces,
   locate,
   meetsCondition,
+  matchesName,
   searchBazaars,
   suggestPlaces,
   type Places,
@@ -45,6 +46,18 @@ const search = (events: Doc<'events'>[], query: string, extra: object = {}) =>
     now: NOW,
     ...extra,
   });
+
+describe('the name of a bazaar', () => {
+  const event = { title: 'Kinderbasar TSV', location: 'Lindenhalle', city: 'Bad Überkingen' };
+  it('is found by words of its title and place', () => {
+    for (const query of ['Lindenhalle', 'linden', 'tsv kinder', 'uberkingen']) {
+      expect(matchesName(event, query), query).toBe(true);
+    }
+    for (const query of ['Eichenhalle', 'tsv eiche', '  ']) {
+      expect(matchesName(event, query), query).toBe(false);
+    }
+  });
+});
 
 describe('bazaar search', () => {
   it('finds postal codes and towns of the five countries', () => {

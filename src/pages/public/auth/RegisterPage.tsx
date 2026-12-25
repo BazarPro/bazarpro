@@ -24,6 +24,7 @@ import { useLocation } from 'react-router-dom';
 import { apiErrorCode, appErrorData, getUserFacingErrorMessage } from '../../../lib/errors';
 import { setFlowSelectionOnboardingPending } from '../../../lib/onboardingTrigger';
 import { loginPath, safeRedirectPath } from '../../../lib/loginRedirect';
+import { wantsAlert } from '../../../lib/bazaarAlertPath';
 import { DEMO_URL } from '../../../lib/links';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -73,10 +74,10 @@ export function RegisterPage() {
     : (returnTo ?? BROWSE_EVENTS_PATH);
 
   useEffect(() => {
-    // Coming from the wizard the choice is made: the user is creating a bazaar
-    if (!redirectAfterLogin || isVerifying || joinEventId || returnTo === CREATE_DRAFT_PATH) {
-      return;
-    }
+    // Coming from the wizard the choice is made: the user is creating a bazaar. Whoever
+    // signs up for mails about new bazaars gets their form first, not a second dialog on it
+    const decided = returnTo === CREATE_DRAFT_PATH || wantsAlert(returnTo);
+    if (!redirectAfterLogin || isVerifying || joinEventId || decided) return;
     setFlowSelectionOnboardingPending();
   }, [redirectAfterLogin, isVerifying, joinEventId, returnTo]);
 

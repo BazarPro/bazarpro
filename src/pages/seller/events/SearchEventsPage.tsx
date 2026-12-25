@@ -14,6 +14,7 @@ import {
   BazaarResultCard,
   BazaarResultsHeading,
   BazaarSearchEmpty,
+  BazaarsWithoutPlace,
 } from '../../../components/events/BazaarSearch';
 import {
   BazaarDisplaySwitch,
@@ -94,7 +95,7 @@ export function SearchEventsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <BazaarResultsHeading search={search} id="bazaar-results" />
               <div className="flex flex-wrap items-center gap-2">
-                <BazaarAlertButton search={search} />
+                {results.length > 0 && <BazaarAlertButton search={search} />}
                 <BazaarDisplaySwitch search={search} />
               </div>
             </div>
@@ -163,8 +164,9 @@ export function SearchEventsPage() {
                 </div>
               </BazaarResultsView>
             ) : (
-              <BazaarSearchEmpty search={search} />
+              <BazaarSearchEmpty search={search} alert={<BazaarAlertButton search={search} />} />
             )}
+            <BazaarsWithoutPlace search={search} />
           </>
         )}
       </section>

@@ -13,7 +13,7 @@
     "buyer": "Meine Vorschläge und Fragen",
     "reminders": "Erinnerungen zum Basar",
     "organizer": "Nachrichten vom Veranstalter",
-    "nearby": "Neue Anmeldungen in deiner Nähe"
+    "nearby": "Neue Basare in deiner Nähe"
   },
   "common": {
     "unknown": "Unbekannt",
@@ -502,6 +502,17 @@
     }
   },
   "nearby": {
+    "shop": {
+      "one": {
+        "subject": "Neuer Basar: {{event}}",
+        "text": "„{{event}}“ findet in deiner Nähe statt. Alles zum Einkaufen steht auf der Seite des Basars."
+      },
+      "many": {
+        "subject": "{{count}} neue Basare in deiner Nähe",
+        "text": "In deiner Nähe gibt es {{count}} neue Basare:",
+        "sell": "Anmeldung für Verkäufer offen"
+      }
+    },
     "one": {
       "subject": "Anmeldung offen: {{event}}",
       "heading": "Neuer Basar in deiner Nähe",

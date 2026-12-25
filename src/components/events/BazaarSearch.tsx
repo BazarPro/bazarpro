@@ -152,7 +152,7 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
         className="flex flex-col gap-2 rounded-2xl border bg-card p-2 shadow-sm sm:flex-row sm:items-center"
       >
         <label htmlFor={fieldId} className="sr-only">
-          {t('finder.where')}
+          {t('finder.whereOrName')}
         </label>
         <div className="relative min-w-0 flex-1">
           <MapPin className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-primary" />
@@ -160,7 +160,7 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
             id={fieldId}
             value={text}
             onChange={(change) => setText(change.target.value)}
-            placeholder={t('finder.wherePlaceholder')}
+            placeholder={t('finder.whereOrNamePlaceholder')}
             list={listId}
             autoComplete="postal-code"
             enterKeyHint="search"
@@ -399,7 +399,9 @@ export function BazaarResultsHeading<E extends Doc<'events'>>({
             : t('finder.aroundAny', { place })
           : search.unknown
             ? t('finder.allUnknown')
-            : t(`finder.span.${search.when}`)}
+            : search.named
+              ? t('finder.withName', { name: search.query })
+              : t(`finder.span.${search.when}`)}
       </span>
     </h2>
   );
@@ -409,10 +411,13 @@ export function BazaarResultsHeading<E extends Doc<'events'>>({
 export function BazaarSearchEmpty<E extends Doc<'events'>>({
   search,
   onOrganize,
+  alert,
   noneText,
 }: {
   search: BazaarSearchState<E>;
   onOrganize?: () => void;
+  /** The way to a mail once there is a bazaar */
+  alert?: ReactNode;
   /** Without place and filters: why there is nothing */
   noneText?: string;
 }) {
@@ -428,7 +433,9 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
             ? t('finder.noneFiltered')
             : search.origin && search.radius
               ? t('finder.noneAround', { km: search.radius })
-              : (noneText ?? t('finder.noneAtAll'))}
+              : search.named
+                ? t('finder.noneNamed', { name: search.query })
+                : (noneText ?? t('finder.noneAtAll'))}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {search.filtered && (
@@ -441,7 +448,18 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
             {wider ? t('finder.widen', { km: wider }) : t('finder.anyDistance')}
           </Button>
         )}
+        {search.named && search.when !== 'past' && (
+          <Button variant="outline" onClick={() => search.setWhen('past')}>
+            {t('finder.showPast')}
+          </Button>
+        )}
       </div>
+      {alert && (
+        <div className="space-y-3">
+          <p className="max-w-md text-sm text-muted-foreground">{t('alert.emptyText')}</p>
+          {alert}
+        </div>
+      )}
       {onOrganize && (
         <div className="mt-2 border-t pt-5">
           <p className="font-semibold">{t('finder.organizeTitle')}</p>
@@ -450,6 +468,27 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
         </div>
       )}
     </div>
+  );
+}
+
+/** Below a search around a place: how many bazaars it cannot tell about. */
+export function BazaarsWithoutPlace<E extends Doc<'events'>>({
+  search,
+}: {
+  search: BazaarSearchState<E>;
+}) {
+  const { t } = useTranslation('events');
+  if (search.unplaced === 0) return null;
+  return (
+    <Notice
+      action={
+        <Button variant="outline" size="sm" onClick={() => search.search('')}>
+          {t('finder.showAll')}
+        </Button>
+      }
+    >
+      {t('finder.withoutPlace', { count: search.unplaced })}
+    </Notice>
   );
 }
 

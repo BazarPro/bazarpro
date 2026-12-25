@@ -195,8 +195,9 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
     description: 'Rundmails der Basare, bei denen du verkaufst. Wichtige Hinweise kommen trotzdem.',
   },
   nearby: {
-    title: 'Neue Anmeldungen in deiner Nähe',
-    description: 'Wenn du dich bei einem Basar im Umkreis ab jetzt als Verkäufer anmelden kannst.',
+    title: 'Neue Basare in deiner Nähe',
+    description:
+      'Wenn es im Umkreis einen neuen Basar gibt, zum Verkaufen, zum Einkaufen oder für beides.',
   },
 };
 

@@ -8,6 +8,13 @@ vi.mock('../../lib/api/react', () => ({
   useMutation: (fn: unknown) => (args: unknown) => mutations.run(getFunctionName(fn), args),
 }));
 
+// Radix radio buttons measure themselves; jsdom has no ResizeObserver
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 const close = vi.fn();
 const field = () => screen.getByLabelText('PLZ oder Ort');
 
@@ -33,6 +40,7 @@ describe('mails about new registrations nearby (#445)', () => {
     expect(mutations.run).toHaveBeenCalledWith('bazaarAlerts.save', {
       place: '89073',
       radiusKm: 50,
+      interest: 'both',
     });
   });
 
@@ -55,13 +63,14 @@ describe('mails about new registrations nearby (#445)', () => {
       <BazaarAlertDialog
         open
         onOpenChange={close}
-        alert={{ place: 'Ulm', radiusKm: 10, enabled: true }}
+        alert={{ place: 'Ulm', radiusKm: 10, interest: 'sell', enabled: true }}
         searched={{ place: 'Hamburg', radiusKm: 100, here: false }}
       />
     );
     expect(field()).toHaveValue('Ulm');
     expect(screen.getByLabelText('Umkreis')).toHaveValue('10');
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'Verkaufen' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Nicht mehr benachrichtigen' }));
     await waitFor(() => expect(close).toHaveBeenCalledWith(false));
     expect(mutations.run).toHaveBeenCalledWith('bazaarAlerts.remove', {});

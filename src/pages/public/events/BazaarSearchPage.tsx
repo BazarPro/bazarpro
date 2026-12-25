@@ -6,11 +6,13 @@ import {
   BazaarResultCard,
   BazaarResultsHeading,
   BazaarSearchEmpty,
+  BazaarsWithoutPlace,
 } from '../../../components/events/BazaarSearch';
 import {
   BazaarDisplaySwitch,
   BazaarResultsView,
 } from '../../../components/events/BazaarResultsView';
+import { BazaarAlertSignIn } from '../../../components/events/BazaarAlertButton';
 import { useBazaarSearch } from '../../../hooks/useBazaarSearch';
 import { CardGridSkeleton, Loading } from '../../../components/ui/loading';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
@@ -45,7 +47,11 @@ export function BazaarSearchPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <BazaarResultsHeading search={search} id="bazaar-results" />
-              <BazaarDisplaySwitch search={search} />
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Without results it stands there instead */}
+                {search.results.length > 0 && <BazaarAlertSignIn />}
+                <BazaarDisplaySwitch search={search} />
+              </div>
             </div>
             {search.results.length > 0 ? (
               <BazaarResultsView search={search} from={from}>
@@ -64,8 +70,10 @@ export function BazaarSearchPage() {
               <BazaarSearchEmpty
                 search={search}
                 onOrganize={() => navigate(START_PATHS.organizer)}
+                alert={<BazaarAlertSignIn hint />}
               />
             )}
+            <BazaarsWithoutPlace search={search} />
           </>
         )}
       </section>

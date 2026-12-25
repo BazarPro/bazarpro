@@ -86,8 +86,8 @@
         "description": "Messages from the bazaars where you sell. Important notices still reach you."
       },
       "nearby": {
-        "title": "New registrations near you",
-        "description": "When you can now register as a seller at a bazaar in your area.",
+        "title": "New bazaars near you",
+        "description": "When there is a new bazaar in your area, for selling, for shopping or for both.",
         "choose": "Choose place",
         "change": "Change"
       }

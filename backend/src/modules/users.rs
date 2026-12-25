@@ -547,6 +547,8 @@ struct ExportTimeSlot {
 struct ExportAlert {
     place: String,
     radius_km: i32,
+    /// sell, shop or both
+    interest: String,
     #[serde(with = "ms")]
     created_at: DateTime<Utc>,
 }
@@ -700,7 +702,7 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let bazaar_alert = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT place, radius_km, created_at FROM bazaar_alerts WHERE user_id = $1",
+        "SELECT place, radius_km, interest, created_at FROM bazaar_alerts WHERE user_id = $1",
         id
     );
     let volunteer_shifts = sql_as!(

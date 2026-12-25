@@ -42,7 +42,7 @@ pub enum Category {
     Buyer,
     Reminders,
     Organizer,
-    /// Newly opened registrations near the place the user saved (`bazaar_alerts`)
+    /// New bazaars and opened registrations near the place the user saved (`bazaar_alerts`)
     Nearby,
 }
 
@@ -78,7 +78,7 @@ impl Category {
             Self::Buyer => "Meine Vorschläge und Fragen",
             Self::Reminders => "Erinnerungen zum Basar",
             Self::Organizer => "Nachrichten vom Veranstalter",
-            Self::Nearby => "Neue Anmeldungen in deiner Nähe",
+            Self::Nearby => "Neue Basare in deiner Nähe",
         }
     }
 

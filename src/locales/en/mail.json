@@ -13,7 +13,7 @@
     "buyer": "My offers and questions",
     "reminders": "Bazaar reminders",
     "organizer": "Messages from the organizer",
-    "nearby": "New registrations near you"
+    "nearby": "New bazaars near you"
   },
   "common": {
     "unknown": "Unknown",
@@ -502,6 +502,17 @@
     }
   },
   "nearby": {
+    "shop": {
+      "one": {
+        "subject": "New bazaar: {{event}}",
+        "text": "“{{event}}” takes place near you. Its page has everything you need to know for shopping there."
+      },
+      "many": {
+        "subject": "{{count}} new bazaars near you",
+        "text": "There are {{count}} new bazaars near you:",
+        "sell": "registration for sellers open"
+      }
+    },
     "one": {
       "subject": "Registration open: {{event}}",
       "heading": "New bazaar near you",
