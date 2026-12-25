@@ -663,7 +663,7 @@ export type BuyerReceipt = Pick<
 > & {
   items: Pick<
     PurchaseReceipt['items'][number],
-    'title' | 'amount' | 'directSale' | 'cancelledAt'
+    'title' | 'amount' | 'listPrice' | 'discountPercent' | 'directSale' | 'cancelledAt'
   >[];
 };
 export type ProofSelection = { productId: string; coding?: string };

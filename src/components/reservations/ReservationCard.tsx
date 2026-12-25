@@ -202,7 +202,17 @@ function Receipt({ receipt }: { receipt: BuyerReceipt }) {
       <ul className="divide-y rounded-lg border text-sm">
         {receipt.items.map((item, index) => (
           <li key={index} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
-            <span className="min-w-0 font-medium wrap-anywhere">{item.title}</span>
+            <span className="min-w-0 font-medium wrap-anywhere">
+              {item.title}
+              {item.listPrice !== undefined && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {t(item.discountPercent ? 'receipt.discounted' : 'receipt.agreed', {
+                    price: formatPrice(item.listPrice),
+                    percent: item.discountPercent,
+                  })}
+                </span>
+              )}
+            </span>
             <span className="shrink-0 tabular-nums">{formatPrice(item.amount)} €</span>
           </li>
         ))}

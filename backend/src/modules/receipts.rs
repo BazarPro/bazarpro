@@ -75,6 +75,14 @@ const LINES: &str = "SELECT COALESCE(desk_sale_id, id) AS receipt, desk_sale_id 
            amount, direct_sale, payment_method, sold_at, cancelled_at, NULL, NULL, NULL
     FROM sale_cancellations WHERE event_id = $1";
 
+/// Why the buyer paid less than the label says (#489), of a line with its price as `amount`:
+/// `list_price` and, unless the price was agreed, `discount_percent`.
+const WHY_LESS: &str = "CASE WHEN list_price > amount THEN list_price END AS list_price,
+           -- An offline desk may have sold with an older discount than the one stored
+           CASE WHEN list_price > amount AND price_source = 'list'
+                  AND round(list_price * (1 - discount_percent / 100), 2) = amount
+             THEN discount_percent END AS discount_percent";
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ListArgs {
@@ -287,11 +295,7 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
         sqlx::AssertSqlSafe(format!(
             "SELECT title, seller_number, amount, direct_sale, cancelled_at, single, sold_at,
                     payment_method::text AS payment_method,
-                    CASE WHEN list_price > amount THEN list_price END AS list_price,
-                    -- An offline desk may have sold with an older discount than the one stored
-                    CASE WHEN list_price > amount AND price_source = 'list'
-                           AND round(list_price * (1 - discount_percent / 100), 2) = amount
-                      THEN discount_percent END AS discount_percent
+                    {WHY_LESS}
              FROM ({LINES}) lines WHERE receipt = $2
              ORDER BY cancelled_at IS NOT NULL, title, cancelled_at"
         )),
@@ -349,11 +353,15 @@ pub struct BuyerReceipt {
     total: Decimal,
 }
 
+#[skip_serializing_none]
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct BuyerItem {
     title: String,
     amount: Decimal,
+    /// As on the receipt of the desk, see `ReceiptItem`
+    list_price: Option<Decimal>,
+    discount_percent: Option<Decimal>,
     direct_sale: bool,
     #[serde(skip)]
     sold_at: DateTime<Utc>,
@@ -371,9 +379,14 @@ pub async fn for_buyer(
     let items: Vec<BuyerItem> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT COALESCE(product_title, '') AS title, total_amount AS amount, direct_sale,
-                created_at AS sold_at, payment_method::text AS payment_method
-         FROM purchases WHERE event_id = $1 AND desk_sale_id = $2 ORDER BY title, id",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT title, amount, direct_sale, sold_at, payment_method, {WHY_LESS}
+             FROM (SELECT id, COALESCE(product_title, '') AS title, total_amount AS amount,
+                          direct_sale, created_at AS sold_at, list_price, discount_percent,
+                          payment_method::text AS payment_method, price_source::text AS price_source
+                   FROM purchases WHERE event_id = $1 AND desk_sale_id = $2) lines
+             ORDER BY title, id"
+        )),
         event,
         desk_sale
     );

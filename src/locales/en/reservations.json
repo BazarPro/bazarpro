@@ -85,6 +85,8 @@
     "title": "Your receipt",
     "number": "No. {{number}}",
     "total": "Paid",
+    "discounted": "{{price}} € − {{percent}} % discount",
+    "agreed": "Agreed price instead of {{price}} €",
     "paid": {
       "cash": "Paid in cash on {{time}}",
       "card": "Paid by card on {{time}}",

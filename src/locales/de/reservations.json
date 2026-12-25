@@ -85,6 +85,8 @@
     "title": "Dein Beleg",
     "number": "Nr. {{number}}",
     "total": "Bezahlt",
+    "discounted": "{{price}} € − {{percent}} % Rabatt",
+    "agreed": "Vereinbarter Preis statt {{price}} €",
     "paid": {
       "cash": "Bar bezahlt am {{time}}",
       "card": "Mit Karte bezahlt am {{time}}",

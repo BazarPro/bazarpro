@@ -189,6 +189,11 @@ async fn reserved_confirmed_packed_and_picked_up(db: PgPool) {
     .await
     .ok();
     assert!(desk.purchase(ski).await.is_some());
+    // Sold with half the price off: the receipt says so (#489)
+    exec!(
+        &desk.db,
+        "UPDATE purchases SET list_price = 100, discount_percent = 50, price_source = 'list'"
+    );
     let done = view(&desk.app, &token).await;
     assert_eq!(done["status"], "pickedUp");
     // The receipt: what was paid, not what stayed behind (#493)
@@ -196,6 +201,8 @@ async fn reserved_confirmed_packed_and_picked_up(db: PgPool) {
     assert_eq!(receipt["total"], 50.0);
     assert_eq!(receipt["items"].as_array().unwrap().len(), 1);
     assert_eq!(receipt["items"][0]["title"], "Ski");
+    assert_eq!(receipt["items"][0]["listPrice"], 100.0);
+    assert_eq!(receipt["items"][0]["discountPercent"], 50.0);
     assert_eq!(receipt["paymentMethod"], "cash");
     assert!(receipt["soldAt"].is_number() && receipt["number"].is_string());
     assert!(receipt.get("cashier").is_none(), "{receipt}");

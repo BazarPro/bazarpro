@@ -18,7 +18,7 @@ export const boughtItems = <T extends Pick<BuyerReceipt, 'items'>>(receipt: T): 
   receipt.items.filter((item) => item.cancelledAt === undefined);
 
 /** Why the buyer paid less than the label says (#489): the discount or the agreed price */
-export function priceNote({ listPrice, discountPercent }: PurchaseReceipt['items'][number]) {
+export function priceNote({ listPrice, discountPercent }: BuyerReceipt['items'][number]) {
   if (listPrice === undefined) return undefined;
   const price = formatPrice(listPrice);
   return discountPercent

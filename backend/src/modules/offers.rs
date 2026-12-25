@@ -483,7 +483,9 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
                     )
                 }];
                 paragraphs.push(match &event_title {
-                    Some(event) => t.t("offer.accepted.payAt", &[("event", event), ("code", &code)]),
+                    Some(event) => {
+                        t.t("offer.accepted.payAt", &[("event", event), ("code", &code)])
+                    }
                     None => t.t("offer.accepted.payAtEvent", &[("code", &code)]),
                 });
                 if countered.is_some() {
