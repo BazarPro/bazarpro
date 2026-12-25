@@ -227,6 +227,7 @@
     "formatSmall": "Format Klein: {{perPage}} kleine Etiketten pro Seite",
     "reusable": "Nur QR-Code: Du kannst diese Etiketten beim nächsten Basar wiederverwenden.",
     "reusableUniversal": "Mit deinem festen Sortierzeichen: Diese Etiketten kannst du bei jedem Basar mit Universal-Etiketten wiederverwenden.",
+    "sortMark": "Das farbige Zeichen auf dem Etikett, etwa „7 L · KM · 27“, ist das Sortierzeichen: Daran erkennt das Team beim Zurückgeben, wem der Artikel gehört. Es ist keine Größe.",
     "startAtSmall": "Erstes freies Feld (kleine Etiketten)",
     "startAtStandard": "Erstes freies Feld (große Etiketten)",
     "startAt": "Erstes freies Feld auf dem Bogen",

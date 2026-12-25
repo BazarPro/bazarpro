@@ -59,6 +59,16 @@ describe('labels', () => {
     const titleLines = row.filter((c) => c.t.length > 3 && title.includes(c.t.replace('…', '')));
     expect(titleLines.map((c) => c.t)).toHaveLength(2);
 
+    // Two digits before the comma: a little smaller, but still in one row (#494)
+    for (const [size, price] of [
+      ['116', 12.5],
+      ['XXL', 45],
+    ] as const) {
+      const tight = texts(size, price);
+      const [left, right] = [size, labelPrice(price)].map((t) => tight.find((c) => c.t === t)!);
+      expect(left.y).toBe(right.y);
+    }
+
     const stacked = texts('134/140', 999.99);
     const [sizeStack, priceStack] = ['134/140', '999,99'].map(
       (t) => stacked.find((c) => c.t === t)!

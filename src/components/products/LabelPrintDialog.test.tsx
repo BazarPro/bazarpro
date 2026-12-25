@@ -76,6 +76,22 @@ describe('LabelPrintDialog', () => {
     );
   });
 
+  it('says what the sorting mark is, only where the labels carry one (#494)', async () => {
+    const { rerender } = render(
+      <LabelPrintDialog open onOpenChange={() => {}} events={events} products={products} />
+    );
+    expect(await screen.findByText(/ist das Sortierzeichen.*keine Größe/)).toBeInTheDocument();
+    loaded.value = { format: 'small', labels: [{ productId: 'p1' }] };
+    const given = () => (
+      <LabelPrintDialog open onOpenChange={() => {}} selection={['p1' as Id<'products'>]} />
+    );
+    rerender(given());
+    expect(screen.queryByText(/ist das Sortierzeichen/)).not.toBeInTheDocument();
+    loaded.value = { format: 'small', labels: [{ productId: 'p1', sortCode: 17 }] };
+    rerender(given());
+    expect(screen.getByText(/ist das Sortierzeichen/)).toBeInTheDocument();
+  });
+
   it('tells the seller when the labels of a bazaar can be reused', async () => {
     const reusable = {
       ...events[0],

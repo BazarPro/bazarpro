@@ -227,6 +227,7 @@
     "formatSmall": "Small format: {{perPage}} small labels per page",
     "reusable": "QR code only: you can reuse these labels at the next bazaar.",
     "reusableUniversal": "With your lasting sorting mark: you can reuse these labels at any bazaar with universal labels.",
+    "sortMark": "The coloured mark on the label, like “7 L · KM · 27”, is the sorting mark: it tells the team who an item belongs to when things go back. It is not a size.",
     "startAtSmall": "First free place (small labels)",
     "startAtStandard": "First free place (large labels)",
     "startAt": "First free place on the sheet",

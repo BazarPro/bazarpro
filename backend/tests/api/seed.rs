@@ -26,11 +26,11 @@ async fn new_accounts_get_two_starter_items(db: PgPool) {
         items,
         vec![
             (
-                "Mountainbike 'Rockrider' 26 Zoll".to_owned(),
+                "Beispiel: Mountainbike 'Rockrider' 26 Zoll".to_owned(),
                 "Sport".to_owned()
             ),
             (
-                "Fahrradhelm Gr. M (55-59cm) FLAIR".to_owned(),
+                "Beispiel: Fahrradhelm Gr. M (55-59cm) FLAIR".to_owned(),
                 "Sport".to_owned()
             ),
         ]

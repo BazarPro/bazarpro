@@ -123,8 +123,8 @@ async fn reservation_token(ctx: &mut Ctx, args: ReservationTokenArgs) -> AppResu
     Ok(token)
 }
 
-/// Two example items for a new account (flag is_create_products_on_signup_enabled),
-/// with the photos of the demo items if there are any.
+/// Two example items for a new account (flag is_create_products_on_signup_enabled), marked as
+/// such in their title (#494), with the photos of the demo items if there are any.
 async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
     let category: Option<Uuid> = sql_scalar!(
         fetch_optional,
@@ -137,15 +137,15 @@ async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()>
     };
     let items = [
         (
-            "Mountainbike 'Rockrider' 26 Zoll",
-            "Gut erhaltenes Mountainbike für Einsteiger. 21 Gänge, Federgabel vorne. Bremsen und Schaltung wurden erst kürzlich geprüft. Kleine Kratzer am Rahmen, aber technisch einwandfrei.",
+            "Beispiel: Mountainbike 'Rockrider' 26 Zoll",
+            "Nur ein Beispiel zum Ausprobieren, du kannst es ändern oder löschen. Gut erhaltenes Mountainbike für Einsteiger. 21 Gänge, Federgabel vorne. Bremsen und Schaltung wurden erst kürzlich geprüft. Kleine Kratzer am Rahmen, aber technisch einwandfrei.",
             "good",
             "145",
             "Mountainbike",
         ),
         (
-            "Fahrradhelm Gr. M (55-59cm) FLAIR",
-            "Sicherer Fahrradhelm der Marke FLAIR in Größe M (55-59cm). Verstellbar für optimalen Sitz. Inklusive Belüftungssystem und waschbarem Innenfutter. Der Helm ist sturzfrei und in sehr gutem Zustand.",
+            "Beispiel: Fahrradhelm Gr. M (55-59cm) FLAIR",
+            "Nur ein Beispiel zum Ausprobieren, du kannst es ändern oder löschen. Sicherer Fahrradhelm der Marke FLAIR in Größe M (55-59cm). Verstellbar für optimalen Sitz. Inklusive Belüftungssystem und waschbarem Innenfutter. Der Helm ist sturzfrei und in sehr gutem Zustand.",
             "very-good",
             "35",
             "Kindersitz",
