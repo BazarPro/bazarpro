@@ -4,6 +4,7 @@
  */
 import { TEXT_LIMITS } from '../shared/textLimits';
 import { fieldMaxLength, getCategoryFields, type CategoryField } from '../shared/categoryFields';
+import { isForItems } from '../shared/categoryTree';
 import { isPriceInRange, PRODUCT_CONDITIONS, type ProductContitions } from '../shared/constants';
 
 /** What a column of the file holds; `description` may be chosen for several columns. */
@@ -20,6 +21,8 @@ export type ImportTarget = (typeof IMPORT_TARGETS)[number];
 
 /** Same limit as MAX_IMPORT_ITEMS in backend/src/modules/walk_in_sellers.rs */
 export const MAX_IMPORT_ITEMS = 1000;
+/** Same limit as MAX_ITEMS in backend/src/modules/item_import.rs */
+export const MAX_OWN_IMPORT_ITEMS = 500;
 
 export type CsvTable = {
   header: string[];
@@ -196,6 +199,7 @@ export type ImportProblem =
   | { code: 'priceTooHigh' }
   | { code: 'categoryUnknown'; value: string }
   | { code: 'categoryMissing' }
+  | { code: 'categoryIsMain'; value: string }
   | { code: 'conditionUnknown'; value: string }
   | { code: 'conditionMissing' }
   | { code: 'sizeTooLong'; value: string; max: number };
@@ -217,7 +221,11 @@ export function buildImportRows(
   conditionTitles: Record<ProductContitions, string>
 ): ImportRow[] {
   const byName = new Map<string, ImportCategory>();
-  for (const category of categories) {
+  // One for items comes before a main category of the same name
+  const sorted = [...categories].sort(
+    (a, b) => Number(isForItems(b._id, categories)) - Number(isForItems(a._id, categories))
+  );
+  for (const category of sorted) {
     for (const name of [category.label, category.translations?.en]) {
       const key = name?.trim().toLowerCase();
       if (key && !byName.has(key)) byName.set(key, category);
@@ -249,6 +257,9 @@ export function buildImportRows(
     if (categoryText) {
       const category = byName.get(categoryText.toLowerCase());
       if (!category) return fail({ code: 'categoryUnknown', value: categoryText });
+      if (!isForItems(category._id, categories)) {
+        return fail({ code: 'categoryIsMain', value: categoryText });
+      }
       categoryId = category._id;
     }
     if (!categoryId) return fail({ code: 'categoryMissing' });
@@ -264,7 +275,9 @@ export function buildImportRows(
     const descriptionParts = targets.flatMap((target, i) => {
       const value = (row[i] ?? '').trim();
       if (target !== 'description' || !value) return [];
-      return table.header[i] ? [`${table.header[i]}: ${value}`] : [value];
+      // "Beschreibung: blau" says nothing more than "blau"
+      const name = table.header[i]?.trim();
+      return name && !/^(beschreibung|description)$/i.test(name) ? [`${name}: ${value}`] : [value];
     });
 
     let attributes: Record<string, string> | undefined;

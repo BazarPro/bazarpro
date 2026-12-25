@@ -48,6 +48,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { isCategoryAllowed } from '../../../shared/categoryTree';
+import { fitting, fullPlace } from '../../../lib/itemPlaces';
+import { useItemPlaces } from '../../../hooks/useItemPlaces';
+import { lazyDialog } from '../../../lib/lazyPage';
+
+/** Reads files and shares its texts with the team's imports: loaded when opened (#417) */
+const MyItemsImportDialog = lazyDialog(
+  () => import('./components/MyItemsImportDialog'),
+  'MyItemsImportDialog'
+);
 
 /**
  * Main Product List View for the Users Producs
@@ -106,6 +115,7 @@ export function MyProductsPage() {
   const [missingLabelsOpen, setMissingLabelsOpen] = useState(false);
   const [isBulkSelectionEnabled, setIsBulkSelectionEnabled] = useState(false);
   const [isLabelDialogOpen, setIsLabelDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   // Items that lack e.g. a photo for the target events, and the save that waits for them
   const [completion, setCompletion] = useState<{
     items: ProductToComplete[];
@@ -279,6 +289,19 @@ export function MyProductsPage() {
     ).length;
     return placesLeft - added + freed;
   })();
+  // The own limits, in total and per category (#426), after this selection as well
+  const categoriesOf = (ids: Id<'products'>[]) =>
+    ids.flatMap((id) => productsById.get(id)?.productCategory ?? []);
+  const ownPlaces = useItemPlaces(
+    eventSelectionEventId,
+    categoriesOf(selectedProducts.filter((id) => !assignedProductIds.has(id))),
+    categoriesOf(
+      [...assignedSelectableIds].filter(
+        (id) =>
+          !selectedProducts.includes(id) && eventProductStatusMap.get(id as string) === 'announced'
+      )
+    )
+  );
   const isNewAtEvent = (productId: Id<'products'>) =>
     isEventSelectionMode && !assignedProductIds.has(productId);
 
@@ -309,6 +332,14 @@ export function MyProductsPage() {
       }
       if (isSelectionLocked(productId)) {
         toast.error(t('myProducts.cannotUnregister'));
+        return;
+      }
+      const full =
+        isNewAtEvent(productId) &&
+        !selectedProducts.includes(productId) &&
+        fullPlace(ownPlaces.places, product.productCategory, categoryList);
+      if (full) {
+        toast.error(ownPlaces.fullText(full));
         return;
       }
     }
@@ -632,6 +663,12 @@ export function MyProductsPage() {
       if (fitting.length < adding.length) toast.error(t('myProducts.noPlaceLeft'));
       adding = fitting;
     }
+    if (isEventSelectionMode) {
+      const items = adding.flatMap((id) => (isNewAtEvent(id) ? (productsById.get(id) ?? []) : []));
+      const { fit, full } = fitting(items, ownPlaces.places, categoryList);
+      if (full) toast.error(ownPlaces.fullText(full));
+      adding = adding.filter((id) => !isNewAtEvent(id) || fit.some((item) => item._id === id));
+    }
     setSelectedProducts((prev) => [...prev, ...adding]);
   };
   const selectAll =
@@ -668,6 +705,7 @@ export function MyProductsPage() {
         )}
         <MyProductsPageHeader
           onCreateProduct={onCreateProduct}
+          onImport={() => setIsImportOpen(true)}
           onPrintBasketLabel={printBasketLabel}
           onPrintLabels={
             products?.some((p) => !p.sold) ? () => setIsLabelDialogOpen(true) : undefined
@@ -808,6 +846,7 @@ export function MyProductsPage() {
                       : placesAfterSelection === 0
                         ? t('myProducts.marketFull')
                         : t('myProducts.placesLeft', { count: placesAfterSelection }),
+                  ...ownPlaces.texts,
                   itemDeadline,
                 ]
                   .filter(Boolean)
@@ -1005,7 +1044,15 @@ export function MyProductsPage() {
         />
       )}
 
+      <MyItemsImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+
       <BulkEventAssignmentDialog
+        newCategoriesAt={(eventId) =>
+          selectedProducts.flatMap((id) => {
+            const product = productsById.get(id);
+            return product && !product.eventIds?.includes(eventId) ? product.productCategory : [];
+          })
+        }
         open={isBulkEventDialogOpen}
         onOpenChange={setIsBulkEventDialogOpen}
         selectedCount={selectedProducts.length}

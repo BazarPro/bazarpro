@@ -269,6 +269,16 @@
     "labelMarkSellerNumberHint": "Helfer sortieren nach der Nummer zurück. Stammverkäufer behalten ihre Nummer, auch beim Import aus einem anderen Programm.",
     "labelMarkSellerNumberWarning": "Diese Etiketten gelten nur bei diesem Basar. Für jeden anderen müssen Verkäufer neue drucken. Mit Universal-Etiketten entfällt das."
   },
+  "categoryLimits": {
+    "title": "Grenzen für einzelne Kategorien (optional)",
+    "hint": "Höchstzahl pro Verkäufer, z. B. 3 Paar Schuhe. Eine Grenze für eine Oberkategorie zählt alle Unterkategorien zusammen. Die Grenze für alle Artikel gilt weiter. Artikel, die das Team vor Ort erfasst, zählen nicht dagegen.",
+    "field": "Höchstzahl für {{category}}",
+    "sub": "Unterkategorien",
+    "openSub": "Grenzen für Unterkategorien von {{category}}",
+    "count_one": "{{count}} Grenze",
+    "count_other": "{{count}} Grenzen",
+    "locked": "Verkäufer haben sich schon angemeldet: Neue Grenzen sind nicht mehr möglich."
+  },
   "logistics": {
     "title": "Abgabe & Abholung",
     "intro": "Verkäufer mit angemeldeten Artikeln bekommen am Vorabend um 18 Uhr eine Mail mit allen Infos. Alle, die noch nicht abgerechnet sind, bekommen eine Erinnerung an die Abholung: direkt nach dem Basar oder, wenn die Abholung später beginnt, 2 Stunden davor.",
@@ -435,6 +445,7 @@
     "itemRegistrationClosed": "Geschlossen",
     "untilTime": "bis {{time}} Uhr",
     "maxItemsTotal": "Höchstens {{count}} Artikel insgesamt",
+    "maxItemsPerCategory": "Höchstens pro Verkäufer: {{limits}}",
     "maxFees": "Höchstens {{amount}} € Gebühren pro Verkäufer",
     "feeGroups_one": "Gebührengruppe: {{groups}}",
     "feeGroups_other": "Gebührengruppen: {{groups}}",
@@ -769,6 +780,45 @@
     "showAutoReturned": "Nur diese anzeigen",
     "showAllReturned": "Alle anzeigen"
   },
+  "setupPlan": {
+    "open": "Aufbau planen",
+    "title": "Aufbau planen",
+    "text": "So viele Artikel kommen je Kategorie und Größe. Damit planst du Tische und Kleiderstangen.",
+    "list": "Zur Artikelliste",
+    "print": "Als PDF drucken",
+    "mode": "Was gezählt wird",
+    "modes": {
+      "registered": "Angemeldet",
+      "accepted": "Angenommen"
+    },
+    "counted": {
+      "registered": "Angemeldete Artikel",
+      "accepted": "Angenommene Artikel"
+    },
+    "modeHint": "„Angemeldet“ zählt alle Artikel des Basars. „Angenommen“ zählt nur, was wirklich abgegeben wurde, auch wenn es schon verkauft oder zurückgegeben ist. Abgelehnte und abgemeldete Artikel zählen nie mit.",
+    "asOf": "Stand: {{time}}",
+    "total_one": "{{count}} Artikel insgesamt",
+    "total_other": "{{count}} Artikel insgesamt",
+    "items_one": "{{count}} Artikel",
+    "items_other": "{{count}} Artikel",
+    "none": "Noch keine Artikel angemeldet",
+    "noneAccepted": "Noch keine Artikel angenommen",
+    "withoutSize": "Ohne Größe",
+    "size": "Größe {{size}}",
+    "direct": "Ohne Unterkategorie",
+    "categoryLink_one": "{{category}}: {{count}} Artikel ansehen",
+    "categoryLink_other": "{{category}}: {{count}} Artikel ansehen",
+    "sizeLink_one": "{{category}}, Größe {{size}}: {{count}} Artikel ansehen",
+    "sizeLink_other": "{{category}}, Größe {{size}}: {{count}} Artikel ansehen",
+    "withoutSizeLink_one": "{{category}}, ohne Größe: {{count}} Artikel ansehen",
+    "withoutSizeLink_other": "{{category}}, ohne Größe: {{count}} Artikel ansehen",
+    "back": "Zur Übersicht",
+    "clear": "Filter löschen",
+    "pdfCategory": "Kategorie",
+    "pdfSizes": "Größe: Anzahl",
+    "pdfTotal": "Summe",
+    "pdfFile": "Aufbau"
+  },
   "confirm": {
     "undoSaleTitle": "Verkauf wirklich stornieren?",
     "undoSaleText": "Der Verkauf von „{{title}}“ wird gelöscht und der Artikel ist wieder verfügbar. Gib dem Käufer {{money}} zurück und nimm den Artikel wieder entgegen.",
@@ -895,6 +945,7 @@
         "priceMissing": "Preis „{{value}}“ ist keine Zahl",
         "priceTooHigh": "Preis zu hoch für das Etikett",
         "categoryUnknown": "Kategorie „{{value}}“ gibt es nicht",
+        "categoryIsMain": "„{{value}}“ hat Unterkategorien. Nimm eine davon.",
         "categoryMissing": "Keine Kategorie",
         "conditionUnknown": "Zustand „{{value}}“ unbekannt",
         "conditionMissing": "Kein Zustand",
@@ -1312,6 +1363,8 @@
       "logistics": "Abgabe & Abholung",
       "logisticsDirect": "Aufbau & Abbau",
       "contact": "Kontakt",
+      "categoryLimits_one": "{{count}} Grenze für Kategorien",
+      "categoryLimits_other": "{{count}} Grenzen für Kategorien",
       "categoryCount_one": "{{count}} Kategorie",
       "categoryCount_other": "{{count}} Kategorien",
       "maxItems_one": "max. {{count}} Artikel pro Verkäufer",

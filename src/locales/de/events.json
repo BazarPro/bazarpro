@@ -259,6 +259,7 @@
     "exampleCommission": "{{amount}} Provision",
     "exampleIntakeFee": "{{amount}} Annahmegebühr",
     "maxItems": "Bis zu {{max}} Artikel pro Verkäufer",
+    "maxItemsCategory": "Höchstens pro Verkäufer: {{limits}}",
     "photosRequired": "Mindestens ein Foto pro Artikel",
     "noPublicCatalog": "Deine Artikel stehen nicht online",
     "discounts": "Rabatte bis {{percent}} % während des Basars",

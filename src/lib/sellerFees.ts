@@ -9,6 +9,7 @@ import i18n, { currentLocale } from '../i18n';
 import { dateLocale } from '../i18n/format';
 import { requirableFields, type CategoryField } from '../shared/categoryFields';
 import { categoryFieldText } from '../i18n/categoryFields';
+import { categoryLimitText } from '../i18n/categories';
 import { countryName } from '../i18n/countries';
 import { formatRegion, postalRegion } from '../shared/postalCodes';
 import type { Id } from './api/types';
@@ -322,7 +323,8 @@ export interface SellerRule {
  */
 export function describeSellerRules(
   event: SellerConditionsEvent,
-  fieldDefinitions?: readonly CategoryField[]
+  fieldDefinitions?: readonly CategoryField[],
+  categories?: Parameters<typeof categoryLimitText>[1]
 ): { duties: SellerRule[]; options: SellerRule[] } {
   const features = resolveEventFeatures(event);
   const rule = (key: string, values?: Record<string, unknown>, details?: string): SellerRule => ({
@@ -340,6 +342,8 @@ export function describeSellerRules(
   if (features.maxItemsPerSeller) {
     duties.push(rule('maxItems', { max: features.maxItemsPerSeller }));
   }
+  const limits = categoryLimitText(features.maxItemsPerCategory, categories);
+  if (limits) duties.push(rule('maxItemsCategory', { limits }));
   if (features.maxItemsTotal) {
     const left = event.itemPlacesLeft;
     duties.push({

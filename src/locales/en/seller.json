@@ -49,9 +49,42 @@
     "labelsMissing_other": "{{count}} items have no printed label yet.",
     "printMissing": "Print missing labels"
   },
+  "itemPlaces": {
+    "total": "{{count}} of {{limit}} items left",
+    "category": "{{category}}: {{count}} of {{limit}} left",
+    "over_one": "{{count}} item too many (at most {{limit}})",
+    "over_other": "{{count}} items too many (at most {{limit}})",
+    "categoryOver": "{{category}}: {{count}} too many (at most {{limit}})",
+    "full": "You can register at most {{limit}} items here. No more are possible.",
+    "categoryFull": "You can register at most {{limit}} items from “{{category}}” here. No more are possible."
+  },
   "header": {
     "title": "My items",
-    "newProduct": "New item"
+    "newProduct": "New item",
+    "import": "Import from table"
+  },
+  "myImport": {
+    "title": "Import items from a table",
+    "text": "Choose your Excel or CSV file. The first row holds the column names. The items go to “My items”, not to any bazaar yet.",
+    "sampleHint": "No table yet?",
+    "sampleButton": "Download example file",
+    "item": "Item",
+    "price": "Price",
+    "all": "Select all rows",
+    "done_one": "{{count}} item imported",
+    "done_other": "{{count}} items imported",
+    "next": "Next you can register them for a bazaar.",
+    "sample": {
+      "file": "items-example.csv",
+      "title": "Title",
+      "price": "Price",
+      "size": "Size",
+      "category": "Category",
+      "condition": "Condition",
+      "description": "Description",
+      "item": "Example item {{number}}",
+      "note": "blue, hardly worn"
+    }
   },
   "empty": {
     "title": "No items found",

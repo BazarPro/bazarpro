@@ -1,6 +1,7 @@
 import { formatEventPlace } from '../../../../shared/eventJsonLd';
 import { useFormContext } from 'react-hook-form';
 import { itemRegistrationText } from '../../../../components/participation/itemRegistrationText';
+import { useItemPlaces } from '../../../../hooks/useItemPlaces';
 import { useNowPassing } from '../../../../hooks/useNowPassing';
 import {
   getItemRegistrationState,
@@ -23,6 +24,26 @@ interface MyProductSelectEventsProps {
   description?: string;
   /** Bazaars the item is announced for already: they can be ticked again after the deadline */
   announcedEvents?: readonly string[];
+  /** Categories of the items that would be new at the bazaar; default: the item of the form */
+  newCategoriesAt?: (eventId: string) => string[];
+}
+
+/** What is left of the seller's limits at a chosen bazaar (#426), with these items there. */
+function OwnPlaces({ eventId, added }: { eventId: string; added: string[] }) {
+  const { places, text } = useItemPlaces(eventId, added);
+  if (places.length === 0) return null;
+  return (
+    <ul className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+      {places.map((place) => (
+        <li
+          key={place.categoryId ?? 'total'}
+          className={cn(place.left < 0 && 'font-medium text-destructive')}
+        >
+          {text(place)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function MyProductSelectEvents({
@@ -31,6 +52,7 @@ export function MyProductSelectEvents({
   hideDisclaimer = false,
   description,
   announcedEvents = [],
+  newCategoriesAt,
 }: MyProductSelectEventsProps) {
   const { t } = useTranslation('seller');
   const formContext = useFormContext(); // Optional context
@@ -50,6 +72,10 @@ export function MyProductSelectEvents({
   };
 
   const selectedEvents: string[] = getSelectedEvents();
+  const formCategory = formContext?.watch('productCategory') as string | undefined;
+  const added = (eventId: string) =>
+    newCategoriesAt?.(eventId) ??
+    (formCategory && !announcedEvents.includes(eventId) ? [formCategory] : []);
   const allMyEvents = useQuery(api.events.getMyRegisteredEvents, { includePast: true });
 
   const now = useNowPassing((allMyEvents ?? []).map(itemRegistrationClosesAt));
@@ -117,6 +143,9 @@ export function MyProductSelectEvents({
                   <div className="text-xs text-muted-foreground">
                     {itemRegistrationText(event, now)}
                   </div>
+                )}
+                {!isPast && selectedEvents.includes(event._id) && (
+                  <OwnPlaces eventId={event._id} added={added(event._id)} />
                 )}
               </div>
             </label>

@@ -259,6 +259,7 @@
     "exampleCommission": "{{amount}} commission",
     "exampleIntakeFee": "{{amount}} intake fee",
     "maxItems": "Up to {{max}} items per seller",
+    "maxItemsCategory": "At most per seller: {{limits}}",
     "photosRequired": "At least one photo per item",
     "noPublicCatalog": "Your items are not listed online",
     "discounts": "Discounts of up to {{percent}} % during the bazaar",

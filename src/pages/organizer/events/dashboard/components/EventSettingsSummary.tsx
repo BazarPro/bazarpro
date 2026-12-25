@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useServiceLabel } from '../../../../../i18n/services';
 import { useRequirableFields } from '../../../../../hooks/useCategoryFields';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
-import { eventCategoryNames } from '../../../../../i18n/categories';
+import { categoryLimitText, eventCategoryNames } from '../../../../../i18n/categories';
 import { api } from '../../../../../lib/api/functions';
 import { useQuery } from '../../../../../lib/api/react';
 import { formatEventPlace } from '../../../../../shared/eventJsonLd';
@@ -97,6 +97,7 @@ export function EventSettingsSummary({
     minute: '2-digit',
   });
   const features = resolveEventFeatures(event);
+  const categoryLimits = categoryLimitText(features.maxItemsPerCategory, categoryList);
   const region = postalRegion(event.features);
   const logistics = event.sellerLogistics;
   const discountDetail = [
@@ -174,6 +175,8 @@ export function EventSettingsSummary({
           feature(true, t('summary.maxItems', { count: features.maxItemsPerSeller }))}
         {features.maxItemsTotal !== undefined &&
           feature(true, t('summary.maxItemsTotal', { count: features.maxItemsTotal }))}
+        {categoryLimits &&
+          feature(true, t('summary.maxItemsPerCategory', { limits: categoryLimits }))}
         {feature(
           true,
           features.labelFormat === 'small' ? t('summary.labelsSmall') : t('summary.labelsLarge')

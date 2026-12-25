@@ -269,6 +269,16 @@
     "labelMarkSellerNumberHint": "Helpers sort items back by the number. Regular sellers keep theirs, also when you import them from another program.",
     "labelMarkSellerNumberWarning": "These labels only work at this bazaar. Sellers have to print new ones for any other. Universal labels avoid that."
   },
+  "categoryLimits": {
+    "title": "Limits for single categories (optional)",
+    "hint": "Highest number per seller, e.g. 3 pairs of shoes. A limit for a main category counts all its sub-categories together. The limit for all items still applies. Items the team records on site do not count.",
+    "field": "Highest number for {{category}}",
+    "sub": "Sub-categories",
+    "openSub": "Limits for subcategories of {{category}}",
+    "count_one": "{{count}} limit",
+    "count_other": "{{count}} limits",
+    "locked": "Sellers have already registered: new limits are no longer possible."
+  },
   "logistics": {
     "title": "Drop-off & pickup",
     "intro": "Sellers with registered items get an email with all information at 6 pm the evening before. Everyone not yet settled gets a pickup reminder: right after the bazaar or, if pickup starts later, 2 hours before it.",
@@ -435,6 +445,7 @@
     "itemRegistrationClosed": "Closed",
     "untilTime": "until {{time}}",
     "maxItemsTotal": "At most {{count}} items in total",
+    "maxItemsPerCategory": "At most per seller: {{limits}}",
     "maxFees": "At most {{amount}} € of fees per seller",
     "feeGroups_one": "Fee group: {{groups}}",
     "feeGroups_other": "Fee groups: {{groups}}",
@@ -769,6 +780,45 @@
     "showAutoReturned": "Show only these",
     "showAllReturned": "Show all"
   },
+  "setupPlan": {
+    "open": "Plan the set-up",
+    "title": "Plan the set-up",
+    "text": "This many items come per category and size. Use it to plan tables and clothes rails.",
+    "list": "To the item list",
+    "print": "Print as PDF",
+    "mode": "What is counted",
+    "modes": {
+      "registered": "Registered",
+      "accepted": "Handed in"
+    },
+    "counted": {
+      "registered": "Registered items",
+      "accepted": "Handed-in items"
+    },
+    "modeHint": "“Registered” counts all items of the bazaar. “Handed in” only counts what was really brought, even if it is already sold or returned. Rejected and withdrawn items never count.",
+    "asOf": "As of {{time}}",
+    "total_one": "{{count}} item in total",
+    "total_other": "{{count}} items in total",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "none": "No items registered yet",
+    "noneAccepted": "No items handed in yet",
+    "withoutSize": "No size",
+    "size": "Size {{size}}",
+    "direct": "No sub-category",
+    "categoryLink_one": "{{category}}: show {{count}} item",
+    "categoryLink_other": "{{category}}: show {{count}} items",
+    "sizeLink_one": "{{category}}, size {{size}}: show {{count}} item",
+    "sizeLink_other": "{{category}}, size {{size}}: show {{count}} items",
+    "withoutSizeLink_one": "{{category}}, no size: show {{count}} item",
+    "withoutSizeLink_other": "{{category}}, no size: show {{count}} items",
+    "back": "To the overview",
+    "clear": "Clear filter",
+    "pdfCategory": "Category",
+    "pdfSizes": "Size: number",
+    "pdfTotal": "Total",
+    "pdfFile": "Set-up"
+  },
   "confirm": {
     "undoSaleTitle": "Really cancel the sale?",
     "undoSaleText": "The sale of “{{title}}” is deleted and the item is available again. Give the buyer {{money}} back and take the item back.",
@@ -895,6 +945,7 @@
         "priceMissing": "Price “{{value}}” is not a number",
         "priceTooHigh": "Price too high for the label",
         "categoryUnknown": "Category “{{value}}” does not exist",
+        "categoryIsMain": "“{{value}}” has sub-categories. Use one of them.",
         "categoryMissing": "No category",
         "conditionUnknown": "Unknown condition “{{value}}”",
         "conditionMissing": "No condition",
@@ -1312,6 +1363,8 @@
       "logistics": "Drop-off & pickup",
       "logisticsDirect": "Setup & teardown",
       "contact": "Contact",
+      "categoryLimits_one": "{{count}} category limit",
+      "categoryLimits_other": "{{count}} category limits",
       "categoryCount_one": "{{count}} category",
       "categoryCount_other": "{{count}} categories",
       "maxItems_one": "max. {{count}} item per seller",

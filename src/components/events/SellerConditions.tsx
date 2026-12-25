@@ -22,6 +22,8 @@ import { formatPrice } from '../../lib/utils';
 import { useCategoryFieldDefinitions } from '../../hooks/useCategoryFields';
 import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
+import { api } from '../../lib/api/functions';
+import { useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import { FeeGroupList, MyFeeGroup } from './FeeGroups';
 import { RegionMapLink } from './RegionMap';
@@ -49,7 +51,11 @@ export function SellerConditions({
   const { t } = useTranslation('events');
   const { lines, example } = describeSellerFees(event);
   const fieldDefinitions = useCategoryFieldDefinitions();
-  const { duties, options } = describeSellerRules(event, fieldDefinitions);
+  const categories = useQuery(
+    api.categories.getAllCategories,
+    event.features?.maxItemsPerCategory ? {} : 'skip'
+  );
+  const { duties, options } = describeSellerRules(event, fieldDefinitions, categories);
   const schedule = describeSellerSchedule(event);
   const groups = describeFeeGroups(event);
   // Beside the bazaar page the fees stay open, the rules behind one click

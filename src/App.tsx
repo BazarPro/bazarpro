@@ -191,6 +191,10 @@ const SellerManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SellerManagementPage'),
   'SellerManagementPage'
 );
+const SetupPlanPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/SetupPlanPage'),
+  'SetupPlanPage'
+);
 const ProductManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/ProductManagementPage'),
   'ProductManagementPage'
@@ -499,6 +503,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/products"
                               element={<ProductManagementPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/products/setup"
+                              element={<SetupPlanPage />}
                             />
                             <Route
                               path="/events/view/:eventId/checkout"
