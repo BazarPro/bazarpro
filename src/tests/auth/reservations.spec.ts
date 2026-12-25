@@ -115,6 +115,7 @@ test('an account finds its reservation and the receipt', async ({ page, browser 
   await page.goto(`/events/view/${eventId}/checkout`);
   await page.getByRole('button', { name: /Reservierung abrufen/ }).click();
   await page.getByLabel('Abholnummer oder Name').fill('1');
+  await expect(page.getByRole('button', { name: /1 Erika Muster/ })).toBeVisible();
   await page.getByLabel('Abholnummer oder Name').press('Enter');
   await page.getByLabel('600,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
