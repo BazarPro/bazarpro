@@ -128,6 +128,14 @@ const PickupPassPage = lazyPage(
   'PickupPassPage'
 );
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
+const MyReservationsPage = lazyPage(
+  () => import('./pages/account/MyReservationsPage'),
+  'MyReservationsPage'
+);
+const MyReservationPage = lazyPage(
+  () => import('./pages/account/MyReservationsPage'),
+  'MyReservationPage'
+);
 const ReservationPage = lazyPage(() => import('./pages/ReservationPage'), 'ReservationPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
 const MessagePage = lazyPage(() => import('./pages/messages/MessagePage'), 'MessagePage');
@@ -536,6 +544,11 @@ function App() {
                             <Route path="/my-products/take-along" element={<TakeAlongPage />} />
                             <Route path="/my-products/leftovers" element={<LeftoversPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
+                            <Route path="/my-reservations" element={<MyReservationsPage />} />
+                            <Route
+                              path="/my-reservations/:reservationId"
+                              element={<MyReservationPage />}
+                            />
                             <Route path="/messages/:messageId" element={<MessagePage />} />
                             <Route path="/products/new" element={<ProductForm />} />
                             <Route path="/products/edit/:productId" element={<ProductForm />} />

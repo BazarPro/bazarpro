@@ -323,6 +323,59 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
     }))
 }
 
+/// What the buyer reads of their own purchase: nothing the team alone needs, and no item
+/// that was undone.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuyerReceipt {
+    number: String,
+    #[serde(with = "ms")]
+    sold_at: DateTime<Utc>,
+    payment_method: String,
+    items: Vec<BuyerItem>,
+    total: Decimal,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct BuyerItem {
+    title: String,
+    amount: Decimal,
+    direct_sale: bool,
+    #[serde(skip)]
+    sold_at: DateTime<Utc>,
+    #[serde(skip)]
+    payment_method: String,
+}
+
+/// The receipt of a sale at the cash desk for who bought there. The caller checks that it is
+/// theirs. None once everything on it was undone.
+pub async fn for_buyer(
+    ctx: &mut Ctx,
+    event: Uuid,
+    desk_sale: Uuid,
+) -> sqlx::Result<Option<BuyerReceipt>> {
+    let items: Vec<BuyerItem> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT COALESCE(product_title, '') AS title, total_amount AS amount, direct_sale,
+                created_at AS sold_at, payment_method::text AS payment_method
+         FROM purchases WHERE event_id = $1 AND desk_sale_id = $2 ORDER BY title, id",
+        event,
+        desk_sale
+    );
+    Ok(items
+        .first()
+        .map(|first| (first.sold_at, first.payment_method.clone()))
+        .map(|(sold_at, payment_method)| BuyerReceipt {
+            number: receipt_number(desk_sale),
+            sold_at,
+            payment_method,
+            total: items.iter().map(|item| item.amount).sum(),
+            items,
+        }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

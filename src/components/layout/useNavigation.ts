@@ -28,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 import { useUserRole, type UserRole } from '../../context/UserRoleContext';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
 import { api } from '../../lib/api/functions';
-import { useQuery } from '../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
 import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
@@ -82,6 +82,11 @@ export function useNavigation({
     eventId ? { eventId } : 'skip'
   );
   const roles = useQuery(api.eventRoles.getMyRolesForEvent, eventId ? { eventId } : 'skip');
+  // An entry only for who reserved something (#493)
+  const reservations = useOptionalQuery(
+    api.reservations.getMine,
+    role === 'participant' ? {} : 'skip'
+  );
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -126,6 +131,9 @@ export function useNavigation({
       badgeLabel: 'sales',
       tab: true,
     },
+    ...(reservations?.length
+      ? [{ icon: ShoppingBag, label: t('menu.myReservations'), page: '/my-reservations' }]
+      : []),
     {
       icon: Search,
       label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),

@@ -79,5 +79,40 @@
       "team": "Vom Team herausgenommen",
       "closed": "Wieder frei"
     }
+  },
+  "receipt": {
+    "title": "Dein Beleg",
+    "number": "Nr. {{number}}",
+    "total": "Bezahlt",
+    "paid": {
+      "cash": "Bar bezahlt am {{time}}",
+      "card": "Mit Karte bezahlt am {{time}}",
+      "direct": "Direkt beim Verkäufer bezahlt am {{time}}"
+    },
+    "save": "Beleg als PDF",
+    "failed": "Der Beleg ließ sich nicht erstellen.",
+    "keep": "Den Beleg findest du hier bis {{days}} Tage nach dem Basar. Speichere ihn, wenn du ihn länger brauchst.",
+    "left": "Nicht mitgenommen"
+  },
+  "mine": {
+    "title": "Meine Reservierungen",
+    "none": "Du hast noch nichts reserviert",
+    "noneText": "Bei manchen Basaren kannst du Artikel vorher online reservieren. Was du mit der E-Mail-Adresse deines Kontos reservierst, steht dann hier.",
+    "find": "Basare finden",
+    "number": "Nr.",
+    "until": "Abholen bis {{time}}",
+    "items_one": "{{count}} Artikel",
+    "items_other": "{{count}} Artikel",
+    "unknownText": "Reservierungen löschen wir einige Tage nach dem Basar.",
+    "status": {
+      "pending": "Noch nicht bestätigt",
+      "confirmed": "Reserviert",
+      "packed": "Liegt bereit",
+      "pickedUp": "Abgeholt",
+      "cancelled": "Abgesagt",
+      "team": "Vom Team aufgehoben",
+      "expired": "Abgelaufen",
+      "lost": "Nicht mehr da"
+    }
   }
 }

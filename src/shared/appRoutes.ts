@@ -38,6 +38,8 @@ export const APP_ROUTES = [
   '/my-products/take-along',
   '/my-products/leftovers',
   '/my-sales',
+  '/my-reservations',
+  '/my-reservations/:reservationId',
   '/messages/:messageId',
   '/products/new',
   '/products/edit/:productId',

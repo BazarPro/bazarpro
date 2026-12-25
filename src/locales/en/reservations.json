@@ -79,5 +79,40 @@
       "team": "Taken out by the team",
       "closed": "Free again"
     }
+  },
+  "receipt": {
+    "title": "Your receipt",
+    "number": "No. {{number}}",
+    "total": "Paid",
+    "paid": {
+      "cash": "Paid in cash on {{time}}",
+      "card": "Paid by card on {{time}}",
+      "direct": "Paid directly to the seller on {{time}}"
+    },
+    "save": "Receipt as PDF",
+    "failed": "The receipt could not be created.",
+    "keep": "You find the receipt here until {{days}} days after the bazaar. Save it if you need it for longer.",
+    "left": "Not taken"
+  },
+  "mine": {
+    "title": "My reservations",
+    "none": "You have not reserved anything yet",
+    "noneText": "At some bazaars you can reserve items online beforehand. Whatever you reserve with the email address of your account then appears here.",
+    "find": "Find bazaars",
+    "number": "No.",
+    "until": "Pick up by {{time}}",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "unknownText": "We delete reservations some days after the bazaar.",
+    "status": {
+      "pending": "Not confirmed yet",
+      "confirmed": "Reserved",
+      "packed": "Ready for you",
+      "pickedUp": "Picked up",
+      "cancelled": "Cancelled",
+      "team": "Cancelled by the team",
+      "expired": "Expired",
+      "lost": "No longer available"
+    }
   }
 }

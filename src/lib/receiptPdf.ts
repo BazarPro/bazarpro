@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import { dateLocale } from '../i18n/format';
-import type { PurchaseReceipt } from './api/types';
+import type { BuyerReceipt } from './api/types';
 import { drawTable, fileSlug } from './pdfTable';
 import { savePdf } from './saveFile';
 import { formatPrice } from './utils';
@@ -14,11 +14,11 @@ const text = (key: string, values?: Record<string, unknown>) =>
   i18n.t(`receipts.${key}` as never, { ns: 'organizer', ...values }) as string;
 
 /** The buyer's items: what was undone is no part of the purchase any more. */
-export const boughtItems = (receipt: PurchaseReceipt) =>
+export const boughtItems = <T extends Pick<BuyerReceipt, 'items'>>(receipt: T): T['items'] =>
   receipt.items.filter((item) => item.cancelledAt === undefined);
 
 /** A direct sale was paid at the item; card and cash are only known for the desk's part. */
-export function paymentText(receipt: PurchaseReceipt): string {
+export function paymentText(receipt: BuyerReceipt): string {
   const items = boughtItems(receipt);
   const direct = items.filter((item) => item.directSale).length;
   const desk = text(receipt.paymentMethod);
@@ -33,7 +33,7 @@ export const receiptDate = (timestamp: number) =>
  * The receipt for the buyer once more (#433). Without what only the team needs: seller
  * numbers, who sold it, undone items and what is still to be settled.
  */
-export function buildReceiptPdf(receipt: PurchaseReceipt): jsPDF {
+export function buildReceiptPdf(receipt: BuyerReceipt): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = 20;
   const line = (value: string, size: number, bold = false, gap = 6) => {
@@ -72,5 +72,5 @@ export function buildReceiptPdf(receipt: PurchaseReceipt): jsPDF {
   return doc;
 }
 
-export const downloadReceipt = (receipt: PurchaseReceipt) =>
+export const downloadReceipt = (receipt: BuyerReceipt) =>
   savePdf(buildReceiptPdf(receipt), `${fileSlug(text('file'), receipt.number)}.pdf`);
