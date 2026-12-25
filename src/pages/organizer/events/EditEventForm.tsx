@@ -1633,7 +1633,8 @@ export function EditEventForm({
   const registrationOpen = useRegistrationOpen();
 
   // While a bazaar is set up, drop-off, pickup and the other times around it follow its
-  // date: picking the day suggests them on the same day, moving it moves them along
+  // date: picking the day suggests them on the same day, moving it moves them along. Later
+  // only the times of the reservations do, like `move_times` in the backend
   const lastEventTimes = useRef<EventTimes>({ startDate: '', endDate: '' });
   // Copied from an earlier bazaar: its picture and people come along, and its times count
   // as the last ones until the new date is picked
@@ -1644,7 +1645,6 @@ export function EditEventForm({
     setTakeOverState(next);
   };
   useEffect(() => {
-    if (isEditing) return;
     const values = methods.getValues();
     lastEventTimes.current = { startDate: values.startDate, endDate: values.endDate };
     const subscription = methods.watch((current, { name }) => {
@@ -1675,14 +1675,20 @@ export function EditEventForm({
         reservationsPickupUntil: features.reservationsPickupUntil ?? '',
       });
       if (!changes) return;
-      const extraDates = followExtraDates(
-        lastEventTimes.current.startDate,
-        next.startDate,
-        methods.getValues('features.extraDates')
-      );
+      const extraDates = isEditing
+        ? undefined
+        : followExtraDates(
+            lastEventTimes.current.startDate,
+            next.startDate,
+            methods.getValues('features.extraDates')
+          );
       lastEventTimes.current = next;
       if (extraDates) methods.setValue('features.extraDates', extraDates, { shouldDirty: true });
       for (const [key, value] of Object.entries(changes)) {
+        if (isEditing && !key.startsWith('reservations')) continue;
+        // Reserving has begun: it must not close again until a later start
+        const began = key === 'reservationsStartAt' && features.reservationsStartAt;
+        if (isEditing && began && new Date(began) <= new Date()) continue;
         const field =
           key === 'registrationStartsAt' ||
           key === 'registrationEndsAt' ||

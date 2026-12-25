@@ -135,8 +135,18 @@ pub fn move_times(features: &mut Value, before: &Event, to: DateTime<Utc>) {
         // Fields for date and time drop seconds
         let kept = matches!((old, new), (Some(old), Some(new)) if (old - new).abs() < 60_000.0);
         if let Some(at) = new.filter(|_| kept).and_then(from_ms) {
+            // Reserving has begun: it must not close again until a later start
+            if key == "reservationsStartAt" && at <= Utc::now() {
+                continue;
+            }
             let (local, by) = (at.with_timezone(&Berlin), Days::new(days.unsigned_abs()));
-            let moved = if days < 0 { local - by } else { local + by };
+            let moved = if days < 0 {
+                local.checked_sub_days(by)
+            } else {
+                local.checked_add_days(by)
+            };
+            // The clocks change: this time is missing or twice that day
+            let moved = moved.unwrap_or_else(|| local + Duration::days(days));
             features.insert(key.to_owned(), json!(moved.timestamp_millis()));
         }
     }
@@ -905,6 +915,10 @@ async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Confirmed> {
     }
     if let Some(number) = reservation.number {
         return Ok(Confirmed { number });
+    }
+    // Switched off meanwhile: the team would not see who comes (see `assert_unused`)
+    if !event.resolved_features().reservations {
+        return Err(AppError::bad_request("reservation.closed"));
     }
     // The update makes parallel confirmations wait for each other: no number twice
     let number: i32 = sql_scalar!(

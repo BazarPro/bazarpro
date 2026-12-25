@@ -510,6 +510,15 @@ fn no_items_reminder(event: &Event, now: DateTime<Utc>, t: T) -> Content {
     }
 }
 
+/// Neither items nor money wait for the seller at the bazaar. Fees are paid on site, also by
+/// who chose a transfer.
+fn nothing_left(event: &Event, payout: Decimal, transfer: bool, unsold: &[String]) -> bool {
+    transfer
+        && payout > Decimal::ZERO
+        && unsold.is_empty()
+        && !event.resolved_features().direct_sale
+}
+
 /// The reminder after the bazaar to pick up unsold items and the money. `unsold` without
 /// what stays as a donation; `transfer`: the money goes to the seller's account.
 pub fn pickup_reminder(
@@ -520,7 +529,6 @@ pub fn pickup_reminder(
     unsold: &[String],
     t: T,
 ) -> Content {
-    // Fees are paid on site, also by who chose a transfer
     let transfer = transfer && payout > Decimal::ZERO;
     let logistics = event.seller_logistics.clone().unwrap_or_default();
     let pickup = range(t, logistics.pickup_start, logistics.pickup_end);
@@ -555,8 +563,7 @@ pub fn pickup_reminder(
         paragraphs.push(t.t("reminder.pickup.byTransfer", &[]));
     }
     let place = event.place();
-    // Neither items nor money wait for them there
-    let nothing_left = transfer && unsold.is_empty() && !direct;
+    let nothing_left = nothing_left(event, payout, transfer, unsold);
     if nothing_left {
         paragraphs.push(t.t("reminder.pickup.nothingLeft", &[]));
     } else {
@@ -896,7 +903,10 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             vendor.user.id,
             |t: T| {
                 let mut mail = pickup_reminder(&event, sold, vendor.payout, transfer, &unsold, t);
-                let slot = slots.get(&vendor.user.id);
+                // Next to "nothing to pick up" a booked time would only confuse
+                let slot = slots
+                    .get(&vendor.user.id)
+                    .filter(|_| !nothing_left(&event, vendor.payout, transfer, &unsold));
                 mail.details
                     .extend(slot.map(|time| slots::reminder_detail(*time, t)));
                 mail

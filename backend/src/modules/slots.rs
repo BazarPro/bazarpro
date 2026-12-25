@@ -847,12 +847,15 @@ async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<()> {
     if confirmed {
         return Ok(());
     }
+    let event = load(ctx, event).await?;
+    if !event.resolved_features().time_slots {
+        return Err(AppError::bad_request("slots.off"));
+    }
     sql_exec!(
         ctx.conn(),
         "UPDATE slot_bookings SET confirm_by = NULL WHERE id = $1",
         id
     );
-    let event = load(ctx, event).await?;
     let made = booked(ctx, "b.id = $1", id).await?;
     tell(ctx, &event, &made, News::Booked).await?;
     ctx.touch(Topic::Slots(event.id));
@@ -1326,13 +1329,14 @@ async fn remove_booking(ctx: &mut Ctx, args: BookingArgs) -> AppResult<()> {
 }
 
 /// The slots cannot be switched off while somebody is expected: they would no longer see
-/// their booking, and the team not that they come.
+/// their booking, and the team not that they come. Places nobody confirmed do not count:
+/// `confirm` refuses them then.
 pub async fn assert_unused(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
     let used: bool = sql_scalar!(
         fetch_one,
         ctx.conn(),
         "SELECT EXISTS (SELECT 1 FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id
-                        WHERE b.event_id = $1 AND s.ends > now())",
+                        WHERE b.event_id = $1 AND s.ends > now() AND b.confirm_by IS NULL)",
         event
     );
     if used {

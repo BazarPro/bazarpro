@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../i18n';
@@ -144,7 +144,8 @@ describe('the shortcuts by phase (#431)', () => {
   const shortcuts = (
     rights: HelperPermission[],
     phase: FiguresPhase = 'sale',
-    features?: StoredEventFeatures
+    features?: StoredEventFeatures,
+    canLead = false
   ) => {
     render(
       <MemoryRouter>
@@ -153,7 +154,7 @@ describe('the shortcuts by phase (#431)', () => {
           phase={phase}
           volunteerPlan
           features={features}
-          canLead={false}
+          canLead={canLead}
           can={(permission) => rights.includes(permission)}
         />
       </MemoryRouter>
@@ -177,18 +178,19 @@ describe('the shortcuts by phase (#431)', () => {
     ]);
   });
   it('has the pages of what the bazaar has switched on', () => {
-    expect(
-      shortcuts(['sale'], 'sale', { applications: true, timeSlots: true, reservations: true })
-    ).toEqual([
+    const features = { applications: true, timeSlots: true, reservations: true };
+    // Who may not decide on applications does not see the way to them
+    expect(shortcuts(['sale'], 'sale', features)).toEqual([
       'Werbung',
       'Verkäufer',
-      'Bewerbungen',
       'Zeitfenster',
       'Einstellungen',
       'Reservierungen',
       'Kasse',
       'Einkäufe & Belege',
     ]);
+    cleanup();
+    expect(shortcuts([], 'sale', features, true)).toContain('Bewerbungen');
   });
   it('leads to the comparison once there is something to compare', () => {
     expect(shortcuts(['cashSummary'], 'wrapUp').slice(-2)).toEqual([

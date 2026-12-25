@@ -465,6 +465,22 @@ async fn places_nobody_confirms_are_free_again(db: PgPool) {
         .unwrap();
     assert_eq!(taken().await, [0]);
 
+    // They do not keep the slots switched on, and cannot be confirmed afterwards
+    bazaar.mails().await;
+    bazaar.reserve(&slots[0], "e@test.example", 1).await.ok();
+    let open = token(&bazaar.mails().await.remove(0).2);
+    for (on, code) in [(false, Some("slots.off")), (true, None)] {
+        let mut args = edit_args(&bazaar.app, &bazaar.organizer, bazaar.event).await;
+        args["features"] = json!({ "timeSlots": on });
+        bazaar
+            .app
+            .mutation("events.editEvent", args, Some(&bazaar.organizer))
+            .await
+            .ok();
+        assert_eq!(bazaar.confirm(&open).await.body["code"].as_str(), code);
+    }
+    exec!(&db, "DELETE FROM slot_bookings");
+
     // Not more than ten mails a day to one address, however slowly
     let mut refused = 0;
     for _ in 0..12 {

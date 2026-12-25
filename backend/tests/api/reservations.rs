@@ -5,7 +5,8 @@ use crate::events::edit_args;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use chrono::{Duration, Utc};
+use chrono::{Duration, TimeZone, Utc};
+use chrono_tz::Europe::Berlin;
 use common::desk::Desk;
 use common::{Reply, TestApp, fixtures};
 use serde_json::{Value, json};
@@ -846,5 +847,60 @@ async fn a_moved_bazaar_takes_its_reservations_along(db: PgPool) {
     with_token(&desk.app, "reservations.cancel", &token)
         .await
         .ok();
+    // Who only reserved does not count, and can no longer confirm
+    let (skates, _) = desk.item("Skates", 10.0).await;
+    reserve(&desk, &[skates], "late@example.org").await.ok();
+    let late = self::token(&desk.app, "late@example.org").await;
     edit(0, off).await.ok();
+    let refused = with_token(&desk.app, "reservations.confirm", &late).await;
+    assert_eq!(refused.body["code"], "reservation.closed");
+}
+
+/// Reserving that has begun goes on when the bazaar is moved, and a time that is missing on
+/// the day the clocks change is no error.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_moved_bazaar_keeps_reservations_open(db: PgPool) {
+    let desk = desk(db).await;
+    // The next day without 2:30 in the morning
+    let night = (30..500)
+        .map(|day| (Utc::now() + Duration::days(day)).date_naive())
+        .find(|day| {
+            let time = day.and_hms_opt(2, 30, 0).unwrap();
+            Berlin.from_local_datetime(&time).earliest().is_none()
+        })
+        .unwrap();
+    let ends = Berlin
+        .from_local_datetime(&(night - Duration::days(7)).and_hms_opt(2, 30, 0).unwrap())
+        .unwrap()
+        .to_utc();
+    let began = (Utc::now() - Duration::days(2)).timestamp_millis();
+    exec!(
+        &desk.db,
+        "UPDATE events SET start_date = $1, end_date = $1 + interval '6 hours',
+           features = features - 'reservationsPickupUntil' || jsonb_build_object(
+             'reservationsStartAt', $2::bigint, 'reservationsEndAt', $3::bigint)",
+        ends + Duration::hours(6),
+        began,
+        ends.timestamp_millis()
+    );
+    let mut args = edit_args(&desk.app, &desk.team, desk.event).await;
+    for key in ["startDate", "endDate"] {
+        args[key] = json!(args[key].as_f64().unwrap() as i64 + 7 * 86_400_000);
+    }
+    desk.app
+        .mutation("events.editEvent", args, Some(&desk.team))
+        .await
+        .ok();
+    let (start, end): (f64, f64) = sqlx::query_as(
+        "SELECT (features->>'reservationsStartAt')::float8,
+                (features->>'reservationsEndAt')::float8 FROM events",
+    )
+    .fetch_one(&desk.db)
+    .await
+    .unwrap();
+    assert_eq!(start as i64, began);
+    let expected = (ends + Duration::days(7)).timestamp_millis();
+    assert!((end as i64 - expected).abs() <= 3_600_000);
+    let (ski, _) = desk.item("Ski", 50.0).await;
+    reserve(&desk, &[ski], "erika@example.org").await.ok();
 }

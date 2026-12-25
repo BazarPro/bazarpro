@@ -69,7 +69,7 @@ export function OverviewShortcuts({
         icon: UserCheck,
         label: t('applications.title'),
         to: `${base}/applications`,
-        show: !!features?.applications,
+        show: canLead && !!features?.applications,
       },
       { icon: Repeat, label: t('overview.links.regulars'), to: `${base}/regulars`, show: canLead },
       {

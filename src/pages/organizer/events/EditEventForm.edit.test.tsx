@@ -160,6 +160,39 @@ describe('further dates (#422)', () => {
   }, 15_000);
 });
 
+describe('reservations of a moved bazaar (#430)', () => {
+  const at = (time: string) => new Date(time).getTime();
+  it('follow it without typing their times again; those begun stay open', async () => {
+    const event = storedEvent(at('2099-10-10T10:00'));
+    const began = at('2020-01-01T08:00');
+    const features = {
+      reservations: true,
+      reservationsStartAt: began,
+      reservationsEndAt: at('2099-10-09T18:00'),
+      reservationsPickupUntil: at('2099-10-10T12:00'),
+    };
+    mockBackend({ event: { ...event, features: { ...event.features, ...features } } });
+    renderAt('/events/edit/event1');
+    await screen.findByRole('tab', { name: 'Termin & Ort' });
+    const day = document.getElementById('startDay')!;
+    await waitFor(() => expect(day).toHaveValue('2099-10-10'));
+    // Later and then earlier than at first: compared with the last date each time
+    fireEvent.change(day, { target: { value: '2099-10-17' } });
+    fireEvent.change(day, { target: { value: '2099-10-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    const saved = editEvent.mock.calls[0][0];
+    expect(saved.startDate).toBe(at('2099-10-03T10:00'));
+    expect(saved.features).toMatchObject({
+      reservationsStartAt: began,
+      reservationsEndAt: at('2099-10-02T18:00'),
+      reservationsPickupUntil: at('2099-10-03T12:00'),
+    });
+    // The other times of a bazaar that is set up stay as they are
+    expect(saved.sellerLogistics.dropoffStart).toBeUndefined();
+  }, 15_000);
+});
+
 describe('editing an event', () => {
   it('keeps a vendor limit that is not changed', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });
