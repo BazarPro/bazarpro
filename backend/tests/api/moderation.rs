@@ -377,7 +377,10 @@ async fn banning_needs_a_reason_spares_admins_and_ends_sessions(db: PgPool) {
     );
     s.report(None, "user", s.seller, Some("m@example.org"))
         .await;
-    s.mails().await;
+    // Anybody can report an account by its id: the answer names neither name nor address
+    let receipt = &s.mails_to("m@example.org").await[0];
+    assert!(receipt.to_string().contains("Ein Nutzerkonto"), "{receipt}");
+    assert!(!receipt.to_string().contains("seller@") && !receipt.to_string().contains("Seller"));
     assert_eq!(
         ban(s.seller, "Betrug beim Verkauf").await["value"],
         Value::Null

@@ -44,7 +44,7 @@ describe('the receipt handed out again (#433)', () => {
     const [bike, puzzle] = receipt.items;
     const items = [
       { ...bike, amount: 2.63, listPrice: 3.5, discountPercent: 25 },
-      { ...puzzle, amount: 3, listPrice: 3.5 },
+      { ...puzzle, amount: 3, listPrice: 3.5, agreed: true },
     ];
     const doc = buildReceiptPdf({ ...receipt, items });
     // The minus sign is not in the fonts of a PDF
@@ -53,6 +53,8 @@ describe('the receipt handed out again (#433)', () => {
     expect(written(doc)).toContain('Vereinbarter Preis statt 3,50');
     expect(priceNote(items[0])).toBe('3,50 € − 25 % Rabatt');
     expect(priceNote(bike)).toBeUndefined();
+    // Sold offline with a discount the seller has changed since: nothing was agreed
+    expect(priceNote({ ...bike, listPrice: 50 })).toBe('Statt 50,00 €');
   });
   it('continues long purchases on the next page', () => {
     const items = Array.from({ length: 80 }, (_, index) => ({

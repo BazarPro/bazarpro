@@ -87,6 +87,7 @@
     "total": "Bezahlt",
     "discounted": "{{price}} € − {{percent}} % Rabatt",
     "agreed": "Vereinbarter Preis statt {{price}} €",
+    "reduced": "Statt {{price}} €",
     "paid": {
       "cash": "Bar bezahlt am {{time}}",
       "card": "Mit Karte bezahlt am {{time}}",

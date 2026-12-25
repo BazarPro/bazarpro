@@ -293,3 +293,29 @@ async fn an_item_nobody_finds_is_marked_and_costs_the_same(db: PgPool) {
     let reply = set_missing(&desk, sold, true, &desk.team).await;
     assert_eq!(reply.body["code"], "product.statusChanged");
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn not_while_a_price_is_agreed_with_a_buyer(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({ "priceOffers": true })).await;
+    let (product, relation) = desk.item("Ski", 50.0).await;
+    let buyer = fixtures::user(&db, "Berta").await;
+    let offer: Uuid = scalar!(
+        &db,
+        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 40, 'accepted') RETURNING id",
+        desk.event,
+        product,
+        relation,
+        buyer
+    );
+    let refused = undo(&desk, relation).await;
+    assert_eq!(refused.body["code"], "product.undoAcceptReserved");
+    assert_eq!(status(&desk, relation).await, "available");
+    exec!(
+        &db,
+        "UPDATE product_offers SET status = 'withdrawn' WHERE id = $1",
+        offer
+    );
+    undo(&desk, relation).await.ok();
+    assert_eq!(status(&desk, relation).await, "announced");
+}

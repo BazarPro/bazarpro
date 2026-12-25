@@ -236,3 +236,31 @@ async fn receipts_stay_within_the_bazaar_and_the_team(db: PgPool) {
     let sales: i64 = scalar!(&db, "SELECT count(*) FROM purchases");
     assert_eq!(sales, 1);
 }
+
+/// Offline the desk sold with the discount it knew; the seller has raised it since. Nothing
+/// was agreed, so the receipt must not say so.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_older_discount_is_no_agreed_price(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let (product, relation) = desk.item("Ski", 50.0).await;
+    exec!(
+        &db,
+        "UPDATE event_products SET discount_percent = 50 WHERE id = $1",
+        relation
+    );
+    let sale = Uuid::new_v4();
+    desk.sync(
+        json!([{ "deskSaleId": sale, "soldAt": 1_700_000_000_000_i64, "directSale": false,
+        "items": [{ "eventProductId": relation, "productId": product, "title": "Ski",
+                    "paid": 37.5, "priceSource": "list" }] }]),
+    )
+    .await
+    .ok();
+    let receipt = get(&desk, json!({ "receiptId": sale })).await.ok();
+    let item = &receipt.body["value"]["items"][0];
+    assert_eq!(
+        (&item["amount"], &item["listPrice"]),
+        (&json!(37.5), &json!(50.0))
+    );
+    assert!(item.get("agreed").is_none() && item.get("discountPercent").is_none());
+}

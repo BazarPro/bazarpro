@@ -1081,6 +1081,7 @@
     "cancelledCount_other": "{{count}} storniert",
     "discounted": "{{price}} € − {{percent}} % Rabatt",
     "agreed": "Vereinbarter Preis statt {{price}} €",
+    "reduced": "Statt {{price}} €",
     "found_one": "{{count}} Beleg",
     "found_other": "{{count}} Belege",
     "cashier": "Kasse: {{name}}",

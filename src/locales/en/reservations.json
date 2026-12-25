@@ -87,6 +87,7 @@
     "total": "Paid",
     "discounted": "{{price}} € − {{percent}} % discount",
     "agreed": "Agreed price instead of {{price}} €",
+    "reduced": "Instead of {{price}} €",
     "paid": {
       "cash": "Paid in cash on {{time}}",
       "card": "Paid by card on {{time}}",

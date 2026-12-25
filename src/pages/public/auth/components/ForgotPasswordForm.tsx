@@ -60,11 +60,8 @@ export function ForgotPasswordForm() {
         setInfo(t('reset.requested'));
         toast.success(t('reset.requestedToast'));
       })
-      .catch((err) => {
-        setError(
-          apiErrorCode(err) === 'ACCOUNT_BANNED' ? <AccountBanned /> : t('reset.requestFailed')
-        );
-      })
+      // Whether the account is banned or deleted only shows once the code was right
+      .catch(() => setError(t('reset.requestFailed')))
       .finally(() => setIsSubmitting(false));
   };
 
@@ -95,6 +92,10 @@ export function ForgotPasswordForm() {
         const code = apiErrorCode(err);
         if (code === 'INVALID_CODE' || code === 'INVALID_PASSWORD') {
           setError(t('reset.codeInvalid'));
+          return;
+        }
+        if (code === 'ACCOUNT_DELETED') {
+          setError(t('register.deletedOrBanned'));
           return;
         }
         setError(code === 'ACCOUNT_BANNED' ? <AccountBanned /> : t('reset.failed'));

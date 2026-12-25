@@ -647,8 +647,10 @@ export type PurchaseReceipt = {
     amount: number;
     /** The price on the label, where the buyer paid less */
     listPrice?: number;
-    /** ... because of the seller's discount; else the price was agreed */
+    /** ... because of the seller's discount */
     discountPercent?: number;
+    /** ... because the price was agreed */
+    agreed?: boolean;
     directSale: boolean;
     cancelledAt?: number;
   }[];
@@ -664,7 +666,7 @@ export type BuyerReceipt = Pick<
 > & {
   items: Pick<
     PurchaseReceipt['items'][number],
-    'title' | 'amount' | 'listPrice' | 'discountPercent' | 'directSale' | 'cancelledAt'
+    'title' | 'amount' | 'listPrice' | 'discountPercent' | 'agreed' | 'directSale' | 'cancelledAt'
   >[];
 };
 export type ProofSelection = { productId: string; coding?: string };

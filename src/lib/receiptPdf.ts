@@ -18,12 +18,12 @@ export const boughtItems = <T extends Pick<BuyerReceipt, 'items'>>(receipt: T): 
   receipt.items.filter((item) => item.cancelledAt === undefined);
 
 /** Why the buyer paid less than the label says (#489): the discount or the agreed price */
-export function priceNote({ listPrice, discountPercent }: BuyerReceipt['items'][number]) {
+export function priceNote(item: BuyerReceipt['items'][number]) {
+  const { listPrice, discountPercent, agreed } = item;
   if (listPrice === undefined) return undefined;
   const price = formatPrice(listPrice);
-  return discountPercent
-    ? text('discounted', { price, percent: discountPercent })
-    : text('agreed', { price });
+  if (discountPercent) return text('discounted', { price, percent: discountPercent });
+  return text(agreed ? 'agreed' : 'reduced', { price });
 }
 
 /** A direct sale was paid at the item; card and cash are only known for the desk's part. */

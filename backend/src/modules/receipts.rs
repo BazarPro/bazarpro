@@ -76,12 +76,13 @@ const LINES: &str = "SELECT COALESCE(desk_sale_id, id) AS receipt, desk_sale_id 
     FROM sale_cancellations WHERE event_id = $1";
 
 /// Why the buyer paid less than the label says (#489), of a line with its price as `amount`:
-/// `list_price` and, unless the price was agreed, `discount_percent`.
+/// `list_price` with `discount_percent`, or that the price was `agreed`.
 const WHY_LESS: &str = "CASE WHEN list_price > amount THEN list_price END AS list_price,
            -- An offline desk may have sold with an older discount than the one stored
            CASE WHEN list_price > amount AND price_source = 'list'
                   AND round(list_price * (1 - discount_percent / 100), 2) = amount
-             THEN discount_percent END AS discount_percent";
+             THEN discount_percent END AS discount_percent,
+           CASE WHEN list_price > amount AND price_source <> 'list' THEN true END AS agreed";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -222,8 +223,10 @@ struct ReceiptItem {
     amount: Decimal,
     /// The price on the label, where the buyer paid less
     list_price: Option<Decimal>,
-    /// ... because of the seller's discount in percent; else the price was agreed
+    /// ... because of the seller's discount in percent
     discount_percent: Option<Decimal>,
+    /// ... because the price was agreed. Neither: an offline desk sold with an older discount
+    agreed: Option<bool>,
     /// The buyer paid the seller at the item
     direct_sale: bool,
     #[serde(with = "ms_opt")]
@@ -362,6 +365,7 @@ struct BuyerItem {
     /// As on the receipt of the desk, see `ReceiptItem`
     list_price: Option<Decimal>,
     discount_percent: Option<Decimal>,
+    agreed: Option<bool>,
     direct_sale: bool,
     #[serde(skip)]
     sold_at: DateTime<Utc>,

@@ -55,6 +55,40 @@ async fn a_seller_told_of_a_sale_hears_that_it_was_undone(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn who_sold_directly_is_asked_to_give_the_money_back(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({ "directSale": true })).await;
+    allow_undo(&db).await;
+    let (_, relation) = desk.item("Rad", 50.0).await;
+    desk.sell(json!({ "eventProductId": relation })).await.ok();
+    subjects(&desk).await;
+    undo(&desk, relation).await;
+    assert_eq!(
+        subjects(&desk).await.last().unwrap(),
+        "Verkauf storniert: Rad"
+    );
+    let html = desk.app.sent.lock().unwrap()[1].html.clone();
+    assert!(html.contains("gib es ihm bitte zurück") && !html.contains("nichts tun"));
+}
+
+/// An app from before `directSale` says nothing: the conflict is what the sale would have been.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_conflict_from_an_older_app_follows_the_bazaar(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({ "directSale": true })).await;
+    let (product, relation) = desk.item("Rad", 50.0).await;
+    desk.sell(json!({ "eventProductId": relation })).await.ok();
+    desk.sync(
+        json!([{ "deskSaleId": Uuid::new_v4(), "soldAt": 1_700_000_000_000_i64,
+        "items": [{ "eventProductId": relation, "productId": product, "title": "Rad",
+                    "paid": 50.0, "priceSource": "list" }] }]),
+    )
+    .await
+    .ok();
+    let open = conflicts(&desk, &desk.team).await;
+    assert_eq!(open[0]["directSale"], true);
+    assert!(open[0].get("taken").is_none_or(Value::is_null), "{open}");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_waiting_mail_about_an_undone_sale_never_goes_out(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     allow_undo(&db).await;

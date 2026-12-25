@@ -103,6 +103,7 @@
     }
   },
   "report": {
+    "account": "A user account",
     "product": "Item",
     "received": {
       "subject": "We received your report",
@@ -294,6 +295,7 @@
       "subject": "Sale cancelled: {{title}}",
       "heading": "The sale was cancelled",
       "text": "The sale of “{{title}}” for {{amount}} at “{{event}}” was cancelled at the cash desk. The email about this sale no longer applies.",
+      "direct": "The item is on sale again. If the buyer already gave you the money, please give it back.",
       "next": "The item is on sale again. There is nothing you need to do."
     }
   },

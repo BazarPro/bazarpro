@@ -299,6 +299,18 @@ struct Texts<'a> {
     to_reporter: Option<&'a str>,
 }
 
+/// The rows of a mail to who reported: anybody may report an account by its id, so its name
+/// or address stay out.
+fn reporter_details(target: Target, info: &TargetInfo, t: T) -> Vec<Detail> {
+    if target == Target::User {
+        return vec![Detail {
+            label: t.t("report.closed.target", &[]),
+            value: t.t("report.account", &[]),
+        }];
+    }
+    report_details(info, t)
+}
+
 /// The rows of a mail that say what was reported.
 fn report_details(target: &TargetInfo, t: T) -> Vec<Detail> {
     let mut details = vec![Detail {
@@ -338,12 +350,8 @@ async fn close_report(
         return Ok(());
     };
     ctx.touch(Topic::Admin);
-    let target = describe_target(
-        ctx,
-        Target::parse(&target_type).unwrap_or(Target::User),
-        target_id,
-    )
-    .await?;
+    let kind = Target::parse(&target_type).unwrap_or(Target::User);
+    let target = describe_target(ctx, kind, target_id).await?;
     let content = |t: T| {
         let mut paragraphs = vec![t.t(
             match outcome {
@@ -359,7 +367,7 @@ async fn close_report(
             subject: t.t("report.closed.subject", &[]),
             heading: t.t("report.closed.heading", &[]),
             paragraphs,
-            details: report_details(&target, t),
+            details: reporter_details(kind, &target, t),
             link: contact_link(t),
             moderation: true,
             ..Content::default()
@@ -401,13 +409,14 @@ async fn close_reports_for_target(
 /// Their own words stay out: without an account the address could be anybody's.
 async fn confirm_report(
     ctx: &mut Ctx,
+    kind: Target,
     target: &TargetInfo,
     email: Option<String>,
     locale: Locale,
 ) -> AppResult<()> {
     let now = Utc::now();
     let content = |t: T| {
-        let mut details = report_details(target, t);
+        let mut details = reporter_details(kind, target, t);
         details.push(Detail {
             label: t.t("report.received.date", &[]),
             value: format_range(now, None, t.0),
@@ -551,7 +560,14 @@ async fn report_content(ctx: &mut Ctx, args: ReportArgs) -> AppResult<()> {
     sql_exec!(ctx.conn(), "INSERT INTO reports (target_type, target_id, reason, details, reporter_id, reporter_email, reporter_locale, status)
          VALUES ($1::report_target, $2, $3::report_reason, $4, $5, $6, $7, 'open')", args.target_type.as_str(), target_id, args.reason.as_str(), &details, user, &email, locale);
     ctx.touch(Topic::Admin);
-    confirm_report(ctx, &target, email, locale.unwrap_or_default()).await?;
+    confirm_report(
+        ctx,
+        args.target_type,
+        &target,
+        email,
+        locale.unwrap_or_default(),
+    )
+    .await?;
     // Further reports about the same content and floods only raise the badge count
     if open_for_target == 0 && last_hour < MAX_REPORT_MAILS_PER_HOUR {
         notify_admins_about_report(ctx, &target, args.reason.label()).await?;

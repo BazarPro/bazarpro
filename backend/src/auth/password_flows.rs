@@ -484,10 +484,10 @@ async fn run_flow(
                         token: session::create(&mut tx, account.user_id).await?,
                     }
                 }
-                // Unknown addresses and the mail limit answer like a sent code, as in reset
+                // Unknown, banned and deleted accounts and the mail limit answer like a sent
+                // code, as in reset
                 None => {
                     if may_send && let Some(account) = find_account(&mut tx, &email).await? {
-                        ensure_active(&mut tx, account.user_id).await?;
                         send_code(&mut tx, account.id, &email, false, redirect_to).await?;
                     }
                     Outcome::CodeSent
@@ -504,9 +504,9 @@ async fn run_flow(
             // The reset ends in a sign-in; no code that could not be used
             ensure_login_enabled(&mut tx, account.as_ref().map(|a| a.user_id)).await?;
             // No password account (unknown or OAuth-only) or the mail limit reached: answer
-            // like a sent code, so the form does not reveal which addresses exist
+            // like a sent code, so the form does not reveal which addresses exist. A banned or
+            // deleted account gets a code too: only who reads its mails learns what is up
             if may_send && let Some(account) = account {
-                ensure_active(&mut tx, account.user_id).await?;
                 send_code(&mut tx, account.id, &email, true, redirect_to).await?;
             }
             (Outcome::CodeSent, tx)

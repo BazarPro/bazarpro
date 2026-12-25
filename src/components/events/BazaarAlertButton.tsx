@@ -71,7 +71,11 @@ export function BazaarAlertSignIn({ hint = false }: { hint?: boolean }) {
   const [params] = useSearchParams();
   return (
     <>
-      <Button variant="outline" className="h-auto min-h-10 whitespace-normal rounded-full" asChild>
+      <Button
+        variant="outline"
+        className="h-auto min-h-10 max-w-full whitespace-normal rounded-full"
+        asChild
+      >
         <Link to={alertAfterLogin(params)}>
           <Bell />
           {t('alert.buttonGuest')}

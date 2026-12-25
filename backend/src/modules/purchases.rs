@@ -614,6 +614,7 @@ async fn tell_seller_undone(
     vendor: Uuid,
     title: &str,
     amount: Decimal,
+    direct: bool,
     mail: Option<Uuid>,
 ) -> AppResult<()> {
     if let Some(mail) = mail
@@ -649,7 +650,14 @@ async fn tell_seller_undone(
                 heading: t.t("sale.undone.heading", &[]),
                 paragraphs: vec![
                     t.t("sale.undone.text", &values),
-                    t.t("sale.undone.next", &[]),
+                    // The seller has the buyer's money already
+                    t.t(
+                        match direct {
+                            true => "sale.undone.direct",
+                            false => "sale.undone.next",
+                        },
+                        &[],
+                    ),
                 ],
                 link: t.link("sale.many.link", "/my-sales"),
                 ..Content::default()
@@ -1377,7 +1385,13 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
                     sold.push(book(ctx, item, price, desk_sale, direct).await?.1)
                 }
                 Err(reason) => {
-                    let direct = sale.direct_sale == Some(true);
+                    // Not said by an older app: as it would have been booked
+                    let direct = match sale.direct_sale {
+                        Some(direct) => direct,
+                        None => docs::event(ctx.conn(), event_id)
+                            .await?
+                            .is_some_and(|event| event.resolved_features().direct_sale),
+                    };
                     record_conflict(ctx, desk_sale.id, event_id, request, direct, reason).await?;
                     conflicts.push(request.product_id.0);
                 }
@@ -1632,8 +1646,9 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     if let Some((_, true, ..)) = deleted {
         sales::recap_seller_direct_sales(ctx.conn(), &event, product.vendor_id).await?;
     }
-    if let Some((.., amount, mail)) = deleted {
-        tell_seller_undone(ctx, &event, product.vendor_id, &product.title, amount, mail).await?;
+    if let Some((_, direct, amount, mail)) = deleted {
+        let title = &product.title;
+        tell_seller_undone(ctx, &event, product.vendor_id, title, amount, direct, mail).await?;
     }
     let offer = deleted.map(|(offer, ..)| offer);
     // The buyer gets their deal back, so the offer can be redeemed at the next sale

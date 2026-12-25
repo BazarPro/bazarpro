@@ -103,6 +103,7 @@
     }
   },
   "report": {
+    "account": "Ein Nutzerkonto",
     "product": "Artikel",
     "received": {
       "subject": "Deine Meldung ist angekommen",
@@ -294,6 +295,7 @@
       "subject": "Verkauf storniert: {{title}}",
       "heading": "Der Verkauf wurde storniert",
       "text": "Der Verkauf von „{{title}}“ für {{amount}} bei „{{event}}“ wurde an der Kasse storniert. Die Mail über diesen Verkauf gilt nicht mehr.",
+      "direct": "Der Artikel ist wieder im Verkauf. Hat der Käufer dir das Geld schon gegeben, gib es ihm bitte zurück.",
       "next": "Der Artikel ist wieder im Verkauf. Du musst nichts tun."
     }
   },

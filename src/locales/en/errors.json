@@ -286,7 +286,7 @@
     "tooManyImages": "At most {{max}} images per item.",
     "tooManyLabels": "At most {{max}} labels at once.",
     "undoAcceptReturned": "The item was already returned. Undo the return first.",
-    "undoAcceptReserved": "The item is reserved. End the reservation first, then you can undo the check-in.",
+    "undoAcceptReserved": "The item is reserved or promised to a buyer at an agreed price. You can undo the check-in once that has ended.",
     "unavailable": "The item is no longer available.",
     "walkInOnly": "Only items of sellers created on site can be recorded here.",
     "fieldRequired": "“{{event}}” requires the detail “{{field}}”.",

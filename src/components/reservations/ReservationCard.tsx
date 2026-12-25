@@ -206,10 +206,14 @@ function Receipt({ receipt }: { receipt: BuyerReceipt }) {
               {item.title}
               {item.listPrice !== undefined && (
                 <span className="block text-xs font-normal text-muted-foreground">
-                  {t(item.discountPercent ? 'receipt.discounted' : 'receipt.agreed', {
-                    price: formatPrice(item.listPrice),
-                    percent: item.discountPercent,
-                  })}
+                  {t(
+                    item.discountPercent
+                      ? 'receipt.discounted'
+                      : item.agreed
+                        ? 'receipt.agreed'
+                        : 'receipt.reduced',
+                    { price: formatPrice(item.listPrice), percent: item.discountPercent }
+                  )}
                 </span>
               )}
             </span>

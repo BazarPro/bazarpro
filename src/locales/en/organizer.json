@@ -1081,6 +1081,7 @@
     "cancelledCount_other": "{{count}} cancelled",
     "discounted": "{{price}} € − {{percent}} % discount",
     "agreed": "Agreed price instead of {{price}} €",
+    "reduced": "Instead of {{price}} €",
     "found_one": "{{count}} receipt",
     "found_other": "{{count}} receipts",
     "cashier": "Cashier: {{name}}",

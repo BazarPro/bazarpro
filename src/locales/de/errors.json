@@ -286,7 +286,7 @@
     "tooManyImages": "Höchstens {{max}} Bilder pro Artikel.",
     "tooManyLabels": "Höchstens {{max}} Etiketten auf einmal.",
     "undoAcceptReturned": "Der Artikel wurde schon zurückgegeben. Nimm zuerst die Rückgabe zurück.",
-    "undoAcceptReserved": "Der Artikel ist reserviert. Beende zuerst die Reservierung, dann lässt sich die Annahme zurücknehmen.",
+    "undoAcceptReserved": "Der Artikel ist reserviert oder zu einem vereinbarten Preis vergeben. Erst wenn das beendet ist, lässt sich die Annahme zurücknehmen.",
     "unavailable": "Der Artikel ist nicht mehr verfügbar.",
     "walkInOnly": "Nur Artikel von vor Ort angelegten Verkäufern können hier erfasst werden.",
     "fieldRequired": "Für „{{event}}“ ist die Angabe „{{field}}“ nötig.",

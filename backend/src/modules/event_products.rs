@@ -1248,7 +1248,9 @@ async fn undo_acceptance(
     if relation.status == "returned" && relation.auto_returned_at.is_none() {
         return Err(AppError::bad_request("product.undoAcceptReturned"));
     }
-    if super::reservations::is_held(ctx, relation.id).await? {
+    // Kept for somebody, by a reservation or an agreed price
+    let agreed = super::reservations::reserved_among(ctx.conn(), &[relation.id]).await?;
+    if !agreed.is_empty() || super::reservations::is_held(ctx, relation.id).await? {
         return Err(AppError::bad_request("product.undoAcceptReserved"));
     }
     sql_exec!(
