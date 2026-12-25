@@ -35,7 +35,6 @@ import {
   Phone,
   CheckCircle2,
   DollarSign,
-  Printer,
   ChevronDown,
   ChevronUp,
   MapPin,
@@ -69,16 +68,11 @@ import { useOfflineIntake } from '../../../../lib/offlineActions';
 import { OfflineQueueRefused } from './components/OfflineQueueRefused';
 import { useOfflinePreparation } from '../../../../lib/offlinePrefetch';
 import { WalkInBadge } from '../../../../components/walkIn/WalkInBadge';
-import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBadge';
 import { SortMarkBadge } from '../../../../components/sellers/SortMarkBadge';
-import { downloadBasketLabel } from '../../../../lib/sortSheetsPdf';
-import {
-  downloadSellerPrintout,
-  type SellerPrintoutItem,
-  type SellerPrintoutKind,
-} from '../../../../lib/sellerPrintout';
+import { SellerPrintMenu } from '../../../../components/sellers/SellerPrintMenu';
+import { SellerNoteLines } from '../../../../components/sellers/details/SellerNoteLines';
 import { SellerIdCheck } from '../../../../components/sellers/SellerIdCheck';
 import { FeeGroupCheck } from '../../../../components/sellers/FeeGroupCheck';
 import { FeeGroupBadge, FeeGroupSubMenu } from '../../../../components/sellers/FeeGroupBadge';
@@ -119,12 +113,12 @@ export function ProductManagementPage() {
     else toast.success(t('products.offline.replayed', { count: done }));
   });
   const { performAction, isSubmitting } = useInventoryActions(intake);
-  const [labelsOpen, setLabelsOpen] = useState(false);
 
   // URL-synced state
   const activeTab = (searchParams.get('tab') as ProductManagementTab) || 'all';
   const urlSearchTerm = searchParams.get('q') || '';
   const selectedVendorId = searchParams.get('vendor') as Id<'users'> | null;
+  const openSettlement = searchParams.get('mode') === 'payout';
   // The "Rückgabe" tab with only what the cron returned after the bazaar (#305)
   const autoReturnedOnly = searchParams.get('returned') === 'auto';
 
@@ -199,7 +193,6 @@ export function ProductManagementPage() {
     canManage ? { eventId } : 'skip'
   );
   const event = useQuery(api.events.getEvent, { id: eventId });
-  const categories = useQuery(api.categories.getAllCategories);
   // The intake works offline from what is on the device
   useOfflinePreparation(eventId, event, canManage);
 
@@ -308,14 +301,22 @@ export function ProductManagementPage() {
     if (selectedVendorId && selectedVendorId !== lastAutoSwitchedVendorId.current) {
       // Only switch if we have products and none are announced (offen)
       const hasProducts = stats.announced + stats.available + stats.sold + stats.returned > 0;
-      if (hasProducts && stats.announced === 0) {
+      // The seller details link to the settlement right away
+      if (openSettlement || (hasProducts && stats.announced === 0)) {
         setSellerMode('payout');
       } else {
         setSellerMode('acceptance');
       }
       lastAutoSwitchedVendorId.current = selectedVendorId;
     }
-  }, [selectedVendorId, stats.announced, stats.available, stats.sold, stats.returned]);
+  }, [
+    selectedVendorId,
+    openSettlement,
+    stats.announced,
+    stats.available,
+    stats.sold,
+    stats.returned,
+  ]);
 
   // Helper to update URL params in a stable way
   const updateParams = (updates: Record<string, string | null>) => {
@@ -340,9 +341,9 @@ export function ProductManagementPage() {
       tab,
       returned: tab === 'returned' ? (searchParams.get('returned') ?? null) : null,
     });
-  const setSearchTerm = (q: string) => updateParams({ q, vendor: null });
+  const setSearchTerm = (q: string) => updateParams({ q, vendor: null, mode: null });
   const setSelectedVendorId = (vendorId: Id<'users'> | null) =>
-    updateParams({ vendor: vendorId, q: null });
+    updateParams({ vendor: vendorId, q: null, mode: null });
 
   // Sync local state when the URL changes from outside (e.g. back button)
   useEffect(() => {
@@ -464,30 +465,6 @@ export function ProductManagementPage() {
     } finally {
       setIsBulkSubmitting(false);
     }
-  };
-
-  const handlePrintBasketLabel = () => {
-    if (selectedVendor?.sortCode === undefined) return;
-    void downloadBasketLabel(
-      {
-        sortCode: selectedVendor.sortCode,
-        name: selectedVendor.name ?? '-',
-        sellerNumber: selectedVendor.sellerNumber,
-      },
-      t('sellers.sortClashNote'),
-      (vendors ?? []).flatMap((v) => (v.sortCode === undefined ? [] : [v.sortCode]))
-    ).catch((e: unknown) => toast.error(getUserFacingErrorMessage(e)));
-  };
-
-  const handlePrintSeller = (kind: SellerPrintoutKind) => {
-    if (!selectedVendor || !event) return;
-    void downloadSellerPrintout(kind, {
-      event,
-      seller: selectedVendor,
-      // Rejected items never took part: neither the item list nor the settlement shows them
-      items: vendorProducts.filter((p) => p.status !== 'rejected') as SellerPrintoutItem[],
-      categories,
-    }).catch((e: unknown) => toast.error(getUserFacingErrorMessage(e)));
   };
 
   // Individual product action states
@@ -810,38 +787,13 @@ export function ProductManagementPage() {
                   <CheckCircle2 className="h-3.5 w-3.5" /> {t('products.settledBadge')}
                 </Badge>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="gap-2">
-                    <Printer className="h-4 w-4" /> {t('products.print')}
-                    <ChevronDown className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    disabled={vendorProducts.length === 0}
-                    onSelect={() => setLabelsOpen(true)}
-                  >
-                    {t('products.labelsPdf')}
-                  </DropdownMenuItem>
-                  {selectedVendor.sortCode !== undefined && (
-                    <DropdownMenuItem onSelect={handlePrintBasketLabel}>
-                      {t('products.printBasketLabel')}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    disabled={vendorProducts.length === 0}
-                    onSelect={() => handlePrintSeller('items')}
-                  >
-                    {t('products.printItems')}
-                  </DropdownMenuItem>
-                  {!selectedVendor.amountsHidden && (
-                    <DropdownMenuItem onSelect={() => handlePrintSeller('settlement')}>
-                      {t('products.printSettlement')}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <SellerPrintMenu
+                eventId={eventId}
+                event={event}
+                seller={selectedVendor}
+                items={vendorProducts}
+                vendors={vendors}
+              />
               {(canChooseFeeGroup ||
                 canManageHelper ||
                 (canExclude && !selectedVendor.excluded)) && (
@@ -935,6 +887,8 @@ export function ProductManagementPage() {
               )}
             </div>
           )}
+
+          <SellerNoteLines eventId={eventId} sellerId={selectedVendor._id} className="mb-4" />
 
           {/* Collapsible Contact Info */}
           {isContactExpanded && hasContact && (
@@ -1289,12 +1243,6 @@ export function ProductManagementPage() {
           isSubmitting={isSubmitting}
         />
       )}
-      <LabelPrintDialog
-        open={labelsOpen}
-        onOpenChange={setLabelsOpen}
-        selection={(vendorProducts ?? []).map((p) => p._id as Id<'products'>)}
-        eventId={eventId}
-      />
     </div>
   );
 }

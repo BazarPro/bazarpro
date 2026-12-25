@@ -51,6 +51,7 @@ import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
 import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
 import { MyRejections } from '../../../components/participation/MyRejections';
+import { TeamNote } from '../../../components/participation/TeamNote';
 import { useTranslation } from 'react-i18next';
 import { eventCategoryNames } from '../../../i18n/categories';
 import { useServiceLabel } from '../../../i18n/services';
@@ -409,6 +410,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         {isSeller && (
           <div className="mb-6 space-y-6 empty:hidden">
+            <TeamNote eventId={event._id} />
             <MyRejections eventId={event._id} />
             <SellerBroadcasts eventId={event._id} />
           </div>

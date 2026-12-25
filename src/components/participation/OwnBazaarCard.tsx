@@ -1,10 +1,19 @@
 import { VolunteerCardLines } from '../helpers/VolunteerSignup';
-import { Ban, Check, Clock, LogOut, Megaphone, PackagePlus, Printer } from 'lucide-react';
+import {
+  Ban,
+  Check,
+  Clock,
+  LogOut,
+  Megaphone,
+  MessageSquareText,
+  PackagePlus,
+  Printer,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
-import { useMutation, useQuery } from '../../lib/api/react';
+import { useMutation, useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Doc, Exclusion } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { describeSellerSchedule } from '../../lib/sellerFees';
@@ -49,6 +58,7 @@ export function OwnBazaarCard({
     api.sellerNumbers.getMySellerNumber,
     exclusion ? 'skip' : { eventId: event._id }
   );
+  const teamNote = useOptionalQuery(api.sellerNotes.getMine, { eventId: event._id });
   const leaveEvent = useMutation(api.events.leaveEvent);
   const now = useNowPassing([itemRegistrationClosesAt(event), event.endDate]);
   const over = isEventOver(event, now);
@@ -94,7 +104,7 @@ export function OwnBazaarCard({
         }
         status={
           // Only what is news; the items are counted on the button
-          (exclusion || unreadMessages > 0 || schedule.length > 0 || !over) && (
+          (exclusion || teamNote || unreadMessages > 0 || schedule.length > 0 || !over) && (
             <ul className="space-y-1.5 text-sm">
               {exclusion && (
                 <li className={cn(line, 'text-destructive')}>
@@ -107,6 +117,18 @@ export function OwnBazaarCard({
                   <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
                   <Link to={page} state={{ from }} className={cn(link, 'text-primary')}>
                     {t('search.newMessages', { count: unreadMessages })}
+                  </Link>
+                </li>
+              )}
+              {teamNote && (
+                <li className={line}>
+                  <MessageSquareText className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <Link
+                    to={page}
+                    state={{ from }}
+                    className={cn(link, 'line-clamp-2 [overflow-wrap:anywhere]')}
+                  >
+                    {t('noteFromTeam.card', { text: teamNote.text })}
                   </Link>
                 </li>
               )}

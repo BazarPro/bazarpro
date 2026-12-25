@@ -32,6 +32,7 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import { useOnboarding } from './context/OnboardingContext';
 import { api } from './lib/api/functions';
 import { loginPath } from './lib/loginRedirect';
+import { searchOfPage } from './lib/overlayParams';
 import { runtimeConfig } from './lib/runtimeConfig';
 import { useLocaleFromRoute, useSyncAccountLocale } from './i18n/useLocale';
 import { PREFIXED_LOCALES, localizedPath } from './shared/localizedRoutes';
@@ -278,12 +279,14 @@ function useIsPhone() {
 
 function ScrollToTop() {
   const location = useLocation();
+  // Details over a list open and close by the address: the list stays where it is
+  const search = searchOfPage(location.search);
 
   useEffect(() => {
     // A link to a section lands on it, not at the top.
     if (location.hash) return scrollToHash(location.hash);
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname, search, location.hash]);
 
   return null;
 }

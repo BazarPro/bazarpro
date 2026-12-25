@@ -106,6 +106,38 @@ test('sellers', async ({ page, isPhone }) => {
   }
 });
 
+test('seller details', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByRole('button', { name: 'Clara Wagner' }).filter({ visible: true }).click();
+  const details = page.getByRole('dialog');
+  await expect(details.getByText('Notizen')).toBeVisible();
+  await snap(page, 'organizer-seller-details', { viewport: true });
+
+  // Written, not saved: the other tests share the bazaar
+  await details.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
+  await details.getByRole('textbox').fill('Bitte bei der Abholung die blaue Box mitnehmen.');
+  await snap(page, 'organizer-seller-details-note', { viewport: true });
+  await details.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+});
+
+test('a fee group for several sellers', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
+  await page.getByRole('checkbox').filter({ visible: true }).nth(2).click();
+  await snap(page, 'organizer-sellers-select', { viewport: true });
+
+  await page.getByRole('button', { name: 'Alle Treffer auswählen' }).click();
+  await page.getByRole('button', { name: 'Gebührengruppe zuordnen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Neue Gebührengruppe').selectOption({ index: 1 });
+  await expect(dialog.getByRole('status')).toBeVisible();
+  await snap(page, 'organizer-sellers-assign', { viewport: true });
+});
+
 test('regular sellers', async ({ page }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/regulars`);

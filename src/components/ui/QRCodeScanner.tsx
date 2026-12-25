@@ -56,7 +56,7 @@ interface QRCodeScannerProps {
   fullOnPhones?: boolean;
   active?: boolean;
   /** The line below the picture, when something else does not take its place */
-  hint?: boolean;
+  hint?: boolean | string;
 }
 
 /** What keeps the camera from starting, in the words of the texts. */
@@ -277,7 +277,7 @@ export function QRCodeScanner({
               'max-lg:absolute max-lg:inset-x-0 max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-lg:mt-0 max-lg:text-white max-lg:drop-shadow'
           )}
         >
-          {i18n.t('scanner.hint', { ns: 'organizer' })}
+          {typeof hint === 'string' ? hint : i18n.t('scanner.hint', { ns: 'organizer' })}
         </p>
       )}
     </div>

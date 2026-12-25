@@ -152,6 +152,10 @@
     "changeRights": "Rechte ändern",
     "giveRightsShort": "Rechte geben"
   },
+  "noteFromTeam": {
+    "title": "Hinweis für dich vom Team",
+    "card": "Hinweis vom Team: {{text}}"
+  },
   "search": {
     "mine": "Meine Basare",
     "productsAndLabels": "{{products}} · Etiketten",
