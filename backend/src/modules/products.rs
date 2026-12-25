@@ -874,7 +874,7 @@ async fn get_image_urls(ctx: &mut Ctx, args: ImageUrlsArgs) -> AppResult<Vec<Str
     let existing: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT id FROM files WHERE id = ANY($1)",
+        "SELECT id FROM files WHERE id = ANY($1) AND NOT private",
         &ids
     );
     let config = ctx.state.config.clone();

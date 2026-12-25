@@ -14,13 +14,14 @@ import { isSettingsTab, SETTINGS_TABS, type SettingsTab, useSettingsTab } from '
 import { SettingsTabsList } from './SettingsTabsList';
 import { useApiClient, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
-import type { Doc, Id } from '../../../lib/api/types';
+import type { Doc, DocumentArgs, Id } from '../../../lib/api/types';
 import { LABEL_FORMATS, LABEL_MARKS } from '../../../shared/constants';
 import { EditEventBasicInfo } from './components/EditEventBasicInfo';
 import { EditEventCategories } from './components/EditEventCategories';
 import { EditEventContact } from './components/EditEventContact';
 import { EditEventAccess } from './components/EditEventAccess';
 import { EditEventMapSection } from './components/EditEventMapSection';
+import { EditEventDocuments } from './components/EditEventDocuments';
 import { EditEventFeatures } from './components/EditEventFeatures';
 import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
 import { followEventDates, followExtraDates, type EventTimes } from '../../../lib/eventDates';
@@ -76,6 +77,15 @@ import { coverFile, coverForKind, DEFAULT_COVER } from '../../../lib/eventCovers
 import { CopiedCoverContext } from './components/wizard/copiedCover';
 import { WizardPictures } from './components/wizard/WizardPictures';
 import { zodMessage } from '../../../i18n/zodMessage';
+import {
+  documentArgs,
+  documentsChanged,
+  documentsReady,
+  draftsOf,
+  type DraftDocument,
+} from '../../../lib/documents';
+import { eventApproval } from '../../../lib/eventApproval';
+import { publication } from '../../../lib/publication';
 import i18n from '../../../i18n';
 import { EventTypePicker } from './components/EventTypePicker';
 import { EditEventRegion } from './components/EditEventRegion';
@@ -180,6 +190,18 @@ const buildEventSchema = (
       coverTemplate: z.string().optional(),
       eventMapImageFile: z.any().optional(),
       removeEventMapImage: z.boolean().optional(),
+      documents: z
+        .custom<DraftDocument[]>()
+        .optional()
+        .refine(
+          (documents) => !documents?.some((document) => document.uploading),
+          zodMessage('documentUpload.stillUploading', 'organizer')
+        )
+        // The field itself says which one
+        .refine(
+          (documents) => documentsReady(documents ?? []),
+          zodMessage('documentUpload.titleMissing', 'organizer')
+        ),
       features: z.object({
         discounts: z.boolean(),
         discountStartsAt: z.string().optional(),
@@ -570,8 +592,13 @@ function draftValues(data: EventFormData): DraftValues {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out on purpose
   const { coverImageFile, eventMapImageFile, removeCoverImage, removeEventMapImage, ...rest } =
     data;
-  // null: JSON would drop undefined, and a removed cover would come back as the default
-  return { ...rest, coverTemplate: rest.coverTemplate ?? null };
+  return {
+    ...rest,
+    // Uploads are cleaned up after some hours, only documents of an earlier bazaar stay
+    documents: rest.documents?.filter((document) => document.documentId && !document.fileId),
+    // null: JSON would drop undefined, and a removed cover would come back as the default
+    coverTemplate: rest.coverTemplate ?? null,
+  };
 }
 
 function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormData {
@@ -1038,7 +1065,7 @@ function stepKey<T extends string>(id: T, directSale: boolean | undefined) {
 /** The fields of a tab of the settings; the basics there hold the description and contact too */
 function editSectionFields(id: SettingsTab): readonly string[] {
   return id === 'basics'
-    ? [...SECTION_FIELDS.basics, ...SECTION_FIELDS.details]
+    ? [...SECTION_FIELDS.basics, ...SECTION_FIELDS.details, 'documents']
     : SECTION_FIELDS[id];
 }
 
@@ -1156,6 +1183,8 @@ function EventSection({
     eventId: Id<'events'>;
     coverImageUrl?: string | null;
     eventMapImageUrl?: string | null;
+    /** Others see the page of the bazaar already */
+    published: boolean;
     isRunning: boolean;
     feeLock: FeeLock;
     /** Ids of the fee groups sellers registered with */
@@ -1185,6 +1214,7 @@ function EventSection({
             <EditEventContact parts={['contact']} bare />
           </EditEventBasicInfo>
           {map}
+          <EditEventDocuments published={editing.published} />
         </>
       ) : (
         <EditEventBasicInfo allowCoverImage={false} parts={['when']} usualTimes={usualTimes} />
@@ -1426,6 +1456,7 @@ export function EditEventForm({
       coverTemplate: eventId ? undefined : DEFAULT_COVER,
       eventMapImageFile: undefined,
       removeEventMapImage: false,
+      documents: draftsOf(event?.documents),
       features: featuresToForm(event?.features),
       sellerLogistics: logisticsToForm(event?.sellerLogistics),
     },
@@ -1434,7 +1465,7 @@ export function EditEventForm({
   const {
     handleSubmit,
     reset,
-    formState: { isSubmitting, isDirty },
+    formState: { isSubmitting, isDirty, defaultValues },
   } = methods;
   const directSale = methods.watch('features.directSale');
   const registrationOpen = useRegistrationOpen();
@@ -1524,6 +1555,7 @@ export function EditEventForm({
       removeCoverImage: false,
       eventMapImageFile: undefined,
       removeEventMapImage: false,
+      documents: draftsOf(event.documents),
       features: featuresToForm(event.features),
       sellerLogistics: logisticsToForm(event.sellerLogistics),
     });
@@ -1533,11 +1565,12 @@ export function EditEventForm({
     const template = pastEvents?.find((e) => e._id === templateId);
     if (template) {
       // Not everything hangs on the bazaar itself; without these the copy still works
-      const [locations, source] = await Promise.all([
+      const [locations, source, page] = await Promise.all([
         client
           .query(api.eventLocationCategories.listForEvent, { eventId: template._id })
           .catch(() => []),
         client.query(api.invitationLists.getSource, { eventId: template._id }).catch(() => null),
+        client.query(api.events.getEvent, { id: template._id }).catch(() => null),
       ]);
       setPendingLocationCategories(locations.map((location) => location.label));
       setTakeOver({
@@ -1566,6 +1599,7 @@ export function EditEventForm({
         coverImageFile: undefined,
         removeCoverImage: false,
         coverTemplate: template.coverImage ? undefined : DEFAULT_COVER,
+        documents: draftsOf(page?.documents),
         // The times around the bazaar move to the new date once it is picked. Closing the
         // registration by hand belonged to the old bazaar
         features: {
@@ -1620,6 +1654,8 @@ export function EditEventForm({
       // A start for the title; the organizer adds town or year in "When and where?"
       title: current.title.trim() ? current.title : t(`eventTypes.${type.id}.exampleTitle`),
       coverTemplate: current.coverImageFile ? undefined : coverForKind(type.item),
+      // Those of a bazaar chosen before to copy
+      documents: current.documents?.filter((document) => document.fileId),
       commission: type.commission,
       categories: matching.length > 0 ? matching : current.categories,
       // Kept with the bazaar: the conditions show an example that fits it (#303)
@@ -1949,6 +1985,7 @@ export function EditEventForm({
           clearRegionMapImage?: boolean;
           features: FeaturesArgs;
           sellerLogistics: StoredLogistics;
+          documents?: DocumentArgs[];
         } = {
           id: eventId,
           title: data.title,
@@ -1988,6 +2025,11 @@ export function EditEventForm({
         }
         if (!eventMapImage && data.removeEventMapImage) {
           editPayload.clearEventMapImage = true;
+        }
+
+        const documents = data.documents ?? [];
+        if (documentsChanged(documents, (defaultValues?.documents ?? []) as DraftDocument[])) {
+          editPayload.documents = documentArgs(documents);
         }
 
         await editEvent(editPayload);
@@ -2038,6 +2080,7 @@ export function EditEventForm({
                 }
               : undefined,
           ...(publishAt !== null && { heldBack: true, publishAt }),
+          ...(data.documents?.length && { documents: documentArgs(data.documents) }),
         });
         for (const label of pendingLocationCategories) {
           const trimmed = label.trim();
@@ -2140,6 +2183,10 @@ export function EditEventForm({
                           eventId: eventId!,
                           coverImageUrl: event?.coverImageUrl,
                           eventMapImageUrl: event?.eventMapImageUrl,
+                          published:
+                            !!event &&
+                            publication(event, now) === 'published' &&
+                            (eventApproval(event) ?? 'approved') === 'approved',
                           isRunning,
                           feeLock,
                           registeredFeeGroups: registeredTerms.current?.feeGroups.map((g) => g.id),

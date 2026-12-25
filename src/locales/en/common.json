@@ -149,6 +149,19 @@
     "url": "Item URL:",
     "downloadLabel": "Label as PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Image",
+    "open": "Open",
+    "download": "Download"
+  },
+  "message": {
+    "title": "Message from the organizer",
+    "toEvent": "Go to the bazaar",
+    "missing": "This message cannot be shown here",
+    "missingText": "It may no longer exist, or it went to another address. Sign in with the account that received the email.",
+    "toStart": "To the overview"
+  },
   "broadcasts": {
     "audience": {
       "all": "all",

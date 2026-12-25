@@ -12,6 +12,7 @@ import type { Id } from '../../../../../lib/api/types';
 import { coverForKind, coverUrl, EVENT_COVERS } from '../../../../../lib/eventCovers';
 import { cn } from '../../../../../lib/utils';
 import { CopiedCoverContext } from './copiedCover';
+import { EditEventDocuments } from '../EditEventDocuments';
 import { InfoTip, LabelWithInfo } from '../../../../../components/ui/info-tip';
 
 /** Own pictures cannot wait in the browser until the account exists. */
@@ -156,6 +157,7 @@ export function WizardPictures({
               maxFiles={1}
             />
           </div>
+          <EditEventDocuments bare />
         </>
       )}
     </div>

@@ -1,4 +1,5 @@
 import type {
+  DocumentUpload,
   FunctionReference,
   FunctionReturnType,
   Id,
@@ -270,6 +271,29 @@ export class ApiClient {
     });
     if (!response.ok) throw await readError(response);
     return ((await response.json()) as { storageId: Id<'_storage'> }).storageId;
+  }
+
+  /** Uploads an attachment or document; the server answers with the type it found. */
+  async uploadDocument(file: Blob): Promise<DocumentUpload> {
+    const response = await fetch(`${this.baseUrl}/api/documents`, {
+      ...this.authInit({ 'Content-Type': file.type }),
+      method: 'POST',
+      body: file,
+    });
+    if (!response.ok) throw await readError(response);
+    return (await response.json()) as DocumentUpload;
+  }
+
+  /** Address of a document; the server checks who opens it. */
+  documentUrl(id: Id<'documents'>): string {
+    return `${this.baseUrl}/api/documents/${id}`;
+  }
+
+  /** The bytes of a document, for the mobile app: its session is no cookie. */
+  async downloadDocument(id: Id<'documents'>): Promise<Blob> {
+    const response = await fetch(this.documentUrl(id), this.authInit());
+    if (!response.ok) throw await readError(response);
+    return response.blob();
   }
 
   private async callQuery(name: string, args: Record<string, unknown>, catalogVersion?: string) {

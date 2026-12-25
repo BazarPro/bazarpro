@@ -149,6 +149,19 @@
     "url": "Artikel-URL:",
     "downloadLabel": "Etikett als PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Bild",
+    "open": "Öffnen",
+    "download": "Herunterladen"
+  },
+  "message": {
+    "title": "Nachricht vom Veranstalter",
+    "toEvent": "Zum Basar",
+    "missing": "Diese Nachricht ist hier nicht zu sehen",
+    "missingText": "Vielleicht gibt es sie nicht mehr, oder sie ging an eine andere Adresse. Melde dich mit dem Konto an, an das die Mail kam.",
+    "toStart": "Zur Übersicht"
+  },
   "broadcasts": {
     "audience": {
       "all": "alle",

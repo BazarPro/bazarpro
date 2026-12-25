@@ -1,9 +1,10 @@
 import { useQuery } from '../../lib/api/react';
-import { AlertTriangle, Megaphone } from 'lucide-react';
+import { Megaphone } from 'lucide-react';
 import { api } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
 import { useTranslation } from 'react-i18next';
 import { dateLocale } from '../../i18n/format';
+import { BroadcastMessage } from './BroadcastMessage';
 
 /**
  * Messages of the organizer: for sellers on the bazaar page, for the team as a log
@@ -30,21 +31,8 @@ export function BroadcastList({
       </h2>
       <ul className="space-y-4">
         {broadcasts.map((broadcast) => (
-          <li key={broadcast._id} className="border-l-2 border-primary/40 pl-4">
-            <p className="flex flex-wrap items-center gap-2 font-medium">
-              {broadcast.createdAt >= newSince && (
-                <span className="rounded bg-destructive px-1.5 py-0.5 text-xs font-semibold text-destructive-foreground">
-                  {t('broadcasts.new')}
-                </span>
-              )}
-              {broadcast.important && (
-                <span className="inline-flex items-center gap-1 rounded bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning-soft-foreground">
-                  <AlertTriangle className="h-3 w-3" /> {t('broadcasts.important')}
-                </span>
-              )}
-              {broadcast.subject}
-            </p>
-            <p className="text-xs text-muted-foreground">
+          <li key={broadcast._id}>
+            <BroadcastMessage {...broadcast} isNew={broadcast.createdAt >= newSince}>
               {new Date(broadcast.createdAt).toLocaleString(dateLocale(), {
                 dateStyle: 'medium',
                 timeStyle: 'short',
@@ -67,8 +55,7 @@ export function BroadcastList({
                       count: broadcast.recipientCount,
                       audience: t(`broadcasts.audience.${broadcast.audience}`),
                     })}
-            </p>
-            <p className="mt-2 whitespace-pre-line break-words text-sm">{broadcast.body}</p>
+            </BroadcastMessage>
           </li>
         ))}
       </ul>

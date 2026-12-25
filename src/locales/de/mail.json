@@ -49,6 +49,9 @@
     "subjectImportant": "Wichtig: {{subject}} – {{event}}",
     "headingImportant": "Wichtig: {{subject}}",
     "intro": "Nachricht vom Veranstalter von „{{event}}“:",
+    "files": "Dateien zu dieser Nachricht: {{files}}. Zum Öffnen meldest du dich kurz an.",
+    "filesNoAccount": "Dateien zu dieser Nachricht: {{files}}. Sie lassen sich nur mit einem Konto öffnen. Frag bitte das Team des Basars danach.",
+    "openFiles": "Dateien öffnen",
     "link": "Zum Basar",
     "guest": "Du bekommst diese E-Mail, weil du bei „{{event}}“ als Helfer zugesagt hast."
   },

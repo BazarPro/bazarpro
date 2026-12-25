@@ -37,6 +37,7 @@ export type TableName =
   | '_storage'
   | 'categories'
   | 'contactMessages'
+  | 'documents'
   | 'eventBroadcasts'
   | 'eventLocationCategories'
   | 'eventProducts'
@@ -400,6 +401,24 @@ export interface Docs {
 /** For the audience `helpers`: these shifts and supply lists, and who may use the cash desk */
 export type ChosenHelpers = { tasks: string[]; checkoutTeam: boolean };
 
+/** An attachment of a message or a document on the page of a bazaar */
+export type DocumentView = {
+  _id: Id<'documents'>;
+  title: string;
+  contentType: string;
+  size: number;
+};
+
+/** Answer of an upload: a private file that belongs to nothing yet */
+export type DocumentUpload = { fileId: string; contentType: string; size: number };
+
+/** A document of a form: saved already, or an upload */
+export type DocumentArgs = {
+  documentId?: Id<'documents'> | undefined;
+  fileId?: string | undefined;
+  title: string;
+};
+
 export type BroadcastView = {
   audience?: BroadcastAudience | undefined;
   /** For the team: titles of the chosen shifts and supply lists */
@@ -411,6 +430,8 @@ export type BroadcastView = {
   important: boolean;
   createdAt: number;
   _id: Id<'eventBroadcasts'>;
+  /** Left out when there are none */
+  attachments?: DocumentView[] | undefined;
 };
 
 /** A value of an item with the name of its field (in German and maybe English) */
@@ -1126,6 +1147,8 @@ export interface Api {
         recipients: number;
         /** For messages to helpers: sign-ups of people nobody can write to */
         withoutAddress?: number;
+        /** Of these, sellers and helpers who cannot sign in and open files */
+        withoutAccount?: number;
         left: number;
         importantLeft: number;
       }
@@ -1139,8 +1162,15 @@ export interface Api {
         audience: BroadcastAudience;
         chosen?: ChosenHelpers;
         important: boolean;
+        attachments?: DocumentArgs[];
       },
       number
+    >;
+    /** Where the mail of a message with files leads; null for everybody else */
+    getMessage: FunctionReference<
+      'query',
+      { id: Id<'eventBroadcasts'> },
+      (BroadcastView & { eventId: Id<'events'>; eventTitle: string }) | null
     >;
     getMyUnreadMessages: FunctionReference<
       'query',
@@ -1148,6 +1178,9 @@ export interface Api {
       { [x: Id<'events'>]: UnreadMessages }
     >;
     listEventBroadcasts: FunctionReference<'query', { eventId: Id<'events'> }, BroadcastView[]>;
+  };
+  documents: {
+    discardUploads: FunctionReference<'mutation', { fileIds: string[] }, null>;
   };
   categories: {
     createCategory: FunctionReference<
@@ -2118,6 +2151,8 @@ export interface Api {
       {
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
+        /** Flyer, rules and the like on its page; left out when there are none */
+        documents?: DocumentView[];
         categoryLabels: string[];
         /** Places for items left on the whole market; only with maxItemsTotal */
         itemPlacesLeft?: number;
@@ -2210,6 +2245,8 @@ export interface Api {
       {
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
+        /** Flyer, rules and the like on its page; left out when there are none */
+        documents?: DocumentView[];
         categoryLabels: string[];
         /** Places for items left on the whole market; only with maxItemsTotal */
         itemPlacesLeft?: number;
@@ -2386,6 +2423,8 @@ export interface Api {
     createEvent: FunctionReference<
       'mutation',
       {
+        /** Files of its page; may name documents of an earlier bazaar */
+        documents?: DocumentArgs[] | undefined;
         /** People of an earlier bazaar: helpers join at once, sellers go on the list */
         takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
         /** Published later, at publishAt */
@@ -2460,6 +2499,8 @@ export interface Api {
     editEvent: FunctionReference<
       'mutation',
       {
+        /** Files of its page in their order; left out they stay */
+        documents?: DocumentArgs[] | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */

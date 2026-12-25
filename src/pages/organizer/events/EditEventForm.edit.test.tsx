@@ -17,7 +17,10 @@ vi.mock('../../../lib/api/react', () => ({
     loading: false,
   }),
   useMutation: vi.fn(),
-  useApiClient: () => ({ upload: async () => 'saved-image' }),
+  useApiClient: () => ({
+    upload: async () => 'saved-image',
+    documentUrl: (id: string) => `/api/documents/${id}`,
+  }),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
 }));
 
@@ -185,7 +188,8 @@ describe('editing an event', () => {
     mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
     renderAt('/events/edit/event1');
     await screen.findByLabelText('Titel des Basars *');
-    const inputs = document.querySelectorAll('input[type="file"]');
+    // The pictures, not the documents below them
+    const inputs = document.querySelectorAll('input[type="file"][accept^="image/"]');
     expect(inputs).toHaveLength(2);
     const preview = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
     try {
@@ -205,6 +209,42 @@ describe('editing an event', () => {
       preview.mockRestore();
     }
   });
+
+  it('sends the documents only when they changed', async () => {
+    const documents = [
+      { _id: 'd1', title: 'Flyer', contentType: 'application/pdf', size: 2048 },
+      { _id: 'd2', title: 'Regeln', contentType: 'application/pdf', size: 2048 },
+    ];
+    mockBackend({
+      event: Object.assign(storedEvent(Date.now() + 24 * HOUR), { documents }),
+    });
+    renderAt('/events/edit/event1');
+    // Who sees them, as the visibility is chosen
+    expect(
+      await screen.findByText(/^Alle, die bei .* angemeldet sind, können diese Dateien sehen/)
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Titel des Basars *'), {
+      target: { value: 'Neuer Titel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0]).not.toHaveProperty('documents');
+
+    const title = screen.getByLabelText('Titel der Datei 1');
+    fireEvent.change(title, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
+    expect(editEvent).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(title, { target: { value: 'Plakat' } });
+    fireEvent.click(screen.getByRole('button', { name: '„Regeln“ nach oben' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(2));
+    expect(editEvent.mock.calls[1][0].documents).toEqual([
+      { documentId: 'd2', title: 'Regeln' },
+      { documentId: 'd1', title: 'Plakat' },
+    ]);
+  }, 20_000);
 
   it('removes the vendor limit when the field is emptied', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });

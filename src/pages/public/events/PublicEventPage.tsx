@@ -72,6 +72,11 @@ const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
 );
+// Only for bazaars with documents
+const DocumentList = lazyPart(
+  () => import('../../../components/documents/DocumentList'),
+  'DocumentList'
+);
 
 const PostRegistrationSuccessDialog = lazyDialog(
   () => import('../../../components/events/PostRegistrationSuccessDialog'),
@@ -520,6 +525,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                   />
                 </a>
               </div>
+            )}
+
+            {!!event.documents?.length && (
+              <section className="bg-card rounded-xl border p-5 sm:p-6">
+                <h2 className="text-lg font-semibold mb-3">{t('page.documents')}</h2>
+                <DocumentList documents={event.documents} />
+              </section>
             )}
 
             {isSeller && !exclusion && <VolunteerSignup event={event} />}

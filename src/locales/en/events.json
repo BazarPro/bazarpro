@@ -452,6 +452,7 @@
     "categories": "Categories",
     "services": "Additional services",
     "map": "Site map",
+    "documents": "Documents",
     "mapAlt": "Site map for {{title}}",
     "report": "Report bazaar",
     "excluded": "Excluded",

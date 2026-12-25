@@ -8,12 +8,25 @@ import { BroadcastDialog } from './BroadcastDialog';
 import { BroadcastList } from './BroadcastList';
 import { SellerBroadcasts } from './SellerBroadcasts';
 
-vi.mock('../../lib/api/react', () => ({ useQuery: vi.fn(), useMutation: vi.fn() }));
+vi.mock('../../lib/api/react', () => ({
+  useQuery: vi.fn(),
+  useMutation: vi.fn(),
+  useApiClient: () => ({
+    uploadDocument: async (file: File) => ({ fileId: 'f1', contentType: file.type, size: 2048 }),
+    documentUrl: (id: string) => `/api/documents/${id}`,
+  }),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const EVENT = 'evt1' as Id<'events'>;
 const send = vi.fn();
-let preview: { recipients: number; left: number; importantLeft: number; withoutAddress?: number };
+let preview: {
+  recipients: number;
+  left: number;
+  importantLeft: number;
+  withoutAddress?: number;
+  withoutAccount?: number;
+};
 
 describe('BroadcastDialog', () => {
   beforeEach(() => {
@@ -89,6 +102,36 @@ describe('BroadcastDialog', () => {
     );
   });
 
+  it('sends files along, shown in the preview with the recipients', async () => {
+    preview = { recipients: 12, left: 5, importantLeft: 1, withoutAccount: 2 };
+    render(<BroadcastDialog eventId={EVENT} open onOpenChange={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Betreff'), { target: { value: 'Lageplan' } });
+    fireEvent.change(screen.getByLabelText('Nachricht'), {
+      target: { value: 'Hier ist der Plan der Halle.' },
+    });
+    expect(screen.queryByText(/haben kein Konto/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Dateien auswählen', { selector: 'input' }), {
+      target: { files: [new File(['%PDF-1.7'], 'plan.pdf', { type: 'application/pdf' })] },
+    });
+    // Not before the upload is through
+    const submit = screen.getByRole('button', { name: 'An 12 Verkäufer senden' });
+    await screen.findByLabelText('Titel der Datei 1');
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(screen.getByText(/2 Empfänger haben kein Konto/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
+    expect(screen.getByLabelText('Betreff')).not.toBeVisible();
+    expect(screen.getByText('Hier ist der Plan der Halle.', { selector: 'p' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^plan/ })).toBeVisible();
+
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ attachments: [{ fileId: 'f1', title: 'plan' }] })
+      )
+    );
+  });
+
   it('shows when the daily limit is used up', () => {
     preview = { recipients: 12, left: 0, importantLeft: 0 };
     render(<BroadcastDialog eventId={EVENT} open onOpenChange={vi.fn()} />);
@@ -98,7 +141,7 @@ describe('BroadcastDialog', () => {
 });
 
 describe('BroadcastList', () => {
-  it('lists messages; the team also sees the recipients', () => {
+  it('lists messages; the team also sees the recipients', async () => {
     vi.mocked(useQuery).mockImplementation(((query: unknown) =>
       getFunctionName(query as FunctionReference<'query'>) === 'broadcasts.listEventBroadcasts'
         ? [
@@ -110,6 +153,9 @@ describe('BroadcastList', () => {
               createdAt: 0,
               audience: 'all',
               recipientCount: 12,
+              attachments: [
+                { _id: 'd1', title: 'Parkplan', contentType: 'image/webp', size: 2048 },
+              ],
             },
           ]
         : undefined) as typeof useQuery);
@@ -117,6 +163,10 @@ describe('BroadcastList', () => {
     expect(screen.getByText('Wichtig')).toBeInTheDocument();
     expect(screen.getByText(/an 12 Verkäufer \(alle\)/)).toBeInTheDocument();
     expect(screen.getByText('Bitte am Bahnhof parken.')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Parkplan/ })).toHaveAttribute(
+      'href',
+      '/api/documents/d1'
+    );
   });
 });
 

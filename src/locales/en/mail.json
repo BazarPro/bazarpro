@@ -49,6 +49,9 @@
     "subjectImportant": "Important: {{subject}} – {{event}}",
     "headingImportant": "Important: {{subject}}",
     "intro": "Message from the organizer of “{{event}}”:",
+    "files": "Files with this message: {{files}}. You sign in briefly to open them.",
+    "filesNoAccount": "Files with this message: {{files}}. They can only be opened with an account. Please ask the team of the bazaar for them.",
+    "openFiles": "Open files",
     "link": "Go to the bazaar",
     "guest": "You receive this email because you signed up to help at “{{event}}”."
   },

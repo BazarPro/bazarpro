@@ -20,6 +20,7 @@ use uuid::Uuid;
 use super::access::{active_admins, is_platform_admin, require_admin};
 use super::category_fields::{self, requirable_fields};
 use super::docs::{self, Event};
+use super::documents::{self, DocumentArgs, DocumentView};
 use super::event_exclusions::{exclusion, has_handed_in};
 use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
@@ -32,7 +33,7 @@ use super::features::{
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
 use super::{invitation_lists, retention, sales, seller_numbers};
-use crate::config::InstanceMode;
+use crate::config::{Config, InstanceMode};
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
 use crate::money::Cents;
@@ -624,6 +625,9 @@ pub struct EventDetails {
     /// Places for items left on the whole market; only with a limit (maxItemsTotal)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_places_left: Option<i64>,
+    /// Flyer, rules and the like; only for those who see the page of the bazaar
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<DocumentView>,
 }
 
 pub(super) async fn details(
@@ -652,6 +656,20 @@ pub(super) async fn details(
         event_map_image_url: event.event_map_image.map(|id| storage::url(&config, id)),
         category_labels: labels,
         event: view(event, show_access_code),
+        documents: Vec::new(),
+    })
+}
+
+/// `details` with the documents of the page
+async fn page_details(
+    ctx: &mut Ctx,
+    event: Event,
+    show_access_code: bool,
+) -> AppResult<EventDetails> {
+    let documents = documents::of_event(ctx.conn(), event.id).await?;
+    Ok(EventDetails {
+        documents,
+        ..details(ctx, event, show_access_code).await?
     })
 }
 
@@ -674,7 +692,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
         if event.visibility != "public" || !is_live(&event) || archived {
             return Ok(None);
         }
-        return Ok(Some(details(ctx, event, false).await?));
+        return Ok(Some(page_details(ctx, event, false).await?));
     };
     ctx.read(Topic::User(user));
     if !admitted_by_visibility(ctx.conn(), &event, Some(user)).await? {
@@ -692,7 +710,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
     {
         return Ok(None);
     }
-    Ok(Some(details(ctx, event, team).await?))
+    Ok(Some(page_details(ctx, event, team).await?))
 }
 
 /// The team sees the access code, archived events and those not approved or published yet; everybody else what visitors see, on public events (`is_bystander`).
@@ -714,6 +732,27 @@ fn public_event_audience<'a>(
     .boxed()
 }
 
+/// Whether the viewer sees the page of the event, and with it its documents. Blocked,
+/// archived, unapproved and unpublished ones only the team.
+pub async fn shows_page(
+    conn: &mut sqlx::PgConnection,
+    config: &Config,
+    event: &Event,
+    viewer: Option<Uuid>,
+) -> sqlx::Result<bool> {
+    // Whoever has the link of an "approved" event sees its page and can join with the code
+    if event.visibility != "approved" && !admitted_by_visibility(&mut *conn, event, viewer).await? {
+        return Ok(false);
+    }
+    if is_live(event) && !retention::is_archived(&config.retention, event) {
+        return Ok(true);
+    }
+    match viewer {
+        Some(user) => has_any_role_or_admin(conn, event.id, user, &TEAM).await,
+        None => Ok(false),
+    }
+}
+
 async fn get_public_event_for_viewer(
     ctx: &mut Ctx,
     args: IdArgs,
@@ -725,31 +764,12 @@ async fn get_public_event_for_viewer(
     if let Some(user) = ctx.user {
         ctx.read(Topic::User(user));
     }
-    let viewer = ctx.user;
-    // Whoever has the link of an "approved" event sees its page and can join with the code
-    if event.visibility != "approved" && !admitted_by_visibility(ctx.conn(), &event, viewer).await?
-    {
+    let (config, viewer) = (ctx.state.config.clone(), ctx.user);
+    if !shows_page(ctx.conn(), &config, &event, viewer).await? {
         return Ok(None);
     }
-    if retention::is_archived(&ctx.state.config.retention, &event) {
-        let team = match ctx.user {
-            Some(user) => has_any_role_or_admin(ctx.conn(), event.id, user, &TEAM).await?,
-            None => false,
-        };
-        if !team {
-            return Ok(None);
-        }
-    }
-    if !is_live(&event) {
-        let Some(user) = ctx.user else {
-            return Ok(None);
-        };
-        if !has_any_role_or_admin(ctx.conn(), event.id, user, &TEAM).await? {
-            return Ok(None);
-        }
-    }
     let show = sees_access_code(ctx, event.id).await?;
-    Ok(Some(details(ctx, event, show).await?))
+    Ok(Some(page_details(ctx, event, show).await?))
 }
 
 #[derive(Deserialize)]
@@ -1820,6 +1840,9 @@ struct CreateArgs {
     #[serde(default)]
     held_back: bool,
     publish_at: Option<f64>,
+    /// Flyer, rules and the like on its page (#444)
+    #[serde(default)]
+    documents: Vec<DocumentArgs>,
 }
 
 #[derive(Deserialize)]
@@ -1917,6 +1940,7 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
          RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at);
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
+    documents::set_for_event(ctx, user, id, args.documents, true).await?;
     if let Some(from) = args.take_over {
         let event = load(ctx, id).await?;
         // The team first: who helps again is not invited as a seller as well
@@ -2029,6 +2053,8 @@ struct EditArgs {
     clear_region_map_image: Option<bool>,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// Absent (unchanged, older apps): the documents of the page stay
+    documents: Option<Vec<DocumentArgs>>,
 }
 
 /// Edits an event (organizer only). A running event keeps its dates, commission and
@@ -2256,6 +2282,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     super::slots::move_with_event(ctx, &event, start).await?;
     super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;
+    if let Some(documents) = args.documents {
+        documents::set_for_event(ctx, user, event.id, documents, false).await?;
+    }
     if making_public {
         notify_admins_about_pending_event(ctx, event.id, user).await?;
     }
