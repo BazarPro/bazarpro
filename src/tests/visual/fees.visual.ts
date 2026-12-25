@@ -62,18 +62,16 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
     await page.waitForURL(/\/checkout$/);
   }
   await expect(page.getByTestId('checkout-commission')).toHaveCount(2);
+  // The item scanned first stands below the newest one
+  const line = page.getByTestId('checkout-line').filter({ hasText: 'Marke: Rose' });
   // Agreed on 20 €: 20 % would be 4 €
-  await page.getByRole('main').getByRole('combobox').first().selectOption('negotiated');
-  await page.getByRole('textbox', { name: /reis/ }).first().fill('20');
+  await line.getByRole('combobox').selectOption('negotiated');
+  await line.getByRole('textbox', { name: /reis/ }).fill('20');
   await snap(page, 'fees-checkout-direct', { viewport: isPhone });
   const collect = page.getByRole('button', { name: 'Kassieren', exact: true });
   const received = page.locator('#checkout-money-received');
   if (isPhone) {
-    const details = page
-      .getByTestId('checkout-line')
-      .first()
-      .getByRole('button', { name: /Details/ });
-    await details.click();
+    await line.getByRole('button', { name: /Details/ }).click();
     await expect(page.getByText('Marke: Rose')).toBeVisible();
     await page.getByRole('button', { name: 'Weniger' }).click();
     await expect(page.getByText('Marke: Rose')).toBeHidden();
