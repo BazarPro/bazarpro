@@ -23,14 +23,15 @@ use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
-use super::docs::{self, Event};
-use super::event_invitations::{self, new_token, token_hash};
+use super::docs::{self, Event, FULL_NAME_SQL};
+use super::event_invitations;
 use super::event_roles::{self, Role};
 use super::event_seller::SELLS;
 use super::events::{is_live, is_published, name_or_contact};
 use super::features::{keeps_seller_numbers, seller_numbers_wait};
+use super::guest_access::{new_token, token_hash};
 use super::instance::EMAIL_PATTERN;
-use super::notifications::{Content, T};
+use super::notifications::{self, Content, T};
 use super::seller_numbers::{RELEASED, keep_numbers_up_to};
 use super::text_limits;
 use super::walk_in_sellers::{self, WalkInDetails};
@@ -56,8 +57,6 @@ pub const MAX_NUMBER: i32 = 99_999;
 /// A reminder this long after the invitation at the earliest
 pub const REMIND_AFTER_DAYS: i64 = 3;
 const SEND_BATCH: i64 = 200;
-/// Gap between two mails, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "invitationLists.get" => get);
@@ -73,20 +72,8 @@ pub fn register(registry: &mut Registry) {
     register!(registry, InternalMutation "invitationLists.sendBatch" => send_batch);
 }
 
-/// Whom the bazaar has as sellers is the organizer's decision, not the helpers'.
-async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, Event)> {
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let event = docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
-    Ok((viewer, event))
-}
-
 async fn require_upcoming(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, Event)> {
-    let (viewer, event) = require_organizer(ctx, event).await?;
+    let (viewer, event) = event_roles::organizer_event(ctx, event).await?;
     if event.moderation.is_some() {
         return Err(AppError::forbidden("event.blocked"));
     }
@@ -168,7 +155,7 @@ struct EntryRow {
 
 /// The list with where everyone stands, by seller number.
 async fn get(ctx: &mut Ctx, args: EventArgs) -> AppResult<List> {
-    let (_, event) = require_organizer(ctx, args.event_id.0).await?;
+    let (_, event) = event_roles::organizer_event(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(event.id));
     let rows: Vec<EntryRow> = sqlx::query_as(
         "SELECT i.id, i.email, i.first_name, i.last_name, i.seller_number, i.fee_group_id,
@@ -723,7 +710,7 @@ pub async fn take_sellers(
     viewer: Uuid,
     chosen: Chosen,
 ) -> AppResult<Added> {
-    require_organizer(ctx, from).await?;
+    event_roles::organizer_event(ctx, from).await?;
     let condition = match chosen {
         Chosen::Active => HANDED_IN,
         Chosen::All | Chosen::These(_) => "true",
@@ -825,12 +812,12 @@ struct SourceSeller {
 /// The sellers of an earlier bazaar who can be taken over, by number, with what would go
 /// differently for each (#418). The same rules as `add_people`, which asks again.
 async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<SourceSeller>> {
-    let (viewer, from) = require_organizer(ctx, args.from_event_id.0).await?;
+    let (viewer, from) = event_roles::organizer_event(ctx, args.from_event_id.0).await?;
     ctx.read(Topic::Event(from.id));
     let target = match args.event_id {
         Some(id) => {
             ctx.read(Topic::Event(id.0));
-            Some(require_organizer(ctx, id.0).await?.1)
+            Some(event_roles::organizer_event(ctx, id.0).await?.1)
         }
         None => None,
     };
@@ -844,7 +831,7 @@ async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<Sourc
     }
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT s.user_id,
-                COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name) AS name,
+                COALESCE({FULL_NAME_SQL}, u.name) AS name,
                 lower(btrim(COALESCE(u.email, u.contact_email))) AS email, s.number,
                 ({HANDED_IN}) AS active
          {SOURCE_SQL} AND NOT ({HELPS}) AND COALESCE(u.email, u.contact_email) IS NOT NULL
@@ -936,7 +923,7 @@ pub async fn store_numbers_until(
 /// rights. Who also had items there sells here again, with the same number where the labels
 /// show it; the others only help and get no number (#471).
 pub async fn take_team(ctx: &mut Ctx, event: &Event, from: Uuid, viewer: Uuid) -> AppResult<()> {
-    require_organizer(ctx, from).await?;
+    event_roles::organizer_event(ctx, from).await?;
     type Helper = (Uuid, Option<Vec<String>>, bool, Option<i32>);
     let helpers: Vec<Helper> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT user_id, permissions, sells, number FROM (
@@ -1048,7 +1035,7 @@ struct RemoveArgs {
 /// stays so that no second one goes out. Who joined stays a seller, so they stay on the list
 /// too.
 async fn remove(ctx: &mut Ctx, args: RemoveArgs) -> AppResult<Count> {
-    let (_, event) = require_organizer(ctx, args.event_id.0).await?;
+    let (_, event) = event_roles::organizer_event(ctx, args.event_id.0).await?;
     let ids: Vec<Uuid> = args.invitation_ids.iter().map(|id| id.0).collect();
     let sent = sql_exec!(
         ctx.conn(),
@@ -1212,7 +1199,7 @@ async fn send(
                 locale: *locale,
                 unsubscribe: None,
             },
-            now + Duration::milliseconds(index as i64 * SEND_GAP_MS),
+            now + notifications::mail_gap(index as i64),
         ));
     }
     let sql = if reminder {

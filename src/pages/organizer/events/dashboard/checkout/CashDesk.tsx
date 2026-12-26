@@ -253,7 +253,7 @@ export function CashDesk({
     });
     setCart((current) => [
       ...current.map((entry) =>
-        productIds.includes(entry.productId) ? { ...entry, pickup, releaseFrom: undefined } : entry
+        productIds.includes(entry.productId) ? { ...entry, pickup } : entry
       ),
       ...productIds
         .filter((productId) => !current.some((entry) => entry.productId === productId))

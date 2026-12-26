@@ -1,6 +1,5 @@
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { CloudDownload, KeyRound, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../../../../components/ui/button';
@@ -11,6 +10,7 @@ import type { Id } from '../../../../../lib/api/types';
 import { fetchEventKeys } from '../../../../../lib/checkInCode';
 import { getUserFacingErrorMessage } from '../../../../../lib/errors';
 import { Incomplete, NotStored, useOfflinePreparation } from '../../../../../lib/offlinePrefetch';
+import { useChange } from '../../../../../hooks/useChange';
 
 /** "14:05", or "12.03., 14:05" when not today */
 function preparedAt(at: number): string {
@@ -40,7 +40,7 @@ export function OfflineReadyCard({ eventId, event, canRenewKeys }: Props) {
     true
   );
   const renewKeys = useMutation(api.offline.renewCheckInKeys);
-  const [renewing, setRenewing] = useState(false);
+  const { run, busy: renewing } = useChange();
   if (!available) return null;
 
   // The team must know when the bazaar is not on the device as the card says
@@ -59,17 +59,12 @@ export function OfflineReadyCard({ eventId, event, canRenewKeys }: Props) {
   };
 
   const handleRenew = async () => {
-    setRenewing(true);
-    try {
+    await run(async () => {
       await renewKeys({ eventId: eventId as Id<'events'> });
       toast.success(t('offlineReady.renewed'));
       // This device scans offline with the new keys too, not only after the next update
       await fetchEventKeys(client, eventId).catch(() => {});
-    } catch (err) {
-      toast.error(getUserFacingErrorMessage(err));
-    } finally {
-      setRenewing(false);
-    }
+    });
   };
 
   return (

@@ -123,17 +123,6 @@ struct Success {
     success: bool,
 }
 
-/// Organizer and administrators only: helpers may reject items, not people.
-async fn organizer_event(ctx: &mut Ctx, event: Uuid) -> AppResult<docs::Event> {
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ExcludeArgs {
@@ -144,7 +133,7 @@ struct ExcludeArgs {
 
 async fn exclude(ctx: &mut Ctx, args: ExcludeArgs) -> AppResult<Success> {
     let (event_id, user) = (args.event_id.0, args.user_id.0);
-    let event = organizer_event(ctx, event_id).await?;
+    let (_, event) = event_roles::organizer_event(ctx, event_id).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("exclusion.past"));
     }
@@ -293,7 +282,7 @@ struct ReadmitArgs {
 /// announced anew. Without a seller row they may join again, if the registration is open.
 async fn readmit(ctx: &mut Ctx, args: ReadmitArgs) -> AppResult<Success> {
     let (event_id, user) = (args.event_id.0, args.user_id.0);
-    let event = organizer_event(ctx, event_id).await?;
+    let (_, event) = event_roles::organizer_event(ctx, event_id).await?;
     // Not excluded (any more): nothing to take back, whatever the limit says
     if exclusion(ctx.conn(), event.id, user).await?.is_none() {
         return Ok(Success { success: true });

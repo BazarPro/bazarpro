@@ -1,16 +1,16 @@
-import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ReservationCard } from '../components/reservations/ReservationCard';
 import { Seo } from '../components/seo/Seo';
 import { EmptyState } from '../components/ui/empty-state';
 import { PageSkeleton } from '../components/ui/loading';
+import { useLinkToken } from '../hooks/useLinkToken';
 import { api } from '../lib/api/functions';
 import { useQuery } from '../lib/api/react';
 
 /** Behind the link of the reservation mails (#430): confirm, the pickup number, cancel. */
 export function ReservationPage() {
   const { t } = useTranslation('reservations');
-  const token = useLocation().hash.slice(1);
+  const token = useLinkToken();
   const reservation = useQuery(api.reservations.getByToken, token ? { token } : 'skip');
   return (
     <div className="mx-auto max-w-xl space-y-4">

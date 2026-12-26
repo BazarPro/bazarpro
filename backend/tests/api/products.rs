@@ -214,29 +214,6 @@ async fn adding_updating_and_deleting_items(db: PgPool) {
         "notFound.product"
     );
 
-    app.mutation(
-        "products.setProductReadyForSale",
-        json!({ "productId": id, "readyForSale": false }),
-        Some(&erika.session),
-    )
-    .await;
-    assert_eq!(
-        app.query("products.getProduct", json!({ "productId": id }), None)
-            .await
-            .body["value"]["readyForSale"],
-        false
-    );
-    assert_eq!(
-        app.mutation(
-            "products.setProductReadyForSale",
-            json!({ "productId": id, "readyForSale": true }),
-            Some(&other.session)
-        )
-        .await
-        .body["code"],
-        "auth.forbidden"
-    );
-
     assert_eq!(
         app.mutation(
             "products.deleteProduct",
@@ -888,22 +865,19 @@ async fn intake_return_and_undo_by_the_team(db: PgPool) {
         .body["value"],
         json!({ "updatedCount": 2 })
     );
-    assert_eq!(
-        app.mutation(
-            "eventProducts.markAllVendorProductsReturned",
-            args.clone(),
-            Some(&team)
-        )
-        .await
-        .body["value"],
-        json!({ "updatedCount": 2 })
-    );
-
     let relation: Uuid = scalar!(
         &db,
         "SELECT id FROM event_products WHERE product_id = $1",
         a
     );
+    app.mutation(
+        "eventProducts.updateProductStatus",
+        json!({ "eventProductId": relation, "status": "returned" }),
+        Some(&team),
+    )
+    .await
+    .ok();
+    assert_eq!(status_of(&db, event, a).await.as_deref(), Some("returned"));
     assert_eq!(
         app.mutation(
             "eventProducts.undoReturn",
@@ -1448,13 +1422,9 @@ async fn a_bazaar_keeping_a_record_fixes_seller_and_item_data(db: PgPool) {
         "UPDATE events SET start_date = now() - interval '1 hour' WHERE id = $1",
         event
     );
-    app.mutation(
-        "purchases.sellProduct",
-        json!({ "eventProductId": relation }),
-        Some(&as_organizer),
-    )
-    .await
-    .ok();
+    app.sell(json!({ "eventProductId": relation }), &as_organizer)
+        .await
+        .ok();
     assert_eq!(
         app.query(
             "sellerRecords.getProofOfOffers",

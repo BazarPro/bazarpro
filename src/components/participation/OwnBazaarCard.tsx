@@ -164,7 +164,7 @@ export function OwnBazaarCard({
                 </li>
               )}
               {schedule.map((row) => (
-                <li key={row.label} className={cn(line, 'text-muted-foreground')}>
+                <li key={`${row.label} ${row.value}`} className={cn(line, 'text-muted-foreground')}>
                   <Clock className="mt-0.5 size-4 shrink-0" />
                   <span>
                     <span className="font-medium text-foreground">{row.label}:</span> {row.value}

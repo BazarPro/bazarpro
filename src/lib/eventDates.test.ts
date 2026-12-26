@@ -43,6 +43,19 @@ describe('event dates', () => {
     });
   });
 
+  it('suggests no drop-off or pickup the day has no time for', () => {
+    const at = (startDate: string, endDate: string) =>
+      followEventDates({ startDate: '', endDate: '' }, { startDate, endDate }, empty);
+    expect(at('2099-04-18T00:22', '2099-04-18T06:22')).toEqual({
+      pickupStart: '2099-04-18T07:22',
+      pickupEnd: '2099-04-18T08:22',
+    });
+    expect(at('2099-04-18T17:00', '2099-04-18T23:00')).toEqual({
+      dropoffStart: '2099-04-18T15:00',
+      dropoffEnd: '2099-04-18T16:30',
+    });
+  });
+
   it('moves set dates along and leaves "the whole time" empty', () => {
     const changes = followEventDates(
       { startDate: '2099-04-18T10:00', endDate: '2099-04-18T14:00' },

@@ -1,15 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../lib/api/functions';
 import { useMutation } from '../../../lib/api/react';
 import type { Id, SellerNote, SellerNoteAudience } from '../../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { formatDateTimeDE } from '../../../lib/utils';
 import { Button } from '../../ui/button';
 import { Notice } from '../../ui/notice';
 import { Textarea } from '../../ui/text-area';
+import { useChange } from '../../../hooks/useChange';
 
 /** backend/src/modules/seller_notes.rs */
 const MAX_LENGTH = 500;
@@ -52,7 +52,7 @@ export function NoteField({
 }) {
   const { t } = useTranslation('organizer');
   const save = useMutation(api.sellerNotes.save);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const writing = !!draft;
@@ -65,16 +65,11 @@ export function NoteField({
   const changed = !busy && !!draft && draft.version !== version && draft.text.trim() !== note?.text;
 
   const store = async (text: string, from: string | null) => {
-    setBusy(true);
-    try {
+    await run(async () => {
       await save({ eventId, sellerId, audience, text, version: from });
       onDraft(undefined);
       toast.success(t(text.trim() ? 'sellerNote.saved' : 'sellerNote.deleted'));
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

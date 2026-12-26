@@ -23,6 +23,7 @@ use super::category_limits;
 use super::docs::{self, Event};
 use super::documents::{self, DocumentArgs, DocumentView};
 use super::event_applications;
+use super::event_dates::{self, DateKind};
 use super::event_exclusions::{exclusion, has_handed_in};
 use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
@@ -51,7 +52,6 @@ pub const TIME_BOUNDARIES_JOB: &str = "events.touchTimeBoundaries";
 /// How far back the minutely job looks: two cron slots, so a late or retried run still
 /// covers its minute. A boundary seen twice only costs one more refetch.
 const TIME_BOUNDARY_WINDOW: Duration = Duration::minutes(2);
-const MAX_SELLER_NOTE: usize = 2000;
 const VISIBILITIES: [&str; 3] = ["public", "logged-in", "approved"];
 const LABEL_FORMATS: [&str; 2] = ["standard", "small"];
 const LABEL_MARKS: [&str; 3] = ["universal", "sellerNumber", "none"];
@@ -67,7 +67,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "events.getMyEventDraft" => get_my_event_draft);
     register!(registry, Query "events.get" => get);
     registry.share("events.get", list_audience);
-    register!(registry, Query "events.getPublicEventsForAdmin" => get_public_events_for_admin);
     register!(registry, Query "events.getEventsForAdmin" => get_events_for_admin);
     register!(registry, Mutation "events.setPublication" => set_publication);
     register!(registry, Mutation "events.approveEventForAdmin" => approve_event_for_admin);
@@ -176,9 +175,7 @@ async fn sees_access_code(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<bool> {
 
 async fn load(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
     ctx.read(Topic::Event(id));
-    docs::event(ctx.conn(), id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
+    docs::require_event(ctx, id).await
 }
 
 fn touch_event(ctx: &mut Ctx, id: Uuid) {
@@ -437,30 +434,6 @@ async fn with_organizers(ctx: &mut Ctx, events: Vec<Event>) -> AppResult<Vec<Adm
     Ok(result)
 }
 
-async fn get_public_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminEvent>> {
-    require_admin(ctx).await?;
-    ctx.read(Topic::Events);
-    let events =
-        docs::events_where(ctx.conn(), "e.visibility = $1::event_visibility", "public").await?;
-    // Unlike getEventsForAdmin, these are returned unchanged
-    let mut result = Vec::new();
-    for event in events {
-        let organizer: Option<(Option<String>, Option<String>)> = sql_as!(
-            fetch_optional,
-            ctx.conn(),
-            DELETED_AWARE_ORGANIZER,
-            event.organizer_id
-        );
-        let (organizer_name, organizer_email) = organizer.unwrap_or_default();
-        result.push(AdminEvent {
-            organizer_name: name_or_contact(organizer_name, &event.contact_info),
-            event: view(event, true),
-            organizer_email,
-        });
-    }
-    Ok(result)
-}
-
 async fn get_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminEvent>> {
     require_admin(ctx).await?;
     ctx.read(Topic::Events);
@@ -618,10 +591,7 @@ async fn notify_admins_about_pending_event(
 }
 
 async fn request_event_review_for_organizer(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
-    let user = ctx.require_user()?;
-    if !has_role_or_admin(ctx.conn(), args.event_id.0, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    let user = event_roles::require_organizer(ctx, args.event_id.0).await?;
     let event = load(ctx, args.event_id.0).await?;
     if event.visibility != "public" {
         return Err(AppError::bad_request("event.notPublic"));
@@ -651,6 +621,9 @@ pub struct EventDetails {
     /// For new sellers (#447); only the team gets it here, for the form
     #[serde(skip_serializing_if = "Option::is_none")]
     pub welcome_text: Option<String>,
+    /// The mails before and after the bazaar have the text as well
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub welcome_in_reminders: Option<bool>,
     /// Places for items left on the whole market; only with a limit (maxItemsTotal)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_places_left: Option<i64>,
@@ -673,10 +646,52 @@ pub async fn welcome_text(
     .flatten())
 }
 
-/// The text as stored: trimmed, none when empty.
-fn sanitize_welcome(text: &str) -> AppResult<Option<String>> {
-    super::text_limits::check("eventWelcome", text, None)?;
-    Ok(Some(text.trim().to_owned()).filter(|text| !text.is_empty()))
+/// `welcome_text` for the mails before and after the bazaar, when it belongs there too.
+pub async fn reminder_text(
+    conn: &mut sqlx::PgConnection,
+    event: Uuid,
+) -> sqlx::Result<Option<String>> {
+    Ok(sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT welcome_text FROM events WHERE id = $1 AND welcome_in_reminders",
+        event
+    )
+    .flatten())
+}
+
+/// The text to the sellers as the form sends it. None: stays as stored.
+struct SellerText {
+    /// Trimmed, none when empty
+    text: Option<Option<String>>,
+    in_reminders: Option<bool>,
+}
+
+/// `note`: from apps that still have a note for the reminders instead. They show neither the
+/// stored text nor a note any more, so what is typed there goes below the text.
+fn sanitize_welcome(
+    text: Option<String>,
+    in_reminders: Option<bool>,
+    note: Option<String>,
+    stored: Option<&str>,
+) -> AppResult<SellerText> {
+    let stored_text = stored.map_or("", str::trim);
+    let note = note
+        .map(|note| note.trim().to_owned())
+        .filter(|note| text.is_none() && !note.is_empty() && !stored_text.contains(note.as_str()))
+        .map(|note| match stored_text {
+            "" => note,
+            before => format!("{before}\n\n{note}"),
+        });
+    let in_reminders = in_reminders.or(note.is_some().then_some(true));
+    let text = text.or(note).map(|text| text.trim().to_owned());
+    if let Some(text) = &text {
+        super::text_limits::check("eventWelcome", text, stored)?;
+    }
+    Ok(SellerText {
+        text: text.map(|text| Some(text).filter(|text| !text.is_empty())),
+        in_reminders,
+    })
 }
 
 pub(super) async fn details(
@@ -699,14 +714,21 @@ pub(super) async fn details(
         ),
         None => None,
     };
-    let welcome_text = if show_access_code {
-        welcome_text(ctx.conn(), event.id).await?
+    let (welcome_text, welcome_in_reminders) = if show_access_code {
+        let (text, in_reminders): (Option<String>, bool) = sql_as!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT welcome_text, welcome_in_reminders FROM events WHERE id = $1",
+            event.id
+        );
+        (text, Some(in_reminders))
     } else {
-        None
+        (None, None)
     };
     Ok(EventDetails {
         item_places_left,
         welcome_text,
+        welcome_in_reminders,
         cover_image_url: event.cover_image.map(|id| storage::url(&config, id)),
         event_map_image_url: event.event_map_image.map(|id| storage::url(&config, id)),
         category_labels: labels,
@@ -958,12 +980,14 @@ struct FeaturesArgs {
     allowed_postal_codes: Option<Option<BTreeMap<String, Vec<String>>>>,
 }
 
-/// A date besides the bazaar, the drop-off and the pickup, e.g. a second drop-off day or
-/// the pickup of the cakes. Only shown on the page of the bazaar: no deadline and no
-/// reminder depends on it.
+/// A date besides the bazaar, the first drop-off and the first pickup. Without a kind only
+/// shown on the page of the bazaar, e.g. the pickup of the cakes; more drop-offs and pickups
+/// count for deadlines and mails as well (`event_dates`).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ExtraDateArgs {
+    kind: Option<DateKind>,
+    /// Its name; with a kind it may be empty
     label: String,
     start: f64,
     end: f64,
@@ -987,7 +1011,7 @@ fn sanitize_extra_dates(dates: Vec<ExtraDateArgs>) -> AppResult<Value> {
     for date in dates {
         let label = date.label.trim().to_owned();
         let place = date.place.unwrap_or_default().trim().to_owned();
-        if label.is_empty() || too_long(&label) || too_long(&place) {
+        if (label.is_empty() && date.kind.is_none()) || too_long(&label) || too_long(&place) {
             return Err(AppError::coded(
                 StatusCode::BAD_REQUEST,
                 "event.extraDateText",
@@ -1007,6 +1031,9 @@ fn sanitize_extra_dates(dates: Vec<ExtraDateArgs>) -> AppResult<Value> {
         let mut entry = json!({ "label": label, "start": date.start, "end": date.end });
         if !place.is_empty() {
             entry["place"] = json!(place);
+        }
+        if let Some(kind) = date.kind {
+            entry["kind"] = json!(kind.key());
         }
         stored.push((date.start, entry));
     }
@@ -1683,6 +1710,7 @@ struct LogisticsArgs {
     dropoff_end: Option<f64>,
     pickup_start: Option<f64>,
     pickup_end: Option<f64>,
+    /// Older apps: the text for the reminders, now `welcome_text`
     note: Option<String>,
 }
 
@@ -1692,7 +1720,6 @@ struct Logistics {
     dropoff_end: Option<DateTime<Utc>>,
     pickup_start: Option<DateTime<Utc>>,
     pickup_end: Option<DateTime<Utc>>,
-    note: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1761,27 +1788,12 @@ fn sanitize_logistics(args: LogisticsArgs) -> AppResult<Logistics> {
             ));
         }
     }
-    let note = args
-        .note
-        .map(|note| note.trim().to_owned())
-        .filter(|note| !note.is_empty());
-    if note
-        .as_ref()
-        .is_some_and(|note| note.chars().count() > MAX_SELLER_NOTE)
-    {
-        return Err(AppError::coded(
-            StatusCode::BAD_REQUEST,
-            "event.sellerNoteTooLong",
-            &[("max", &MAX_SELLER_NOTE.to_string())],
-        ));
-    }
     let time = |ms: Option<f64>| ms.and_then(from_ms);
     Ok(Logistics {
         dropoff_start: time(args.dropoff_start),
         dropoff_end: time(args.dropoff_end),
         pickup_start: time(args.pickup_start),
         pickup_end: time(args.pickup_end),
-        note,
     })
 }
 
@@ -1794,7 +1806,11 @@ fn check_registration_start(
     let f = features::resolve(stored);
     let deadline = f
         .item_registration_ends_at
-        .or(dropoff_end)
+        .or(event_dates::last_end(
+            stored,
+            DateKind::Dropoff,
+            dropoff_end,
+        ))
         .unwrap_or(start)
         .min(end);
     if f.registration_open
@@ -1980,6 +1996,8 @@ struct CreateArgs {
     seller_logistics: Option<LogisticsArgs>,
     /// Shown to sellers once they are in (#447)
     welcome_text: Option<String>,
+    /// Also in the mails before and after the bazaar
+    welcome_in_reminders: Option<bool>,
     /// People of an earlier bazaar to take along
     take_over: Option<TakeOverArgs>,
     /// Published later (#376); absent: at once
@@ -2071,7 +2089,9 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
         category_limits::keep_accepted(ctx.conn(), features, &accepted).await?;
     }
-    let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
+    let mut logistics = args.seller_logistics;
+    let note = logistics.as_mut().and_then(|args| args.note.take());
+    let logistics = logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
     let start = time_arg(args.start_date, "startDate")?;
     let end = time_arg(args.end_date, "endDate")?;
@@ -2084,16 +2104,16 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     super::reservations::check_times(&features::resolve(features.as_ref()), start, end)?;
     let publish_at = publication(args.held_back, args.publish_at, start)?;
     let address = sanitize_address(args.address)?;
-    let welcome = sanitize_welcome(args.welcome_text.as_deref().unwrap_or_default())?;
+    let welcome = sanitize_welcome(args.welcome_text, args.welcome_in_reminders, note, None)?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
-           logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id,
+           welcome_in_reminders, organizer_id, street, postal_code, city, country, region_map_image_id,
            held_back, publish_at, welcome_text)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
            $26, $27, $28, $29, $30)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at, welcome);
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), welcome.in_reminders.unwrap_or(false), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at, welcome.text.flatten());
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
     documents::set_for_event(ctx, user, id, args.documents, true).await?;
@@ -2220,6 +2240,7 @@ struct EditArgs {
     documents: Option<Vec<DocumentArgs>>,
     /// Empty removes it; absent (older apps): the stored one stays
     welcome_text: Option<String>,
+    welcome_in_reminders: Option<bool>,
 }
 
 /// Edits an event (organizer only). A running event keeps its dates, commission and
@@ -2367,7 +2388,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         && event.visibility != "public"
         && args.visibility == "public"
         && ctx.state.config.mode != InstanceMode::Single;
-    let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
+    let mut logistics = args.seller_logistics;
+    let note = logistics.as_mut().and_then(|args| args.note.take());
+    let logistics = logistics.map(sanitize_logistics).transpose()?;
     let keep_logistics = logistics.is_none();
     let logistics = logistics.as_ref();
     let dropoff_end = match logistics {
@@ -2375,11 +2398,13 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         None => event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
     };
     check_registration_start(Some(&features), start, end, dropoff_end)?;
-    let welcome = args
-        .welcome_text
-        .as_deref()
-        .map(sanitize_welcome)
-        .transpose()?;
+    let stored = welcome_text(ctx.conn(), event.id).await?;
+    let welcome = sanitize_welcome(
+        args.welcome_text,
+        args.welcome_in_reminders,
+        note,
+        stored.as_deref(),
+    )?;
     super::reservations::check_times(&resolved, start, end)?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
@@ -2396,7 +2421,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
            dropoff_end = CASE WHEN $20 THEN dropoff_end ELSE $22 END,
            pickup_start = CASE WHEN $20 THEN pickup_start ELSE $23 END,
            pickup_end = CASE WHEN $20 THEN pickup_end ELSE $24 END,
-           logistics_note = CASE WHEN $20 THEN logistics_note ELSE $25 END,
+           welcome_in_reminders = COALESCE($25, welcome_in_reminders),
            is_approved = CASE WHEN $26 THEN false ELSE is_approved END,
            approval_status = CASE WHEN $26 THEN 'pending' ELSE approval_status END,
            street = CASE WHEN $27 THEN street ELSE $28 END,
@@ -2441,7 +2466,7 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(logistics.and_then(|l| l.dropoff_end))
     .bind(logistics.and_then(|l| l.pickup_start))
     .bind(logistics.and_then(|l| l.pickup_end))
-    .bind(logistics.and_then(|l| l.note.clone()))
+    .bind(welcome.in_reminders)
     .bind(making_public)
     .bind(keep_address)
     .bind(&address.street)
@@ -2450,8 +2475,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(&address.country)
     .bind(args.clear_region_map_image == Some(true))
     .bind(args.region_map_image.map(|id| id.0))
-    .bind(welcome.is_some())
-    .bind(welcome.flatten())
+    .bind(welcome.text.is_some())
+    .bind(welcome.text.flatten())
     .execute(ctx.conn())
     .await?;
     let old_mark = event.resolved_features().label_mark;
@@ -2881,7 +2906,7 @@ pub async fn events_crossing_time_boundaries(
     to: DateTime<Utc>,
 ) -> sqlx::Result<Vec<Uuid>> {
     // Times in `features` are kept in milliseconds
-    sqlx::query_scalar(
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT id FROM events,
            LATERAL (SELECT ARRAY(
              SELECT to_timestamp((features->>key)::double precision / 1000)
@@ -2892,10 +2917,11 @@ pub async fn events_crossing_time_boundaries(
            ) AS times) f
          WHERE (start_date > $1 AND start_date <= $2)
             OR (end_date > $1 AND end_date <= $2)
-            OR (dropoff_end > $1 AND dropoff_end <= $2)
+            OR EXISTS (SELECT 1 FROM (SELECT {}) d(t) WHERE t > $1 AND t <= $2)
             OR (publish_at > $1 AND publish_at <= $2)
             OR EXISTS (SELECT 1 FROM unnest(f.times) t WHERE t > $1 AND t <= $2)",
-    )
+        event_dates::last_end_sql("events", DateKind::Dropoff)
+    )))
     .bind(from)
     .bind(to)
     .fetch_all(conn)
@@ -2948,12 +2974,7 @@ pub fn notify_admins_event_pending(
         let organizer_name = organizer
             .as_ref()
             .map(|o| {
-                let full = [o.first_name.clone(), o.last_name.clone()]
-                    .into_iter()
-                    .flatten()
-                    .filter(|p| !p.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let full = o.full_name();
                 if full.is_empty() {
                     name_or_contact(o.name.clone(), &event.contact_info)
                         .or_else(|| o.email.clone())

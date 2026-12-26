@@ -18,11 +18,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useApiClient, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Doc, Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import type { LabelFormat } from '../../shared/constants';
 import { LABEL_LAYOUTS, clampStart, downloadLabelsPdf } from '../../lib/productQRCodePdf';
 import { formatDateDE } from '../../lib/utils';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
+import { useChange } from '../../hooks/useChange';
 
 /** Without a bazaar: all available items, each on the sheet of its next bazaar */
 const ALL = 'all';
@@ -62,7 +62,7 @@ export function LabelPrintDialog({
   const { t } = useTranslation('seller');
   const client = useApiClient();
   const [choice, setChoice] = useState<string>(ALL);
-  const [isCreating, setIsCreating] = useState(false);
+  const { run, busy: isCreating } = useChange();
   const [startInputs, setStartInputs] = useState<Partial<Record<LabelFormat, string>>>({});
 
   const available = useMemo(() => products.filter((p) => !p.sold), [products]);
@@ -134,8 +134,7 @@ export function LabelPrintDialog({
   const clash = !!targetEvent && !!clashes?.includes(targetEvent);
 
   const create = async () => {
-    setIsCreating(true);
-    try {
+    await run(async () => {
       const count = await downloadLabelsPdf(
         client,
         ids,
@@ -147,11 +146,7 @@ export function LabelPrintDialog({
       toast.success(t('labels.created', { count }));
       onCreated?.(count);
       onOpenChange(false);
-    } catch (e) {
-      toast.error(getUserFacingErrorMessage(e));
-    } finally {
-      setIsCreating(false);
-    }
+    });
   };
 
   return (

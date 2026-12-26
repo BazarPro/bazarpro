@@ -18,7 +18,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::berlin_time;
-use super::docs::{self, Event, User};
+use super::docs::{self, Event};
 use super::event_roles::{
     self, Permission, Role, load_vendors_with_calculations, require_permission,
 };
@@ -274,21 +274,6 @@ struct Mine {
     locked: Option<Locked>,
 }
 
-fn full_name(user: &User) -> String {
-    let full = [user.first_name.as_deref(), user.last_name.as_deref()]
-        .into_iter()
-        .flatten()
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    if full.is_empty() {
-        user.name.clone().unwrap_or_default()
-    } else {
-        full
-    }
-}
-
 async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Option<Mine>> {
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(None);
@@ -324,7 +309,7 @@ async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Optio
     let name = docs::user(ctx.conn(), user)
         .await?
         .as_ref()
-        .map(full_name)
+        .map(docs::User::person_name)
         .unwrap_or_default();
     Ok(Some(Mine {
         method,
@@ -442,7 +427,7 @@ async fn load_payouts(ctx: &mut Ctx, event: &Event) -> AppResult<Vec<Payout>> {
             Payout {
                 seller,
                 number: vendor.seller_number,
-                name: full_name(&vendor.user),
+                name: vendor.user.person_name(),
                 amount: vendor.payout.cents(),
                 group,
                 account,
@@ -544,17 +529,11 @@ async fn stored_payer(ctx: &mut Ctx, event: Uuid) -> AppResult<Option<Account>> 
     })
 }
 
-async fn load_event(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 /// Who still gets money and how. Whoever may settle the sellers.
 async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     let event_id = args.event_id.0;
     require_permission(ctx, event_id, Permission::Payout).await?;
-    let event = load_event(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     let payouts = load_payouts(ctx, &event).await?;
     let payer = stored_payer(ctx, event_id).await?;
     let may_export = may_export(ctx, event_id).await?;
@@ -625,7 +604,7 @@ async fn may_export(ctx: &mut Ctx, event: Uuid) -> AppResult<bool> {
 /// The event, when its team may prepare transfers now.
 async fn require_transfers(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
     require_permission(ctx, event, Permission::Payout).await?;
-    let event = load_event(ctx, event).await?;
+    let event = docs::require_event(ctx, event).await?;
     if !event.resolved_features().bank_transfer {
         return Err(AppError::bad_request("payout.notOffered"));
     }
@@ -662,7 +641,7 @@ async fn get_for_seller(ctx: &mut Ctx, args: SellerArgs) -> AppResult<Option<Sel
     let event_id = args.event_id.0;
     let seller = args.seller_id.0;
     require_permission(ctx, event_id, Permission::Payout).await?;
-    let event = load_event(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if !event.resolved_features().bank_transfer
         || docs::event_seller(ctx.conn(), event_id, seller)
             .await?

@@ -133,11 +133,7 @@ impl Market {
 
     async fn sell(&self, relation: Uuid) {
         self.app
-            .mutation(
-                "purchases.sellProduct",
-                json!({ "eventProductId": relation }),
-                Some(&self.organizer),
-            )
+            .sell(json!({ "eventProductId": relation }), &self.organizer)
             .await
             .ok();
     }

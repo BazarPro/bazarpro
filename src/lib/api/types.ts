@@ -206,7 +206,6 @@ export interface Docs {
           dropoffEnd?: number | undefined;
           pickupStart?: number | undefined;
           pickupEnd?: number | undefined;
-          note?: string | undefined;
         }
       | undefined;
     remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -1280,6 +1279,19 @@ export interface Api {
       { eventId: Id<'events'> },
       { event: SlotEvent; slots: OpenSlot[] } | null
     >;
+    /** A visitor without an account reserves an entry; the answer comes by email */
+    reserve: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        slotId: string;
+        name: string;
+        email: string;
+        places: number;
+        locale: Locale;
+      },
+      null
+    >;
     book: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
     cancel: FunctionReference<'mutation', { eventId: Id<'events'>; bookingId: string }, null>;
     byToken: FunctionReference<'query', { token: string }, SlotReservation | null>;
@@ -1468,8 +1480,6 @@ export interface Api {
       string
     >;
     deleteField: FunctionReference<'mutation', { fieldId: string }, null>;
-    getCategoryLabel: FunctionReference<'query', { categoryId: Id<'categories'> }, string | null>;
-    getCategoryId: FunctionReference<'query', { categoryLabel: string }, Id<'categories'> | null>;
   };
   eventLocationCategories: {
     listForEvent: FunctionReference<
@@ -1533,7 +1543,6 @@ export interface Api {
       { productId: Id<'products'> },
       { eventId: Id<'events'>; locationLabel: string | undefined }[]
     >;
-    getProductIdsForEvent: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
     getMyEventProductStatuses: FunctionReference<
       'query',
       { eventId: Id<'events'> },
@@ -1729,22 +1738,9 @@ export interface Api {
       },
       Id<'eventProducts'>
     >;
-    setEventProductLocationCategory: FunctionReference<
-      'mutation',
-      {
-        locationCategoryId?: Id<'eventLocationCategories'> | undefined;
-        eventProductId: Id<'eventProducts'>;
-      },
-      Id<'eventProducts'>
-    >;
     markAllVendorProductsAvailable: FunctionReference<
       'mutation',
       { vendorId: Id<'users'>; eventId: Id<'events'>; seenProductIds?: Id<'products'>[] },
-      { updatedCount: number }
-    >;
-    markAllVendorProductsReturned: FunctionReference<
-      'mutation',
-      { vendorId: Id<'users'>; eventId: Id<'events'> },
       { updatedCount: number }
     >;
     /**
@@ -1791,18 +1787,11 @@ export interface Api {
     getMyRejections: FunctionReference<'query', { eventId: Id<'events'> }, MyRejection[]>;
   };
   eventRoles: {
-    isOrganizerOfAnyProductEvent: FunctionReference<
-      'query',
-      { userId?: Id<'users'> | undefined; productId: Id<'products'> },
-      Id<'events'> | null
-    >;
     getVendorsForEvent: FunctionReference<
       'query',
       { eventId: Id<'events'> },
       VendorWithCalculations[]
     >;
-    isSeller: FunctionReference<'query', { userId: Id<'users'> }, boolean>;
-    getCoOrganizerIdsForEvent: FunctionReference<'query', { eventId: Id<'events'> }, Id<'users'>[]>;
     getMyRolesForEvent: FunctionReference<'query', { eventId: Id<'events'> }, string[]>;
     /** What the signed-in user may do at the event; empty outside the team */
     getMyPermissionsForEvent: FunctionReference<
@@ -2023,7 +2012,6 @@ export interface Api {
       /** null: invited as helper, so there is no seller */
       Id<'eventSeller'> | null
     >;
-    removeSellerAndCoorganizerRoles: FunctionReference<'mutation', EmptyObject, false | null>;
     /** Unregisters every seller without items (#304); returns how many */
     removeSellersWithoutItems: FunctionReference<
       'mutation',
@@ -2037,14 +2025,6 @@ export interface Api {
       'mutation',
       { accessCode?: string | undefined; eventId: Id<'events'> },
       boolean
-    >;
-    markVendorPayoutReceived: FunctionReference<
-      'mutation',
-      {
-        eventId: Id<'events'>;
-        vendorUserId: Id<'users'>;
-      },
-      null
     >;
     settleVendor: FunctionReference<
       'mutation',
@@ -2189,7 +2169,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2284,104 +2263,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
-            }
-          | undefined;
-        remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
-        categories: Id<'categories'>[];
-        title: string;
-        description: string;
-        location: string;
-        street?: string | undefined;
-        postalCode?: string | undefined;
-        city?: string | undefined;
-        country?: string | undefined;
-        startDate: number;
-        endDate: number;
-        contactInfo: string;
-        services: string[];
-        visibility: 'public' | 'logged-in' | 'approved';
-        commission: number;
-        organizerId: Id<'users'>;
-      }[]
-    >;
-    getPublicEventsForAdmin: FunctionReference<
-      'query',
-      EmptyObject,
-      {
-        organizerName: string | undefined;
-        organizerEmail: string | undefined;
-        _id: Id<'events'>;
-        _creationTime: number;
-        moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
-        coverImage?: Id<'_storage'> | undefined;
-        eventMapImage?: Id<'_storage'> | undefined;
-        /** Picture of the region of a bazaar for its region (#304), made by the app */
-        regionMapImage?: Id<'_storage'> | undefined;
-        isApproved?: boolean | undefined;
-        approvalStatus?: 'approved' | 'pending' | 'rejected' | undefined;
-        /** Not published before publishAt, without one until the organizer does it (#376) */
-        heldBack?: boolean | undefined;
-        publishAt?: number | undefined;
-        approvedAt?: number | undefined;
-        approvedBy?: Id<'users'> | undefined;
-        rejectedAt?: number | undefined;
-        rejectedBy?: Id<'users'> | undefined;
-        rejectionReason?: string | undefined;
-        accessCode?: string | undefined;
-        vendorLimit?: number | undefined;
-        /** Places taken by sellers, only with a vendorLimit */
-        sellerCount?: number | undefined;
-        lastSellerNumber?: number | undefined;
-        saleFeeFixed?: number | undefined;
-        saleFeePercentage?: number | undefined;
-        features?:
-          | {
-              questions?: boolean | undefined;
-              minimumPrice?: boolean | undefined;
-              discounts?: boolean | undefined;
-              discountStartsAt?: number | undefined;
-              maxDiscountPercent?: number | undefined;
-              priceOffers?: boolean | undefined;
-              questionsDuringEventOnly?: boolean | undefined;
-              photosOptional?: boolean | undefined;
-              donations?: boolean | undefined;
-              donationPurpose?: string | undefined;
-              volunteerPlan?: boolean | undefined;
-              timeSlots?: boolean | undefined;
-              extraDates?: ExtraDate[] | undefined;
-              publicCatalog?: boolean | undefined;
-              requiredFields?: string[] | undefined;
-              maxItemsPerSeller?: number | undefined;
-              maxItemsTotal?: number | undefined;
-              /** By category id (#426) */
-              maxItemsPerCategory?: Record<string, number> | undefined;
-              labelFormat?: 'small' | 'standard' | undefined;
-              priceOnLabel?: boolean | undefined;
-              labelMark?: LabelMark | undefined;
-              intakeFee?: number | undefined;
-              minCommission?: number | undefined;
-              maxFeesPerSeller?: number | undefined;
-              feeGroups?: FeeGroup[] | undefined;
-              privateSellersOnly?: boolean | undefined;
-              purchaseProofs?: ProofSettings;
-              fixedSellerData?: boolean | undefined;
-              cardPayments?: boolean | undefined;
-              bankTransfer?: boolean | undefined;
-              directSale?: boolean | undefined;
-              reservations?: boolean | undefined;
-              reservationsStartAt?: number | undefined;
-              reservationsEndAt?: number | undefined;
-              reservationsPickupUntil?: number | undefined;
-            }
-          | undefined;
-        sellerLogistics?:
-          | {
-              dropoffStart?: number | undefined;
-              dropoffEnd?: number | undefined;
-              pickupStart?: number | undefined;
-              pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2478,7 +2359,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2512,6 +2392,7 @@ export interface Api {
       {
         /** Only for the team */
         welcomeText?: string;
+        welcomeInReminders?: boolean;
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
         /** Flyer, rules and the like on its page; left out when there are none */
@@ -2589,7 +2470,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2691,7 +2571,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2786,7 +2665,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2826,6 +2704,8 @@ export interface Api {
           | undefined;
         /** For those who joined, never for visitors (#447) */
         welcomeText?: string | undefined;
+        /** Also in the mails before and after the bazaar */
+        welcomeInReminders?: boolean | undefined;
         /** Published later, at publishAt */
         heldBack?: boolean | undefined;
         publishAt?: number | undefined;
@@ -2885,7 +2765,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         categories: Id<'categories'>[];
@@ -2911,6 +2790,8 @@ export interface Api {
         documents?: DocumentArgs[] | undefined;
         /** Empty removes it */
         welcomeText?: string | undefined;
+        /** Also in the mails before and after the bazaar */
+        welcomeInReminders?: boolean | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2967,7 +2848,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         clearVendorLimit?: boolean | undefined;
@@ -3090,7 +2970,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -3187,6 +3066,7 @@ export interface Api {
           endDate: number;
           dropoffStart: number | null;
           dropoffEnd: number | null;
+          lastDropoffEnd: number | null;
           pickupStart: number | null;
           pickupEnd: number | null;
           registrationStartsAt: number | null;
@@ -3422,7 +3302,8 @@ export interface Api {
         eventTitle: string;
         sellerId: Id<'users'>;
         sellerNumber?: number | undefined;
-        /** Missing from older backends, like `missingTitles` */
+        /** The seller is settled: nothing is handed over until the payout is taken back */
+        paidOut: boolean;
         sellerName?: string | undefined;
         validUntil: number;
         usedAt?: number | undefined;
@@ -3436,7 +3317,7 @@ export interface Api {
         /** Released donations: they stay at the bazaar */
         donationCount: number;
         /** Items the team did not find (#495): not handed over */
-        missingTitles?: string[] | undefined;
+        missingTitles: string[];
       } | null
     >;
     handOver: FunctionReference<
@@ -4062,11 +3943,6 @@ export interface Api {
       { attributes: { [x: string]: string }; productId: Id<'products'> },
       null
     >;
-    setProductReadyForSale: FunctionReference<
-      'mutation',
-      { readyForSale: boolean; productId: Id<'products'> },
-      null
-    >;
     deleteProduct: FunctionReference<'mutation', { id: Id<'products'> }, null>;
     deleteProducts: FunctionReference<'mutation', { ids: Id<'products'>[] }, null>;
     canDeleteProduct: FunctionReference<'query', { productId: Id<'products'> }, boolean>;
@@ -4196,16 +4072,6 @@ export interface Api {
     >;
   };
   purchases: {
-    sellProduct: FunctionReference<
-      'mutation',
-      {
-        offerId?: Id<'productOffers'> | undefined;
-        buyerEmail?: string | undefined;
-        negotiatedPrice?: number | undefined;
-        eventProductId: Id<'eventProducts'>;
-      },
-      Id<'purchase'>
-    >;
     deskProofToken: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; deskSaleId: string },
@@ -4239,10 +4105,8 @@ export interface Api {
           eventProductId: Id<'eventProducts'>;
           /** The reservation the item is picked up with */
           reservationId?: Id<'reservations'> | undefined;
-          /** Sold to somebody else although this reservation holds it */
-          releaseReservationId?: Id<'reservations'> | undefined;
-          /** The price is agreed with this offer, but the item goes to somebody else */
-          releaseOfferId?: Id<'productOffers'> | undefined;
+          /** Promised to these, but the team sells it to somebody else on purpose */
+          despite?: (Id<'reservations'> | Id<'productOffers'>)[] | undefined;
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;
@@ -4369,32 +4233,6 @@ export interface Api {
       'mutation',
       { eventProductId: Id<'eventProducts'> },
       { success: boolean }
-    >;
-    getPurchasesForEvent: FunctionReference<
-      'query',
-      { eventId: Id<'events'> },
-      {
-        _id: Id<'purchase'>;
-        _creationTime: number;
-        discountPercent?: number | undefined;
-        listPrice?: number | undefined;
-        priceSource?: 'list' | 'offer' | 'negotiated' | undefined;
-        offerId?: Id<'productOffers'> | undefined;
-        event: Id<'events'>;
-        /** Missing once the product is deleted; the sale keeps title and category */
-        product?: Id<'products'> | undefined;
-        seller: Id<'users'>;
-        totalAmount: number;
-        comissionAmount: number;
-        payoutAmount: number;
-        payoutStatus: boolean;
-        payoutDate: number;
-        productTitle?: string | undefined;
-        categoryId?: Id<'categories'> | undefined;
-        categoryLabel?: string | undefined;
-        productAttributes?: Record<string, string> | undefined;
-        sellerNumber?: number | undefined;
-      }[]
     >;
     getMySales: FunctionReference<
       'query',
@@ -4577,52 +4415,8 @@ export interface Api {
         locale?: 'de' | 'en' | undefined;
       } | null
     >;
-    getUserSystemRole: FunctionReference<'query', { userId: Id<'users'> }, 'admin' | 'user' | null>;
     getUserProviders: FunctionReference<'query', EmptyObject, string[]>;
     markOnboardingSeen: FunctionReference<'mutation', EmptyObject, null>;
-    getUserById: FunctionReference<
-      'query',
-      { eventId?: Id<'events'> | undefined; userId: Id<'users'> },
-      {
-        _id: Id<'users'>;
-        _creationTime: number;
-        name?: string | undefined;
-        image?: string | undefined;
-        email?: string | undefined;
-        emailVerificationTime?: number | undefined;
-        phone?: string | undefined;
-        phoneVerificationTime?: number | undefined;
-        isAnonymous?: boolean | undefined;
-        firstName?: string | undefined;
-        lastName?: string | undefined;
-        street?: string | undefined;
-        city?: string | undefined;
-        zipCode?: string | undefined;
-        country?: string | undefined;
-        verificationToken?: string | undefined;
-        isMailConfirmed?: boolean | undefined;
-        status?: 'notVerified' | 'active' | 'inactive' | 'deleted' | 'banned' | undefined;
-        lastLoginAt?: number | undefined;
-        systemRole?: 'admin' | 'user' | undefined;
-        needsOnboarding?: boolean | undefined;
-        checkInToken?: string | undefined;
-        checkInTokenExpires?: number | undefined;
-        managedByEventId?: Id<'events'> | undefined;
-        contactEmail?: string | undefined;
-        notificationPrefs?:
-          | {
-              offers?: boolean | undefined;
-              reminders?: boolean | undefined;
-              sales?: boolean | undefined;
-              questions?: boolean | undefined;
-              buyer?: boolean | undefined;
-              organizer?: boolean | undefined;
-            }
-          | undefined;
-        unsubscribeToken?: string | undefined;
-        locale?: 'de' | 'en' | undefined;
-      } | null
-    >;
     update: FunctionReference<
       'mutation',
       {
@@ -4831,14 +4625,6 @@ export interface Api {
         lastLoginAt: number | undefined;
         isWalkIn: boolean;
       }[]
-    >;
-    setUserStatusForAdmin: FunctionReference<
-      'mutation',
-      {
-        status: 'notVerified' | 'active' | 'inactive' | 'deleted' | 'banned';
-        userId: Id<'users'>;
-      },
-      { ok: boolean }
     >;
     setMyLocale: FunctionReference<'mutation', { locale: 'de' | 'en' }, null>;
   };

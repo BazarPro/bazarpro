@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../lib/errors';
 
-/** Runs one change of the time slots at a time and says how it went. */
-export function useSlotChange() {
+/** Runs one change at a time and says how it went; true once it is done. */
+export function useChange() {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -26,4 +26,4 @@ export function useSlotChange() {
   return { run, busy };
 }
 
-export type RunSlotChange = ReturnType<typeof useSlotChange>['run'];
+export type RunChange = ReturnType<typeof useChange>['run'];

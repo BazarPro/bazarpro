@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::docs::Event;
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
 use crate::mail::{
@@ -227,6 +228,21 @@ fn address(recipient: &Recipient, moderation: bool) -> Option<String> {
         .email
         .clone()
         .or_else(|| recipient.contact_email.clone())
+}
+
+/// How long the mail after `count` others waits: one a second, so the SMTP server does not
+/// throttle.
+pub fn mail_gap(count: i64) -> Duration {
+    Duration::seconds(count)
+}
+
+/// Where the bazaar is, for the details of a mail; nothing for one without a place.
+pub fn place_detail(event: &Event, t: T) -> Option<Detail> {
+    let value = event.place();
+    (!value.is_empty()).then(|| Detail {
+        label: t.t("reminder.location", &[]),
+        value,
+    })
 }
 
 /// Schedules an email to a user, silently skipped without address or when the user

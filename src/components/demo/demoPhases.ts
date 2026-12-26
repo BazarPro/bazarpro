@@ -26,9 +26,9 @@ export function demoPhases(event: DemoEvent): { phase: DemoPhase; at: number }[]
   const { startDate: start, endDate: end } = event;
   const opens = event.registrationStartsAt;
   const closes = event.registrationEndsAt;
-  // As the backend: without a time of its own, items are announced until the drop-off
-  // ends, else until the start
-  const itemsClose = event.itemRegistrationEndsAt ?? event.dropoffEnd ?? start;
+  // As the backend: without a time of its own, items are announced until the last
+  // drop-off ends, else until the start
+  const itemsClose = event.itemRegistrationEndsAt ?? event.lastDropoffEnd ?? start;
 
   const phases: { phase: DemoPhase; at: number }[] = [];
   const add = (phase: DemoPhase, at: number) => phases.push({ phase, at });

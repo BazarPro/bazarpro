@@ -25,7 +25,7 @@ pub fn limit(field: &str) -> usize {
 /// (what is stored), with the error `text.tooLong.<field>` and the limit as `max`.
 pub fn check(field: &'static str, value: &str, previous: Option<&str>) -> AppResult<()> {
     let max = limit(field);
-    if value.trim().chars().count() <= max || previous.is_some_and(|p| p == value) {
+    if value.trim().chars().count() <= max || previous.is_some_and(|p| p.trim() == value.trim()) {
         return Ok(());
     }
     let code: &'static str = match field {

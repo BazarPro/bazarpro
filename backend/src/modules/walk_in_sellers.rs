@@ -41,9 +41,7 @@ pub fn register(registry: &mut Registry) {
 /// Event team with the intake right, at an event that is not over.
 async fn require_open_event_manager(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
     require_permission(ctx, event, Permission::Intake).await?;
-    let event = docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("event.over"));
     }

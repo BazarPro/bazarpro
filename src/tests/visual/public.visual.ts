@@ -86,7 +86,7 @@ test('helping without an account', async ({ page }) => {
       },
     ],
   });
-  await page.goto('/volunteer/confirm/beispiel');
+  await page.goto('/volunteer/confirm#beispiel');
   await expect(page.getByRole('button', { name: 'Ja, ich helfe mit' })).toBeVisible();
   await snap(page, 'public-volunteer-confirm');
 });

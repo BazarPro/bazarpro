@@ -3,7 +3,7 @@ import { CalendarCheck, CalendarPlus, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useNowPassing } from '../../hooks/useNowPassing';
-import { useSlotChange } from '../../hooks/useSlotChange';
+import { useChange } from '../../hooks/useChange';
 import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
@@ -95,7 +95,7 @@ function OwnSlot({
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const [choosing, setChoosing] = useState(false);
-  const { run, busy } = useSlotChange();
+  const { run, busy } = useChange();
   const book = useMutation(api.slots.book);
   const cancel = useMutation(api.slots.cancel);
   const purpose = t(`purpose.${label}`);

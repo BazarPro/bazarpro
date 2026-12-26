@@ -6,7 +6,7 @@ import type {
 } from '../../../../../lib/offlineCheckout';
 import type { api } from '../../../../../lib/api/functions';
 import type { FunctionArgs, FunctionReturnType, Id } from '../../../../../lib/api/types';
-import type { CartEntry } from '../../../../../lib/checkout';
+import type { CartEntry, ClaimId } from '../../../../../lib/checkout';
 import type { SumUpSoloState } from '../../../../../lib/sumupSolo';
 import type { SumUpState } from '../../../../../native/sumup';
 import type { StoredEventFeatures } from '../../../../../shared/eventFeatures';
@@ -33,8 +33,7 @@ export type ResolvedLine =
         offerId?: Id<'productOffers'>;
         negotiatedPrice?: number;
         reservationId?: Id<'reservations'>;
-        releaseReservationId?: Id<'reservations'>;
-        releaseOfferId?: Id<'productOffers'>;
+        despite?: ClaimId[];
       };
     }
   | {

@@ -73,49 +73,28 @@ async fn only_admins_create_categories_and_labels_are_unique(db: PgPool) {
     assert_eq!(list[0]["label"], "Ski");
     assert!(list[0].get("parentCategory").is_none());
     assert_eq!(list[1]["parentCategory"], ski_id);
-
-    let label = app
-        .query(
-            "categories.getCategoryLabel",
-            json!({ "categoryId": ski_id }),
-            None,
-        )
-        .await;
-    assert_eq!(label.body["value"], "Ski");
-    let id = app
-        .query(
-            "categories.getCategoryId",
-            json!({ "categoryLabel": "Tourenski" }),
-            None,
-        )
-        .await;
-    assert_eq!(id.body["value"], child.body["value"]);
-    let missing = app
-        .query(
-            "categories.getCategoryId",
-            json!({ "categoryLabel": "Gibt es nicht" }),
-            None,
-        )
-        .await;
-    assert_eq!(missing.body["value"], Value::Null);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn convex_ids_of_imported_rows_are_accepted(db: PgPool) {
     let app = app(&db).await;
+    let admin = app.user_session("admin@example.org", true).await;
     exec!(
         &db,
         "INSERT INTO categories (id, legacy_id, label) VALUES ($1, 'kd7abc', 'Fahrräder')",
         uuid_for("kd7abc")
     );
-    let label = app
-        .query(
-            "categories.getCategoryLabel",
-            json!({ "categoryId": "kd7abc" }),
-            None,
-        )
-        .await;
-    assert_eq!(label.body["value"], "Fahrräder");
+    // One has to stay
+    exec!(&db, "INSERT INTO categories (label) VALUES ('Ski')");
+    app.mutation(
+        "categories.deleteCategory",
+        json!({ "categoryId": "kd7abc" }),
+        Some(&admin),
+    )
+    .await
+    .ok();
+    let left: i64 = scalar!(&db, "SELECT count(*) FROM categories");
+    assert_eq!(left, 1);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -123,14 +102,14 @@ async fn arguments_are_checked_against_their_types(db: PgPool) {
     let app = app(&db).await;
     let unknown = app
         .query(
-            "categories.getCategoryLabel",
-            json!({ "categoryId": "x", "extra": 1 }),
+            "products.getProduct",
+            json!({ "productId": "x", "extra": 1 }),
             None,
         )
         .await;
     assert_eq!(unknown.status, StatusCode::BAD_REQUEST);
     assert_eq!(unknown.body["code"], "INVALID_ARGUMENTS");
-    let missing = app.query("categories.getCategoryId", json!({}), None).await;
+    let missing = app.query("products.getProduct", json!({}), None).await;
     assert_eq!(missing.body["code"], "INVALID_ARGUMENTS");
     let no_function = app.query("categories.nope", json!({}), None).await;
     assert_eq!(no_function.status, StatusCode::NOT_FOUND);

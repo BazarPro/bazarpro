@@ -96,13 +96,20 @@ export function followEventDates(
     if (value !== undefined && value !== current) changes[key] = value;
   };
 
-  // Drop-off shortly before the start, pickup after the end, the same day
+  // Drop-off shortly before the start, pickup after the end, the same day; none where the day
+  // has no time left for it
   const dayStart = new Date(start).setHours(0, 0, 0, 0);
   const dayEnd = new Date(end).setHours(23, 59, 0, 0);
-  follow('dropoffStart', startDelta, Math.max(start - 120 * MINUTE, dayStart));
-  follow('dropoffEnd', startDelta, Math.max(start - 30 * MINUTE, dayStart));
-  follow('pickupStart', endDelta, Math.min(end + 60 * MINUTE, dayEnd));
-  follow('pickupEnd', endDelta, Math.min(end + 120 * MINUTE, dayEnd));
+  const dropoffEnd = start - 30 * MINUTE;
+  const pickupStart = end + 60 * MINUTE;
+  if (dates.dropoffStart || dates.dropoffEnd || dropoffEnd > dayStart) {
+    follow('dropoffStart', startDelta, Math.max(start - 120 * MINUTE, dayStart));
+    follow('dropoffEnd', startDelta, Math.max(dropoffEnd, dayStart));
+  }
+  if (dates.pickupStart || dates.pickupEnd || pickupStart < dayEnd) {
+    follow('pickupStart', endDelta, Math.min(pickupStart, dayEnd));
+    follow('pickupEnd', endDelta, Math.min(end + 120 * MINUTE, dayEnd));
+  }
   follow('registrationStartsAt', startDelta);
   follow('registrationEndsAt', startDelta);
   follow('itemRegistrationEndsAt', startDelta);

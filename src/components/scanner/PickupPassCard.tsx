@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { Check, Gift, Image as ImageIcon, SearchX, TicketCheck, UserCircle } from 'lucide-react';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQueryResult } from '../../lib/api/react';
 import type { FunctionReturnType, Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useDisconnected } from '../../lib/offlineMode';
 import { formatDateTimeDE } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
 import { Skeleton } from '../ui/skeleton';
 import { StorageImage } from '../ui/StorageImage';
+import { useChange } from '../../hooks/useChange';
 
 type CheckedPass = NonNullable<FunctionReturnType<typeof api.pickupPasses.check>>;
 
@@ -38,24 +37,19 @@ export function PickupPassCard({
   const disconnected = useDisconnected();
   const { value: pass, failed } = useQueryResult(api.pickupPasses.check, { eventId, token });
   const handOver = useMutation(api.pickupPasses.handOver);
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   const [handedOver, setHandedOver] = useState<number | null>(null);
   const now = useNowPassing([eventEnd]);
 
   const confirm = async (items: CheckedPass['items']) => {
-    setSaving(true);
-    try {
+    await run(async () => {
       const { returnedCount } = await handOver({
         eventId,
         token,
         productIds: items.map((item) => item.productId),
       });
       setHandedOver(returnedCount);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const problem = (current: CheckedPass): string | null => {
@@ -76,9 +70,9 @@ export function PickupPassCard({
   const content = () => {
     // Also what was checked a moment ago may be used up by now
     if (disconnected) return <Notice variant="warning">{t('scan.offline')}</Notice>;
-    if (failed || pass === null) {
-      return <Notice variant="destructive">{t('scan.unknown')}</Notice>;
-    }
+    // Not "unknown": the pass may well be good
+    if (failed) return <Notice variant="warning">{t('scan.checkFailed')}</Notice>;
+    if (pass === null) return <Notice variant="destructive">{t('scan.unknown')}</Notice>;
     if (pass === undefined) return <Skeleton className="h-24 w-full" />;
     if (handedOver !== null) {
       return (
@@ -93,6 +87,14 @@ export function PickupPassCard({
     }
     const refused = problem(pass);
     if (refused) return <Notice variant="destructive" title={refused} />;
+    // Their settlement is final: whoever pays out takes it back first
+    if (pass.paidOut) {
+      return (
+        <Notice variant="destructive" title={t('scan.paidOut')}>
+          {t('scan.paidOutText')}
+        </Notice>
+      );
+    }
     return (
       <>
         {pass.items.length === 0 ? (
@@ -129,7 +131,7 @@ export function PickupPassCard({
             </ul>
           </>
         )}
-        {!!pass.missingTitles?.length && (
+        {pass.missingTitles.length > 0 && (
           <div className="flex items-start gap-2 text-sm text-warning-soft-foreground">
             <SearchX className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p className="min-w-0 break-words">

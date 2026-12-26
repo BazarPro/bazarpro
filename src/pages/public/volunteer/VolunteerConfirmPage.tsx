@@ -1,7 +1,7 @@
 import { CalendarPlus, Check, HeartHandshake, LinkIcon, ShoppingBasket } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
@@ -10,15 +10,16 @@ import { ErrorState } from '../../../components/ui/error-state';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { Notice } from '../../../components/ui/notice';
 import { useNowPassing } from '../../../hooks/useNowPassing';
+import { useLinkToken } from '../../../hooks/useLinkToken';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { sharedLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
 import { useMutation } from '../../../lib/api/react';
 import { downloadIcsEvent } from '../../../lib/calendar';
-import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { formatBerlinRange } from '../../../shared/berlinTime';
 import type { GuestEntry } from '../../../shared/volunteers';
 import { GuestEventCard } from './GuestEventCard';
+import { useChange } from '../../../hooks/useChange';
 
 /**
  * Behind the link in the mail to a helper without an account: confirming the sign-up, and
@@ -26,12 +27,12 @@ import { GuestEventCard } from './GuestEventCard';
  */
 export function VolunteerConfirmPage() {
   const { t } = useTranslation('events', { keyPrefix: 'volunteerLink' });
-  const { token = '' } = useParams<{ token: string }>();
+  const token = useLinkToken();
   const mine = usePublicQuery(api.volunteerGuests.getMine, { token });
   const confirm = useMutation(api.volunteerGuests.confirm);
   const withdraw = useMutation(api.volunteerGuests.withdraw);
   const now = useNowPassing(mine?.entries.map((entry) => entry.starts) ?? []);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const [result, setResult] = useState<{ joined: number; missed: string[] }>();
   const [leaving, setLeaving] = useState<GuestEntry>();
 
@@ -41,17 +42,6 @@ export function VolunteerConfirmPage() {
   }
   const { event, wishes, entries, link, contact } = mine;
   const possible = wishes.some((wish) => wish.possible);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <GuestEventCard event={event} eyebrow={t('eyebrow')}>

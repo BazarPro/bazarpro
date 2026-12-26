@@ -12,6 +12,7 @@ function event(dates: Partial<DemoEvent> = {}): DemoEvent {
     endDate: START + 6 * HOUR,
     dropoffStart: null,
     dropoffEnd: null,
+    lastDropoffEnd: null,
     pickupStart: null,
     pickupEnd: null,
     registrationStartsAt: null,
@@ -37,6 +38,7 @@ const full = event({
   itemRegistrationEndsAt: START - 2 * DAY,
   dropoffStart: START - 20 * HOUR,
   dropoffEnd: START - 16 * HOUR,
+  lastDropoffEnd: START - 16 * HOUR,
   discountStartsAt: START + 5 * HOUR,
   pickupStart: START + 7 * HOUR,
   pickupEnd: START + 8 * HOUR,
@@ -67,6 +69,17 @@ describe('demo phases', () => {
       'pickup',
       'weekLater',
     ]);
+  });
+
+  it('puts the drop-off of several into the first one, and closes the items after the last', () => {
+    const several = event({
+      dropoffStart: START - 5 * DAY,
+      dropoffEnd: START - 5 * DAY + 2 * HOUR,
+      lastDropoffEnd: START - DAY,
+    });
+    const at = Object.fromEntries(demoPhases(several).map(({ phase, at }) => [phase, at]));
+    expect(at.dropoff).toBe(START - 5 * DAY + HOUR);
+    expect(at.itemsClosed).toBeGreaterThan(START - DAY);
   });
 
   it('keeps the registration inside a short window', () => {

@@ -100,12 +100,12 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   // Printed with the mark: nothing left to print
   await expect(seller.getByRole('button', { name: 'Drucken' })).toBeHidden();
   await seller.getByRole('button', { name: 'Abholschein erstellen' }).click();
-  const link = (await seller.getByText(/\/pickup\//).textContent())!;
+  const link = (await seller.getByText(/\/pickup#/).textContent())!;
   await shot(seller, 'leftovers-page');
   await seller.reload();
   // The link shows only once
   await expect(seller.getByText('Abholschein ist aktiv')).toBeVisible();
-  await expect(seller.getByText(/\/pickup\//)).toHaveCount(0);
+  await expect(seller.getByText(/\/pickup#/)).toHaveCount(0);
 
   await seller.goto('/my-products');
   await expect(seller.getByText('Zur Spende freigegeben').first()).toBeVisible();
@@ -113,7 +113,8 @@ test('released items stay as a donation, the rest goes to somebody else', async 
 
   // The person with the link has no account
   const visitor = await (await page.context().browser()!.newContext()).newPage();
-  const path = new URL(link).pathname;
+  const { pathname, hash } = new URL(link);
+  const path = pathname + hash;
   await visitor.goto(path);
   await expect(visitor.getByRole('heading', { level: 1 })).toContainText('E2E Restware');
   await expect(visitor.getByRole('main')).not.toContainText('Trekking');

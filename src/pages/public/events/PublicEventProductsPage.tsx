@@ -43,6 +43,7 @@ import {
   discountedPrice,
   getReservationState,
   resolveEventFeatures,
+  sellerTimes,
 } from '../../../shared/eventFeatures';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { ReservationIntro } from '../../../components/reservations/ReservationIntro';
@@ -119,7 +120,7 @@ export function PublicEventProductsPage() {
   const now = useNowPassing([
     reservationTimes?.opensAt,
     reservationTimes?.closesAt,
-    event?.sellerLogistics?.dropoffStart,
+    sellerTimes(event ?? {}).dropoffStart,
     event?.endDate,
   ]);
 
@@ -245,7 +246,7 @@ export function PublicEventProductsPage() {
     if (products.some((product) => product.status === 'sold')) {
       return { title: t('offers.nothing.soldOut'), text: t('offers.nothing.soldOutText') };
     }
-    const from = event.sellerLogistics?.dropoffStart;
+    const from = sellerTimes(event).dropoffStart;
     return {
       title: t('offers.none'),
       text:

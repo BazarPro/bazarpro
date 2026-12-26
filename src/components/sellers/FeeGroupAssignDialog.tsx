@@ -1,10 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQueryResult } from '../../lib/api/react';
 import type { FeeGroupAssignmentResult, Id, VendorWithCalculations } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import type { FeeGroup } from '../../shared/feeGroups';
 import { Button } from '../ui/button';
 import {
@@ -19,6 +17,7 @@ import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
 import { Notice } from '../ui/notice';
 import { Skeleton } from '../ui/skeleton';
+import { useChange } from '../../hooks/useChange';
 
 /** "No group" in the select; no id of a group has a space */
 const NONE = 'no group';
@@ -55,7 +54,7 @@ export function FeeGroupAssignDialog({
   const { t } = useTranslation('organizer');
   const assign = useMutation(api.feeGroups.assignFeeGroupToSellers);
   const [choice, setChoice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const [result, setResult] = useState<FeeGroupAssignmentResult>();
   // Finished shifts earn their lower fees, nobody is put into them
   const groups = all.filter((group) => group.assignment !== 'shifts');
@@ -77,8 +76,7 @@ export function FeeGroupAssignDialog({
   const confirm = async () => {
     const shown = preview.value;
     if (!shown) return;
-    setBusy(true);
-    try {
+    await run(async () => {
       // Only whom the preview names: nobody changes who was left out a moment ago
       const done = await assign({
         eventId,
@@ -86,11 +84,7 @@ export function FeeGroupAssignDialog({
         groupId,
       });
       setResult({ changed: done.changed, skipped: [...done.skipped, ...shown.skipped] });
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

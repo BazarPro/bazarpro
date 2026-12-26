@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, DoorOpen } from 'lucide-react';
 import { useEventAccess } from '../../hooks/useEventAccess';
 import { api } from '../../lib/api/functions';
 import { useApiClient, useQuery } from '../../lib/api/react';
@@ -13,6 +13,9 @@ import { isNetworkError } from '../../lib/offlineMode';
 import { pickupTokenFromCode } from '../../lib/pickupPass';
 import { usePendingChanges } from '../../lib/pendingChanges';
 import { trainingItemOf } from '../../lib/trainingLabels';
+import { resolveEventFeatures } from '../../shared/eventFeatures';
+import { slotCodeOf } from '../../shared/timeSlots';
+import { FoundBookings } from '../slots/FoundBookings';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -53,6 +56,8 @@ export function TeamScanner({
   const [scannedId, setScannedId] = useState<string | null>(null);
   /** A scanned pickup pass (#420); it and an item take each other's place */
   const [passToken, setPassToken] = useState<string | null>(null);
+  /** The code of a visitor's reserved entry (#427) */
+  const [entryCode, setEntryCode] = useState<string | null>(null);
   /** Why the last scan led to nothing; it takes the place of the card before (#495) */
   const [problem, setProblem] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -78,6 +83,7 @@ export function TeamScanner({
     if (!next) {
       setScannedId(null);
       setPassToken(null);
+      setEntryCode(null);
       setProblem(null);
       setEarlyConfirmed(false);
     }
@@ -96,6 +102,7 @@ export function TeamScanner({
     setProblem(message);
     setScannedId(null);
     setPassToken(null);
+    setEntryCode(null);
   };
 
   const findSeller = (id: Id<'users'>, name?: string | null) => {
@@ -121,6 +128,7 @@ export function TeamScanner({
   const show = (productId: string) => {
     setScannedId(productId);
     setPassToken(null);
+    setEntryCode(null);
     setProblem(null);
     setCode('');
   };
@@ -143,6 +151,16 @@ export function TeamScanner({
       if (pass) {
         setPassToken(pass);
         setScannedId(null);
+        setEntryCode(null);
+        setProblem(null);
+        setCode('');
+        return;
+      }
+      const entry = slotCodeOf(value);
+      if (entry && !onSeller) {
+        setEntryCode(entry);
+        setScannedId(null);
+        setPassToken(null);
         setProblem(null);
         setCode('');
         return;
@@ -212,7 +230,11 @@ export function TeamScanner({
           <QRCodeScanner
             onScanSuccess={(value) => void process(value)}
             fullOnPhones
-            hint={onSeller ? t('scanner.sellerHint') : !scannedId && !passToken && !problem}
+            hint={
+              onSeller
+                ? t('scanner.sellerHint')
+                : !scannedId && !passToken && !entryCode && !problem
+            }
           />
         )}
         <div className="space-y-3 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20">
@@ -230,6 +252,24 @@ export function TeamScanner({
               canReturn={can('return')}
               onOpenSeller={(id) => findSeller(id)}
             />
+          )}
+          {entryCode && (
+            <section
+              aria-label={t('slots.checkIn')}
+              className="space-y-3 rounded-2xl border bg-card p-3 text-card-foreground shadow-lg"
+              data-testid="scanned-entry"
+            >
+              <p className="flex items-center gap-3 font-semibold">
+                <DoorOpen className="size-5 shrink-0 text-primary" aria-hidden />
+                {t('slots.checkIn')}
+              </p>
+              <FoundBookings
+                key={entryCode}
+                eventId={eventId}
+                search={{ text: entryCode }}
+                directSale={!!event && resolveEventFeatures(event).directSale}
+              />
+            </section>
           )}
           {scannedId && !scanned && <Skeleton className="h-32 w-full rounded-2xl" />}
           {scanned && (

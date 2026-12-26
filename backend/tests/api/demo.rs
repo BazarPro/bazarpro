@@ -259,13 +259,6 @@ async fn bazaars_in_every_state(db: PgPool) {
     .await;
     ok(
         &app,
-        "purchases.getPurchasesForEvent",
-        event.clone(),
-        Some(&organizer),
-    )
-    .await;
-    ok(
-        &app,
         "broadcasts.listEventBroadcasts",
         event.clone(),
         Some(&seller),

@@ -18,6 +18,7 @@ import { useMutation, useQuery } from '../../lib/api/react';
 import type { FunctionReturnType } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { TextPair } from './AdminCategoryFields';
+import { useChange } from '../../hooks/useChange';
 
 type AdminService = FunctionReturnType<typeof api.services.listForAdmin>[number];
 
@@ -32,22 +33,14 @@ function ServiceDialog({
   const save = useMutation(api.services.save);
   const [name, setName] = useState(service?.name ?? '');
   const [nameEn, setNameEn] = useState(service?.nameEn ?? '');
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   const offered = (service?.activeEvents ?? 0) + (service?.pastEvents ?? 0);
   const renamed = !!service && name.trim() !== service.name;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
-    try {
-      await save({ original: service?.name, name: name.trim(), nameEn: nameEn.trim() });
-      toast.success(t('services.saved'));
-      onClose();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    const values = { original: service?.name, name: name.trim(), nameEn: nameEn.trim() };
+    if (await run(() => save(values), t('services.saved'))) onClose();
   };
 
   return (

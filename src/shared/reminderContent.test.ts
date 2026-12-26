@@ -19,12 +19,12 @@ const withLogistics: ReminderEvent = {
     dropoffEnd: start - 13 * 3600_000,
     pickupStart: start + 7 * 3600_000,
     pickupEnd: start + 8 * 3600_000,
-    note: 'Bitte Etiketten sichtbar anbringen.\n\nParkplatz hinter der Halle.',
   },
+  text: 'Bitte Etiketten sichtbar anbringen.\n\nParkplatz hinter der Halle.',
 };
 
 describe('reminder texts', () => {
-  test('the evening before: items, seller number, drop-off and note', () => {
+  test('the evening before: items, seller number, drop-off and text', () => {
     const t = mailT('de');
     const plain = dayBeforeInfo(event, { itemCount: 3 }, t);
     expect(plain.subject).toContain('Kinderbasar');
@@ -35,6 +35,19 @@ describe('reminder texts', () => {
     expect(full.details?.find((d) => d.label === t('reminder.yourNumber'))?.value).toBe('7');
     expect(full.details?.map((d) => d.label)).toContain(t('reminder.dropoff'));
     expect(full.paragraphs).toContain('Parkplatz hinter der Halle.');
+    const twice = dayBeforeInfo(
+      {
+        ...withLogistics,
+        features: {
+          extraDates: [{ kind: 'dropoff', label: '', start, end: start + 3600_000, place: 'Hof' }],
+        },
+      },
+      { itemCount: 1 },
+      t
+    );
+    const dropoffs = twice.details?.filter((d) => d.label === t('reminder.dropoff'));
+    expect(dropoffs).toHaveLength(2);
+    expect(dropoffs?.[1].value).toMatch(/ \(Hof\)$/);
     expect(full.paragraphs.join(' ')).not.toContain('elternbeirat');
   });
 

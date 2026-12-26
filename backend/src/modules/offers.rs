@@ -230,7 +230,7 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
 async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResult<()> {
     let known = docs::user(ctx.conn(), user)
         .await?
-        .is_some_and(|user| !person_name(&user).is_empty());
+        .is_some_and(|user| !user.person_name().is_empty());
     if known {
         return Ok(());
     }
@@ -249,49 +249,17 @@ async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResul
     Ok(())
 }
 
-/// First and last name, else the name of the account; empty without either.
-fn person_name(user: &User) -> String {
-    let full = [&user.first_name, &user.last_name]
-        .into_iter()
-        .filter_map(|part| part.as_deref().map(str::trim))
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    if !full.is_empty() {
-        return full;
-    }
-    user.name.as_deref().unwrap_or_default().trim().to_owned()
-}
-
 /// The code the buyer shows at the cash desk, next to their name; the desk sees the same.
 /// It only tells people apart, so it comes from the ID and is not stored.
-fn offer_code(offer: Uuid) -> String {
+pub fn offer_code(offer: Uuid) -> String {
     format!("{:04}", offer.as_u128() % 10_000)
 }
 
-/// Before a sale at an online desk: a price agreed with somebody must not get lost in
-/// silence (#474). `known`: the offer the sale redeems, and the one the team was asked about
-/// and sells the item to somebody else anyway.
-pub async fn assert_not_agreed(
-    ctx: &mut Ctx,
-    event_product: Uuid,
-    known: &[Option<Uuid>],
-) -> AppResult<()> {
-    let agreed = offers_for(ctx, event_product)
-        .await?
-        .into_iter()
-        .find(|offer| offer.status == "accepted" && !known.contains(&Some(offer.id)));
-    let Some(offer) = agreed else {
-        return Ok(());
-    };
-    Err(AppError::coded(
-        axum::http::StatusCode::CONFLICT,
-        "checkout.priceAgreed",
-        &[
-            ("amount", &format_euro(offer.amount)),
-            ("code", &offer_code(offer.id)),
-        ],
-    ))
+/// The offers a seller accepted for an item: its price is agreed with these buyers (#474).
+pub async fn agreed_for(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<Vec<OfferRow>> {
+    let mut offers = offers_for(ctx, event_product).await?;
+    offers.retain(|offer| offer.status == "accepted");
+    Ok(offers)
 }
 
 fn touch_offer(ctx: &mut Ctx, product: &Product, buyer: Uuid) {
@@ -307,13 +275,13 @@ struct OfferArgs {
 }
 
 #[derive(sqlx::FromRow)]
-struct OfferRow {
-    id: Uuid,
+pub struct OfferRow {
+    pub id: Uuid,
     event_id: Uuid,
     product_id: Uuid,
     event_product_id: Uuid,
     buyer_id: Uuid,
-    amount: Decimal,
+    pub amount: Decimal,
     proposed_amount: Option<Decimal>,
     message: Option<String>,
     status: String,
@@ -561,7 +529,7 @@ async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResu
         let buyer = docs::user(ctx.conn(), offer.buyer_id).await?;
         let mut name = display_name(buyer.as_ref(), T(crate::i18n::Locale::De));
         if full_name {
-            let full = buyer.as_ref().map(person_name).unwrap_or_default();
+            let full = buyer.as_ref().map(User::person_name).unwrap_or_default();
             if !full.is_empty() {
                 name = full;
             }

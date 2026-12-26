@@ -27,10 +27,6 @@ pub fn router(config: &Config) -> Router<AppState> {
             "/unsubscribe",
             post(crate::modules::notifications::one_click_handler),
         )
-        .route(
-            "/slots/reserve",
-            post(crate::modules::slots::reserve_handler),
-        )
         .layer(axum::middleware::from_fn(run_to_completion))
         .layer(app_cors(config));
     Router::new()

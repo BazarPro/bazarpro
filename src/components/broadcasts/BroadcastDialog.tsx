@@ -18,7 +18,6 @@ import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/text-area';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useTranslation } from 'react-i18next';
 import { documentArgs, documentsReady, type DraftDocument } from '../../lib/documents';
 import { MAX_ATTACHMENTS } from '../../shared/documents';
@@ -27,6 +26,7 @@ import { LabelWithInfo } from '../ui/info-tip';
 import { Notice } from '../ui/notice';
 import { BroadcastMessage } from './BroadcastMessage';
 import { HelperAudience } from './HelperAudience';
+import { useChange } from '../../hooks/useChange';
 
 const AUDIENCES: BroadcastAudience[] = [
   'all',
@@ -63,7 +63,7 @@ export function BroadcastDialog({
   const [important, setImportant] = useState(false);
   const [attachments, setAttachments] = useState<DraftDocument[]>([]);
   const [previewing, setPreviewing] = useState(false);
-  const [isSending, setIsSending] = useState(false);
+  const { run, busy: isSending } = useChange();
   const target = audience === 'helpers' ? { audience, chosen } : { audience };
   const preview = useQuery(
     api.broadcasts.getBroadcastPreview,
@@ -90,8 +90,7 @@ export function BroadcastDialog({
   const canSend = isWritten && !!preview && preview.recipients > 0 && !limitReached && !isSending;
 
   const submit = async () => {
-    setIsSending(true);
-    try {
+    await run(async () => {
       const count = await send({
         eventId,
         subject,
@@ -102,11 +101,7 @@ export function BroadcastDialog({
       });
       toast.success(t(toHelpers ? 'broadcast.helper.sent' : 'broadcast.sent', { count }));
       onOpenChange(false);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSending(false);
-    }
+    });
   };
 
   return (

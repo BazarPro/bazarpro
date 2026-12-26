@@ -2,7 +2,12 @@ import { formatPrice } from './utils';
 import { commissionOf, leastCommissionApplies } from '../shared/commission';
 import { feeCapCredit } from '../shared/feeCap';
 import { compareFees, eventFees, groupFees, isStepName, type FeeGroup } from '../shared/feeGroups';
-import { resolveEventFeatures, type StoredEventFeatures } from '../shared/eventFeatures';
+import {
+  resolveEventFeatures,
+  sellerDates,
+  type SellerTimes,
+  type StoredEventFeatures,
+} from '../shared/eventFeatures';
 import { formatBerlinRange, formatBerlinTime } from '../shared/berlinTime';
 import { feeExampleFor, type FeeExampleCase } from './eventTypes';
 import i18n, { currentLocale } from '../i18n';
@@ -37,13 +42,7 @@ export interface SellerConditionsEvent {
   itemPlacesLeft?: number;
   /** Map of the region (#304): the rule then names the region instead of its codes */
   regionMapImage?: Id<'_storage'>;
-  sellerLogistics?: {
-    dropoffStart?: number;
-    dropoffEnd?: number;
-    pickupStart?: number;
-    pickupEnd?: number;
-    note?: string;
-  };
+  sellerLogistics?: SellerTimes;
 }
 
 /** Why fees cannot change freely: the bazaar runs (fixed), or sellers registered (only down). */
@@ -404,28 +403,23 @@ export function describeSellerRules(
  * sellers stand at their items themselves: the same times mean setup and teardown (#299).
  */
 export function describeSellerSchedule(event: SellerConditionsEvent) {
-  const logistics = event.sellerLogistics ?? {};
   const direct = resolveEventFeatures(event).directSale;
-  // `until`: when the slot is over, for those who only show what is still to come
-  const rows: { label: string; value: string; until: number }[] = [];
-  if (logistics.dropoffStart !== undefined) {
-    rows.push({
-      label: text(direct ? 'setup' : 'dropoff'),
-      value: formatBerlinRange(logistics.dropoffStart, logistics.dropoffEnd, currentLocale()),
-      until: logistics.dropoffEnd ?? logistics.dropoffStart,
+  const rows = (kind: 'dropoff' | 'pickup', label: string) =>
+    sellerDates(event, kind).map(({ start, end, place }) => {
+      const range = formatBerlinRange(start, end, currentLocale());
+      return {
+        label,
+        value: place ? `${range} (${place})` : range,
+        // When it is over, for those who only show what is still to come
+        until: end ?? start,
+      };
     });
-  }
-  if (logistics.pickupStart !== undefined) {
-    rows.push({
-      label: text(direct ? 'teardown' : 'pickup'),
-      value: formatBerlinRange(logistics.pickupStart, logistics.pickupEnd, currentLocale()),
-      until: logistics.pickupEnd ?? logistics.pickupStart,
-    });
-  }
   return {
     title: text(direct ? 'scheduleDirect' : 'schedule'),
-    rows,
-    note: logistics.note?.trim() || undefined,
+    rows: [
+      ...rows('dropoff', text(direct ? 'setup' : 'dropoff')),
+      ...rows('pickup', text(direct ? 'teardown' : 'pickup')),
+    ],
   };
 }
 

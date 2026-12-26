@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import type { Doc } from '../../lib/api/types';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { formatDateTimeDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import {
@@ -19,6 +18,7 @@ import { Button } from '../ui/button';
 import { spotsLeft } from './registrationText';
 import { Meter } from './Meter';
 import { RegistrationBar } from './RegistrationBar';
+import { useChange } from '../../hooks/useChange';
 
 type RegistrationPanelEvent = Pick<
   Doc<'events'>,
@@ -54,7 +54,7 @@ export function RegistrationPanel({
 }) {
   const { t } = useTranslation('organizer');
   const setRegistrationOpen = useMutation(api.events.setRegistrationOpen);
-  const [isSaving, setIsSaving] = useState(false);
+  const { run, busy: isSaving } = useChange();
   const [copied, setCopied] = useState(false);
   const now = useNowPassing([...registrationTimes(event), event.endDate]);
   if (event.endDate < now) return null;
@@ -93,8 +93,7 @@ export function RegistrationPanel({
     : t('registrationPanel.until', { time: formatDateTimeDE(state.closesAt) });
 
   const toggle = async () => {
-    setIsSaving(true);
-    try {
+    await run(async () => {
       await setRegistrationOpen({ eventId: event._id, open: !state.open });
       toast.success(
         t(
@@ -105,11 +104,7 @@ export function RegistrationPanel({
               : 'registrationPanel.openedToast'
         )
       );
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
+    });
   };
 
   const copyCode = async () => {

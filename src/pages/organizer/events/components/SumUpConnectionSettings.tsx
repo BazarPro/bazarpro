@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { Button } from '../../../../components/ui/button';
 import { InfoTip } from '../../../../components/ui/info-tip';
 import {
@@ -25,6 +24,7 @@ import { useSumUpSolo } from '../../../../lib/sumupSolo';
 import { cn } from '../../../../lib/utils';
 import { SumUpReaderList } from '../dashboard/components/SumUpSoloPanel';
 import { useSumUpReturnToast } from './useSumUpReturnToast';
+import { useChange } from '../../../../hooks/useChange';
 
 /** Green dot with "Verbunden", grey without. */
 function ConnectionState({ connected }: { connected: boolean }) {
@@ -51,7 +51,7 @@ export function SumUpConnectionSettings({ eventId }: { eventId: Id<'events'> }) 
   const connection = useOptionalQuery(api.sumup.getConnection, { eventId });
   const connect = useSumUpConnect();
   const disconnect = useMutation(api.sumup.disconnect);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const {
     formState: { isDirty },
   } = useFormContext();
@@ -66,14 +66,9 @@ export function SumUpConnectionSettings({ eventId }: { eventId: Id<'events'> }) 
   if (!connection?.oauth) return null;
 
   const act = (action: () => Promise<unknown>) => async () => {
-    setBusy(true);
-    try {
+    await run(async () => {
       await action();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

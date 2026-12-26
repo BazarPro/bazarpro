@@ -198,7 +198,6 @@ async fn accepting_as_helper_asks_nothing_and_gives_no_number(db: PgPool) {
         "settlement.getExport",
         "labels.getEventLabelIds",
         "offline.getPreparationStamp",
-        "eventRoles.getCoOrganizerIdsForEvent",
     ] {
         let reply = b.app.query(name, event.clone(), Some(&session)).await;
         assert_eq!(reply.status, StatusCode::OK, "{name}: {}", reply.body);

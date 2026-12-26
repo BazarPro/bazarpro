@@ -8,15 +8,14 @@
 use super::{
     berlin_time::format_range,
     docs::{self, Event},
-    event_invitations::{new_token, token_hash},
-    event_roles::{self, Role},
+    event_roles,
     events::is_live,
-    instance::EMAIL_PATTERN,
+    guest_access::{self, new_token, token_hash},
     notifications::{self, Content, T},
     volunteers::{self, Helper, Slot, Task},
 };
 use crate::{
-    auth::{rate_limit, users::normalize_email},
+    auth::users::normalize_email,
     error::{AppError, AppResult},
     i18n::Locale,
     mail::Detail,
@@ -34,17 +33,8 @@ use uuid::Uuid;
 /// Mails to addresses nobody proved, per bazaar and 24 hours: far more than a bazaar has
 /// places, and few enough to be useless for sending spam
 pub const MAX_PER_DAY: i64 = 200;
-/// The same address at all bazaars together
-pub const MAX_PER_ADDRESS: i64 = 5;
-/// From one client: a family or a school behind one address gets all of theirs, and nobody
-/// alone uses up what a bazaar has per day
-const PER_CLIENT_AND_HOUR: f64 = 10.0;
-const PER_CLIENT_AND_DAY: f64 = 30.0;
 /// Tasks in one sign-up
 const MAX_WISHES: usize = 20;
-/// The longest address SMTP allows
-const MAX_EMAIL_LENGTH: usize = 254;
-
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "volunteerGuests.getLink" => get_link);
     register!(registry, Mutation "volunteerGuests.setLink" => set_link);
@@ -70,18 +60,10 @@ struct PlanLink {
     live: bool,
 }
 
-async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
-    let user = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    Ok(())
-}
-
 /// The link of the plan for its organizer; none before it was opened for the first time.
 async fn get_link(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<PlanLink>> {
     let event = args.event_id.0;
-    require_organizer(ctx, event).await?;
+    event_roles::require_organizer(ctx, event).await?;
     ctx.read(Topic::Event(event));
     let link: Option<(String, bool)> = sql_as!(
         fetch_optional,
@@ -106,10 +88,8 @@ struct SetLinkArgs {
 /// the same, so one passed on already works again once it is opened.
 async fn set_link(ctx: &mut Ctx, args: SetLinkArgs) -> AppResult<()> {
     let event_id = args.event_id.0;
-    require_organizer(ctx, event_id).await?;
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    event_roles::require_organizer(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if args.open {
         if event.moderation.is_some() {
             return Err(AppError::forbidden("event.blocked"));
@@ -272,14 +252,8 @@ async fn sign_up(ctx: &mut Ctx, args: SignUpArgs) -> AppResult<()> {
     if !open {
         return Err(AppError::bad_request("volunteers.linkClosed"));
     }
-    let name = args.name.trim().to_owned();
-    if !volunteers::valid_name(&name) || name.chars().any(char::is_control) {
-        return Err(AppError::bad_request("volunteers.guestName"));
-    }
-    let email = normalize_email(&args.email);
-    if email.len() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.is_match(&email) {
-        return Err(AppError::bad_request("contact.invalidEmail"));
-    }
+    let name = guest_access::valid_name(&args.name)?;
+    let email = guest_access::valid_email(&args.email)?;
     let tasks: BTreeSet<Uuid> = args.wishes.iter().map(|wish| wish.task).collect();
     if tasks.is_empty() || tasks.len() != args.wishes.len() || tasks.len() > MAX_WISHES {
         return Err(volunteers::invalid());
@@ -298,19 +272,19 @@ async fn sign_up(ctx: &mut Ctx, args: SignUpArgs) -> AppResult<()> {
     }
     wanted.sort_by_key(|(task, _)| task.starts);
 
-    let (at_event, to_address): (i64, i64) = sql_as!(
+    let at_event: i64 = sql_scalar!(
         fetch_one,
         ctx.conn(),
-        "SELECT (SELECT count(*) FROM volunteer_guests
-                 WHERE event_id = $1 AND created_at > now() - interval '1 day'),
-                (SELECT count(*) FROM volunteer_guests
-                 WHERE email = $2 AND created_at > now() - interval '1 day')",
-        event.id,
-        &email
+        "SELECT count(*) FROM volunteer_guests
+         WHERE event_id = $1 AND created_at > now() - interval '1 day'",
+        event.id
     );
-    if at_event >= MAX_PER_DAY || to_address >= MAX_PER_ADDRESS || !client_may(ctx).await? {
+    if at_event >= MAX_PER_DAY {
         return Err(AppError::too_many_requests("volunteers.guestLimit"));
     }
+    guest_access::VOLUNTEER
+        .assert_within_limits(ctx, &email)
+        .await?;
     let token = new_token();
     sql_exec!(
         ctx.conn(),
@@ -327,23 +301,6 @@ async fn sign_up(ctx: &mut Ctx, args: SignUpArgs) -> AppResult<()> {
         confirmation_mail(&event, &wanted, &token, t)
     })
     .await
-}
-
-/// In the transaction: only a sign-up that sends a mail counts.
-async fn client_may(ctx: &mut Ctx) -> sqlx::Result<bool> {
-    let Some(client) = ctx.client.clone() else {
-        return Ok(true);
-    };
-    let (Some(hour), Some(day)) = (
-        client.key("volunteerGuest"),
-        client.key("volunteerGuestDay"),
-    ) else {
-        return Ok(true);
-    };
-    Ok(
-        rate_limit::try_consume(ctx.conn(), &hour, PER_CLIENT_AND_HOUR).await?
-            && rate_limit::try_consume_daily(ctx.conn(), &day, PER_CLIENT_AND_DAY).await?,
-    )
 }
 
 /// Without the name they typed: the address may be somebody else's, and a stranger must not
@@ -364,13 +321,7 @@ fn confirmation_mail(event: &Event, tasks: &[(&Task, Option<&str>)], token: &str
             })
         })
         .collect();
-    let place = event.place();
-    if !place.is_empty() {
-        details.push(Detail {
-            label: t.t("reminder.location", &[]),
-            value: place,
-        });
-    }
+    details.extend(notifications::place_detail(event, t));
     Content {
         subject: t.t("volunteerGuest.subject", &values),
         heading: t.t("volunteerGuest.heading", &[]),
@@ -379,7 +330,7 @@ fn confirmation_mail(event: &Event, tasks: &[(&Task, Option<&str>)], token: &str
             t.t("volunteerGuest.keep", &[]),
         ],
         details,
-        link: t.link("volunteerGuest.link", format!("/volunteer/confirm/{token}")),
+        link: t.link("volunteerGuest.link", guest_access::VOLUNTEER.link(token)),
         footnote: Some(t.t("volunteerGuest.footnote", &[])),
         ..Content::default()
     }

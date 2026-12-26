@@ -16,7 +16,7 @@ use uuid::Uuid;
 use super::access::require_admin;
 use super::account_deletion;
 use super::docs::{self, User};
-use super::event_roles::{Role, has_any_role, require_seller_view};
+use super::event_roles::require_seller_view;
 use super::features::{postal_code_digits, profile_country};
 use super::offline;
 use super::payouts;
@@ -34,10 +34,8 @@ use crate::{flags, i18n::Locale};
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "users.viewer" => viewer);
-    register!(registry, Query "users.getUserSystemRole" => get_user_system_role);
     register!(registry, Query "users.getUserProviders" => get_user_providers);
     register!(registry, Mutation "users.markOnboardingSeen" => mark_onboarding_seen);
-    register!(registry, Query "users.getUserById" => get_user_by_id);
     register!(registry, Mutation "users.update" => update);
     register!(registry, Query "users.isMyProfileFixed" => is_my_profile_fixed);
     register!(registry, Query "users.isMyPostalCodeFixed" => is_my_postal_code_fixed);
@@ -50,7 +48,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "users.confirmEmailForE2E" => confirm_email_for_e2e);
     register!(registry, Mutation "users.setProfileForE2E" => set_profile_for_e2e);
     register!(registry, Query "users.listUsersForAdmin" => list_users_for_admin);
-    register!(registry, Mutation "users.setUserStatusForAdmin" => set_user_status_for_admin);
     register!(registry, Mutation "users.setMyLocale" => set_my_locale);
     register!(registry, InternalMutation "users.makeAdmin" => make_admin);
     register!(registry, InternalMutation "users.promoteConfiguredAdmin" => promote_configured_admin_on_start);
@@ -87,17 +84,6 @@ struct UserArgs {
     user_id: Id,
 }
 
-async fn get_user_system_role(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<String>> {
-    ctx.read(Topic::User(args.user_id.0));
-    Ok(sql_scalar!(
-        fetch_optional,
-        ctx.conn(),
-        "SELECT system_role::text FROM users WHERE id = $1",
-        args.user_id.0
-    )
-    .flatten())
-}
-
 /// Sign-in methods of the current user (password, google, github).
 async fn get_user_providers(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<String>> {
     let Some(id) = ctx.user else {
@@ -123,34 +109,6 @@ async fn mark_onboarding_seen(ctx: &mut Ctx, _: NoArgs) -> AppResult<()> {
         ctx.touch(Topic::User(id));
     }
     Ok(())
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct UserByIdArgs {
-    user_id: Id,
-    event_id: Option<Id>,
-}
-
-/// Oneself, or a seller or helper of an event the viewer organizes.
-async fn get_user_by_id(ctx: &mut Ctx, args: UserByIdArgs) -> AppResult<Option<User>> {
-    let viewer = ctx.require_user()?;
-    match args.event_id {
-        None if viewer != args.user_id.0 => return Err(AppError::forbidden("auth.forbidden")),
-        None => {}
-        Some(event) => {
-            let view = require_seller_view(ctx, event.0).await?;
-            let roles = [Role::Organizer, Role::Coorganizer, Role::Seller];
-            if !has_any_role(ctx.conn(), event.0, args.user_id.0, &roles).await? {
-                return Err(AppError::forbidden("auth.forbidden"));
-            }
-            ctx.read(Topic::User(args.user_id.0));
-            let user = docs::user(ctx.conn(), args.user_id.0).await?;
-            return Ok(user.map(|user| view.user(user)));
-        }
-    }
-    ctx.read(Topic::User(args.user_id.0));
-    Ok(docs::user(ctx.conn(), args.user_id.0).await?)
 }
 
 #[derive(Deserialize)]
@@ -882,63 +840,6 @@ async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUs
                 managed_by_event_id IS NOT NULL AS is_walk_in
          FROM users WHERE anonymized_at IS NULL ORDER BY created_at, id"
     ))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct StatusArgs {
-    user_id: Id,
-    status: UserStatus,
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-enum UserStatus {
-    NotVerified,
-    Active,
-    Inactive,
-    Deleted,
-    Banned,
-}
-
-impl UserStatus {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::NotVerified => "notVerified",
-            Self::Active => "active",
-            Self::Inactive => "inactive",
-            Self::Deleted => "deleted",
-            Self::Banned => "banned",
-        }
-    }
-}
-
-/// Admins set the status of a user; banning or deleting ends the user's sessions.
-async fn set_user_status_for_admin(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Done> {
-    let admin = require_admin(ctx).await?;
-    let user = args.user_id.0;
-    if admin == user && args.status == UserStatus::Banned {
-        return Err(AppError::bad_request("moderation.noBanSelf"));
-    }
-    // Only the status: deleting for good, with its checks, is users.deleteUserForAdmin.
-    // Any other status ends a pending deletion.
-    let updated = sql_exec!(
-        ctx.conn(),
-        "UPDATE users SET status = $2::user_status,
-           deletion_requested_at = CASE WHEN $2 = 'deleted' THEN deletion_requested_at END
-         WHERE id = $1 AND anonymized_at IS NULL",
-        user,
-        args.status.as_str()
-    );
-    if updated.rows_affected() == 0 {
-        return Err(AppError::not_found("notFound.user"));
-    }
-    if matches!(args.status, UserStatus::Banned | UserStatus::Deleted) {
-        revoke_sessions(ctx.conn(), user).await?;
-    }
-    ctx.touch(Topic::User(user));
-    ctx.touch(Topic::Admin);
-    Ok(Done { ok: true })
 }
 
 #[derive(Deserialize)]

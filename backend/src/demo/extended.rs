@@ -603,7 +603,8 @@ impl Demo<'_> {
             None => (None, None, None, None, None),
         };
         sql_exec!(self.ctx.conn(), "UPDATE events SET start_date = $2, end_date = $3,
-               dropoff_start = $4, dropoff_end = $5, pickup_start = $6, pickup_end = $7, logistics_note = $8,
+               dropoff_start = $4, dropoff_end = $5, pickup_start = $6, pickup_end = $7, welcome_text = $8,
+               welcome_in_reminders = $8 IS NOT NULL,
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
                    to_jsonb((extract(epoch FROM least($2 + ($3 - $2) / 2, $9::timestamptz - interval '30 minutes')) * 1000)::bigint))
@@ -1501,12 +1502,22 @@ async fn flea_market(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                 .await?;
             }
             6..8 => {
-                demo.call(
-                    organizer,
-                    "eventProducts.markAllVendorProductsReturned",
-                    json!({ "eventId": event, "vendorId": seller }),
+                let unsold: Vec<Uuid> = sqlx::query_scalar(
+                    "SELECT ep.id FROM event_products ep JOIN products p ON p.id = ep.product_id
+                     WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'",
                 )
+                .bind(event)
+                .bind(seller)
+                .fetch_all(demo.ctx.conn())
                 .await?;
+                for item in unsold {
+                    demo.call(
+                        organizer,
+                        "eventProducts.updateProductStatus",
+                        json!({ "eventProductId": item, "status": "returned" }),
+                    )
+                    .await?;
+                }
             }
             _ => {}
         }

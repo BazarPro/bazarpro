@@ -5,11 +5,12 @@ import { PickupPassCard } from './PickupPassCard';
 
 const state = vi.hoisted(() => ({
   pass: undefined as unknown,
+  failed: false,
   disconnected: false,
   handOver: vi.fn(),
 }));
 vi.mock('../../lib/api/react', () => ({
-  useQueryResult: () => ({ value: state.pass, loading: false, failed: false }),
+  useQueryResult: () => ({ value: state.pass, loading: false, failed: state.failed }),
   useMutation: () => state.handOver,
 }));
 vi.mock('../../lib/offlineMode', () => ({ useDisconnected: () => state.disconnected }));
@@ -28,6 +29,8 @@ const valid = {
     { productId: 'p2', title: 'Rad' },
   ],
   donationCount: 1,
+  missingTitles: [],
+  paidOut: false,
 };
 const card = (canReturn = true, eventEnd = Date.now() - DAY) => (
   <PickupPassCard
@@ -42,6 +45,7 @@ const button = () => screen.queryByRole('button', { name: 'Übergabe bestätigen
 
 beforeEach(() => {
   state.pass = valid;
+  state.failed = false;
   state.disconnected = false;
   state.handOver.mockReset().mockResolvedValue({ returnedCount: 2 });
 });
@@ -70,6 +74,14 @@ describe('PickupPassCard (#420)', () => {
     expect(screen.getByText('Nicht auffindbar: Roller')).toBeVisible();
   });
 
+  it('does not call a pass unknown when it could not be checked', () => {
+    state.pass = undefined;
+    state.failed = true;
+    render(card());
+    expect(screen.queryByText('Dieser Abholschein gilt nicht für diesen Basar.')).toBeNull();
+    expect(screen.getByText(/ließ sich gerade nicht prüfen/)).toBeVisible();
+  });
+
   it('cannot confirm without a connection, even with an answer from before', () => {
     state.disconnected = true;
     render(card());
@@ -96,5 +108,13 @@ describe('PickupPassCard (#420)', () => {
     render(card(true, Date.now() + DAY));
     expect(screen.getByText(/Der Basar läuft noch/)).toBeVisible();
     expect(button()).toBeEnabled();
+  });
+
+  it('hands nothing over once the seller is paid out', () => {
+    state.pass = { ...valid, paidOut: true };
+    render(card());
+    expect(screen.getByText('Schon abgerechnet')).toBeVisible();
+    expect(screen.queryByText('Mantel')).toBeNull();
+    expect(button()).toBeNull();
   });
 });

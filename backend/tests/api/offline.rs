@@ -63,7 +63,7 @@ async fn offline_intake_is_replayed_once(db: PgPool) {
     // Only intake actions, and only for the team
     let other = replay(json!([{
         "id": Uuid::new_v4(),
-        "name": "purchases.sellProduct",
+        "name": "purchases.sellProducts",
         "args": { "eventProductId": relation },
         "label": "Ski",
         "doneAt": 1_700_000_000_000_i64,
@@ -399,7 +399,7 @@ async fn a_batch_answers_each_query_like_one_by_one(db: PgPool) {
             "/api/batch-query",
             json!({ "calls": [
                 { "name": "products.getProduct", "args": { "productId": product } },
-                { "name": "purchases.sellProduct", "args": {} },
+                { "name": "purchases.sellProducts", "args": {} },
                 { "name": "gibt.esNicht", "args": {} },
                 { "name": "purchases.getCheckoutSnapshot", "args": { "eventId": desk.event } },
             ] }),
@@ -449,8 +449,8 @@ async fn what_may_not_be_replayed_is_refused_and_the_rest_runs(db: PgPool) {
     let relation = fixtures::event_product(&db, desk.event, product, "announced").await;
     let payout = json!({
         "id": Uuid::new_v4(),
-        "name": "eventSeller.markVendorPayoutReceived",
-        "args": { "eventId": desk.event, "userId": desk.seller },
+        "name": "eventSeller.settleVendor",
+        "args": { "eventId": desk.event, "vendorUserId": desk.seller },
         "label": "Seller",
         "doneAt": 1_700_000_000_000_i64,
     });

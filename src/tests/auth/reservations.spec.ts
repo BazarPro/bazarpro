@@ -142,7 +142,7 @@ test('sold to somebody else on purpose, and cancelled by the person', async ({
   await page.getByLabel('Artikel-Code').fill(products.folding);
   await page.getByLabel('Artikel-Code').press('Enter');
   const line = page.getByTestId('checkout-line');
-  await line.getByRole('button', { name: 'Trotzdem verkaufen' }).click();
+  await line.getByRole('button', { name: 'An jemand anderen verkaufen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Trotzdem verkaufen' }).click();
   await expect(line).toContainText('Wird trotz der Reservierung von Erika Muster verkauft');
   await page.getByLabel('600,00 € erhalten').check();
@@ -192,7 +192,7 @@ test('without internet: known reservations are picked up, a later one loses the 
   await page.getByLabel('Artikel-Code').fill(products.trekking);
   await page.getByLabel('Artikel-Code').press('Enter');
   await expect(line).toContainText('Reserviert für Nr. 1');
-  await line.getByRole('button', { name: 'Nr. 1 abrufen' }).click();
+  await line.getByRole('button', { name: 'Ja, Nr. 1 abrufen' }).click();
   await expect(line).not.toContainText('Reserviert für');
   await complete();
   await page.getByLabel('Artikel-Code').fill(products.folding);

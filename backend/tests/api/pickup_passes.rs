@@ -320,3 +320,52 @@ async fn what_the_team_cannot_find_is_not_handed_over(db: PgPool) {
     assert_eq!(status(&desk, coat_rel).await, "returned");
     assert_eq!(status(&desk, puzzle_rel).await, "available");
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn once_paid_out_nothing_is_handed_over(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    fixtures::event_seller(&db, desk.event, desk.seller, 17, false).await;
+    let seller = fixtures::session(&db, desk.seller).await;
+    let (coat, coat_rel) = desk.item("Mantel", 20.0).await;
+    let token = new_pass(&desk, &seller).await;
+    let paid_out = async |paid: bool| {
+        exec!(&db, "UPDATE event_sellers SET payout_received = $1", paid);
+    };
+    let mine = async || {
+        let args = json!({ "eventId": desk.event });
+        let reply = desk
+            .app
+            .query("pickupPasses.getMine", args, Some(&seller))
+            .await
+            .ok();
+        reply.body["value"]["possible"].clone()
+    };
+    let hand_back = async || {
+        desk.app
+            .mutation(
+                "eventProducts.updateProductStatus",
+                json!({ "eventProductId": coat_rel, "status": "returned" }),
+                Some(&desk.team),
+            )
+            .await
+    };
+
+    // The settlement is final: neither with the pass nor by hand, until it is taken back
+    paid_out(true).await;
+    let reply = check(&desk, desk.event, &token, &desk.team).await.ok();
+    assert_eq!(reply.body["value"]["paidOut"], true);
+    let reply = hand_over(&desk, &token, &[coat], &desk.team).await;
+    assert_eq!(reply.body["code"], "seller.paidOutUndoFirst");
+    assert_eq!(hand_back().await.body["code"], "seller.paidOutUndoFirst");
+    assert_eq!(status(&desk, coat_rel).await, "available");
+    assert_eq!(mine().await, false);
+    let reply = create(&desk, &seller).await;
+    assert_eq!(reply.body["code"], "pickup.nothingThere");
+
+    paid_out(false).await;
+    assert_eq!(mine().await, true);
+    let reply = check(&desk, desk.event, &token, &desk.team).await.ok();
+    assert_eq!(reply.body["value"]["paidOut"], false);
+    hand_over(&desk, &token, &[coat], &desk.team).await.ok();
+    assert_eq!(status(&desk, coat_rel).await, "returned");
+}

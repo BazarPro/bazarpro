@@ -317,7 +317,7 @@ async fn only_what_the_catalogue_offers(db: PgPool) {
     assert_eq!(refused(vec![ski, foreign]).await, "notFound.product");
     assert_eq!(refused(vec![]).await, "reservation.empty");
     let bad_mail = reserve(&desk, &[ski], "nope").await;
-    assert_eq!(code(bad_mail), "reservation.email");
+    assert_eq!(code(bad_mail), "guest.email");
     exec!(
         &desk.db,
         "UPDATE event_products SET status = 'announced' WHERE id = $1",
@@ -481,14 +481,14 @@ async fn the_desk_sells_a_held_item_only_on_purpose(db: PgPool) {
     // Another reservation is no way around
     let wrong = desk
         .cart(
-            json!([{ "eventProductId": relation, "releaseReservationId": Uuid::new_v4() }]),
+            json!([{ "eventProductId": relation, "despite": [Uuid::new_v4()] }]),
             None,
         )
         .await;
     assert_eq!(wrong.body["cause"]["code"], "checkout.reserved");
 
     desk.cart(
-        json!([{ "eventProductId": relation, "releaseReservationId": id }]),
+        json!([{ "eventProductId": relation, "despite": [id] }]),
         None,
     )
     .await

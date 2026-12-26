@@ -2,23 +2,17 @@ import { useEffect, useState } from 'react';
 import { ScanLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { useSlotChange } from '../../hooks/useSlotChange';
-import { sharedLocale } from '../../i18n/format';
-import { api } from '../../lib/api/functions';
-import { useApiClient, useQuery } from '../../lib/api/react';
+import { useApiClient } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import { sellerOfId } from '../../lib/checkInCode';
-import { formatBerlinRange } from '../../shared/berlinTime';
-import { slotCodeOf, slotLabel } from '../../shared/timeSlots';
+import { slotCodeOf } from '../../shared/timeSlots';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { QRCodeScanner } from '../ui/QRCodeScanner';
 import { SearchInput } from '../ui/search-input';
-import { AttendeeRow } from './AttendeeRow';
+import { FoundBookings, type BookingSearch } from './FoundBookings';
 
 const TYPING_PAUSE_MS = 250;
-
-type Search = { text: string } | { sellerId: Id<'users'> };
 
 /** At the door: finds a booking by code, name, seller number or a scanned QR code. */
 export function SlotCheckIn({
@@ -29,13 +23,10 @@ export function SlotCheckIn({
   directSale: boolean;
 }) {
   const { t } = useTranslation('organizer', { keyPrefix: 'slots' });
-  const { t: tEvents } = useTranslation('events', { keyPrefix: 'slots.purpose' });
   const client = useApiClient();
   const [text, setText] = useState('');
-  const [search, setSearch] = useState<Search | null>(null);
+  const [search, setSearch] = useState<BookingSearch | null>(null);
   const [scanning, setScanning] = useState(false);
-  const found = useQuery(api.slots.find, search ? { eventId, ...search } : 'skip');
-  const { run, busy } = useSlotChange();
 
   // Asks once the helper stops typing, not for every letter
   useEffect(() => {
@@ -60,7 +51,7 @@ export function SlotCheckIn({
     } else if (seller) {
       setSearch({ sellerId: seller.id });
     } else {
-      setSearch({ text: slotCodeOf(value.trim()).slice(0, 100) });
+      setSearch({ text: (slotCodeOf(value.trim()) ?? value.trim()).slice(0, 100) });
     }
   };
 
@@ -88,26 +79,10 @@ export function SlotCheckIn({
         </Button>
       </div>
       <div aria-live="polite">
-        {search && found && (
-          <>
-            <p className={found.length ? 'sr-only' : 'mt-3 text-sm text-muted-foreground'}>
-              {found.length ? t('found', { count: found.length }) : t('notFound')}
-            </p>
-            {found.length > 0 && (
-              <ul className="mt-3 divide-y rounded-md border">
-                {found.map((attendee) => (
-                  <AttendeeRow
-                    key={attendee._id}
-                    eventId={eventId}
-                    attendee={attendee}
-                    detail={`${tEvents(slotLabel(attendee.purpose, directSale))} · ${formatBerlinRange(attendee.start, attendee.end, sharedLocale())}`}
-                    run={run}
-                    busy={busy}
-                  />
-                ))}
-              </ul>
-            )}
-          </>
+        {search && (
+          <div className="mt-3">
+            <FoundBookings eventId={eventId} search={search} directSale={directSale} />
+          </div>
         )}
       </div>
       <Dialog open={scanning} onOpenChange={setScanning}>

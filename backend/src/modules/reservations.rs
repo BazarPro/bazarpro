@@ -8,7 +8,7 @@
 //! - One reservation at most holds an item: the index `reservation_items_held`.
 //! - A reservation is no sale and no turnover. A sale of a held item to somebody else is
 //!   refused at an online desk unless the team says so; an offline desk may not know of the
-//!   reservation, the buyer has paid, so there the sale counts (`at_sale`).
+//!   reservation, the buyer has paid, so there the sale counts (`pick_up`).
 //! - Whatever else happens to an item (returned, taken out, blocked) ends its hold
 //!   (`item_gone`). `sweep` tells the person once a minute, one mail for all lost items.
 
@@ -26,17 +26,14 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
-use super::docs::{self, Event, EventProduct};
-use super::event_invitations::{new_token, token_hash};
+use super::docs::{self, Event};
 use super::event_roles::{Permission, require_permission, require_seller_view, require_team};
 use super::events::{admitted_by_visibility, is_live};
 use super::features::discounted_price;
-use super::instance::EMAIL_PATTERN;
+use super::guest_access::{self, new_token, token_hash};
 use super::notifications::{self, Content, T, format_euro};
 use super::receipts::{self, BuyerReceipt};
 use crate::AppState;
-use crate::auth::rate_limit;
-use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
 use crate::mail::{Detail, DetailStyle};
@@ -52,14 +49,9 @@ pub const SWEEP_JOB: &str = "reservations.sweep";
 pub const CONFIRM_MINUTES: i64 = 30;
 /// Items one person (address) can hold at a bazaar
 pub const MAX_ITEMS: usize = 20;
-const MAX_NAME_LENGTH: usize = 100;
-const MAX_EMAIL_LENGTH: usize = 254;
-const PER_CLIENT_AND_HOUR: f64 = 10.0;
 /// More than a bazaar can hand out; open ones come first
 const MAX_LISTED: i64 = 500;
 const SWEEP_BATCH_SIZE: i64 = 100;
-/// Gap between two mails, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "reservations.getReservedProducts" => get_reserved_products);
@@ -231,7 +223,7 @@ pub async fn tell_moved(ctx: &mut Ctx, before: &Event) -> AppResult<()> {
                     ..Content::default()
                 }
             },
-            Duration::milliseconds(index as i64 * SEND_GAP_MS),
+            notifications::mail_gap(index as i64),
         )
         .await?;
     }
@@ -434,48 +426,17 @@ pub async fn products_gone(ctx: &mut Ctx, products: &[Uuid]) -> AppResult<()> {
 
 // --- the cash desk
 
-/// What the desk says about a reservation when it sells an item.
-#[derive(Clone, Copy, Default)]
-pub struct AtSale {
-    /// The item is picked up with this reservation
-    pub pickup: Option<Uuid>,
-    /// The team sells it to somebody else although this reservation holds it
-    pub release: Option<Uuid>,
-    /// The sale already happened without connection: it counts whoever holds the item
-    pub offline: bool,
-}
-
-/// Before an item is sold: refuses one held for somebody else. Its hold ends as picked up
-/// here; the hold of somebody else ends with the sale (`item_gone`).
-pub async fn at_sale(ctx: &mut Ctx, relation: &EventProduct, desk: AtSale) -> AppResult<()> {
-    let Some(hold) = hold_of(ctx, relation.id).await? else {
-        return Ok(());
-    };
-    if desk.pickup == Some(hold.id) {
-        sql_exec!(
-            ctx.conn(),
-            "UPDATE reservation_items SET released_at = now(), released_as = 'pickedUp'
-             WHERE event_product_id = $1 AND released_at IS NULL",
-            relation.id
-        );
-        return Ok(());
-    }
-    // Out of time: `sweep` just has not come by yet
-    if desk.offline || desk.release == Some(hold.id) || hold.until <= Utc::now() {
-        return Ok(());
-    }
-    Err(match hold.number {
-        Some(number) => AppError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "checkout.reserved",
-            &[("number", &number.to_string())],
-        ),
-        None => AppError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "checkout.beingReserved",
-            &[("time", &format_time(hold.until))],
-        ),
-    })
+/// The item is sold with the reservation that holds it: its hold ends as picked up here. The
+/// hold of somebody else ends with the sale (`item_gone`).
+pub async fn pick_up(ctx: &mut Ctx, event_product: Uuid, reservation: Uuid) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reservation_items SET released_at = now(), released_as = 'pickedUp'
+         WHERE event_product_id = $1 AND reservation_id = $2 AND released_at IS NULL",
+        event_product,
+        reservation
+    );
+    Ok(())
 }
 
 /// After a sale with items of these reservations: they are picked up. What the person did
@@ -607,23 +568,12 @@ struct Wanted {
 /// Holds the items until the address is confirmed and mails the link. All or nothing: the
 /// error names the items somebody else was faster with.
 async fn create(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Created> {
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if !sees_catalog(ctx, &event).await? || !is_open(&event, Utc::now()) {
         return Err(AppError::bad_request("reservation.closed"));
     }
-    let name = args.name.trim();
-    if name.is_empty()
-        || name.chars().count() > MAX_NAME_LENGTH
-        || name.chars().any(char::is_control)
-    {
-        return Err(AppError::bad_request("reservation.name"));
-    }
-    let email = normalize_email(&args.email);
-    if email.len() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.is_match(&email) {
-        return Err(AppError::bad_request("reservation.email"));
-    }
+    let name = guest_access::valid_name(&args.name)?;
+    let email = guest_access::valid_email(&args.email)?;
     let mut products: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();
     let mut seen = std::collections::HashSet::new();
     products.retain(|id| seen.insert(*id));
@@ -640,18 +590,9 @@ async fn create(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Created> {
     if products.len() > MAX_ITEMS {
         return Err(limit());
     }
-    // In this transaction: only a reservation that sends a mail counts
-    let client = ctx
-        .client
-        .as_ref()
-        .and_then(|client| client.key("reservation"));
-    let within = match client {
-        Some(key) => rate_limit::try_consume(ctx.conn(), &key, PER_CLIENT_AND_HOUR).await?,
-        None => true,
-    };
-    if !within || !rate_limit::may_mail(ctx.conn(), "reservationMail", &email).await? {
-        return Err(AppError::too_many_requests("reservation.tooMany"));
-    }
+    guest_access::RESERVATION
+        .assert_within_limits(ctx, &email)
+        .await?;
 
     let wanted: Vec<Wanted> = sql_as!(
         fetch_all,
@@ -768,18 +709,16 @@ async fn create(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Created> {
                     value: format_euro(price_of(item.price, item.discount_percent)),
                 })
                 .collect(),
-            link: t.link("reservation.confirm.link", link_path(&token)),
+            link: t.link(
+                "reservation.confirm.link",
+                guest_access::RESERVATION.link(&token),
+            ),
             footnote: Some(t.t("reservation.confirm.footnote", &[])),
             ..Content::default()
         }
     })
     .await?;
     Ok(Created { confirm_by })
-}
-
-/// The token stays behind the `#`: it never reaches a server log or another site.
-fn link_path(token: &str) -> String {
-    format!("/reservation#{token}")
 }
 
 /// What the item costs at the cash desk now; the seller may lower it until the pickup.
@@ -1110,12 +1049,13 @@ struct Confirmed {
 /// until the pickup deadline. Clicking twice gives the same number.
 async fn confirm(ctx: &mut Ctx, args: OwnArgs) -> AppResult<Confirmed> {
     // Only the hash of the token is stored: whoever comes signed in gets the way there
-    let link = args.token.as_deref().map(link_path);
+    let link = args
+        .token
+        .as_deref()
+        .map(|token| guest_access::RESERVATION.link(token));
     let reservation = own(ctx, args).await?;
     let link = link.unwrap_or_else(|| format!("/my-reservations/{}", reservation.id));
-    let event = docs::event(ctx.conn(), reservation.event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, reservation.event_id).await?;
     if reservation.ended(&event).is_some() {
         return Err(AppError::bad_request("reservation.over"));
     }
@@ -1162,13 +1102,7 @@ async fn confirm(ctx: &mut Ctx, args: OwnArgs) -> AppResult<Confirmed> {
                 label: t.t("reservation.until", &[]),
                 value: deadline_text(until, t),
             });
-            let place = event.place();
-            if !place.is_empty() {
-                details.push(Detail {
-                    label: t.t("reminder.location", &[]),
-                    value: place,
-                });
-            }
+            details.extend(notifications::place_detail(&event, t));
             details.extend(held.clone().map(|item| Detail {
                 label: item.title.clone(),
                 value: format_euro(item.price.unwrap_or_default()),
@@ -1289,9 +1223,7 @@ async fn list_for_team(ctx: &mut Ctx, args: EventArgs) -> AppResult<TeamReservat
     let view = require_seller_view(ctx, event_id).await?;
     ctx.read(Topic::Event(event_id));
     ctx.read(Topic::Reservations(event_id));
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event_id).await?;
     let rows: Vec<TeamRow> = sql_as!(
         fetch_all,
         ctx.conn(),

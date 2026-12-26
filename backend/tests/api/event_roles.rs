@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
-async fn is_organizer_of_any_product_event(db: PgPool) {
+async fn the_item_page_knows_its_organizers_event(db: PgPool) {
     let app = TestApp::new(db.clone());
     let organizer = fixtures::user(&db, "Organizer").await;
     let vendor = fixtures::user(&db, "Vendor").await;
@@ -28,26 +28,22 @@ async fn is_organizer_of_any_product_event(db: PgPool) {
     fixtures::event_product(&db, older, product, "available").await;
     fixtures::event_product(&db, newer, product, "available").await;
 
-    let ask = |user: Option<uuid::Uuid>| {
-        let app = &app;
-        async move {
-            let mut args = json!({ "productId": product });
-            if let Some(user) = user {
-                args["userId"] = json!(user);
-            }
-            app.query("eventRoles.isOrganizerOfAnyProductEvent", args, None)
-                .await
-                .body["value"]
-                .clone()
-        }
+    let ask = async |user: Option<uuid::Uuid>| {
+        let session = match user {
+            Some(user) => Some(fixtures::session(&db, user).await),
+            None => None,
+        };
+        let args = json!({ "productId": product });
+        app.query("products.getProduct", args, session.as_deref())
+            .await
+            .body["value"]["organizerEventId"]
+            .clone()
     };
     assert_eq!(ask(Some(organizer)).await, json!(older));
     assert_eq!(ask(None).await, Value::Null);
-    assert_eq!(
-        ask(Some(fixtures::user(&db, "Fremd").await)).await,
-        Value::Null
-    );
-    // Administrators act as organizer of the item's latest event
+    let stranger = fixtures::user(&db, "Fremd").await;
+    assert_eq!(ask(Some(stranger)).await, Value::Null);
+    // Administrators act as organizer of the item's current event
     assert_eq!(ask(Some(admin)).await, json!(newer));
 }
 
@@ -182,26 +178,6 @@ async fn a_paid_out_seller_keeps_the_stored_intake_fee(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
-async fn is_seller(db: PgPool) {
-    let app = TestApp::new(db.clone());
-    let organizer = fixtures::user(&db, "Organizer").await;
-    let seller = fixtures::user(&db, "Seller").await;
-    let event = fixtures::event(&db, EventSpec::new("Basar", organizer)).await;
-    fixtures::role(&db, event, seller, "seller").await;
-    let ask = |user: uuid::Uuid| {
-        let app = &app;
-        async move {
-            app.query("eventRoles.isSeller", json!({ "userId": user }), None)
-                .await
-                .body["value"]
-                .clone()
-        }
-    };
-    assert_eq!(ask(seller).await, true);
-    assert_eq!(ask(organizer).await, false);
-}
-
-#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn helpers_are_added_and_removed_by_the_organizer(db: PgPool) {
     let app = TestApp::new(db.clone());
     let organizer = fixtures::user(&db, "Organizer").await;
@@ -270,6 +246,15 @@ async fn helpers_are_added_and_removed_by_the_organizer(db: PgPool) {
         .await["value"],
         json!({ "success": true })
     );
+    let helpers = async || -> Vec<uuid::Uuid> {
+        sqlx::query_scalar(
+            "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'coorganizer'",
+        )
+        .bind(event)
+        .fetch_all(&db)
+        .await
+        .unwrap()
+    };
     // Adding twice keeps one role
     call(
         "eventRoles.addCoOrganizerForEvent",
@@ -277,19 +262,12 @@ async fn helpers_are_added_and_removed_by_the_organizer(db: PgPool) {
         as_organizer.clone(),
     )
     .await;
-    let helpers = app
-        .query(
-            "eventRoles.getCoOrganizerIdsForEvent",
-            json!({ "eventId": event }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(helpers.body["value"], json!([seller]));
+    assert_eq!(helpers().await, [seller]);
     // The helper may see the team, others not
     let as_seller = fixtures::session(&db, seller).await;
     assert_eq!(
         app.query(
-            "eventRoles.getCoOrganizerIdsForEvent",
+            "eventRoles.getVendorsForEvent",
             json!({ "eventId": event }),
             Some(&as_seller)
         )
@@ -299,7 +277,7 @@ async fn helpers_are_added_and_removed_by_the_organizer(db: PgPool) {
     );
     assert_eq!(
         app.query(
-            "eventRoles.getCoOrganizerIdsForEvent",
+            "eventRoles.getVendorsForEvent",
             json!({ "eventId": event }),
             Some(&as_other)
         )
@@ -314,14 +292,7 @@ async fn helpers_are_added_and_removed_by_the_organizer(db: PgPool) {
         as_organizer.clone(),
     )
     .await;
-    let helpers = app
-        .query(
-            "eventRoles.getCoOrganizerIdsForEvent",
-            json!({ "eventId": event }),
-            Some(&as_organizer),
-        )
-        .await;
-    assert_eq!(helpers.body["value"], json!([]));
+    assert!(helpers().await.is_empty());
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

@@ -8,10 +8,10 @@ import { FormSection } from '../../../components/ui/form-section';
 import { ListSkeleton } from '../../../components/ui/loading';
 import { Notice } from '../../../components/ui/notice';
 import { QrCode } from '../../../components/ui/QrCode';
+import { useChange } from '../../../hooks/useChange';
 import { api } from '../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import type { Id } from '../../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { pickupPassUrl } from '../../../lib/pickupPass';
 import { formatDateTimeDE } from '../../../lib/utils';
 
@@ -29,19 +29,11 @@ export function PickupPassSection({
   const revoke = useMutation(api.pickupPasses.revoke);
   // The backend keeps only a hash: the link is here until the page closes
   const [token, setToken] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { run: change, busy: saving } = useChange();
   const [asking, setAsking] = useState<'renew' | 'revoke' | null>(null);
 
   const run = async (action: () => Promise<void>) => {
-    setSaving(true);
-    try {
-      await action();
-      setAsking(null);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    if (await change(action)) setAsking(null);
   };
   const makePass = () => run(async () => setToken((await create({ eventId })).token));
   const takeBack = () =>

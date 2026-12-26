@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::access::is_platform_admin;
 use super::docs::{self, Event};
+use super::event_dates::DateKind;
 use super::event_products::{assert_category_allowed, touch_listing};
 use super::event_roles::{self, Role};
 use super::event_seller::seller_places_taken;
@@ -215,6 +216,9 @@ struct EventState {
     dropoff_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     dropoff_end: Option<DateTime<Utc>>,
+    /// Of the last drop-off, when there are several: until then items are announced
+    #[serde(with = "ms_opt")]
+    last_dropoff_end: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     pickup_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
@@ -348,6 +352,7 @@ async fn event_state(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<EventState>> {
         end_date: event.end_date,
         dropoff_start: logistics.dropoff_start,
         dropoff_end: logistics.dropoff_end,
+        last_dropoff_end: event.last_end(DateKind::Dropoff),
         pickup_start: logistics.pickup_start,
         pickup_end: logistics.pickup_end,
         registration_starts_at: features.registration_starts_at,
@@ -367,9 +372,7 @@ async fn event_state(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<EventState>> {
 }
 
 async fn load(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
+    docs::require_event(ctx, id).await
 }
 
 fn touch_event(ctx: &mut Ctx, id: Uuid) {

@@ -4,11 +4,8 @@
 //! The answer never tells whether an address has an account. Only the account with the
 //! invited address can use a link, so a forwarded mail does not make someone a helper.
 
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::berlin_time::format_range;
@@ -16,6 +13,7 @@ use super::docs;
 use super::event_roles::{self, Role};
 use super::events::{EventDetails, details, is_published, name_or_contact};
 use super::features::{FeeGroup, keeps_seller_numbers, seller_numbers_wait};
+use super::guest_access::{new_token, token_hash};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Category, Content, T};
 use crate::auth::users::normalize_email;
@@ -61,15 +59,6 @@ async fn new_token_for_e2e(ctx: &mut Ctx, args: E2eArgs) -> AppResult<String> {
     Ok(token)
 }
 
-/// The secret in the link of a mail; only its hash is stored.
-pub fn new_token() -> String {
-    URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>())
-}
-
-pub fn token_hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.trim().as_bytes()).to_vec()
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SendArgs {
@@ -92,13 +81,8 @@ struct Sent {
 
 async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     let event_id = args.event_id.0;
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event_id, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let viewer = event_roles::require_organizer(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if event.moderation.is_some() {
         return Err(AppError::forbidden("event.blocked"));
     }
@@ -240,13 +224,7 @@ pub fn mail(
             value: format_range(event.start_date, Some(event.end_date), t.0),
         },
     ];
-    let place = event.place();
-    if !place.is_empty() {
-        details.push(Detail {
-            label: t.t("reminder.location", &[]),
-            value: place,
-        });
-    }
+    details.extend(notifications::place_detail(event, t));
     let role = if helper { "helper" } else { "seller" };
     Content {
         subject: t.t("invitation.subject", &values),
@@ -277,11 +255,7 @@ struct RevokeArgs {
 }
 
 async fn revoke(ctx: &mut Ctx, args: RevokeArgs) -> AppResult<Success> {
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), args.event_id.0, viewer, Role::Organizer).await?
-    {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    event_roles::require_organizer(ctx, args.event_id.0).await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE event_invitations SET closed_at = now()
@@ -313,11 +287,7 @@ struct OpenInvitation {
 }
 
 async fn list_open(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<OpenInvitation>> {
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), args.event_id.0, viewer, Role::Organizer).await?
-    {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    event_roles::require_organizer(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
     let rows: Vec<(Uuid, String, bool, bool, chrono::DateTime<chrono::Utc>)> = sql_as!(
         fetch_all,
@@ -549,13 +519,7 @@ fn welcome_helper(event: &docs::Event, t: T) -> Content {
         label: t.t("invitation.when", &[]),
         value: format_range(event.start_date, Some(event.end_date), t.0),
     }];
-    let place = event.place();
-    if !place.is_empty() {
-        details.push(Detail {
-            label: t.t("reminder.location", &[]),
-            value: place,
-        });
-    }
+    details.extend(notifications::place_detail(event, t));
     let mut paragraphs = vec![
         t.t("invitation.helping.text", &values),
         t.t("invitation.helping.sell", &[]),

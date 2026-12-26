@@ -90,7 +90,7 @@ async fn bazaar(db: &PgPool) -> Bazaar {
     let cover = file(db).await;
     exec!(
         db,
-        "UPDATE events SET cover_image_id = $2, logistics_note = 'Hof' WHERE id = $1",
+        "UPDATE events SET cover_image_id = $2, welcome_text = 'Hof' WHERE id = $1",
         desk.event,
         cover
     );
@@ -316,7 +316,6 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
         "SELECT count(*) FROM event_broadcasts WHERE event_id = $1",
         "SELECT count(*) FROM event_location_categories WHERE event_id = $1",
         "SELECT count(*) FROM event_products WHERE event_id = $1 AND internal_note IS NOT NULL",
-        "SELECT count(*) FROM events WHERE id = $1 AND logistics_note IS NOT NULL",
         "SELECT count(*) FROM events WHERE id = $1 AND welcome_text IS NOT NULL",
     ] {
         assert_eq!(count(&db, sql, desk.event).await, 0, "{sql}");

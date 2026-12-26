@@ -37,6 +37,7 @@ import type { CategoryField } from '../../shared/categoryFields';
 import { groupCategories } from '../../shared/categoryTree';
 import { AdminCategoryFields } from './AdminCategoryFields';
 import { AdminServices } from './AdminServices';
+import { useChange } from '../../hooks/useChange';
 
 type AdminCategory = FunctionReturnType<typeof api.categories.listForAdmin>[number];
 /** Value of the parent select for a main category */
@@ -78,7 +79,7 @@ function CategoryDialog({
   const [picked, setPicked] = useState<string[] | undefined>(
     category?.fields ?? (parentCategory ? undefined : [])
   );
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
 
   const name = label.trim();
   const inherited = parentCategory?.fieldList ?? [];
@@ -118,8 +119,7 @@ function CategoryDialog({
       toast.error(t('categories.duplicate'));
       return;
     }
-    setSaving(true);
-    try {
+    await run(async () => {
       const args = {
         label: name,
         translations: { en: nameEn.trim() || undefined },
@@ -130,11 +130,7 @@ function CategoryDialog({
       else await create(args);
       toast.success(t('categories.saved'));
       onClose();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const sizes = definitions.filter((field) => field.key === 'size').length;

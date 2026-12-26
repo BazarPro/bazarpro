@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+import type { DateKind } from '../../../../../shared/eventFeatures';
+import { slotLabel } from '../../../../../shared/timeSlots';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -69,7 +71,7 @@ interface SummaryValues {
     feeGroups?: FeeGroup[];
     volunteerPlan?: boolean;
     timeSlots?: boolean;
-    extraDates?: { label: string }[];
+    extraDates?: { kind?: DateKind | ''; label: string }[];
     registrationOpen?: boolean;
     applications?: boolean;
     itemRegistrationOpen?: boolean;
@@ -241,7 +243,10 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
       logistics.pickupStart,
       logistics.pickupEnd
     ),
-    ...(features.extraDates ?? []).map(({ label }) => label.trim()),
+    ...(features.extraDates ?? []).map(
+      ({ kind, label }) =>
+        label.trim() || (kind && t(`slots.purpose.${slotLabel(kind, direct)}`, { ns: 'events' }))
+    ),
     features.timeSlots && t('slots.switch'),
   ]
     .filter(Boolean)

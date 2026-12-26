@@ -4,9 +4,9 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { ReasonField } from './ReasonField';
+import { useChange } from '../../hooks/useChange';
 
 export type ExclusionMode = 'exclude' | 'readmit';
 
@@ -30,7 +30,7 @@ export function ExclusionDialog({
   const excludeSeller = useMutation(api.eventExclusions.exclude);
   const readmitSeller = useMutation(api.eventExclusions.readmit);
   const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   const name = seller.name ?? '';
 
   const close = () => {
@@ -42,8 +42,7 @@ export function ExclusionDialog({
     // Open while saving; an error leaves the reason for another try
     e.preventDefault();
     const args = { eventId, userId: seller._id };
-    setSaving(true);
-    try {
+    await run(async () => {
       if (mode === 'exclude') {
         await excludeSeller({ ...args, reason: reason.trim() || undefined });
         toast.success(t('sellers.excluded', { name }));
@@ -52,11 +51,7 @@ export function ExclusionDialog({
         toast.success(t('sellers.readmitted', { name }));
       }
       close();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const readmit = mode === 'readmit';

@@ -214,7 +214,7 @@ async fn imports_an_export_and_skips_what_points_nowhere(db: PgPool) {
     type EventRow = (Time, Vec<String>, Value, Option<String>, Option<Time>);
     let (start, services, features, note, dropoff): EventRow = row!(
         &db,
-        "SELECT start_date, services::text[], features, logistics_note, dropoff_start FROM events",
+        "SELECT start_date, services::text[], features, welcome_text, dropoff_start FROM events",
     );
     assert_eq!(start.to_rfc3339(), "2026-10-24T09:00:00+00:00");
     assert_eq!(services, vec!["Parkplatz", "Getränke"]);

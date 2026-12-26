@@ -8,13 +8,15 @@ use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
-use super::docs::{self, Event};
+use super::docs;
 use super::donations::{NOT_HANDED_BACK, RELEASED};
-use super::event_invitations::{new_token, token_hash};
-use super::event_products::touch_listing;
-use super::event_roles::{Permission, Role, has_role, require_permission, require_team};
+use super::event_dates::DateKind;
+use super::event_products::{GivesBack, give_back};
+use super::event_roles::{
+    Permission, Role, has_role, is_handover_closed, require_permission, require_team,
+};
+use super::guest_access::{new_token, token_hash};
 use super::notifications::{self, Content, T};
-use super::offers::close_offers_for_event_product;
 use super::sales;
 use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
@@ -72,12 +74,6 @@ impl Pass {
             State::Valid
         }
     }
-}
-
-async fn event_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
 /// An item of the seller the team still has to hand back.
@@ -143,7 +139,7 @@ struct PassView {
 struct MyPass {
     /// Items the bearer would get now
     open_count: usize,
-    /// The settlement of the bazaar still runs
+    /// The settlement of the bazaar still runs and the seller is not paid out yet
     possible: bool,
     /// The latest one, whatever became of it
     pass: Option<PassView>,
@@ -152,10 +148,11 @@ struct MyPass {
 /// The signed-in seller's pass at the bazaar. The link itself shows only when it is made.
 async fn get_mine(ctx: &mut Ctx, args: EventArgs) -> AppResult<MyPass> {
     let user = ctx.require_user()?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(event.id));
     ctx.read(Topic::User(user));
     let open = open_items(ctx, event.id, user).await?;
+    let paid_out = is_handover_closed(ctx.conn(), event.id, user).await?;
     let pass: Option<Pass> = sql_as!(
         fetch_optional,
         ctx.conn(),
@@ -168,7 +165,7 @@ async fn get_mine(ctx: &mut Ctx, args: EventArgs) -> AppResult<MyPass> {
     );
     Ok(MyPass {
         open_count: open.iter().filter(|item| !item.released).count(),
-        possible: sales::assert_settlement_open(&event).is_ok(),
+        possible: !paid_out && sales::assert_settlement_open(&event).is_ok(),
         pass: pass.map(|pass| PassView {
             state: pass.state(),
             created_at: pass.created_at,
@@ -192,13 +189,16 @@ struct Created {
 /// place of the one before.
 async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
     let user = ctx.require_user()?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if !has_role(ctx.conn(), event.id, user, Role::Seller).await? {
         return Err(AppError::forbidden("auth.forbidden"));
     }
     sales::assert_settlement_open(&event)?;
     let open = open_items(ctx, event.id, user).await?;
-    if open.iter().all(|item| item.released) {
+    // Paid out: their settlement is final and counts the items as back with them
+    if is_handover_closed(ctx.conn(), event.id, user).await?
+        || open.iter().all(|item| item.released)
+    {
         return Err(AppError::bad_request("pickup.nothingThere"));
     }
     let identifier = format!("pickupPass:{user}");
@@ -206,7 +206,7 @@ async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
         return Err(AppError::too_many_requests("pickup.tooMany"));
     }
     let now = Utc::now();
-    let pickup_end = event.seller_logistics.as_ref().and_then(|l| l.pickup_end);
+    let pickup_end = event.last_end(DateKind::Pickup);
     let valid_until = event.end_date.max(now).max(pickup_end.unwrap_or(now)) + VALID_AFTER;
     revoke_open(ctx, event.id, user).await?;
     let token = new_token();
@@ -308,19 +308,28 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Public
     };
     let state = pass.state();
     let valid = state == State::Valid;
-    let place = Some(event.place()).filter(|place| valid && !place.is_empty());
+    // The next pickup, after all of them the last one
+    let now = Utc::now();
+    let mut pickups = event.dates(DateKind::Pickup);
+    let next = pickups
+        .iter()
+        .position(|date| date.end.unwrap_or(date.start) > now)
+        .unwrap_or(pickups.len().saturating_sub(1));
+    let pickup = (valid && next < pickups.len()).then(|| pickups.swap_remove(next));
+    let own_place = pickup.as_ref().and_then(|date| date.place.clone());
+    let place = Some(own_place.unwrap_or_else(|| event.place()));
+    let place = place.filter(|place| valid && !place.is_empty());
     let seller_number = if valid {
         seller_number(ctx, event.id, pass.user_id).await?
     } else {
         None
     };
-    let logistics = event.seller_logistics.filter(|_| valid).unwrap_or_default();
     Ok(Some(PublicPass {
         state,
         valid_until: pass.valid_until,
         place,
-        pickup_start: logistics.pickup_start,
-        pickup_end: logistics.pickup_end,
+        pickup_start: pickup.as_ref().map(|date| date.start),
+        pickup_end: pickup.and_then(|date| date.end),
         seller_number,
         event_title: event.title,
     }))
@@ -347,6 +356,8 @@ struct Checked {
     #[serde(with = "ms_opt")]
     used_at: Option<DateTime<Utc>>,
     returned_count: Option<i32>,
+    /// The seller is settled: nothing is handed over until the payout is taken back
+    paid_out: bool,
     /// To hand over; empty unless the pass works
     items: Vec<OpenItem>,
     /// Released as a donation: these stay
@@ -361,7 +372,7 @@ async fn check(ctx: &mut Ctx, args: CheckArgs) -> AppResult<Option<Checked>> {
     let event_id = args.event_id.0;
     require_team(ctx, event_id).await?;
     ctx.read(Topic::Event(event_id));
-    let event = event_of(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     let pass: Option<Pass> = sql_as!(
         fetch_optional,
         ctx.conn(),
@@ -396,6 +407,7 @@ async fn check(ctx: &mut Ctx, args: CheckArgs) -> AppResult<Option<Checked>> {
         state,
         event_title: event.title,
         seller_id: pass.user_id,
+        paid_out: is_handover_closed(ctx.conn(), event_id, pass.user_id).await?,
         seller_number: seller_number(ctx, event_id, pass.user_id).await?,
         valid_until: pass.valid_until,
         used_at: pass.used_at,
@@ -428,7 +440,7 @@ struct HandedOver {
 async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
     let event_id = args.event_id.0;
     let staff = require_permission(ctx, event_id, Permission::Return).await?;
-    let event = event_of(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     let pass: Option<Pass> = sql_as!(
         fetch_optional,
         ctx.conn(),
@@ -447,6 +459,9 @@ async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
         State::Expired => return Err(AppError::bad_request("pickup.expired")),
     }
     sales::assert_settlement_open(&event)?;
+    if is_handover_closed(ctx.conn(), event_id, pass.user_id).await? {
+        return Err(AppError::bad_request("seller.paidOutUndoFirst"));
+    }
     let mut items = open_items(ctx, event_id, pass.user_id).await?;
     items.retain(|item| !item.released && !item.missing);
     let mut seen: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();
@@ -461,17 +476,11 @@ async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
         return Err(AppError::bad_request("pickup.nothingLeft"));
     }
     let ids: Vec<Uuid> = items.iter().map(|item| item.id).collect();
-    // By hand now, also what the cron had returned: nobody waits for it any more
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE event_products SET status = 'returned', auto_returned_at = NULL
-         WHERE id = ANY($1)",
-        &ids
-    );
-    for item in &items {
-        close_offers_for_event_product(ctx, item.id, &item.title, "return").await?;
-        touch_listing(ctx, event_id, item.product_id, pass.user_id);
-    }
+    let by = GivesBack::Team {
+        seller: pass.user_id,
+        items: &ids,
+    };
+    give_back(ctx, event_id, by).await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE pickup_passes SET used_at = now(), used_by = $2, returned_count = $3

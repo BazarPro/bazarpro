@@ -94,12 +94,15 @@
     "offline": "Ohne Internet lässt sich der Abholschein nicht prüfen. Bitte erst übergeben, wenn die Verbindung wieder da ist.",
     "noRight": "Zum Zurückgeben fehlt dir das Recht. Hol jemanden aus dem Team dazu.",
     "unknown": "Dieser Abholschein gilt nicht für diesen Basar.",
+    "checkFailed": "Der Abholschein ließ sich gerade nicht prüfen. Prüfe die Verbindung und versuche es noch einmal.",
     "used": "Schon eingelöst",
     "usedAt": "Schon eingelöst am {{time}}",
     "revoked": "Vom Verkäufer zurückgezogen",
     "expired": "Abgelaufen am {{time}}",
     "openSeller": "Zum Verkäufer",
-    "missing": "Nicht auffindbar: {{titles}}"
+    "missing": "Nicht auffindbar: {{titles}}",
+    "paidOut": "Schon abgerechnet",
+    "paidOutText": "Dieser Verkäufer ist schon ausgezahlt. Nimm zuerst die Auszahlung zurück, dann kannst du die Artikel übergeben."
   },
   "team": {
     "badge": "Spende",

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Pencil, Trash2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useSlotChange } from '../../hooks/useSlotChange';
+import { useChange } from '../../hooks/useChange';
 import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
@@ -51,7 +51,7 @@ export function SlotDialog({
   );
   const addGuest = useMutation(api.slots.addGuest);
   const remove = useMutation(api.slots.remove);
-  const { run, busy } = useSlotChange();
+  const { run, busy } = useChange();
   const [editing, setEditing] = useState(false);
   const [guest, setGuest] = useState<string>();
   const time = formatBerlinRange(slot.start, slot.end, sharedLocale());
@@ -196,7 +196,7 @@ function SlotEditor({
   const { t } = useTranslation('organizer', { keyPrefix: 'slots' });
   const id = useId();
   const edit = useMutation(api.slots.edit);
-  const { run, busy } = useSlotChange();
+  const { run, busy } = useChange();
   const [window, setWindow] = useState(() => {
     const from = berlinInput(slot.start);
     return { day: from.day, from: from.time, to: berlinInput(slot.end).time };

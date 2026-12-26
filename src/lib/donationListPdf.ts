@@ -1,7 +1,8 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import { resolveEventFeatures } from '../shared/eventFeatures';
 import type { Doc } from './api/types';
+import { startListPdf } from './listPdf';
 import { drawTable, fileSlug } from './pdfTable';
 import { savePdf } from './saveFile';
 import { formatDateTimeDE } from './utils';
@@ -12,7 +13,6 @@ import { formatDateTimeDE } from './utils';
  */
 
 const MARGIN = 14;
-const WIDTH = 210 - 2 * MARGIN;
 /** Column widths in mm on A4 portrait; the first one is to tick off */
 const COLUMNS = [10, 112, 60];
 
@@ -31,28 +31,21 @@ export function buildDonationListPdf(
   event: Pick<Doc<'events'>, 'title' | 'startDate' | 'features'>,
   items: DonatedItem[]
 ): jsPDF {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  doc.setFont('helvetica', 'bold').setFontSize(16);
-  const heading = doc.splitTextToSize(`${text('title')} · ${event.title}`, WIDTH) as string[];
-  doc.text(heading, MARGIN, 20);
-  let y = 20 + heading.length * 7;
-  doc.setFont('helvetica', 'normal').setFontSize(11);
   const { donationPurpose } = resolveEventFeatures(event);
-  for (const line of [
-    donationPurpose && text('purpose', { purpose: donationPurpose }),
-    text('count', { count: items.length, time: formatDateTimeDE(Date.now()) }),
-  ]) {
-    if (!line) continue;
-    const lines = doc.splitTextToSize(line, WIDTH) as string[];
-    doc.text(lines, MARGIN, y);
-    y += lines.length * 5.5;
-  }
-  doc.setFontSize(10);
-  y = drawTable(doc, {
+  const page = startListPdf(
+    `${text('title')} · ${event.title}`,
+    [
+      donationPurpose && text('purpose', { purpose: donationPurpose }),
+      text('count', { count: items.length, time: formatDateTimeDE(Date.now()) }),
+    ],
+    MARGIN
+  );
+  const { doc } = page;
+  let y = drawTable(doc, {
     columns: COLUMNS,
     headers: ['', text('item'), text('place')],
     rows: donationRows(items),
-    y: y + 2,
+    y: page.y - 5,
     margin: MARGIN,
   });
   // The signature of whoever takes them

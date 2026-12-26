@@ -10,12 +10,11 @@ import { EventSchedule } from './EventSchedule';
 import { SellerSlots } from './SellerSlots';
 import { SlotPlanner } from './SlotPlanner';
 
-const reserveSlot = vi.fn();
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
   useMutation: vi.fn(),
   useConnected: () => true,
-  useApiClient: () => ({ reserveSlot, query: vi.fn() }),
+  useApiClient: () => ({ query: vi.fn() }),
   useAuthState: () => ({ isLoading: false, isAuthenticated: false }),
 }));
 
@@ -54,7 +53,6 @@ beforeEach(() => {
     'eventRoles.getMyPermissionsForEvent': ['intake', 'sale', 'return'],
   };
   Object.values(mutations).forEach((mutation) => mutation.mockClear());
-  reserveSlot.mockReset().mockResolvedValue(undefined);
   vi.mocked(useMutation).mockImplementation(((ref: unknown) =>
     called(getFunctionName(ref))) as unknown as typeof useMutation);
   vi.mocked(useQuery).mockImplementation(((ref: unknown, args: unknown) =>
@@ -186,7 +184,7 @@ describe('EntryPage', () => {
     fireEvent.click(submit);
     const heading = await screen.findByRole('heading', { name: 'Schau in dein Postfach' });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(reserveSlot).toHaveBeenCalledWith({
+    expect(called('slots.reserve')).toHaveBeenCalledWith({
       eventId: 'basar',
       slotId: 'b',
       name: 'Mia Beck',
@@ -214,9 +212,9 @@ describe('SlotBookingPage', () => {
       event: { ...event, place: 'Ulm' },
     };
     render(
-      <MemoryRouter initialEntries={['/slot/geheim']}>
+      <MemoryRouter initialEntries={['/slot#geheim']}>
         <Routes>
-          <Route path="/slot/:token" element={<SlotBookingPage />} />
+          <Route path="/slot" element={<SlotBookingPage />} />
         </Routes>
       </MemoryRouter>
     );
@@ -236,9 +234,9 @@ describe('SlotBookingPage', () => {
       event: { ...event, place: 'Ulm' },
     };
     render(
-      <MemoryRouter initialEntries={['/slot/geheim']}>
+      <MemoryRouter initialEntries={['/slot#geheim']}>
         <Routes>
-          <Route path="/slot/:token" element={<SlotBookingPage />} />
+          <Route path="/slot" element={<SlotBookingPage />} />
         </Routes>
       </MemoryRouter>
     );

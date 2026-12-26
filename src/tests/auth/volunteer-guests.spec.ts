@@ -61,7 +61,7 @@ test('a helper without an account signs up through the link, gets a message and 
 
   // The link in the mail
   const token = runBackend<string>('volunteerGuests.newTokenForE2E', { email });
-  await guest.goto(`/volunteer/confirm/${token}`);
+  await guest.goto(`/volunteer/confirm#${token}`);
   await guest.getByRole('button', { name: 'Ja, ich helfe mit' }).click();
   await expect(guest.getByText('Danke, du bist eingetragen!')).toBeVisible();
   expect(

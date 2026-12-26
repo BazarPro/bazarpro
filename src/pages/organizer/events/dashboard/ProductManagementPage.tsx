@@ -24,9 +24,9 @@ import { TeamScanner } from '../../../../components/scanner/TeamScanner';
 import { WalkInProductDialog } from '../../../../components/walkIn/WalkInProductDialog';
 import { WalkInImportDialog } from '../../../../components/walkIn/WalkInImportDialog';
 import { UnifiedReturnDialog } from '../../../../components/products/UnifiedReturnDialog';
-import { resolveEventFeatures } from '../../../../shared/eventFeatures';
+import { resolveEventFeatures, sellerTimes } from '../../../../shared/eventFeatures';
 import { InventoryConfirmDialog } from './components/InventoryConfirmDialog';
-import { ReturnLeftoversDialog } from './components/ReturnLeftoversDialog';
+import { LeftoversDialog, type LeftoversAction } from './components/LeftoversDialog';
 import { leftoversOf } from './components/leftovers';
 import { downloadDonationList } from '../../../../lib/donationListPdf';
 import { WalkInSellerDialog } from '../../../../components/walkIn/WalkInSellerDialog';
@@ -72,7 +72,6 @@ import {
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { SellerPayoutChoice } from '../../../../components/payouts/SellerPayoutChoice';
 import { awaitsDonation } from '../../../../lib/donations';
-import { DonateLeftoversDialog } from './components/DonateLeftoversDialog';
 import { VendorSettlement } from './components/VendorSettlement';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PendingChanges } from '../../../../components/layout/PendingChanges';
@@ -108,14 +107,15 @@ import { useNowPassing } from '../../../../hooks/useNowPassing';
 
 import { SetupFilterBar } from './components/SetupFilterBar';
 import { readSetupFilter, SETUP_PARAMS, setupItems } from '../../../../lib/setupCounts';
+import { useTranslation } from 'react-i18next';
+import { PageSkeleton } from '../../../../components/ui/loading';
+import { useChange } from '../../../../hooks/useChange';
 
 /** Titles named before accepting everything of a seller */
 const MAX_LISTED_ITEMS = 8;
 
 /** Pause after typing before the search goes into the URL (back button, links) */
 const URL_SEARCH_DELAY_MS = 300;
-import { useTranslation } from 'react-i18next';
-import { PageSkeleton } from '../../../../components/ui/loading';
 
 type ManagedProduct = ProductWithStatus;
 
@@ -149,7 +149,7 @@ export function ProductManagementPage() {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [sellerMode, setSellerMode] = useState<'acceptance' | 'payout'>('acceptance');
-  const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
+  const { run: runBulk, busy: isBulkSubmitting } = useChange();
   const [isContactExpanded, setIsContactExpanded] = useState(false);
   const [walkInProductOpen, setWalkInProductOpen] = useState(false);
   const [walkInImportOpen, setWalkInImportOpen] = useState(false);
@@ -162,7 +162,7 @@ export function ProductManagementPage() {
   const rejectNotHandedIn = useMutation(api.eventProducts.rejectNotHandedIn);
   const undoRejection = useMutation(api.eventProducts.undoRejection);
   const [rejectScope, setRejectScope] = useState<'event' | 'vendor' | null>(null);
-  const [isRejecting, setIsRejecting] = useState(false);
+  const { run: runReject, busy: isRejecting } = useChange();
   // Taking the selected seller out of the bazaar, or back in
   const [exclusionMode, setExclusionMode] = useState<ExclusionMode | null>(null);
   // Typing stays instant; filtering thousands of items may lag behind a little
@@ -271,8 +271,7 @@ export function ProductManagementPage() {
         : [];
   const rejectSellerCount = new Set(rejectTargets.map((p) => p.vendorId)).size;
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
-  const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
-  const pickupEnd = event?.sellerLogistics?.pickupEnd;
+  const { dropoffEnd, pickupEnd } = sellerTimes(event ?? {});
   const now = useNowPassing([event?.startDate, event?.endDate, dropoffEnd, pickupEnd]);
   // Without the right to the sellers' data the backend sends none
   const hasContact =
@@ -296,7 +295,7 @@ export function ProductManagementPage() {
     [products, paidVendorIds, event?.endDate, now]
   );
   const canReturnLeftovers = !selectedVendor && can('return') && leftovers.length > 0;
-  const [returnLeftoversOpen, setReturnLeftoversOpen] = useState(false);
+  const [leftoversAction, setLeftoversAction] = useState<LeftoversAction | null>(null);
   // The same for the one seller at the table, on their card (#468)
   const sellerLeftovers = useMemo(
     () => (can('return') ? leftovers.filter((p) => p.vendorId === selectedVendorId) : []),
@@ -311,7 +310,6 @@ export function ProductManagementPage() {
     [products, event?.endDate, now]
   );
   const canDonateAll = !selectedVendor && can('return') && donations.length > 0 && !disconnected;
-  const [donateOpen, setDonateOpen] = useState(false);
   const setReleased = useMutation(api.donations.setReleased);
   const setMissing = useMutation(api.eventProducts.setMissing);
   // Organizer only, like helpers; sellers without an account belong to the bazaar anyway
@@ -484,8 +482,7 @@ export function ProductManagementPage() {
 
   const handleBulkAccept = async () => {
     if (!selectedVendorId) return;
-    setIsBulkSubmitting(true);
-    try {
+    await runBulk(async () => {
       const { queued } = await intake.run(
         {
           name: 'eventProducts.markAllVendorProductsAvailable',
@@ -504,17 +501,12 @@ export function ProductManagementPage() {
           : t('products.allAcceptedCount', { count: announcedItems.length })
       );
       setAcceptAllOpen(false);
-    } catch (e) {
-      toast.error(getUserFacingErrorMessage(e));
-    } finally {
-      setIsBulkSubmitting(false);
-    }
+    });
   };
 
   const handleSettle = async (donatedProductIds: string[]) => {
     if (!selectedVendorId) return;
-    setIsBulkSubmitting(true);
-    try {
+    await runBulk(async () => {
       await settleVendor({
         eventId,
         vendorUserId: selectedVendorId,
@@ -524,17 +516,12 @@ export function ProductManagementPage() {
         }),
       });
       toast.success(t('products.settled'));
-    } catch (e) {
-      toast.error(getUserFacingErrorMessage(e));
-    } finally {
-      setIsBulkSubmitting(false);
-    }
+    });
   };
 
   const handleUndoSettlement = async (restoreItems: boolean) => {
     if (!selectedVendorId) return;
-    setIsBulkSubmitting(true);
-    try {
+    await runBulk(async () => {
       const { restored } = await unmarkVendorPayoutReceived({
         eventId,
         vendorUserId: selectedVendorId,
@@ -545,11 +532,7 @@ export function ProductManagementPage() {
           ? t('products.unsettledRestored', { count: restored })
           : t('products.unsettled')
       );
-    } catch (e) {
-      toast.error(getUserFacingErrorMessage(e));
-    } finally {
-      setIsBulkSubmitting(false);
-    }
+    });
   };
 
   // Individual product action states
@@ -638,8 +621,7 @@ export function ProductManagementPage() {
     // Open while saving, so a double click does not ask twice
     e.preventDefault();
     if (rejectTargets.length === 0) return;
-    setIsRejecting(true);
-    try {
+    await runReject(async () => {
       const { rejectedCount } = await rejectNotHandedIn({
         eventId,
         vendorId: rejectScope === 'vendor' ? (selectedVendorId ?? undefined) : undefined,
@@ -647,11 +629,7 @@ export function ProductManagementPage() {
       });
       toast.success(t('products.notHandedInRejected', { count: rejectedCount }));
       setRejectScope(null);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsRejecting(false);
-    }
+    });
   };
 
   const handleUndoRejection = async (product: ProductWithStatus) => {
@@ -819,7 +797,7 @@ export function ProductManagementPage() {
               {canReturnLeftovers && (
                 <DropdownMenuItem
                   disabled={disconnected}
-                  onSelect={() => setReturnLeftoversOpen(true)}
+                  onSelect={() => setLeftoversAction('return')}
                 >
                   <HandHelping /> {t('products.returnLeftovers')}
                   <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
@@ -828,7 +806,7 @@ export function ProductManagementPage() {
                 </DropdownMenuItem>
               )}
               {canDonateAll && (
-                <DropdownMenuItem onSelect={() => setDonateOpen(true)}>
+                <DropdownMenuItem onSelect={() => setLeftoversAction('donate')}>
                   <Gift /> {t('team.allMenu', { ns: 'leftovers' })}
                   <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
                     {donations.length}
@@ -1092,7 +1070,7 @@ export function ProductManagementPage() {
                 <Button
                   className="gap-2"
                   disabled={disconnected}
-                  onClick={() => setReturnLeftoversOpen(true)}
+                  onClick={() => setLeftoversAction('return')}
                 >
                   <HandHelping className="h-4 w-4" /> {t('products.returnAllOfSeller')}
                 </Button>
@@ -1452,21 +1430,16 @@ export function ProductManagementPage() {
         </p>
       </ConfirmDialog>
 
-      <ReturnLeftoversDialog
+      <LeftoversDialog
         eventId={eventId}
-        leftovers={selectedVendor ? sellerLeftovers : leftovers}
+        action={leftoversAction}
+        items={
+          leftoversAction === 'donate' ? donations : selectedVendor ? sellerLeftovers : leftovers
+        }
         undoEnabled={isUndoInventoryActionsEnabled}
         sellerName={selectedVendor && (selectedVendor.name ?? t('products.seller'))}
-        open={returnLeftoversOpen}
-        onOpenChange={setReturnLeftoversOpen}
-      />
-
-      <DonateLeftoversDialog
-        eventId={eventId}
-        items={donations}
         purpose={event ? resolveEventFeatures(event).donationPurpose : undefined}
-        open={donateOpen}
-        onOpenChange={setDonateOpen}
+        onClose={() => setLeftoversAction(null)}
       />
 
       <HelperRoleDialog eventId={eventId} action={helperAction} onActionChange={setHelperAction} />

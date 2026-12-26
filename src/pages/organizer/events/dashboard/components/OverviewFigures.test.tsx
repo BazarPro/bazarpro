@@ -146,7 +146,7 @@ describe('the figures of the overview (#431)', () => {
   });
 });
 
-describe('the shortcuts by phase (#431)', () => {
+describe('the pages the menu does not have (#431)', () => {
   const shortcuts = (
     rights: HelperPermission[],
     phase: FiguresPhase = 'sale',
@@ -158,53 +158,31 @@ describe('the shortcuts by phase (#431)', () => {
         <OverviewShortcuts
           eventId={EVENT}
           phase={phase}
-          volunteerPlan
           features={features}
           canLead={canLead}
           can={(permission) => rights.includes(permission)}
         />
       </MemoryRouter>
     );
-    return screen.getAllByRole('link').map((link) => link.textContent);
+    return screen.queryAllByRole('link').map((link) => link.textContent);
   };
-  it('marks the group that is due', () => {
-    shortcuts(['sale']);
-    expect(screen.getByRole('heading', { name: 'Basartag · jetzt' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Vorbereitung' })).toBeInTheDocument();
-    // Nothing in it for this helper
-    expect(screen.queryByRole('heading', { name: /Abschluss/ })).not.toBeInTheDocument();
-  });
   it('has only what the viewer may do', () => {
-    expect(shortcuts(['sale'])).toEqual([
-      'Werbung',
-      'Verkäufer',
-      'Einstellungen',
-      'Kasse',
-      'Einkäufe & Belege',
-    ]);
-  });
-  it('has the pages of what the bazaar has switched on', () => {
-    const features = { applications: true, timeSlots: true, reservations: true };
-    // Who may not decide on applications does not see the way to them
-    expect(shortcuts(['sale'], 'sale', features)).toEqual([
-      'Werbung',
-      'Verkäufer',
-      'Zeitfenster',
-      'Einstellungen',
-      'Reservierungen',
-      'Kasse',
-      'Einkäufe & Belege',
-    ]);
+    expect(shortcuts(['sale'], 'sale', { applications: true })).toEqual(['Einkäufe & Belege']);
     cleanup();
-    expect(shortcuts([], 'sale', features, true)).toContain('Bewerbungen');
+    expect(shortcuts(['intake'])).toEqual([]);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+  it('has the applications once the bazaar takes them', () => {
+    expect(shortcuts([], 'prepare', {}, true)).toEqual(['Stammverkäufer']);
+    cleanup();
+    expect(shortcuts([], 'prepare', { applications: true }, true)).toEqual([
+      'Bewerbungen',
+      'Stammverkäufer',
+    ]);
   });
   it('leads to the comparison once there is something to compare', () => {
-    expect(shortcuts(['cashSummary'], 'wrapUp').slice(-2)).toEqual([
-      'Abrechnung',
-      'Mit früherem Basar vergleichen',
-    ]);
-  });
-  it('has no comparison before the start', () => {
-    expect(shortcuts(['cashSummary'], 'prepare').at(-1)).toBe('Abrechnung');
+    expect(shortcuts(['cashSummary'], 'wrapUp').at(-1)).toBe('Mit früherem Basar vergleichen');
+    cleanup();
+    expect(shortcuts(['cashSummary'], 'prepare')).toEqual(['Einkäufe & Belege']);
   });
 });

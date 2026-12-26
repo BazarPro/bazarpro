@@ -10,10 +10,43 @@ export interface CartEntry {
   negotiatedInput: string;
   /** Called up with this reservation (#430); `count`: how many items it held then */
   pickup?: CartPickup;
-  /** Held by this reservation, but the team sells it to somebody else on purpose */
-  releaseFrom?: Id<'reservations'>;
-  /** Its price is agreed with this buyer, but the team sells it to somebody else (#474) */
-  releaseOffer?: Id<'productOffers'>;
+  /** Promised to these, but the team sells it to somebody else on purpose */
+  despite?: ClaimId[];
+}
+
+export type ClaimId = Id<'reservations'> | Id<'productOffers'>;
+
+/** Somebody the item is promised to: held for them (#430) or at a price agreed (#474). */
+export type Claim =
+  | { kind: 'reservation'; id: Id<'reservations'>; name: string; number?: number; until: number }
+  | { kind: 'agreed'; id: Id<'productOffers'>; name: string; price: number; code?: string };
+
+/** Who an item is promised to, without whom it is sold to in this cart. */
+export function claimsOn(
+  item: {
+    listPrice: number;
+    reservation?: { _id: Id<'reservations'>; name: string; number?: number; until: number };
+  },
+  offers: readonly {
+    _id: Id<'productOffers'>;
+    buyerName: string;
+    amount: number;
+    code?: string;
+  }[],
+  entry: CartEntry,
+  now: number
+): Claim[] {
+  const claims: Claim[] = [];
+  const held = item.reservation;
+  if (held && held._id !== entry.pickup?.id && held.until > now) {
+    const { _id: id, name, number, until } = held;
+    claims.push({ kind: 'reservation', id, name, number, until });
+  }
+  for (const { _id: id, buyerName: name, amount, code } of offers) {
+    if (id === entry.choice) continue;
+    claims.push({ kind: 'agreed', id, name, price: Math.min(amount, item.listPrice), code });
+  }
+  return claims;
 }
 
 export interface CartPickup {

@@ -4,7 +4,6 @@ import { CalendarDays, Hash, MailX, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { lazyDialog } from '../../../lib/lazyPage';
 import { SellerConditions } from '../../../components/events/SellerConditions';
 import { Button } from '../../../components/ui/button';
@@ -13,11 +12,11 @@ import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { dateLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
 import { useAuthActions, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
-import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { formatDateTimeDE } from '../../../lib/utils';
 import { loginPath } from '../../../lib/loginRedirect';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
+import { useChange } from '../../../hooks/useChange';
 
 // With the profile form and its validation: only for those who register
 const EventRegistrationDialog = lazyDialog(
@@ -41,18 +40,13 @@ export function InvitePage() {
   const invitation = usePublicQuery(api.eventInvitations.getByToken, { token });
   const viewer = useQuery(api.users.viewer);
   const decline = useMutation(api.eventInvitations.decline);
-  const [declining, setDeclining] = useState(false);
+  const { run, busy: declining } = useChange();
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const sayNo = async () => {
-    setDeclining(true);
-    try {
+    await run(async () => {
       await decline({ token });
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setDeclining(false);
-    }
+    });
   };
 
   if (invitation === undefined) return <PageSkeleton />;

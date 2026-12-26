@@ -131,9 +131,7 @@ struct EventArgs {
 /// event team opens the lists.
 async fn assign_missing_seller_numbers(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> {
     require_team(ctx, args.event_id.0).await?;
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     let without: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),

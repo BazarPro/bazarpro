@@ -48,6 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { StorageImage } from '../ui/StorageImage';
 import { EarlyIntakeDialog } from './EarlyIntakeDialog';
 import { IntakeOfflineNotice } from './IntakeOfflineNotice';
+import { useChange } from '../../hooks/useChange';
 
 export type ScannedItem = FunctionReturnType<
   typeof api.eventProducts.getProductsForEventManagement
@@ -103,7 +104,7 @@ export function ScannedItemCard({
   const [note, setNote] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const { run, busy: rejecting } = useChange();
   const [earlyOpen, setEarlyOpen] = useState(false);
   const now = useNowPassing([event?.endDate]);
 
@@ -211,15 +212,10 @@ export function ScannedItemCard({
 
   const rejectItem = async () => {
     if (!event) return;
-    setRejecting(true);
-    try {
+    await run(async () => {
       await reject({ eventId: event._id, vendorId: item.vendorId, productIds: [item._id] });
       setRejectOpen(false);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setRejecting(false);
-    }
+    });
   };
 
   return (

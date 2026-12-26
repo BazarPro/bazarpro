@@ -33,7 +33,8 @@ use uuid::Uuid;
 
 use super::account_deletion::{self, ANONYMIZE_STEP};
 use super::docs::{self, Event};
-use super::event_products::return_leftover_items;
+use super::event_dates::{DateKind, last_end_sql};
+use super::event_products::{GivesBack, give_back};
 use super::event_seller::settle_sellers_without_money;
 use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
@@ -122,16 +123,19 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "SELECT id FROM events
-         WHERE leftovers_returned_at IS NULL
-           AND GREATEST(end_date, pickup_end) < now()
-           AND end_date > now() - make_interval(days => $1)
-         ORDER BY end_date LIMIT $2",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id FROM events
+             WHERE leftovers_returned_at IS NULL
+               AND GREATEST(end_date, {}) < now()
+               AND end_date > now() - make_interval(days => $1)
+             ORDER BY end_date LIMIT $2",
+            last_end_sql("events", DateKind::Pickup)
+        )),
         SETTLEMENT_DAYS as i32,
         args.size()
     );
     for &id in &events {
-        return_leftover_items(ctx, id, None, true).await?;
+        give_back(ctx, id, GivesBack::Cron).await?;
         if let Some(event) = docs::event(ctx.conn(), id).await? {
             settle_sellers_without_money(ctx, &event).await?;
         }
@@ -229,14 +233,14 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 type EventFiles = (Uuid, Option<Uuid>, Option<Uuid>, Option<Uuid>);
 
 /// Public archive over: the bazaar keeps title, dates, place and fees for the settlement;
-/// cover, map, picture of the region, description, logistics note, welcome text, messages,
+/// cover, map, picture of the region, description, welcome text, messages,
 /// documents, promo texts, storage locations and internal notes go. From now on only the team sees it (`is_archived`).
 async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<EventFiles> = sql_as!(
         fetch_all,
         ctx.conn(),
         "UPDATE events SET cover_image_id = NULL, map_image_id = NULL, region_map_image_id = NULL,
-           description = '', logistics_note = NULL, welcome_text = NULL, content_purged_at = now()
+           description = '', welcome_text = NULL, content_purged_at = now()
          FROM (SELECT id, cover_image_id, map_image_id, region_map_image_id FROM events
                WHERE content_purged_at IS NULL AND end_date < now() - make_interval(days => $1)
                ORDER BY end_date LIMIT $2 FOR UPDATE) old

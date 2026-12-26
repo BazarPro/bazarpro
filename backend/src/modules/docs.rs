@@ -15,6 +15,8 @@ use serde_with::skip_serializing_none;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use crate::error::{AppError, AppResult};
+use crate::rpc::Ctx;
 use crate::shape::{ms, ms_opt};
 
 /// Set when an administrator hides content; the owner still sees it, with the reason.
@@ -38,6 +40,9 @@ fn moderation(
         reason: reason?,
     })
 }
+
+/// First and last name of `users u`, NULL without either.
+pub const FULL_NAME_SQL: &str = "NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')";
 
 // Users --------------------------------------------------------------------------------
 
@@ -77,6 +82,28 @@ pub struct User {
     pub contact_email: Option<String>,
     pub notification_prefs: Option<Value>,
     pub locale: Option<String>,
+}
+
+impl User {
+    /// First and last name; empty without either.
+    pub fn full_name(&self) -> String {
+        [&self.first_name, &self.last_name]
+            .into_iter()
+            .filter_map(|part| part.as_deref().map(str::trim))
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// The full name, else the name of the account; empty without either.
+    pub fn person_name(&self) -> String {
+        let full = self.full_name();
+        if full.is_empty() {
+            self.name.as_deref().unwrap_or_default().trim().to_owned()
+        } else {
+            full
+        }
+    }
 }
 
 pub const USER_COLUMNS: &str = "id, created_at, name, image, email, email_verified_at, phone,
@@ -119,7 +146,6 @@ pub struct SellerLogistics {
     pub pickup_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     pub pickup_end: Option<DateTime<Utc>>,
-    pub note: Option<String>,
 }
 
 #[skip_serializing_none]
@@ -234,7 +260,6 @@ struct EventRow {
     dropoff_end: Option<DateTime<Utc>>,
     pickup_start: Option<DateTime<Utc>>,
     pickup_end: Option<DateTime<Utc>>,
-    logistics_note: Option<String>,
     reminder_day_before_sent_for: Option<DateTime<Utc>>,
     reminder_pickup_sent_for: Option<DateTime<Utc>>,
     hidden_at: Option<DateTime<Utc>>,
@@ -253,13 +278,11 @@ impl From<EventRow> for Event {
             dropoff_end: row.dropoff_end,
             pickup_start: row.pickup_start,
             pickup_end: row.pickup_end,
-            note: row.logistics_note,
         };
         let has_logistics = logistics.dropoff_start.is_some()
             || logistics.dropoff_end.is_some()
             || logistics.pickup_start.is_some()
-            || logistics.pickup_end.is_some()
-            || logistics.note.is_some();
+            || logistics.pickup_end.is_some();
         let reminders = (row.reminder_day_before_sent_for.is_some()
             || row.reminder_pickup_sent_for.is_some())
         .then_some(RemindersSent {
@@ -352,7 +375,7 @@ pub const EVENT_COLUMNS: &str = concat!(
     seller_place!(),
     ") END AS seller_count, e.last_seller_number,
     e.commission, e.sale_fee_fixed, e.sale_fee_percentage, e.features, e.dropoff_start,
-    e.dropoff_end, e.pickup_start, e.pickup_end, e.logistics_note, e.reminder_day_before_sent_for,
+    e.dropoff_end, e.pickup_start, e.pickup_end, e.reminder_day_before_sent_for,
     e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id,
     e.leftovers_returned_at, e.held_back, e.publish_at"
 );
@@ -367,6 +390,13 @@ pub async fn event(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Eve
         id
     );
     Ok(row.map(Event::from))
+}
+
+/// The event, or the error that there is none.
+pub async fn require_event(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
+    event(ctx.conn(), id)
+        .await?
+        .ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
 /// Holds the event row until the transaction ends, so checks against a limit of the whole

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
-use super::docs::{self, Event};
+use super::docs::{self, Event, FULL_NAME_SQL};
 use super::event_exclusions::assert_not_excluded;
 use super::event_invitations;
 use super::event_roles::{self, Role};
@@ -37,8 +37,6 @@ const MAX_LIST: i64 = 2000;
 const MAX_ANSWERS: i32 = 5;
 /// Decided in one go
 const MAX_DECISIONS: usize = 200;
-/// Gap between two mails, like the messages to sellers
-const MAIL_GAP_MS: i64 = 1000;
 
 /// Where an application (`event_applications a`) stands. Accepted is who sells there, however
 /// they got in; accepted and gone again counts as withdrawn, so they may apply anew.
@@ -100,9 +98,7 @@ struct Success {
 /// Applying again after withdrawing goes to the end of the queue.
 async fn apply(ctx: &mut Ctx, args: ApplyArgs) -> AppResult<Success> {
     let user = ctx.require_user()?;
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if event.moderation.is_some() {
         return Err(AppError::forbidden("event.blocked"));
     }
@@ -283,18 +279,6 @@ async fn get_my_applications(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<MyApplic
         .collect())
 }
 
-/// Whom the bazaar has as sellers is the organizer's decision, not the helpers', like the
-/// invitations and exclusions.
-async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    let viewer = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 #[skip_serializing_none]
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
@@ -320,12 +304,12 @@ struct Application {
 
 /// All applications of the bazaar in the order they came in, without those taken back.
 async fn list(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<Application>> {
-    let event = require_organizer(ctx, args.event_id.0).await?;
+    let (_, event) = event_roles::organizer_event(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(event.id));
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM (
            SELECT a.id, a.user_id,
-             COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name) AS name,
+             COALESCE({FULL_NAME_SQL}, u.name) AS name,
              u.email, u.zip_code, u.city, {STATUS} AS status, a.message, a.fee_group_id,
              a.applied_at, a.decided_at,
              (SELECT count(*) FROM event_sellers s JOIN events e ON e.id = s.event_id
@@ -382,7 +366,7 @@ struct ToDecide {
 /// told. The event is locked meanwhile: two people accepting at the same time never give away
 /// more places than there are, and nobody is accepted twice.
 async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
-    let event = require_organizer(ctx, args.event_id.0).await?;
+    let (_, event) = event_roles::organizer_event(ctx, args.event_id.0).await?;
     if event.moderation.is_some() {
         return Err(AppError::forbidden("event.blocked"));
     }
@@ -436,7 +420,7 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
             ));
         }
         for (index, application) in applications.iter().enumerate() {
-            let delay = Duration::milliseconds(index as i64 * MAIL_GAP_MS);
+            let delay = notifications::mail_gap(index as i64);
             accept(ctx, &event, application, delay).await?;
         }
     } else {
@@ -459,7 +443,7 @@ async fn decide(ctx: &mut Ctx, args: DecideArgs) -> AppResult<Count> {
             &text
         );
         for (index, application) in applications.iter().enumerate() {
-            let delay = Duration::milliseconds(index as i64 * MAIL_GAP_MS);
+            let delay = notifications::mail_gap(index as i64);
             let content = |t: T| answer(&event, decided, text.as_deref(), t);
             notifications::notify_user_at_event(
                 ctx,

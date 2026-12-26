@@ -21,8 +21,15 @@ export interface ProofSettings {
   address: boolean;
 }
 
+/** What a further date is; more drop-offs and pickups count like the first ones. */
+export const DATE_KINDS = ['dropoff', 'pickup', 'entry'] as const;
+export type DateKind = (typeof DATE_KINDS)[number];
+
 /** A further date of a bazaar, e.g. a second drop-off day or the pickup of the cakes. */
 export interface ExtraDate {
+  /** Without one it is only announced, under its label */
+  kind?: DateKind;
+  /** May be empty with a kind */
   label: string;
   start: number;
   end: number;
@@ -112,8 +119,8 @@ export interface EventFeatures {
   /** Entry, drop-off and pickup can be booked in time slots (src/shared/timeSlots.ts, #427). */
   timeSlots: boolean;
   /**
-   * Dates besides the bazaar, the drop-off and the pickup, only announced on its page (#422),
-   * in the order they happen; unset means none. No deadline and no reminder depends on them.
+   * Dates besides the bazaar, the first drop-off and the first pickup (#422), in the order
+   * they happen; unset means none. Read drop-offs and pickups with `sellerDates`.
    */
   extraDates?: ExtraDate[];
   /** Sellers confirm when joining that they sell as private persons, not as traders. */
@@ -187,6 +194,49 @@ export interface EventFeatures {
 }
 
 export type StoredEventFeatures = Partial<EventFeatures>;
+
+/** The times of the first drop-off and the first pickup; the others are extraDates. */
+export interface SellerTimes {
+  dropoffStart?: number;
+  dropoffEnd?: number;
+  pickupStart?: number;
+  pickupEnd?: number;
+}
+export interface DatedEvent {
+  sellerLogistics?: SellerTimes;
+  features?: { extraDates?: ExtraDate[] };
+}
+
+/** Every drop-off or pickup, the first one first. Same rule as `event_dates` in the backend. */
+export function sellerDates(
+  { sellerLogistics: first = {}, features }: DatedEvent,
+  kind: 'dropoff' | 'pickup'
+): { start: number; end?: number; place?: string }[] {
+  const start = first[`${kind}Start`];
+  return [
+    ...(start === undefined ? [] : [{ start, end: first[`${kind}End`] }]),
+    ...(features?.extraDates ?? []).filter((date) => date.kind === kind),
+  ].sort((a, b) => a.start - b.start);
+}
+
+/** From the first until the last drop-off and pickup: what deadlines go by. */
+export function sellerTimes(event: DatedEvent): SellerTimes {
+  const window = (kind: 'dropoff' | 'pickup') => {
+    const dates = sellerDates(event, kind);
+    const ends = dates.flatMap(({ end }) => (end === undefined ? [] : [end]));
+    return {
+      start: dates.at(0)?.start,
+      end: ends.length > 0 ? Math.max(...ends) : event.sellerLogistics?.[`${kind}End`],
+    };
+  };
+  const [dropoff, pickup] = [window('dropoff'), window('pickup')];
+  return {
+    dropoffStart: dropoff.start,
+    dropoffEnd: dropoff.end,
+    pickupStart: pickup.start,
+    pickupEnd: pickup.end,
+  };
+}
 
 /**
  * Events created before features existed keep their old behaviour: discounts on
@@ -306,7 +356,7 @@ export function reservationsEndTooEarly(event: {
 }): { closesAt: number; dropoffStart?: number } | undefined {
   if (!resolveEventFeatures(event).reservations) return undefined;
   const { closesAt } = getReservationState(event, 0);
-  const dropoffStart = event.sellerLogistics?.dropoffStart;
+  const { dropoffStart } = sellerTimes(event);
   const early = dropoffStart === undefined ? closesAt < event.startDate : closesAt <= dropoffStart;
   return early ? { closesAt, dropoffStart } : undefined;
 }
@@ -390,13 +440,13 @@ export interface ItemRegistrationEvent {
 
 /**
  * Until when sellers announce items (#331): the organizer's time, else the end of the
- * drop-off, else the start of the bazaar; never after it. Same rule as
+ * last drop-off, else the start of the bazaar; never after it. Same rule as
  * `item_registration_closes_at` in the backend.
  */
 export function itemRegistrationClosesAt(event: ItemRegistrationEvent): number {
   const { itemRegistrationEndsAt } = resolveEventFeatures(event);
   return Math.min(
-    itemRegistrationEndsAt ?? event.sellerLogistics?.dropoffEnd ?? event.startDate,
+    itemRegistrationEndsAt ?? sellerTimes(event).dropoffEnd ?? event.startDate,
     event.endDate
   );
 }
