@@ -198,7 +198,7 @@
     "sellerEvents": "Teilnahmen als Verkäufer",
     "reportsAbout": "Meldungen zum Konto",
     "administrator": " · Administrator",
-    "walkIn": " · Vor Ort angelegt",
+    "walkIn": "Verkäufer ohne Konto",
     "loadingShort": "Lade…",
     "organizerEvents": "Basare als Veranstalter",
     "blocked": "Gesperrt",
@@ -221,7 +221,18 @@
     "deleteConfirm": "Endgültig löschen",
     "deleted": "Konto gelöscht.",
     "deleteIsOrganizer": "Das Konto organisiert einen laufenden oder kommenden Basar.",
-    "deleteHasOpenSales": "Bei einem Basar liegen noch Artikel des Kontos oder seine Auszahlung ist offen."
+    "deleteHasOpenSales": "Bei einem Basar liegen noch Artikel des Kontos oder seine Auszahlung ist offen.",
+    "walkIns": "Ohne Konto",
+    "walkInsHint": "Verkäufer, die ein Basar vor Ort erfasst hat. Sie können sich nicht anmelden.",
+    "noWalkIns": "Keine Verkäufer ohne Konto gefunden.",
+    "walkInMatches_one": "Dazu passt {{count}} Verkäufer ohne Konto.",
+    "walkInMatches_other": "Dazu passen {{count}} Verkäufer ohne Konto.",
+    "walkInMatchesShow": "Ansehen",
+    "seller": "Verkäufer",
+    "bazaar": "Basar",
+    "recordedAt": "Erfasst am",
+    "walkInDeleted": "Verkäufer gelöscht.",
+    "deleteWalkInText": "Name, Kontaktdaten und nicht verkaufte Artikel werden sofort gelöscht. Verkäufe bleiben ohne Namen für die Abrechnung erhalten."
   },
   "content": {
     "title": "Inhalte",

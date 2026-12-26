@@ -10,6 +10,8 @@ import { useDisconnected } from '../../lib/offlineMode';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { admitsPostalCode, formatRegion, postalRegion } from '../../shared/postalCodes';
 import { TEXT_LIMITS } from '../../shared/textLimits';
+import { sameSellers, splitName } from '../../lib/walkInDetails';
+import { SellerNumberBadge } from '../sellers/SellerNumberBadge';
 import { Button } from '../ui/button';
 import { CountrySelect } from '../ui/country-select';
 import {
@@ -25,6 +27,7 @@ import { Label } from '../ui/label';
 import { Notice } from '../ui/notice';
 
 const DEFAULT_COUNTRY = 'DE';
+const MAX_KNOWN = 3;
 
 type Details = Required<Omit<FunctionArgs<typeof api.walkInSellers.createWalkInSeller>, 'eventId'>>;
 
@@ -49,15 +52,24 @@ export function WalkInSellerDialog({
   withContact = true,
   open,
   onOpenChange,
+  vendors,
+  initialName = '',
   onCreated,
+  onOpenSeller,
 }: {
   eventId: Id<'events'>;
   seller?: VendorWithCalculations;
+  /** The sellers there are, to notice when somebody is entered twice */
+  vendors?: readonly VendorWithCalculations[];
+  /** What was searched for before, so nobody types it again */
+  initialName?: string;
   /** Without the right to the sellers' data nobody sees phone and mail, so they stay as they are */
   withContact?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (sellerId: Id<'users'>) => void;
+  /** Goes on with a seller who is there already */
+  onOpenSeller?: (sellerId: Id<'users'>) => void;
 }) {
   const { t } = useTranslation(['organizer', 'account', 'common']);
   const createSeller = useMutation(api.walkInSellers.createWalkInSeller);
@@ -68,7 +80,7 @@ export function WalkInSellerDialog({
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (open) setDetails(detailsOf(seller));
+    if (open) setDetails({ ...detailsOf(seller), ...(!seller && splitName(initialName)) });
     // Only when the dialog opens: live updates of the seller must not reset the form
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -83,6 +95,8 @@ export function WalkInSellerDialog({
     !!region &&
     details.zipCode.trim().length >= 4 &&
     !admitsPostalCode(region, details.zipCode, details.country);
+
+  const known = seller ? [] : sameSellers(vendors, details);
 
   const submit = async (submitted: FormEvent) => {
     submitted.preventDefault();
@@ -174,6 +188,37 @@ export function WalkInSellerDialog({
               {field('firstName', t('walkIn.firstName'), { maxLength: TEXT_LIMITS.personName })}
               {field('lastName', t('walkIn.lastName'), { maxLength: TEXT_LIMITS.personName })}
             </div>
+            {known.length > 0 && (
+              <Notice variant="warning" role="status" title={t('walkIn.known')}>
+                <ul className="mt-2 space-y-1.5">
+                  {known.slice(0, MAX_KNOWN).map((vendor) => (
+                    <li key={vendor._id} className="flex items-center gap-2 text-foreground">
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="font-medium">{vendor.name}</span>{' '}
+                        <SellerNumberBadge number={vendor.sellerNumber} />
+                        {vendor.city && (
+                          <span className="block text-xs text-muted-foreground">{vendor.city}</span>
+                        )}
+                      </span>
+                      {onOpenSeller && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={t('walkIn.openKnown', { name: vendor.name })}
+                          onClick={() => {
+                            onOpenChange(false);
+                            onOpenSeller(vendor._id);
+                          }}
+                        >
+                          {t('walkIn.open')}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
+            )}
             {field(
               'street',
               addressLabel('street'),
@@ -226,7 +271,13 @@ export function WalkInSellerDialog({
             >
               {seller
                 ? t(isSaving ? 'actions.saving' : 'actions.save', { ns: 'common' })
-                : t(isSaving ? 'walkIn.creating' : 'walkIn.create')}
+                : t(
+                    isSaving
+                      ? 'walkIn.creating'
+                      : known.length > 0
+                        ? 'walkIn.createAnyway'
+                        : 'walkIn.create'
+                  )}
             </Button>
           </DialogFooter>
         </form>

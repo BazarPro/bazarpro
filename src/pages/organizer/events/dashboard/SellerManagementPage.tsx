@@ -628,12 +628,6 @@ export function SellerManagementPage() {
                               <FeeGroupBadge group={v.feeGroup} />
                               {noteMark(v)}
                             </div>
-                            {/* Mail and phone follow in the next column */}
-                            {v.managedByEventId && (
-                              <span className="text-xs text-muted-foreground truncate">
-                                {t('sellers.walkInCreated')}
-                              </span>
-                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -730,7 +724,7 @@ export function SellerManagementPage() {
                           )}
                         </div>
                         <div className="break-all text-xs text-muted-foreground">
-                          {v.managedByEventId ? t('sellers.walkInCreated') : v.email}
+                          {v.email ?? v.contactEmail}
                         </div>
                         {activeFilter === 'helpers' && (
                           <HelperRoles
@@ -853,7 +847,14 @@ export function SellerManagementPage() {
         eventId={eventId as Id<'events'>}
         open={walkInDialogOpen}
         onOpenChange={setWalkInDialogOpen}
-        onCreated={(sellerId) => navigate(`/events/view/${eventId}/products?vendor=${sellerId}`)}
+        vendors={vendors}
+        // They stand at the table with their items: straight to the first one
+        onCreated={(vendorId) =>
+          navigate(`/events/view/${eventId}/products?vendor=${vendorId}`, {
+            state: { addItem: true },
+          })
+        }
+        onOpenSeller={details.open}
       />
 
       <LabelPrintDialog

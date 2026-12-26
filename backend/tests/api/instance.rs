@@ -267,12 +267,12 @@ async fn organizer_area_for_admins_and_event_teams_only(db: PgPool) {
                 .clone()
         }
     };
-    let none = json!({ "canOrganize": false, "canCreateEvents": false });
+    let none = json!({ "canOrganize": false, "canCreateEvents": false, "organizes": false });
     assert_eq!(access(None).await, none);
     assert_eq!(access(Some(user.clone())).await, none);
     assert_eq!(
         access(Some(admin)).await,
-        json!({ "canOrganize": true, "canCreateEvents": true })
+        json!({ "canOrganize": true, "canCreateEvents": true, "organizes": false })
     );
 
     let event = insert_event(&db, "Basar", 24, 30, false).await;
@@ -284,8 +284,47 @@ async fn organizer_area_for_admins_and_event_teams_only(db: PgPool) {
     );
     assert_eq!(
         access(Some(user)).await,
-        json!({ "canOrganize": true, "canCreateEvents": false })
+        json!({ "canOrganize": true, "canCreateEvents": false, "organizes": false })
     );
+}
+
+/// Where the login leads: organizers to their bazaar, helpers and everybody else to selling
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn organizes_with_a_bazaar_of_their_own_until_it_is_wrapped_up(db: PgPool) {
+    let (app, _, user) = setup(&db, InstanceMode::Platform).await;
+    let organizes = || async {
+        app.query("instance.getMyAccess", json!({}), Some(&user))
+            .await
+            .body["value"]["organizes"]
+            .clone()
+    };
+    let role = async |event: Uuid, role: &str| {
+        exec!(
+            &db,
+            "INSERT INTO event_roles (event_id, user_id, role)
+             SELECT $1, id, $2::event_role_kind FROM users WHERE email = 'user@example.org'",
+            event,
+            role
+        );
+    };
+    role(
+        insert_event(&db, "Hilft", 24, 30, false).await,
+        "coorganizer",
+    )
+    .await;
+    let day = 24;
+    role(
+        insert_event(&db, "Lange her", -90 * day, -89 * day, false).await,
+        "organizer",
+    )
+    .await;
+    assert_eq!(organizes().await, false);
+    role(
+        insert_event(&db, "Gerade vorbei", -11 * day, -10 * day, false).await,
+        "organizer",
+    )
+    .await;
+    assert_eq!(organizes().await, true);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -296,7 +335,7 @@ async fn on_the_platform_everybody_signed_in_organizes(db: PgPool) {
         .await;
     assert_eq!(
         reply.body["value"],
-        json!({ "canOrganize": true, "canCreateEvents": true })
+        json!({ "canOrganize": true, "canCreateEvents": true, "organizes": false })
     );
 }
 

@@ -25,6 +25,7 @@ use super::reminders;
 use super::sales::{self, intake_fee_for_seller};
 use super::seller_numbers::{next_seller_number, number_is_free};
 use super::seller_records::{missing_profile_fields, snapshot_seller};
+use super::walk_in_sellers::{hand_over, is_walk_in_of};
 use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
 use crate::flags;
@@ -279,6 +280,28 @@ async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Option<Uuid>> {
     if let Some(invitation) = invitation.as_ref().filter(|invitation| invitation.helper) {
         event_invitations::join_as_helper(ctx, &event, invitation, user).await?;
         return Ok(None);
+    }
+    if let Some((invitation, walk_in)) = invitation.as_ref().and_then(|i| Some((i, i.walk_in_id?)))
+    {
+        // Two sellers would have to become one: numbers, fees and settlement of both
+        if docs::event_seller(ctx.conn(), event.id, user)
+            .await?
+            .is_some()
+        {
+            return Err(AppError::bad_request("invitation.sellsWithAccount"));
+        }
+        if !is_walk_in_of(ctx, event.id, walk_in).await? {
+            return Err(AppError::bad_request("invitation.invalid"));
+        }
+        // The team let them in; they have their place, number and fee group
+        check_conditions(ctx, &event, user, args.private_seller, None, false).await?;
+        let (id, number) = hand_over(ctx, &event, walk_in, user).await?;
+        event_applications::settle(ctx, event.id, user).await?;
+        if let Some(number) = number {
+            confirm(ctx, &event, user, number, false, Duration::zero()).await?;
+        }
+        event_invitations::redeem(ctx, invitation, user).await?;
+        return Ok(Some(id));
     }
     // Organizer and helpers sell their own items at their bazaar whenever they like: the
     // registration window, the code and the seller limit are for the public. By role, not

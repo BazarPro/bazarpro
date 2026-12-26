@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../../../lib/api/functions';
@@ -97,6 +97,18 @@ describe('CashReconciliationPage', () => {
     renderPage();
     expect(screen.getAllByText('In der Kasse sollten sein')).not.toHaveLength(0);
     expect(screen.queryByRole('link', { name: /Verkäufer abrechnen/ })).not.toBeInTheDocument();
+  });
+
+  it('leads to the receipts, also without the right to the sums', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Einkäufe & Belege' })).toHaveAttribute(
+      'href',
+      '/events/view/evt1/receipts'
+    );
+    cleanup();
+    access.missing = 'cashSummary';
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Einkäufe & Belege' })).toBeInTheDocument();
   });
 
   it('keeps money paid by transfer in the cash box (#421)', () => {

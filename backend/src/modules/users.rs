@@ -827,6 +827,8 @@ struct AdminUser {
     #[serde(with = "ms_opt")]
     last_login_at: Option<DateTime<Utc>>,
     is_walk_in: bool,
+    /// The bazaar whose team created this seller without an account
+    event_title: Option<String>,
 }
 
 async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUser>> {
@@ -835,10 +837,11 @@ async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUs
     Ok(sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT id, created_at, name, email, phone, status::text AS status,
-                system_role::text AS system_role, last_login_at,
-                managed_by_event_id IS NOT NULL AS is_walk_in
-         FROM users WHERE anonymized_at IS NULL ORDER BY created_at, id"
+        "SELECT u.id, u.created_at, u.name, COALESCE(u.email, u.contact_email) AS email, u.phone,
+                u.status::text AS status, u.system_role::text AS system_role, u.last_login_at,
+                u.managed_by_event_id IS NOT NULL AS is_walk_in, e.title AS event_title
+         FROM users u LEFT JOIN events e ON e.id = u.managed_by_event_id
+         WHERE u.anonymized_at IS NULL ORDER BY u.created_at, u.id"
     ))
 }
 

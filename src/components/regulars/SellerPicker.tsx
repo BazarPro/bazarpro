@@ -47,10 +47,17 @@ export function SellerPicker({
     chosen.length === list.length && list.every((person) => value.has(person.userId));
 
   const note = (person: SourceSeller) => {
-    if (person.conflict === 'numberTaken')
-      return numbered ? t('regulars.pick.numberTaken') : undefined;
-    if (person.conflict) return t(`regulars.pick.${person.conflict}`);
-    return person.active ? undefined : t('regulars.pick.inactive');
+    if (person.conflict && person.conflict !== 'numberTaken')
+      return t(`regulars.pick.${person.conflict}`);
+    return (
+      [
+        person.conflict && numbered && t('regulars.pick.numberTaken'),
+        person.withoutAccount && t('regulars.pick.withoutAccount'),
+        !person.active && t('regulars.pick.inactive'),
+      ]
+        .filter(Boolean)
+        .join(' · ') || undefined
+    );
   };
 
   return (
@@ -125,7 +132,7 @@ export function SellerPicker({
                     <span
                       className={cn(
                         'block text-xs',
-                        person.conflict === 'numberTaken'
+                        person.conflict === 'numberTaken' && numbered
                           ? 'text-warning-soft-foreground'
                           : 'text-muted-foreground'
                       )}

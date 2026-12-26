@@ -50,11 +50,19 @@ export function CashReconciliationPage() {
     : undefined;
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
+  const receipts = (can('sale') || can('cashSummary')) && (
+    <Button asChild variant="outline">
+      <Link to={`/events/view/${eventId}/receipts`}>
+        <Receipt className="h-4 w-4" />
+        {t('receipts.title')}
+      </Link>
+    </Button>
+  );
   // Helpers without the cash summary still see the offline sales the desk could not book
   if (!can('cashSummary')) {
     return (
       <div className="page-wide space-y-6 pb-10">
-        <PageHeader title={t('cash.title')} />
+        <PageHeader title={t('cash.title')} actions={receipts} />
         {(can('sale') || can('payout')) && (
           <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
         )}
@@ -92,17 +100,7 @@ export function CashReconciliationPage() {
 
   return (
     <div className="page-wide space-y-6 pb-10">
-      <PageHeader
-        title={t('cash.title')}
-        actions={
-          <Button asChild variant="outline">
-            <Link to={`/events/view/${eventId}/receipts`}>
-              <Receipt className="h-4 w-4" />
-              {t('receipts.title')}
-            </Link>
-          </Button>
-        }
-      />
+      <PageHeader title={t('cash.title')} actions={receipts} />
 
       {(can('sale') || can('payout')) && (
         <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />

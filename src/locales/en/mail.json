@@ -464,7 +464,8 @@
     "helper": "{{name}} invites you to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers.",
     "nameless": {
       "seller": "You are invited to take part in “{{event}}” as a seller.",
-      "helper": "You are invited to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers."
+      "helper": "You are invited to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers.",
+      "walkIn": "You can carry on at “{{event}}” with an account of your own. Your items are already recorded. With the account you can see for yourself what has been sold and what you will be paid."
     },
     "helping": {
       "subject": "You are helping: {{event}}",
@@ -476,7 +477,8 @@
     "next": "The link shows all details of the bazaar. Accept the invitation with a free account.",
     "when": "When",
     "link": "View invitation",
-    "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email."
+    "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email.",
+    "walkIn": "{{name}} invites you to carry on at “{{event}}” with an account of your own. Your items are already recorded. With the account you can see for yourself what has been sold and what you will be paid."
   },
   "volunteerGuest": {
     "subject": "Please confirm: you are helping at “{{event}}”",

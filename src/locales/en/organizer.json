@@ -532,9 +532,6 @@
       "now": "Due now",
       "position": "Step {{position}} of {{total}}"
     },
-    "qrDownload": "Download the QR code of the bazaar page (PNG)",
-    "qrShort": "QR code",
-    "qrFailed": "The QR code could not be created.",
     "volunteersTile": "Volunteer plan",
     "again": {
       "title": "Ready for the next one?",
@@ -581,13 +578,7 @@
     "toDonate_one": "{{count}} released as a donation",
     "toDonate_other": "{{count}} released as a donation",
     "toReturn": "Returns open",
-    "toSettle": "Settlements open",
-    "shortcuts": "More pages",
-    "links": {
-      "regulars": "Regular sellers",
-      "receipts": "Purchases & receipts",
-      "compare": "Compare with an earlier bazaar"
-    }
+    "toSettle": "Settlements open"
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -690,7 +681,6 @@
     "status": "Settlement",
     "role": "Role",
     "noneForFilter": "No entries found for this filter",
-    "walkInCreated": "Created on site",
     "owner": "Owner",
     "removeHelper": "Remove helper rights",
     "none": "No participants found",
@@ -1253,13 +1243,13 @@
     "mode": "What is counted",
     "modes": {
       "registered": "Registered",
-      "accepted": "Handed in"
+      "accepted": "Handed in overall"
     },
     "counted": {
       "registered": "Registered items",
-      "accepted": "Handed-in items"
+      "accepted": "Items handed in overall"
     },
-    "modeHint": "“Registered” counts all items of the bazaar. “Handed in” only counts what was really brought, even if it is already sold or returned. Rejected and withdrawn items never count.",
+    "modeHint": "“Registered” counts all items of the bazaar. “Handed in overall” counts what was really brought, even if it is already sold or returned. Rejected and withdrawn items never count.",
     "asOf": "As of {{time}}",
     "total_one": "{{count}} item in total",
     "total_other": "{{count}} items in total",
@@ -1384,7 +1374,7 @@
     "badge": "No account",
     "badgeTitle": "Created on site: no own account, the organizer acts for this seller",
     "itemTitle": "Add item for {{name}}",
-    "itemText": "The item is created as “registered”. Then accept it as usual and print the QR code.",
+    "itemText": "Name, price, category and condition are enough. You print the labels afterwards on the seller's page.",
     "images": "Photos (optional)",
     "saveNext": "Save & next",
     "save": "Save",
@@ -1475,7 +1465,27 @@
       "done_other": "{{count}} items imported",
       "failed": "Import failed, nothing was created",
       "oldExcel": "BazarPro cannot read this Excel format (old .xls file or password protected). Save the file in Excel as .xlsx or CSV without a password."
-    }
+    },
+    "itemAccepted": "“{{title}}” accepted",
+    "more": "Description and pictures",
+    "moreWithPrice": "Description, minimum price and pictures",
+    "accept": "Accept right away",
+    "acceptOn": "The item is already on the table.",
+    "acceptOff": "The item is only registered. It is accepted later.",
+    "acceptNeedsAddress": "Only once the address has been entered.",
+    "acceptNeedsGroup": "Only once the fee group has been confirmed.",
+    "known": "Is this person already here?",
+    "open": "Open",
+    "openKnown": "Open {{name}}",
+    "createAnyway": "Create anyway",
+    "createNamed": "Create “{{name}}” without an account",
+    "nobody": "Nobody found",
+    "delete": "Delete seller",
+    "deleteHasItems": "No longer possible: the bazaar has already accepted items.",
+    "deleteSellerTitle": "Delete {{name}}?",
+    "deleteSellerText": "Name, contact details and items not yet accepted are deleted for good.",
+    "sellerDeleted": "{{name}} deleted",
+    "invite": "Invite to their own account"
   },
   "volunteerPlan": {
     "times": {
@@ -2429,7 +2439,9 @@
     "alreadyIn": "This person is already taking part.",
     "send": "Send invitation",
     "sent": "Invitation sent to {{email}}",
-    "waits": "{{email}} gets the invitation once the bazaar is published"
+    "waits": "{{email}} gets the invitation once the bazaar is published",
+    "walkInTitle": "Invite {{name}} to an account of their own",
+    "walkInText": "With the link in the email the person creates an account. Items, number and settlement move to that account."
   },
   "promo": {
     "title": "Promotion",
@@ -2583,7 +2595,9 @@
         "title": "Questions?"
       }
     },
-    "footer": "All details on {{site}}"
+    "footer": "All details on {{site}}",
+    "qr": "Download only the QR code",
+    "qrFailed": "The QR code could not be created."
   },
   "participation": {
     "reason": "Reason (optional)",
@@ -3016,7 +3030,8 @@
       "places_one": "{{count}} place left",
       "places_other": "{{count}} places left",
       "renumbered_one": "{{count}} with a new number",
-      "renumbered_other": "{{count}} with a new number"
+      "renumbered_other": "{{count}} with a new number",
+      "withoutAccount": "No email: comes along as a seller without an account"
     },
     "numbers": {
       "title": "Reserved numbers",
@@ -3076,9 +3091,9 @@
       "text": "With fee group. Helpers and excluded people are left out.",
       "event": "Bazaar",
       "notYours": "Only the organizer of that bazaar can copy its sellers.",
-      "nobody": "This bazaar had no sellers with an email address.",
-      "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
-      "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
+      "nobody": "This bazaar had no sellers who can come along.",
+      "withoutEmail_one": "{{count}} seller has neither an email address nor a full name and cannot come along.",
+      "withoutEmail_other": "{{count}} sellers have neither an email address nor a full name and cannot come along.",
       "submit_one": "Copy {{count}} person",
       "submit_other": "Copy {{count}} people",
       "textNumbered": "With number and fee group. Helpers and excluded people are left out."

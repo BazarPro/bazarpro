@@ -464,7 +464,8 @@
     "helper": "{{name}} lädt dich ein, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab.",
     "nameless": {
       "seller": "Du bist eingeladen, bei „{{event}}“ als Verkäufer mitzumachen.",
-      "helper": "Du bist eingeladen, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab."
+      "helper": "Du bist eingeladen, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab.",
+      "walkIn": "Du kannst bei „{{event}}“ mit einem eigenen Konto weitermachen. Deine Artikel sind schon erfasst. Mit dem Konto siehst du selbst, was verkauft ist und was du ausgezahlt bekommst."
     },
     "helping": {
       "subject": "Du hilfst mit: {{event}}",
@@ -476,7 +477,8 @@
     "next": "Über den Link siehst du alle Infos zum Basar. Mit einem kostenlosen Konto nimmst du die Einladung an.",
     "when": "Wann",
     "link": "Einladung ansehen",
-    "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach."
+    "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach.",
+    "walkIn": "{{name}} lädt dich ein, bei „{{event}}“ mit einem eigenen Konto weiterzumachen. Deine Artikel sind schon erfasst. Mit dem Konto siehst du selbst, was verkauft ist und was du ausgezahlt bekommst."
   },
   "volunteerGuest": {
     "subject": "Bitte bestätige: Du hilfst bei „{{event}}“ mit",

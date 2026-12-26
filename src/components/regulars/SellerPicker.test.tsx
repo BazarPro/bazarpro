@@ -14,12 +14,21 @@ const PEOPLE = [
   person('Dana', 4, { conflict: 'excluded' }),
   person('Emil', 5, { active: false }),
 ];
+const WITHOUT_EMAIL = person('Frida', 6, { withoutAccount: true, conflict: 'numberTaken' });
 
-function Picker({ numbered = true, places }: { numbered?: boolean; places?: number }) {
+function Picker({
+  numbered = true,
+  places,
+  people = PEOPLE,
+}: {
+  numbered?: boolean;
+  places?: number;
+  people?: SourceSeller[];
+}) {
   const [value, setValue] = useState(new Set<Id<'users'>>());
   return (
     <SellerPicker
-      people={PEOPLE}
+      people={people}
       value={value}
       onChange={setValue}
       numbered={numbered}
@@ -55,5 +64,15 @@ describe('SellerPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Alle (3)' }));
     expect(screen.queryByText(/Nummer/)).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(/^3 ausgewählt$/);
+  });
+
+  it('says who comes along without an account', () => {
+    render(<Picker people={[WITHOUT_EMAIL]} />);
+    expect(screen.getByRole('checkbox', { name: /Frida/ })).toBeEnabled();
+    expect(
+      screen.getByText(
+        'Nummer schon vergeben, bekommt eine neue · Ohne E-Mail: kommt als Verkäufer ohne Konto mit'
+      )
+    ).toBeVisible();
   });
 });

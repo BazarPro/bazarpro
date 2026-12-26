@@ -132,8 +132,9 @@ test('offline preparation, checkout, pending sales, inventory and logout', async
 
 test('offline checkout without a downloaded copy', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bazarpro:offline-checkout', '1'));
-  await login(page, USERS.organizer, 'organizer');
+  // Before the login: it leads the organizer to the bazaar, which downloads the copy at once
   await page.route('**/api/query/purchases.getCheckoutSnapshot', (route) => route.abort('failed'));
+  await login(page, USERS.organizer, 'organizer');
   await page.goto(`/events/view/${eventId(KIDS_BAZAAR)}/checkout`);
   await expect(
     page.getByText('Die Offline-Kopie der Kasse konnte nicht aktualisiert werden.')

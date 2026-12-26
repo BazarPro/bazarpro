@@ -204,7 +204,8 @@
     "noBanAdmin": "Administrators cannot be suspended.",
     "noBanSelf": "You cannot suspend yourself.",
     "noDeleteSelf": "Delete your own account in your profile.",
-    "reasonRequired": "Please give a reason. It will be sent to the person concerned."
+    "reasonRequired": "Please give a reason. It will be sent to the person concerned.",
+    "noBanWalkIn": "This seller has no account to block."
   },
   "notFound": {
     "accountByEmail": "No account found with the email address {{email}}.",
@@ -343,7 +344,8 @@
     "addressMissing": "This bazaar keeps a record of its sellers. Enter the seller’s street, postal code and town first.",
     "detailsRecorded": "Name and address are already recorded for the proof and can no longer be changed.",
     "unregisterPast": "Nobody can be unregistered after the bazaar.",
-    "unregisterMessageTooLong": "The message may be at most {{max}} characters long."
+    "unregisterMessageTooLong": "The message may be at most {{max}} characters long.",
+    "walkInHasItems": "The bazaar has already accepted items from this seller, so they can no longer be deleted."
   },
   "payout": {
     "notOffered": "This bazaar only pays out in cash.",
@@ -380,7 +382,9 @@
     "notPublished": "The bazaar is not published yet. Invitations go out after that.",
     "sellsAlready": "This person already sells at this bazaar or has accepted their invitation.",
     "noNumbers": "Seller numbers are only reserved if this bazaar prints them on its labels.",
-    "numbersUntil": "Please choose a time in the future and before the bazaar ends."
+    "numbersUntil": "Please choose a time in the future and before the bazaar ends.",
+    "walkInOnly": "This invitation only works for sellers without an account.",
+    "sellsWithAccount": "You already sell at this bazaar with this account. Please ask the team on site for help."
   },
   "bazaarAlert": {
     "unknownPlace": "We don’t know this place. Try the postal code.",

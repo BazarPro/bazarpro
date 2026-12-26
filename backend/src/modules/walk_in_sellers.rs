@@ -9,8 +9,12 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::account_deletion::anonymize;
 use super::docs::{self, Event};
+use super::event_exclusions::has_handed_in;
+use super::event_products::accept_announced;
 use super::event_roles::{self, Permission, Role, require_permission};
+use super::event_seller::remove_seller_and_coorganizer_roles_for_user;
 use super::instance::EMAIL_PATTERN;
 use super::products::{
     attributes_json, check_category, check_condition, check_item_texts, normalize_extras, price,
@@ -33,6 +37,7 @@ const MAX_IMPORT_ITEMS: usize = 1000;
 pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "walkInSellers.createWalkInSeller" => create_walk_in_seller);
     register!(registry, Mutation "walkInSellers.updateWalkInSeller" => update_walk_in_seller);
+    register!(registry, Mutation "walkInSellers.deleteWalkInSeller" => delete_walk_in_seller);
     register!(registry, Mutation "walkInSellers.saveWalkInProduct" => save_walk_in_product);
     register!(registry, Mutation "walkInSellers.deleteWalkInProduct" => delete_walk_in_product);
     register!(registry, Mutation "walkInSellers.importWalkInProducts" => import_walk_in_products);
@@ -48,15 +53,21 @@ async fn require_open_event_manager(ctx: &mut Ctx, event: Uuid) -> AppResult<Eve
     Ok(event)
 }
 
+/// Whether the seller was created at this event's desk.
+pub async fn is_walk_in_of(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM users
+                        WHERE id = $1 AND managed_by_event_id = $2 AND anonymized_at IS NULL)",
+        seller,
+        event
+    ))
+}
+
 /// The seller was created at this event's desk and is not paid out yet.
 async fn require_unsettled_walk_in(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> AppResult<()> {
-    let managed_by: Option<Option<Uuid>> = sql_scalar!(
-        fetch_optional,
-        ctx.conn(),
-        "SELECT managed_by_event_id FROM users WHERE id = $1",
-        seller
-    );
-    if managed_by.flatten() != Some(event) {
+    if !is_walk_in_of(ctx, event, seller).await? {
         return Err(AppError::bad_request("product.walkInOnly"));
     }
     if docs::event_seller(ctx.conn(), event, seller)
@@ -282,6 +293,115 @@ async fn update_walk_in_seller(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()>
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SellerArgs {
+    event_id: Id,
+    seller_id: Id,
+}
+
+/// Deletes a seller created by mistake, e.g. twice, with the items recorded for them. Not once
+/// the bazaar took something in: the settlement and the record need them then.
+async fn delete_walk_in_seller(ctx: &mut Ctx, args: SellerArgs) -> AppResult<()> {
+    let event = require_open_event_manager(ctx, args.event_id.0).await?;
+    let seller = args.seller_id.0;
+    require_unsettled_walk_in(ctx, event.id, seller).await?;
+    if has_handed_in(ctx.conn(), event.id, seller).await? {
+        return Err(AppError::bad_request("seller.walkInHasItems"));
+    }
+    remove_seller_and_coorganizer_roles_for_user(ctx, seller).await?;
+    anonymize(ctx, seller).await?;
+    close_invitations(ctx, seller).await?;
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
+}
+
+/// The links that would hand this seller over to an account are void.
+async fn close_invitations(ctx: &mut Ctx, walk_in: Uuid) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET closed_at = now()
+         WHERE walk_in_id = $1 AND closed_at IS NULL",
+        walk_in
+    );
+    Ok(())
+}
+
+/// The seller has an account now: their items, number, sales, settlement and what the team
+/// noted go to it, and the entry without a login is gone. The account must not sell at the
+/// event yet. Returns the seller row and the number.
+pub async fn hand_over(
+    ctx: &mut Ctx,
+    event: &Event,
+    walk_in: Uuid,
+    account: Uuid,
+) -> AppResult<(Uuid, Option<i32>)> {
+    // The letters on their labels, unless the account has its own from another bazaar. Before
+    // the items: getting one gives the account a new code
+    let code: Option<Option<i32>> = sql_scalar!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT w.sort_code FROM users w JOIN users a ON a.id = $2 AND a.sort_code IS NULL
+         WHERE w.id = $1",
+        walk_in,
+        account
+    );
+    let code = code.flatten();
+    if code.is_some() {
+        for (user, code) in [(walk_in, None), (account, code)] {
+            sql_exec!(
+                ctx.conn(),
+                "UPDATE users SET sort_code = $2 WHERE id = $1",
+                user,
+                code
+            );
+        }
+    }
+    let products: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "UPDATE products SET vendor_id = $2 WHERE vendor_id = $1 RETURNING id",
+        walk_in,
+        account
+    );
+    // Notes, time slots and the choice of the payout follow through their foreign keys
+    let seller: (Uuid, Option<i32>) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "UPDATE event_sellers SET user_id = $3,
+           private_seller_confirmed_at = COALESCE(private_seller_confirmed_at,
+                                                  CASE WHEN $4 THEN now() END)
+         WHERE event_id = $1 AND user_id = $2 RETURNING id, number",
+        event.id,
+        walk_in,
+        account,
+        event.resolved_features().private_sellers_only
+    );
+    for statement in [
+        "UPDATE purchases SET seller_id = $2 WHERE seller_id = $1",
+        "UPDATE offer_records SET seller_id = $2 WHERE seller_id = $1",
+        "UPDATE pickup_passes SET user_id = $2 WHERE user_id = $1",
+        "UPDATE payout_export_items SET user_id = $2 WHERE user_id = $1",
+        // The account may have got the same message, e.g. as a helper
+        "UPDATE event_broadcast_recipients r SET user_id = $2 WHERE user_id = $1
+           AND NOT EXISTS (SELECT 1 FROM event_broadcast_recipients o
+                           WHERE o.broadcast_id = r.broadcast_id AND o.user_id = $2)",
+    ] {
+        sql_exec!(ctx.conn(), statement, walk_in, account);
+    }
+    event_roles::remove_role(ctx, event.id, walk_in, Role::Seller).await?;
+    event_roles::add_role(ctx, event.id, account, Role::Seller).await?;
+    anonymize(ctx, walk_in).await?;
+    close_invitations(ctx, walk_in).await?;
+    for product in products {
+        ctx.touch(Topic::Product(product));
+    }
+    ctx.touch(Topic::Event(event.id));
+    ctx.touch(Topic::Sale(event.id));
+    ctx.touch(Topic::User(account));
+    Ok(seller)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SaveArgs {
     event_id: Id,
     seller_id: Id,
@@ -296,10 +416,13 @@ struct SaveArgs {
     minimum_price: Option<f64>,
     /// Photos taken at the desk; on update they replace the existing ones
     images: Option<Vec<Id>>,
+    /// The new item lies on the table: taken in at once instead of announced first
+    #[serde(default)]
+    accept: bool,
 }
 
 /// Creates (or with productId updates) an item of a walk-in seller and lists it in the
-/// event; new items start as announced and go through the normal intake.
+/// event; new items go through the normal intake, right away with `accept`.
 async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> {
     let event = require_open_event_manager(ctx, args.event_id.0).await?;
     let seller = args.seller_id.0;
@@ -375,6 +498,9 @@ async fn save_walk_in_product(ctx: &mut Ctx, args: SaveArgs) -> AppResult<Uuid> 
             )
             .await?;
             set_images(ctx, id, args.images.as_deref().unwrap_or(&[])).await?;
+            if args.accept {
+                accept_announced(ctx, &event, seller, Some(vec![id])).await?;
+            }
             id
         }
     };

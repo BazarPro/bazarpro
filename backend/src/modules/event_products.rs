@@ -1312,31 +1312,37 @@ async fn mark_all_vendor_products_available(
     ctx: &mut Ctx,
     args: AcceptAllArgs,
 ) -> AppResult<Updated> {
-    let (event, vendor) = (args.event_id.0, args.vendor_id.0);
-    require_permission(ctx, event, Permission::Intake).await?;
-    assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
-    {
-        let event = docs::require_event(ctx, event).await?;
-        fee_groups::assert_group_decided(ctx.conn(), &event, vendor).await?;
-        assert_address_known(ctx.conn(), &event, vendor).await?;
-    }
-    let seen: Option<Vec<Uuid>> = args
+    require_permission(ctx, args.event_id.0, Permission::Intake).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
+    let seen = args
         .seen_product_ids
         .map(|ids| ids.into_iter().map(|id| id.0).collect());
+    let updated_count = accept_announced(ctx, &event, args.vendor_id.0, seen).await?;
+    Ok(Updated { updated_count })
+}
+
+/// The intake of the seller's announced items, all of them or only `seen`; the right to it is
+/// the caller's to check. Returns how many it took in.
+pub async fn accept_announced(
+    ctx: &mut Ctx,
+    event: &Event,
+    vendor: Uuid,
+    seen: Option<Vec<Uuid>>,
+) -> AppResult<i64> {
+    assert_vendor_not_paid_out(ctx.conn(), event.id, vendor).await?;
+    fee_groups::assert_group_decided(ctx.conn(), event, vendor).await?;
+    assert_address_known(ctx.conn(), event, vendor).await?;
     let products: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'available' FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'announced'
            AND ($3::uuid[] IS NULL OR p.id = ANY($3))
-         RETURNING p.id", event, vendor, seen);
+         RETURNING p.id", event.id, vendor, seen);
     if !products.is_empty() {
-        let event = docs::require_event(ctx, event).await?;
-        record_offers(ctx.conn(), &event, vendor, &products).await?;
+        record_offers(ctx.conn(), event, vendor, &products).await?;
     }
     for product in &products {
-        touch_listing(ctx, event, *product, vendor);
+        touch_listing(ctx, event.id, *product, vendor);
     }
-    Ok(Updated {
-        updated_count: products.len() as i64,
-    })
+    Ok(products.len() as i64)
 }
 
 #[derive(Deserialize)]

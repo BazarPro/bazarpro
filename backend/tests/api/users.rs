@@ -652,6 +652,14 @@ async fn admins_see_everyone_and_a_ban_ends_the_sessions(db: PgPool) {
         json!({ "userId": null })
     );
 
+    // A seller without an account: known by their bazaar, nothing to lock
+    let event = fixtures::event(&db, EventSpec::new("Basar", admin)).await;
+    let walk_in: Uuid = scalar!(
+        &db,
+        "INSERT INTO users (name, managed_by_event_id, status) VALUES ('Vor Ort', $1, 'active') RETURNING id",
+        event
+    );
+    assert_eq!(ban(walk_in).await.body["code"], "moderation.noBanWalkIn");
     let list = app
         .query("users.listUsersForAdmin", json!({}), Some(&as_admin))
         .await
@@ -668,6 +676,20 @@ async fn admins_see_everyone_and_a_ban_ends_the_sessions(db: PgPool) {
         (entry["status"].clone(), entry["isWalkIn"].clone()),
         (json!("banned"), json!(false))
     );
+    let entry = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["_id"] == json!(walk_in));
+    assert_eq!(entry.unwrap()["eventTitle"], "Basar");
+    let summary = app
+        .query(
+            "moderation.getUserSummary",
+            json!({ "userId": walk_in }),
+            Some(&as_admin),
+        )
+        .await;
+    assert_eq!(summary.body["value"]["managedByEvent"]["title"], "Basar");
     let as_user = fixtures::session(&db, fixtures::user(&db, "Other").await).await;
     assert_eq!(
         app.query("users.listUsersForAdmin", json!({}), Some(&as_user))

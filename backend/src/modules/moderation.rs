@@ -1256,6 +1256,10 @@ async fn ban_user(ctx: &mut Ctx, args: BanArgs) -> AppResult<()> {
     if user.system_role.as_deref() == Some("admin") {
         return Err(AppError::bad_request("moderation.noBanAdmin"));
     }
+    // No account to lock and nobody to tell; the organizers answer for them
+    if user.managed_by_event_id.is_some() {
+        return Err(AppError::bad_request("moderation.noBanWalkIn"));
+    }
     let reason = require_reason(&args.reason)?;
     sql_exec!(
         ctx.conn(),
@@ -1701,6 +1705,8 @@ struct UserSummary {
     #[serde(with = "ms_opt")]
     last_login_at: Option<DateTime<Utc>>,
     is_walk_in: bool,
+    /// The bazaar whose team created this seller without an account
+    managed_by_event: Option<SummaryEvent>,
     product_count: i64,
     hidden_product_count: i64,
     events: Vec<SummaryEvent>,
@@ -1751,6 +1757,12 @@ async fn get_user_summary(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<Use
         "SELECT id, title, hidden_at IS NOT NULL FROM events WHERE organizer_id = $1 ORDER BY created_at",
         user.id
     );
+    let managed_by: Option<(Uuid, String, bool)> = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT id, title, hidden_at IS NOT NULL FROM events WHERE id = $1",
+        user.managed_by_event_id
+    );
     let history: Vec<LogView> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -1769,6 +1781,7 @@ async fn get_user_summary(ctx: &mut Ctx, args: UserArgs) -> AppResult<Option<Use
         created_at: user.created_at,
         last_login_at: user.last_login_at,
         is_walk_in: user.managed_by_event_id.is_some(),
+        managed_by_event: managed_by.map(|(id, title, hidden)| SummaryEvent { id, title, hidden }),
         product_count: products,
         hidden_product_count: hidden,
         events: events

@@ -24,6 +24,7 @@ import {
   Loader2,
   Maximize2,
   Pencil,
+  QrCode,
   RotateCcw,
   Upload,
   X,
@@ -67,6 +68,7 @@ import {
   type PromoSide,
   type PromoSpec,
 } from '../../../../lib/promo/renderPromo';
+import { downloadEventQr } from '../../../../lib/eventQrImage';
 import { downloadPromo, promoFile, type PosterPaper } from '../../../../lib/promo/exportPromo';
 import { restorePromoSettings, type PromoSettings } from '../../../../lib/promo/promoSettings';
 import { PromoShare } from './components/PromoShare';
@@ -357,6 +359,7 @@ function PromoEditor({
   const [overflow, setOverflow] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [savingQr, setSavingQr] = useState(false);
   const [editing, setEditing] = useState<PromoBlockId | null>(null);
   const [zoomed, setZoomed] = useState(false);
 
@@ -386,6 +389,16 @@ function PromoEditor({
 
   const image = useImage(ownImage ?? event.coverImageUrl ?? coverUrl(DEFAULT_COVER));
   const publicUrl = `${getSiteUrl()}/public-events/${event._id}`;
+  const saveQr = async () => {
+    setSavingQr(true);
+    try {
+      await downloadEventQr(publicUrl, event.title);
+    } catch {
+      toast.error(t('promo.qrFailed'));
+    } finally {
+      setSavingQr(false);
+    }
+  };
   const footer = t('promo.footer', { site: siteLabel() });
 
   const spec = useMemo<PromoSpec>(
@@ -620,6 +633,19 @@ function PromoEditor({
                   {t(back ? 'promo.downloadHint.flyerBack' : 'promo.downloadHint.flyer')}
                 </p>
               )}
+              {/* For a poster made elsewhere, or the newsletter of the school */}
+              <Button
+                variant="ghost"
+                size="sm"
+                // Wraps with large text instead of running out of the box
+                className="h-auto min-h-9 w-full whitespace-normal text-muted-foreground"
+                loading={savingQr}
+                disabled={savingQr}
+                onClick={() => void saveQr()}
+              >
+                <QrCode className="size-4" />
+                {t('promo.qr')}
+              </Button>
             </div>
           </section>
 
