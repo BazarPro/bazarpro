@@ -19,7 +19,7 @@ export type LeftoversAction = 'return' | 'donate';
 export function LeftoversDialog({
   eventId,
   action,
-  items,
+  items: current,
   undoEnabled,
   sellerName,
   purpose,
@@ -41,10 +41,13 @@ export function LeftoversDialog({
   const returnAll = useMutation(api.eventProducts.returnLeftovers);
   const donateAll = useMutation(api.donations.confirm);
   const { run, busy } = useChange();
+  // Texts and items stay while the dialog fades out: without an action the page gives others
+  const [kept, setKept] = useState({ action: 'return' as LeftoversAction, items: current });
+  if (action && (action !== kept.action || current !== kept.items)) {
+    setKept({ action, items: current });
+  }
+  const { action: shown, items } = kept;
   const count = items.length;
-  // The texts stay while the dialog fades out
-  const [shown, setShown] = useState<LeftoversAction>('return');
-  if (action && action !== shown) setShown(action);
 
   const confirm = async (e: MouseEvent) => {
     // Open while saving, so a double click does not ask twice

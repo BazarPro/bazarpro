@@ -2,7 +2,8 @@ import type { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import { categoryName } from '../i18n/categories';
 import { dateLocale } from '../i18n/format';
-import { drawTable, fileSlug, startListPdf } from './pdfTable';
+import { startListPdf } from './listPdf';
+import { drawTable, fileSlug } from './pdfTable';
 import { savePdf } from './saveFile';
 import type { SetupCategory, SetupMode } from './setupCounts';
 

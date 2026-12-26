@@ -216,6 +216,9 @@ struct EventState {
     dropoff_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     dropoff_end: Option<DateTime<Utc>>,
+    /// Of the last drop-off, when there are several: until then items are announced
+    #[serde(with = "ms_opt")]
+    last_dropoff_end: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     pickup_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
@@ -348,7 +351,8 @@ async fn event_state(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<EventState>> {
         start_date: event.start_date,
         end_date: event.end_date,
         dropoff_start: logistics.dropoff_start,
-        dropoff_end: event.last_end(DateKind::Dropoff),
+        dropoff_end: logistics.dropoff_end,
+        last_dropoff_end: event.last_end(DateKind::Dropoff),
         pickup_start: logistics.pickup_start,
         pickup_end: logistics.pickup_end,
         registration_starts_at: features.registration_starts_at,

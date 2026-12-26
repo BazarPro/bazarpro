@@ -3066,6 +3066,7 @@ export interface Api {
           endDate: number;
           dropoffStart: number | null;
           dropoffEnd: number | null;
+          lastDropoffEnd: number | null;
           pickupStart: number | null;
           pickupEnd: number | null;
           registrationStartsAt: number | null;
