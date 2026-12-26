@@ -206,7 +206,6 @@ export interface Docs {
           dropoffEnd?: number | undefined;
           pickupStart?: number | undefined;
           pickupEnd?: number | undefined;
-          note?: string | undefined;
         }
       | undefined;
     remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2170,7 +2169,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2265,7 +2263,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2362,7 +2359,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2396,6 +2392,7 @@ export interface Api {
       {
         /** Only for the team */
         welcomeText?: string;
+        welcomeInReminders?: boolean;
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
         /** Flyer, rules and the like on its page; left out when there are none */
@@ -2473,7 +2470,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2575,7 +2571,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2670,7 +2665,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -2710,6 +2704,8 @@ export interface Api {
           | undefined;
         /** For those who joined, never for visitors (#447) */
         welcomeText?: string | undefined;
+        /** Also in the mails before and after the bazaar */
+        welcomeInReminders?: boolean | undefined;
         /** Published later, at publishAt */
         heldBack?: boolean | undefined;
         publishAt?: number | undefined;
@@ -2769,7 +2765,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         categories: Id<'categories'>[];
@@ -2795,6 +2790,8 @@ export interface Api {
         documents?: DocumentArgs[] | undefined;
         /** Empty removes it */
         welcomeText?: string | undefined;
+        /** Also in the mails before and after the bazaar */
+        welcomeInReminders?: boolean | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2851,7 +2848,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         clearVendorLimit?: boolean | undefined;
@@ -2974,7 +2970,6 @@ export interface Api {
               dropoffEnd?: number | undefined;
               pickupStart?: number | undefined;
               pickupEnd?: number | undefined;
-              note?: string | undefined;
             }
           | undefined;
         remindersSent?: { dayBefore?: number | undefined; pickup?: number | undefined } | undefined;
@@ -4109,10 +4104,8 @@ export interface Api {
           eventProductId: Id<'eventProducts'>;
           /** The reservation the item is picked up with */
           reservationId?: Id<'reservations'> | undefined;
-          /** Sold to somebody else although this reservation holds it */
-          releaseReservationId?: Id<'reservations'> | undefined;
-          /** The price is agreed with this offer, but the item goes to somebody else */
-          releaseOfferId?: Id<'productOffers'> | undefined;
+          /** Promised to these, but the team sells it to somebody else on purpose */
+          despite?: (Id<'reservations'> | Id<'productOffers'>)[] | undefined;
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;

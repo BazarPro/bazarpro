@@ -43,7 +43,6 @@
     "minOne": "Mindestens 1",
     "feeNegative": "Die Gebühr kann nicht negativ sein",
     "feeMax": "Höchstens 100 €",
-    "noteMax": "Höchstens 2000 Zeichen",
     "endAfterStart": "Enddatum muss nach dem Startdatum liegen",
     "discountInEvent": "Der Rabattbeginn muss innerhalb des Basars liegen",
     "templateApplied": "Alles aus „{{event}}“ übernommen. Wähle nur noch den Termin.",
@@ -341,8 +340,6 @@
     "title": "Abgabe & Abholung",
     "intro": "Verkäufer mit angemeldeten Artikeln bekommen am Vorabend um 18 Uhr eine Mail mit allen Infos. Alle, die noch nicht abgerechnet sind, bekommen eine Erinnerung an die Abholung: direkt nach dem Basar oder, wenn die Abholung später beginnt, 2 Stunden davor.",
     "introDirect": "Beim Direktverkauf stehen die Verkäufer selbst an ihren Artikeln: Die Zeiten gelten für Aufbau und Abbau. Verkäufer mit angemeldeten Artikeln bekommen am Vorabend um 18 Uhr eine Mail mit allen Infos. Alle, die noch nicht abgerechnet sind, bekommen eine Erinnerung an den Abbau: direkt nach dem Basar oder, wenn der Abbau später beginnt, 2 Stunden davor.",
-    "note": "Hinweis für Verkäufer (optional)",
-    "notePlaceholder": "z. B. Bitte Räder mit Schloss abgeben, Eingang über den Hof",
     "preview": "Vorschau der Mail am Vorabend",
     "example": "Beispiel mit Verkäufernummer 17 und 12 Artikeln.",
     "subject": "Betreff: {{subject}}",
@@ -354,16 +351,15 @@
     "from": "Von",
     "until": "Bis",
     "untilDay": "Bis Tag",
-    "noteHint": "Steht in der Mail am Vorabend, z. B. wo der Eingang ist.",
     "enable": "{{label}}: Zeiten angeben",
     "off": "Keine Zeiten – Verkäufer bekommen dazu nichts in der Mail."
   },
   "extraDates": {
-    "title": "Weitere Termine",
-    "info": "Zum Beispiel ein zweiter Abgabetag oder die Annahme von Kuchen. Sie stehen auf der Seite des Basars; buchen kann man sie nicht. Anmeldeschluss, Kasse und Erinnerungsmails richten sich weiter nach den normalen Zeiten.",
+    "title": "Termine",
+    "info": "Alle Termine außer dem Basar selbst. Sie stehen auf der Seite des Basars. Weitere Abgaben und Abholungen kommen auch in die Mails, und der Anmeldeschluss für Artikel richtet sich nach der letzten Abgabe.",
     "add": "Termin hinzufügen",
     "label": "Was findet statt?",
-    "labelPlaceholder": "z. B. Zweiter Abgabetag",
+    "labelPlaceholder": "z. B. Kuchen abgeben",
     "when": "Wann?",
     "place": "Ort (optional)",
     "placePlaceholder": "nur wenn er abweicht",
@@ -371,7 +367,11 @@
     "unnamed": "Termin {{number}}",
     "labelRequired": "Gib dem Termin einen Namen.",
     "timesRequired": "Bitte Tag, Beginn und Ende angeben.",
-    "endAfterStart": "Das Ende muss nach dem Beginn liegen."
+    "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
+    "kind": "Art",
+    "other": "Etwas anderes",
+    "labelOptional": "Name (optional)",
+    "kindPlaceholder": "z. B. Zweiter Abgabetag"
   },
   "slots": {
     "switch": "Zeitfenster zum Buchen",
@@ -581,23 +581,10 @@
     "toDonate_other": "{{count}} als Spende freigegeben",
     "toReturn": "Rückgabe offen",
     "toSettle": "Abrechnung offen",
-    "shortcuts": "Alles zum Basar",
-    "prepare": "Vorbereitung",
-    "day": "Basartag",
-    "after": "Abschluss",
-    "now": "jetzt",
+    "shortcuts": "Weitere Seiten",
     "links": {
-      "promo": "Werbung",
-      "sellers": "Verkäufer",
       "regulars": "Stammverkäufer",
-      "volunteers": "Helferplan",
-      "settings": "Einstellungen",
-      "intake": "Annahme",
-      "checkout": "Kasse",
       "receipts": "Einkäufe & Belege",
-      "returns": "Rückgabe",
-      "settle": "Verkäufer abrechnen",
-      "cash": "Abrechnung",
       "compare": "Mit früherem Basar vergleichen"
     }
   },
@@ -1739,15 +1726,7 @@
       "calledUp_other": "Reservierung {{number}}: {{count}} Artikel im Warenkorb",
       "all_one": "Reservierung {{number}} · {{name}}: {{count}} Artikel",
       "all_other": "Reservierung {{number}} · {{name}}: alle {{count}} Artikel",
-      "some": "Reservierung {{number}} · {{name}}: {{inCart}} von {{count}} Artikeln. Was fehlt, ist nach dem Verkauf wieder für alle frei.",
-      "held": "Reserviert für Nr. {{number}} ({{name}})",
-      "pending": "Wird gerade online reserviert, festgehalten bis {{time}} Uhr",
-      "callUpNumber": "Nr. {{number}} abrufen",
-      "sellAnyway": "Trotzdem verkaufen",
-      "sellAnywayTitle": "Reservierten Artikel verkaufen?",
-      "sellAnywayText": "„{{title}}“ ist für {{name}} zurückgelegt. Verkaufst du den Artikel trotzdem, bekommt {{name}} eine E-Mail, dass er weg ist.",
-      "sellAnywayPending": "Jemand reserviert „{{title}}“ gerade online und hat noch nicht bestätigt. Verkaufst du den Artikel trotzdem, fällt er aus der Reservierung.",
-      "released": "Wird trotz der Reservierung von {{name}} verkauft"
+      "some": "Reservierung {{number}} · {{name}}: {{inCart}} von {{count}} Artikeln. Was fehlt, ist nach dem Verkauf wieder für alle frei."
     },
     "notALabel": "Das ist kein Artikel-Etikett.",
     "alreadyInCart": "Der Artikel liegt schon im Warenkorb.",
@@ -1780,15 +1759,22 @@
     "complete": "Verkauf abschließen",
     "clear": "Leeren",
     "removeMarked": "Kläre oder entferne die markierten Artikel, um abzuschließen.",
-    "agreed": {
-      "question": "Für {{name}} sind {{price}} € vereinbart (Code {{code}}). Ist das der Käufer?",
-      "questionNoCode": "Für {{name}} sind {{price}} € vereinbart. Ist das der Käufer?",
-      "yes": "Ja, {{price}} €",
+    "claim": {
+      "held": "Reserviert für Nr. {{number}} ({{name}}). Ist das der Käufer?",
+      "pending": "Wird gerade online reserviert, festgehalten bis {{time}} Uhr.",
+      "agreed": "Für {{name}} sind {{price}} € vereinbart (Code {{code}}). Ist das der Käufer?",
+      "agreedNoCode": "Für {{name}} sind {{price}} € vereinbart. Ist das der Käufer?",
+      "yesReservation": "Ja, Nr. {{number}} abrufen",
+      "yesPrice": "Ja, {{price}} €",
       "no": "An jemand anderen verkaufen",
       "option": "Vereinbart mit {{name}}: {{price}} €",
-      "sellAnywayTitle": "An jemand anderen verkaufen?",
-      "sellAnywayText": "„{{title}}“ ist {{name}} für {{price}} € zugesagt. Verkaufst du den Artikel jemand anderem, ist er für {{name}} weg.",
-      "released": "Wird trotz der Vereinbarung mit {{name}} verkauft"
+      "despiteTitle": "An jemand anderen verkaufen?",
+      "despiteHeld": "„{{title}}“ ist für {{name}} zurückgelegt. Verkaufst du den Artikel trotzdem, bekommt {{name}} eine E-Mail, dass er weg ist.",
+      "despitePending": "Jemand reserviert „{{title}}“ gerade online und hat noch nicht bestätigt. Verkaufst du den Artikel trotzdem, fällt er aus der Reservierung.",
+      "despiteAgreed": "„{{title}}“ ist {{name}} für {{price}} € zugesagt. Verkaufst du den Artikel jemand anderem, ist er für {{name}} weg.",
+      "despiteConfirm": "Trotzdem verkaufen",
+      "ignoredHeld": "Wird trotz der Reservierung von {{name}} verkauft",
+      "ignoredAgreed": "Wird trotz der Vereinbarung mit {{name}} verkauft"
     },
     "times": {
       "before": "Der Basar ist erst am {{date}}. Was du hier verkaufst, zählt trotzdem schon.",
@@ -2569,7 +2555,8 @@
         "teardownAt": "Abbau und Abrechnung: {{time}}",
         "terms": "{{commission}} % vom Erlös gehen an den Veranstalter.",
         "termsLeast": "Pro verkauftem Artikel sind es mindestens {{least}} €.",
-        "termsWithFee": "{{commission}} % vom Erlös und {{fee}} € Annahmegebühr pro Artikel gehen an den Veranstalter."
+        "termsWithFee": "{{commission}} % vom Erlös und {{fee}} € Annahmegebühr pro Artikel gehen an den Veranstalter.",
+        "andAt": " und "
       },
       "labels": {
         "title": "Universal-Etiketten",
@@ -2638,10 +2625,12 @@
     "placesUnit": "Plätze"
   },
   "welcomeText": {
-    "label": "Willkommenstext für Verkäufer",
-    "info": "Verkäufer lesen ihn, sobald sie dabei sind: direkt nach der Anmeldung, in der Bestätigungs-E-Mail und auf der Seite des Basars. Wer sich nur bewirbt, sieht ihn nicht. Regeln, denen man vorher zustimmen soll, gehören in die Beschreibung.",
-    "placeholder": "z. B. „Schön, dass du dabei bist! Bitte bring deine Kleidung auf Bügeln.“",
-    "preview": "So sehen es die Verkäufer"
+    "label": "Text an deine Verkäufer (optional)",
+    "info": "Verkäufer lesen ihn, sobald sie dabei sind: direkt nach der Anmeldung, in der Bestätigungs-E-Mail und auf der Seite des Basars. Besucher und Bewerber sehen ihn nicht. Regeln, denen man vorher zustimmen soll, gehören in die Beschreibung.",
+    "placeholder": "z. B. „Schön, dass du dabei bist! Der Eingang ist über den Hof.“",
+    "preview": "So sehen es die Verkäufer",
+    "inReminders": "Auch in den Erinnerungen",
+    "inRemindersText": "Der Text steht dann auch in der Mail am Vorabend und in der Erinnerung an die Abholung."
   },
   "itemRegistrationPanel": {
     "title": "Artikel-Anmeldung",

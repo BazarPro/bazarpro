@@ -281,13 +281,24 @@ describe('describeSellerRules', () => {
 });
 
 describe('describeSellerSchedule', () => {
-  it('lists hand-in and pickup with the note', () => {
+  it('lists every hand-in and pickup in order', () => {
     const schedule = describeSellerSchedule({
       commission: 0,
       sellerLogistics: {
         dropoffStart: Date.UTC(2026, 9, 16, 15),
         dropoffEnd: Date.UTC(2026, 9, 16, 17),
-        note: '  Eingang über den Hof ',
+      },
+      features: {
+        extraDates: [
+          {
+            kind: 'dropoff',
+            label: '',
+            start: Date.UTC(2026, 9, 15, 15),
+            end: Date.UTC(2026, 9, 15, 17),
+            place: 'Pfarrheim',
+          },
+          { label: 'Kuchen', start: Date.UTC(2026, 9, 14, 15), end: Date.UTC(2026, 9, 14, 17) },
+        ],
       },
     });
     expect(schedule).toEqual({
@@ -295,11 +306,15 @@ describe('describeSellerSchedule', () => {
       rows: [
         {
           label: 'Abgabe',
+          value: 'Donnerstag, 15. Oktober 2026, 17:00–19:00 Uhr (Pfarrheim)',
+          until: Date.UTC(2026, 9, 15, 17),
+        },
+        {
+          label: 'Abgabe',
           value: 'Freitag, 16. Oktober 2026, 17:00–19:00 Uhr',
           until: Date.UTC(2026, 9, 16, 17),
         },
       ],
-      note: 'Eingang über den Hof',
     });
   });
 

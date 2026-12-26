@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use bazarpro_backend::modules::{docs, features::item_registration_is_open};
 use bazarpro_backend::rpc;
 use chrono::Utc;
 use common::TestApp;
@@ -34,7 +35,8 @@ async fn setup(db: PgPool, start_hours: i32) -> Setup {
     .await;
     exec!(
         &db,
-        "UPDATE events SET logistics_note = 'Bitte Räder mit Schloss abgeben.' WHERE id = $1",
+        "UPDATE events SET welcome_text = 'Bitte Räder mit Schloss abgeben.',
+           welcome_in_reminders = true WHERE id = $1",
         event
     );
     let anna = fixtures::user(&db, "Anna").await;
@@ -240,6 +242,62 @@ async fn a_later_pickup_gets_its_reminder_two_hours_before(db: PgPool) {
     assert_eq!(s.due().await["pickup"], json!([]));
 }
 
+/// A second drop-off tomorrow and a second pickup the day after the bazaar.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn further_drop_offs_and_pickups_count_like_the_first(db: PgPool) {
+    let s = setup(db.clone(), 48).await;
+    let further = async |kind: &str, from: i32, to: i32| {
+        exec!(
+            &db,
+            "UPDATE events SET features = jsonb_build_object('extraDates', jsonb_build_array(
+               jsonb_build_object('kind', $1::text, 'label', '', 'place', 'Pfarrheim',
+                 'start', extract(epoch FROM now() + make_interval(hours => $2)) * 1000,
+                 'end', extract(epoch FROM now() + make_interval(hours => $3)) * 1000)))",
+            kind,
+            from,
+            to
+        );
+    };
+    // The first drop-off is over; items can be registered until the second one ends
+    exec!(
+        &db,
+        "UPDATE events SET dropoff_start = now() - interval '3 hours', dropoff_end = now() - interval '1 hour',
+           welcome_in_reminders = false"
+    );
+    assert_eq!(s.due().await["noItems"], json!([]));
+    further("dropoff", 20, 22).await;
+    let event = docs::event(&mut db.acquire().await.unwrap(), s.event)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(item_registration_is_open(&event, Utc::now()));
+    assert_eq!(s.due().await["noItems"], json!([s.event]));
+    s.run("reminders.sendDayBeforeInfo").await;
+    let mails = s.mails().await;
+    let dropoffs: Vec<&str> = mails[0]["details"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|detail| detail["label"] == "Abgabe")
+        .map(|detail| detail["value"].as_str().unwrap())
+        .collect();
+    assert_eq!(dropoffs.len(), 2);
+    assert!(dropoffs[1].ends_with(" (Pfarrheim)"));
+    // The text is only for the welcome here
+    assert!(!mails[0].to_string().contains("Bitte Räder"));
+
+    // The first pickup is over, the second one is not
+    exec!(
+        &db,
+        "UPDATE events SET start_date = now() - interval '12 hours', end_date = now() - interval '5 hours',
+           pickup_start = now() - interval '4 hours', pickup_end = now() - interval '3 hours'"
+    );
+    further("pickup", 15, 17).await;
+    assert_eq!(s.due().await["pickup"], json!([s.event]));
+    further("pickup", -2, -1).await;
+    assert_eq!(s.due().await["pickup"], json!([]));
+}
+
 #[test]
 fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
     use bazarpro_backend::i18n::Locale;
@@ -298,6 +356,7 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         rust_decimal::Decimal::new(-6, 0),
         true,
         &unsold,
+        None,
         T(Locale::De),
     );
     assert!(
@@ -316,7 +375,7 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
     // By bank transfer nobody is sent for money, and with nothing left not at all
     let paid = |unsold: &[String]| {
         let payout = rust_decimal::Decimal::new(72, 0);
-        pickup_reminder(&event, 1, payout, true, unsold, T(Locale::De))
+        pickup_reminder(&event, 1, payout, true, unsold, None, T(Locale::De))
     };
     let some = paid(&unsold[..1]);
     assert_eq!(some.heading, "Hol deine Artikel ab");

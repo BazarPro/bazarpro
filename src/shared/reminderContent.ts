@@ -1,6 +1,7 @@
 import type { NotificationCategory } from './constants';
 import { formatBerlinRange } from './berlinTime';
 import { formatEventPlace } from './eventJsonLd';
+import { sellerDates, type ExtraDate, type SellerTimes } from './eventFeatures';
 import type { MailT } from './i18n';
 
 /** An email of the backend (backend/src/modules/notifications.rs), here for the previews. */
@@ -35,20 +36,17 @@ export interface ReminderEvent {
    * instead of hand-in and pickup (#299).
    */
   directSale?: boolean;
-  sellerLogistics?: {
-    dropoffStart?: number;
-    dropoffEnd?: number;
-    pickupStart?: number;
-    pickupEnd?: number;
-    note?: string;
-  };
+  sellerLogistics?: SellerTimes;
+  features?: { extraDates?: ExtraDate[] };
+  /** The organizer's text to the sellers, when the reminders have it as well */
+  text?: string;
 }
 
 const MAX_LISTED_ITEMS = 10;
 
-function noteParagraphs(event: ReminderEvent): string[] {
-  const note = event.sellerLogistics?.note?.trim();
-  return note ? note.split(/\n\s*\n/).map((paragraph) => paragraph.trim()) : [];
+function textParagraphs(event: ReminderEvent): string[] {
+  const text = event.text?.trim();
+  return text ? text.split(/\n\s*\n/).map((paragraph) => paragraph.trim()) : [];
 }
 
 function contactParagraph(event: ReminderEvent, t: MailT): string[] {
@@ -56,8 +54,12 @@ function contactParagraph(event: ReminderEvent, t: MailT): string[] {
   return contact ? [t('reminder.contact', { contact })] : [];
 }
 
-function range(t: MailT, start?: number, end?: number): string | undefined {
-  return start === undefined ? undefined : formatBerlinRange(start, end, t.locale);
+/** Every drop-off or pickup, e.g. "Samstag, 17. Oktober 2026, 16:00–17:00 Uhr (Turnhalle)" */
+function dates(t: MailT, event: ReminderEvent, kind: 'dropoff' | 'pickup'): string[] {
+  return sellerDates(event, kind).map(({ start, end, place }) => {
+    const range = formatBerlinRange(start, end, t.locale);
+    return place ? `${range} (${place})` : range;
+  });
 }
 
 /** Info mail on the evening before the bazaar (#59). */
@@ -66,8 +68,6 @@ export function dayBeforeInfo(
   seller: { itemCount: number; sellerNumber?: number },
   t: MailT
 ): NotificationContent {
-  const logistics = event.sellerLogistics ?? {};
-  const dropoff = range(t, logistics.dropoffStart, logistics.dropoffEnd);
   const direct = !!event.directSale;
   const details = [
     {
@@ -75,9 +75,10 @@ export function dayBeforeInfo(
       value: formatBerlinRange(event.startDate, event.endDate, t.locale),
     },
     { label: t('reminder.location'), value: formatEventPlace(event) },
-    ...(dropoff
-      ? [{ label: t(direct ? 'reminder.setup' : 'reminder.dropoff'), value: dropoff }]
-      : []),
+    ...dates(t, event, 'dropoff').map((value) => ({
+      label: t(direct ? 'reminder.setup' : 'reminder.dropoff'),
+      value,
+    })),
     ...(seller.sellerNumber !== undefined
       ? [{ label: t('reminder.yourNumber'), value: String(seller.sellerNumber) }]
       : []),
@@ -90,7 +91,7 @@ export function dayBeforeInfo(
       // When and where stands in the table above the text
       t('reminder.dayBefore.labels'),
       t(direct ? 'reminder.dayBefore.digitalIdSetup' : 'reminder.dayBefore.digitalId'),
-      ...noteParagraphs(event),
+      ...textParagraphs(event),
       ...contactParagraph(event, t),
     ],
     details,
@@ -105,8 +106,7 @@ export function pickupReminder(
   seller: { soldCount: number; payout: number; unsoldTitles: string[] },
   t: MailT
 ): NotificationContent {
-  const logistics = event.sellerLogistics ?? {};
-  const pickup = range(t, logistics.pickupStart, logistics.pickupEnd);
+  const pickup = dates(t, event, 'pickup').join('; ');
   const direct = !!event.directSale;
   const unsold = seller.unsoldTitles;
   const listed = unsold.slice(0, MAX_LISTED_ITEMS).join(', ');
@@ -135,7 +135,7 @@ export function pickupReminder(
             location: formatEventPlace(event),
           })
         : t('reminder.pickup.where', { location: formatEventPlace(event) }),
-      ...noteParagraphs(event),
+      ...textParagraphs(event),
       ...contactParagraph(event, t),
     ],
     details: [

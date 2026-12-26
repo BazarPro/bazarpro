@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::access::is_platform_admin;
 use super::docs::{self, Event};
+use super::event_dates::DateKind;
 use super::event_products::{assert_category_allowed, touch_listing};
 use super::event_roles::{self, Role};
 use super::event_seller::seller_places_taken;
@@ -347,7 +348,7 @@ async fn event_state(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<EventState>> {
         start_date: event.start_date,
         end_date: event.end_date,
         dropoff_start: logistics.dropoff_start,
-        dropoff_end: logistics.dropoff_end,
+        dropoff_end: event.last_end(DateKind::Dropoff),
         pickup_start: logistics.pickup_start,
         pickup_end: logistics.pickup_end,
         registration_starts_at: features.registration_starts_at,

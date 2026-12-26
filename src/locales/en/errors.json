@@ -143,7 +143,6 @@
     "directSaleLocked": "Sales are already booked. Direct sale can no longer be switched on or off.",
     "runningNoVisibility": "The visibility cannot be changed during the bazaar.",
     "accessCodeRequired": "This visibility needs an access code.",
-    "sellerNoteTooLong": "The note for sellers may have at most {{max}} characters.",
     "settlementClosed": "The settlement of this bazaar is closed. Sales and returns can no longer be changed.",
     "startMissing": "Please also give the start of the {{label}}.",
     "registrationAfterItems": "Seller registration must start before item registration ends.",

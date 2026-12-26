@@ -13,6 +13,7 @@ use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::category_fields::{self, Attribute};
+use super::claims::{self, AtSale};
 use super::docs::{self, Event, EventProduct, Product};
 use super::event_products::{fields_of, relation, relation_by_id, relations_of_product};
 use super::event_roles::{
@@ -23,10 +24,10 @@ use super::fee_groups::{self, FeeBook};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::{
-    self, OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
+    OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
 use super::receipts::receipt_number;
-use super::reservations::{self, AtSale, Hold};
+use super::reservations::{self, Hold};
 use super::sales::{self, IntakeFee, SaleInfo, intake_fee_for_seller};
 use super::seller_records::snapshot_seller;
 use crate::error::{AppError, AppResult};
@@ -74,10 +75,9 @@ struct SaleRequest {
     negotiated_price: Option<f64>,
     /// The reservation the item is picked up with (#430)
     reservation_id: Option<Id>,
-    /// Held by this reservation, but the team sells it to somebody else
-    release_reservation_id: Option<Id>,
-    /// Its price is agreed with this offer, but the team sells it to somebody else (#474)
-    release_offer_id: Option<Id>,
+    /// Reservations and agreed offers the team was asked about: sold to somebody else anyway
+    #[serde(default)]
+    despite: Vec<Id>,
 }
 
 struct SoldItem {
@@ -359,13 +359,11 @@ async fn sell_event_product(
 ) -> AppResult<(Event, SoldItem)> {
     let item = sellable(ctx, event, request.event_product_id.0).await?;
     let desk = AtSale {
-        pickup: request.reservation_id.map(|id| id.0),
-        release: request.release_reservation_id.map(|id| id.0),
-        offline: false,
+        reservation: request.reservation_id.map(|id| id.0),
+        offer: request.offer_id.map(|id| id.0),
+        despite: request.despite.iter().map(|id| id.0).collect(),
     };
-    reservations::at_sale(ctx, &item.relation, desk).await?;
-    let known = [&request.offer_id, &request.release_offer_id].map(|id| id.as_ref().map(|id| id.0));
-    offers::assert_not_agreed(ctx, item.relation.id, &known).await?;
+    claims::at_sale(ctx, &item.relation, desk).await?;
     let price = online_price(ctx, &item, request).await?;
     let direct = item.event.resolved_features().direct_sale;
     book(ctx, item, price, desk_sale, direct).await
@@ -1331,13 +1329,10 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             };
             match checked {
                 Ok((item, price)) => {
-                    // The buyer has the item: the sale counts, whoever reserved it since
-                    let desk = AtSale {
-                        pickup: request.reservation_id.map(|id| id.0),
-                        offline: true,
-                        ..AtSale::default()
-                    };
-                    reservations::at_sale(ctx, &item.relation, desk).await?;
+                    // The buyer has the item: the sale counts, whoever it was promised to since
+                    if let Some(reservation) = request.reservation_id {
+                        reservations::pick_up(ctx, item.relation.id, reservation.0).await?;
+                    }
                     let direct = sale
                         .direct_sale
                         .unwrap_or_else(|| item.event.resolved_features().direct_sale);

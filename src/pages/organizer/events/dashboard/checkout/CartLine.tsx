@@ -1,21 +1,25 @@
-import { AlertTriangle, HandCoins, Loader2, StickyNote, Trash2 } from 'lucide-react';
+import { AlertTriangle, Loader2, StickyNote, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../../components/ui/button';
-import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { ImageWithFallback } from '../../../../../components/ui/image-with-fallback';
 import { InfoTip } from '../../../../../components/ui/info-tip';
 import { Input } from '../../../../../components/ui/input';
-import { Notice } from '../../../../../components/ui/notice';
-import { dateLocale } from '../../../../../i18n/format';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
 import type { Id } from '../../../../../lib/api/types';
-import type { CartEntry, PriceChoice } from '../../../../../lib/checkout';
+import {
+  claimsOn,
+  type CartEntry,
+  type ClaimId,
+  type PriceChoice,
+} from '../../../../../lib/checkout';
 import { formatItemPrice } from '../../../../../lib/productDisplay';
 import { cn, formatPrice } from '../../../../../lib/utils';
 import { commissionOf, leastCommissionApplies } from '../../../../../shared/commission';
+import { ClaimNotice } from './ClaimNotice';
 import type { Desk, ResolvedLine } from './desk';
+import { useClaimQuestion } from './useClaimQuestion';
 
 /** Why an item that is not on sale cannot be sold (#480) */
 const PROBLEM_OF_STATUS = {
@@ -109,38 +113,16 @@ export function CartLine({
   const { t } = useTranslation('organizer');
   const { item, offers, noCopy, waits } = useItem(entry.productId);
 
-  // Held for somebody (#430): sold with their reservation, or on purpose to somebody else
-  const held = item?.reservation;
-  const pickedUp = !!held && held._id === entry.pickup?.id;
-  const released = !!held && held._id === entry.releaseFrom;
-  const heldForOther = !!held && !pickedUp && !released && held.until > Date.now();
-  const holdProblem = !held
-    ? ''
-    : held.number === undefined
-      ? t('checkout.reservation.pending', {
-          time: new Date(held.until).toLocaleTimeString(dateLocale(), {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-        })
-      : t('checkout.reservation.held', { number: held.number, name: held.name });
-
-  // A price agreed with somebody (#474): the desk asks who buys before it takes any money
-  const agreed = offers?.find(({ _id }) => _id !== entry.choice && _id !== entry.releaseOffer);
-  const releasedOffer = offers?.find(
-    ({ _id }) => _id !== entry.choice && _id === entry.releaseOffer
-  );
-  const agreedPrice = formatPrice(Math.min(agreed?.amount ?? 0, item?.listPrice ?? 0));
-  const agreedQuestion =
-    agreed &&
-    (agreed.code
-      ? t('checkout.agreed.question', {
-          name: agreed.buyerName,
-          price: agreedPrice,
-          code: agreed.code,
-        })
-      : t('checkout.agreed.questionNoCode', { name: agreed.buyerName, price: agreedPrice }));
-  const releaseOfferId = releasedOffer?._id;
+  // Promised to somebody: the desk asks who buys before it takes any money
+  const question = useClaimQuestion();
+  const claims = item && offers ? claimsOn(item, offers, entry, Date.now()) : [];
+  const ignored = claims.filter(({ id }) => entry.despite?.includes(id));
+  const claim = item?.status === 'available' ? claims.find((c) => !ignored.includes(c)) : undefined;
+  const claimQuestion = claim && question(claim);
+  // By another desk or online meanwhile, not by a choice in this cart
+  const claimedOutside = claim?.kind === 'reservation';
+  const pickup = item?.reservation && item.reservation._id === entry.pickup?.id;
+  const despite = ignored.map(({ id }) => id).join(' ');
 
   const negotiated = Number(entry.negotiatedInput.replace(',', '.'));
   const line = useMemo<ResolvedLine | undefined>(() => {
@@ -157,15 +139,13 @@ export function CartLine({
     if (item.status !== 'available') {
       return problem(t(`checkout.problem.${PROBLEM_OF_STATUS[item.status]}`), true);
     }
-    if (heldForOther) return problem(holdProblem, true);
     // Not sellable before it is known whether a price is agreed
     if (offers === undefined) return undefined;
-    if (agreedQuestion) return problem(agreedQuestion);
+    if (claimQuestion) return problem(claimQuestion, claimedOutside);
     const request = {
       eventProductId: item.eventProductId,
-      ...(pickedUp && { reservationId: item.reservation?._id }),
-      ...(released && { releaseReservationId: item.reservation?._id }),
-      ...(releaseOfferId && { releaseOfferId }),
+      ...(pickup && { reservationId: item.reservation?._id }),
+      ...(despite && { despite: despite.split(' ') as ClaimId[] }),
     };
     const sale = {
       title: item.title,
@@ -217,19 +197,17 @@ export function CartLine({
     negotiated,
     noCopy,
     directSale,
-    heldForOther,
-    holdProblem,
-    pickedUp,
-    released,
-    agreedQuestion,
-    releaseOfferId,
+    claimQuestion,
+    claimedOutside,
+    pickup,
+    despite,
     t,
   ]);
 
   useEffect(() => onResolved(entry.productId, line), [entry.productId, line, onResolved]);
 
   /** Nothing is wrong with the item, there is just something to ask */
-  const asksWho = !!agreedQuestion && line?.ok === false && line.problem === agreedQuestion;
+  const asksWho = !!claimQuestion && line?.ok === false && line.problem === claimQuestion;
 
   const [expanded, setExpanded] = useState(false);
   const hasOptions =
@@ -407,7 +385,7 @@ export function CartLine({
               </option>
               {offers?.map((offer) => (
                 <option key={offer._id} value={offer._id}>
-                  {t('checkout.agreed.option', {
+                  {t('checkout.claim.option', {
                     name: offer.buyerName,
                     price: formatPrice(Math.min(offer.amount, item.listPrice)),
                   })}
@@ -438,94 +416,40 @@ export function CartLine({
           </div>
         )}
 
-        {asksWho && item && agreed && (
-          <Notice variant="warning" icon={HandCoins} data-testid="checkout-agreed">
-            <p className="font-medium">{agreedQuestion}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-foreground">
-              <Button
-                size="sm"
-                onClick={() => {
-                  onChange({ choice: agreed._id });
-                  returnFocus?.();
-                }}
-              >
-                {t('checkout.agreed.yes', { price: agreedPrice })}
-              </Button>
-              <ConfirmDialog
-                trigger={
-                  <Button size="sm" variant="outline">
-                    {t('checkout.agreed.no')}
-                  </Button>
-                }
-                title={t('checkout.agreed.sellAnywayTitle')}
-                description={t('checkout.agreed.sellAnywayText', {
-                  title: item.title,
-                  name: agreed.buyerName,
-                  price: agreedPrice,
-                })}
-                confirmLabel={t('checkout.reservation.sellAnyway')}
-                destructive
-                onConfirm={() =>
-                  onChange({
-                    releaseOffer: agreed._id,
-                    ...(entry.choice !== 'negotiated' && { choice: 'list' as const }),
-                  })
-                }
-                onCloseAutoFocus={(event) => {
-                  if (!returnFocus) return;
-                  event.preventDefault();
-                  returnFocus();
-                }}
-              />
-            </div>
-          </Notice>
+        {asksWho && claim && (
+          <ClaimNotice
+            claim={claim}
+            title={title}
+            returnFocus={returnFocus}
+            onBuyer={() =>
+              claim.kind === 'agreed' ? onChange({ choice: claim.id }) : onCallUp(claim.id)
+            }
+            onDespite={() =>
+              onChange({
+                despite: [...(entry.despite ?? []), claim.id],
+                // An agreed price that went meanwhile is no choice any more
+                ...(entry.choice !== 'negotiated' &&
+                  claim.kind === 'agreed' && { choice: 'list' as const }),
+              })
+            }
+          />
         )}
         {line && !line.ok && !asksWho && (
           <p className="flex items-center gap-1 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" /> {line.problem}
           </p>
         )}
-        {heldForOther && line && !line.ok && item.status === 'available' && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {held.number !== undefined && (
-              <Button size="sm" onClick={() => onCallUp(held._id)}>
-                {t('checkout.reservation.callUpNumber', { number: held.number })}
-              </Button>
-            )}
-            <ConfirmDialog
-              trigger={
-                <Button size="sm" variant="outline">
-                  {t('checkout.reservation.sellAnyway')}
-                </Button>
-              }
-              title={t('checkout.reservation.sellAnywayTitle')}
-              description={t(
-                held.number === undefined
-                  ? 'checkout.reservation.sellAnywayPending'
-                  : 'checkout.reservation.sellAnywayText',
-                { title: item.title, name: held.name }
+        {line?.ok &&
+          ignored.map(({ id, kind, name }) => (
+            <p key={id} className="text-sm text-warning-soft-foreground">
+              {t(
+                kind === 'agreed' ? 'checkout.claim.ignoredAgreed' : 'checkout.claim.ignoredHeld',
+                {
+                  name,
+                }
               )}
-              confirmLabel={t('checkout.reservation.sellAnyway')}
-              destructive
-              onConfirm={() => onChange({ releaseFrom: held._id })}
-              onCloseAutoFocus={(event) => {
-                if (!returnFocus) return;
-                event.preventDefault();
-                returnFocus();
-              }}
-            />
-          </div>
-        )}
-        {released && line?.ok && (
-          <p className="text-sm text-warning-soft-foreground">
-            {t('checkout.reservation.released', { name: held.name })}
-          </p>
-        )}
-        {releasedOffer && line?.ok && (
-          <p className="text-sm text-warning-soft-foreground">
-            {t('checkout.agreed.released', { name: releasedOffer.buyerName })}
-          </p>
-        )}
+            </p>
+          ))}
       </div>
     </li>
   );

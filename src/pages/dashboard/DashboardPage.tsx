@@ -39,7 +39,7 @@ import { EventApprovalBadge } from '../../components/events/EventApprovalBadge';
 import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
 import { DiscountPhase } from '../../components/events/DiscountPhase';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
-import { resolveEventFeatures } from '../../shared/eventFeatures';
+import { resolveEventFeatures, sellerDates } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
 import { eventDraftTitle } from '../../lib/eventDraft';
 import { MyBazaars } from '../../components/participation/MyBazaars';
@@ -142,7 +142,11 @@ function SellerOverview() {
     : 0;
   const seller = next ? sales?.find((group) => group.event._id === next._id) : undefined;
   const started = !!next && next.startDate <= Date.now();
-  const dropoff = next?.sellerLogistics?.dropoffStart;
+  // The next drop-off, after all of them the last one
+  const dropoffs = next ? sellerDates(next, 'dropoff') : [];
+  const dropoff = (
+    dropoffs.find((date) => (date.end ?? date.start) > Date.now()) ?? dropoffs.at(-1)
+  )?.start;
   // Sellers stand at their items: they set up instead of handing in (#299)
   const direct = !!next && resolveEventFeatures(next).directSale;
 

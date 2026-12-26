@@ -4,9 +4,7 @@ import { useChange } from '../../hooks/useChange';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
-import { berlinDayAt } from '../../shared/berlinTime';
 import {
-  berlinInput,
   berlinTimestamp,
   generateSlots,
   MAX_SLOT_CAPACITY,
@@ -53,14 +51,7 @@ export function SlotGeneratorDialog({
   const id = useId();
   const add = useMutation(api.slots.add);
   const { run, busy } = useChange();
-  const [window, setWindow] = useState(() => {
-    const suggested = suggestWindow(event, purpose);
-    const last = existing.at(-1);
-    // Whoever adds more most likely needs the next day
-    return last
-      ? { ...suggested, day: berlinInput(berlinDayAt(last.start, 1, 12 * 60)).day }
-      : suggested;
-  });
+  const [window, setWindow] = useState(() => suggestWindow(event, purpose, existing));
   const [every, setEvery] = useState(30);
   const [places, setPlaces] = useState('10');
 

@@ -603,7 +603,8 @@ impl Demo<'_> {
             None => (None, None, None, None, None),
         };
         sql_exec!(self.ctx.conn(), "UPDATE events SET start_date = $2, end_date = $3,
-               dropoff_start = $4, dropoff_end = $5, pickup_start = $6, pickup_end = $7, logistics_note = $8,
+               dropoff_start = $4, dropoff_end = $5, pickup_start = $6, pickup_end = $7, welcome_text = $8,
+               welcome_in_reminders = $8 IS NOT NULL,
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
                    to_jsonb((extract(epoch FROM least($2 + ($3 - $2) / 2, $9::timestamptz - interval '30 minutes')) * 1000)::bigint))

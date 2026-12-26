@@ -24,7 +24,7 @@ import { TeamScanner } from '../../../../components/scanner/TeamScanner';
 import { WalkInProductDialog } from '../../../../components/walkIn/WalkInProductDialog';
 import { WalkInImportDialog } from '../../../../components/walkIn/WalkInImportDialog';
 import { UnifiedReturnDialog } from '../../../../components/products/UnifiedReturnDialog';
-import { resolveEventFeatures } from '../../../../shared/eventFeatures';
+import { resolveEventFeatures, sellerTimes } from '../../../../shared/eventFeatures';
 import { InventoryConfirmDialog } from './components/InventoryConfirmDialog';
 import { LeftoversDialog, type LeftoversAction } from './components/LeftoversDialog';
 import { leftoversOf } from './components/leftovers';
@@ -271,8 +271,7 @@ export function ProductManagementPage() {
         : [];
   const rejectSellerCount = new Set(rejectTargets.map((p) => p.vendorId)).size;
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
-  const dropoffEnd = event?.sellerLogistics?.dropoffEnd;
-  const pickupEnd = event?.sellerLogistics?.pickupEnd;
+  const { dropoffEnd, pickupEnd } = sellerTimes(event ?? {});
   const now = useNowPassing([event?.startDate, event?.endDate, dropoffEnd, pickupEnd]);
   // Without the right to the sellers' data the backend sends none
   const hasContact =

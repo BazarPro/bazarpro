@@ -1,3 +1,4 @@
+import { sellerDates, type DatedEvent } from './eventFeatures';
 import type { Doc, Id } from '../lib/api/types';
 import type { HelperPermission, Locale } from './constants';
 import {
@@ -174,14 +175,30 @@ export function openingHours(start: number, end: number): { starts: number; ends
         : berlinDayAt(start, day, daily ? to : day === 0 ? Math.max(EVENING, from) : EVENING),
   })).filter(({ starts, ends }) => ends > starts);
 }
+
+/** Every drop-off and pickup; without own times an hour before and after the sale. */
+function sellerSpans(event: EventTimes) {
+  const { startDate, endDate } = event;
+  const spans = (kind: 'dropoff' | 'pickup', starts: number, ends: number) => {
+    const dates = sellerDates(event, kind);
+    return dates.length > 0
+      ? dates.map((date) => ({ starts: date.start, ends: date.end ?? ends }))
+      : [{ starts, ends }];
+  };
+  return {
+    dropoffs: spans('dropoff', startDate - hour, startDate),
+    pickups: spans('pickup', endDate, endDate + hour),
+  };
+}
+
 export function suggestedTasks(
   event: PlanningEvent,
   labels: Record<'setup' | 'intake' | 'checkout' | 'cafe' | 'pickup' | 'cleanup', string>
 ) {
-  const { startDate: start, endDate: end, sellerLogistics: l } = event;
+  const { startDate: start, endDate: end } = event;
   const direct = event.features?.directSale;
-  const intake = l?.dropoffStart ?? start - hour;
-  const pickup = l?.pickupEnd ?? end + hour;
+  const { dropoffs, pickups } = sellerSpans(event);
+  const lastPickup = pickups[pickups.length - 1];
   const tasks: TaskDetails[] = [];
   function add(title: string, starts: number, ends: number, capacity: number) {
     if (ends > starts)
@@ -198,19 +215,18 @@ export function suggestedTasks(
         external: false,
       });
   }
-  add(labels.setup, direct ? intake : intake - hour, direct ? (l?.dropoffEnd ?? start) : intake, 4);
-  if (!direct) add(labels.intake, intake, l?.dropoffEnd ?? start, 6);
+  for (const { starts, ends } of dropoffs) {
+    if (direct) add(labels.setup, starts, ends, 4);
+    else add(labels.setup, starts - hour, starts, 4);
+  }
+  if (!direct) for (const { starts, ends } of dropoffs) add(labels.intake, starts, ends, 6);
   for (const { starts, ends } of openingHours(start, end)) {
     add(labels.checkout, starts, ends, 4);
     add(labels.cafe, starts, ends, 3);
   }
-  if (!direct) add(labels.pickup, l?.pickupStart ?? end, pickup, 4);
-  add(
-    labels.cleanup,
-    direct ? (l?.pickupStart ?? end) : pickup,
-    direct ? pickup : pickup + hour,
-    4
-  );
+  if (!direct) for (const { starts, ends } of pickups) add(labels.pickup, starts, ends, 4);
+  if (direct) for (const { starts, ends } of pickups) add(labels.cleanup, starts, ends, 4);
+  else add(labels.cleanup, lastPickup.ends, lastPickup.ends + hour, 4);
   return tasks;
 }
 
@@ -224,20 +240,20 @@ export function splitTask(task: TaskDetails, minutes: number) {
   return rows;
 }
 
-type EventTimes = Pick<PlanningEvent, 'startDate' | 'endDate' | 'sellerLogistics'>;
+type EventTimes = Pick<PlanningEvent, 'startDate' | 'endDate'> & DatedEvent;
 export type PhaseName = 'dropoff' | 'sale' | 'pickup';
 type Phase = { name: PhaseName; starts: number; ends: number };
 
-/** Drop-off, the sale of each day and pickup; without own times an hour before and after. */
-export function phasesOf({ startDate, endDate, sellerLogistics: l }: EventTimes): Phase[] {
+/** The drop-offs, the sale of each day and the pickups. */
+export function phasesOf(event: EventTimes): Phase[] {
+  const { dropoffs, pickups } = sellerSpans(event);
   const phases: Phase[] = [
-    {
-      name: 'dropoff',
-      starts: l?.dropoffStart ?? startDate - hour,
-      ends: l?.dropoffEnd ?? startDate,
-    },
-    ...openingHours(startDate, endDate).map((day) => ({ name: 'sale' as const, ...day })),
-    { name: 'pickup', starts: l?.pickupStart ?? endDate, ends: l?.pickupEnd ?? endDate + hour },
+    ...dropoffs.map((span) => ({ name: 'dropoff' as const, ...span })),
+    ...openingHours(event.startDate, event.endDate).map((day) => ({
+      name: 'sale' as const,
+      ...day,
+    })),
+    ...pickups.map((span) => ({ name: 'pickup' as const, ...span })),
   ];
   return phases.filter(({ starts, ends }) => ends > starts);
 }

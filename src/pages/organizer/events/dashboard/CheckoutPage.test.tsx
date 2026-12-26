@@ -817,9 +817,11 @@ describe('CheckoutPage', () => {
       renderPage();
       scan('jack');
       const line = screen.getByTestId('checkout-line');
-      expect(within(line).getByText('Reserviert für Nr. 7 (Erika Muster)')).toBeInTheDocument();
+      expect(
+        within(line).getByText('Reserviert für Nr. 7 (Erika Muster). Ist das der Käufer?')
+      ).toBeInTheDocument();
       expect(received()).toBeDisabled();
-      fireEvent.click(within(line).getByRole('button', { name: 'Trotzdem verkaufen' }));
+      fireEvent.click(within(line).getByRole('button', { name: 'An jemand anderen verkaufen' }));
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Trotzdem verkaufen' })
       );
@@ -827,14 +829,14 @@ describe('CheckoutPage', () => {
         screen.getByText('Wird trotz der Reservierung von Erika Muster verkauft')
       ).toBeInTheDocument();
       expect(await sold()).toEqual([
-        expect.objectContaining({ eventProductId: 'ep1', releaseReservationId: 'r1' }),
+        expect.objectContaining({ eventProductId: 'ep1', despite: ['r1'] }),
       ]);
     });
 
     it('scanned one by one, the rest comes along on request', () => {
       renderPage();
       scan('jack');
-      fireEvent.click(screen.getByRole('button', { name: 'Nr. 7 abrufen' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, Nr. 7 abrufen' }));
       expect(screen.getAllByTestId('checkout-line')).toHaveLength(2);
       fireEvent.click(screen.getAllByRole('button', { name: 'Aus dem Warenkorb' })[0]);
       expect(screen.getByText(/Erika Muster: 1 von 2 Artikeln/)).toBeInTheDocument();
@@ -870,7 +872,7 @@ describe('CheckoutPage', () => {
       answer([OFFER]);
       renderPage();
       scan('hose');
-      expect(screen.getByTestId('checkout-agreed')).toHaveTextContent(
+      expect(screen.getByTestId('checkout-claim')).toHaveTextContent(
         'Für Erika Muster sind 4,50 € vereinbart (Code 4711). Ist das der Käufer?'
       );
       expect(received()).toBeDisabled();
@@ -891,7 +893,7 @@ describe('CheckoutPage', () => {
       expect(
         screen.getByText('Wird trotz der Vereinbarung mit Erika Muster verkauft')
       ).toBeInTheDocument();
-      expect(await sold()).toEqual([{ eventProductId: 'ep2', releaseOfferId: 'o1' }]);
+      expect(await sold()).toEqual([{ eventProductId: 'ep2', despite: ['o1'] }]);
     });
 
     it('asks again when the desk goes back to the price on the label', () => {
@@ -902,7 +904,7 @@ describe('CheckoutPage', () => {
       fireEvent.change(screen.getByRole('combobox', { name: 'Preis' }), {
         target: { value: 'list' },
       });
-      expect(screen.getByTestId('checkout-agreed')).toBeInTheDocument();
+      expect(screen.getByTestId('checkout-claim')).toBeInTheDocument();
       expect(received()).toBeDisabled();
     });
 
@@ -1406,7 +1408,7 @@ describe('CheckoutPage without internet (app)', () => {
     renderPage();
     await screen.findByText('Offline', {}, { timeout: 3000 });
     scan('jack');
-    expect(screen.getByTestId('checkout-agreed')).toHaveTextContent(question);
+    expect(screen.getByTestId('checkout-claim')).toHaveTextContent(question);
     expect(received()).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Ja, 4,50 €' }));
     fireEvent.click(received());

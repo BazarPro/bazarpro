@@ -1,18 +1,24 @@
-import { CalendarDays, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { get, useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../../components/ui/button';
 import { FieldError } from '../../../../components/ui/field-error';
-import { InfoTip } from '../../../../components/ui/info-tip';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
+import { NativeSelect } from '../../../../components/ui/native-select';
 import { splitLocal } from '../../../../lib/eventDates';
-import { MAX_EXTRA_DATES, MAX_EXTRA_DATE_TEXT } from '../../../../shared/eventFeatures';
+import {
+  DATE_KINDS,
+  MAX_EXTRA_DATES,
+  MAX_EXTRA_DATE_TEXT,
+  type DateKind,
+} from '../../../../shared/eventFeatures';
+import { slotLabel } from '../../../../shared/timeSlots';
 import { TimeRangeFields } from './TimeRangeFields';
 
 const NAME = 'features.extraDates';
 
-/** Further dates of the bazaar (#422), only announced on its page. */
+/** More dates of the bazaar (#422) after the first drop-off and the first pickup. */
 export function EditEventExtraDates() {
   const { t } = useTranslation('organizer');
   const {
@@ -23,20 +29,19 @@ export function EditEventExtraDates() {
   } = useFormContext();
   const { fields, append, remove } = useFieldArray({ control, name: NAME });
   const day = splitLocal(watch('startDate') as string | undefined).date;
+  const directSale = !!watch('features.directSale');
+  const kindName = (kind: DateKind) =>
+    t(`slots.purpose.${slotLabel(kind, directSale)}`, { ns: 'events' });
 
   return (
-    <section className="space-y-3">
-      <h3 className="flex items-center gap-1.5 font-sans text-sm font-medium">
-        <CalendarDays className="h-4 w-4 text-primary" />
-        {t('extraDates.title')}
-        <InfoTip>{t('extraDates.info')}</InfoTip>
-      </h3>
+    <>
       {fields.length > 0 && (
         <ul className="space-y-3">
           {fields.map((field, index) => {
             const path = `${NAME}.${index}`;
             const id = `extraDate${index}`;
             const label = ((watch(`${path}.label`) as string | undefined) ?? '').trim();
+            const kind = (watch(`${path}.kind`) as DateKind | '' | undefined) || undefined;
             const message = (key: string) =>
               (get(errors, `${path}.${key}`) as { message?: string } | undefined)?.message;
             const labelError = message('label');
@@ -45,15 +50,15 @@ export function EditEventExtraDates() {
               <li key={field.id} className="space-y-4 rounded-lg border p-4">
                 <div className="flex items-end gap-2">
                   <div className="min-w-0 flex-1 space-y-2">
-                    <Label htmlFor={`${id}Label`}>{t('extraDates.label')}</Label>
-                    <Input
-                      id={`${id}Label`}
-                      maxLength={MAX_EXTRA_DATE_TEXT}
-                      placeholder={t('extraDates.labelPlaceholder')}
-                      aria-invalid={!!labelError}
-                      aria-describedby={labelError ? `${id}LabelError` : undefined}
-                      {...register(`${path}.label`)}
-                    />
+                    <Label htmlFor={`${id}Kind`}>{t('extraDates.kind')}</Label>
+                    <NativeSelect id={`${id}Kind`} {...register(`${path}.kind`)}>
+                      {DATE_KINDS.map((option) => (
+                        <option key={option} value={option}>
+                          {kindName(option)}
+                        </option>
+                      ))}
+                      <option value="">{t('extraDates.other')}</option>
+                    </NativeSelect>
                   </div>
                   <Button
                     type="button"
@@ -61,12 +66,29 @@ export function EditEventExtraDates() {
                     size="icon"
                     className="text-muted-foreground hover:text-destructive"
                     aria-label={t('extraDates.remove', {
-                      label: label || t('extraDates.unnamed', { number: index + 1 }),
+                      label:
+                        label ||
+                        (kind ? kindName(kind) : t('extraDates.unnamed', { number: index + 1 })),
                     })}
                     onClick={() => remove(index)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${id}Label`}>
+                    {t(kind ? 'extraDates.labelOptional' : 'extraDates.label')}
+                  </Label>
+                  <Input
+                    id={`${id}Label`}
+                    maxLength={MAX_EXTRA_DATE_TEXT}
+                    placeholder={t(
+                      kind ? 'extraDates.kindPlaceholder' : 'extraDates.labelPlaceholder'
+                    )}
+                    aria-invalid={!!labelError}
+                    aria-describedby={labelError ? `${id}LabelError` : undefined}
+                    {...register(`${path}.label`)}
+                  />
                 </div>
                 <FieldError id={`${id}LabelError`}>{labelError}</FieldError>
                 <TimeRangeFields
@@ -98,8 +120,8 @@ export function EditEventExtraDates() {
           size="sm"
           onClick={() =>
             append(
-              { label: '', start: '', end: '', place: '' },
-              { focusName: `${NAME}.${fields.length}.label` }
+              { kind: '', label: '', start: '', end: '', place: '' },
+              { focusName: `${NAME}.${fields.length}.kind` }
             )
           }
         >
@@ -107,6 +129,6 @@ export function EditEventExtraDates() {
           {t('extraDates.add')}
         </Button>
       )}
-    </section>
+    </>
   );
 }

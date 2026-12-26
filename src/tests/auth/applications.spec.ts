@@ -32,7 +32,8 @@ test('sellers apply, the team decides, and only who is in reads the welcome', as
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}/settings?tab=registration`);
   await page.getByRole('checkbox', { name: 'Verkäufer bewerben sich um einen Platz' }).click();
-  await page.getByLabel('Willkommenstext für Verkäufer').fill(WELCOME);
+  await page.getByRole('tab', { name: 'Abgabe', exact: true }).click();
+  await page.getByLabel('Text an deine Verkäufer').fill(WELCOME);
   // How the sellers will see it
   await expect(page.getByTestId('welcome-text')).toContainText(WELCOME);
   await page.getByRole('button', { name: 'Speichern' }).click();

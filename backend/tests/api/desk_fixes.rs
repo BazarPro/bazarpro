@@ -167,7 +167,7 @@ async fn an_agreed_price_is_not_sold_away_in_silence(db: PgPool) {
     for request in [
         json!({ "eventProductId": relation }),
         json!({ "eventProductId": relation, "negotiatedPrice": 11 }),
-        json!({ "eventProductId": relation, "releaseOfferId": Uuid::new_v4() }),
+        json!({ "eventProductId": relation, "despite": [Uuid::new_v4()] }),
     ] {
         let refused = desk.cart(json!([request]), None).await;
         assert_eq!(refused.body["cause"]["code"], "checkout.priceAgreed");
@@ -209,7 +209,7 @@ async fn an_agreed_price_is_not_sold_away_in_silence(db: PgPool) {
 
     // On purpose to somebody else, at the full price
     desk.cart(
-        json!([{ "eventProductId": relation, "releaseOfferId": offer }]),
+        json!([{ "eventProductId": relation, "despite": [offer] }]),
         None,
     )
     .await

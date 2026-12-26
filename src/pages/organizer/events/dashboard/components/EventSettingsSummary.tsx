@@ -9,6 +9,7 @@ import {
   getReservationState,
   resolveEventFeatures,
 } from '../../../../../shared/eventFeatures';
+import { slotLabel } from '../../../../../shared/timeSlots';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import { formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { Badge } from '../../../../../components/ui/badge';
@@ -288,8 +289,14 @@ export function EventSettingsSummary({
           ? formatRange(logistics.pickupStart, logistics.pickupEnd)
           : t('summary.notGiven')}
       </Row>,
-      ...(features.extraDates ?? []).map(({ label, start, end, place }) => (
-        <Row key={`${label} ${start}`} label={label}>
+      ...(features.extraDates ?? []).map(({ kind, label, start, end, place }) => (
+        <Row
+          key={`${kind} ${label} ${start}`}
+          label={
+            label ||
+            t(`slots.purpose.${slotLabel(kind ?? 'entry', features.directSale)}`, { ns: 'events' })
+          }
+        >
           {[formatRange(start, end), place].filter(Boolean).join(', ')}
         </Row>
       )),

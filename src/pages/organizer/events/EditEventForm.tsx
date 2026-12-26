@@ -23,15 +23,15 @@ import { EditEventContact } from './components/EditEventContact';
 import { EditEventAccess } from './components/EditEventAccess';
 import { EditEventMapSection } from './components/EditEventMapSection';
 import { EditEventDocuments } from './components/EditEventDocuments';
-import { EditEventWelcome } from './components/EditEventWelcome';
 import { EditEventFeatures } from './components/EditEventFeatures';
 import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
 import { followEventDates, followExtraDates, type EventTimes } from '../../../lib/eventDates';
 import { EditEventSellerInfo } from './components/EditEventSellerInfo';
-import { logisticsFromForm } from '../../../lib/sellerLogistics';
+import { datesFromForm, isComplete, logisticsFromForm } from '../../../lib/sellerLogistics';
 import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
+  DATE_KINDS,
   MAX_EXTRA_DATES,
   MAX_EXTRA_DATE_TEXT,
   MAX_DONATION_PURPOSE,
@@ -196,6 +196,8 @@ const buildEventSchema = (
       vendorLimit: z.number().optional().or(z.nan()),
       /** For those who joined (#447) */
       welcomeText: z.string().max(TEXT_LIMITS.eventWelcome).optional(),
+      /** Also in the mails before and after the bazaar */
+      welcomeInReminders: z.boolean().optional(),
       coverImageFile: z.any().optional(),
       removeCoverImage: z.boolean().optional(),
       coverTemplate: z.string().optional(),
@@ -234,16 +236,18 @@ const buildEventSchema = (
         timeSlots: z.boolean(),
         extraDates: z
           .array(
-            z.object({
-              label: z
-                .string()
-                .trim()
-                .min(1, zodMessage('extraDates.labelRequired', 'organizer'))
-                .max(MAX_EXTRA_DATE_TEXT),
-              start: z.string(),
-              end: z.string(),
-              place: z.string().trim().max(MAX_EXTRA_DATE_TEXT),
-            })
+            z
+              .object({
+                kind: z.enum(DATE_KINDS).or(z.literal('')).optional(),
+                label: z.string().trim().max(MAX_EXTRA_DATE_TEXT),
+                start: z.string(),
+                end: z.string(),
+                place: z.string().trim().max(MAX_EXTRA_DATE_TEXT),
+              })
+              .refine(({ kind, label }) => kind || label, {
+                ...zodMessage('extraDates.labelRequired', 'organizer'),
+                path: ['label'],
+              })
           )
           .max(MAX_EXTRA_DATES)
           .superRefine((dates, ctx) =>
@@ -421,7 +425,6 @@ const buildEventSchema = (
         dropoffEnd: z.string(),
         pickupStart: z.string(),
         pickupEnd: z.string(),
-        note: z.string().max(2000, zodMessage('form.noteMax', 'organizer')),
         // A window switched off keeps its times here, but they are not saved
         dropoffOff: z.boolean().optional(),
         pickupOff: z.boolean().optional(),
@@ -493,7 +496,10 @@ const buildEventSchema = (
           startDate: new Date(startDate).getTime(),
           endDate: new Date(endDate).getTime(),
           sellerLogistics: logisticsFromForm(sellerLogistics),
-          features: { itemRegistrationEndsAt: timeFromForm(true, features.itemRegistrationEndsAt) },
+          features: {
+            itemRegistrationEndsAt: timeFromForm(true, features.itemRegistrationEndsAt),
+            extraDates: datesFromForm(features.extraDates.filter(isComplete)),
+          },
         });
         return (
           !Number.isFinite(deadline) || new Date(features.registrationStartsAt).getTime() < deadline
@@ -682,7 +688,8 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     donationPurpose: features.donationPurpose ?? '',
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
-    extraDates: (features.extraDates ?? []).map(({ label, start, end, place }) => ({
+    extraDates: (features.extraDates ?? []).map(({ kind, label, start, end, place }) => ({
+      kind: kind ?? ('' as const),
       label,
       start: formatForDateTimeLocal(start),
       end: formatForDateTimeLocal(end),
@@ -793,12 +800,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
     // Always sent: an empty list removes them
-    extraDates: features.extraDates.map(({ label, start, end, place }) => ({
-      label: label.trim(),
-      start: new Date(start).getTime(),
-      end: new Date(end).getTime(),
-      place: place.trim() || undefined,
-    })),
+    extraDates: datesFromForm(features.extraDates),
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields,
     maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
@@ -932,7 +934,6 @@ function logisticsToForm(stored: StoredLogistics | undefined, withTimes = true):
     dropoffEnd: time(stored?.dropoffEnd),
     pickupStart: time(stored?.pickupStart),
     pickupEnd: time(stored?.pickupEnd),
-    note: stored?.note ?? '',
     // Saved without times: the window was switched off
     dropoffOff: !!stored && withTimes && !stored.dropoffStart && !stored.dropoffEnd,
     pickupOff: !!stored && withTimes && !stored.pickupStart && !stored.pickupEnd,
@@ -975,9 +976,8 @@ const SECTION_FIELDS = {
     'features.registrationStartsAt',
     'features.registrationEndsAt',
     'features.allowedPostalCodes',
-    'welcomeText',
   ],
-  logistics: ['sellerLogistics', 'features.extraDates'],
+  logistics: ['sellerLogistics', 'features.extraDates', 'welcomeText'],
   details: ['description', 'contactInfo'],
 } as const;
 type SectionKey = keyof typeof SECTION_FIELDS;
@@ -1448,15 +1448,12 @@ function EventSection({
               bare
             />
             {editing ? (
-              <>
-                <EditEventRegion />
-                <EditEventWelcome />
-              </>
+              <EditEventRegion />
             ) : (
               // Private sellers, fixed data and postal codes: rarely needed, folded. A plain
               // wrapper: the row padding of FORM_ROWS goes around the box, not into it
               <div>
-                <AdvancedDisclosure fields={['features.allowedPostalCodes', 'welcomeText']}>
+                <AdvancedDisclosure fields={['features.allowedPostalCodes']}>
                   <div className={cn(FORM_ROWS, 'p-5 sm:p-6')}>
                     <EditEventFeatures
                       parts={['registration']}
@@ -1465,7 +1462,6 @@ function EventSection({
                       bare
                     />
                     <EditEventRegion />
-                    <EditEventWelcome />
                   </div>
                 </AdvancedDisclosure>
               </div>
@@ -1621,6 +1617,7 @@ export function EditEventForm({
       accessCode: event ? event.accessCode : '',
       vendorLimit: event ? event.vendorLimit : undefined,
       welcomeText: event?.welcomeText ?? '',
+      welcomeInReminders: event?.welcomeInReminders ?? false,
       coverImageFile: undefined,
       removeCoverImage: false,
       coverTemplate: eventId ? undefined : DEFAULT_COVER,
@@ -1734,6 +1731,7 @@ export function EditEventForm({
       accessCode: event.accessCode || '',
       vendorLimit: event.vendorLimit,
       welcomeText: event.welcomeText ?? '',
+      welcomeInReminders: event.welcomeInReminders ?? false,
       coverImageFile: undefined,
       removeCoverImage: false,
       eventMapImageFile: undefined,
@@ -1780,6 +1778,7 @@ export function EditEventForm({
         accessCode: template.accessCode || '',
         vendorLimit: template.vendorLimit,
         welcomeText: page?.welcomeText ?? '',
+        welcomeInReminders: page?.welcomeInReminders ?? false,
         coverImageFile: undefined,
         removeCoverImage: false,
         coverTemplate: template.coverImage ? undefined : DEFAULT_COVER,
@@ -2161,6 +2160,7 @@ export function EditEventForm({
           accessCode?: string;
           vendorLimit?: number;
           welcomeText: string;
+          welcomeInReminders?: boolean;
           clearVendorLimit?: boolean;
           coverImage?: Id<'_storage'>;
           eventMapImage?: Id<'_storage'>;
@@ -2187,6 +2187,7 @@ export function EditEventForm({
           // Empty removes the code; left out it would stay
           accessCode: data.accessCode ?? '',
           welcomeText: data.welcomeText ?? '',
+          welcomeInReminders: data.welcomeInReminders,
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit
@@ -2261,6 +2262,7 @@ export function EditEventForm({
           services: data.services,
           accessCode: data.accessCode || undefined,
           welcomeText: data.welcomeText?.trim() || undefined,
+          welcomeInReminders: data.welcomeInReminders,
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatBerlinRange, formatBerlinTime } from './berlinTime';
-import { copyTasks, leavesPhase, openingHours, type VolunteerPlan } from './volunteers';
+import { copyTasks, leavesPhase, openingHours, phasesOf, type VolunteerPlan } from './volunteers';
 
 const hours = (start: string, end: string) =>
   openingHours(Date.parse(start), Date.parse(end)).map(({ starts, ends }) =>
@@ -37,6 +37,25 @@ describe('openingHours', () => {
   it('leaves a single day and a night alone', () => {
     expect(hours('2027-01-09T10:00+01:00', '2027-01-09T16:00+01:00')).toHaveLength(1);
     expect(hours('2027-01-09T20:00+01:00', '2027-01-10T01:00+01:00')).toHaveLength(1);
+  });
+});
+
+describe('phasesOf', () => {
+  it('has one phase per drop-off, without the night between them', () => {
+    const at = (time: string) => Date.parse(`2027-01-${time}:00+01:00`);
+    const second = { start: at('09T08:00'), end: at('09T09:00') };
+    const phases = phasesOf({
+      startDate: at('09T10:00'),
+      endDate: at('09T14:00'),
+      sellerLogistics: { dropoffStart: at('08T16:00'), dropoffEnd: at('08T19:00') },
+      features: { extraDates: [{ kind: 'dropoff', label: '', ...second }] },
+    });
+    expect(phases.map(({ name, starts }) => [name, formatBerlinTime(starts)])).toEqual([
+      ['dropoff', '16:00'],
+      ['dropoff', '8:00'],
+      ['sale', '10:00'],
+      ['pickup', '14:00'],
+    ]);
   });
 });
 

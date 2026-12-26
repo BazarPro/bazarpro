@@ -70,7 +70,9 @@ function storedEvent(startDate: number) {
       maxItemsPerSeller: 10,
       maxItemsPerCategory: undefined as Record<string, number> | undefined,
     },
-    sellerLogistics: { note: 'Bitte Schloss mitbringen' },
+    welcomeText: 'Bitte Schloss mitbringen',
+    welcomeInReminders: true,
+    sellerLogistics: {},
     coverImageUrl: null,
     eventMapImageUrl: null,
   };
@@ -376,7 +378,8 @@ describe('editing an event', () => {
       commission: 15,
       categories: ['bikes'],
       features: { intakeFee: 2, maxItemsPerSeller: 10, maxDiscountPercent: 30 },
-      sellerLogistics: { note: 'Bitte Schloss mitbringen' },
+      welcomeText: 'Bitte Schloss mitbringen',
+      welcomeInReminders: true,
     });
     expect(await screen.findByTestId('form-saved')).toBeInTheDocument();
   });

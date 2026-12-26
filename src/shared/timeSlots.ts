@@ -7,7 +7,12 @@ import {
   formatBerlinTime,
 } from './berlinTime';
 import type { Locale } from './constants';
-import { resolveEventFeatures, type StoredEventFeatures } from './eventFeatures';
+import {
+  resolveEventFeatures,
+  sellerDates,
+  type SellerTimes,
+  type StoredEventFeatures,
+} from './eventFeatures';
 
 /**
  * Bookable time slots of a bazaar (#427), backend/src/modules/slots.rs. The dates that are
@@ -142,28 +147,39 @@ export interface ScheduledEvent {
   startDate: number;
   endDate: number;
   features?: StoredEventFeatures;
-  sellerLogistics?: {
-    dropoffStart?: number;
-    dropoffEnd?: number;
-    pickupStart?: number;
-    pickupEnd?: number;
-  };
+  sellerLogistics?: SellerTimes;
 }
 
-/** The window the organizer most likely wants slots for: the times entered already. */
-export function suggestWindow(event: ScheduledEvent, purpose: SlotPurpose) {
-  const { dropoffStart, dropoffEnd, pickupStart, pickupEnd } = event.sellerLogistics ?? {};
+/**
+ * The window the organizer most likely wants slots for: the first date entered for this
+ * purpose without any yet, else the day after the last slot.
+ */
+export function suggestWindow(
+  event: ScheduledEvent,
+  purpose: SlotPurpose,
+  existing: readonly SlotTimes[] = []
+) {
   const hour = 3_600_000;
-  const [start, end] = {
-    entry: [event.startDate, event.endDate],
-    dropoff: [dropoffStart ?? event.startDate - 2 * hour, dropoffEnd ?? event.startDate],
-    pickup: [pickupStart ?? event.endDate, pickupEnd ?? event.endDate + hour],
+  const { startDate, endDate } = event;
+  const entered = (purpose === 'entry' ? [] : sellerDates(event, purpose)).map(
+    ({ start, end }) => ({ start, end: end ?? (purpose === 'dropoff' ? startDate : start + hour) })
+  );
+  const entries = resolveEventFeatures(event).extraDates?.filter(({ kind }) => kind === 'entry');
+  const usual = {
+    entry: [...(entries ?? []), { start: startDate, end: endDate }],
+    dropoff: [{ start: startDate - 2 * hour, end: startDate }],
+    pickup: [{ start: endDate, end: endDate + hour }],
   }[purpose];
+  const windows = entered.length > 0 ? entered : usual;
+  const free = windows.find((window) => !existing.some((slot) => slotsOverlap(window, slot)));
+  const { start, end } = free ?? windows[0];
   const from = berlinInput(start);
   const to = berlinInput(end);
   // Over several days: until the evening of the first one, the others are added next
   const evening = minutesOf(from.time) < 18 * 60 ? '18:00' : '23:00';
-  return { day: from.day, from: from.time, to: to.day === from.day ? to.time : evening };
+  const last = existing.at(-1);
+  const day = free || !last ? from.day : berlinInput(berlinDayAt(last.start, 1, 12 * 60)).day;
+  return { day, from: from.time, to: to.day === from.day ? to.time : evening };
 }
 
 /** One group per day, in order. */
@@ -195,7 +211,7 @@ export function shortSlotTime({ start, end }: SlotTimes): string {
 
 export interface ScheduleRow {
   kind: SlotLabel | 'bazaar' | 'extra';
-  /** The organizer's name of a further date */
+  /** The organizer's name of a further date, always there without another kind */
   label?: string;
   place?: string;
   start: number;
@@ -208,7 +224,11 @@ export function schedule(event: ScheduledEvent): ScheduleRow[] {
   const { directSale, extraDates = [] } = resolveEventFeatures(event);
   const rows: ScheduleRow[] = [
     { kind: 'bazaar', start: event.startDate, end: event.endDate },
-    ...extraDates.map((date) => ({ kind: 'extra' as const, ...date })),
+    ...extraDates.map(({ kind, label, ...date }) => ({
+      kind: kind ? slotLabel(kind, directSale) : ('extra' as const),
+      label: label || undefined,
+      ...date,
+    })),
   ];
   if (dropoffStart !== undefined) {
     rows.push({ kind: slotLabel('dropoff', directSale), start: dropoffStart, end: dropoffEnd });

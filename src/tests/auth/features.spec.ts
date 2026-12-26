@@ -120,7 +120,7 @@ test.describe('price offers', () => {
       .getByRole('button', { name: 'Zur Kasse', exact: true })
       .first()
       .click();
-    await expect(page.getByTestId('checkout-agreed')).toContainText(`(Code ${code})`);
+    await expect(page.getByTestId('checkout-claim')).toContainText(`(Code ${code})`);
     await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
     await page.getByRole('button', { name: 'Ja, 370,00 €' }).click();
     await page.getByLabel('370,00 € erhalten').check();

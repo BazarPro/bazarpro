@@ -86,6 +86,25 @@ describe('suggestWindow', () => {
     });
   });
 
+  it('goes on with the next date without slots, then with the day after', () => {
+    const second = { start: at('2099-10-10T08:00+02:00'), end: at('2099-10-10T09:00+02:00') };
+    const planned = {
+      ...event,
+      sellerLogistics: {
+        dropoffStart: at('2099-10-09T16:00+02:00'),
+        dropoffEnd: at('2099-10-09T18:00+02:00'),
+      },
+      features: { extraDates: [{ kind: 'dropoff' as const, label: '', ...second }] },
+    };
+    const first = { start: at('2099-10-09T16:00+02:00'), end: at('2099-10-09T18:00+02:00') };
+    expect(suggestWindow(planned, 'dropoff', [first])).toEqual({
+      day: '2099-10-10',
+      from: '08:00',
+      to: '09:00',
+    });
+    expect(suggestWindow(planned, 'dropoff', [first, second]).day).toBe('2099-10-11');
+  });
+
   it('stays on the first day of a longer bazaar', () => {
     expect(suggestWindow({ ...event, endDate: START + 3 * 86_400_000 }, 'entry').to).toBe('18:00');
   });
@@ -99,7 +118,13 @@ describe('schedule', () => {
       features: {
         extraDates: [
           { label: 'Kuchenannahme', start: START - 7_200_000, end: START - 3_600_000 },
-          { label: 'Zweiter Abgabetag', start: START - 86_400_000, end: START - 80_000_000 },
+          {
+            kind: 'dropoff',
+            label: 'Zweiter Abgabetag',
+            start: START - 86_400_000,
+            end: START - 80_000_000,
+          },
+          { kind: 'pickup', label: '', start: START + 86_400_000, end: START + 90_000_000 },
         ],
       },
     });
@@ -109,10 +134,12 @@ describe('schedule', () => {
       'Kuchenannahme',
       'bazaar',
       'pickup',
+      'pickup',
     ]);
     expect(slotsByDay(rows, 'de').map(({ day, items }) => [day, items.length])).toEqual([
       ['Freitag, 9. Oktober 2099', 1],
       ['Samstag, 10. Oktober 2099', 4],
+      ['Sonntag, 11. Oktober 2099', 1],
     ]);
   });
 

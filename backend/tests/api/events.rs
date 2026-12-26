@@ -150,7 +150,10 @@ async fn creating_an_event_makes_the_creator_organizer(db: PgPool) {
     assert_eq!(event["services"], json!(["Parkplatz"]));
     assert_eq!(event["features"]["priceOffers"], true);
     assert_eq!(event["features"]["maxDiscountPercent"], 30.0);
-    assert_eq!(event["sellerLogistics"]["note"], "Bitte mit Schloss");
+    // The note of an older app is the text to the sellers, also in the reminders
+    assert_eq!(event["sellerLogistics"]["note"], Value::Null);
+    assert_eq!(event["welcomeText"], "Bitte mit Schloss");
+    assert_eq!(event["welcomeInReminders"], true);
     assert_eq!(event["coverImageUrl"], Value::Null);
     let roles = app
         .query(

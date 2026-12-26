@@ -642,6 +642,27 @@ async fn the_welcome_text_is_kept_by_older_apps_and_cleared(db: PgPool) {
     // An app from before the text sends none: it stays
     send("events.editEvent", args(Some(id), None)).await.ok();
     assert_eq!(stored().await.as_deref(), Some("Bis bald!"));
+    // Older ones have a note for the reminders instead: it is the same text now
+    let in_reminders = async || -> bool {
+        sqlx::query_scalar("SELECT welcome_in_reminders FROM events WHERE id = $1")
+            .bind(id)
+            .fetch_one(&s.db)
+            .await
+            .unwrap()
+    };
+    assert!(!in_reminders().await);
+    let mut older = args(Some(id), None);
+    older["sellerLogistics"] = json!({ "note": " Eingang im Hof " });
+    send("events.editEvent", older.clone()).await.ok();
+    assert_eq!(stored().await.as_deref(), Some("Eingang im Hof"));
+    assert!(in_reminders().await);
+    older["sellerLogistics"] = json!({});
+    send("events.editEvent", older).await.ok();
+    assert_eq!(stored().await.as_deref(), Some("Eingang im Hof"));
+    let mut off = args(Some(id), Some("Bis bald!".to_owned()));
+    off["welcomeInReminders"] = json!(false);
+    send("events.editEvent", off).await.ok();
+    assert!(!in_reminders().await);
     let long = send("events.editEvent", args(Some(id), Some("a".repeat(5000)))).await;
     refused(&long, "text.tooLong");
     send("events.editEvent", args(Some(id), Some(" ".to_owned())))

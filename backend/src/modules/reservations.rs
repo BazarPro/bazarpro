@@ -8,7 +8,7 @@
 //! - One reservation at most holds an item: the index `reservation_items_held`.
 //! - A reservation is no sale and no turnover. A sale of a held item to somebody else is
 //!   refused at an online desk unless the team says so; an offline desk may not know of the
-//!   reservation, the buyer has paid, so there the sale counts (`at_sale`).
+//!   reservation, the buyer has paid, so there the sale counts (`pick_up`).
 //! - Whatever else happens to an item (returned, taken out, blocked) ends its hold
 //!   (`item_gone`). `sweep` tells the person once a minute, one mail for all lost items.
 
@@ -26,7 +26,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
-use super::docs::{self, Event, EventProduct};
+use super::docs::{self, Event};
 use super::event_roles::{Permission, require_permission, require_seller_view, require_team};
 use super::events::{admitted_by_visibility, is_live};
 use super::features::discounted_price;
@@ -426,48 +426,17 @@ pub async fn products_gone(ctx: &mut Ctx, products: &[Uuid]) -> AppResult<()> {
 
 // --- the cash desk
 
-/// What the desk says about a reservation when it sells an item.
-#[derive(Clone, Copy, Default)]
-pub struct AtSale {
-    /// The item is picked up with this reservation
-    pub pickup: Option<Uuid>,
-    /// The team sells it to somebody else although this reservation holds it
-    pub release: Option<Uuid>,
-    /// The sale already happened without connection: it counts whoever holds the item
-    pub offline: bool,
-}
-
-/// Before an item is sold: refuses one held for somebody else. Its hold ends as picked up
-/// here; the hold of somebody else ends with the sale (`item_gone`).
-pub async fn at_sale(ctx: &mut Ctx, relation: &EventProduct, desk: AtSale) -> AppResult<()> {
-    let Some(hold) = hold_of(ctx, relation.id).await? else {
-        return Ok(());
-    };
-    if desk.pickup == Some(hold.id) {
-        sql_exec!(
-            ctx.conn(),
-            "UPDATE reservation_items SET released_at = now(), released_as = 'pickedUp'
-             WHERE event_product_id = $1 AND released_at IS NULL",
-            relation.id
-        );
-        return Ok(());
-    }
-    // Out of time: `sweep` just has not come by yet
-    if desk.offline || desk.release == Some(hold.id) || hold.until <= Utc::now() {
-        return Ok(());
-    }
-    Err(match hold.number {
-        Some(number) => AppError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "checkout.reserved",
-            &[("number", &number.to_string())],
-        ),
-        None => AppError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "checkout.beingReserved",
-            &[("time", &format_time(hold.until))],
-        ),
-    })
+/// The item is sold with the reservation that holds it: its hold ends as picked up here. The
+/// hold of somebody else ends with the sale (`item_gone`).
+pub async fn pick_up(ctx: &mut Ctx, event_product: Uuid, reservation: Uuid) -> sqlx::Result<()> {
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reservation_items SET released_at = now(), released_as = 'pickedUp'
+         WHERE event_product_id = $1 AND reservation_id = $2 AND released_at IS NULL",
+        event_product,
+        reservation
+    );
+    Ok(())
 }
 
 /// After a sale with items of these reservations: they are picked up. What the person did

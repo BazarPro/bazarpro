@@ -146,7 +146,6 @@ pub struct SellerLogistics {
     pub pickup_start: Option<DateTime<Utc>>,
     #[serde(with = "ms_opt")]
     pub pickup_end: Option<DateTime<Utc>>,
-    pub note: Option<String>,
 }
 
 #[skip_serializing_none]
@@ -261,7 +260,6 @@ struct EventRow {
     dropoff_end: Option<DateTime<Utc>>,
     pickup_start: Option<DateTime<Utc>>,
     pickup_end: Option<DateTime<Utc>>,
-    logistics_note: Option<String>,
     reminder_day_before_sent_for: Option<DateTime<Utc>>,
     reminder_pickup_sent_for: Option<DateTime<Utc>>,
     hidden_at: Option<DateTime<Utc>>,
@@ -280,13 +278,11 @@ impl From<EventRow> for Event {
             dropoff_end: row.dropoff_end,
             pickup_start: row.pickup_start,
             pickup_end: row.pickup_end,
-            note: row.logistics_note,
         };
         let has_logistics = logistics.dropoff_start.is_some()
             || logistics.dropoff_end.is_some()
             || logistics.pickup_start.is_some()
-            || logistics.pickup_end.is_some()
-            || logistics.note.is_some();
+            || logistics.pickup_end.is_some();
         let reminders = (row.reminder_day_before_sent_for.is_some()
             || row.reminder_pickup_sent_for.is_some())
         .then_some(RemindersSent {
@@ -379,7 +375,7 @@ pub const EVENT_COLUMNS: &str = concat!(
     seller_place!(),
     ") END AS seller_count, e.last_seller_number,
     e.commission, e.sale_fee_fixed, e.sale_fee_percentage, e.features, e.dropoff_start,
-    e.dropoff_end, e.pickup_start, e.pickup_end, e.logistics_note, e.reminder_day_before_sent_for,
+    e.dropoff_end, e.pickup_start, e.pickup_end, e.reminder_day_before_sent_for,
     e.reminder_pickup_sent_for, e.hidden_at, e.hidden_by, e.hidden_reason, e.organizer_id,
     e.leftovers_returned_at, e.held_back, e.publish_at"
 );

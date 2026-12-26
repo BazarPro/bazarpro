@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::docs;
 use super::donations::{NOT_HANDED_BACK, RELEASED};
+use super::event_dates::DateKind;
 use super::event_products::{GivesBack, give_back};
 use super::event_roles::{
     Permission, Role, assert_vendor_not_paid_out, has_role, is_paid_out, require_permission,
@@ -204,7 +205,7 @@ async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
         return Err(AppError::too_many_requests("pickup.tooMany"));
     }
     let now = Utc::now();
-    let pickup_end = event.seller_logistics.as_ref().and_then(|l| l.pickup_end);
+    let pickup_end = event.last_end(DateKind::Pickup);
     let valid_until = event.end_date.max(now).max(pickup_end.unwrap_or(now)) + VALID_AFTER;
     revoke_open(ctx, event.id, user).await?;
     let token = new_token();
@@ -306,19 +307,28 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Public
     };
     let state = pass.state();
     let valid = state == State::Valid;
-    let place = Some(event.place()).filter(|place| valid && !place.is_empty());
+    // The next pickup, after all of them the last one
+    let now = Utc::now();
+    let mut pickups = event.dates(DateKind::Pickup);
+    let next = pickups
+        .iter()
+        .position(|date| date.end.unwrap_or(date.start) > now)
+        .unwrap_or(pickups.len().saturating_sub(1));
+    let pickup = (valid && next < pickups.len()).then(|| pickups.swap_remove(next));
+    let own_place = pickup.as_ref().and_then(|date| date.place.clone());
+    let place = Some(own_place.unwrap_or_else(|| event.place()));
+    let place = place.filter(|place| valid && !place.is_empty());
     let seller_number = if valid {
         seller_number(ctx, event.id, pass.user_id).await?
     } else {
         None
     };
-    let logistics = event.seller_logistics.filter(|_| valid).unwrap_or_default();
     Ok(Some(PublicPass {
         state,
         valid_until: pass.valid_until,
         place,
-        pickup_start: logistics.pickup_start,
-        pickup_end: logistics.pickup_end,
+        pickup_start: pickup.as_ref().map(|date| date.start),
+        pickup_end: pickup.and_then(|date| date.end),
         seller_number,
         event_title: event.title,
     }))

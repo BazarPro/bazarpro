@@ -481,14 +481,14 @@ async fn the_desk_sells_a_held_item_only_on_purpose(db: PgPool) {
     // Another reservation is no way around
     let wrong = desk
         .cart(
-            json!([{ "eventProductId": relation, "releaseReservationId": Uuid::new_v4() }]),
+            json!([{ "eventProductId": relation, "despite": [Uuid::new_v4()] }]),
             None,
         )
         .await;
     assert_eq!(wrong.body["cause"]["code"], "checkout.reserved");
 
     desk.cart(
-        json!([{ "eventProductId": relation, "releaseReservationId": id }]),
+        json!([{ "eventProductId": relation, "despite": [id] }]),
         None,
     )
     .await

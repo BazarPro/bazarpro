@@ -1018,6 +1018,17 @@ async fn further_dates_are_checked_sorted_and_kept(db: PgPool) {
     // An older app does not know them
     save(json!({ "questions": true })).await.ok();
     assert_eq!(stored().await["features"]["extraDates"], json!(dates));
+    // With a kind it needs no name of its own
+    let mut second = date("", 0, 3);
+    second["kind"] = json!("dropoff");
+    save(json!({ "extraDates": [second] })).await.ok();
+    assert_eq!(
+        stored().await["features"]["extraDates"][0]["kind"],
+        "dropoff"
+    );
+    second["kind"] = json!("party");
+    let refused = save(json!({ "extraDates": [second] })).await;
+    assert_ne!(refused.status, axum::http::StatusCode::OK);
     save(json!({ "extraDates": [] })).await.ok();
     assert_eq!(stored().await["features"]["extraDates"], Value::Null);
 }

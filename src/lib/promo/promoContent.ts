@@ -1,3 +1,4 @@
+import { sellerDates, type ExtraDate, type SellerTimes } from '../../shared/eventFeatures';
 import i18n from '../../i18n';
 import { serviceLabel } from '../../i18n/services';
 import { formatBerlinDate, formatBerlinTime } from '../../shared/berlinTime';
@@ -58,13 +59,9 @@ export interface PromoEvent {
     intakeFee?: number;
     maxItemsPerSeller?: number;
     directSale?: boolean;
+    extraDates?: ExtraDate[];
   };
-  sellerLogistics?: {
-    dropoffStart?: number;
-    dropoffEnd?: number;
-    pickupStart?: number;
-    pickupEnd?: number;
-  };
+  sellerLogistics?: SellerTimes;
 }
 
 /** On a flyer the long instructions go on the back, what draws visitors stays in front */
@@ -124,7 +121,11 @@ function blockTexts(event: PromoEvent): Record<PromoBlockId, BlockText> {
   if (event.services.includes('Skiservice')) offerLines.push(t('offer.skiService'));
   if (event.services.includes('Fahrradcodierung')) offerLines.push(t('offer.bikeCoding'));
 
-  const { dropoffStart, dropoffEnd, pickupStart, pickupEnd } = event.sellerLogistics ?? {};
+  const times = (kind: 'dropoff' | 'pickup') =>
+    sellerDates(event, kind)
+      .map(({ start, end }) => timeRange(start, end))
+      .join(t('sell.andAt'));
+  const [dropoff, pickup] = [times('dropoff'), times('pickup')];
   const max = event.features?.maxItemsPerSeller;
   const direct = !!event.features?.directSale;
   const sellSteps = [
@@ -132,13 +133,11 @@ function blockTexts(event: PromoEvent): Record<PromoBlockId, BlockText> {
     max ? t('sell.itemsMax', { count: max }) : t('sell.items'),
     t('sell.labels'),
     // Direct sale: sellers set up and take down their own stand (#299)
-    dropoffStart
-      ? t(direct ? 'sell.setupAt' : 'sell.dropoffAt', {
-          time: timeRange(dropoffStart, dropoffEnd),
-        })
+    dropoff
+      ? t(direct ? 'sell.setupAt' : 'sell.dropoffAt', { time: dropoff })
       : t(direct ? 'sell.setup' : 'sell.dropoff'),
-    pickupStart
-      ? t(direct ? 'sell.teardownAt' : 'sell.pickupAt', { time: timeRange(pickupStart, pickupEnd) })
+    pickup
+      ? t(direct ? 'sell.teardownAt' : 'sell.pickupAt', { time: pickup })
       : t(direct ? 'sell.teardown' : 'sell.pickup'),
   ];
   const fee = event.features?.intakeFee;

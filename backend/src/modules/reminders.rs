@@ -14,7 +14,9 @@ use uuid::Uuid;
 
 use super::berlin_time::{evening_before, format_date, format_range};
 use super::docs::{self, Event};
+use super::event_dates::{DateKind, last_end_sql};
 use super::event_roles::load_vendors_with_calculations;
+use super::events::reminder_text;
 use super::events::{is_event_approved, is_published};
 use super::features::{item_registration_closes_at, item_registration_is_open};
 use super::notifications::{self, Category, Content, T};
@@ -58,10 +60,10 @@ pub fn register(registry: &mut Registry) {
 /// When the pickup reminder goes out: at the end, or 2 hours before a pickup that starts
 /// later (e.g. the next morning), so it does not arrive the evening before.
 pub fn pickup_reminder_due(event: &Event) -> DateTime<Utc> {
-    match event.seller_logistics.as_ref().and_then(|l| l.pickup_start) {
-        Some(start) => event
+    match event.dates(DateKind::Pickup).first() {
+        Some(first) => event
             .end_date
-            .max(start - Duration::hours(PICKUP_LEAD_HOURS)),
+            .max(first.start - Duration::hours(PICKUP_LEAD_HOURS)),
         None => event.end_date,
     }
 }
@@ -134,12 +136,15 @@ async fn export_candidates(
 async fn no_items_candidates(ctx: &mut Ctx) -> sqlx::Result<Vec<Event>> {
     docs::events_where(
         ctx.conn(),
-        "e.end_date > now() AND e.start_date < now() + interval '1 year'
-           AND (SELECT d.closes > now() AND d.closes <= now() + make_interval(hours => $1)
-                  AND e.reminder_items_sent_for IS DISTINCT FROM d.closes
-                FROM (SELECT LEAST(COALESCE(
-                        to_timestamp((e.features->>'itemRegistrationEndsAt')::float8 / 1000),
-                        e.dropoff_end, e.start_date), e.end_date) AS closes) d)",
+        &format!(
+            "e.end_date > now() AND e.start_date < now() + interval '1 year'
+               AND (SELECT d.closes > now() AND d.closes <= now() + make_interval(hours => $1)
+                      AND e.reminder_items_sent_for IS DISTINCT FROM d.closes
+                    FROM (SELECT LEAST(COALESCE(
+                            to_timestamp((e.features->>'itemRegistrationEndsAt')::float8 / 1000),
+                            {}, e.start_date), e.end_date) AS closes) d)",
+            last_end_sql("e", DateKind::Dropoff)
+        ),
         NO_ITEMS_LEAD_HOURS,
     )
     .await
@@ -214,11 +219,7 @@ async fn find_due_reminders(ctx: &mut Ctx, _: NoArgs) -> AppResult<Due> {
         .filter(|e| {
             let due = pickup_reminder_due(e);
             // Pickup already over: a reminder would only confuse
-            let over = e
-                .seller_logistics
-                .as_ref()
-                .and_then(|l| l.pickup_end)
-                .is_some_and(|end| now >= end);
+            let over = e.last_end(DateKind::Pickup).is_some_and(|end| now >= end);
             sends_reminders(e)
                 && sent_for(e, "pickup") != Some(e.end_date)
                 && now >= due
@@ -298,17 +299,6 @@ pub fn due_job(state: AppState, _: Value) -> BoxFuture<'static, anyhow::Result<(
     .boxed()
 }
 
-fn note_paragraphs(event: &Event) -> Vec<String> {
-    event
-        .seller_logistics
-        .as_ref()
-        .and_then(|l| l.note.as_deref())
-        .map(str::trim)
-        .filter(|n| !n.is_empty())
-        .map(split_paragraphs)
-        .unwrap_or_default()
-}
-
 fn split_paragraphs(text: &str) -> Vec<String> {
     PARAGRAPHS
         .split(text)
@@ -325,20 +315,32 @@ fn contact_paragraph(event: &Event, t: T) -> Vec<String> {
     }
 }
 
-fn range(t: T, start: Option<DateTime<Utc>>, end: Option<DateTime<Utc>>) -> Option<String> {
-    start.map(|start| format_range(start, end, t.0))
+/// A row for every drop-off. Direct sale: sellers stand at their items, so it is setup, not
+/// hand-in (#299).
+fn dropoff_details(event: &Event, t: T) -> impl Iterator<Item = Detail> {
+    let label = t.t(
+        if event.resolved_features().direct_sale {
+            "reminder.setup"
+        } else {
+            "reminder.dropoff"
+        },
+        &[],
+    );
+    let dates = event.dates(DateKind::Dropoff).into_iter();
+    dates.map(move |date| Detail {
+        label: label.clone(),
+        value: date.text(t),
+    })
 }
 
-/// The info mail on the evening before the bazaar.
+/// The info mail on the evening before the bazaar. `text`: the organizer's to the sellers.
 pub fn day_before_info(
     event: &Event,
     item_count: i64,
     seller_number: Option<i32>,
+    text: Option<&str>,
     t: T,
 ) -> Content {
-    let logistics = event.seller_logistics.clone().unwrap_or_default();
-    let dropoff = range(t, logistics.dropoff_start, logistics.dropoff_end);
-    // Direct sale: sellers stand at their items, so it is setup, not hand-in (#299)
     let direct = event.resolved_features().direct_sale;
     let mut details = vec![
         Detail {
@@ -350,19 +352,7 @@ pub fn day_before_info(
             value: event.place(),
         },
     ];
-    if let Some(dropoff) = dropoff {
-        details.push(Detail {
-            label: t.t(
-                if direct {
-                    "reminder.setup"
-                } else {
-                    "reminder.dropoff"
-                },
-                &[],
-            ),
-            value: dropoff,
-        });
-    }
+    details.extend(dropoff_details(event, t));
     if let Some(number) = seller_number {
         details.push(Detail {
             label: t.t("reminder.yourNumber", &[]),
@@ -383,7 +373,7 @@ pub fn day_before_info(
         },
         &[],
     ));
-    paragraphs.extend(note_paragraphs(event));
+    paragraphs.extend(text.into_iter().flat_map(split_paragraphs));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t("reminder.dayBefore.subject", &[("event", &event.title)]),
@@ -411,13 +401,11 @@ fn item_deadline(event: &Event, now: DateTime<Utc>, t: T) -> Option<Detail> {
 pub fn joined_info(
     event: &Event,
     seller_number: i32,
-    welcome: Option<&str>,
+    text: Option<&str>,
     accepted: bool,
     now: DateTime<Utc>,
     t: T,
 ) -> Content {
-    let logistics = event.seller_logistics.clone().unwrap_or_default();
-    let direct = event.resolved_features().direct_sale;
     let mut details = vec![
         Detail {
             label: t.t("reminder.bazaar", &[]),
@@ -428,19 +416,7 @@ pub fn joined_info(
             value: event.place(),
         },
     ];
-    details.extend(
-        range(t, logistics.dropoff_start, logistics.dropoff_end).map(|value| Detail {
-            label: t.t(
-                if direct {
-                    "reminder.setup"
-                } else {
-                    "reminder.dropoff"
-                },
-                &[],
-            ),
-            value,
-        }),
-    );
+    details.extend(dropoff_details(event, t));
     details.push(Detail {
         label: t.t("reminder.yourNumber", &[]),
         value: seller_number.to_string(),
@@ -459,8 +435,7 @@ pub fn joined_info(
     if accepted {
         paragraphs.insert(0, t.t("participation.joined.accepted", &[]));
     }
-    paragraphs.extend(welcome.into_iter().flat_map(split_paragraphs));
-    paragraphs.extend(note_paragraphs(event));
+    paragraphs.extend(text.into_iter().flat_map(split_paragraphs));
     paragraphs.extend(contact_paragraph(event, t));
     let subject = if accepted {
         "participation.joined.acceptedSubject"
@@ -525,11 +500,16 @@ pub fn pickup_reminder(
     payout: Decimal,
     transfer: bool,
     unsold: &[String],
+    text: Option<&str>,
     t: T,
 ) -> Content {
     let transfer = transfer && payout > Decimal::ZERO;
-    let logistics = event.seller_logistics.clone().unwrap_or_default();
-    let pickup = range(t, logistics.pickup_start, logistics.pickup_end);
+    let pickup = event
+        .dates(DateKind::Pickup)
+        .iter()
+        .map(|date| date.text(t))
+        .collect::<Vec<_>>()
+        .join("; ");
     // Direct sale: sellers take down their stand and take the rest back (#299)
     let direct = event.resolved_features().direct_sale;
     let mut listed = unsold
@@ -565,8 +545,9 @@ pub fn pickup_reminder(
     if nothing_left {
         paragraphs.push(t.t("reminder.pickup.nothingLeft", &[]));
     } else {
-        paragraphs.push(match &pickup {
-            Some(pickup) => t.t(
+        paragraphs.push(match pickup.as_str() {
+            "" => t.t("reminder.pickup.where", &[("location", &place)]),
+            pickup => t.t(
                 if direct {
                     "reminder.pickup.whenTeardown"
                 } else {
@@ -574,10 +555,9 @@ pub fn pickup_reminder(
                 },
                 &[("pickup", pickup), ("location", &place)],
             ),
-            None => t.t("reminder.pickup.where", &[("location", &place)]),
         });
     }
-    paragraphs.extend(note_paragraphs(event));
+    paragraphs.extend(text.into_iter().flat_map(split_paragraphs));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t(
@@ -816,6 +796,7 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller' ORDER BY created_at",
         event.id
     );
+    let text = reminder_text(ctx.conn(), event.id).await?;
     let slots = slots::booked_times(ctx, &event, Purpose::Dropoff).await?;
     let mut sent = 0;
     for seller in sellers {
@@ -835,7 +816,7 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             ctx,
             seller,
             |t: T| {
-                let mut mail = day_before_info(&event, count, number, t);
+                let mut mail = day_before_info(&event, count, number, text.as_deref(), t);
                 let slot = slots.get(&seller);
                 mail.details
                     .extend(slot.map(|time| slots::reminder_detail(*time, t)));
@@ -865,6 +846,7 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         event.id
     );
     let items = items(ctx, event.id).await?;
+    let text = reminder_text(ctx.conn(), event.id).await?;
     let slots = slots::booked_times(ctx, &event, Purpose::Pickup).await?;
     let mut sent = 0;
     for vendor in load_vendors_with_calculations(ctx, event.id).await? {
@@ -897,7 +879,15 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             ctx,
             vendor.user.id,
             |t: T| {
-                let mut mail = pickup_reminder(&event, sold, vendor.payout, transfer, &unsold, t);
+                let mut mail = pickup_reminder(
+                    &event,
+                    sold,
+                    vendor.payout,
+                    transfer,
+                    &unsold,
+                    text.as_deref(),
+                    t,
+                );
                 // Next to "nothing to pick up" a booked time would only confuse
                 let slot = slots
                     .get(&vendor.user.id)

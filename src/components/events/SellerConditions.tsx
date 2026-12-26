@@ -105,36 +105,29 @@ export function SellerConditions({
           )}
         </ConditionsSection>
 
-        {(schedule.rows.length > 0 || schedule.note) && (
+        {schedule.rows.length > 0 && (
           <ConditionsSection title={schedule.title}>
-            {schedule.rows.length > 0 && (
-              // Beside the list of all dates (EventSchedule) the same times are not told twice
-              <dl
-                className={cn(
-                  'space-y-2 text-sm',
-                  compact && 'group-has-[#event-schedule]/dates:hidden'
-                )}
-              >
-                {schedule.rows.map((row) => (
-                  <div key={row.label}>
-                    <dt className="font-medium">{row.label}</dt>
-                    <dd className="text-muted-foreground">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {compact && schedule.rows.length > 0 && (
+            {/* Beside the list of all dates (EventSchedule) the same times are not told twice */}
+            <dl
+              className={cn(
+                'space-y-2 text-sm',
+                compact && 'group-has-[#event-schedule]/dates:hidden'
+              )}
+            >
+              {schedule.rows.map((row) => (
+                <div key={`${row.label} ${row.value}`}>
+                  <dt className="font-medium">{row.label}</dt>
+                  <dd className="text-muted-foreground">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+            {compact && (
               <a
                 href="#event-schedule"
                 className="hidden text-sm font-medium text-primary underline-offset-2 group-has-[#event-schedule]/dates:block hover:underline"
               >
                 {t('conditions.allDates')}
               </a>
-            )}
-            {schedule.note && (
-              <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">
-                {schedule.note}
-              </p>
             )}
           </ConditionsSection>
         )}

@@ -13,6 +13,7 @@ export interface ReservationForm {
     directSale?: boolean;
     reservationsEndAt?: string;
     reservationsPickupUntil?: string;
+    extraDates?: { kind?: string; start: string }[];
   };
   sellerLogistics?: { dropoffStart?: string; dropoffOff?: boolean };
 }
@@ -32,6 +33,10 @@ export function reservationTimesProblem(
   };
   const [start, end] = [time(startDate), time(endDate)];
   if (start === undefined || end === undefined) return undefined;
+  const dropoffs = [
+    sellerLogistics?.dropoffOff ? undefined : sellerLogistics?.dropoffStart,
+    ...(features.extraDates ?? []).map((date) => (date.kind === 'dropoff' ? date.start : '')),
+  ].flatMap((value) => time(value) ?? []);
   const early = reservationsEndTooEarly({
     startDate: start,
     endDate: end,
@@ -40,9 +45,7 @@ export function reservationTimesProblem(
       reservationsEndAt: time(features.reservationsEndAt),
       reservationsPickupUntil: time(features.reservationsPickupUntil),
     },
-    sellerLogistics: {
-      dropoffStart: sellerLogistics?.dropoffOff ? undefined : time(sellerLogistics?.dropoffStart),
-    },
+    sellerLogistics: { dropoffStart: dropoffs.length > 0 ? Math.min(...dropoffs) : undefined },
   });
   if (!early) return undefined;
   const text = (at: number) =>

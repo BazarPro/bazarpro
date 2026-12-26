@@ -9,6 +9,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::docs::Event;
+use super::event_dates::DateKind;
 use crate::money::Cents;
 use crate::shape::from_ms;
 
@@ -505,12 +506,10 @@ pub fn registration_unavailable(event: &Event, now: DateTime<Utc>) -> Option<&'s
 }
 
 /// When sellers can no longer announce items (#331) unless the organizer sets a time: at the
-/// end of the drop-off, without one when the bazaar starts.
+/// end of the last drop-off, without one when the bazaar starts.
 pub fn default_item_deadline(event: &Event) -> DateTime<Utc> {
     event
-        .seller_logistics
-        .as_ref()
-        .and_then(|logistics| logistics.dropoff_end)
+        .last_end(DateKind::Dropoff)
         .unwrap_or(event.start_date)
 }
 
@@ -747,7 +746,6 @@ mod tests {
                 dropoff_end: Some(at(end)),
                 pickup_start: None,
                 pickup_end: None,
-                note: None,
             }),
             ..event_with(features)
         };

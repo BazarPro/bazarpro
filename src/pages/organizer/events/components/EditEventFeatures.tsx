@@ -190,7 +190,7 @@ export function FeatureToggle({
 }
 
 /** A smaller choice inside a switched-on feature: title, explanation and its switch. */
-function SwitchField({
+export function SwitchField({
   name,
   title,
   description,
