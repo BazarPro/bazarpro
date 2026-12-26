@@ -671,7 +671,12 @@ export function SellerManagementPage() {
                         {!helpsOnly(v) && <SettlementBadge vendor={v} />}
                       </TableCell>
                       {showRoles && (
-                        <TableCell className="min-w-40 whitespace-normal text-center">
+                        <TableCell
+                          className={cn(
+                            'whitespace-normal text-center',
+                            activeFilter === 'helpers' && 'min-w-40'
+                          )}
+                        >
                           {isOwner ? (
                             <Badge variant="default" className="bg-primary hover:bg-primary gap-1">
                               <Crown className="h-3 w-3" /> {t('sellers.owner')}
