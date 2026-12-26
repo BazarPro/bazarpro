@@ -51,7 +51,11 @@
     "sold": "Sold",
     "previous": "Previous picture",
     "next": "Next picture",
-    "noImage": "No picture"
+    "noImage": "No picture",
+    "open": "Show the picture large",
+    "close": "Close",
+    "zoom": "Zoom",
+    "failed": "The picture could not be loaded."
   },
   "offer": {
     "agreedWithOther": "A price for this item has already been agreed with someone else.",

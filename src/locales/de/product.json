@@ -51,7 +51,11 @@
     "sold": "Verkauft",
     "previous": "Vorheriges Bild",
     "next": "Nächstes Bild",
-    "noImage": "Kein Bild"
+    "noImage": "Kein Bild",
+    "open": "Bild groß anzeigen",
+    "close": "Schließen",
+    "zoom": "Vergrößern",
+    "failed": "Das Bild konnte nicht geladen werden."
   },
   "offer": {
     "agreedWithOther": "Für diesen Artikel ist schon ein Preis mit jemand anderem vereinbart.",

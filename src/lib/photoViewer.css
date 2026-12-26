@@ -1,0 +1,11 @@
+/* The white icons need a ground of their own on a bright photo */
+.pswp .pswp__top-bar .pswp__icn,
+.pswp .pswp__button--arrow .pswp__icn {
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.55);
+}
+
+/* Photo of a sold item */
+.pswp--dimmed .pswp__img {
+  filter: grayscale(0.3);
+}
