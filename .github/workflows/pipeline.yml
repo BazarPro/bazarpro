@@ -582,13 +582,12 @@ jobs:
         run: echo "REGISTRY_IMAGE=$(echo ${{ env.REGISTRY_IMAGE }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
       - name: Install Ansible
         run: pip install ansible
-      - name: Set up SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
-          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: scripts/ci-ssh.sh ~/.ssh/id_rsa
+      - uses: ./.github/actions/deploy-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.SSH_TARGET_HOST }}
+          jump-host: ${{ secrets.SSH_JUMP_HOST }}
       - name: Deploy to Production
         env:
           CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
@@ -615,8 +614,8 @@ jobs:
         run: |
           TAG_NAME=${GITHUB_REF#refs/tags/}
           ansible-playbook -i ansible/inventory ansible/site.yml --tags "deploy" \
-            -e "ansible_host=${{ secrets.SSH_HOST }} \
-                ansible_port=${{ secrets.SSH_PORT || 22 }} \
+            -e "ansible_host=deployment-target \
+                ansible_port=22 \
                 ansible_user=${{ secrets.SSH_USER }} \
                 IMAGE_TAG=$TAG_NAME \
                 REGISTRY_URL=${{ env.REGISTRY_URL }} \
@@ -645,13 +644,12 @@ jobs:
         run: echo "REGISTRY_IMAGE=$(echo ${{ env.REGISTRY_IMAGE }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
       - name: Install Ansible
         run: pip install ansible
-      - name: Set up SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
-          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: scripts/ci-ssh.sh ~/.ssh/id_rsa
+      - uses: ./.github/actions/deploy-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.SSH_TARGET_HOST }}
+          jump-host: ${{ secrets.SSH_JUMP_HOST }}
       # The current labels, not those of the triggering event: a label change and a
       # push can overlap, and the last deploy must still use the right mode
       - name: Instance mode from the review:single label
@@ -680,8 +678,8 @@ jobs:
           export PR_ID="${{ github.event.pull_request.number }}"
           export IMAGE_TAG="${{ github.sha }}"
           ansible-playbook -i ansible/inventory ansible/site.yml --tags "review" \
-            -e "ansible_host=${{ secrets.SSH_HOST }} \
-                ansible_port=${{ secrets.SSH_PORT || 22 }} \
+            -e "ansible_host=deployment-target \
+                ansible_port=22 \
                 ansible_user=${{ secrets.SSH_USER }} \
                 SUBDOMAIN=$SUBDOMAIN \
                 PR_ID=$PR_ID \
@@ -742,20 +740,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Ansible
         run: pip install ansible
-      - name: Set up SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
-          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: scripts/ci-ssh.sh ~/.ssh/id_rsa
+      - uses: ./.github/actions/deploy-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.SSH_TARGET_HOST }}
+          jump-host: ${{ secrets.SSH_JUMP_HOST }}
       - name: Remove Review App
         run: |
           export SUBDOMAIN="review-${{ github.event.pull_request.number }}"
           export PR_ID="${{ github.event.pull_request.number }}"
           ansible-playbook -i ansible/inventory ansible/site.yml --tags "review" \
-            -e "ansible_host=${{ secrets.SSH_HOST }} \
-                ansible_port=${{ secrets.SSH_PORT || 22 }} \
+            -e "ansible_host=deployment-target \
+                ansible_port=22 \
                 ansible_user=${{ secrets.SSH_USER }} \
                 SUBDOMAIN=$SUBDOMAIN \
                 PR_ID=$PR_ID \

@@ -1,0 +1,23 @@
+name: Check deployment SSH
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/ssh-jump]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/deploy-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          host: ${{ secrets.SSH_TARGET_HOST }}
+          jump-host: ${{ secrets.SSH_JUMP_HOST }}
+      - name: Verify the deployment account through the gateway
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          test "$(ssh -nT -l "$SSH_USER" deployment-target id -un)" = "$SSH_USER"

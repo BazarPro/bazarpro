@@ -1,0 +1,46 @@
+name: Configure deployment SSH
+description: Pin gateway and target keys for Ansible
+inputs:
+  private-key:
+    description: Base64-encoded deployment key
+    required: true
+  known-hosts:
+    description: Verified OpenSSH host keys for both hops
+    required: true
+  host:
+    description: Target IPv4 address
+    required: true
+  jump-host:
+    description: SSH gateway hostname
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DEPLOY_KEY: ${{ inputs.private-key }}
+        HOST_KEYS: ${{ inputs.known-hosts }}
+        TARGET: ${{ inputs.host }}
+        GATEWAY: ${{ inputs.jump-host }}
+      run: |
+        set -euo pipefail
+        [[ "$TARGET" =~ ^[0-9]+(\.[0-9]+){3}$ && "$GATEWAY" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+        umask 077
+        mkdir -p ~/.ssh
+        printf '%s' "$DEPLOY_KEY" | base64 -d > ~/.ssh/deploy
+        printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+        for host in "$GATEWAY" "$TARGET"; do
+          ssh-keygen -F "$host" -f ~/.ssh/known_hosts > /dev/null
+        done
+        cat > ~/.ssh/config <<CONFIG
+        Host deployment-target
+            HostName $TARGET
+            ProxyJump jump@$GATEWAY
+        Host *
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+        CONFIG
+        echo 'ANSIBLE_HOST_KEY_CHECKING=True' >> "$GITHUB_ENV"
