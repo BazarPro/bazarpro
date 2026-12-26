@@ -71,6 +71,26 @@ export function withoutNulls<T>(value: T): T {
   return value;
 }
 
+/**
+ * The seller text of a stored draft: drafts from before the two texts became one also hold a
+ * note for the reminders. It goes below the text, as migration 0088 did for the bazaars.
+ */
+export function withSellerNote<
+  Values extends { welcomeText?: string; welcomeInReminders?: boolean; sellerLogistics?: object },
+>(values: Values): Values {
+  if (!values.sellerLogistics || !('note' in values.sellerLogistics)) return values;
+  const { note, ...sellerLogistics } = values.sellerLogistics;
+  const rest = { ...values, sellerLogistics };
+  const added = typeof note === 'string' ? note.trim() : '';
+  if (!added) return rest;
+  const text = values.welcomeText?.trim() ?? '';
+  return {
+    ...rest,
+    welcomeText: !text || text === added ? added : `${text}\n\n${added}`,
+    welcomeInReminders: true,
+  };
+}
+
 export function saveEventDraft<Values>(draft: Omit<EventDraft<Values>, 'savedAt'>) {
   try {
     const json = JSON.stringify({ ...draft, savedAt: Date.now() }, leaveOutNaN);

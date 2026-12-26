@@ -463,6 +463,7 @@
     "scanUnknown": "This QR code does not belong to a booking.",
     "scanOffline": "This ID cannot be checked without internet.",
     "notFound": "No booking found",
+    "findFailed": "The bookings could not be looked up just now. Check your connection and try again.",
     "found_one": "{{count}} booking found",
     "found_other": "{{count}} bookings found"
   },

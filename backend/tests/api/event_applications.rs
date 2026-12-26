@@ -642,7 +642,7 @@ async fn the_welcome_text_is_kept_by_older_apps_and_cleared(db: PgPool) {
     // An app from before the text sends none: it stays
     send("events.editEvent", args(Some(id), None)).await.ok();
     assert_eq!(stored().await.as_deref(), Some("Bis bald!"));
-    // Older ones have a note for the reminders instead: it is the same text now
+    // Older ones have a note for the reminders instead: it goes below the text they do not show
     let in_reminders = async || -> bool {
         sqlx::query_scalar("SELECT welcome_in_reminders FROM events WHERE id = $1")
             .bind(id)
@@ -654,11 +654,15 @@ async fn the_welcome_text_is_kept_by_older_apps_and_cleared(db: PgPool) {
     let mut older = args(Some(id), None);
     older["sellerLogistics"] = json!({ "note": " Eingang im Hof " });
     send("events.editEvent", older.clone()).await.ok();
-    assert_eq!(stored().await.as_deref(), Some("Eingang im Hof"));
+    let joined = Some("Bis bald!\n\nEingang im Hof");
+    assert_eq!(stored().await.as_deref(), joined);
+    // Sent once more, it is not added twice
+    send("events.editEvent", older.clone()).await.ok();
+    assert_eq!(stored().await.as_deref(), joined);
     assert!(in_reminders().await);
     older["sellerLogistics"] = json!({});
     send("events.editEvent", older).await.ok();
-    assert_eq!(stored().await.as_deref(), Some("Eingang im Hof"));
+    assert_eq!(stored().await.as_deref(), joined);
     let mut off = args(Some(id), Some("Bis bald!".to_owned()));
     off["welcomeInReminders"] = json!(false);
     send("events.editEvent", off).await.ok();

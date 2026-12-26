@@ -463,6 +463,7 @@
     "scanUnknown": "Dieser QR-Code gehört zu keiner Buchung.",
     "scanOffline": "Ohne Internet lässt sich dieser Ausweis nicht prüfen.",
     "notFound": "Keine Buchung gefunden",
+    "findFailed": "Die Buchungen ließen sich gerade nicht abfragen. Prüfe die Verbindung und versuche es noch einmal.",
     "found_one": "{{count}} Buchung gefunden",
     "found_other": "{{count}} Buchungen gefunden"
   },

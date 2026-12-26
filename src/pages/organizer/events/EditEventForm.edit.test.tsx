@@ -384,6 +384,30 @@ describe('editing an event', () => {
     expect(await screen.findByTestId('form-saved')).toBeInTheDocument();
   });
 
+  it('saves a text to the sellers over the limit as long as it is not changed', async () => {
+    const event = { ...storedEvent(Date.now() + 24 * HOUR), welcomeText: 'a'.repeat(2302) };
+    mockBackend({ event });
+    renderAt('/events/edit/event1');
+    const title = await screen.findByDisplayValue('Fahrradbörse');
+    fireEvent.change(title, { target: { value: 'Fahrradbörse im Frühjahr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0].welcomeText).toHaveLength(2302);
+  });
+
+  it('refuses a changed text to the sellers over the limit', async () => {
+    const event = { ...storedEvent(Date.now() + 24 * HOUR), welcomeText: 'a'.repeat(2302) };
+    mockBackend({ event });
+    renderAt('/events/edit/event1?tab=logistics');
+    const text = await screen.findByDisplayValue('a'.repeat(2302));
+    fireEvent.change(text, { target: { value: 'a'.repeat(2301) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(
+      await screen.findByText('Der Willkommenstext darf höchstens 2000 Zeichen lang sein.')
+    ).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
   it('keeps the fees sellers registered with: they may only go down', async () => {
     mockBackend({ event: storedEvent(Date.now() + 24 * HOUR), feeLocked: true });
     renderAt('/events/edit/event1');

@@ -62,6 +62,7 @@ import {
   saveEventDraft,
   draftJson,
   withoutNulls,
+  withSellerNote,
   type TakeOver,
 } from '../../../lib/eventDraft';
 
@@ -133,11 +134,14 @@ import { postalCodesOf, regionImageChange } from '../../../lib/regionImage';
  * @param getOriginalStartDate start date of the event being edited (datetime-local string);
  *   an unchanged start date is not checked against "tomorrow", so running events can be saved.
  * @param getRegisteredTerms set once sellers registered: fees may only go down, the limit up.
+ * @param getStoredWelcome the saved text to the sellers: it may be longer than new ones, as
+ *   two texts were joined once, and stays allowed until it is changed (as in the backend).
  * @param getIsAdmin the platform admin may set any start, also one in the past.
  */
 const buildEventSchema = (
   getOriginalStartDate: () => string | undefined,
   getRegisteredTerms: () => RegisteredTerms | undefined,
+  getStoredWelcome: () => string | undefined,
   getIsAdmin: () => boolean = () => false
 ) =>
   z
@@ -195,7 +199,15 @@ const buildEventSchema = (
       accessCode: z.string().optional(),
       vendorLimit: z.number().optional().or(z.nan()),
       /** For those who joined (#447) */
-      welcomeText: z.string().max(TEXT_LIMITS.eventWelcome).optional(),
+      welcomeText: z
+        .string()
+        .refine(
+          (text) =>
+            text.trim().length <= TEXT_LIMITS.eventWelcome ||
+            text.trim() === getStoredWelcome()?.trim(),
+          zodMessage('text.tooLong.eventWelcome', 'errors', { max: TEXT_LIMITS.eventWelcome })
+        )
+        .optional(),
       /** Also in the mails before and after the bazaar */
       welcomeInReminders: z.boolean().optional(),
       coverImageFile: z.any().optional(),
@@ -1576,6 +1588,8 @@ export function EditEventForm({
 
   const originalStartDate = useRef<string | undefined>(undefined);
   originalStartDate.current = event ? formatForDateTimeLocal(event.startDate) : undefined;
+  const storedWelcome = useRef<string | undefined>(undefined);
+  storedWelcome.current = event?.welcomeText;
   const registeredTerms = useRef<RegisteredTerms | undefined>(undefined);
   registeredTerms.current =
     event && feeLock
@@ -1594,6 +1608,7 @@ export function EditEventForm({
       buildEventSchema(
         () => originalStartDate.current,
         () => registeredTerms.current,
+        () => storedWelcome.current,
         () => isAdminRef.current
       ),
     []
@@ -2034,9 +2049,10 @@ export function EditEventForm({
     setPublish(draft.publish ?? PUBLISH_NOW);
     // Switches added after the draft was saved keep their default
     const current = methods.getValues();
+    const values = withSellerNote(draft.values);
     reset({
       ...current,
-      ...draft.values,
+      ...values,
       coverTemplate: draft.values.coverTemplate ?? undefined,
       features: {
         ...current.features,

@@ -667,14 +667,22 @@ struct SellerText {
     in_reminders: Option<bool>,
 }
 
-/// `note`: from apps that still have a note for the reminders instead.
+/// `note`: from apps that still have a note for the reminders instead. They show neither the
+/// stored text nor a note any more, so what is typed there goes below the text.
 fn sanitize_welcome(
     text: Option<String>,
     in_reminders: Option<bool>,
     note: Option<String>,
     stored: Option<&str>,
 ) -> AppResult<SellerText> {
-    let note = note.filter(|note| text.is_none() && !note.trim().is_empty());
+    let stored_text = stored.map_or("", str::trim);
+    let note = note
+        .map(|note| note.trim().to_owned())
+        .filter(|note| text.is_none() && !note.is_empty() && !stored_text.contains(note.as_str()))
+        .map(|note| match stored_text {
+            "" => note,
+            before => format!("{before}\n\n{note}"),
+        });
     let in_reminders = in_reminders.or(note.is_some().then_some(true));
     let text = text.or(note).map(|text| text.trim().to_owned());
     if let Some(text) = &text {

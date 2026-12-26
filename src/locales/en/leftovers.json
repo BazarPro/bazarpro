@@ -94,6 +94,7 @@
     "offline": "Without internet the pickup pass cannot be checked. Please hand over only once the connection is back.",
     "noRight": "You do not have the right to give items back. Get someone else from the team.",
     "unknown": "This pickup pass is not for this bazaar.",
+    "checkFailed": "The pickup pass could not be checked just now. Check your connection and try again.",
     "used": "Already used",
     "usedAt": "Already used on {{time}}",
     "revoked": "Revoked by the seller",

@@ -13,8 +13,7 @@ use super::donations::{NOT_HANDED_BACK, RELEASED};
 use super::event_dates::DateKind;
 use super::event_products::{GivesBack, give_back};
 use super::event_roles::{
-    Permission, Role, assert_vendor_not_paid_out, has_role, is_paid_out, require_permission,
-    require_team,
+    Permission, Role, has_role, is_handover_closed, require_permission, require_team,
 };
 use super::guest_access::{new_token, token_hash};
 use super::notifications::{self, Content, T};
@@ -153,7 +152,7 @@ async fn get_mine(ctx: &mut Ctx, args: EventArgs) -> AppResult<MyPass> {
     ctx.read(Topic::Event(event.id));
     ctx.read(Topic::User(user));
     let open = open_items(ctx, event.id, user).await?;
-    let paid_out = is_paid_out(ctx.conn(), event.id, user).await?;
+    let paid_out = is_handover_closed(ctx.conn(), event.id, user).await?;
     let pass: Option<Pass> = sql_as!(
         fetch_optional,
         ctx.conn(),
@@ -197,7 +196,9 @@ async fn create(ctx: &mut Ctx, args: EventArgs) -> AppResult<Created> {
     sales::assert_settlement_open(&event)?;
     let open = open_items(ctx, event.id, user).await?;
     // Paid out: their settlement is final and counts the items as back with them
-    if is_paid_out(ctx.conn(), event.id, user).await? || open.iter().all(|item| item.released) {
+    if is_handover_closed(ctx.conn(), event.id, user).await?
+        || open.iter().all(|item| item.released)
+    {
         return Err(AppError::bad_request("pickup.nothingThere"));
     }
     let identifier = format!("pickupPass:{user}");
@@ -406,7 +407,7 @@ async fn check(ctx: &mut Ctx, args: CheckArgs) -> AppResult<Option<Checked>> {
         state,
         event_title: event.title,
         seller_id: pass.user_id,
-        paid_out: is_paid_out(ctx.conn(), event_id, pass.user_id).await?,
+        paid_out: is_handover_closed(ctx.conn(), event_id, pass.user_id).await?,
         seller_number: seller_number(ctx, event_id, pass.user_id).await?,
         valid_until: pass.valid_until,
         used_at: pass.used_at,
@@ -458,7 +459,9 @@ async fn hand_over(ctx: &mut Ctx, args: HandOverArgs) -> AppResult<HandedOver> {
         State::Expired => return Err(AppError::bad_request("pickup.expired")),
     }
     sales::assert_settlement_open(&event)?;
-    assert_vendor_not_paid_out(ctx.conn(), event_id, pass.user_id).await?;
+    if is_handover_closed(ctx.conn(), event_id, pass.user_id).await? {
+        return Err(AppError::bad_request("seller.paidOutUndoFirst"));
+    }
     let mut items = open_items(ctx, event_id, pass.user_id).await?;
     items.retain(|item| !item.released && !item.missing);
     let mut seen: Vec<Uuid> = args.product_ids.iter().map(|id| id.0).collect();

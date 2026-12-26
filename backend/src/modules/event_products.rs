@@ -27,7 +27,7 @@ use super::donations;
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_roles::{
     Permission, Role, TEAM, assert_vendor_not_paid_out, has_any_role_or_admin, has_role,
-    is_bystander, require_permission, require_seller_view, require_team,
+    is_bystander, is_handover_closed, require_permission, require_seller_view, require_team,
 };
 use super::events::{admitted_by_visibility, is_live};
 use super::features::discount_unavailable;
@@ -1400,11 +1400,15 @@ pub struct GivenBack {
 }
 
 /// The one way items go back to their sellers. Not those of sellers already paid out, whose
-/// settlement is final: the team is told when it hands some over, the rest skips them. Open
+/// settlement is final: the team is told when it hands some over, the rest skips them. What
+/// only the cron returned can still be handed over (`event_roles::is_handover_closed`). Open
 /// offers and reservations of the items end. The caller checks the rights.
 pub async fn give_back(ctx: &mut Ctx, event: Uuid, by: GivesBack<'_>) -> AppResult<Vec<GivenBack>> {
-    if let GivesBack::Team { seller, .. } = by {
-        assert_vendor_not_paid_out(ctx.conn(), event, seller).await?;
+    let handing_over = matches!(by, GivesBack::Team { .. });
+    if let GivesBack::Team { seller, .. } = by
+        && is_handover_closed(ctx.conn(), event, seller).await?
+    {
+        return Err(AppError::bad_request("seller.paidOutUndoFirst"));
     }
     let (set, id, which, items, seller) = match by {
         GivesBack::Team { seller, items } => (
@@ -1447,14 +1451,16 @@ pub async fn give_back(ctx: &mut Ctx, event: Uuid, by: GivesBack<'_>) -> AppResu
              WHERE ep.product_id = p.id AND ep.event_id = $1
                AND ($2::uuid[] IS NULL OR {id} = ANY($2)) AND {which}
                AND ($3::uuid IS NULL OR p.vendor_id = $3)
-               AND ($4 OR NOT EXISTS (SELECT 1 FROM event_sellers s
+               AND ($4 OR ($5 AND ep.auto_returned_at IS NOT NULL)
+                 OR NOT EXISTS (SELECT 1 FROM event_sellers s
                  WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received))
              RETURNING ep.id, p.id AS product_id, p.vendor_id AS seller_id, p.title"
         )),
         event,
         items,
         seller,
-        settling
+        settling,
+        handing_over
     );
     for item in &returned {
         close_offers_for_event_product(ctx, item.id, &item.title, "return").await?;

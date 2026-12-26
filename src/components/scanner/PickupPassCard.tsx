@@ -70,9 +70,9 @@ export function PickupPassCard({
   const content = () => {
     // Also what was checked a moment ago may be used up by now
     if (disconnected) return <Notice variant="warning">{t('scan.offline')}</Notice>;
-    if (failed || pass === null) {
-      return <Notice variant="destructive">{t('scan.unknown')}</Notice>;
-    }
+    // Not "unknown": the pass may well be good
+    if (failed) return <Notice variant="warning">{t('scan.checkFailed')}</Notice>;
+    if (pass === null) return <Notice variant="destructive">{t('scan.unknown')}</Notice>;
     if (pass === undefined) return <Skeleton className="h-24 w-full" />;
     if (handedOver !== null) {
       return (

@@ -6,6 +6,7 @@ import { useQueryResult } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import { formatBerlinRange } from '../../shared/berlinTime';
 import { slotLabel } from '../../shared/timeSlots';
+import { Notice } from '../ui/notice';
 import { AttendeeRow } from './AttendeeRow';
 
 export type BookingSearch = { text: string } | { sellerId: Id<'users'> };
@@ -25,8 +26,10 @@ export function FoundBookings({
   const { value: found, failed } = useQueryResult(api.slots.find, { eventId, ...search });
   const { run, busy } = useChange();
 
-  if (!found && !failed) return null;
-  if (!found?.length) return <p className="text-sm text-muted-foreground">{t('notFound')}</p>;
+  // Not "not found": whoever stands there may well have a booking
+  if (failed) return <Notice variant="warning">{t('findFailed')}</Notice>;
+  if (!found) return null;
+  if (!found.length) return <p className="text-sm text-muted-foreground">{t('notFound')}</p>;
   return (
     <>
       <p className="sr-only">{t('found', { count: found.length })}</p>

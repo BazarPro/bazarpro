@@ -335,3 +335,80 @@ async fn bazaars_long_over_are_left_alone(db: PgPool) {
     run_cron(&desk).await;
     assert_eq!(status(&desk, rel).await, ("available".into(), false));
 }
+
+/// The nightly settlement at 0 € is no payout: a pickup pass still gets the items, once.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_pickup_pass_works_after_the_night_for_sellers_without_money(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let session = fixtures::session(&db, desk.seller).await;
+    let (coat, coat_rel) = desk.item("Mantel", 20.0).await;
+    end(&desk, "2 hours").await;
+    run_cron(&desk).await;
+    assert_eq!(settled(&desk, desk.seller).await, Some((true, 0.0)));
+    assert_eq!(status(&desk, coat_rel).await, ("returned".to_owned(), true));
+
+    let event = json!({ "eventId": desk.event });
+    let mine = async || {
+        let reply = desk
+            .app
+            .query("pickupPasses.getMine", event.clone(), Some(&session))
+            .await
+            .ok();
+        reply.body["value"]["possible"].clone()
+    };
+    assert_eq!(mine().await, true);
+    let made = desk
+        .app
+        .mutation("pickupPasses.create", event.clone(), Some(&session))
+        .await
+        .ok();
+    let token = made.body["value"]["token"].as_str().unwrap().to_owned();
+    let args = json!({ "eventId": desk.event, "token": token });
+    let checked = desk
+        .app
+        .query("pickupPasses.check", args, Some(&desk.team))
+        .await
+        .ok();
+    assert_eq!(checked.body["value"]["paidOut"], false);
+    assert_eq!(checked.body["value"]["items"].as_array().unwrap().len(), 1);
+    let args = json!({ "eventId": desk.event, "token": token, "productIds": [coat] });
+    let done = desk
+        .app
+        .mutation("pickupPasses.handOver", args, Some(&desk.team))
+        .await
+        .ok();
+    assert_eq!(done.body["value"]["returnedCount"], 1);
+    // Handed over now; the settlement stays as it was
+    assert_eq!(
+        status(&desk, coat_rel).await,
+        ("returned".to_owned(), false)
+    );
+    assert_eq!(settled(&desk, desk.seller).await, Some((true, 0.0)));
+    assert_eq!(mine().await, false);
+}
+
+/// With money paid out the settlement stays final, also for what the cron returned before.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_pickup_pass_is_refused_after_a_payout_with_money(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let session = fixtures::session(&db, desk.seller).await;
+    desk.item("Mantel", 20.0).await;
+    let (_, sold_rel) = desk.item("Ski", 50.0).await;
+    desk.sell(json!({ "eventProductId": sold_rel })).await.ok();
+    end(&desk, "2 hours").await;
+    run_cron(&desk).await;
+    let args = json!({ "eventId": desk.event, "vendorUserId": desk.seller });
+    desk.app
+        .mutation("eventSeller.settleVendor", args, Some(&desk.team))
+        .await
+        .ok();
+    let reply = desk
+        .app
+        .mutation(
+            "pickupPasses.create",
+            json!({ "eventId": desk.event }),
+            Some(&session),
+        )
+        .await;
+    assert_eq!(reply.body["code"], "pickup.nothingThere");
+}

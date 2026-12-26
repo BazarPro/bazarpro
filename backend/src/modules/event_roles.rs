@@ -608,6 +608,33 @@ pub async fn is_paid_out(conn: &mut PgConnection, event: Uuid, vendor: Uuid) -> 
     Ok(paid == Some(true))
 }
 
+/// Like `is_paid_out`, for handing items over. The night after the bazaar the cron returns what
+/// is left and settles sellers without money (`settle_sellers_without_money`), but nobody has
+/// handed them anything yet: with such items still there, a settlement without sales, fees and
+/// payout is not final, as giving the items back changes nothing in it.
+pub async fn is_handover_closed(
+    conn: &mut PgConnection,
+    event: Uuid,
+    vendor: Uuid,
+) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (
+           SELECT 1 FROM event_sellers s
+           WHERE s.event_id = $1 AND s.user_id = $2 AND s.payout_received
+             AND NOT (s.commission_fee = 0 AND s.payout_amount = 0
+               AND COALESCE(s.intake_fee, 0) = 0
+               AND NOT EXISTS (SELECT 1 FROM purchases pu
+                 WHERE pu.event_id = s.event_id AND pu.seller_id = s.user_id)
+               AND EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+                 WHERE ep.event_id = s.event_id AND p.vendor_id = s.user_id
+                   AND ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL)))",
+        event,
+        vendor
+    ))
+}
+
 /// The first event of the list the user organizes; administrators get the first of all.
 pub async fn find_organizer_event(
     conn: &mut PgConnection,
