@@ -98,8 +98,9 @@ export function slotLabel(purpose: SlotPurpose, directSale: boolean): SlotLabel 
 /** The QR code of a visitor's reservation; sellers show their ID instead */
 const QR_PREFIX = 'slot:';
 export const slotQrValue = (code: string) => QR_PREFIX + code;
-export const slotCodeOf = (scanned: string) =>
-  scanned.startsWith(QR_PREFIX) ? scanned.slice(QR_PREFIX.length) : scanned;
+/** The code in a scanned QR code of a reservation, null for any other */
+export const slotCodeOf = (scanned: string): string | null =>
+  scanned.startsWith(QR_PREFIX) ? scanned.slice(QR_PREFIX.length) : null;
 
 // --- times on the clock in Berlin, whatever time zone the browser is in
 

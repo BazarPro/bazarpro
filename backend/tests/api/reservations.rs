@@ -317,7 +317,7 @@ async fn only_what_the_catalogue_offers(db: PgPool) {
     assert_eq!(refused(vec![ski, foreign]).await, "notFound.product");
     assert_eq!(refused(vec![]).await, "reservation.empty");
     let bad_mail = reserve(&desk, &[ski], "nope").await;
-    assert_eq!(code(bad_mail), "reservation.email");
+    assert_eq!(code(bad_mail), "guest.email");
     exec!(
         &desk.db,
         "UPDATE event_products SET status = 'announced' WHERE id = $1",

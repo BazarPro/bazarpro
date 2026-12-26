@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { CalendarPlus, CalendarX, Clock, MapPin, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Seo } from '../../../components/seo/Seo';
 import { Button } from '../../../components/ui/button';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
@@ -10,8 +10,9 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { Notice } from '../../../components/ui/notice';
 import { QrCode } from '../../../components/ui/QrCode';
 import { useNowPassing } from '../../../hooks/useNowPassing';
+import { useLinkToken } from '../../../hooks/useLinkToken';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
-import { useSlotChange } from '../../../hooks/useSlotChange';
+import { useChange } from '../../../hooks/useChange';
 import { sharedLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
 import { useMutation } from '../../../lib/api/react';
@@ -25,12 +26,12 @@ import { slotQrValue } from '../../../shared/timeSlots';
  */
 export function SlotBookingPage() {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
-  const { token = '' } = useParams<{ token: string }>();
+  const token = useLinkToken();
   const reservation = usePublicQuery(api.slots.byToken, { token });
   const now = useNowPassing([reservation?.end, reservation?.confirmBy]);
   const confirm = useMutation(api.slots.confirm);
   const cancel = useMutation(api.slots.cancelByToken);
-  const { run, busy } = useSlotChange();
+  const { run, busy } = useChange();
   /** The bazaar of the reservation cancelled here */
   const [cancelledFor, setCancelledFor] = useState<string>();
   const seo = <Seo title={t('reservation.title')} noIndex />;

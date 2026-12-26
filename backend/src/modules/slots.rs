@@ -16,8 +16,6 @@
 
 use std::collections::HashMap;
 
-use axum::Json;
-use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use futures::FutureExt;
@@ -30,13 +28,11 @@ use uuid::Uuid;
 use super::berlin_time::{format_range, format_time};
 use super::docs::{self, Event};
 use super::event_exclusions;
-use super::event_invitations::{new_token, token_hash};
 use super::event_roles::{self, Permission, Role};
 use super::events::{admitted_by_visibility, is_live};
-use super::instance::EMAIL_PATTERN;
+use super::guest_access::{self, new_token, token_hash};
 use super::notifications::{self, Content, T};
 use crate::AppState;
-use crate::auth::rate_limit::{self, Client};
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
@@ -54,10 +50,7 @@ const MAX_SLOTS: usize = 200;
 const MAX_CAPACITY: i32 = 999;
 /// Persons in one entry reservation, e.g. a family
 const MAX_PERSONS: i32 = 5;
-const MAX_NAME: usize = 100;
 const MAX_FOUND: i64 = 20;
-/// Gap between two mails, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 /// Without characters that look alike, for reading a code out at the door
 const CODE_CHARS: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH: usize = 6;
@@ -67,7 +60,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "slots.entry" => entry);
     register!(registry, Mutation "slots.book" => book);
     register!(registry, Mutation "slots.cancel" => cancel);
-    register!(registry, InternalMutation "slots.reserve" => reserve);
+    register!(registry, Mutation "slots.reserve" => reserve);
     register!(registry, Query "slots.byToken" => by_token);
     register!(registry, Mutation "slots.confirm" => confirm);
     register!(registry, Mutation "slots.cancelByToken" => cancel_by_token);
@@ -142,12 +135,6 @@ fn read_slots(ctx: &mut Ctx, event: Uuid) {
     // Leaving the bazaar or an exclusion frees places, and only touches the event
     ctx.read(Topic::Event(event));
     ctx.read(Topic::Slots(event));
-}
-
-async fn load(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
 #[derive(Deserialize)]
@@ -441,7 +428,7 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
     let stays = !matches!(news, News::Cancelled | News::Removed | News::EventDeleted);
     let seller = booking.user_id.is_some();
     if stays {
-        details.push(detail("reminder.location", event.place()));
+        details.extend(notifications::place_detail(event, t));
         if booking.places > 1 {
             details.push(detail("slot.persons", booking.places.to_string()));
         }
@@ -486,7 +473,7 @@ fn mail(event: &Event, booking: &Booked, news: News, token: Option<&str>, t: T) 
         (News::Removed | News::Cancelled, _) => {
             t.link("slot.again", booking_path(event.id, booking.purpose))
         }
-        (_, Some(token)) => t.link("slot.manage", format!("/slot/{token}")),
+        (_, Some(token)) => t.link("slot.manage", guest_access::ENTRY.link(token)),
         _ => t.link("slot.manage", booking_path(event.id, booking.purpose)),
     };
     Content {
@@ -521,7 +508,7 @@ fn confirm_mail(booking: &Booked, values: &[(&str, &str)], token: &str, t: T) ->
             value: format_range(booking.starts, Some(booking.ends), t.0),
         }],
         detail_style: DetailStyle::First,
-        link: t.link("slot.confirm.link", format!("/slot/{token}")),
+        link: t.link("slot.confirm.link", guest_access::ENTRY.link(token)),
         footnote: Some(t.t("slot.confirm.footnote", &[])),
         category: None,
         ..Content::default()
@@ -545,7 +532,7 @@ async fn tell_one(
     news: News,
     index: usize,
 ) -> AppResult<()> {
-    let delay = Duration::milliseconds(index as i64 * SEND_GAP_MS);
+    let delay = notifications::mail_gap(index as i64);
     if let Some(user) = booking.user_id {
         let content = |t: T| mail(event, booking, news, None, t);
         return notifications::notify_user(ctx, user, content, None, delay).await;
@@ -575,7 +562,7 @@ struct SlotArgs {
 /// booking: the old place is given up only when the new one is free.
 async fn book(ctx: &mut Ctx, args: SlotArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    let event = load(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if !event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await? {
         return Err(AppError::forbidden("slots.sellersOnly"));
     }
@@ -654,7 +641,7 @@ async fn give_back(ctx: &mut Ctx, event: Uuid, booking: Option<Uuid>) -> AppResu
     if deleted.rows_affected() == 0 {
         return Err(refused());
     }
-    let event = load(ctx, event).await?;
+    let event = docs::require_event(ctx, event).await?;
     // Not confirmed: the address may be somebody else's, who never heard of a place
     tell(ctx, &event, &before, News::Cancelled).await?;
     ctx.touch(Topic::Slots(event.id));
@@ -676,33 +663,6 @@ struct ReserveArgs {
     locale: Locale,
 }
 
-fn valid_name(name: &str) -> AppResult<String> {
-    let name = name.trim();
-    if name.is_empty() || name.chars().count() > MAX_NAME {
-        return Err(AppError::bad_request("slots.name"));
-    }
-    Ok(name.to_owned())
-}
-
-/// `POST /api/slots/reserve`: a visitor without an account reserves an entry. An own route,
-/// because functions do not see where a request comes from.
-pub async fn reserve_handler(
-    State(state): State<AppState>,
-    client: Client,
-    Json(args): Json<Value>,
-) -> AppResult<Json<Value>> {
-    let email = normalize_email(args["email"].as_str().unwrap_or_default());
-    if !EMAIL_PATTERN.is_match(&email) {
-        return Err(AppError::bad_request("slots.email"));
-    }
-    if !rate_limit::may_reserve(&state.db, &client, &email).await? {
-        return Err(AppError::too_many_requests("slots.tooMany"));
-    }
-    crate::rpc::call(&state, None, "slots.reserve", args)
-        .await
-        .map(Json)
-}
-
 /// Gives back the places of a bazaar held for addresses nobody confirmed in time.
 async fn free_unconfirmed(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<()> {
     sql_exec!(
@@ -716,13 +676,10 @@ async fn free_unconfirmed(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<()> {
 /// One reservation per address and bazaar, held until the link in the mail confirms it. The
 /// answer is the same for a new and for an existing one, so nobody finds out who comes.
 async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
-    let event = load(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     assert_bookable(&event)?;
-    let email = normalize_email(&args.email);
-    if !EMAIL_PATTERN.is_match(&email) {
-        return Err(AppError::bad_request("slots.email"));
-    }
-    let name = valid_name(&args.name)?;
+    let email = guest_access::valid_email(&args.email)?;
+    let name = guest_access::valid_name(&args.name)?;
     if !(1..=MAX_PERSONS).contains(&args.places) {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
@@ -730,6 +687,9 @@ async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
             &[("max", &MAX_PERSONS.to_string())],
         ));
     }
+    guest_access::ENTRY
+        .assert_within_limits(ctx, &email)
+        .await?;
     let slot = lock_slot(ctx, event.id, args.slot_id.0).await?;
     if slot.purpose != Purpose::Entry {
         return Err(gone());
@@ -774,10 +734,11 @@ async fn reserve(ctx: &mut Ctx, args: ReserveArgs) -> AppResult<()> {
                 args.places,
                 CONFIRM_MINUTES as i32
             );
-            ctx.touch(Topic::Slots(event.id));
             (id, News::Confirm)
         }
     };
+    // Also when nothing changed: the topics are part of the answer
+    ctx.touch(Topic::Slots(event.id));
     let made = booked(ctx, "b.id = $1", id).await?;
     tell(ctx, &event, &made, news).await
 }
@@ -853,7 +814,7 @@ async fn by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Reservatio
         return Ok(None);
     };
     read_slots(ctx, id);
-    let event = load(ctx, id).await?;
+    let event = docs::require_event(ctx, id).await?;
     Ok(Some(Reservation {
         start,
         end,
@@ -882,7 +843,7 @@ async fn confirm(ctx: &mut Ctx, args: TokenArgs) -> AppResult<()> {
     if confirmed {
         return Ok(());
     }
-    let event = load(ctx, event).await?;
+    let event = docs::require_event(ctx, event).await?;
     if !event.resolved_features().time_slots {
         return Err(AppError::bad_request("slots.off"));
     }
@@ -1132,11 +1093,7 @@ async fn set_arrived(ctx: &mut Ctx, args: ArrivedArgs) -> AppResult<()> {
 
 /// Only the organizer changes slots and other people's bookings.
 async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    let user = ctx.require_user()?;
-    if !event_roles::has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let event = load(ctx, event).await?;
+    let (_, event) = event_roles::organizer_event(ctx, event).await?;
     if !event.resolved_features().time_slots {
         return Err(AppError::bad_request("slots.off"));
     }
@@ -1330,7 +1287,7 @@ struct GuestArgs {
 /// Puts somebody down by name who asked by phone or has no account.
 async fn add_guest(ctx: &mut Ctx, args: GuestArgs) -> AppResult<()> {
     let event = require_organizer(ctx, args.event_id.0).await?;
-    let name = valid_name(&args.name)?;
+    let name = guest_access::valid_name(&args.name)?;
     let slot = lock_slot(ctx, event.id, args.slot_id.0).await?;
     assert_free(ctx, &slot, 1, None).await?;
     sql_exec!(
@@ -1407,7 +1364,7 @@ pub async fn move_with_event(ctx: &mut Ctx, before: &Event, to: DateTime<Utc>) -
     }
     ctx.touch(Topic::Slots(before.id));
     // The bazaar as saved: title and place may have changed with the date
-    let event = load(ctx, before.id).await?;
+    let event = docs::require_event(ctx, before.id).await?;
     let now_at: HashMap<Uuid, Booked> = booked(ctx, "b.event_id = $1", event.id)
         .await?
         .into_iter()

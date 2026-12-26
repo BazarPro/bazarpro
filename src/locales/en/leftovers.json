@@ -99,7 +99,9 @@
     "revoked": "Revoked by the seller",
     "expired": "Expired on {{time}}",
     "openSeller": "To the seller",
-    "missing": "Cannot be found: {{titles}}"
+    "missing": "Cannot be found: {{titles}}",
+    "paidOut": "Already settled",
+    "paidOutText": "This seller has already been paid out. Take back the payout first, then you can hand over the items."
   },
   "team": {
     "badge": "Donation",

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { BadgePercent } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +5,6 @@ import type { Id, VendorWithCalculations } from '../../lib/api/types';
 import type { FeeGroup } from '../../shared/feeGroups';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { cn } from '../../lib/utils';
 import {
   DropdownMenuLabel,
@@ -18,6 +16,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '../ui/dropdown-menu';
+import { useChange } from '../../hooks/useChange';
 
 /** The seller's fee group next to their name; amber while the intake still checks it. */
 export function FeeGroupBadge({ group }: { group: VendorWithCalculations['feeGroup'] }) {
@@ -69,7 +68,7 @@ export function FeeGroupSubMenu({
 }) {
   const { t } = useTranslation('organizer');
   const assign = useMutation(api.feeGroups.assignFeeGroup);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   // Finished shifts earn their lower fees, nobody is put into them
   const groups = all.filter((group) => group.assignment !== 'shifts');
   if (groups.length === 0 || vendor.paid) return null;
@@ -79,8 +78,7 @@ export function FeeGroupSubMenu({
 
   const choose = async (value: string) => {
     if (value === current) return;
-    setBusy(true);
-    try {
+    await run(async () => {
       await assign({ eventId, sellerId: vendor._id, groupId: value === 'none' ? null : value });
       const group = groups.find((candidate) => candidate.id === value);
       toast.success(
@@ -88,11 +86,7 @@ export function FeeGroupSubMenu({
           ? t('sellerFeeGroup.assigned', { name: vendor.name, group: group.label })
           : t('sellerFeeGroup.unassigned', { name: vendor.name })
       );
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

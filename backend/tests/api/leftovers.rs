@@ -248,23 +248,18 @@ async fn only_sellers_with_money_wait_for_the_settlement(db: PgPool) {
         ]
     );
 
-    // Who never handed anything in cannot be settled, by neither way
+    // Who never handed anything in cannot be settled
     for vendor in [absent, empty] {
-        for function in [
-            "eventSeller.settleVendor",
-            "eventSeller.markVendorPayoutReceived",
-        ] {
-            let reply = desk
-                .app
-                .mutation(
-                    function,
-                    json!({ "eventId": desk.event, "vendorUserId": vendor }),
-                    Some(&desk.team),
-                )
-                .await;
-            assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
-            assert_eq!(reply.body["code"], "seller.nothingHandedIn");
-        }
+        let reply = desk
+            .app
+            .mutation(
+                "eventSeller.settleVendor",
+                json!({ "eventId": desk.event, "vendorUserId": vendor }),
+                Some(&desk.team),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+        assert_eq!(reply.body["code"], "seller.nothingHandedIn");
         assert_eq!(settled(&desk, vendor).await, None);
     }
 

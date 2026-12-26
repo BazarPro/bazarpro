@@ -209,11 +209,7 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
         ));
     }
     let event = match args.event_id {
-        Some(id) => Some(
-            docs::event(ctx.conn(), id.0)
-                .await?
-                .ok_or_else(|| AppError::not_found("notFound.event"))?,
-        ),
+        Some(id) => Some(docs::require_event(ctx, id.0).await?),
         None => None,
     };
     let team = match &event {

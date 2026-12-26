@@ -4,13 +4,13 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Id, VendorWithCalculations } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { EMAIL_PATTERN } from '../../shared/constants';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { useChange } from '../../hooks/useChange';
 
 /** The organizer invites someone by mail, as seller or helper; the account follows later. */
 export function InviteDialog({
@@ -30,7 +30,7 @@ export function InviteDialog({
   const send = useMutation(api.eventInvitations.send);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(initialRole);
-  const [isSending, setIsSending] = useState(false);
+  const { run, busy: isSending } = useChange();
 
   const address = email.trim().toLowerCase();
   const participant = vendors.find((vendor) => vendor.email?.toLowerCase() === address);
@@ -42,17 +42,12 @@ export function InviteDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!EMAIL_PATTERN.test(address) || alreadyIn) return;
-    setIsSending(true);
-    try {
+    await run(async () => {
       const { waits } = await send({ eventId, email: address, helper: role === 'helper' });
       toast.success(t(waits ? 'inviteDialog.waits' : 'inviteDialog.sent', { email: address }));
       setEmail('');
       onOpenChange(false);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSending(false);
-    }
+    });
   };
 
   return (

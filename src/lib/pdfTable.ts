@@ -1,8 +1,34 @@
-import type { jsPDF } from 'jspdf';
+import { jsPDF } from 'jspdf';
 
 /** Tables of plain text cells for the PDF and CSV downloads of organizers. */
 
 const LINE = 4;
+const PAGE_WIDTH = 210;
+
+/**
+ * An A4 page for a list on paper: its heading and the lines under it. Returns where the list
+ * starts.
+ */
+export function startListPdf(
+  heading: string,
+  lines: (string | false | undefined)[],
+  margin = 12
+): { doc: jsPDF; y: number } {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const wrap = (text: string) => doc.splitTextToSize(text, PAGE_WIDTH - 2 * margin) as string[];
+  doc.setFont('helvetica', 'bold').setFontSize(16);
+  const title = wrap(heading);
+  doc.text(title, margin, 18);
+  let y = 18 + title.length * 7;
+  doc.setFont('helvetica', 'normal').setFontSize(10);
+  for (const line of lines) {
+    if (!line) continue;
+    const wrapped = wrap(line);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * 5;
+  }
+  return { doc, y: y + 7 };
+}
 
 /**
  * Draws a table from `y` on: cells wrap to the column widths (mm), a new page repeats the

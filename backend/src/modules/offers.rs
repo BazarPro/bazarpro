@@ -230,7 +230,7 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
 async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResult<()> {
     let known = docs::user(ctx.conn(), user)
         .await?
-        .is_some_and(|user| !person_name(&user).is_empty());
+        .is_some_and(|user| !user.person_name().is_empty());
     if known {
         return Ok(());
     }
@@ -247,20 +247,6 @@ async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResul
     );
     ctx.touch(Topic::User(user));
     Ok(())
-}
-
-/// First and last name, else the name of the account; empty without either.
-fn person_name(user: &User) -> String {
-    let full = [&user.first_name, &user.last_name]
-        .into_iter()
-        .filter_map(|part| part.as_deref().map(str::trim))
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    if !full.is_empty() {
-        return full;
-    }
-    user.name.as_deref().unwrap_or_default().trim().to_owned()
 }
 
 /// The code the buyer shows at the cash desk, next to their name; the desk sees the same.
@@ -561,7 +547,7 @@ async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResu
         let buyer = docs::user(ctx.conn(), offer.buyer_id).await?;
         let mut name = display_name(buyer.as_ref(), T(crate::i18n::Locale::De));
         if full_name {
-            let full = buyer.as_ref().map(person_name).unwrap_or_default();
+            let full = buyer.as_ref().map(User::person_name).unwrap_or_default();
             if !full.is_empty() {
                 name = full;
             }

@@ -107,7 +107,7 @@ async fn reservation_token(ctx: &mut Ctx, args: ReservationTokenArgs) -> AppResu
     if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
         return Err(AppError::forbidden("DEMO_DATA_NOT_ALLOWED"));
     }
-    let token = super::event_invitations::new_token();
+    let token = super::guest_access::new_token();
     let renewed = sql_exec!(
         ctx.conn(),
         "UPDATE reservations SET token_hash = $3 WHERE id =
@@ -115,7 +115,7 @@ async fn reservation_token(ctx: &mut Ctx, args: ReservationTokenArgs) -> AppResu
             ORDER BY created_at DESC LIMIT 1)",
         args.event_id.0,
         &args.email,
-        super::event_invitations::token_hash(&token)
+        super::guest_access::token_hash(&token)
     );
     if renewed.rows_affected() == 0 {
         return Err(AppError::not_found("reservation.unknown"));

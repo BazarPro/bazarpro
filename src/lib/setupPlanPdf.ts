@@ -1,8 +1,8 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import { categoryName } from '../i18n/categories';
 import { dateLocale } from '../i18n/format';
-import { drawTable, fileSlug } from './pdfTable';
+import { drawTable, fileSlug, startListPdf } from './pdfTable';
 import { savePdf } from './saveFile';
 import type { SetupCategory, SetupMode } from './setupCounts';
 
@@ -45,18 +45,13 @@ export function setupPlanRows({ category, children, ...own }: SetupCategory): st
 }
 
 export function buildSetupPlanPdf({ title, mode, at, total, categories }: PrintedPlan): jsPDF {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  const heading = doc.splitTextToSize(`${text('title')} · ${title}`, 186) as string[];
-  doc.text(heading, MARGIN, 18);
-  let y = 19 + heading.length * 7;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
   const time = at.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  doc.text(`${text('asOf', { time })} · ${text(`counted.${mode}`)}`, MARGIN, y);
-  doc.text(text('total', { count: total }), MARGIN, y + 5);
-  y += 15;
+  const page = startListPdf(`${text('title')} · ${title}`, [
+    `${text('asOf', { time })} · ${text(`counted.${mode}`)}`,
+    text('total', { count: total }),
+  ]);
+  const { doc } = page;
+  let { y } = page;
   for (const entry of categories) {
     // The heading stays with its first rows
     if (y > 260) {

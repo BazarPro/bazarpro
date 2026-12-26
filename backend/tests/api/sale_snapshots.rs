@@ -136,7 +136,7 @@ async fn the_settlement_shows_the_seller_as_recorded_once_the_bazaar_is_over(db:
     // The payout takes the details again
     desk.app
         .mutation(
-            "eventSeller.markVendorPayoutReceived",
+            "eventSeller.settleVendor",
             json!({ "eventId": desk.event, "vendorUserId": desk.seller }),
             Some(&desk.team),
         )
@@ -171,7 +171,7 @@ async fn a_seller_without_role_stays_in_the_settlement(db: PgPool) {
     // And can still be paid out
     desk.app
         .mutation(
-            "eventSeller.markVendorPayoutReceived",
+            "eventSeller.settleVendor",
             json!({ "eventId": desk.event, "vendorUserId": desk.seller }),
             Some(&desk.team),
         )

@@ -84,7 +84,7 @@ test('time slots and further dates: create, book, reserve, check in', async ({ p
   const token = runBackend<string>('slots.newTokenForE2E', {
     email: `mia-${eventId}@example.org`,
   });
-  await visitor.goto(`/slot/${token}`);
+  await visitor.goto(`/slot#${token}`);
   await visitor.getByRole('button', { name: 'Reservierung bestätigen' }).click();
   await expect(visitor.getByText('Dein Code')).toBeVisible();
 

@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::guest_access::MAX_EMAIL_LENGTH;
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -23,8 +24,6 @@ struct SendArgs {
 }
 
 const MAX_NAME_LENGTH: usize = 200;
-/// The longest address SMTP allows
-const MAX_EMAIL_LENGTH: usize = 254;
 const MAX_MESSAGE_LENGTH: usize = 5000;
 /// The form needs no login, so only a cap for all senders together keeps a script from
 /// filling the table and the inbox of the admins (as for anonymous reports).

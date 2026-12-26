@@ -13,13 +13,13 @@ use super::donations;
 use super::event_applications;
 use super::event_exclusions::{assert_not_excluded, exclusion};
 use super::event_invitations;
-use super::event_products::named_items;
+use super::event_products::{GivesBack, give_back, named_items};
 use super::event_roles::{self, Permission, Role};
 use super::events;
 use super::features::{postal_code_refused, registration_unavailable};
 use super::fee_groups;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
-use super::offers::{close_offers_for_event_product, reopen_closed_offers};
+use super::offers::reopen_closed_offers;
 use super::payouts;
 use super::reminders;
 use super::sales::{self, intake_fee_for_seller};
@@ -36,11 +36,9 @@ use crate::shape::Id;
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventSeller.joinEvent" => join_event);
-    register!(registry, Mutation "eventSeller.removeSellerAndCoorganizerRoles" => remove_seller_and_coorganizer_roles);
     register!(registry, Query "eventSeller.isEventSellerForEvent" => is_event_seller_for_event);
     register!(registry, Query "eventSeller.getWelcome" => get_welcome);
     register!(registry, Mutation "eventSeller.checkAccessCode" => check_access_code);
-    register!(registry, Mutation "eventSeller.markVendorPayoutReceived" => mark_vendor_payout_received);
     register!(registry, Mutation "eventSeller.settleVendor" => settle_vendor);
     register!(registry, Mutation "eventSeller.unmarkVendorPayoutReceived" => unmark_vendor_payout_received);
     register!(registry, Mutation "eventSeller.removeSellersWithoutItems" => remove_sellers_without_items);
@@ -103,8 +101,6 @@ pub async fn sellers_without_items(
 
 /// Longest message the organizer adds when unregistering sellers
 pub const MAX_UNREGISTER_MESSAGE: usize = 1000;
-/// Gap between two mails, like the messages to sellers
-const UNREGISTER_MAIL_GAP_MS: i64 = 1000;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -122,15 +118,10 @@ async fn remove_sellers_without_items(
     ctx: &mut Ctx,
     args: RemoveWithoutItemsArgs,
 ) -> AppResult<usize> {
-    let viewer = ctx.require_user()?;
     let event_id = args.event_id.0;
     // Helpers take items in; whom the bazaar has as sellers is the organizer's decision
-    if !event_roles::has_role_or_admin(ctx.conn(), event_id, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    event_roles::require_organizer(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if event.end_date < chrono::Utc::now() {
         return Err(AppError::bad_request("seller.unregisterPast"));
     }
@@ -200,7 +191,7 @@ async fn remove_sellers_without_items(
                 ..Content::default()
             }
         },
-        Duration::milliseconds(UNREGISTER_MAIL_GAP_MS),
+        notifications::mail_gap(1),
     )
     .await?;
     ctx.touch(Topic::Event(event.id));
@@ -272,9 +263,7 @@ struct JoinArgs {
 /// helper makes a helper and nothing else: no seller, no number, no conditions (#471).
 async fn join_event(ctx: &mut Ctx, args: JoinArgs) -> AppResult<Option<Uuid>> {
     let user = ctx.require_user()?;
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if event.moderation.is_some() {
         return Err(AppError::forbidden("event.blocked"));
     }
@@ -618,18 +607,6 @@ pub async fn remove_seller_and_coorganizer_roles_for_user(
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NoArgs {}
-
-async fn remove_seller_and_coorganizer_roles(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<bool>> {
-    let Some(user) = ctx.user else {
-        return Ok(Some(false));
-    };
-    remove_seller_and_coorganizer_roles_for_user(ctx, user).await?;
-    Ok(None)
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EventArgs {
     event_id: Id,
@@ -671,23 +648,8 @@ struct AccessCodeArgs {
 
 /// A mutation, not a query: every wrong code counts against the user's limit.
 async fn check_access_code(ctx: &mut Ctx, args: AccessCodeArgs) -> AppResult<bool> {
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     verify_access_code(ctx, &event, args.access_code.as_deref()).await
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct VendorArgs {
-    event_id: Id,
-    vendor_user_id: Id,
-}
-
-async fn mark_vendor_payout_received(ctx: &mut Ctx, args: VendorArgs) -> AppResult<()> {
-    record_payout(ctx, args.event_id.0, args.vendor_user_id.0)
-        .await
-        .map(|_| ())
 }
 
 #[derive(Deserialize)]
@@ -731,19 +693,11 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
     let settled_now = record_payout(ctx, event, vendor).await?;
     if !args.donated_product_ids.is_empty() {
         let by = ctx.require_user()?;
-        let event = docs::event(ctx.conn(), event)
-            .await?
-            .ok_or_else(|| AppError::not_found("notFound.event"))?;
+        let event = docs::require_event(ctx, event).await?;
         let donated: Vec<Uuid> = args.donated_product_ids.iter().map(|id| id.0).collect();
         donations::donate(ctx, &event, &donated, by, Some(vendor)).await?;
     }
-    let unsold: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned', returned_by_settlement = true FROM products p
-         WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
-         RETURNING ep.id, p.id, p.title", event, vendor);
-    for (relation, product, title) in &unsold {
-        ctx.touch(Topic::Product(*product));
-        close_offers_for_event_product(ctx, *relation, title, "return").await?;
-    }
+    let unsold = give_back(ctx, event, GivesBack::Settlement(vendor)).await?;
     // Also when the payout was recorded before and record_payout touched nothing
     if !unsold.is_empty() {
         ctx.touch(Topic::Event(event));
@@ -861,9 +815,7 @@ async fn require_staff_and_seller(
     vendor: Uuid,
     staff_code: &'static str,
 ) -> AppResult<docs::Event> {
-    let event = docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event).await?;
     // Helpers (coorganizers) settle sellers as well, when the organizer lets them
     event_roles::require_permission_or(ctx, event.id, Permission::Payout, staff_code).await?;
     // A seller whose account was deleted lost the role but keeps the seller row

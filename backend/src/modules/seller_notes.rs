@@ -175,9 +175,7 @@ async fn save(ctx: &mut Ctx, args: SaveArgs) -> AppResult<()> {
     let (event_id, seller) = (args.event_id.0, args.seller_id.0);
     // Those who have to do with the seller or the box; the cash desk only reads (#481)
     let writer = require_any_permission(ctx, event_id, &WRITERS, "sellerNote.notAllowed").await?;
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event_id).await?;
     if docs::event_seller(ctx.conn(), event_id, seller)
         .await?
         .is_none()

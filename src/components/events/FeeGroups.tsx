@@ -11,12 +11,12 @@ import {
 import { useMutation, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { cn } from '../../lib/utils';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Label } from '../ui/label';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useChange } from '../../hooks/useChange';
 
 /** The groups with own fees, under the bazaar's fees in the conditions (#302). */
 export function FeeGroupList({ groups }: { groups: FeeGroupTerms[] }) {
@@ -115,23 +115,18 @@ export function MyFeeGroup({
   const choose = useMutation(api.feeGroups.chooseFeeGroup);
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   if (!mine) return null;
   const applied = groups.find((group) => group.id === mine.applied);
   const selfDeclared = groups.some((group) => group.assignment === 'selfDeclared');
   const Icon = mine.pending ? Clock : applied ? BadgeCheck : Users;
 
   const save = async () => {
-    setSaving(true);
-    try {
+    await run(async () => {
       await choose({ eventId, groupId: choice });
       toast.success(t('conditions.myGroupSaved'));
       setOpen(false);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

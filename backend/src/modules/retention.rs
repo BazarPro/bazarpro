@@ -33,7 +33,7 @@ use uuid::Uuid;
 
 use super::account_deletion::{self, ANONYMIZE_STEP};
 use super::docs::{self, Event};
-use super::event_products::return_leftover_items;
+use super::event_products::{GivesBack, give_back};
 use super::event_seller::settle_sellers_without_money;
 use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
@@ -131,7 +131,7 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
         args.size()
     );
     for &id in &events {
-        return_leftover_items(ctx, id, None, true).await?;
+        give_back(ctx, id, GivesBack::Cron).await?;
         if let Some(event) = docs::event(ctx.conn(), id).await? {
             settle_sellers_without_money(ctx, &event).await?;
         }

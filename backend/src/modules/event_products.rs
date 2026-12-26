@@ -55,7 +55,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventProducts.setProductEvents" => set_product_events);
     register!(registry, Query "eventProducts.getEventIdsForProduct" => get_event_ids_for_product);
     register!(registry, Query "eventProducts.getEventLocationsForProduct" => get_event_locations_for_product);
-    register!(registry, Query "eventProducts.getProductIdsForEvent" => get_product_ids_for_event);
     register!(registry, Query "eventProducts.getMyEventProductStatuses" => get_my_event_product_statuses);
     register!(registry, Query "eventProducts.getFixedItemData" => get_fixed_item_data);
     register!(registry, Query "eventProducts.isProductLockedForSeller" => is_product_locked_for_seller);
@@ -69,9 +68,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventProducts.setEventProductNote" => set_event_product_note);
     register!(registry, Mutation "eventProducts.updateProductDiscount" => update_product_discount);
     register!(registry, Mutation "eventProducts.updateProductStatus" => update_product_status);
-    register!(registry, Mutation "eventProducts.setEventProductLocationCategory" => set_event_product_location_category);
     register!(registry, Mutation "eventProducts.markAllVendorProductsAvailable" => mark_all_vendor_products_available);
-    register!(registry, Mutation "eventProducts.markAllVendorProductsReturned" => mark_all_vendor_products_returned);
     register!(registry, Mutation "eventProducts.returnLeftovers" => return_leftovers);
     register!(registry, Mutation "eventProducts.undoReturn" => undo_return);
     register!(registry, Mutation "eventProducts.rejectNotHandedIn" => reject_not_handed_in);
@@ -364,12 +361,6 @@ async fn own_product(ctx: &mut Ctx, product: Uuid) -> AppResult<(Uuid, Product)>
     Ok((user, product))
 }
 
-async fn event_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 pub fn touch_listing(ctx: &mut Ctx, event: Uuid, product: Uuid, vendor: Uuid) {
     ctx.touch(Topic::Event(event));
     ctx.touch(Topic::Product(product));
@@ -437,7 +428,7 @@ async fn add_product_to_event(ctx: &mut Ctx, args: AddArgs) -> AppResult<Uuid> {
     {
         return Err(AppError::forbidden("auth.forbidden"));
     }
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("product.pastNoAdd"));
     }
@@ -473,7 +464,7 @@ struct EventProductArgs {
 /// The seller withdraws an announced item.
 async fn remove_product_from_event(ctx: &mut Ctx, args: EventProductArgs) -> AppResult<()> {
     ctx.require_user()?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("product.pastNoRemove"));
     }
@@ -546,7 +537,10 @@ pub async fn announce_at(
         if let Some(existing) = existing.iter().find(|r| r.event_id == event_id) {
             if existing.status == "rejected" {
                 // The event only for the message
-                return Err(rejected_here(product, &event_of(ctx, event_id).await?));
+                return Err(rejected_here(
+                    product,
+                    &docs::require_event(ctx, event_id).await?,
+                ));
             }
             ids.push(existing.id);
             continue;
@@ -632,18 +626,6 @@ async fn get_event_locations_for_product(
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EventArgs {
     event_id: Id,
-}
-
-async fn get_product_ids_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<Uuid>> {
-    if !may_see_event(ctx, args.event_id.0).await? {
-        return Ok(Vec::new());
-    }
-    Ok(sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT product_id FROM event_products WHERE event_id = $1 ORDER BY created_at, id",
-        args.event_id.0
-    ))
 }
 
 #[skip_serializing_none]
@@ -1051,7 +1033,7 @@ struct DiscountArgs {
 /// maximum; a discount can only go up.
 async fn update_product_discount(ctx: &mut Ctx, args: DiscountArgs) -> AppResult<()> {
     let (user, product) = own_product(ctx, args.product_id.0).await?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if let Some(code) = discount_unavailable(&event, Utc::now()) {
         return Err(AppError::bad_request(code));
     }
@@ -1146,7 +1128,7 @@ async fn check_location(ctx: &mut Ctx, event: Uuid, location: Uuid) -> AppResult
     }
 }
 
-/// The event team moves an item on: intake (with location), return, back in.
+/// The event team moves an item on: intake (with location), return (`give_back`), back in.
 async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uuid> {
     // Only the cash desk sells (purchases.*): it books the purchase with the status
     if args.status == Status::Sold {
@@ -1180,7 +1162,7 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     if relation.status == "sold" {
         return Err(AppError::bad_request("product.alreadySold"));
     }
-    let event = event_of(ctx, relation.event_id).await?;
+    let event = docs::require_event(ctx, relation.event_id).await?;
     sales::assert_settlement_open(&event)?;
     let product = docs::product(ctx.conn(), relation.product_id).await?;
     if let Some(product) = &product {
@@ -1195,23 +1177,28 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
         undo_acceptance(ctx, &event, &relation, product.as_ref()).await?;
         return Ok(relation.id);
     }
+    if args.location_category_id.is_some() && args.status != Status::Available {
+        return Err(AppError::bad_request("event.locationOnlyOnAccept"));
+    }
+    if let (Status::Returned, Some(product)) = (args.status, &product) {
+        let by = GivesBack::Team {
+            seller: product.vendor_id,
+            items: &[relation.id],
+        };
+        give_back(ctx, relation.event_id, by).await?;
+        return Ok(relation.id);
+    }
     if let Some(location) = args.location_category_id {
-        if args.status != Status::Available {
-            return Err(AppError::bad_request("event.locationOnlyOnAccept"));
-        }
         check_location(ctx, relation.event_id, location.0).await?;
     }
     let title = product
         .as_ref()
         .map_or_else(|| "Artikel".to_owned(), |p| p.title.clone());
-    if args.status == Status::Returned && relation.status != "returned" {
-        // The item went back to the seller, open offers for it are void
-        close_offers_for_event_product(ctx, relation.id, &title, "return").await?;
-    } else if args.status == Status::Available && relation.status == "returned" {
+    if args.status == Status::Available && relation.status == "returned" {
         // Taken back in after a return: same as undoing it
         reopen_closed_offers(ctx, relation.id, &title, "return").await?;
     }
-    // Whoever hands an item back or takes it in has it in their hands: not missing any more
+    // Whoever takes an item in has it in their hands: not missing any more
     sql_exec!(
         ctx.conn(),
         "UPDATE event_products SET status = $2::event_product_status, auto_returned_at = NULL,
@@ -1304,36 +1291,6 @@ async fn set_missing(ctx: &mut Ctx, args: MissingArgs) -> AppResult<()> {
     Ok(())
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct LocationArgs {
-    event_product_id: Id,
-    location_category_id: Option<Id>,
-}
-
-async fn set_event_product_location_category(ctx: &mut Ctx, args: LocationArgs) -> AppResult<Uuid> {
-    let relation = team_relation(ctx, args.event_product_id.0).await?;
-    if let Some(location) = args.location_category_id {
-        check_location(ctx, relation.event_id, location.0).await?;
-    }
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE event_products SET location_category_id = $2 WHERE id = $1",
-        relation.id,
-        args.location_category_id.map(|id| id.0)
-    );
-    ctx.touch(Topic::Event(relation.event_id));
-    ctx.touch(Topic::Product(relation.product_id));
-    Ok(relation.id)
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct VendorArgs {
-    event_id: Id,
-    vendor_id: Id,
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Updated {
@@ -1359,7 +1316,7 @@ async fn mark_all_vendor_products_available(
     require_permission(ctx, event, Permission::Intake).await?;
     assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
     {
-        let event = event_of(ctx, event).await?;
+        let event = docs::require_event(ctx, event).await?;
         fee_groups::assert_group_decided(ctx.conn(), &event, vendor).await?;
         assert_address_known(ctx.conn(), &event, vendor).await?;
     }
@@ -1371,7 +1328,7 @@ async fn mark_all_vendor_products_available(
            AND ($3::uuid[] IS NULL OR p.id = ANY($3))
          RETURNING p.id", event, vendor, seen);
     if !products.is_empty() {
-        let event = event_of(ctx, event).await?;
+        let event = docs::require_event(ctx, event).await?;
         record_offers(ctx.conn(), &event, vendor, &products).await?;
     }
     for product in &products {
@@ -1379,23 +1336,6 @@ async fn mark_all_vendor_products_available(
     }
     Ok(Updated {
         updated_count: products.len() as i64,
-    })
-}
-
-/// Returns all handed-in items of a seller at once; their open offers end.
-async fn mark_all_vendor_products_returned(ctx: &mut Ctx, args: VendorArgs) -> AppResult<Updated> {
-    let (event, vendor) = (args.event_id.0, args.vendor_id.0);
-    require_permission(ctx, event, Permission::Return).await?;
-    assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
-    let returned: Vec<(Uuid, Uuid, String)> = sql_as!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'returned' FROM products p
-         WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'
-         RETURNING ep.id, p.id, p.title", event, vendor);
-    for (relation, product, title) in &returned {
-        close_offers_for_event_product(ctx, *relation, title, "return").await?;
-        touch_listing(ctx, event, *product, vendor);
-    }
-    Ok(Updated {
-        updated_count: returned.len() as i64,
     })
 }
 
@@ -1421,52 +1361,104 @@ struct LeftoversReturned {
 async fn return_leftovers(ctx: &mut Ctx, args: LeftoverArgs) -> AppResult<LeftoversReturned> {
     let event_id = args.event_id.0;
     require_permission(ctx, event_id, Permission::Return).await?;
-    let event = event_of(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if event.end_date > Utc::now() {
         return Err(AppError::bad_request("leftovers.notOver"));
     }
     sales::assert_settlement_open(&event)?;
     let products: Vec<Uuid> = args.product_ids.into_iter().map(|id| id.0).collect();
-    let returned = return_leftover_items(ctx, event_id, Some(&products), false).await?;
-    let sellers: std::collections::HashSet<Uuid> = returned.iter().map(|r| r.2).collect();
+    let returned = give_back(ctx, event_id, GivesBack::AllAtOnce(&products)).await?;
+    let sellers: std::collections::HashSet<Uuid> = returned.iter().map(|r| r.seller_id).collect();
     Ok(LeftoversReturned {
         returned_count: returned.len() as i64,
         seller_count: sellers.len() as i64,
     })
 }
 
-/// Returns the items still available at the bazaar (only `products`, if given) of sellers
-/// not paid out; `auto`: by the cron, which marks them. Open offers for them are void.
-/// Gives relation, product, seller and title of each.
-pub async fn return_leftover_items(
-    ctx: &mut Ctx,
-    event: Uuid,
-    products: Option<&[Uuid]>,
-    auto: bool,
-) -> AppResult<Vec<(Uuid, Uuid, Uuid, String)>> {
-    let returned: Vec<(Uuid, Uuid, Uuid, String)> = sql_as!(
+/// Who gives items back to their sellers. It decides which items may go and how they are
+/// marked; everything else about a return is the same, see `give_back`.
+pub enum GivesBack<'a> {
+    /// The team hands these items (`event_products`) of one seller over, to the seller or to
+    /// whoever brought the pickup pass: also what the cron had returned, or was missing.
+    Team { seller: Uuid, items: &'a [Uuid] },
+    /// The team returns what is left at once (#305), of these products. What sellers left to
+    /// the bazaar stays: a person confirms that (`donations.confirm`).
+    AllAtOnce(&'a [Uuid]),
+    /// Nobody did, so the cron marks them. Also donations nobody confirmed, so nothing stays
+    /// open for good; marked as they are, the team can still confirm them.
+    Cron,
+    /// Paying the seller out, which settles the rest of their items
+    Settlement(Uuid),
+}
+
+#[derive(sqlx::FromRow)]
+pub struct GivenBack {
+    pub id: Uuid,
+    pub product_id: Uuid,
+    pub seller_id: Uuid,
+    pub title: String,
+}
+
+/// The one way items go back to their sellers. Not those of sellers already paid out, whose
+/// settlement is final: the team is told when it hands some over, the rest skips them. Open
+/// offers and reservations of the items end. The caller checks the rights.
+pub async fn give_back(ctx: &mut Ctx, event: Uuid, by: GivesBack<'_>) -> AppResult<Vec<GivenBack>> {
+    if let GivesBack::Team { seller, .. } = by {
+        assert_vendor_not_paid_out(ctx.conn(), event, seller).await?;
+    }
+    let (set, id, which, items, seller) = match by {
+        GivesBack::Team { seller, items } => (
+            "auto_returned_at = NULL, missing_at = NULL",
+            "ep.id",
+            "ep.status IN ('announced', 'available', 'returned')".to_owned(),
+            Some(items),
+            Some(seller),
+        ),
+        GivesBack::AllAtOnce(products) => (
+            "auto_returned_at = NULL",
+            "p.id",
+            format!("ep.status = 'available' AND NOT {}", donations::RELEASED),
+            Some(products),
+            None,
+        ),
+        GivesBack::Cron => (
+            "auto_returned_at = now()",
+            "p.id",
+            "ep.status = 'available'".to_owned(),
+            None,
+            None,
+        ),
+        GivesBack::Settlement(seller) => (
+            "returned_by_settlement = true",
+            "p.id",
+            "ep.status = 'available'".to_owned(),
+            None,
+            Some(seller),
+        ),
+    };
+    // The settlement itself has just marked its seller as paid out
+    let settling = matches!(by, GivesBack::Settlement(_));
+    let returned: Vec<GivenBack> = sql_as!(
         fetch_all,
         ctx.conn(),
-        // Donations nobody confirmed the cron returns as well, so nothing stays open for
-        // good; marked as they are, the team can still confirm them
         sqlx::AssertSqlSafe(format!(
-            "UPDATE event_products ep SET status = 'returned',
-           auto_returned_at = CASE WHEN $3 THEN now() END
-         FROM products p
-         WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'available'
-           AND ($2::uuid[] IS NULL OR p.id = ANY($2)) AND ($3 OR NOT {})
-           AND NOT EXISTS (SELECT 1 FROM event_sellers s
-             WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received)
-         RETURNING ep.id, p.id, p.vendor_id, p.title",
-            donations::RELEASED
+            "UPDATE event_products ep SET status = 'returned', {set}
+             FROM products p
+             WHERE ep.product_id = p.id AND ep.event_id = $1
+               AND ($2::uuid[] IS NULL OR {id} = ANY($2)) AND {which}
+               AND ($3::uuid IS NULL OR p.vendor_id = $3)
+               AND ($4 OR NOT EXISTS (SELECT 1 FROM event_sellers s
+                 WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received))
+             RETURNING ep.id, p.id AS product_id, p.vendor_id AS seller_id, p.title"
         )),
         event,
-        products,
-        auto
+        items,
+        seller,
+        settling
     );
-    for (relation, product, vendor, title) in &returned {
-        close_offers_for_event_product(ctx, *relation, title, "return").await?;
-        touch_listing(ctx, event, *product, *vendor);
+    for item in &returned {
+        close_offers_for_event_product(ctx, item.id, &item.title, "return").await?;
+        touch_listing(ctx, event, item.product_id, item.seller_id);
     }
     Ok(returned)
 }
@@ -1493,7 +1485,7 @@ async fn undo_return(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success> {
     if relation.status != "returned" {
         return Err(AppError::bad_request("product.notReturned"));
     }
-    sales::assert_settlement_open(&event_of(ctx, relation.event_id).await?)?;
+    sales::assert_settlement_open(&docs::require_event(ctx, relation.event_id).await?)?;
     let product = docs::product(ctx.conn(), relation.product_id).await?;
     if let Some(product) = &product {
         assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
@@ -1555,7 +1547,7 @@ pub fn named_items(t: T, titles: &[String]) -> String {
 async fn reject_not_handed_in(ctx: &mut Ctx, args: RejectArgs) -> AppResult<Rejected> {
     let event_id = args.event_id.0;
     let reviewer = require_permission(ctx, event_id, Permission::Intake).await?;
-    let event = event_of(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("rejection.past"));
     }
@@ -1644,7 +1636,7 @@ async fn undo_rejection(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success>
     if relation.status != "rejected" {
         return Ok(Success { success: true });
     }
-    let event = event_of(ctx, relation.event_id).await?;
+    let event = docs::require_event(ctx, relation.event_id).await?;
     if event.end_date < Utc::now() {
         return Err(AppError::bad_request("rejection.past"));
     }

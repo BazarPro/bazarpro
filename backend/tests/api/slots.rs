@@ -116,7 +116,7 @@ impl Bazaar {
             "eventId": self.event, "slotId": slot["_id"], "name": "Familie Kurz", "email": email,
             "places": places, "locale": "de",
         });
-        self.app.post("/api/slots/reserve", args, None).await
+        self.app.mutation("slots.reserve", args, None).await
     }
 
     /// Reserved and confirmed by the link in the mail; the mail with the code comes next.
@@ -162,7 +162,7 @@ fn code(reply: &Reply) -> &str {
 }
 
 fn token(mail: &str) -> String {
-    let start = mail.find("/slot/").expect("a link to the reservation") + "/slot/".len();
+    let start = mail.find("/slot#").expect("a link to the reservation") + "/slot#".len();
     mail[start..start + 43].to_owned()
 }
 
@@ -287,7 +287,7 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
         .await
         .ok();
     assert_eq!(
-        reply.body,
+        reply.body["value"],
         Value::Null,
         "says nothing about the reservation"
     );
@@ -355,7 +355,7 @@ async fn a_visitor_reserves_an_entry_and_cancels_by_the_link(db: PgPool) {
     // The same answer for the same address, but no second reservation. The mail repeats
     // the first one, and both links work
     let again = bazaar.reserve(&slots[1], "kurz@test.example", 1).await.ok();
-    assert_eq!(again.body, Value::Null);
+    assert_eq!(again.body, reply.body);
     let second = bazaar.mails().await.remove(0);
     assert_eq!(second.1, "Deine Reservierung (Einlass): Kinderbasar");
     let other = token(&second.2);
@@ -386,7 +386,7 @@ async fn reservations_are_checked_and_limited(db: PgPool) {
     let dropoff = bazaar.add("dropoff", 24, 1, 500).await.remove(0);
     assert_eq!(
         code(&bazaar.reserve(&entry, "no address", 1).await),
-        "slots.email"
+        "guest.email"
     );
     assert_eq!(
         code(&bazaar.reserve(&entry, "a@test.example", 6).await),
@@ -396,12 +396,6 @@ async fn reservations_are_checked_and_limited(db: PgPool) {
         code(&bazaar.reserve(&dropoff, "a@test.example", 1).await),
         "slots.gone"
     );
-    let called = bazaar
-        .app
-        .mutation("slots.reserve", json!({ "eventId": bazaar.event }), None)
-        .await;
-    assert_ne!(called.status, StatusCode::OK, "only through its route");
-
     // Five mails an hour to one address
     for _ in 0..5 {
         bazaar.reserve(&entry, "b@test.example", 1).await.ok();
@@ -416,7 +410,7 @@ async fn reservations_are_checked_and_limited(db: PgPool) {
             "eventId": bazaar.event, "slotId": entry["_id"], "name": "X",
             "email": format!("many{n}@test.example"), "places": 1, "locale": "en",
         });
-        let request = Request::post("/api/slots/reserve")
+        let request = Request::post("/api/mutation/slots.reserve")
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-forwarded-for", "203.0.113.7")
             .body(Body::from(args.to_string()))

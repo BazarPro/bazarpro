@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   undoDonation: vi.fn(),
   setMissing: vi.fn(),
   blocked: false,
+  findBookings: vi.fn(),
   vendor: {} as object,
 }));
 vi.mock('../../lib/api/react', () => ({
@@ -29,7 +30,10 @@ vi.mock('../../lib/api/react', () => ({
       'eventProducts.setMissing': state.setMissing,
     })[getFunctionName(ref)] ?? vi.fn(),
   useConnected: () => true,
-  useQueryResult: () => ({ value: { allow_undo_inventory_actions: true }, loading: false }),
+  useQueryResult: (ref: FunctionReference<'query'>, args: unknown) =>
+    getFunctionName(ref) === 'slots.find'
+      ? { value: state.findBookings(args), failed: false }
+      : { value: { allow_undo_inventory_actions: true }, loading: false },
   useQuery: (ref: FunctionReference<'query'>) =>
     ({
       'events.getEvent': { _id: 'e1', endDate: Date.now() + 3_600_000, ...state.event },
@@ -103,6 +107,31 @@ beforeEach(() => {
 });
 
 describe('TeamScanner (#412)', () => {
+  it('shows the reservation behind the code of a visitor', async () => {
+    const start = Date.parse('2099-10-10T10:00+02:00');
+    state.findBookings.mockReturnValue([
+      {
+        _id: 'b1',
+        slotId: 's1',
+        purpose: 'entry',
+        name: 'Mia Beck',
+        places: 2,
+        start,
+        end: start + 1_800_000,
+      },
+    ]);
+    renderScanner();
+    state.scan('slot:AB23CD');
+    const card = await screen.findByTestId('scanned-entry');
+    expect(within(card).getByText('Mia Beck')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Mia Beck ist da' })).toBeEnabled();
+    expect(state.findBookings).toHaveBeenCalledWith({ eventId: 'e1', text: 'AB23CD' });
+    // The next label takes its place
+    state.scan(label(1));
+    expect(await screen.findByTestId('scanned-item')).toBeInTheDocument();
+    expect(screen.queryByTestId('scanned-entry')).toBeNull();
+  });
+
   it('accepts ten labels one after the other, with the camera still open', async () => {
     renderScanner();
     for (let n = 0; n < 10; n += 1) {

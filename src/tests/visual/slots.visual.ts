@@ -116,7 +116,7 @@ test('reserving an entry as a visitor', async ({ page }) => {
     arrived: false,
   };
   await answer(page, 'byToken', { ...reservation, confirmBy: Date.parse('2027-03-13T12:30:00Z') });
-  await page.goto('/slot/beispiel');
+  await page.goto('/slot#beispiel');
   await expect(page.getByRole('button', { name: 'Reservierung bestätigen' })).toBeVisible();
   await snap(page, 'slots-reservation-pending');
 

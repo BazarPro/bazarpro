@@ -6,11 +6,11 @@ import { toast } from 'sonner';
 import { useMutation } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/text-area';
+import { useChange } from '../../hooks/useChange';
 
 /** Longest message, as the backend takes it (`MAX_UNREGISTER_MESSAGE`) */
 const MAX_MESSAGE = 1000;
@@ -39,7 +39,7 @@ export function SellersWithoutItems({
   const unregister = useMutation(api.eventSeller.removeSellersWithoutItems);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
 
   if (count === 0) {
     return <Notice variant="success">{t('sellers.withoutItemsNone')}</Notice>;
@@ -47,19 +47,14 @@ export function SellersWithoutItems({
 
   const confirm = async (event: React.MouseEvent) => {
     event.preventDefault();
-    setBusy(true);
-    try {
+    await run(async () => {
       const removed = await unregister({ eventId, message: message.trim() || undefined });
       toast.success(
         removed > 0 ? t('sellers.unregistered', { count: removed }) : t('sellers.unregisteredNone')
       );
       setOpen(false);
       setMessage('');
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

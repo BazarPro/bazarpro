@@ -24,6 +24,7 @@ pub mod events;
 pub mod feature_flags;
 pub mod features;
 pub mod fee_groups;
+pub mod guest_access;
 pub mod insights;
 pub mod instance;
 pub mod invitation_lists;

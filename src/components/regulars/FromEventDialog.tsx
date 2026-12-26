@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useMutation, useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { formatDateDEShort } from '../../lib/utils';
 import { Button } from '../ui/button';
 import {
@@ -21,6 +20,7 @@ import { Skeleton } from '../ui/skeleton';
 import { addedText } from './addedText';
 import { SellerPicker } from './SellerPicker';
 import { canCome } from './sourceSellers';
+import { useChange } from '../../hooks/useChange';
 
 /**
  * The sellers of an earlier bazaar go on the list, all or some of them, with their fee group
@@ -49,7 +49,7 @@ export function FromEventDialog({
   const [fromId, setFromId] = useState<Id<'events'>>();
   // Untouched: everyone who can come
   const [picked, setPicked] = useState<Set<Id<'users'>>>();
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   const from = fromId ?? events[0]?._id;
   const source = useQuery(api.invitationLists.getSource, open && from ? { eventId: from } : 'skip');
   const people = useOptionalQuery(
@@ -63,8 +63,7 @@ export function FromEventDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!from || count === 0) return;
-    setSaving(true);
-    try {
+    await run(async () => {
       const added = await addFromEvent({
         eventId,
         fromEventId: from,
@@ -74,11 +73,7 @@ export function FromEventDialog({
       toast.success(title, { description });
       setPicked(undefined);
       onOpenChange(false);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

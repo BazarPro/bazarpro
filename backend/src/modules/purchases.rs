@@ -42,7 +42,6 @@ use crate::shape::{Id, ms, ms_opt};
 mod proofs;
 pub fn register(registry: &mut Registry) {
     proofs::register(registry);
-    register!(registry, Mutation "purchases.sellProduct" => sell_product);
     register!(registry, Mutation "purchases.sellProducts" => sell_products);
     register!(registry, Query "purchases.getCheckoutItem" => get_checkout_item);
     register!(registry, Query "purchases.getCheckoutSnapshot" => get_checkout_snapshot);
@@ -50,7 +49,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "purchases.getSaleConflicts" => get_sale_conflicts);
     register!(registry, Mutation "purchases.resolveSaleConflict" => resolve_sale_conflict);
     register!(registry, Mutation "purchases.undoSale" => undo_sale);
-    register!(registry, Query "purchases.getPurchasesForEvent" => get_purchases_for_event);
     register!(registry, Query "purchases.getMySales" => get_my_sales);
 }
 
@@ -139,9 +137,7 @@ async fn sellable(ctx: &mut Ctx, event: Uuid, event_product: Uuid) -> AppResult<
     if relation.event_id != event {
         return Err(AppError::bad_request("checkout.mixedEvents"));
     }
-    let event = docs::event(ctx.conn(), relation.event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, relation.event_id).await?;
     let product = docs::product(ctx.conn(), relation.product_id)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.product"))?;
@@ -787,41 +783,6 @@ async fn cash_desk_locale(ctx: &mut Ctx, user: Uuid) -> AppResult<Locale> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct SellArgs {
-    event_product_id: Id,
-    offer_id: Option<Id>,
-    negotiated_price: Option<f64>,
-    buyer_email: Option<String>,
-}
-
-/// Sells one item at the cash desk; with `buyerEmail` the buyer gets a receipt.
-async fn sell_product(ctx: &mut Ctx, args: SellArgs) -> AppResult<Uuid> {
-    let user = ctx.require_user()?;
-    let address = receipt_address(args.buyer_email.as_deref())?;
-    let request = SaleRequest {
-        event_product_id: args.event_product_id,
-        offer_id: args.offer_id,
-        negotiated_price: args.negotiated_price,
-        reservation_id: None,
-        release_reservation_id: None,
-        release_offer_id: None,
-    };
-    let event = selling_event(ctx, request.event_product_id.0).await?;
-    let sale = DeskSale::now(Uuid::new_v4(), PaymentMethod::Cash);
-    claim_desk_sale(ctx, sale, None, event, user).await?;
-    let (event, sold) = sell_event_product(ctx, event, &request, sale).await?;
-    notify_sellers(ctx, &event, std::slice::from_ref(&sold)).await?;
-    let purchase = sold.purchase;
-    if let Some(address) = address {
-        let locale = cash_desk_locale(ctx, user).await?;
-        let token = proofs::create(ctx, &event, std::slice::from_ref(&sold), None).await?;
-        send_receipt(ctx, address, &event, &[sold], locale, sale.id, token).await?;
-    }
-    Ok(purchase)
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CartArgs {
     proofs: Option<Vec<proofs::Selection>>,
     items: Vec<SaleRequest>,
@@ -1131,9 +1092,7 @@ struct CheckoutSnapshot {
 async fn get_checkout_snapshot(ctx: &mut Ctx, args: EventIdArgs) -> AppResult<CheckoutSnapshot> {
     let event_id = args.event_id.0;
     require_team(ctx, event_id).await?;
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event_id).await?;
     let minimum_allowed = event.resolved_features().minimum_price;
     let relations: Vec<EventProduct> = sql_as!(
         fetch_all,
@@ -1404,9 +1363,7 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             .collect();
         reservations::picked_up(ctx, &pickups, desk_sale.id).await?;
         if !sold.is_empty() {
-            let event = docs::event(ctx.conn(), event_id)
-                .await?
-                .ok_or_else(|| AppError::not_found("notFound.event"))?;
+            let event = docs::require_event(ctx, event_id).await?;
             notify_sellers(ctx, &event, &sold).await?;
             let proof_token = proofs::create(ctx, &event, &sold, sale.proofs.as_deref()).await?;
             // The desk checked the address offline; a bad one costs the receipt, not the sale
@@ -1604,9 +1561,7 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     if relation.status != "sold" {
         return Err(AppError::bad_request("product.notSold"));
     }
-    let event = docs::event(ctx.conn(), relation.event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, relation.event_id).await?;
     sales::assert_settlement_open(&event)?;
     let product = docs::product(ctx.conn(), relation.product_id)
         .await?
@@ -1674,17 +1629,6 @@ async fn undo_sale(ctx: &mut Ctx, args: UndoArgs) -> AppResult<Success> {
     ctx.touch(Topic::Product(product.id));
     ctx.touch(Topic::User(product.vendor_id));
     Ok(Success { success: true })
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct EventArgs {
-    event_id: Id,
-}
-
-async fn get_purchases_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<docs::Purchase>> {
-    require_permission(ctx, args.event_id.0, Permission::SellerData).await?;
-    Ok(docs::purchases_where(ctx.conn(), "event_id = $1", args.event_id.0).await?)
 }
 
 #[skip_serializing_none]

@@ -28,6 +28,8 @@ const valid = {
     { productId: 'p2', title: 'Rad' },
   ],
   donationCount: 1,
+  missingTitles: [],
+  paidOut: false,
 };
 const card = (canReturn = true, eventEnd = Date.now() - DAY) => (
   <PickupPassCard
@@ -96,5 +98,13 @@ describe('PickupPassCard (#420)', () => {
     render(card(true, Date.now() + DAY));
     expect(screen.getByText(/Der Basar läuft noch/)).toBeVisible();
     expect(button()).toBeEnabled();
+  });
+
+  it('hands nothing over once the seller is paid out', () => {
+    state.pass = { ...valid, paidOut: true };
+    render(card());
+    expect(screen.getByText('Schon abgerechnet')).toBeVisible();
+    expect(screen.queryByText('Mantel')).toBeNull();
+    expect(button()).toBeNull();
   });
 });

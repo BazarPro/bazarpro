@@ -104,7 +104,7 @@ test('pickup pass of the person who picks up', async ({ page }) => {
     pickupEnd: VISUAL_NOW + 6 * HOUR,
     sellerNumber: 7,
   });
-  await page.goto(`/pickup/${TOKEN}`);
+  await page.goto(`/pickup#${TOKEN}`);
   await expect(page.getByText('Verkäufernummer 7')).toBeVisible();
   await snap(page, 'leftovers-bearer');
 });
@@ -131,7 +131,7 @@ test('scanned pickup pass', async ({ page }) => {
   await page.goto(`/events/view/${bazaar}/products`);
   await page.getByRole('main').getByRole('button', { name: 'QR-Code scannen' }).first().click();
   const field = page.getByRole('textbox', { name: 'Manuell' });
-  await field.fill(`${new URL(page.url()).origin}/pickup/${TOKEN}`);
+  await field.fill(`${new URL(page.url()).origin}/pickup#${TOKEN}`);
   await field.press('Enter');
   // Only the card: around it is the picture of the camera
   const card = page.getByTestId('scanned-pass');

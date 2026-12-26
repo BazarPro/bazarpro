@@ -129,7 +129,7 @@ describe('schedule', () => {
 
 it('knows the code in its QR code and a code as typed', () => {
   expect(slotCodeOf(slotQrValue('AB23CD'))).toBe('AB23CD');
-  expect(slotCodeOf('AB23CD')).toBe('AB23CD');
+  expect(slotCodeOf('AB23CD')).toBeNull();
 });
 
 it('lets slots touch but not overlap', () => {

@@ -14,7 +14,6 @@ import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
 import { InfoTip } from '../../components/ui/info-tip';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { normalizeImageForUpload } from '../../lib/imageProcessing';
 import { resolvePlausible } from '../../lib/analyticsConfig';
 import { selfHostUrl } from '../../lib/links';
@@ -28,6 +27,7 @@ import {
   type ColorTheme,
 } from '../../lib/colorTheme';
 import { FormSkeleton, Loading } from '../../components/ui/loading';
+import { useChange } from '../../hooks/useChange';
 
 /** Name, contact address and logo of this instance. */
 export function AdminSettingsPage() {
@@ -40,7 +40,7 @@ export function AdminSettingsPage() {
   const [contactEmail, setContactEmail] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const { run, busy: isSaving } = useChange();
   const [startPage, setStartPage] = useState<'overview' | 'currentEvent'>('overview');
   const [colorTheme, setColorTheme] = useState<ColorTheme>('blue');
   const [plausibleEnabled, setPlausibleEnabled] = useState(false);
@@ -101,8 +101,7 @@ export function AdminSettingsPage() {
   };
 
   const save = async () => {
-    setIsSaving(true);
-    try {
+    await run(async () => {
       const logo = logoFile ? await uploadLogo(logoFile) : removeLogo ? null : undefined;
       await updateSettings({
         name,
@@ -119,11 +118,7 @@ export function AdminSettingsPage() {
       setLogoFile(null);
       setRemoveLogo(false);
       toast.success(t('settings.saved'));
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
+    });
   };
 
   if (config === undefined) {

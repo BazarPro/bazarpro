@@ -1501,12 +1501,22 @@ async fn flea_market(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                 .await?;
             }
             6..8 => {
-                demo.call(
-                    organizer,
-                    "eventProducts.markAllVendorProductsReturned",
-                    json!({ "eventId": event, "vendorId": seller }),
+                let unsold: Vec<Uuid> = sqlx::query_scalar(
+                    "SELECT ep.id FROM event_products ep JOIN products p ON p.id = ep.product_id
+                     WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available'",
                 )
+                .bind(event)
+                .bind(seller)
+                .fetch_all(demo.ctx.conn())
                 .await?;
+                for item in unsold {
+                    demo.call(
+                        organizer,
+                        "eventProducts.updateProductStatus",
+                        json!({ "eventProductId": item, "status": "returned" }),
+                    )
+                    .await?;
+                }
             }
             _ => {}
         }

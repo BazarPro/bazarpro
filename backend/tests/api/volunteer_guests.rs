@@ -110,7 +110,7 @@ impl Plan {
              ORDER BY created_at DESC, id DESC LIMIT 1",
             email
         );
-        let token = path.strip_prefix("/volunteer/confirm/").unwrap();
+        let token = path.strip_prefix("/volunteer/confirm#").unwrap();
         token.to_owned()
     }
     /// Signs up for tasks and confirms them, returns the personal token
@@ -478,8 +478,8 @@ async fn mails_to_strangers_are_limited(db: PgPool) {
     let more = p.sign_up("Udo", "udo@example.org", wish.clone()).await;
     assert_eq!(more.body["code"], "volunteers.guestLimit");
     for (name, email, code) in [
-        ("", "udo@example.org", "volunteers.guestName"),
-        ("Udo", "udo", "contact.invalidEmail"),
+        ("", "udo@example.org", "guest.name"),
+        ("Udo", "udo", "guest.email"),
     ] {
         let reply = p.sign_up(name, email, wish.clone()).await;
         assert_eq!(reply.body["code"], code);

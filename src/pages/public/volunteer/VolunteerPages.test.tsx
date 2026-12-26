@@ -46,7 +46,7 @@ const show = (path: string) =>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
-        <Route path="/volunteer/confirm/:token" element={<VolunteerConfirmPage />} />
+        <Route path="/volunteer/confirm" element={<VolunteerConfirmPage />} />
       </Routes>
     </MemoryRouter>
   );
@@ -116,7 +116,7 @@ describe('the personal link of a helper without an account', () => {
     const wish = { ...task('Kasse', 12, 14), variant: null, possible: true };
     answer = { ...mine, wishes: [wish, { ...wish, id: 'Aufbau', title: 'Aufbau' }] };
     run.mockResolvedValue({ joined: 1, missed: ['Aufbau'] });
-    show('/volunteer/confirm/xyz');
+    show('/volunteer/confirm#xyz');
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ja, ich helfe mit' }));
     expect(await screen.findByText('Danke, du bist eingetragen!')).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('the personal link of a helper without an account', () => {
       ...mine,
       entries: [entry, { ...entry, id: 'b', title: 'Aufbau', confirmed: true }],
     };
-    show('/volunteer/confirm/xyz');
+    show('/volunteer/confirm#xyz');
     expect(screen.queryByRole('button', { name: 'Aufbau absagen' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Kasse absagen' }));
     fireEvent.click(

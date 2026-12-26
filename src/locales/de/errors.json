@@ -5,7 +5,6 @@
     "off": "Der Helferplan ist für diesen Basar ausgeschaltet.",
     "linkGone": "Dieser Link gilt nicht mehr.",
     "linkClosed": "Die Anmeldung über diesen Link ist gerade geschlossen.",
-    "guestName": "Bitte gib deinen Namen an.",
     "guestTaken": "Einer dieser Plätze ist gerade vergeben worden. Bitte wähle noch einmal.",
     "guestLimit": "Gerade gab es sehr viele Anmeldungen. Bitte versuche es morgen noch einmal oder frag beim Veranstalter nach.",
     "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind."
@@ -17,13 +16,11 @@
     "capacityTaken": "Es sind schon {{taken}} Plätze gebucht. Weniger geht nicht.",
     "confirmLate": "Diese Reservierung lässt sich nicht mehr bestätigen, die Zeit dafür ist um. Bitte reserviere neu.",
     "count": "Ein Basar kann höchstens {{max}} Zeitfenster haben.",
-    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
     "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
     "full": "Dieses Zeitfenster ist gerade voll geworden. Bitte wähle ein anderes.",
     "gone": "Dieses Zeitfenster gibt es nicht mehr.",
     "inPast": "Das Zeitfenster liegt in der Vergangenheit.",
     "inUse": "Die Zeitfenster lassen sich nicht ausschalten, solange jemand gebucht hat. Lösche zuerst die gebuchten Zeitfenster, dann bekommen alle eine Mail.",
-    "name": "Bitte gib einen Namen mit höchstens 100 Zeichen ein.",
     "notCancellable": "Diese Buchung lässt sich nicht mehr absagen.",
     "notOpen": "Für diesen Basar kannst du gerade nichts buchen.",
     "off": "Zeitfenster sind für diesen Basar ausgeschaltet.",
@@ -32,8 +29,12 @@
     "persons": "Du kannst für 1 bis {{max}} Personen reservieren.",
     "sellersOnly": "Melde dich zuerst als Verkäufer an, dann kannst du ein Zeitfenster buchen.",
     "tooFewPlaces": "In diesem Zeitfenster sind nur noch {{free}} Plätze frei.",
-    "tooLong": "Ein Zeitfenster kann höchstens einen Tag dauern.",
-    "tooMany": "Es gab gerade sehr viele Reservierungen. Bitte versuche es in einer Stunde noch einmal."
+    "tooLong": "Ein Zeitfenster kann höchstens einen Tag dauern."
+  },
+  "guest": {
+    "name": "Bitte gib einen Namen mit höchstens 100 Zeichen ein.",
+    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "tooMany": "Es gab gerade sehr viele Anfragen. Bitte versuche es später noch einmal."
   },
   "account": {
     "cannotReactivate": "Account kann nicht reaktiviert werden.",
@@ -227,11 +228,8 @@
   },
   "reservation": {
     "closed": "Bei diesem Basar kann gerade nichts reserviert werden.",
-    "name": "Bitte gib deinen Namen ein.",
-    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
     "empty": "Wähle zuerst Artikel aus.",
     "limit": "Du kannst bei einem Basar höchstens {{max}} Artikel auf einmal reservieren.",
-    "tooMany": "Das waren gerade zu viele Reservierungen. Bitte versuche es später noch einmal.",
     "itemsGone": "Nicht mehr zu haben: {{titles}}. Nimm das aus deiner Auswahl und versuche es noch einmal.",
     "unknown": "Diese Reservierung gibt es nicht (mehr).",
     "over": "Diese Reservierung ist schon beendet.",

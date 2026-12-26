@@ -394,24 +394,16 @@ async fn payout_stores_the_totals_and_the_intake_fee(db: PgPool) {
     let args = json!({ "eventId": event, "vendorUserId": vendor });
     let as_vendor = fixtures::session(&db, vendor).await;
     assert_eq!(
-        app.mutation(
-            "eventSeller.markVendorPayoutReceived",
-            args.clone(),
-            Some(&as_vendor)
-        )
-        .await
-        .body["code"],
+        app.mutation("eventSeller.settleVendor", args.clone(), Some(&as_vendor))
+            .await
+            .body["code"],
         "seller.payoutStaffOnly"
     );
     let not_seller = json!({ "eventId": event, "vendorUserId": organizer });
     assert_eq!(
-        app.mutation(
-            "eventSeller.markVendorPayoutReceived",
-            not_seller,
-            Some(&as_organizer)
-        )
-        .await
-        .body["code"],
+        app.mutation("eventSeller.settleVendor", not_seller, Some(&as_organizer))
+            .await
+            .body["code"],
         "seller.notSeller"
     );
 
@@ -442,7 +434,7 @@ async fn payout_stores_the_totals_and_the_intake_fee(db: PgPool) {
         event
     );
     app.mutation(
-        "eventSeller.markVendorPayoutReceived",
+        "eventSeller.settleVendor",
         args.clone(),
         Some(&as_organizer),
     )

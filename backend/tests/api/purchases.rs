@@ -476,27 +476,6 @@ async fn my_sales_per_event_with_the_intake_fee(db: PgPool) {
             .body["value"],
         json!([])
     );
-
-    let purchases = desk
-        .app
-        .query(
-            "purchases.getPurchasesForEvent",
-            json!({ "eventId": desk.event }),
-            Some(&desk.team),
-        )
-        .await;
-    assert_eq!(purchases.body["value"][0]["comissionAmount"], 3.0);
-    assert_eq!(
-        desk.app
-            .query(
-                "purchases.getPurchasesForEvent",
-                json!({ "eventId": desk.event }),
-                Some(&seller)
-            )
-            .await
-            .body["code"],
-        "auth.forbidden"
-    );
 }
 
 /// How each sale of the desk was paid, by product title.

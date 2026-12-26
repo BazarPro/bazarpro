@@ -133,10 +133,9 @@ async fn a_seller_never_receives_the_internal_note(db: PgPool) {
     b.save("team", SECRET, Value::Null, &b.organizer).await.ok();
     b.save("seller", HINT, Value::Null, &b.organizer).await.ok();
     b.app
-        .mutation(
-            "purchases.sellProduct",
+        .sell(
             json!({ "eventProductId": relation, "buyerEmail": "kaeufer@example.com" }),
-            Some(&b.organizer),
+            &b.organizer,
         )
         .await
         .ok();

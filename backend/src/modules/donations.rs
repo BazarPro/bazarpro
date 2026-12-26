@@ -39,12 +39,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "donations.undo" => undo);
 }
 
-async fn event_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 fn coded(code: &'static str, title: &str) -> AppError {
     AppError::coded(
         axum::http::StatusCode::BAD_REQUEST,
@@ -179,7 +173,7 @@ async fn set_released(ctx: &mut Ctx, args: ReleaseArgs) -> AppResult<Updated> {
     let user = ctx.require_user()?;
     let products: Vec<Uuid> = args.product_ids.into_iter().map(|id| id.0).collect();
     assert_not_too_many(&products)?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     let rows = listed(ctx, event.id, &products).await?;
     if rows.iter().any(|row| row.vendor_id != user) {
         if rows
@@ -266,7 +260,7 @@ struct Donated {
 /// donated (any more) stops the call, so the team looks again.
 async fn confirm(ctx: &mut Ctx, args: ConfirmArgs) -> AppResult<Donated> {
     let user = require_permission(ctx, args.event_id.0, Permission::Return).await?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     sales::assert_settlement_open(&event)?;
     let products: Vec<Uuid> = args.product_ids.into_iter().map(|id| id.0).collect();
     Ok(Donated {
@@ -367,7 +361,7 @@ async fn undo(ctx: &mut Ctx, args: RelationArgs) -> AppResult<Success> {
     if relation.status != "donated" {
         return Err(AppError::bad_request("donation.notDonated"));
     }
-    sales::assert_settlement_open(&event_of(ctx, relation.event_id).await?)?;
+    sales::assert_settlement_open(&docs::require_event(ctx, relation.event_id).await?)?;
     let product = docs::product(ctx.conn(), relation.product_id)
         .await?
         .ok_or_else(|| AppError::not_found("notFound.product"))?;

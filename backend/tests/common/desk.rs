@@ -54,9 +54,7 @@ impl Desk {
     }
 
     pub async fn sell(&self, args: Value) -> Reply {
-        self.app
-            .mutation("purchases.sellProduct", args, Some(&self.team))
-            .await
+        self.app.sell(args, &self.team).await
     }
 
     pub async fn cart(&self, items: Value, buyer: Option<&str>) -> Reply {

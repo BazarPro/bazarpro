@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -13,7 +13,7 @@ use super::docs::{self, Event};
 use super::documents::{self, DocumentArgs, DocumentView};
 use super::donations::{NOT_HANDED_BACK, RELEASED};
 use super::event_roles::{
-    self, Permission, Role, TEAM, has_any_role_or_admin, has_role, has_role_or_admin,
+    self, Permission, Role, TEAM, has_any_role_or_admin, has_role, organizer_event,
 };
 use super::notifications::{self, Area, Category, Content, T};
 use super::retention;
@@ -30,8 +30,6 @@ pub const MAX_BROADCASTS_PER_DAY: i64 = 5;
 pub const MAX_IMPORTANT_PER_DAY: i64 = 1;
 const MAX_SUBJECT: usize = 120;
 const MAX_BODY: usize = 5000;
-/// Gap between two mails of one broadcast, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 static PARAGRAPHS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n\s*\n").unwrap());
 
 pub fn register(registry: &mut Registry) {
@@ -198,18 +196,6 @@ async fn sellers(ctx: &mut Ctx, event: Uuid, audience: Audience) -> sqlx::Result
     .await
 }
 
-/// Helpers run the cash desk; writing to all sellers stays with the organizer.
-async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, Event)> {
-    let user = ctx.require_user()?;
-    if !has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
-    let event = docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
-    Ok((user, event))
-}
-
 /// Broadcasts of the event in the last 24 hours: (all, important).
 async fn sent_today(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<(i64, i64)> {
     sqlx::query_as(
@@ -256,7 +242,7 @@ struct Preview {
 
 /// For the send dialog: how many people get it and what is left of today's limit.
 async fn get_broadcast_preview(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Preview> {
-    require_organizer(ctx, args.event_id.0).await?;
+    organizer_event(ctx, args.event_id.0).await?;
     ctx.read(Topic::Event(args.event_id.0));
     let (all, important) = sent_today(ctx, args.event_id.0).await?;
     let found = recipients(ctx, args.event_id.0, args.audience, &args.chosen).await?;
@@ -334,7 +320,7 @@ fn without_important(subject: &str) -> &str {
 /// Emails the organizer's message to the sellers, text only. "Important" messages ignore
 /// the sellers' email settings.
 async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize> {
-    let (user, event) = require_organizer(ctx, args.event_id.0).await?;
+    let (user, event) = organizer_event(ctx, args.event_id.0).await?;
     let subject = match args.important {
         true => without_important(args.subject.trim()).to_owned(),
         false => args.subject.trim().to_owned(),
@@ -456,7 +442,7 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
             ..Content::default()
         }
     };
-    let gap = |index: usize| Duration::milliseconds(index as i64 * SEND_GAP_MS);
+    let gap = |index: usize| notifications::mail_gap(index as i64);
     for (index, recipient) in recipients.users.iter().enumerate() {
         add_message_notice(ctx, *recipient, event.id).await?;
         let can_open = !no_account.contains(recipient);

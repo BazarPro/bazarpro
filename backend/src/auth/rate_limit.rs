@@ -9,7 +9,7 @@
 //!
 //! Guesses run on the pool, not in the transaction of the request: the attempt must stay
 //! recorded although the request itself fails and rolls back. Where only what succeeded
-//! counts (reservations), it is part of the transaction.
+//! counts (`guest_access`), it is part of the transaction.
 
 use std::convert::Infallible;
 use std::net::IpAddr;
@@ -29,9 +29,7 @@ const PASSWORD_GUESSES_PER_ADDRESS: f64 = 100.0;
 /// a mail to an address nobody confirmed, so a script must not get many of them; a
 /// family or a club behind one address still gets all of theirs.
 const SIGN_UPS_PER_HOUR: f64 = 20.0;
-/// Reservations of time slots from one client per hour: each holds places for a while
-const SLOTS_PER_CLIENT: f64 = 10.0;
-/// Mails about reservations to one address nobody confirmed, per hour and per day
+/// Mails of one kind to one address nobody confirmed, per hour and per day
 const MAILS_PER_ADDRESS: f64 = 5.0;
 const MAILS_PER_ADDRESS_AND_DAY: f64 = 10.0;
 
@@ -42,17 +40,6 @@ pub async fn may_sign_up(db: &PgPool, client: &Client) -> sqlx::Result<bool> {
         return Ok(true);
     }
     try_consume(db, &format!("signUp:{}", client.0), SIGN_UPS_PER_HOUR).await
-}
-
-/// Whether a visitor without an account may reserve a time slot once more (`slots`). Counted
-/// per client like sign-ups, and per address: each reservation sends it a mail.
-pub async fn may_reserve(db: &PgPool, client: &Client, email: &str) -> sqlx::Result<bool> {
-    if client.is_known()
-        && !try_consume(db, &format!("reserve:{}", client.0), SLOTS_PER_CLIENT).await?
-    {
-        return Ok(false);
-    }
-    may_mail(&mut *db.acquire().await?, "slotMail", email).await
 }
 
 /// Whether one more mail may go to an address nobody confirmed; `kind` is one of those
@@ -148,6 +135,8 @@ pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
             format!("slotMailDay:{email}"),
             format!("reservationMail:{email}"),
             format!("reservationMailDay:{email}"),
+            format!("volunteerMail:{email}"),
+            format!("volunteerMailDay:{email}"),
             format!("reportMail:{email}"),
             format!("reportMailDay:{email}"),
         ],

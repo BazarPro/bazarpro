@@ -374,9 +374,7 @@ fn validate(t: &Details) -> AppResult<()> {
 async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
     let event = args.event_id.0;
     let (uid, manager) = access(ctx, event).await?;
-    let bazaar = docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let bazaar = docs::require_event(ctx, event).await?;
     if !manager
         && !matches!(
             args.action,

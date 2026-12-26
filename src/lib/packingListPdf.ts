@@ -1,8 +1,8 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import type { TeamReservation } from './api/types';
 import { itemsToPack } from './packingList';
-import { drawTable, fileSlug } from './pdfTable';
+import { drawTable, fileSlug, startListPdf } from './pdfTable';
 import { savePdf } from './saveFile';
 import { formatDateTimeDE, formatPrice } from './utils';
 import { sortMarkText } from '../shared/sortCode';
@@ -41,14 +41,11 @@ export function buildPackingListPdf(
   pickupUntil: number,
   reservations: TeamReservation[]
 ): jsPDF {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  doc.setFont('helvetica', 'bold').setFontSize(16);
-  const heading = doc.splitTextToSize(`${text('packingList')} · ${title}`, 186) as string[];
-  doc.text(heading, MARGIN, 18);
-  let y = 18 + heading.length * 7;
-  doc.setFont('helvetica', 'normal').setFontSize(10);
-  doc.text(text('pickupUntil', { time: formatDateTimeDE(pickupUntil) }), MARGIN, y);
-  y += 12;
+  const page = startListPdf(`${text('packingList')} · ${title}`, [
+    text('pickupUntil', { time: formatDateTimeDE(pickupUntil) }),
+  ]);
+  const { doc } = page;
+  let { y } = page;
   for (const reservation of reservations) {
     // The heading stays with its first rows
     if (y > 245) {

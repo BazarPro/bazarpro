@@ -1,6 +1,6 @@
 import { Check, Trash2, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { RunSlotChange } from '../../hooks/useSlotChange';
+import type { RunChange } from '../../hooks/useChange';
 import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
@@ -25,7 +25,7 @@ export function AttendeeRow({
   /** Which slot it is, where the list does not say so */
   detail?: string;
   removable?: boolean;
-  run: RunSlotChange;
+  run: RunChange;
   busy: boolean;
 }) {
   const { t } = useTranslation('organizer', { keyPrefix: 'slots' });

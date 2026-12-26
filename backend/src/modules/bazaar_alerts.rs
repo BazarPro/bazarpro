@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
@@ -35,8 +35,6 @@ use crate::rpc::{Ctx, Registry};
 pub const OPENED_JOB: &str = "bazaarAlerts.sendOpened";
 /// As in the bazaar search (RADII in src/lib/bazaarSearch.ts)
 const RADII_KM: [i32; 4] = [10, 25, 50, 100];
-/// Gap between two mails, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 /// Bazaars listed in one mail; the search shows the others
 const MAX_LISTED: usize = 10;
 
@@ -342,7 +340,7 @@ async fn announce(ctx: &mut Ctx) -> AppResult<usize> {
         ctx,
         &users,
         |index, t| news_mail(&news[index], t),
-        Duration::milliseconds(SEND_GAP_MS),
+        notifications::mail_gap(1),
     )
     .await?;
     Ok(users.len())

@@ -524,9 +524,7 @@ fn attributes(
 async fn get_proof_of_offers(ctx: &mut Ctx, args: EventArgs) -> AppResult<Proof> {
     let event_id = args.event_id.0;
     require_permission(ctx, event_id, Permission::SellerData).await?;
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event_id).await?;
     let index = category_fields::FieldIndex::load(ctx.conn()).await?;
     let records: Vec<RecordRow> = sql_as!(
         fetch_all,

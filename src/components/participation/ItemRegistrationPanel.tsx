@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import type { Doc } from '../../lib/api/types';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { formatDateTimeDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import {
@@ -16,6 +14,7 @@ import {
 } from '../../shared/eventFeatures';
 import { Meter } from './Meter';
 import { RegistrationBar } from './RegistrationBar';
+import { useChange } from '../../hooks/useChange';
 
 /**
  * Until when sellers can announce items (#331), in one slim bar above the items, like the
@@ -35,7 +34,7 @@ export function ItemRegistrationPanel({
 }) {
   const { t } = useTranslation('organizer');
   const setItemRegistrationOpen = useMutation(api.events.setItemRegistrationOpen);
-  const [isSaving, setIsSaving] = useState(false);
+  const { run, busy: isSaving } = useChange();
   const now = useNowPassing([itemRegistrationClosesAt(event), event.endDate]);
   if (event.endDate < now) return null;
 
@@ -52,8 +51,7 @@ export function ItemRegistrationPanel({
   const sellersToo = open && getRegistrationState(event, now).open;
 
   const toggle = async () => {
-    setIsSaving(true);
-    try {
+    await run(async () => {
       await setItemRegistrationOpen({ eventId: event._id, open: !open });
       toast.success(
         t(
@@ -64,11 +62,7 @@ export function ItemRegistrationPanel({
               : 'itemRegistrationPanel.closedToast'
         )
       );
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
+    });
   };
 
   return (

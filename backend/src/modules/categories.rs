@@ -25,8 +25,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "categories.listForAdmin" => list_for_admin);
     register!(registry, Query "categories.getAllCategories" => get_all_categories);
     registry.share("categories.getAllCategories", same_for_everybody);
-    register!(registry, Query "categories.getCategoryLabel" => get_category_label);
-    register!(registry, Query "categories.getCategoryId" => get_category_id);
     register!(registry, Query "categories.listFields" => list_fields);
     registry.share("categories.listFields", same_for_everybody);
     register!(registry, Query "categories.listFieldsForAdmin" => list_fields_for_admin);
@@ -340,33 +338,6 @@ async fn get_all_categories(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Category>
     let index = FieldIndex::load(ctx.conn()).await?;
     with_fields(categories.iter_mut(), &index);
     Ok(categories)
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct LabelArgs {
-    category_id: Id,
-}
-
-async fn get_category_label(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Option<String>> {
-    ctx.read(TOPIC);
-    Ok(sql_scalar!(
-        fetch_optional,
-        ctx.conn(),
-        "SELECT label FROM categories WHERE id = $1",
-        args.category_id.0
-    ))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct IdArgs {
-    category_label: String,
-}
-
-async fn get_category_id(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<Uuid>> {
-    ctx.read(TOPIC);
-    Ok(find_by_label(ctx, &args.category_label).await?)
 }
 
 /// The extra fields admins defined, e.g. for the required fields of a bazaar.

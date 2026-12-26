@@ -408,12 +408,6 @@ pub fn check_choice(event: &Event, group: Option<&str>) -> AppResult<()> {
     Ok(())
 }
 
-async fn event_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), event)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EventArgs {
@@ -479,7 +473,7 @@ struct ChooseArgs {
 /// The seller chooses a self-declared group, or none, until the first item is accepted.
 async fn choose_fee_group(ctx: &mut Ctx, args: ChooseArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if !event_roles::has_role(ctx.conn(), event.id, user, Role::Seller).await? {
         return Err(AppError::bad_request("seller.notParticipant"));
     }
@@ -613,7 +607,7 @@ async fn require_decider(ctx: &mut Ctx, event: &Event, seller: Uuid) -> AppResul
 /// The team saw the proof (e.g. the member card) at the intake. Helpers with the intake
 /// right may do it while the group is still to be checked.
 async fn confirm_fee_group(ctx: &mut Ctx, args: SellerArgs) -> AppResult<()> {
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     let seller = args.seller_id.0;
     let by = require_decider(ctx, &event, seller).await?;
     let stored = docs::event_seller(ctx.conn(), event.id, seller)
@@ -632,7 +626,7 @@ async fn confirm_fee_group(ctx: &mut Ctx, args: SellerArgs) -> AppResult<()> {
 
 /// The proof is missing: the seller pays the bazaar's fees (or a helper group's).
 async fn remove_fee_group(ctx: &mut Ctx, args: SellerArgs) -> AppResult<()> {
-    let event = event_of(ctx, args.event_id.0).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     let seller = args.seller_id.0;
     let by = require_decider(ctx, &event, seller).await?;
     decide(ctx, &event, seller, by, Some(None)).await
@@ -657,7 +651,7 @@ async fn require_assigner(
     if !event_roles::has_role_or_admin(ctx.conn(), event_id, by, Role::Organizer).await? {
         return Err(AppError::forbidden("feeGroup.organizerOnly"));
     }
-    let event = event_of(ctx, event_id).await?;
+    let event = docs::require_event(ctx, event_id).await?;
     if let Some(group) = group
         && !event
             .resolved_features()

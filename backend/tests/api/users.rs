@@ -37,18 +37,6 @@ async fn viewer_and_system_role(db: PgPool) {
         (viewer["_id"].clone(), viewer["name"].clone()),
         (json!(user), json!("Erika"))
     );
-    let role = app
-        .query("users.getUserSystemRole", json!({ "userId": user }), None)
-        .await;
-    assert_eq!(role.body["value"], "user");
-    let missing = app
-        .query(
-            "users.getUserSystemRole",
-            json!({ "userId": Uuid::new_v4() }),
-            None,
-        )
-        .await;
-    assert_eq!(missing.body["value"], Value::Null);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -542,7 +530,6 @@ async fn missing_profile_fields_and_user_by_id(db: PgPool) {
         "UPDATE users SET first_name = 'Erika', last_name = '  ', city = 'Ulm' WHERE id = $1",
         user
     );
-    let organizer = fixtures::user(&db, "Orga").await;
     let other = fixtures::user(&db, "Other").await;
     let missing = |session: Option<String>| {
         let app = &app;
@@ -567,46 +554,6 @@ async fn missing_profile_fields_and_user_by_id(db: PgPool) {
         "auth.forbidden"
     );
     assert_eq!(missing(None).await.body["code"], "auth.required");
-
-    let event = fixtures::event(&db, EventSpec::new("Basar", organizer)).await;
-    let by_id = |session: String, args: Value| {
-        let app = &app;
-        async move { app.query("users.getUserById", args, Some(&session)).await }
-    };
-    let own = by_id(
-        fixtures::session(&db, user).await,
-        json!({ "userId": user }),
-    )
-    .await;
-    assert_eq!(own.body["value"]["_id"], json!(user));
-    let foreign = by_id(
-        fixtures::session(&db, other).await,
-        json!({ "userId": user }),
-    )
-    .await;
-    assert_eq!(foreign.body["code"], "auth.forbidden");
-    // Organizers only see the users of their event
-    let as_organizer = || {
-        let (app, db) = (&app, &db);
-        async move {
-            let session = fixtures::session(db, organizer).await;
-            app.query(
-                "users.getUserById",
-                json!({ "userId": user, "eventId": event }),
-                Some(&session),
-            )
-            .await
-        }
-    };
-    assert_eq!(as_organizer().await.body["code"], "auth.forbidden");
-    fixtures::role(&db, event, user, "seller").await;
-    assert_eq!(as_organizer().await.body["value"]["firstName"], "Erika");
-    let not_team = by_id(
-        fixtures::session(&db, other).await,
-        json!({ "userId": user, "eventId": event }),
-    )
-    .await;
-    assert_eq!(not_team.body["code"], "auth.forbidden");
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -680,26 +627,25 @@ async fn name_and_address_are_fixed_while_a_bazaar_keeps_a_record(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
-async fn admins_set_the_status_and_a_ban_ends_the_sessions(db: PgPool) {
+async fn admins_see_everyone_and_a_ban_ends_the_sessions(db: PgPool) {
     let app = app(&db).await;
     let admin = fixtures::admin(&db, "Admin").await;
     let user = fixtures::user(&db, "User").await;
     let as_admin = fixtures::session(&db, admin).await;
     let user_session = fixtures::session(&db, user).await;
-    let set = |target: Uuid, status: &str| {
+    let ban = |target: Uuid| {
         let (app, session, args) = (
             &app,
             as_admin.clone(),
-            json!({ "userId": target, "status": status }),
+            json!({ "userId": target, "reason": "Betrug" }),
         );
         async move {
-            app.mutation("users.setUserStatusForAdmin", args, Some(&session))
+            app.mutation("moderation.banUser", args, Some(&session))
                 .await
-                .body
         }
     };
-    assert_eq!(set(admin, "banned").await["code"], "moderation.noBanSelf");
-    assert_eq!(set(user, "banned").await["value"], json!({ "ok": true }));
+    assert_eq!(ban(admin).await.body["code"], "moderation.noBanSelf");
+    ban(user).await.ok();
     assert_eq!(status(&db, user).await.as_deref(), Some("banned"));
     assert_eq!(
         app.get("/api/auth/session", Some(&user_session)).await.body,
@@ -886,9 +832,13 @@ async fn deleted_and_banned_users_have_no_session(db: PgPool) {
 
     // An admin deleting the user signs them out
     let session = fixtures::session(&db, user).await;
-    let args = json!({ "userId": user, "status": "deleted" });
-    app.mutation("users.setUserStatusForAdmin", args, Some(&as_admin))
-        .await;
+    app.mutation(
+        "users.deleteUserForAdmin",
+        json!({ "userId": user }),
+        Some(&as_admin),
+    )
+    .await
+    .ok();
     assert_eq!(signed_in(session).await, Value::Null);
 
     // And a session that survived a status change is not accepted either

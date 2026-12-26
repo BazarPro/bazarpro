@@ -458,14 +458,11 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
-                          <Route path="/slot/:token" element={<SlotBookingPage />} />
+                          <Route path="/slot" element={<SlotBookingPage />} />
                           <Route path="/public-events/:eventId/entry" element={<EntryPage />} />
                           <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
-                          <Route
-                            path="/volunteer/confirm/:token"
-                            element={<VolunteerConfirmPage />}
-                          />
-                          <Route path="/pickup/:token" element={<PickupPassPage />} />
+                          <Route path="/volunteer/confirm" element={<VolunteerConfirmPage />} />
+                          <Route path="/pickup" element={<PickupPassPage />} />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />

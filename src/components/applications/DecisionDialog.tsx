@@ -4,12 +4,12 @@ import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { EventApplication, Id } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/text-area';
 import { TextLength } from '../ui/text-length';
 import { TEXT_LIMITS } from '../../shared/textLimits';
+import { useChange } from '../../hooks/useChange';
 
 export type Decision = 'accept' | 'wait' | 'decline';
 
@@ -31,7 +31,7 @@ export function DecisionDialog({
   const { t } = useTranslation('organizer');
   const decide = useMutation(api.eventApplications.decide);
   const [message, setMessage] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   // The texts stay while the dialog fades out
   const [shown, setShown] = useState<Decision>('accept');
   useEffect(() => {
@@ -46,8 +46,7 @@ export function DecisionDialog({
     .join(', ');
 
   const confirm = async () => {
-    setSaving(true);
-    try {
+    await run(async () => {
       await decide({
         eventId,
         applicationIds: applications.map((application) => application._id),
@@ -57,11 +56,7 @@ export function DecisionDialog({
       toast.success(t(`applications.${shown}.done`, { count }));
       onDone();
       onClose();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

@@ -99,7 +99,9 @@
     "revoked": "Vom Verkäufer zurückgezogen",
     "expired": "Abgelaufen am {{time}}",
     "openSeller": "Zum Verkäufer",
-    "missing": "Nicht auffindbar: {{titles}}"
+    "missing": "Nicht auffindbar: {{titles}}",
+    "paidOut": "Schon abgerechnet",
+    "paidOutText": "Dieser Verkäufer ist schon ausgezahlt. Nimm zuerst die Auszahlung zurück, dann kannst du die Artikel übergeben."
   },
   "team": {
     "badge": "Spende",

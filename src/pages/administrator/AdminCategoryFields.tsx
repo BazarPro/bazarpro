@@ -20,6 +20,7 @@ import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
 import type { FunctionReturnType } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
+import { useChange } from '../../hooks/useChange';
 
 type AdminField = FunctionReturnType<typeof api.categories.listFieldsForAdmin>[number];
 
@@ -86,22 +87,17 @@ function FieldDialog({ field, onClose }: { field: AdminField | null; onClose: ()
     hintEn: field?.hintEn ?? '',
     short: field?.short ?? false,
   });
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving } = useChange();
   const set = (key: keyof typeof values) => (value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
-    try {
+    await run(async () => {
       await save({ fieldId: field?._id, ...values });
       toast.success(t('categoryFields.saved'));
       onClose();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

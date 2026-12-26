@@ -25,10 +25,7 @@ use crate::rpc::{Ctx, Registry};
 use crate::shape::Id;
 
 pub fn register(registry: &mut Registry) {
-    register!(registry, Query "eventRoles.isOrganizerOfAnyProductEvent" => is_organizer_of_any_product_event);
     register!(registry, Query "eventRoles.getVendorsForEvent" => get_vendors_for_event);
-    register!(registry, Query "eventRoles.isSeller" => is_seller);
-    register!(registry, Query "eventRoles.getCoOrganizerIdsForEvent" => get_co_organizer_ids_for_event);
     register!(registry, Query "eventRoles.getMyRolesForEvent" => get_my_roles_for_event);
     register!(registry, Query "eventRoles.getMyRolesForEvents" => get_my_roles_for_events);
     register!(registry, Query "eventRoles.getMyPermissionsForEvent" => get_my_permissions_for_event);
@@ -409,6 +406,22 @@ pub async fn has_role_or_admin(
     has_any_role_or_admin(conn, event, user, &[role]).await
 }
 
+/// Signed in and organizer (or admin) of the event: what helpers may not decide, e.g. whom
+/// the bazaar has as sellers.
+pub async fn require_organizer(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
+    let user = ctx.require_user()?;
+    if !has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    Ok(user)
+}
+
+/// `require_organizer` with the event.
+pub async fn organizer_event(ctx: &mut Ctx, event: Uuid) -> AppResult<(Uuid, docs::Event)> {
+    let user = require_organizer(ctx, event).await?;
+    Ok((user, docs::require_event(ctx, event).await?))
+}
+
 /// Signed in and organizer or co-organizer (or admin) of the event.
 pub async fn require_team(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
     let user = ctx.require_user()?;
@@ -578,6 +591,13 @@ pub async fn assert_vendor_not_paid_out(
     event: Uuid,
     vendor: Uuid,
 ) -> AppResult<()> {
+    if is_paid_out(conn, event, vendor).await? {
+        return Err(AppError::bad_request("seller.paidOutUndoFirst"));
+    }
+    Ok(())
+}
+
+pub async fn is_paid_out(conn: &mut PgConnection, event: Uuid, vendor: Uuid) -> sqlx::Result<bool> {
     let paid: Option<bool> = sql_scalar!(
         fetch_optional,
         conn,
@@ -585,10 +605,7 @@ pub async fn assert_vendor_not_paid_out(
         event,
         vendor
     );
-    if paid == Some(true) {
-        return Err(AppError::bad_request("seller.paidOutUndoFirst"));
-    }
-    Ok(())
+    Ok(paid == Some(true))
 }
 
 /// The first event of the list the user organizes; administrators get the first of all.
@@ -615,32 +632,6 @@ pub async fn find_organizer_event(
     .bind(events)
     .fetch_optional(conn)
     .await
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ProductUserArgs {
-    product_id: Id,
-    user_id: Option<Id>,
-}
-
-async fn is_organizer_of_any_product_event(
-    ctx: &mut Ctx,
-    args: ProductUserArgs,
-) -> AppResult<Option<Uuid>> {
-    let Some(user) = args.user_id else {
-        return Ok(None);
-    };
-    ctx.read(Topic::Product(args.product_id.0));
-    ctx.read(Topic::User(user.0));
-    let events: Vec<Uuid> = sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT ep.event_id FROM event_products ep JOIN events e ON e.id = ep.event_id
-         WHERE ep.product_id = $1 ORDER BY e.start_date DESC",
-        args.product_id.0
-    );
-    Ok(find_organizer_event(ctx.conn(), &events, user.0).await?)
 }
 
 /// Where a seller stands in the settlement (#330). Only `Due` waits for the team.
@@ -989,33 +980,6 @@ async fn get_vendors_for_event(
         .collect())
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct UserArgs {
-    user_id: Id,
-}
-
-async fn is_seller(ctx: &mut Ctx, args: UserArgs) -> AppResult<bool> {
-    ctx.read(Topic::User(args.user_id.0));
-    Ok(sql_scalar!(
-        fetch_one,
-        ctx.conn(),
-        "SELECT EXISTS (SELECT 1 FROM event_roles WHERE user_id = $1 AND role = 'seller')",
-        args.user_id.0
-    ))
-}
-
-async fn get_co_organizer_ids_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<Uuid>> {
-    require_team(ctx, args.event_id.0).await?;
-    ctx.read(Topic::Event(args.event_id.0));
-    Ok(sql_scalar!(
-        fetch_all,
-        ctx.conn(),
-        "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'coorganizer' ORDER BY created_at",
-        args.event_id.0
-    ))
-}
-
 async fn get_my_roles_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<String>> {
     let Some(user) = ctx.user else {
         return Ok(Vec::new());
@@ -1100,10 +1064,7 @@ struct Success {
 }
 
 async fn organizer_of(ctx: &mut Ctx, event: Uuid) -> AppResult<Uuid> {
-    let viewer = ctx.require_user()?;
-    if !has_role_or_admin(ctx.conn(), event, viewer, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    require_organizer(ctx, event).await?;
     let organizer: Option<Uuid> = sql_scalar!(
         fetch_optional,
         ctx.conn(),

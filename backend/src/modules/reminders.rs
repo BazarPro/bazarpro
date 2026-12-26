@@ -37,8 +37,6 @@ const PICKUP_WINDOW_HOURS: i64 = 12;
 const PICKUP_LOOKBACK_HOURS: i64 = 7 * 24;
 /// Lead time before a pickup that starts later than the bazaar ends
 const PICKUP_LEAD_HOURS: i64 = 2;
-/// Gap between two mails, so the SMTP server does not throttle
-const SEND_GAP_MS: i64 = 1000;
 /// Before items can no longer be registered, sellers without any are reminded
 const NO_ITEMS_LEAD_HOURS: i32 = 48;
 /// Not to who joined only just: the confirmation says the same
@@ -655,10 +653,7 @@ pub fn shift_reminder(event: &Event, shifts: &[Shift], guest: bool, t: T) -> Con
             value: format_range(shift.starts, Some(shift.ends), t.0),
         })
         .collect();
-    details.push(Detail {
-        label: t.t("reminder.location", &[]),
-        value: event.place(),
-    });
+    details.extend(notifications::place_detail(event, t));
     let mut paragraphs = vec![t.t("reminder.shift.text", &values)];
     // The same note on several shifts of a task is told once
     for shift in shifts {
@@ -794,7 +789,7 @@ async fn send_no_items_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64
         ctx,
         &sellers,
         |t: T| no_items_reminder(&event, now, t),
-        Duration::milliseconds(SEND_GAP_MS),
+        notifications::mail_gap(1),
     )
     .await?;
     Ok(sellers.len() as i64)
@@ -847,7 +842,7 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
                 mail
             },
             None,
-            Duration::milliseconds(sent * SEND_GAP_MS),
+            notifications::mail_gap(sent),
         )
         .await?;
         sent += 1;
@@ -912,7 +907,7 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
                 mail
             },
             None,
-            Duration::milliseconds(sent * SEND_GAP_MS),
+            notifications::mail_gap(sent),
         )
         .await?;
         sent += 1;
@@ -962,7 +957,7 @@ async fn send_export_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             user,
             |t: T| export_reminder(&event, deadline, &retention, t),
             None,
-            Duration::milliseconds(sent * SEND_GAP_MS),
+            notifications::mail_gap(sent),
         )
         .await?;
         sent += 1;
@@ -995,7 +990,7 @@ async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
     );
     let mut sent = 0;
     for shifts in &by_user {
-        let delay = Duration::milliseconds(sent * SEND_GAP_MS);
+        let delay = notifications::mail_gap(sent);
         let person = &shifts[0];
         if let Some(user) = person.user_id {
             let mail = |t: T| shift_reminder(&event, shifts, false, t);

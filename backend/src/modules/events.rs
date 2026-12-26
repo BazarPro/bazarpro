@@ -67,7 +67,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "events.getMyEventDraft" => get_my_event_draft);
     register!(registry, Query "events.get" => get);
     registry.share("events.get", list_audience);
-    register!(registry, Query "events.getPublicEventsForAdmin" => get_public_events_for_admin);
     register!(registry, Query "events.getEventsForAdmin" => get_events_for_admin);
     register!(registry, Mutation "events.setPublication" => set_publication);
     register!(registry, Mutation "events.approveEventForAdmin" => approve_event_for_admin);
@@ -176,9 +175,7 @@ async fn sees_access_code(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<bool> {
 
 async fn load(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
     ctx.read(Topic::Event(id));
-    docs::event(ctx.conn(), id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
+    docs::require_event(ctx, id).await
 }
 
 fn touch_event(ctx: &mut Ctx, id: Uuid) {
@@ -437,30 +434,6 @@ async fn with_organizers(ctx: &mut Ctx, events: Vec<Event>) -> AppResult<Vec<Adm
     Ok(result)
 }
 
-async fn get_public_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminEvent>> {
-    require_admin(ctx).await?;
-    ctx.read(Topic::Events);
-    let events =
-        docs::events_where(ctx.conn(), "e.visibility = $1::event_visibility", "public").await?;
-    // Unlike getEventsForAdmin, these are returned unchanged
-    let mut result = Vec::new();
-    for event in events {
-        let organizer: Option<(Option<String>, Option<String>)> = sql_as!(
-            fetch_optional,
-            ctx.conn(),
-            DELETED_AWARE_ORGANIZER,
-            event.organizer_id
-        );
-        let (organizer_name, organizer_email) = organizer.unwrap_or_default();
-        result.push(AdminEvent {
-            organizer_name: name_or_contact(organizer_name, &event.contact_info),
-            event: view(event, true),
-            organizer_email,
-        });
-    }
-    Ok(result)
-}
-
 async fn get_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminEvent>> {
     require_admin(ctx).await?;
     ctx.read(Topic::Events);
@@ -618,10 +591,7 @@ async fn notify_admins_about_pending_event(
 }
 
 async fn request_event_review_for_organizer(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
-    let user = ctx.require_user()?;
-    if !has_role_or_admin(ctx.conn(), args.event_id.0, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    let user = event_roles::require_organizer(ctx, args.event_id.0).await?;
     let event = load(ctx, args.event_id.0).await?;
     if event.visibility != "public" {
         return Err(AppError::bad_request("event.notPublic"));
@@ -2948,12 +2918,7 @@ pub fn notify_admins_event_pending(
         let organizer_name = organizer
             .as_ref()
             .map(|o| {
-                let full = [o.first_name.clone(), o.last_name.clone()]
-                    .into_iter()
-                    .flatten()
-                    .filter(|p| !p.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let full = o.full_name();
                 if full.is_empty() {
                     name_or_contact(o.name.clone(), &event.contact_info)
                         .or_else(|| o.email.clone())

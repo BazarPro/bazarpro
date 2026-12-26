@@ -152,6 +152,23 @@ impl TestApp {
             .await
     }
 
+    /// Sells one item at the cash desk. An error is the item's own, without the frame that
+    /// names it in a cart.
+    pub async fn sell(&self, mut item: Value, session: &str) -> Reply {
+        let buyer = item.as_object_mut().unwrap().remove("buyerEmail");
+        let mut args = json!({ "items": [item] });
+        if let Some(buyer) = buyer {
+            args["buyerEmail"] = buyer;
+        }
+        let mut reply = self
+            .mutation("purchases.sellProducts", args, Some(session))
+            .await;
+        if reply.body["code"] == "checkout.itemFailed" {
+            reply.body = reply.body["cause"].take();
+        }
+        reply
+    }
+
     /// Signs up and confirms a user; with `admin` it becomes platform administrator.
     pub async fn user_session(&self, email: &str, admin: bool) -> String {
         let session = self.sign_up(email).await;

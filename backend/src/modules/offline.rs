@@ -15,7 +15,7 @@ use serde_with::skip_serializing_none;
 use sha2::Sha256;
 use uuid::Uuid;
 
-use super::event_roles::{Permission, Role, has_role_or_admin, require_permission, require_team};
+use super::event_roles::{Permission, require_organizer, require_permission, require_team};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -524,11 +524,8 @@ async fn get_check_in_secrets_for_event(
 /// The organizer renews the keys of the ID codes at the event, e.g. when a team device
 /// got lost. Leaving the team does it on its own.
 async fn renew_check_in_keys_for_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<Success> {
-    let user = ctx.require_user()?;
     let event = args.event_id.0;
-    if !has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
-        return Err(AppError::forbidden("auth.forbidden"));
-    }
+    require_organizer(ctx, event).await?;
     renew_check_in_keys(ctx, event).await?;
     Ok(Success { success: true })
 }

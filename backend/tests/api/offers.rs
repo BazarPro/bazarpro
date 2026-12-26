@@ -437,10 +437,9 @@ async fn a_withdrawn_offer_disappears_and_cannot_be_redeemed(db: PgPool) {
     assert_eq!(listed.body["value"], json!([]));
     let sale = market
         .app
-        .mutation(
-            "purchases.sellProduct",
+        .sell(
             json!({ "eventProductId": market.relation, "offerId": offer }),
-            Some(&market.team),
+            &market.team,
         )
         .await;
     assert_eq!(sale.body["code"], "checkout.offerNotAccepted");

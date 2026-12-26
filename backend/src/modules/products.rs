@@ -42,7 +42,6 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "products.updateProduct" => update_product);
     register!(registry, Mutation "products.addProductImages" => add_product_images);
     register!(registry, Mutation "products.addProductAttributes" => add_product_attributes);
-    register!(registry, Mutation "products.setProductReadyForSale" => set_product_ready_for_sale);
     register!(registry, Mutation "products.deleteProduct" => delete_product);
     register!(registry, Mutation "products.deleteProducts" => delete_products);
     register!(registry, Query "products.canDeleteProduct" => can_delete_product);
@@ -559,25 +558,6 @@ async fn add_product_attributes(ctx: &mut Ctx, args: AttributesArgs) -> AppResul
         "UPDATE products SET attributes = $2, updated_at = now() WHERE id = $1",
         product.id,
         attributes_json(merged)
-    );
-    touch_product(ctx, product.id, product.vendor_id).await?;
-    Ok(())
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ReadyArgs {
-    product_id: Id,
-    ready_for_sale: bool,
-}
-
-async fn set_product_ready_for_sale(ctx: &mut Ctx, args: ReadyArgs) -> AppResult<()> {
-    let product = own_product(ctx, args.product_id.0).await?;
-    sql_exec!(
-        ctx.conn(),
-        "UPDATE products SET ready_for_sale = $2 WHERE id = $1",
-        product.id,
-        args.ready_for_sale
     );
     touch_product(ctx, product.id, product.vendor_id).await?;
     Ok(())

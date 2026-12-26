@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useMutation } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
 import type { ProductWithStatus } from './inventoryTypes';
-import { ReturnLeftoversDialog } from './ReturnLeftoversDialog';
+import { LeftoversDialog } from './LeftoversDialog';
 import { leftoversOf } from './leftovers';
 
 vi.mock('../../../../../lib/api/react', () => ({ useQuery: vi.fn(), useMutation: vi.fn() }));
@@ -51,25 +51,25 @@ describe('leftoversOf (#305)', () => {
   });
 });
 
-describe('ReturnLeftoversDialog (#305)', () => {
+describe('LeftoversDialog (#305)', () => {
   const leftovers = leftoversOf(PRODUCTS, isPaid, NOW - HOUR, NOW);
 
   it('asks and returns exactly the items shown', async () => {
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
     render(
-      <ReturnLeftoversDialog
+      <LeftoversDialog
         eventId={EVENT}
-        leftovers={leftovers}
+        action="return"
+        items={leftovers}
         undoEnabled
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
       />
     );
     expect(screen.getByText('3 übrige Artikel als zurückgegeben markieren?')).toBeInTheDocument();
     expect(screen.getByText(/geht zurück an 2 Verkäufern/)).toBeInTheDocument();
     expect(screen.getByText(/rückgängig machen/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Zurückgeben' }));
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(returnLeftovers).toHaveBeenCalledWith({
       eventId: EVENT,
       productIds: ['rad', 'helm', 'schloss'],
@@ -79,19 +79,43 @@ describe('ReturnLeftoversDialog (#305)', () => {
 
   it('stays open and shows the error when it fails', async () => {
     returnLeftovers.mockRejectedValue(new Error('leftovers.notOver'));
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
     render(
-      <ReturnLeftoversDialog
+      <LeftoversDialog
         eventId={EVENT}
-        leftovers={leftovers}
+        action="return"
+        items={leftovers}
         undoEnabled={false}
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
       />
     );
     expect(screen.queryByText(/rückgängig machen/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Zurückgeben' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('names what is donated, and to whom', async () => {
+    const donate = vi.fn().mockResolvedValue({ donatedCount: 3 });
+    vi.mocked(useMutation).mockReturnValue(donate as unknown as ReturnType<typeof useMutation>);
+    const onClose = vi.fn();
+    render(
+      <LeftoversDialog
+        eventId={EVENT}
+        action="donate"
+        items={leftovers}
+        undoEnabled={false}
+        purpose="Tafel"
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText('helm')).toBeInTheDocument();
+    expect(screen.getByText('Für: Tafel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Als gespendet vermerken' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(donate).toHaveBeenCalledWith({
+      eventId: EVENT,
+      productIds: ['rad', 'helm', 'schloss'],
+    });
   });
 });

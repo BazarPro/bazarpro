@@ -88,7 +88,8 @@ impl Team {
 
     /// The helper does what needs the permission, on fresh data each time.
     async fn act(&self, permission: &str) -> Reply {
-        let session = Some(self.as_helper.as_str());
+        let helper = self.as_helper.as_str();
+        let session = Some(helper);
         match permission {
             "intake" => {
                 let relation = self.item("announced").await;
@@ -103,28 +104,29 @@ impl Team {
             "sale" => {
                 let relation = self.item("available").await;
                 self.app
-                    .mutation(
-                        "purchases.sellProduct",
-                        json!({ "eventProductId": relation }),
-                        session,
-                    )
+                    .sell(json!({ "eventProductId": relation }), helper)
                     .await
             }
             "return" => {
-                self.item("available").await;
+                let relation = self.item("available").await;
                 self.app
                     .mutation(
-                        "eventProducts.markAllVendorProductsReturned",
-                        json!({ "eventId": self.event, "vendorId": self.seller }),
+                        "eventProducts.updateProductStatus",
+                        json!({ "eventProductId": relation, "status": "returned" }),
                         session,
                     )
                     .await
             }
             "payout" => {
+                // Unsold items at the bazaar would need the right to return them too
+                exec!(
+                    &self.db,
+                    "UPDATE event_products SET status = 'returned' WHERE status = 'available'"
+                );
                 let reply = self
                     .app
                     .mutation(
-                        "eventSeller.markVendorPayoutReceived",
+                        "eventSeller.settleVendor",
                         json!({ "eventId": self.event, "vendorUserId": self.seller }),
                         session,
                     )
@@ -303,11 +305,8 @@ async fn a_status_change_neither_takes_a_sale_back_nor_makes_one(db: PgPool) {
     team.allow(&["intake", "return"]).await;
     let relation = team.item("available").await;
     let sell = || {
-        team.app.mutation(
-            "purchases.sellProduct",
-            json!({ "eventProductId": relation }),
-            Some(&team.as_organizer),
-        )
+        team.app
+            .sell(json!({ "eventProductId": relation }), &team.as_organizer)
     };
     sell().await.ok();
     for session in [&team.as_helper, &team.as_organizer] {
@@ -368,11 +367,7 @@ async fn an_item_sold_at_another_bazaar_is_not_sold_again(db: PgPool) {
     );
     let reply = team
         .app
-        .mutation(
-            "purchases.sellProduct",
-            json!({ "eventProductId": relation }),
-            Some(&team.as_organizer),
-        )
+        .sell(json!({ "eventProductId": relation }), &team.as_organizer)
         .await;
     assert_eq!(reply.body["code"], "product.alreadySold");
 }
@@ -503,11 +498,7 @@ async fn only_the_right_to_seller_data_shows_contact_address_and_revenue(db: PgP
     let product = fixtures::product(&team.db, team.seller, "Rad", 100.0).await;
     let relation = fixtures::event_product(&team.db, team.event, product, "available").await;
     team.app
-        .mutation(
-            "purchases.sellProduct",
-            json!({ "eventProductId": relation }),
-            Some(&team.as_organizer),
-        )
+        .sell(json!({ "eventProductId": relation }), &team.as_organizer)
         .await
         .ok();
     exec!(
@@ -547,12 +538,6 @@ async fn only_the_right_to_seller_data_shows_contact_address_and_revenue(db: PgP
             .await["vendor"]
                 .clone(),
             query(
-                "users.getUserById",
-                json!({ "eventId": event, "userId": team.seller }),
-                session,
-            )
-            .await,
-            query(
                 "users.getUserByCheckInToken",
                 json!({ "eventId": event, "token": "scanned" }),
                 session,
@@ -589,7 +574,6 @@ async fn only_the_right_to_seller_data_shows_contact_address_and_revenue(db: PgP
     assert_eq!(seen["settlement"], "due");
     for (name, right) in [
         ("settlement.getExport", "helper.sellerData"),
-        ("purchases.getPurchasesForEvent", "helper.sellerData"),
         ("sellerRecords.getProofOfOffers", "helper.sellerData"),
     ] {
         let args = json!({ "eventId": event });

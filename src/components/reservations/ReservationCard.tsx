@@ -12,7 +12,7 @@ import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { BuyerReceipt, PublicReservation, ReservationKey } from '../../lib/api/types';
 import { RESERVATIONS_KEPT_DAYS } from '../../lib/reservationBasket';
-import { getUserFacingErrorMessage } from '../../lib/errors';
+import { useChange } from '../../hooks/useChange';
 import { formatDateRangeDE, formatPrice } from '../../lib/utils';
 
 function isOver(status: PublicReservation['status']) {
@@ -33,7 +33,7 @@ export function ReservationCard({
   const { t } = useTranslation('reservations');
   const confirm = useMutation(api.reservations.confirm);
   const cancel = useMutation(api.reservations.cancel);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const { event, number, receipt } = reservation;
   // With a receipt it says what was bought and for how much; the rest is what stayed behind
   const items = receipt
@@ -43,18 +43,6 @@ export function ReservationCard({
   const now = useNowPassing([until]);
   // Out of time while the page is open
   const status = !isOver(reservation.status) && now >= until ? 'expired' : reservation.status;
-
-  const run = async (action: () => Promise<unknown>, done?: string) => {
-    setBusy(true);
-    try {
-      await action();
-      if (done) toast.success(done);
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <article className="space-y-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6">

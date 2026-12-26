@@ -323,13 +323,13 @@ describe('ApiClient', () => {
   });
 
   test('errors carry the code, values and the German text', async () => {
-    handlers['/api/mutation/purchases.sellProduct'] = () => ({
+    handlers['/api/mutation/purchases.sellProducts'] = () => ({
       status: 400,
       body: { code: 'checkout.tooMany', params: { max: 50 }, message: 'Höchstens 50 Artikel.' },
     });
     const client = new ApiClient();
     const error = await client
-      .runMutation(api.purchases.sellProduct as never, {})
+      .runMutation(api.purchases.sellProducts as never, {})
       .catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('checkout.tooMany');

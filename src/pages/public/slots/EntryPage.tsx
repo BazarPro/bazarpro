@@ -13,10 +13,10 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { NativeSelect } from '../../../components/ui/native-select';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
-import { useSlotChange } from '../../../hooks/useSlotChange';
+import { useChange } from '../../../hooks/useChange';
 import { sharedLocale } from '../../../i18n/format';
 import { api } from '../../../lib/api/functions';
-import { useApiClient, useQuery } from '../../../lib/api/react';
+import { useMutation, useQuery } from '../../../lib/api/react';
 import type { Id } from '../../../lib/api/types';
 import { formatBerlinRange } from '../../../shared/berlinTime';
 import { bookable, MAX_SLOT_PERSONS, type SlotEvent } from '../../../shared/timeSlots';
@@ -100,9 +100,9 @@ function ReserveForm({
 }) {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const id = useId();
-  const client = useApiClient();
+  const reserve = useMutation(api.slots.reserve);
   const viewer = useQuery(api.users.viewer);
-  const { run, busy } = useSlotChange();
+  const { run, busy } = useChange();
   const [slotId, setSlotId] = useState<string>();
   const [places, setPlaces] = useState(1);
   const [typed, setTyped] = useState<{ name?: string; email?: string }>({});
@@ -120,7 +120,7 @@ function ReserveForm({
     if (!slot || tooFew) return setMissing(true);
     const address = email.trim();
     const sent = await run(() =>
-      client.reserveSlot({
+      reserve({
         eventId,
         slotId: slot._id,
         name: name.trim(),

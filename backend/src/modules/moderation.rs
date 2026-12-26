@@ -1037,9 +1037,7 @@ struct HideEventArgs {
 /// Hides an event from everybody except its team; works for every visibility.
 async fn hide_event(ctx: &mut Ctx, args: HideEventArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     let reason = require_reason(&args.reason)?;
     sql_exec!(
         ctx.conn(),
@@ -1105,9 +1103,7 @@ struct EventArgs {
 
 async fn restore_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
     let admin = require_admin(ctx).await?;
-    let event = docs::event(ctx.conn(), args.event_id.0)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
     if event.moderation.is_none() {
         return Ok(());
     }

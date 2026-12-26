@@ -5,7 +5,6 @@
     "off": "The volunteer plan is switched off for this bazaar.",
     "linkGone": "This link is no longer valid.",
     "linkClosed": "Signing up through this link is closed right now.",
-    "guestName": "Please enter your name.",
     "guestTaken": "One of these places has just been taken. Please choose again.",
     "guestLimit": "There have been a lot of sign-ups just now. Please try again tomorrow or ask the organizer.",
     "inUse": "The volunteer plan cannot be switched off while people are signed up."
@@ -17,13 +16,11 @@
     "capacityTaken": "{{taken}} places are already booked. You cannot go below that.",
     "confirmLate": "This reservation can no longer be confirmed, the time for it is up. Please reserve again.",
     "count": "A bazaar can have at most {{max}} time slots.",
-    "email": "Please enter a valid email address.",
     "endBeforeStart": "The end must be after the start.",
     "full": "This time slot has just filled up. Please choose another one.",
     "gone": "This time slot no longer exists.",
     "inPast": "The time slot is in the past.",
     "inUse": "The time slots cannot be switched off while somebody has booked one. Delete the booked time slots first, then everybody gets an email.",
-    "name": "Please enter a name with at most 100 characters.",
     "notCancellable": "This booking can no longer be cancelled.",
     "notOpen": "You cannot book anything for this bazaar right now.",
     "off": "Time slots are switched off for this bazaar.",
@@ -32,8 +29,12 @@
     "persons": "You can reserve for 1 to {{max}} people.",
     "sellersOnly": "Join as a seller first, then you can book a time slot.",
     "tooFewPlaces": "Only {{free}} places are left in this time slot.",
-    "tooLong": "A time slot can last one day at most.",
-    "tooMany": "There were a lot of reservations just now. Please try again in an hour."
+    "tooLong": "A time slot can last one day at most."
+  },
+  "guest": {
+    "name": "Please enter a name of at most 100 characters.",
+    "email": "Please enter a valid email address.",
+    "tooMany": "There have been a lot of requests just now. Please try again later."
   },
   "account": {
     "cannotReactivate": "The account cannot be reactivated.",
@@ -227,11 +228,8 @@
   },
   "reservation": {
     "closed": "Nothing can be reserved at this bazaar right now.",
-    "name": "Please enter your name.",
-    "email": "Please enter a valid email address.",
     "empty": "Choose some items first.",
     "limit": "You can reserve at most {{max}} items at a time at one bazaar.",
-    "tooMany": "That was too many reservations just now. Please try again later.",
     "itemsGone": "No longer available: {{titles}}. Take this out of your selection and try again.",
     "unknown": "This reservation does not exist (any more).",
     "over": "This reservation has already ended.",

@@ -320,11 +320,7 @@ async fn organizers_answer_for_walk_ins_and_sale_mail_goes_to_the_contact(db: Pg
         relation
     );
     desk.app
-        .mutation(
-            "purchases.sellProduct",
-            json!({ "eventProductId": relation }),
-            Some(&desk.team),
-        )
+        .sell(json!({ "eventProductId": relation }), &desk.team)
         .await;
     desk.app.run_jobs().await;
     let to: Vec<String> = desk

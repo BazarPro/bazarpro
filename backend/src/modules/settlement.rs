@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::docs;
 use super::event_roles::{Permission, load_vendors_with_calculations, require_permission};
 use super::sales;
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -107,9 +107,7 @@ async fn get_export(ctx: &mut Ctx, args: EventArgs) -> AppResult<Export> {
     require_permission(ctx, event_id, Permission::CashSummary).await?;
     require_permission(ctx, event_id, Permission::SellerData).await?;
     ctx.read(Topic::Event(event_id));
-    let event = docs::event(ctx.conn(), event_id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))?;
+    let event = docs::require_event(ctx, event_id).await?;
     let vendors = load_vendors_with_calculations(ctx, event_id).await?;
     let numbers: HashMap<Uuid, i32> = vendors
         .iter()

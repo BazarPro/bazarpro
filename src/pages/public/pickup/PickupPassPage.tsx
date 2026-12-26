@@ -1,9 +1,9 @@
 import { CalendarClock, Hash, MapPin, TicketX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
 import { ErrorState } from '../../../components/ui/error-state';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { QrCode } from '../../../components/ui/QrCode';
+import { useLinkToken } from '../../../hooks/useLinkToken';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { api } from '../../../lib/api/functions';
 import { pickupPassUrl } from '../../../lib/pickupPass';
@@ -21,7 +21,7 @@ const GONE = {
  */
 export function PickupPassPage() {
   const { t } = useTranslation('leftovers');
-  const { token = '' } = useParams<{ token: string }>();
+  const token = useLinkToken();
   const pass = usePublicQuery(api.pickupPasses.getByToken, { token });
 
   if (pass === undefined) return <PageSkeleton />;

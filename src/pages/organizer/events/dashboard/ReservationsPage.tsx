@@ -16,10 +16,10 @@ import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { api } from '../../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../../lib/api/react';
 import type { Id, TeamReservation } from '../../../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { itemsToPack } from '../../../../lib/packingList';
 import { formatDateTimeDE, formatPrice } from '../../../../lib/utils';
 import { resolveEventFeatures } from '../../../../shared/eventFeatures';
+import { useChange } from '../../../../hooks/useChange';
 
 /** What visitors reserved online (#430): pack it by pickup number, the cash desk hands it out. */
 export function ReservationsPage() {
@@ -169,7 +169,7 @@ function ReservationCard({
   const setPacked = useMutation(api.reservations.setPacked);
   const cancel = useMutation(api.reservations.cancelForTeam);
   const release = useMutation(api.reservations.releaseItem);
-  const [busy, setBusy] = useState(false);
+  const { run, busy } = useChange();
   const { closedAs, number } = reservation;
   const packed = !!reservation.packedAt;
   // Ended without a pickup: everything goes back to its place
@@ -178,17 +178,6 @@ function ReservationCard({
     : itemsToPack(reservation);
   const lost = closedAs ? 0 : reservation.items.length - items.length;
   const total = items.reduce((sum, item) => sum + (item.price ?? 0), 0);
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <article

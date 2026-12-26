@@ -367,9 +367,7 @@ async fn event_state(ctx: &mut Ctx, id: Uuid) -> AppResult<Option<EventState>> {
 }
 
 async fn load(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
+    docs::require_event(ctx, id).await
 }
 
 fn touch_event(ctx: &mut Ctx, id: Uuid) {

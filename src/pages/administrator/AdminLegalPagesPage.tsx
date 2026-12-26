@@ -13,7 +13,6 @@ import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { FormSaveBar } from '../../components/ui/form-save-bar';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
 import { ANALYTICS_DIRECTIVE, applyLegalDirectives } from '../../lib/legalDirectives';
 import { LEGAL_PAGES, hasPlaceholders, isLegalPageIncomplete } from '../../lib/legalPages';
@@ -23,6 +22,7 @@ import { LEGAL_MARKDOWN_CLASSES } from '../public/legal/LegalPage';
 import { FilterTabs } from './components/AdminShared';
 import { Trans, useTranslation } from 'react-i18next';
 import { FormSkeleton, Loading } from '../../components/ui/loading';
+import { useChange } from '../../hooks/useChange';
 
 /** Impressum, Datenschutz and AGB as Markdown; every save is kept as a version. */
 export function AdminLegalPagesPage() {
@@ -41,7 +41,7 @@ export function AdminLegalPagesPage() {
 
   const [title, setTitle] = useState('');
   const [markdown, setMarkdown] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const { run, busy: isSaving } = useChange();
   // A tab chosen while the text has unsaved changes: asked about before switching
   const [pendingSlug, setPendingSlug] = useState<SitePageSlug | null>(null);
 
@@ -73,15 +73,10 @@ export function AdminLegalPagesPage() {
   );
 
   const submit = async () => {
-    setIsSaving(true);
-    try {
+    await run(async () => {
       const version = await save({ slug, title, markdown });
       toast.success(t('legal.saved', { title: info.title, version }));
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    } finally {
-      setIsSaving(false);
-    }
+    });
   };
 
   return (

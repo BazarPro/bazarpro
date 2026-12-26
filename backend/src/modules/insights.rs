@@ -9,7 +9,7 @@ use serde_with::skip_serializing_none;
 use uuid::Uuid;
 
 use super::access::is_platform_admin;
-use super::docs::{self, Event, TAKEN_SQL};
+use super::docs::{self, TAKEN_SQL};
 use super::donations::RELEASED;
 use super::event_roles::{
     Permission, load_vendors_with_calculations, permissions, require_permission, require_team,
@@ -34,12 +34,6 @@ const MAX_EARLIER_EVENTS: i64 = 50;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EventArgs {
     event_id: Id,
-}
-
-async fn load_event(ctx: &mut Ctx, id: Uuid) -> AppResult<Event> {
-    docs::event(ctx.conn(), id)
-        .await?
-        .ok_or_else(|| AppError::not_found("notFound.event"))
 }
 
 /// What was sold. A purchase is what one buyer took home (desk_sales), however many items.
@@ -128,7 +122,7 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     let user = require_team(ctx, id).await?;
     ctx.read(Topic::Event(id));
     ctx.read(Topic::Promo(id));
-    let event = load_event(ctx, id).await?;
+    let event = docs::require_event(ctx, id).await?;
     let sees_revenue = permissions(ctx.conn(), id, user)
         .await?
         .contains(&Permission::CashSummary);
@@ -335,8 +329,8 @@ async fn compare(ctx: &mut Ctx, args: CompareArgs) -> AppResult<Comparison> {
     let (id, earlier_id) = (args.event_id.0, args.earlier_event_id.0);
     require_permission(ctx, id, Permission::CashSummary).await?;
     require_permission(ctx, earlier_id, Permission::CashSummary).await?;
-    let event = load_event(ctx, id).await?;
-    let earlier = load_event(ctx, earlier_id).await?;
+    let event = docs::require_event(ctx, id).await?;
+    let earlier = docs::require_event(ctx, earlier_id).await?;
     if earlier.start_date >= event.start_date {
         return Err(AppError::bad_request("insights.notEarlier"));
     }
