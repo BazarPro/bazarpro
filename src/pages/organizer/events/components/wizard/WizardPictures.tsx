@@ -96,6 +96,7 @@ export function WizardPictures({
             >
               <StorageImage
                 storageId={copiedCover as Id<'_storage'>}
+                sizes="200px"
                 alt=""
                 className="aspect-[4/3] w-full object-cover"
               />

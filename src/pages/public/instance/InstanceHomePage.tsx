@@ -1,4 +1,5 @@
 import { APP_CARD_PARTS } from '../../../components/events/appCardParts';
+import { pictureSources } from '../../../lib/pictures';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../../../lib/api/functions';
@@ -114,7 +115,11 @@ function InstanceWelcome() {
       <Welcome
         picture={
           logoUrl ? (
-            <img src={logoUrl} alt="" className="mx-auto mb-6 h-20 w-auto object-contain" />
+            <img
+              {...pictureSources(logoUrl, '320px')}
+              alt=""
+              className="mx-auto mb-6 h-20 w-auto object-contain"
+            />
           ) : (
             <BrandMark className="mx-auto mb-6 h-16 w-16" />
           )

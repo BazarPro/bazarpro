@@ -94,6 +94,7 @@ export function RegionMapImage({
   return (
     <StorageImage
       storageId={image}
+      sizes="384px"
       alt={t('registration.regionMap')}
       width={REGION_IMAGE_WIDTH}
       height={REGION_IMAGE_HEIGHT}

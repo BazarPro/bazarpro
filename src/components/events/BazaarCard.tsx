@@ -39,7 +39,7 @@ function DateBadge({ start }: { start: number }) {
  * an address in the app). So the site needs neither the router nor the app's API client.
  */
 export interface BazaarCardParts {
-  Picture: ComponentType<{ event: Doc<'events'>; className: string }>;
+  Picture: ComponentType<{ event: Doc<'events'>; className: string; sizes: string }>;
   /** The title's link; it covers the whole card */
   Link: ComponentType<{
     event: Doc<'events'>;
@@ -122,6 +122,7 @@ export function BazaarCard({
       >
         <Picture
           event={event}
+          sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
           className={cn(
             'size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
             over && 'grayscale'

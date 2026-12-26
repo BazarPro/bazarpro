@@ -542,6 +542,7 @@ function BazaarHero({
       {event.coverImage && event.coverImage !== failedImage && (
         <StorageImage
           storageId={event.coverImage}
+          sizes="(min-width: 640px) 40vw, 100vw"
           alt=""
           className="h-40 w-full object-cover sm:h-auto sm:w-2/5 sm:min-h-52"
           onError={() => setFailedImage(event.coverImage ?? null)}

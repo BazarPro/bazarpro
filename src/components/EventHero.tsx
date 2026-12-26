@@ -52,6 +52,8 @@ export function EventHero({
         <ImageWithFallback
           alt={title}
           storageId={coverImage}
+          sizes="(min-width: 1088px) 1024px, 100vw"
+          loading="eager"
           className={cn(
             'absolute inset-0 block w-full h-full object-cover transition-all duration-500',
             isPast && 'grayscale opacity-75 scale-105',

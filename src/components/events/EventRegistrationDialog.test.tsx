@@ -15,6 +15,7 @@ vi.mock('../../lib/api/react', async () => {
       loading: false,
     }),
     useMutation: () => vi.fn(),
+    useApiClient: () => ({ fileUrl: (id: string) => `/api/files/${id}` }),
   };
 });
 
@@ -94,7 +95,6 @@ describe('EventRegistrationDialog', () => {
 
   it('shows sellers from elsewhere the map of the region instead of its codes (#304)', () => {
     answers.current['users.viewer'] = { _id: 'u1', zipCode: '10115', country: 'DE' };
-    answers.current['products.getImageUrls'] = ['/api/files/map'];
     renderDialog({ allowedPostalCodes: { DE: ['89', '7322'] } }, undefined, {
       regionMapImage: 'map' as Id<'_storage'>,
     });
@@ -103,7 +103,7 @@ describe('EventRegistrationDialog', () => {
     ).toBeVisible();
     expect(screen.getByRole('img', { name: 'Karte der Region des Basars' })).toHaveAttribute(
       'src',
-      '/api/files/map'
+      '/api/files/map?w=800'
     );
     expect(screen.queryByText(/7322/)).toBeNull();
   });

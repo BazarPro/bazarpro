@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { ImageWithFallback } from '../../../../components/ui/image-with-fallback';
+import { pictureSources } from '../../../../lib/pictures';
 import { cn } from '../../../../lib/utils';
 import { useTranslation } from 'react-i18next';
 import { ProductPlaceholder } from '../../../../components/products/ProductPlaceholder';
@@ -56,6 +57,7 @@ export function PublicProductImageGallery({
             <>
               <ImageWithFallback
                 src={currentImage}
+                sizes="(min-width: 1024px) 600px, 100vw"
                 alt={productTitle}
                 className="w-full h-full object-cover transition-transform group-hover:scale-105"
               />
@@ -124,6 +126,7 @@ export function PublicProductImageGallery({
               >
                 <ImageWithFallback
                   src={url}
+                  sizes="(min-width: 1024px) 120px, 20vw"
                   alt={`${productTitle} ${i + 1}`}
                   className="w-full h-full object-cover"
                 />
@@ -146,7 +149,7 @@ export function PublicProductImageGallery({
           </button>
 
           <img
-            src={currentImage}
+            {...pictureSources(currentImage, '100vw')}
             alt={productTitle}
             className={cn(
               'max-h-full max-w-full object-contain',
@@ -170,7 +173,11 @@ export function PublicProductImageGallery({
                   )}
                   onClick={() => setSelectedImageIndex(i)}
                 >
-                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <img
+                    {...pictureSources(url, '64px')}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
                 </button>
               ))}
             </div>

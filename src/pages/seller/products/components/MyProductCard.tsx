@@ -220,6 +220,7 @@ export function MyProductCard({
             images={product.images}
             imageSrc={product.imageSrc}
             size="sm"
+            sizes="48px"
             dimmed={gone}
             className="h-11 w-11 rounded-md sm:h-12 sm:w-12"
           />
@@ -254,6 +255,7 @@ export function MyProductCard({
           imageSrc={product.imageSrc}
           dimmed={gone}
           className="aspect-[2/1] sm:aspect-[16/10]"
+          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
         />
         {gone && <GoneStamp donated={!product.sold} />}
         {checkbox && <div className="absolute left-3 top-3">{checkbox}</div>}

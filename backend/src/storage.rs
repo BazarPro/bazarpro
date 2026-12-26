@@ -5,6 +5,8 @@
 //! table holds their metadata; tables reference it with foreign keys, so a referenced
 //! file cannot be deleted.
 //!
+//! Pictures are also there in smaller sizes, see `previews`.
+//!
 //! Pictures are public to whoever has their address, except those of items hidden by the
 //! moderation. Private files (attachments and
 //! documents, see `modules::documents`) are never served here.
@@ -12,7 +14,7 @@
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{DefaultBodyLimit, OptionalFromRequestParts, Path, State};
+use axum::extract::{DefaultBodyLimit, OptionalFromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -35,6 +37,7 @@ use crate::AppState;
 use crate::auth::{AuthUser, rate_limit};
 use crate::config::{Config, StorageConfig};
 use crate::error::{AppError, AppResult};
+use crate::previews;
 
 /// Uploads are images the app already scaled down and converted to WebP
 pub const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
@@ -175,9 +178,12 @@ pub async fn delete(state: &AppState, conn: &mut PgConnection, id: Uuid) -> anyh
         id
     );
     if let Some(key) = key {
-        match state.storage.delete(&object_path(&key)).await {
-            Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
-            Err(err) => return Err(err.into()),
+        // The smaller copies first: they show the same picture
+        for path in previews::object_paths(id).chain([object_path(&key)]) {
+            match state.storage.delete(&path).await {
+                Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
+                Err(err) => return Err(err.into()),
+            }
         }
     }
     Ok(())
@@ -256,9 +262,16 @@ async fn sees_hidden_image(conn: &mut PgConnection, file: Uuid, user: Uuid) -> s
     ))
 }
 
+#[derive(Deserialize)]
+struct DownloadArgs {
+    /// Pixels in width the picture is needed in; the original without it
+    w: Option<u32>,
+}
+
 async fn download(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    Query(args): Query<DownloadArgs>,
     mut parts: Parts,
 ) -> AppResult<Response> {
     let not_found = || AppError::not_found("notFound.page");
@@ -285,15 +298,6 @@ async fn download(
         }
     }
     let mut headers = HeaderMap::new();
-    let content_type = content_type.unwrap_or_else(|| "application/octet-stream".to_owned());
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_str(&content_type)
-            .unwrap_or(HeaderValue::from_static("application/octet-stream")),
-    );
-    if let Some(size) = size {
-        headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
-    }
     // A file never changes under its ID
     headers.insert(
         header::CACHE_CONTROL,
@@ -303,12 +307,33 @@ async fn download(
             "public, max-age=31536000, immutable"
         }),
     );
+    if let Some(width) = args.w {
+        let copy = previews::load(&state, id, &key, previews::width_for(width))
+            .await
+            .map_err(|err| match err.downcast_ref() {
+                Some(object_store::Error::NotFound { .. }) => not_found(),
+                _ => err.into(),
+            })?;
+        if let Some(copy) = copy {
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/webp"));
+            return Ok(harmless(headers, Body::from(copy)));
+        }
+    }
+    let content_type = content_type.unwrap_or_else(|| "application/octet-stream".to_owned());
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(&content_type)
+            .unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
+    if let Some(size) = size {
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+    }
     // Imported files may be of any type
     respond(&state, &key, headers).await
 }
 
-/// The bytes of a file with these headers, never run as a page of our domain.
-pub async fn respond(state: &AppState, key: &str, mut headers: HeaderMap) -> AppResult<Response> {
+/// The bytes of a file with these headers.
+pub async fn respond(state: &AppState, key: &str, headers: HeaderMap) -> AppResult<Response> {
     let object = match state.storage.get(&object_path(key)).await {
         Ok(object) => object,
         Err(object_store::Error::NotFound { .. }) => {
@@ -316,6 +341,11 @@ pub async fn respond(state: &AppState, key: &str, mut headers: HeaderMap) -> App
         }
         Err(err) => return Err(anyhow::Error::from(err).into()),
     };
+    Ok(harmless(headers, Body::from_stream(object.into_stream())))
+}
+
+/// Never run as a page of our domain.
+fn harmless(mut headers: HeaderMap, body: Body) -> Response {
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -324,12 +354,7 @@ pub async fn respond(state: &AppState, key: &str, mut headers: HeaderMap) -> App
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'none'; sandbox"),
     );
-    Ok((
-        StatusCode::OK,
-        headers,
-        Body::from_stream(object.into_stream()),
-    )
-        .into_response())
+    (StatusCode::OK, headers, body).into_response()
 }
 
 /// For arguments that name a picture: a clean error instead of a foreign key violation.

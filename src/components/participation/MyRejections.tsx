@@ -36,6 +36,7 @@ export function MyRejectionList({ rejections }: { rejections: MyRejection[] }) {
               {rejection.image ? (
                 <StorageImage
                   storageId={rejection.image}
+                  sizes="32px"
                   alt=""
                   className="h-full w-full object-cover"
                 />

@@ -3,15 +3,15 @@
 Axum + Postgres, ohne Zustand im Prozess, sodass beliebig viele Instanzen hinter Traefik
 laufen können. Hat Convex abgelöst; die Tabelle zeigt, was woraus wurde.
 
-| Convex                    | Hier                                                                                               |
-| ------------------------- | -------------------------------------------------------------------------------------------------- |
-| Datenbank, Schema         | Postgres, `migrations/` (läuft beim Start, Advisory Lock gegen parallele Instanzen)                |
-| Reaktive `useQuery`       | `src/realtime.rs`: `touch(tx, topics)` → `pg_notify` beim Commit → WebSocket `/api/ws`             |
-| `ctx.scheduler`           | `src/jobs.rs`: `enqueue`/`cancel` in der Transaktion der Mutation                                  |
-| `convex/crons.ts`         | `jobs::CRONS`, je Slot genau einmal über alle Instanzen                                            |
-| `@convex-dev/auth`        | `src/auth/`: Passwort + E-Mail-Code, Google, GitHub; Session im HttpOnly-Cookie                    |
-| `_storage`, `ctx.storage` | `src/storage.rs`: Verzeichnis oder S3-Bucket, Tabelle `files`, Fremdschlüssel statt verwaister IDs |
-| `convex/mail.ts`          | `src/mail.rs`: SMTP (lettre) aus einem Job, Texte aus `src/locales/*/mail.json`                    |
+| Convex                    | Hier                                                                                                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Datenbank, Schema         | Postgres, `migrations/` (läuft beim Start, Advisory Lock gegen parallele Instanzen)                                                                                                    |
+| Reaktive `useQuery`       | `src/realtime.rs`: `touch(tx, topics)` → `pg_notify` beim Commit → WebSocket `/api/ws`                                                                                                 |
+| `ctx.scheduler`           | `src/jobs.rs`: `enqueue`/`cancel` in der Transaktion der Mutation                                                                                                                      |
+| `convex/crons.ts`         | `jobs::CRONS`, je Slot genau einmal über alle Instanzen                                                                                                                                |
+| `@convex-dev/auth`        | `src/auth/`: Passwort + E-Mail-Code, Google, GitHub; Session im HttpOnly-Cookie                                                                                                        |
+| `_storage`, `ctx.storage` | `src/storage.rs`: Verzeichnis oder S3-Bucket, Tabelle `files`, Fremdschlüssel statt verwaister IDs; kleinere Fassungen der Bilder (`?w=400`) macht `src/previews.rs` beim ersten Abruf |
+| `convex/mail.ts`          | `src/mail.rs`: SMTP (lettre) aus einem Job, Texte aus `src/locales/*/mail.json`                                                                                                        |
 
 Alle Routen außer `/healthz` liegen unter `/api`; Traefik/der Node-Server leitet `/api` auf
 dieselbe Domain wie die App weiter, damit das Session-Cookie First-Party bleibt.

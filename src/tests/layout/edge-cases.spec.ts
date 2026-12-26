@@ -213,10 +213,18 @@ async function check(page: Page, testInfo: TestInfo, name: string) {
         await new Promise((done) => setTimeout(done, 50));
       }
       window.scrollTo(0, 0);
+      // Lazy pictures in hidden parts of the page would never load
+      for (const img of document.images) img.loading = 'eager';
       await Promise.all(
         [...document.images]
           .filter((img) => !img.complete)
-          .map((img) => new Promise((done) => img.addEventListener('load', done, { once: true })))
+          .map(
+            (img) =>
+              new Promise((done) => {
+                img.addEventListener('load', done, { once: true });
+                img.addEventListener('error', done, { once: true });
+              })
+          )
       );
     });
     await page.waitForTimeout(300);

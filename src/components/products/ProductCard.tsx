@@ -40,6 +40,7 @@ export function ProductCard({ product, categoryLabel, layout = 'grid' }: Product
           title={product.title}
           images={product.images}
           size="sm"
+          sizes="48px"
           dimmed={product.sold}
           className="h-11 w-11 shrink-0 rounded-md sm:h-12 sm:w-12"
         />
@@ -73,6 +74,7 @@ export function ProductCard({ product, categoryLabel, layout = 'grid' }: Product
           dimmed={product.sold}
           // Two in a row on phones: square pictures, wide ones from the tablet on
           className="aspect-square sm:aspect-video"
+          sizes="(min-width: 1024px) 400px, 50vw"
         />
         {product.sold && (
           <div className="absolute inset-0 bg-black/10 flex items-center justify-center pointer-events-none">

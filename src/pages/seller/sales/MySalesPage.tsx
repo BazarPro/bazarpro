@@ -109,6 +109,7 @@ export function MySalesPage() {
                           {item.images[0] ? (
                             <StorageImage
                               storageId={item.images[0]}
+                              sizes="48px"
                               alt=""
                               className="h-full w-full object-cover"
                             />

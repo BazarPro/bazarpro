@@ -13,6 +13,7 @@ export function ProductMedia({
   imageSrc,
   seed,
   size = 'md',
+  sizes,
   dimmed = false,
   className,
 }: {
@@ -23,6 +24,8 @@ export function ProductMedia({
   /** Picks the placeholder colour; the title by default */
   seed?: string;
   size?: 'sm' | 'md' | 'lg';
+  /** How wide the box is, as the `sizes` of an `<img>` */
+  sizes: string;
   dimmed?: boolean;
   className?: string;
 }) {
@@ -34,6 +37,7 @@ export function ProductMedia({
           storageId={images[0]}
           src={imageSrc}
           alt={title}
+          sizes={sizes}
           loading="lazy"
           className="h-full w-full object-cover"
         />

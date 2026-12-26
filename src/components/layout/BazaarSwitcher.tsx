@@ -134,6 +134,7 @@ function Cover({ event, small = false }: { event: Doc<'events'>; small?: boolean
   return event.coverImage ? (
     <StorageImage
       storageId={event.coverImage}
+      sizes="40px"
       alt=""
       className={cn(size, 'shrink-0 object-cover')}
     />

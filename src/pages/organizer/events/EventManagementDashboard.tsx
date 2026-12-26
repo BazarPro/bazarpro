@@ -274,6 +274,7 @@ export function EventManagementDashboard() {
             <ImageWithFallback
               alt=""
               storageId={event.coverImage}
+              sizes="80px"
               className="size-14 shrink-0 rounded-xl object-cover sm:size-20"
             />
             <div className="min-w-0 space-y-1.5">

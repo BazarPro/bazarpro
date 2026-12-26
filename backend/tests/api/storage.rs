@@ -3,8 +3,10 @@
 use crate::common;
 
 use axum::http::{StatusCode, header};
-use bazarpro_backend::storage;
+use bazarpro_backend::{previews, storage};
 use common::{TestApp, disable_starter_products};
+use futures::TryStreamExt;
+use object_store::ObjectStore;
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -279,4 +281,117 @@ async fn a_referenced_file_cannot_be_deleted(db: PgPool) {
     assert!(storage::delete(&app.state, &mut conn, logo).await.is_err());
     let file = app.get(&format!("/api/files/{logo}"), None).await;
     assert_eq!(file.status, StatusCode::OK);
+}
+
+/// A photo as Safari uploaded it: noisy, so the PNG is large
+fn photo(width: u32, height: u32) -> Vec<u8> {
+    let picture = image::RgbImage::from_fn(width, height, |x, y| {
+        let noise = (x.wrapping_mul(7919) ^ y.wrapping_mul(104_729)) % 32;
+        image::Rgb([(x % 200 + noise) as u8, (y % 200 + noise) as u8, 90])
+    });
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+async fn stored_previews(app: &TestApp) -> usize {
+    let folder = object_store::path::Path::from("previews");
+    let files: Vec<_> = app
+        .state
+        .storage
+        .list(Some(&folder))
+        .try_collect()
+        .await
+        .unwrap();
+    files.len()
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn pictures_come_as_small_as_they_are_shown(db: PgPool) {
+    let (app, session) = signed_in(&db).await;
+    let original = photo(900, 1200);
+    let reply = app
+        .upload(original.clone(), "image/png", Some(&session))
+        .await
+        .ok();
+    let id: Uuid = reply.body["storageId"].as_str().unwrap().parse().unwrap();
+    assert_eq!(stored_previews(&app).await, 0);
+
+    // 300 is no width there is: the next larger one, so copies of all sizes cannot pile up
+    for (asked, width, height) in [(160, 160, 213), (300, 400, 533), (9999, 900, 1200)] {
+        let copy = app.get(&format!("/api/files/{id}?w={asked}"), None).await;
+        assert_eq!(copy.status, StatusCode::OK);
+        assert_eq!(copy.headers[header::CONTENT_TYPE], "image/webp");
+        assert_eq!(copy.headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert!(
+            copy.headers[header::CACHE_CONTROL]
+                .to_str()
+                .unwrap()
+                .contains("immutable")
+        );
+        assert!(copy.bytes.len() < original.len() / 2);
+        let picture = image::load_from_memory(&copy.bytes).unwrap();
+        assert_eq!((picture.width(), picture.height()), (width, height));
+    }
+    assert_eq!(stored_previews(&app).await, 3);
+    // Kept, not made again
+    app.get(&format!("/api/files/{id}?w=400"), None).await;
+    assert_eq!(stored_previews(&app).await, 3);
+    let file = app.get(&format!("/api/files/{id}"), None).await;
+    assert_eq!(file.bytes, original);
+    let invalid = app.get(&format!("/api/files/{id}?w=breit"), None).await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+
+    // Nothing of a deleted picture stays behind
+    let mut conn = db.acquire().await.unwrap();
+    storage::delete(&app.state, &mut conn, id).await.unwrap();
+    assert_eq!(stored_previews(&app).await, 0);
+    let gone = app.get(&format!("/api/files/{id}?w=400"), None).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn pictures_that_cannot_be_made_smaller_come_as_they_are(db: PgPool) {
+    let (app, session) = signed_in(&db).await;
+    let broken = upload(&app, &session, 0).await;
+    let mut jpeg = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(300, 200)
+        .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+        .unwrap();
+    let jpeg = jpeg.into_inner();
+    let reply = app.upload(jpeg.clone(), "image/jpeg", Some(&session)).await;
+    let small = reply.ok().body["storageId"].as_str().unwrap().to_owned();
+    // The second time from the note that the original serves
+    for _ in 0..2 {
+        let copy = app.get(&format!("/api/files/{broken}?w=160"), None).await;
+        assert_eq!(copy.status, StatusCode::OK);
+        assert_eq!(copy.bytes, PNG);
+        assert_eq!(copy.headers[header::CONTENT_TYPE], "image/png");
+        let copy = app.get(&format!("/api/files/{small}?w=400"), None).await;
+        assert_eq!(copy.bytes, jpeg);
+        assert_eq!(copy.headers[header::CONTENT_TYPE], "image/jpeg");
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn many_visitors_at_once_get_the_same_copy(db: PgPool) {
+    let (app, session) = signed_in(&db).await;
+    let reply = app
+        .upload(photo(600, 400), "image/png", Some(&session))
+        .await
+        .ok();
+    let path = format!(
+        "/api/files/{}?w=160",
+        reply.body["storageId"].as_str().unwrap()
+    );
+    let copies = futures::future::join_all((0..12).map(|_| app.get(&path, None))).await;
+    for copy in &copies {
+        assert_eq!(copy.status, StatusCode::OK);
+        assert_eq!(copy.bytes, copies[0].bytes);
+    }
+    assert_eq!(stored_previews(&app).await, 1);
+    assert_eq!(
+        app.state.previews.available_permits(),
+        previews::parallel_renders()
+    );
 }
