@@ -19,7 +19,7 @@ entryPoints:
     address: :443
     proxyProtocol:
       trustedIPs:
-        - 192.168.200.1/32
+        - 192.168.202.1/32
     http:
       tls:
         certResolver: le
