@@ -1,4 +1,5 @@
 import { EmptyState } from '../../../components/ui/empty-state';
+import { pictureSources } from '../../../lib/pictures';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
 import { Skeleton } from '../../../components/ui/skeleton';
@@ -579,10 +580,10 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                   className="block rounded-lg border overflow-hidden hover:opacity-95 transition-opacity"
                 >
                   <img
-                    src={event.eventMapImageUrl}
+                    loading="lazy"
+                    {...pictureSources(event.eventMapImageUrl, '(min-width: 1088px) 700px, 100vw')}
                     alt={t('page.mapAlt', { title: event.title })}
                     className="w-full h-auto object-cover"
-                    loading="lazy"
                   />
                 </a>
               </div>

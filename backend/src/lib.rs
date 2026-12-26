@@ -40,6 +40,7 @@ pub mod jobs;
 pub mod mail;
 pub mod modules;
 pub mod money;
+pub mod previews;
 pub mod query_cache;
 pub mod realtime;
 mod routes;
@@ -75,6 +76,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub mailer: mail::Mailer,
     pub storage: storage::Store,
+    /// Making smaller copies of pictures takes a core each
+    pub previews: Arc<tokio::sync::Semaphore>,
     /// For OAuth providers
     pub http: reqwest::Client,
 }
@@ -96,6 +99,7 @@ impl AppState {
             config: Arc::new(config),
             mailer,
             storage,
+            previews: Arc::new(tokio::sync::Semaphore::new(previews::parallel_renders())),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
                 .build()

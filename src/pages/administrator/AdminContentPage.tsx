@@ -1,4 +1,5 @@
 import { SearchInput } from '../../components/ui/search-input';
+import { pictureSources } from '../../lib/pictures';
 import { PageHeader } from '../../components/ui/page-header';
 import { EmptyState } from '../../components/ui/empty-state';
 import { useState } from 'react';
@@ -159,9 +160,9 @@ function ProductList({
             <div className="flex min-w-0 flex-1 items-center gap-4">
               {product.imageUrl ? (
                 <img
-                  src={product.imageUrl}
                   alt=""
                   loading="lazy"
+                  {...pictureSources(product.imageUrl, '64px')}
                   className="h-14 w-14 shrink-0 rounded-lg bg-muted object-cover sm:h-16 sm:w-16"
                 />
               ) : (

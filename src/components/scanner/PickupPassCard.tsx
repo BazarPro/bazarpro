@@ -111,6 +111,7 @@ export function PickupPassCard({
                     {item.image ? (
                       <StorageImage
                         storageId={item.image}
+                        sizes="40px"
                         alt=""
                         className="size-full object-cover"
                       />

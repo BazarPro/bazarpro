@@ -1,11 +1,8 @@
-import type React from 'react';
-import { StorageImage } from './StorageImage';
-import type { Id } from '../../lib/api/types';
+import { StorageImage, type StorageImageProps } from './StorageImage';
 import { FallbackImage } from './fallback-image';
 
-interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
-  storageId?: Id<'_storage'>;
-}
+type ImageWithFallbackProps = Omit<StorageImageProps, 'storageId'> &
+  Partial<Pick<StorageImageProps, 'storageId'>>;
 
 export function ImageWithFallback({ storageId, src, ...props }: ImageWithFallbackProps) {
   return storageId ? (

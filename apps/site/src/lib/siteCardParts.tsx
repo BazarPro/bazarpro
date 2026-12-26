@@ -7,9 +7,11 @@ export function siteCardParts(
   images: Record<string, string>
 ): BazaarCardParts {
   return {
-    Picture: ({ event, className }) => (
+    Picture: ({ event, className, sizes }) => (
       <FallbackImage
         src={(event.coverImage && images[event.coverImage]) || undefined}
+        sizes={sizes}
+        loading="lazy"
         alt=""
         className={className}
       />

@@ -401,6 +401,7 @@ function ProductRow({
           {product.images?.[0] ? (
             <StorageImage
               storageId={product.images[0]}
+              sizes="56px"
               alt=""
               className="h-full w-full object-cover"
             />

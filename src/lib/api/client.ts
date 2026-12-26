@@ -283,6 +283,11 @@ export class ApiClient {
     return (await response.json()) as DocumentUpload;
   }
 
+  /** Address of a stored picture; smaller copies of it: lib/pictures.ts. */
+  fileUrl(id: Id<'_storage'>): string {
+    return `${this.baseUrl}/api/files/${id}`;
+  }
+
   /** Address of a document; the server checks who opens it. */
   documentUrl(id: Id<'documents'>): string {
     return `${this.baseUrl}/api/documents/${id}`;

@@ -1,4 +1,5 @@
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
+import { pictureSources } from '../../lib/pictures';
 import { BrandMark } from './BrandMark';
 
 /** Logo and name: BazarPro, or the association on a self-hosted instance. */
@@ -7,7 +8,11 @@ export function BrandLogo() {
   if (isSingle && logoUrl) {
     return (
       <>
-        <img src={logoUrl} alt="" className="h-7 w-auto max-w-[3rem] object-contain" />
+        <img
+          {...pictureSources(logoUrl, '48px')}
+          alt=""
+          className="h-7 w-auto max-w-[3rem] object-contain"
+        />
         <span className="font-display text-xl font-bold tracking-tight truncate">{brand}</span>
       </>
     );

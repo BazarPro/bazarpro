@@ -227,7 +227,12 @@ export function ScannedItemCard({
       <div className="flex items-start gap-3">
         <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
           {item.images[0] ? (
-            <StorageImage storageId={item.images[0]} alt="" className="size-full object-cover" />
+            <StorageImage
+              storageId={item.images[0]}
+              sizes="56px"
+              alt=""
+              className="size-full object-cover"
+            />
           ) : (
             <ImageIcon className="size-6 text-muted-foreground/40" />
           )}

@@ -346,16 +346,23 @@ async fn the_picture_of_a_hidden_item_is_no_longer_public(db: PgPool) {
     );
     let stranger = fixtures::session(&db, fixtures::user(&db, "Stranger").await).await;
     let path = format!("/api/files/{file}");
+    // The smaller copies are no way around it, also those made before
+    let small = format!("{path}?w=160");
     let app = &s.desk.app;
     assert_eq!(app.get(&path, None).await.status, StatusCode::OK);
+    assert_eq!(app.get(&small, None).await.status, StatusCode::OK);
 
     let args = json!({ "productId": ski, "reason": "Verbotenes Bild" });
     s.moderate("hideProduct", args).await;
     for session in [None, Some(stranger.as_str())] {
         assert_eq!(app.get(&path, session).await.status, StatusCode::NOT_FOUND);
+        assert_eq!(app.get(&small, session).await.status, StatusCode::NOT_FOUND);
     }
     for session in [&s.seller, &s.desk.team, &s.admin] {
         assert_eq!(app.get(&path, Some(session)).await.status, StatusCode::OK);
+        let copy = app.get(&small, Some(session)).await;
+        assert_eq!(copy.status, StatusCode::OK);
+        assert_eq!(copy.headers["cache-control"], "private, no-store");
     }
 
     s.moderate("restoreProduct", json!({ "productId": ski }))

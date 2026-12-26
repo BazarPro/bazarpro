@@ -55,6 +55,35 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
   });
 }
 
+/** Whether a picture has see-through parts, e.g. a logo; photos never do. */
+function hasTransparency(context: CanvasRenderingContext2D, width: number, height: number) {
+  const { data } = context.getImageData(0, 0, width, height);
+  for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha] < 255) return true;
+  return false;
+}
+
+/**
+ * The canvas in the wanted format. Safari and every browser on iPhones cannot write WebP
+ * and hand out a PNG without a word, a photo then has 2 MB instead of 100 KB: JPEG instead,
+ * except where that would turn see-through parts black.
+ */
+async function encode(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  original: File,
+  mimeType: string,
+  quality: number
+): Promise<Blob> {
+  const blob = await canvasToBlob(canvas, mimeType, quality);
+  if (blob.type === mimeType || blob.type !== 'image/png') return blob;
+  if (original.type !== 'image/jpeg' && hasTransparency(context, canvas.width, canvas.height)) {
+    return blob;
+  }
+  const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
+  // Drawings with few colors are smaller as PNG
+  return jpeg.size < blob.size ? jpeg : blob;
+}
+
 export async function normalizeImageForUpload(
   file: File,
   options: NormalizeImageOptions = {}
@@ -79,10 +108,11 @@ export async function normalizeImageForUpload(
   }
 
   context.drawImage(image, 0, 0, targetWidth, targetHeight);
-  const blob = await canvasToBlob(canvas, mimeType, quality);
+  const blob = await encode(canvas, context, file, mimeType, quality);
 
-  return new File([blob], fileNameForMimeType(file.name, mimeType), {
-    type: mimeType,
+  // What the browser made, not what was asked for
+  return new File([blob], fileNameForMimeType(file.name, blob.type), {
+    type: blob.type,
     lastModified: Date.now(),
   });
 }

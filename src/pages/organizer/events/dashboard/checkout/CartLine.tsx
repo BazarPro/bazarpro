@@ -217,6 +217,7 @@ export function CartLine({
   const picture = item && (
     <ImageWithFallback
       storageId={item.image ?? undefined}
+      sizes="56px"
       alt=""
       className="h-full w-full object-cover"
     />

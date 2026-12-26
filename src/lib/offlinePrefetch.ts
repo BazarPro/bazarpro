@@ -153,9 +153,6 @@ async function loadProductPages(client: ApiClient, id: Id<'events'>, products: M
     index += productCalls(id, product).length;
     if (page?.images && page.images.length > 0) {
       followUps.push({ fn: api.products.getImageUrls, args: { storageIds: page.images } });
-      // The inventory thumbnail asks for just the first image.
-      if (page.images.length > 1)
-        followUps.push({ fn: api.products.getImageUrls, args: { storageIds: [page.images[0]] } });
     }
     if (Array.isArray(eventIds) && eventIds.length > 0) {
       const key = JSON.stringify(eventIds);

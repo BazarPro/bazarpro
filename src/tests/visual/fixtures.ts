@@ -123,6 +123,8 @@ export async function settle(page: Page) {
       await new Promise((done) => setTimeout(done, 30));
     }
     window.scrollTo(0, 0);
+    // Lazy pictures in hidden parts of the page would never load
+    for (const img of document.images) img.loading = 'eager';
     await Promise.all(
       [...document.images]
         .filter((img) => !img.complete)

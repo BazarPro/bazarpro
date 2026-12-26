@@ -106,6 +106,7 @@ export function DonationSection({ event }: { event: Pick<Doc<'events'>, '_id' | 
                     {item.image ? (
                       <StorageImage
                         storageId={item.image}
+                        sizes="44px"
                         alt=""
                         className="size-full object-cover"
                       />

@@ -3,6 +3,7 @@ import { useDropzone, type FileRejection, type Accept } from 'react-dropzone';
 import { Upload, X } from 'lucide-react';
 import { Button } from './button';
 import { normalizeImageForUpload } from '../../lib/imageProcessing';
+import { pictureSources } from '../../lib/pictures';
 import { useTranslation } from 'react-i18next';
 
 interface ImageUploadProps {
@@ -90,7 +91,11 @@ export function ImageUpload({
             key={`initial-${index}`}
             className="relative aspect-square rounded-lg overflow-hidden"
           >
-            <img src={url} alt={`Existing ${index}`} className="w-full h-full object-cover" />
+            <img
+              {...pictureSources(url, '(min-width: 640px) 200px, 33vw')}
+              alt={`Existing ${index}`}
+              className="w-full h-full object-cover"
+            />
             <Button
               variant="destructive"
               size="icon"

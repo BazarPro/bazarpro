@@ -231,6 +231,7 @@ function CoverPicture({ values, className }: { values: WizardValues; className?:
     return (
       <StorageImage
         storageId={copied as Id<'_storage'>}
+        sizes="400px"
         alt=""
         className={cn('object-cover', className)}
       />

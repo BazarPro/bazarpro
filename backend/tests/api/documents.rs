@@ -195,11 +195,13 @@ async fn uploads_are_checked_by_sign_in_content_and_size(db: PgPool) {
 async fn a_private_file_is_no_public_picture(db: PgPool) {
     let s = setup(db).await;
     let file = s.upload(PNG, &s.organizer).await;
-    let direct = s
-        .app
-        .get(&format!("/api/files/{file}"), Some(&s.organizer))
-        .await;
-    assert_eq!(direct.status, StatusCode::NOT_FOUND);
+    for path in [
+        format!("/api/files/{file}"),
+        format!("/api/files/{file}?w=160"),
+    ] {
+        let direct = s.app.get(&path, Some(&s.organizer)).await;
+        assert_eq!(direct.status, StatusCode::NOT_FOUND);
+    }
     assert_eq!(
         s.open(&file, Some(&s.organizer)).await,
         StatusCode::NOT_FOUND
