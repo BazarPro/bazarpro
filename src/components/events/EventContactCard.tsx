@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
+import { contactParts } from '../../lib/contactLinks';
 import { cn } from '../../lib/utils';
 
 /**
  * The contact box of the bazaar page; the wizard shows the same one in its previews
- * (#299). `compact` fits it into the smaller preview; without contact it shows `empty`.
+ * (#299). Addresses, numbers and links in the text can be tapped (#496). `compact` fits it into the smaller preview; without contact it shows `empty`.
  */
 export function EventContactCard({
   contact,
@@ -30,7 +31,25 @@ export function EventContactCard({
           !text && 'italic'
         )}
       >
-        {text ? contact : empty}
+        {text
+          ? contactParts(text).map(({ text, href }, index) =>
+              href ? (
+                <a
+                  key={index}
+                  href={href}
+                  className="font-medium text-primary underline-offset-4 wrap-anywhere hover:underline"
+                  {...(href.startsWith('http') && {
+                    target: '_blank',
+                    rel: 'noopener noreferrer nofollow',
+                  })}
+                >
+                  {text}
+                </a>
+              ) : (
+                text
+              )
+            )
+          : empty}
       </p>
     </div>
   );

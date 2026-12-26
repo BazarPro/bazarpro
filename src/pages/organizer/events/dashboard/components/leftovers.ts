@@ -1,13 +1,11 @@
 import type { Id } from '../../../../../lib/api/types';
+import { settlementEndsAt } from '../../../../../lib/settlementTime';
 import type { ProductWithStatus } from './inventoryTypes';
-
-/** Returns stay possible while the settlement runs (sales::SETTLEMENT_DAYS) */
-const SETTLEMENT_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * Items left over after the bazaar (#305): still available, of sellers not paid out yet.
  * The team may return them at once from the "…" menu; otherwise the cron does the night
- * after the bazaar and its pickup.
+ * after the bazaar and its pickup. Items released as a donation wait for a person (#423).
  */
 export function leftoversOf(
   products: ProductWithStatus[] | undefined,
@@ -16,6 +14,8 @@ export function leftoversOf(
   now: number
 ): ProductWithStatus[] {
   if (!products || endDate === undefined) return [];
-  if (endDate >= now || endDate + SETTLEMENT_MS <= now) return [];
-  return products.filter((p) => p.status === 'available' && !isVendorPaid(p.vendorId));
+  if (endDate >= now || settlementEndsAt(endDate) <= now) return [];
+  return products.filter(
+    (p) => p.status === 'available' && !p.donationReleased && !isVendorPaid(p.vendorId)
+  );
 }

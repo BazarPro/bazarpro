@@ -17,6 +17,7 @@ use super::products::{
     set_images,
 };
 use super::seller_numbers::{self, next_seller_number};
+use super::seller_records::{keeps_seller_record, profile_field, records_address, snapshot_seller};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -31,6 +32,7 @@ const MAX_IMPORT_ITEMS: usize = 1000;
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "walkInSellers.createWalkInSeller" => create_walk_in_seller);
+    register!(registry, Mutation "walkInSellers.updateWalkInSeller" => update_walk_in_seller);
     register!(registry, Mutation "walkInSellers.saveWalkInProduct" => save_walk_in_product);
     register!(registry, Mutation "walkInSellers.deleteWalkInProduct" => delete_walk_in_product);
     register!(registry, Mutation "walkInSellers.importWalkInProducts" => import_walk_in_products);
@@ -68,61 +70,97 @@ async fn require_unsettled_walk_in(ctx: &mut Ctx, event: Uuid, seller: Uuid) -> 
     Ok(())
 }
 
+/// What the intake writes down about a seller without an account.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct WalkInDetails {
+    pub first_name: String,
+    pub last_name: String,
+    pub contact_email: Option<String>,
+    pub phone: Option<String>,
+    pub street: Option<String>,
+    pub zip_code: Option<String>,
+    pub city: Option<String>,
+    /// Code like in a profile; without one Germany
+    pub country: Option<String>,
+}
+
+fn text(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty())
+}
+
+impl WalkInDetails {
+    fn check(&self) -> AppResult<()> {
+        if self.first_name.trim().is_empty() || self.last_name.trim().is_empty() {
+            return Err(AppError::bad_request("profile.nameRequired"));
+        }
+        super::text_limits::check("personName", &self.first_name, None)?;
+        super::text_limits::check("personName", &self.last_name, None)?;
+        for part in [&self.street, &self.zip_code, &self.city, &self.country] {
+            super::text_limits::check("address", part.as_deref().unwrap_or_default(), None)?;
+        }
+        if text(&self.contact_email).is_some_and(|e| !EMAIL_PATTERN.is_match(e)) {
+            return Err(AppError::bad_request("common.invalidEmail"));
+        }
+        Ok(())
+    }
+
+    /// The proof of a bazaar that keeps a record of its sellers needs the address (#473).
+    fn assert_address(&self, event: &Event) -> AppResult<()> {
+        let address = [&self.street, &self.zip_code, &self.city];
+        if keeps_seller_record(event) && address.into_iter().any(|part| text(part).is_none()) {
+            return Err(AppError::bad_request("seller.addressMissing"));
+        }
+        Ok(())
+    }
+
+    /// Only with an address: a country alone says nothing
+    fn country(&self) -> Option<&str> {
+        let address = text(&self.street)
+            .or(text(&self.zip_code))
+            .or(text(&self.city));
+        address.and(text(&self.country).or(Some("DE")))
+    }
+}
+
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 struct CreateArgs {
     event_id: Id,
-    first_name: String,
-    last_name: String,
-    contact_email: Option<String>,
-    phone: Option<String>,
+    #[serde(flatten)]
+    details: WalkInDetails,
 }
 
 async fn create_walk_in_seller(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     let event = require_open_event_manager(ctx, args.event_id.0).await?;
-    insert_seller(
-        ctx,
-        &event,
-        &args.first_name,
-        &args.last_name,
-        args.contact_email.as_deref(),
-        args.phone.as_deref(),
-        None,
-    )
-    .await
+    args.details.assert_address(&event)?;
+    insert_seller(ctx, &event, &args.details, None).await
 }
 
 /// A seller without an account; `number` was checked to be free, without one the next is taken.
 pub async fn insert_seller(
     ctx: &mut Ctx,
     event: &Event,
-    first_name: &str,
-    last_name: &str,
-    contact_email: Option<&str>,
-    phone: Option<&str>,
+    details: &WalkInDetails,
     number: Option<i32>,
 ) -> AppResult<Uuid> {
-    let (first, last) = (first_name.trim(), last_name.trim());
-    if first.is_empty() || last.is_empty() {
-        return Err(AppError::bad_request("profile.nameRequired"));
-    }
-    super::text_limits::check("personName", first, None)?;
-    super::text_limits::check("personName", last, None)?;
-    let email = contact_email.map(str::trim).filter(|e| !e.is_empty());
-    if email.is_some_and(|e| !EMAIL_PATTERN.is_match(e)) {
-        return Err(AppError::bad_request("common.invalidEmail"));
-    }
+    details.check()?;
+    let (first, last) = (details.first_name.trim(), details.last_name.trim());
     let user: Uuid = sql_scalar!(
         fetch_one,
         ctx.conn(),
-        "INSERT INTO users (name, first_name, last_name, phone, contact_email, status, system_role,
-           needs_onboarding, managed_by_event_id)
-         VALUES ($1, $2, $3, $4, $5, 'active', 'user', false, $6) RETURNING id",
+        "INSERT INTO users (name, first_name, last_name, phone, contact_email, street, zip_code,
+           city, country, status, system_role, needs_onboarding, managed_by_event_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', 'user', false, $10) RETURNING id",
         format!("{first} {last}"),
         first,
         last,
-        phone.map(str::trim).filter(|p| !p.is_empty()),
-        email,
+        text(&details.phone),
+        text(&details.contact_email),
+        text(&details.street),
+        text(&details.zip_code),
+        text(&details.city),
+        details.country(),
         event.id
     );
     let number = match number {
@@ -133,6 +171,115 @@ pub async fn insert_seller(
          VALUES ($1, $2, 0, 0, 0, false, $3)", event.id, user, number);
     event_roles::add_role(ctx, event.id, user, Role::Seller).await?;
     Ok(user)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateArgs {
+    event_id: Id,
+    seller_id: Id,
+    #[serde(flatten)]
+    changes: WalkInChanges,
+}
+
+/// Fields left out stay: the app may not know them, contact details are not for every helper.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WalkInChanges {
+    first_name: Option<String>,
+    last_name: Option<String>,
+    contact_email: Option<String>,
+    phone: Option<String>,
+    street: Option<String>,
+    zip_code: Option<String>,
+    city: Option<String>,
+    country: Option<String>,
+}
+
+impl WalkInChanges {
+    fn applied_to(self, user: &docs::User) -> WalkInDetails {
+        WalkInDetails {
+            first_name: self
+                .first_name
+                .or_else(|| user.first_name.clone())
+                .unwrap_or_default(),
+            last_name: self
+                .last_name
+                .or_else(|| user.last_name.clone())
+                .unwrap_or_default(),
+            contact_email: self.contact_email.or_else(|| user.contact_email.clone()),
+            phone: self.phone.or_else(|| user.phone.clone()),
+            street: self.street.or_else(|| user.street.clone()),
+            zip_code: self.zip_code.or_else(|| user.zip_code.clone()),
+            city: self.city.or_else(|| user.city.clone()),
+            country: self.country.or_else(|| user.country.clone()),
+        }
+    }
+}
+
+/// Corrects what was written down about a seller without an account, who has no profile to
+/// do it themselves. Name and address stay once the bazaar recorded them, like in a profile;
+/// a record without an address can still get one.
+async fn update_walk_in_seller(ctx: &mut Ctx, args: UpdateArgs) -> AppResult<()> {
+    let event = require_open_event_manager(ctx, args.event_id.0).await?;
+    let seller = args.seller_id.0;
+    require_unsettled_walk_in(ctx, event.id, seller).await?;
+    let user = docs::user(ctx.conn(), seller)
+        .await?
+        .ok_or_else(|| AppError::not_found("notFound.user"))?;
+    let details = args.changes.applied_to(&user);
+    details.check()?;
+    details.assert_address(&event)?;
+    let recorded = docs::event_seller(ctx.conn(), event.id, seller)
+        .await?
+        .and_then(|row| row.seller_snapshot)
+        .filter(|_| keeps_seller_record(&event));
+    let name = [&details.first_name, &details.last_name].map(|part| Some(part.trim()));
+    let changes = |fields: &[(&str, Option<&str>)]| {
+        fields.iter().any(|(field, value)| {
+            profile_field(&user, field).unwrap_or_default() != value.unwrap_or_default()
+        })
+    };
+    if let Some(record) = &recorded {
+        let renamed = changes(&[("firstName", name[0]), ("lastName", name[1])]);
+        let moved = changes(&[
+            ("street", text(&details.street)),
+            ("zipCode", text(&details.zip_code)),
+            ("city", text(&details.city)),
+            ("country", details.country()),
+        ]);
+        if renamed || (moved && records_address(record)) {
+            return Err(AppError::bad_request("seller.detailsRecorded"));
+        }
+    }
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET name = $2, first_name = $3, last_name = $4, phone = $5,
+           contact_email = $6, street = $7, zip_code = $8, city = $9, country = $10
+         WHERE id = $1",
+        seller,
+        format!("{} {}", details.first_name.trim(), details.last_name.trim()),
+        name[0],
+        name[1],
+        text(&details.phone),
+        text(&details.contact_email),
+        text(&details.street),
+        text(&details.zip_code),
+        text(&details.city),
+        details.country()
+    );
+    if recorded.is_some_and(|record| !records_address(&record)) {
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE event_sellers SET seller_snapshot = NULL WHERE event_id = $1 AND user_id = $2",
+            event.id,
+            seller
+        );
+        snapshot_seller(ctx.conn(), &event, seller, false).await?;
+    }
+    ctx.touch(Topic::Event(event.id));
+    ctx.touch(Topic::User(seller));
+    Ok(())
 }
 
 #[derive(Deserialize)]

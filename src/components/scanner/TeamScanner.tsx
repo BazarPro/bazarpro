@@ -10,12 +10,16 @@ import type { Id, VendorWithCalculations } from '../../lib/api/types';
 import { sellerOfId } from '../../lib/checkInCode';
 import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
+import { pickupTokenFromCode } from '../../lib/pickupPass';
 import { usePendingChanges } from '../../lib/pendingChanges';
+import { trainingItemOf } from '../../lib/trainingLabels';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Notice } from '../ui/notice';
 import { Skeleton } from '../ui/skeleton';
 import { QRCodeScanner } from '../ui/QRCodeScanner';
+import { PickupPassCard } from './PickupPassCard';
 import { ScannedItemCard } from './ScannedItemCard';
 
 /** The same code stays in front of the camera for a moment */
@@ -26,15 +30,19 @@ const DESKTOP_WIDTH = 1024;
  * The team's scanner, from the tab bar, the header and the items page: fills the phone's screen, a
  * dialog on the desktop. A seller's ID leads to their page. An item shows on a card over the
  * running camera, so a pile of labels is accepted one after the other (#412).
+ * With `onSeller` it only finds a seller (#434): by the ID or by any label of an item, which
+ * stays as it is.
  */
 export function TeamScanner({
   eventId,
   open,
   onOpenChange,
+  onSeller,
 }: {
   eventId: Id<'events'>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSeller?: (sellerId: Id<'users'>) => void;
 }) {
   const { t } = useTranslation('organizer');
   const client = useApiClient();
@@ -43,7 +51,13 @@ export function TeamScanner({
   const location = useLocation();
   const input = useRef<HTMLInputElement>(null);
   const [scannedId, setScannedId] = useState<string | null>(null);
+  /** A scanned pickup pass (#420); it and an item take each other's place */
+  const [passToken, setPassToken] = useState<string | null>(null);
+  /** Why the last scan led to nothing; it takes the place of the card before (#495) */
+  const [problem, setProblem] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
+  /** Asked once per opened scanner, not at every label (#490) */
+  const [earlyConfirmed, setEarlyConfirmed] = useState(false);
   const args = open ? { eventId } : ('skip' as const);
   const { can } = useEventAccess(eventId);
   const event = useQuery(api.events.getEvent, open ? { id: eventId } : 'skip');
@@ -61,7 +75,12 @@ export function TeamScanner({
   const productsPath = `/events/view/${eventId}/products`;
 
   const close = (next: boolean) => {
-    if (!next) setScannedId(null);
+    if (!next) {
+      setScannedId(null);
+      setPassToken(null);
+      setProblem(null);
+      setEarlyConfirmed(false);
+    }
     onOpenChange(next);
   };
 
@@ -72,18 +91,41 @@ export function TeamScanner({
     if (message) toast.success(message);
   };
 
-  const findSeller = (id: string, name?: string | null) =>
+  // The item before is gone: its card would answer for the label in front of the camera
+  const fail = (message: string) => {
+    setProblem(message);
+    setScannedId(null);
+    setPassToken(null);
+  };
+
+  const findSeller = (id: Id<'users'>, name?: string | null) => {
+    if (onSeller) {
+      // Only who takes part here; an ID may be of a seller at another bazaar
+      if (vendors && !vendors.some((vendor) => vendor._id === id)) {
+        fail(t('scanner.sellerUnknown'));
+        return;
+      }
+      close(false);
+      setCode('');
+      onSeller(id);
+      return;
+    }
     finish(
       `${productsPath}?vendor=${encodeURIComponent(id)}`,
       t('products.sellerFound', {
         name: name ?? vendors?.find((vendor) => vendor._id === id)?.name ?? '',
       })
     );
+  };
 
   const show = (productId: string) => {
     setScannedId(productId);
+    setPassToken(null);
+    setProblem(null);
     setCode('');
   };
+
+  const unknown = t(onSeller ? 'scanner.sellerUnknown' : 'products.scanUnknown');
 
   const process = async (text: string) => {
     const value = text.trim();
@@ -91,11 +133,23 @@ export function TeamScanner({
     if (!value || busy.current) return;
     if (lastScan.current?.code === value && now - lastScan.current.at < REPEAT_SCAN_MS) return;
     lastScan.current = { code: value, at: now };
+    if (trainingItemOf(value)) {
+      fail(t('training.labelAtDesk'));
+      return;
+    }
     busy.current = true;
     try {
+      const pass = pickupTokenFromCode(value);
+      if (pass) {
+        setPassToken(pass);
+        setScannedId(null);
+        setProblem(null);
+        setCode('');
+        return;
+      }
       const seller = await sellerOfId(client, eventId, value);
       if (seller === 'unknown') {
-        toast.error(t('products.idUnknownOffline'));
+        fail(t('products.idUnknownOffline'));
         return;
       }
       if (seller) {
@@ -104,18 +158,21 @@ export function TeamScanner({
       }
       const productId = productIdFromCode(value);
       if (productId) {
-        if (products?.some((product) => product._id === productId)) {
-          show(productId);
+        const product = products?.find((candidate) => candidate._id === productId);
+        if (product) {
+          if (onSeller) findSeller(product.vendorId);
+          else show(productId);
           return;
         }
         // Not loaded yet, or a label from before the current IDs: the backend knows both
         try {
           const item = await client.query(api.purchases.getCheckoutItem, { eventId, productId });
-          if (item) show(item.productId);
-          else toast.error(t('products.scanUnknown'));
+          if (!item) fail(unknown);
+          else if (onSeller) findSeller(item.sellerId);
+          else show(item.productId);
         } catch (error) {
           if (!isNetworkError(error)) throw error;
-          toast.error(t('scanner.itemUnknownOffline'));
+          fail(t('scanner.itemUnknownOffline'));
         }
         return;
       }
@@ -124,9 +181,9 @@ export function TeamScanner({
         .query(api.users.getUserByCheckInToken, { token: value, eventId })
         .catch(() => null);
       if (user) findSeller(user._id, user.name);
-      else toast.error(t('products.scanUnknown'));
+      else fail(unknown);
     } catch {
-      toast.error(t('products.scanUnknown'));
+      fail(unknown);
     } finally {
       busy.current = false;
     }
@@ -149,16 +206,31 @@ export function TeamScanner({
         className="sm:max-w-md max-lg:inset-0 max-lg:w-full max-lg:left-0 max-lg:top-0 max-lg:block max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:bg-black max-lg:p-0 max-lg:text-white max-lg:duration-0 max-lg:[&>button:last-child]:right-2 max-lg:[&>button:last-child]:top-[calc(0.5rem+env(safe-area-inset-top))] max-lg:[&>button:last-child]:z-30 max-lg:[&>button:last-child]:flex max-lg:[&>button:last-child]:size-11 max-lg:[&>button:last-child]:items-center max-lg:[&>button:last-child]:justify-center max-lg:[&>button:last-child]:rounded-full max-lg:[&>button:last-child]:bg-black/50 max-lg:[&>button:last-child]:text-white max-lg:[&>button:last-child]:opacity-100 max-lg:[&>button:last-child>svg]:size-6"
       >
         <DialogTitle className="max-lg:absolute max-lg:left-4 max-lg:top-[calc(1rem+env(safe-area-inset-top))] max-lg:z-20 max-lg:text-white max-lg:drop-shadow">
-          {t('scanner.title')}
+          {t(onSeller ? 'scanner.sellerTitle' : 'scanner.title')}
         </DialogTitle>
         {open && (
           <QRCodeScanner
             onScanSuccess={(value) => void process(value)}
             fullOnPhones
-            hint={!scannedId}
+            hint={onSeller ? t('scanner.sellerHint') : !scannedId && !passToken && !problem}
           />
         )}
         <div className="space-y-3 max-lg:absolute max-lg:inset-x-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-20">
+          {problem && (
+            <Notice variant="destructive" data-testid="scan-problem">
+              {problem}
+            </Notice>
+          )}
+          {passToken && (
+            <PickupPassCard
+              key={passToken}
+              eventId={eventId}
+              token={passToken}
+              eventEnd={event?.endDate}
+              canReturn={can('return')}
+              onOpenSeller={(id) => findSeller(id)}
+            />
+          )}
           {scannedId && !scanned && <Skeleton className="h-32 w-full rounded-2xl" />}
           {scanned && (
             <ScannedItemCard
@@ -171,6 +243,8 @@ export function TeamScanner({
               locations={places ?? []}
               location={place}
               onLocationChange={setPlace}
+              earlyConfirmed={earlyConfirmed}
+              onEarlyConfirmed={() => setEarlyConfirmed(true)}
               // The next label of a hand scanner goes into the field again
               onAccepted={() => {
                 if (window.innerWidth >= DESKTOP_WIDTH) input.current?.focus();
@@ -185,6 +259,7 @@ export function TeamScanner({
                     : {}),
                 });
               }}
+              onShowReceipt={() => finish(`/events/view/${eventId}/receipts?item=${scanned._id}`)}
               onOpenList={() => finish(`${productsPath}?q=${encodeURIComponent(scanned._id)}`)}
             />
           )}

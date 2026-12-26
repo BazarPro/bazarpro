@@ -23,8 +23,12 @@
       "description": "This item was registered for the bazaar."
     },
     "available": {
-      "title": "Available",
+      "title": "Checked in",
       "description": "This item was scanned on site and can be bought."
+    },
+    "reserved": {
+      "title": "Reserved",
+      "description": "The item is checked in at the bazaar, and somebody reserved it or agreed a price for it."
     },
     "sold": {
       "title": "Sold",
@@ -33,6 +37,10 @@
     "returned": {
       "title": "Returned",
       "description": "The item was not sold and has been handed back to the seller."
+    },
+    "donated": {
+      "title": "Donated",
+      "description": "The item was not sold and stays with the bazaar as a donation, as its seller released it."
     },
     "rejected": {
       "title": "Rejected",

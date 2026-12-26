@@ -6,6 +6,7 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::docs::Event;
 use crate::money::Cents;
@@ -33,6 +34,7 @@ struct Stored {
     required_fields: Option<Vec<String>>,
     max_items_per_seller: Option<f64>,
     max_items_total: Option<f64>,
+    max_items_per_category: Option<BTreeMap<String, f64>>,
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
@@ -42,14 +44,23 @@ struct Stored {
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
     card_payments: Option<bool>,
+    bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
+    reservations: Option<bool>,
+    reservations_start_at: Option<f64>,
+    reservations_end_at: Option<f64>,
+    reservations_pickup_until: Option<f64>,
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    applications: Option<bool>,
+    seller_numbers_until: Option<f64>,
     item_registration_open: Option<bool>,
     item_registration_ends_at: Option<f64>,
     fee_groups: Option<Vec<StoredFeeGroup>>,
     volunteer_plan: Option<bool>,
+    time_slots: Option<bool>,
+    donations: Option<bool>,
     /// `{"DE": ["89"], "AT": ["6"]}`
     allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
 }
@@ -130,6 +141,8 @@ pub struct EventFeatures {
     pub max_items_per_seller: Option<u32>,
     /// Items of all sellers together, e.g. what the hall holds
     pub max_items_total: Option<u32>,
+    /// Limits per seller for single categories (#426), see `category_limits`
+    pub max_items_per_category: BTreeMap<Uuid, u32>,
     pub label_format: String,
     pub price_on_label: bool,
     /// What tells the sellers' items apart on labels: see `label_mark`
@@ -144,14 +157,28 @@ pub struct EventFeatures {
     pub fixed_seller_data: bool,
     /// The cash desk can mark a sale as paid by card (the organizer's own terminal)
     pub card_payments: bool,
+    /// Sellers choose between cash and a bank transfer for their payout (modules::payouts)
+    pub bank_transfer: bool,
     /// Buyers pay the seller at the item; the cash desk books the sale and takes only the
     /// commission from the seller, so nothing is paid out after the bazaar
     pub direct_sale: bool,
+    /// Visitors reserve items of the online list for pickup (reservations.rs, #430)
+    pub reservations: bool,
+    /// From then on; none: right away
+    pub reservations_start_at: Option<DateTime<Utc>>,
+    /// Until then; none: until the bazaar starts
+    pub reservations_end_at: Option<DateTime<Utc>>,
+    /// Not picked up until then, the items are free again; none: the end of the bazaar
+    pub reservations_pickup_until: Option<DateTime<Utc>>,
     /// Sellers may join; off, only invited people get in
     pub registration_open: bool,
     /// Joining is possible from / until then; either may be missing
     pub registration_starts_at: Option<DateTime<Utc>>,
     pub registration_ends_at: Option<DateTime<Utc>>,
+    /// Sellers apply and the team chooses who gets a place (#419); off, they join directly
+    pub applications: bool,
+    /// Until then the numbers of invited regulars wait for them (#418); none: until the end
+    pub seller_numbers_until: Option<DateTime<Utc>>,
     /// Sellers may announce items (#331); off, only the team adds some
     pub item_registration_open: bool,
     /// Items are announced until then; none: see `item_registration_closes_at`
@@ -160,6 +187,10 @@ pub struct EventFeatures {
     pub fee_groups: Vec<FeeGroup>,
     /// Sellers sign up for shifts and supplies (volunteers.rs)
     pub volunteer_plan: bool,
+    /// Drop-off, pickup and entry can be booked in time slots (slots.rs)
+    pub time_slots: bool,
+    /// Sellers may leave unsold items to the bazaar as a donation (modules::donations)
+    pub donations: bool,
     /// Only sellers from these postal codes join on their own (#304); none: everyone
     pub postal_codes: Option<PostalCodes>,
 }
@@ -266,6 +297,12 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         required_fields: stored.required_fields.unwrap_or_default(),
         max_items_per_seller: stored.max_items_per_seller.map(|n| n.max(0.0) as u32),
         max_items_total: stored.max_items_total.map(|n| n.max(0.0) as u32),
+        max_items_per_category: stored
+            .max_items_per_category
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(id, limit)| Some((id.parse().ok()?, limit.max(0.0) as u32)))
+            .collect(),
         label_format: stored.label_format.unwrap_or_else(|| "standard".to_owned()),
         price_on_label: stored.price_on_label.unwrap_or(false),
         // Older bazaars may have stored "number", from before the universal labels: that is
@@ -286,10 +323,19 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
         private_sellers_only: stored.private_sellers_only.unwrap_or(false),
         fixed_seller_data: stored.fixed_seller_data.unwrap_or(false),
         card_payments: stored.card_payments.unwrap_or(false),
+        // A direct sale pays the seller at the item
+        bank_transfer: stored.bank_transfer.unwrap_or(false)
+            && !stored.direct_sale.unwrap_or(false),
         direct_sale: stored.direct_sale.unwrap_or(false),
+        reservations: stored.reservations.unwrap_or(false),
+        reservations_start_at: stored.reservations_start_at.and_then(from_ms),
+        reservations_end_at: stored.reservations_end_at.and_then(from_ms),
+        reservations_pickup_until: stored.reservations_pickup_until.and_then(from_ms),
         registration_open: stored.registration_open.unwrap_or(true),
         registration_starts_at: stored.registration_starts_at.and_then(from_ms),
         registration_ends_at: stored.registration_ends_at.and_then(from_ms),
+        applications: stored.applications.unwrap_or(false),
+        seller_numbers_until: stored.seller_numbers_until.and_then(from_ms),
         item_registration_open: stored.item_registration_open.unwrap_or(true),
         item_registration_ends_at: stored.item_registration_ends_at.and_then(from_ms),
         fee_groups: stored
@@ -321,6 +367,8 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
             })
             .collect(),
         volunteer_plan: stored.volunteer_plan.unwrap_or(false),
+        time_slots: stored.time_slots.unwrap_or(false),
+        donations: stored.donations.unwrap_or(false),
         postal_codes: stored.allowed_postal_codes.and_then(|stored| {
             let countries: Vec<(String, Vec<String>)> = COUNTRIES
                 .iter()
@@ -507,6 +555,15 @@ pub fn label_mark(event: &Event) -> String {
 /// everywhere else the numbers of lists are neither taken over nor reserved.
 pub fn keeps_seller_numbers(event: &Event) -> bool {
     label_mark(event) == "sellerNumber"
+}
+
+/// Whether the numbers kept for invited regulars still wait for them (#418).
+pub fn seller_numbers_wait(event: &Event, now: DateTime<Utc>) -> bool {
+    keeps_seller_numbers(event)
+        && event
+            .resolved_features()
+            .seller_numbers_until
+            .is_none_or(|until| now < until)
 }
 
 /// Whether the labels show the price. With discounts it is the starting price: buyers see

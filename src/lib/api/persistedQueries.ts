@@ -6,6 +6,21 @@
  * user: another one starts empty.
  */
 
+/**
+ * Stay in memory: answers with bank details, which are encrypted in the database and should
+ * not lie around on every device of a seller (#421), and those behind a link of a mail
+ * or a pickup pass: their key holds the link itself, and whoever has it can cancel or fetch
+ * the items (#420, #427, #430, #436).
+ */
+const PRIVATE = [
+  'payouts.',
+  'pickupPasses.',
+  'reservations.getByToken',
+  'slots.byToken',
+  'volunteerGuests.getMine',
+];
+const isPrivate = (key: string) => PRIVATE.some((start) => key.startsWith(start));
+
 export type PersistedAnswer = { value: unknown; at: number };
 
 export interface PersistedQueries {
@@ -235,6 +250,7 @@ export async function openPersistedQueries(maxAnswers = MAX_ANSWERS): Promise<Pe
     put(key, value) {
       const answer = { value, at: Date.now() };
       answers.set(key, answer);
+      if (isPrivate(key)) return;
       known.add(key);
       write(key, answer);
       if (known.size > maxAnswers * 1.1) void prune();

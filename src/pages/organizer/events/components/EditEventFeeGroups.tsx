@@ -123,14 +123,15 @@ export function EditEventFeeGroups({
     errors.features as { feeGroups?: GroupErrors[] & { message?: string } } | undefined
   )?.feeGroups;
 
+  /** The fees every group starts with, to be lowered */
+  const bazaarFees = { minCommission: eventLeast ?? NaN, intakeFee: eventIntakeFee ?? NaN };
   const create = (assignment: FeeGroupAssignment, values?: Partial<FeeGroupForm>) => {
     const id = newFeeGroupId();
     append({
       id,
       label: '',
       commission: given(commission) ? commission : 0,
-      minCommission: NaN,
-      intakeFee: NaN,
+      ...bazaarFees,
       maxFeesPerSeller: NaN,
       maxItemsPerSeller: NaN,
       assignment,
@@ -157,8 +158,6 @@ export function EditEventFeeGroups({
   const helperFeesFixed =
     running ||
     (!!feeLock && groups.some((group) => isForHelpers(group) && registeredIds.includes(group.id)));
-  /** The fees every step starts with, to be lowered; the shifts change only what they say */
-  const bazaarFees = { minCommission: eventLeast, intakeFee: eventIntakeFee };
   /** A start to change: half of what the step before pays */
   const half = (value: number | undefined) => (given(value) ? Math.floor(value / 2) : 0);
 
@@ -172,7 +171,6 @@ export function EditEventFeeGroups({
       setValue('features.volunteerPlan', true, { shouldDirty: true });
       if (!back) {
         create('shifts', {
-          ...bazaarFees,
           minimum: 1,
           supplies: false,
           commission: half(commission),

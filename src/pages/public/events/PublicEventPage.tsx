@@ -1,4 +1,3 @@
-import { VolunteerSignup } from '../../../components/helpers/VolunteerSignup';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
 import { Suspense, useEffect, useState } from 'react';
@@ -15,13 +14,14 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
-import { useMutation, useQuery, useAuthState } from '../../../lib/api/react';
+import { eventApproval } from '../../../lib/eventApproval';
+import { useMutation, useOptionalQuery, useQuery, useAuthState } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import type { Id } from '../../../lib/api/types';
-import { lazyDialog, visitorPage } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart, visitorPage, visitorPart } from '../../../lib/lazyPage';
 import { EventHero } from '../../../components/EventHero';
 import { EventPageSidebar } from '../../organizer/events/components/EventPageSidebar';
 import { EventProductPreview } from '../../../components/events/EventProductPreview';
@@ -39,7 +39,6 @@ import { EventLoginHint } from '../../../components/events/EventLoginHint';
 import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { PostRegistrationSuccessDialog } from '../../../components/events/PostRegistrationSuccessDialog';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
@@ -49,8 +48,6 @@ import type { StoredEventFeatures } from '../../../shared/eventFeatures';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useRegistrationOpen } from '../../../hooks/useFeatureFlags';
 import { loginPath } from '../../../lib/loginRedirect';
-import { SellerBroadcasts } from '../../../components/broadcasts/SellerBroadcasts';
-import { MyRejections } from '../../../components/participation/MyRejections';
 import { useTranslation } from 'react-i18next';
 import { eventCategoryNames } from '../../../i18n/categories';
 import { useServiceLabel } from '../../../i18n/services';
@@ -61,6 +58,7 @@ import { describeRegistration } from '../../../components/participation/registra
 import { eventPhase } from '../../../shared/eventPhase';
 import { publication } from '../../../lib/publication';
 import { Notice } from '../../../components/ui/notice';
+import { isPending, STATUS_LOOK } from '../../../components/applications/applicationStatus';
 import { RegionMapLink } from '../../../components/events/RegionMap';
 
 // The Markdown parser is a third of the page: it loads at once, but the page does not wait
@@ -68,9 +66,48 @@ const loadMarkdown = () => import('../../../components/markdown/SafeMarkdown');
 const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 
 // With the profile form and its validation: only for those who register
+const SellerNews = lazyPart(
+  () => import('../../../components/participation/SellerNews'),
+  'SellerNews'
+);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
+);
+// Only for bazaars with documents
+const DocumentList = lazyPart(
+  () => import('../../../components/documents/DocumentList'),
+  'DocumentList'
+);
+
+const PostRegistrationSuccessDialog = lazyDialog(
+  () => import('../../../components/events/PostRegistrationSuccessDialog'),
+  'PostRegistrationSuccessDialog'
+);
+
+// Only for sellers of bazaars that offer transfers
+const OwnPayoutChoice = lazyPart(
+  () => import('../../../components/payouts/OwnPayoutChoice'),
+  'OwnPayoutChoice'
+);
+// Only for sellers
+const VolunteerSignup = lazyPart(
+  () => import('../../../components/helpers/VolunteerSignup'),
+  'VolunteerSignup'
+);
+// Only for bazaars with time slots or further dates
+const EventSchedule = visitorPart(
+  () => import('../../../components/slots/EventSchedule'),
+  'EventSchedule'
+);
+const SellerSlots = visitorPart(
+  () => import('../../../components/slots/SellerSlots'),
+  'SellerSlots'
+);
+// Only for bazaars whose team chooses its sellers
+const MyApplication = lazyPart(
+  () => import('../../../components/applications/MyApplication'),
+  'MyApplication'
 );
 
 /**
@@ -121,19 +158,42 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
     isAuthenticated && eventId ? { eventId: eventId as Id<'events'> } : 'skip'
   );
   const isTeam = !!myRoles?.some((role) => role === 'organizer' || role === 'coorganizer');
+  // Helpers need not sell (#471): they get their way to the team, and may start to sell here
+  const isHelper = !!myRoles?.includes('coorganizer');
+  // Where the team chooses its sellers (#419): the own application, or an invitation
+  const mine = useQuery(
+    api.eventApplications.getMine,
+    isAuthenticated && event && resolveEventFeatures(event).applications
+      ? { eventId: event._id }
+      : 'skip'
+  );
+  const application = !isSeller && isPending(mine?.status) ? mine.status : undefined;
+  const welcome = useOptionalQuery(
+    api.eventSeller.getWelcome,
+    isSeller && eventId ? { eventId: eventId as Id<'events'> } : 'skip'
+  );
   // Read here, e.g. from the mail: the marker at "Basare" goes
   const markSeen = useMutation(api.notifications.markNoticesSeen);
   const unreadNotices = useQuery(
     api.notifications.getUnreadNoticeCounts,
     isAuthenticated ? {} : 'skip'
   );
-  const unreadExclusion = !!exclusion && (unreadNotices?.participation ?? 0) > 0;
+  // Excluded, or the answer to an application
+  const unreadNotice = (!!exclusion || !!mine?.status) && (unreadNotices?.participation ?? 0) > 0;
   useEffect(() => {
-    if (!unreadExclusion || !eventId) return;
+    if (!unreadNotice || !eventId) return;
     void markSeen({ area: 'participation', eventId: eventId as Id<'events'> }).catch(() => {});
-  }, [unreadExclusion, eventId, markSeen]);
+  }, [unreadNotice, eventId, markSeen]);
 
   const currentPage = location.pathname;
+
+  // Joined by an invitation a moment ago: the next step opens here, once
+  const justJoined = !!(location.state as { justJoined?: boolean } | null)?.justJoined;
+  useEffect(() => {
+    if (!justJoined || !isSeller) return;
+    setShowSuccessDialog(true);
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true });
+  }, [justJoined, isSeller, location.pathname, location.search, navigate]);
 
   // After signing up to join, the page opens the join dialog once. The URL parameter is
   // taken away at once, so a reload does not open the dialog again.
@@ -222,11 +282,17 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
   // Only its team gets to see the page then
   const unpublished = publication(event, now) !== 'published';
+  const features = resolveEventFeatures(event);
   const phase = eventPhase(event, now);
   const isPast = phase === 'ended';
   const status = whenLabel(event, now, phase === 'running');
-  const registration = describeRegistration(event, now, isTeam ? 'team' : undefined);
+  const registration = describeRegistration(
+    event,
+    now,
+    isTeam ? 'team' : mine?.invited ? 'listed' : undefined
+  );
   const closedText = registration.blocked;
+  const StatusIcon = application ? STATUS_LOOK[application].icon : Clock;
 
   const handleJoinAsVendor = async () => {
     if (isPast) return;
@@ -316,7 +382,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                 </Button>
               )}
             </div>
-          ) : isPast ? null : exclusion || closedText ? (
+          ) : isPast ? null : exclusion || (closedText && !application) ? (
             // Who cannot join learns why, instead of a button that only fails
             <span className="inline-flex items-start gap-1.5 self-start rounded-2xl bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
               {exclusion ? (
@@ -328,8 +394,19 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               )}
               {exclusion ? t('page.excluded') : closedText}
             </span>
+          ) : application ? (
+            <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
+              <StatusIcon className="h-4 w-4 shrink-0" />
+              {t(`application.badge.${application}`)}
+            </span>
           ) : (
             <div className="flex flex-col items-start gap-2 md:items-end">
+              {isHelper && (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground">
+                  <Check className="h-4 w-4" />
+                  {t('helping.badge')}
+                </span>
+              )}
               <Button
                 size="lg"
                 // Wraps with large text instead of running out of the picture
@@ -337,10 +414,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                 onClick={handleJoinAsVendor}
               >
                 <Plus className="mr-2 h-5 w-5" />
-                {t('page.join')}
+                {t(registration.applies ? 'application.applyLong' : 'page.join')}
               </Button>
               {/* How long and how many: who hesitates sees it is worth hurrying */}
-              {(registration.until || registration.spots || registration.region) && (
+              {(registration.until ||
+                registration.spots ||
+                registration.applies ||
+                registration.region) && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-white/85 md:justify-end">
                   {registration.until && (
                     <span className="inline-flex items-center gap-1.5">
@@ -352,6 +432,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
                       {registration.spots}
+                    </span>
+                  )}
+                  {registration.applies && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5" />
+                      {registration.applies}
                     </span>
                   )}
                   {registration.region && (
@@ -380,6 +466,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               id: event._id,
               label: event.title,
               hidden: !!event.moderation,
+              pending: eventApproval(event) === 'pending',
             }}
           />
         </div>
@@ -395,13 +482,18 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
             {isSeller && <p className="mt-1 text-muted-foreground">{t('join.excludedHandedIn')}</p>}
           </div>
         )}
-        {!exclusion && closedText && !isSeller && !isPast && (
+        {application && !exclusion && !isPast && (
+          <div className="mb-6">
+            <MyApplication event={event} status={application} answer={mine?.answer} />
+          </div>
+        )}
+        {!exclusion && closedText && !application && !isSeller && !isPast && (
           <p className="mb-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-            {closedText}. {registration.invitationHelps ? t('join.closedHint') : t('join.fullHint')}
+            {closedText}. {registration.hint}
           </p>
         )}
 
-        {event.visibility === 'approved' && !isSeller && !isPast && (
+        {event.visibility === 'approved' && !isSeller && !isTeam && !application && !isPast && (
           <p className="mb-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
             {t('page.linkOnlyHint')}
           </p>
@@ -409,8 +501,9 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         {isSeller && (
           <div className="mb-6 space-y-6 empty:hidden">
-            <MyRejections eventId={event._id} />
-            <SellerBroadcasts eventId={event._id} />
+            <SellerNews eventId={event._id} welcome={isPast ? null : welcome} />
+            {features.timeSlots && <SellerSlots event={event} excluded={!!exclusion} />}
+            {features.bankTransfer && <OwnPayoutChoice eventId={event._id} />}
           </div>
         )}
 
@@ -423,7 +516,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
 
         <EventProductPreview
           eventId={event._id}
-          comingSoon={phase === 'running' && resolveEventFeatures(event).publicCatalog}
+          comingSoon={phase === 'running' && features.publicCatalog}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -495,10 +588,20 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               </div>
             )}
 
-            {isSeller && !exclusion && <VolunteerSignup event={event} />}
+            {!!event.documents?.length && (
+              <section className="bg-card rounded-xl border p-5 sm:p-6">
+                <h2 className="text-lg font-semibold mb-3">{t('page.documents')}</h2>
+                <DocumentList documents={event.documents} />
+              </section>
+            )}
+
+            {(isSeller || isHelper) && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
-          <div className="max-md:order-first">
+          <div className="group/dates space-y-6 max-md:order-first">
+            {(features.timeSlots || !!features.extraDates?.length) && (
+              <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
+            )}
             <EventPageSidebar
               event={event}
               conditions={event}
@@ -521,14 +624,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           onSuccess={() => setShowSuccessDialog(true)}
         />
 
-        {showSuccessDialog && (
-          <PostRegistrationSuccessDialog
-            open={showSuccessDialog}
-            onOpenChange={setShowSuccessDialog}
-            eventTitle={event.title}
-            eventId={event._id}
-          />
-        )}
+        <PostRegistrationSuccessDialog
+          open={showSuccessDialog}
+          onOpenChange={setShowSuccessDialog}
+          eventTitle={event.title}
+          eventId={event._id}
+        />
       </div>
       {/* Impressum, Datenschutz and AGB; the event page is the start page of a self-hosted instance */}
       <div className="mt-16">

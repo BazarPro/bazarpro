@@ -1070,7 +1070,7 @@ async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
     // Without a choice an appointment gives everything
     m.set_helper("addCoOrganizerForEvent", anna, None).await;
     assert_eq!(m.rights(&a).await.as_array().unwrap().len(), 6);
-    // Leaving the bazaar ends the shift and its rights, not the appointment
+    // Who no longer sells still helps: the appointment and the shift stay (#471)
     m.app
         .mutation("events.leaveEvent", json!({"eventId":m.event}), Some(&a))
         .await
@@ -1083,7 +1083,7 @@ async fn an_invited_helper_with_a_shift_has_all_rights(db: PgPool) {
     .fetch_all(&db)
     .await
     .unwrap();
-    assert_eq!(shifts, vec![Vec::<String>::new()]);
+    assert_eq!(shifts, vec![vec!["sale".to_string()]]);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -1247,4 +1247,196 @@ async fn volunteer_last_place_and_withdrawal(db: PgPool) {
         .await
         .ok();
     assert_eq!(m.plan(winner).await["tasks"], json!([]));
+}
+
+impl Market {
+    /// `name` for several sellers at once
+    async fn many(&self, name: &str, sellers: &[Uuid], group: Value, session: &str) -> Reply {
+        let args = json!({ "eventId": self.event, "sellerIds": sellers, "groupId": group });
+        if name == "feeGroups.previewAssignment" {
+            self.app.query(name, args, Some(session)).await
+        } else {
+            self.app.mutation(name, args, Some(session)).await
+        }
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn several_sellers_get_a_group_at_once_with_the_same_checks(db: PgPool) {
+    let m = Market::new(db.clone()).await;
+    let (plain, _) = m.join("Neu", None).await;
+    let (sold, _) = m.join("Mit Verkauf", None).await;
+    let (waiting, _) = m.join("Ungeprüft", Some("members")).await;
+    let (member, _) = m.join("Mitglied", None).await;
+    let (paid, _) = m.join("Abgerechnet", None).await;
+    let (helper, _) = m.join("Helferin", None).await;
+    let stranger = fixtures::user(&db, "Fremd").await;
+    fixtures::role(&db, m.event, helper, "coorganizer").await;
+    m.app
+        .mutation(
+            "feeGroups.assignFeeGroup",
+            json!({ "eventId": m.event, "sellerId": member, "groupId": "members" }),
+            Some(&m.organizer),
+        )
+        .await
+        .ok();
+    let (product, relation) = m.announced(sold, "Rad", 100.0).await;
+    m.accept(relation, &m.organizer).await.ok();
+    m.sell(relation).await;
+    let (paid_product, relation) = m.announced(paid, "Roller", 100.0).await;
+    m.accept(relation, &m.organizer).await.ok();
+    m.sell(relation).await;
+    m.app
+        .mutation(
+            "eventSeller.settleVendor",
+            json!({ "eventId": m.event, "vendorUserId": paid }),
+            Some(&m.organizer),
+        )
+        .await
+        .ok();
+
+    // The same seller twice counts once
+    let all = [
+        plain, sold, waiting, member, paid, helper, stranger, plain, paid,
+    ];
+    let expected = json!({
+        "changed": [
+            { "sellerId": plain },
+            { "sellerId": sold },
+            // Cheaper by the role: stays in effect
+            { "sellerId": helper, "applies": "Helfer" },
+        ],
+        "skipped": [
+            { "sellerId": waiting, "reason": "proofPending" },
+            { "sellerId": member, "reason": "unchanged" },
+            { "sellerId": paid, "reason": "paidOut" },
+            { "sellerId": stranger, "reason": "notSeller" },
+        ],
+    });
+    let preview = m
+        .many(
+            "feeGroups.previewAssignment",
+            &all,
+            json!("members"),
+            &m.organizer,
+        )
+        .await
+        .ok();
+    assert_eq!(preview.body["value"], expected);
+    // Looking changes nothing
+    assert_eq!(m.vendor(plain).await.get("feeGroup"), None);
+    assert_eq!(m.commission(product).await, 10.0);
+
+    let done = m
+        .many(
+            "feeGroups.assignFeeGroupToSellers",
+            &all,
+            json!("members"),
+            &m.organizer,
+        )
+        .await
+        .ok();
+    assert_eq!(done.body["value"], expected);
+    assert_eq!(m.vendor(plain).await["feeGroup"]["pending"], false);
+    // Booked anew at 5 %, the settled one not
+    assert_eq!(m.commission(product).await, 5.0);
+    assert_eq!(m.commission(paid_product).await, 10.0);
+    // The proof is still to be seen, the helper keeps the helpers' fees
+    assert_eq!(m.vendor(waiting).await["feeGroup"]["pending"], true);
+    let group = m.vendor(helper).await["feeGroup"].clone();
+    assert_eq!(group["label"], "Helfer", "{group}");
+
+    // Once more there is nothing left to change
+    let again = m
+        .many(
+            "feeGroups.assignFeeGroupToSellers",
+            &[plain, sold],
+            json!("members"),
+            &m.organizer,
+        )
+        .await
+        .ok();
+    assert_eq!(again.body["value"]["changed"], json!([]));
+    // Out of the group again
+    m.many(
+        "feeGroups.assignFeeGroupToSellers",
+        &[sold],
+        Value::Null,
+        &m.organizer,
+    )
+    .await
+    .ok();
+    assert_eq!(m.commission(product).await, 10.0);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn assigning_several_sellers_is_for_organizers_and_real_groups(db: PgPool) {
+    let m = Market::new(db.clone()).await;
+    let (seller, _) = m.join("Neu", None).await;
+    let helper = fixtures::user(&db, "Helfer").await;
+    fixtures::role(&db, m.event, helper, "coorganizer").await;
+    let helper = fixtures::session(&db, helper).await;
+    m.steps(json!([step("shifts", 1, false, 0.)])).await;
+    for name in [
+        "feeGroups.previewAssignment",
+        "feeGroups.assignFeeGroupToSellers",
+    ] {
+        for (session, group, code) in [
+            (&helper, "shifts", "feeGroup.organizerOnly"),
+            (&m.organizer, "unknown", "feeGroup.unknown"),
+            // Earned by helping, never handed out
+            (&m.organizer, "shifts", "feeGroup.unknown"),
+        ] {
+            let refused = m.many(name, &[seller], json!(group), session).await;
+            assert_eq!(refused.body["code"], code, "{name} {group}");
+        }
+        let many: Vec<Uuid> = (0..1001).map(|_| Uuid::new_v4()).collect();
+        let refused = m.many(name, &many, Value::Null, &m.organizer).await;
+        assert_eq!(refused.body["code"], "feeGroup.tooMany", "{name}");
+    }
+}
+
+/// Settling and assigning at the same moment: whichever is first, the group kept with a
+/// settlement is the one its amounts were computed with.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn assigning_several_sellers_while_one_is_settled(db: PgPool) {
+    let m = Market::new(db.clone()).await;
+    let mut sellers = Vec::new();
+    let mut products = Vec::new();
+    for n in 0..4 {
+        let (seller, _) = m.join(&format!("Verkäufer {n}"), None).await;
+        let (product, relation) = m.announced(seller, "Rad", 100.0).await;
+        m.accept(relation, &m.organizer).await.ok();
+        m.sell(relation).await;
+        sellers.push(seller);
+        products.push(product);
+    }
+    let settle = |seller: Uuid| {
+        m.app.mutation(
+            "eventSeller.settleVendor",
+            json!({ "eventId": m.event, "vendorUserId": seller }),
+            Some(&m.organizer),
+        )
+    };
+    let assign = m.many(
+        "feeGroups.assignFeeGroupToSellers",
+        &sellers,
+        json!("bakers"),
+        &m.organizer,
+    );
+    let (assigned, a, b) = tokio::join!(assign, settle(sellers[0]), settle(sellers[1]));
+    let assigned = assigned.ok();
+    a.ok();
+    b.ok();
+    for (seller, product) in sellers.iter().zip(products) {
+        let changed = assigned.body["value"]["changed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["sellerId"] == json!(seller));
+        let expected = if changed { 3.0 } else { 10.0 };
+        assert_eq!(m.commission(product).await, expected);
+        let vendor = m.vendor(*seller).await;
+        assert_eq!(vendor["commissionPercent"], json!(expected), "{vendor}");
+    }
 }

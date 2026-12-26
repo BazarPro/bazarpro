@@ -128,6 +128,8 @@ describe('ForgotPasswordForm', () => {
     it.each([
       ['INVALID_CODE', /Der Code ist ungültig oder abgelaufen/],
       ['INVALID_PASSWORD', /Der Code ist ungültig oder abgelaufen/],
+      ['ACCOUNT_BANNED', /Dein Account wurde gesperrt/],
+      ['ACCOUNT_DELETED', /Um ihn zu reaktivieren, melde dich über die Anmeldeseite an/],
       ['SOMETHING_ELSE', /Passwort konnte nicht zurückgesetzt werden/],
     ])('explains the backend error %s', async (code, message) => {
       signIn.mockRejectedValue(apiError(code));

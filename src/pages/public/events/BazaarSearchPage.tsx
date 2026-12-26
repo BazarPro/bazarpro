@@ -6,7 +6,13 @@ import {
   BazaarResultCard,
   BazaarResultsHeading,
   BazaarSearchEmpty,
+  BazaarsWithoutPlace,
 } from '../../../components/events/BazaarSearch';
+import {
+  BazaarDisplaySwitch,
+  BazaarResultsView,
+} from '../../../components/events/BazaarResultsView';
+import { BazaarAlertSignIn } from '../../../components/events/BazaarAlertButton';
 import { useBazaarSearch } from '../../../hooks/useBazaarSearch';
 import { CardGridSkeleton, Loading } from '../../../components/ui/loading';
 import { usePublicQuery } from '../../../hooks/usePublicQuery';
@@ -25,6 +31,7 @@ export function BazaarSearchPage() {
   const categories = usePublicQuery(api.categories.getAllCategories, {});
   const search = useBazaarSearch(events as Doc<'events'>[] | undefined, categories);
   const navigate = useNavigate();
+  const from = `/bazaars${window.location.search}`;
 
   return (
     <div className="min-h-screen bg-background">
@@ -38,24 +45,35 @@ export function BazaarSearchPage() {
           </Loading>
         ) : (
           <>
-            <BazaarResultsHeading search={search} id="bazaar-results" />
-            {search.results.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {search.results.map((found) => (
-                  <BazaarResultCard
-                    key={found.event._id}
-                    found={found}
-                    categories={categories}
-                    from={`/bazaars${window.location.search}`}
-                  />
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <BazaarResultsHeading search={search} id="bazaar-results" />
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Without results it stands there instead */}
+                {search.results.length > 0 && <BazaarAlertSignIn />}
+                <BazaarDisplaySwitch search={search} />
               </div>
+            </div>
+            {search.results.length > 0 ? (
+              <BazaarResultsView search={search} from={from}>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {search.results.map((found) => (
+                    <BazaarResultCard
+                      key={found.event._id}
+                      found={found}
+                      categories={categories}
+                      from={from}
+                    />
+                  ))}
+                </div>
+              </BazaarResultsView>
             ) : (
               <BazaarSearchEmpty
                 search={search}
                 onOrganize={() => navigate(START_PATHS.organizer)}
+                alert={<BazaarAlertSignIn hint />}
               />
             )}
+            <BazaarsWithoutPlace search={search} />
           </>
         )}
       </section>

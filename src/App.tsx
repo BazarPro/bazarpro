@@ -32,6 +32,7 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import { useOnboarding } from './context/OnboardingContext';
 import { api } from './lib/api/functions';
 import { loginPath } from './lib/loginRedirect';
+import { searchOfPage } from './lib/overlayParams';
 import { runtimeConfig } from './lib/runtimeConfig';
 import { useLocaleFromRoute, useSyncAccountLocale } from './i18n/useLocale';
 import { PREFIXED_LOCALES, localizedPath } from './shared/localizedRoutes';
@@ -48,6 +49,19 @@ import { lazyPage, lazyPart, preloadPages, visitorPage } from './lib/lazyPage';
 // Each page its own chunk: visitors of a public page load only that one, and not
 // the texts of the team's pages (lib/visitorTexts.test.ts)
 const InvitePage = visitorPage(() => import('./pages/public/invite/InvitePage'), 'InvitePage');
+const EntryPage = visitorPage(() => import('./pages/public/slots/EntryPage'), 'EntryPage');
+const SlotBookingPage = visitorPage(
+  () => import('./pages/public/slots/SlotBookingPage'),
+  'SlotBookingPage'
+);
+const VolunteerLinkPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerLinkPage'),
+  'VolunteerLinkPage'
+);
+const VolunteerConfirmPage = visitorPage(
+  () => import('./pages/public/volunteer/VolunteerConfirmPage'),
+  'VolunteerConfirmPage'
+);
 const LoginPage = visitorPage(
   () => import('./pages/public/auth/LoginPage'),
   'LoginPage',
@@ -104,8 +118,27 @@ const TakeAlongPage = lazyPage(
   () => import('./pages/seller/products/TakeAlongPage'),
   'TakeAlongPage'
 );
+const LeftoversPage = lazyPage(
+  () => import('./pages/seller/leftovers/LeftoversPage'),
+  'LeftoversPage'
+);
+// Its texts load with those of the signed-in pages, to keep the bazaar page small
+const PickupPassPage = lazyPage(
+  () => import('./pages/public/pickup/PickupPassPage'),
+  'PickupPassPage'
+);
 const AllBazaarsPage = lazyPage(() => import('./pages/dashboard/DashboardPage'), 'AllBazaarsPage');
+const MyReservationsPage = lazyPage(
+  () => import('./pages/account/MyReservationsPage'),
+  'MyReservationsPage'
+);
+const MyReservationPage = lazyPage(
+  () => import('./pages/account/MyReservationsPage'),
+  'MyReservationPage'
+);
+const ReservationPage = lazyPage(() => import('./pages/ReservationPage'), 'ReservationPage');
 const PurchaseProofPage = lazyPage(() => import('./pages/PurchaseProofPage'), 'PurchaseProofPage');
+const MessagePage = lazyPage(() => import('./pages/messages/MessagePage'), 'MessagePage');
 const MySalesPage = lazyPage(() => import('./pages/seller/sales/MySalesPage'), 'MySalesPage');
 const ProductForm = lazyPage(() => import('./pages/seller/products/ProductForm'), 'ProductForm');
 const EventManagementDashboard = lazyPage(
@@ -179,9 +212,21 @@ const AdminLegalPagesPage = lazyPage(
   () => import('./pages/administrator/AdminLegalPagesPage'),
   'AdminLegalPagesPage'
 );
+const SlotsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/SlotsPage'),
+  'SlotsPage'
+);
+const ReservationsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ReservationsPage'),
+  'ReservationsPage'
+);
 const VolunteerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/VolunteerPage'),
   'VolunteerPage'
+);
+const ApplicationsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ApplicationsPage'),
+  'ApplicationsPage'
 );
 const RegularSellersPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/RegularSellersPage'),
@@ -191,9 +236,17 @@ const SellerManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SellerManagementPage'),
   'SellerManagementPage'
 );
+const SetupPlanPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/SetupPlanPage'),
+  'SetupPlanPage'
+);
 const ProductManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/ProductManagementPage'),
   'ProductManagementPage'
+);
+const ReceiptsPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/ReceiptsPage'),
+  'ReceiptsPage'
 );
 const CashReconciliationPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CashReconciliationPage'),
@@ -202,6 +255,10 @@ const CashReconciliationPage = lazyPage(
 const CheckoutPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CheckoutPage'),
   'CheckoutPage'
+);
+const CheckoutTrainingPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/CheckoutTrainingPage'),
+  'CheckoutTrainingPage'
 );
 const FullscreenCheckoutPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/CheckoutPage'),
@@ -278,12 +335,17 @@ function useIsPhone() {
 
 function ScrollToTop() {
   const location = useLocation();
+  // Details over a list open and close by the address: the list stays where it is
+  const search = searchOfPage(location.search);
 
   useEffect(() => {
     // A link to a section lands on it, not at the top.
     if (location.hash) return scrollToHash(location.hash);
+    // Only what a part of the page shows was noted in the address, e.g. the map moved
+    if ((location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [location.pathname, location.search, location.hash]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the state comes with the address
+  }, [location.pathname, search, location.hash]);
 
   return null;
 }
@@ -376,6 +438,7 @@ function App() {
                       <Suspense fallback={<PageSkeleton />}>
                         <Routes>
                           <Route path="/proof" element={<PurchaseProofPage />} />
+                          <Route path="/reservation" element={<ReservationPage />} />
                           <Route path="/login" element={<LoginRoute />} />
                           <Route path="/" element={<HomePage landing={visitorStart()} />} />
                           {Capacitor.isNativePlatform() && (
@@ -395,6 +458,14 @@ function App() {
                             element={<Navigate to="/login?mode=reset" replace />}
                           />
                           <Route path="/invite/:token" element={<InvitePage />} />
+                          <Route path="/slot/:token" element={<SlotBookingPage />} />
+                          <Route path="/public-events/:eventId/entry" element={<EntryPage />} />
+                          <Route path="/volunteer/:token" element={<VolunteerLinkPage />} />
+                          <Route
+                            path="/volunteer/confirm/:token"
+                            element={<VolunteerConfirmPage />}
+                          />
+                          <Route path="/pickup/:token" element={<PickupPassPage />} />
                           <Route path="/contact" element={<ContactPage />} />
                           <Route path="/privacy" element={<LegalPage slug="privacy" />} />
                           <Route path="/terms" element={<LegalPage slug="terms" />} />
@@ -471,7 +542,14 @@ function App() {
                           <Route element={<PrivateMainAppContent />}>
                             <Route path="/my-products" element={<MyProductsPage />} />
                             <Route path="/my-products/take-along" element={<TakeAlongPage />} />
+                            <Route path="/my-products/leftovers" element={<LeftoversPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
+                            <Route path="/my-reservations" element={<MyReservationsPage />} />
+                            <Route
+                              path="/my-reservations/:reservationId"
+                              element={<MyReservationPage />}
+                            />
+                            <Route path="/messages/:messageId" element={<MessagePage />} />
                             <Route path="/products/new" element={<ProductForm />} />
                             <Route path="/products/edit/:productId" element={<ProductForm />} />
                             <Route path="/account" element={<AccountPage />} />
@@ -488,6 +566,15 @@ function App() {
                               path="/events/view/:eventId/volunteers"
                               element={<VolunteerPage />}
                             />
+                            <Route path="/events/view/:eventId/slots" element={<SlotsPage />} />
+                            <Route
+                              path="/events/view/:eventId/applications"
+                              element={<ApplicationsPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/reservations"
+                              element={<ReservationsPage />}
+                            />
                             <Route
                               path="/events/view/:eventId/regulars"
                               element={<RegularSellersPage />}
@@ -501,6 +588,10 @@ function App() {
                               element={<ProductManagementPage />}
                             />
                             <Route
+                              path="/events/view/:eventId/products/setup"
+                              element={<SetupPlanPage />}
+                            />
+                            <Route
                               path="/events/view/:eventId/checkout"
                               element={<CheckoutPage />}
                             />
@@ -509,8 +600,16 @@ function App() {
                               element={<FullscreenCheckoutPage />}
                             />
                             <Route
+                              path="/events/view/:eventId/checkout/training"
+                              element={<CheckoutTrainingPage />}
+                            />
+                            <Route
                               path="/events/view/:eventId/cash"
                               element={<CashReconciliationPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/receipts"
+                              element={<ReceiptsPage />}
                             />
                             <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
                             <Route

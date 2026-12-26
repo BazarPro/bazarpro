@@ -10,6 +10,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{Event, EventSeller, Purchase};
+use super::features::discounted_price;
 use super::fee_groups::{self, SellerFees};
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -80,8 +81,18 @@ pub fn sale_info(purchase: &Purchase) -> SaleInfo {
     }
 }
 
+/// The discount the price came from. An offline desk may have sold with an older one than the
+/// one stored; then the price alone counts.
+pub fn applied_discount(sale: &SaleInfo) -> Option<Decimal> {
+    sale.discount_percent.filter(|percent| {
+        sale.price_source == "list"
+            && sale.total_amount < sale.list_price
+            && discounted_price(sale.list_price, Some(*percent)).cents() == sale.total_amount
+    })
+}
+
 /// Items the bazaar took in at intake; they pay the fee whether they sell or not.
-pub const ACCEPTED_STATUSES: &str = "('available', 'sold', 'returned')";
+pub const ACCEPTED_STATUSES: &str = "('available', 'sold', 'returned', 'donated')";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -249,11 +260,22 @@ pub async fn lock_seller_fees(
     event_id: Uuid,
     seller_id: Uuid,
 ) -> sqlx::Result<()> {
+    lock_fees_of_sellers(conn, event_id, &[seller_id]).await
+}
+
+/// `lock_seller_fees` for several sellers, in the order given: sorted by the caller, so two
+/// of these do not wait for each other.
+pub async fn lock_fees_of_sellers(
+    conn: &mut PgConnection,
+    event_id: Uuid,
+    sellers: &[Uuid],
+) -> sqlx::Result<()> {
     sql_exec!(
         conn,
-        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 301))",
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || s.id::text, 301))
+         FROM unnest($2::uuid[]) AS s (id)",
         event_id,
-        seller_id
+        sellers
     );
     Ok(())
 }

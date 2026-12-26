@@ -40,6 +40,7 @@ import { ProductDiscountDialog } from './components/ProductDiscountDialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { findProductsToComplete, type ProductToComplete } from '../../../lib/productCompletion';
+import { leftoverEvents } from '../../../lib/donations';
 import { leftFromLast, oldLabelsFit } from '../../../lib/takeAlong';
 import { uploadImages } from '../../../lib/uploadImages';
 import { FileDown, Printer, ScanLine, Tag, Trash2 } from 'lucide-react';
@@ -48,11 +49,22 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { isCategoryAllowed } from '../../../shared/categoryTree';
+import { fitting, fullPlace } from '../../../lib/itemPlaces';
+import { useItemPlaces } from '../../../hooks/useItemPlaces';
+import { lazyDialog } from '../../../lib/lazyPage';
+
+/** Reads files and shares its texts with the team's imports: loaded when opened (#417) */
+const MyItemsImportDialog = lazyDialog(
+  () => import('./components/MyItemsImportDialog'),
+  'MyItemsImportDialog'
+);
+
+/** Sold, or kept by a bazaar as a donation (#423): nothing is left to do with it. */
+const isGone = (product: { sold: boolean; donated?: boolean }) => product.sold || !!product.donated;
 
 /**
  * Main Product List View for the Users Producs
  */
-
 export function MyProductsPage() {
   const { t } = useTranslation('seller');
   useMarkNoticesSeen('products');
@@ -106,6 +118,7 @@ export function MyProductsPage() {
   const [missingLabelsOpen, setMissingLabelsOpen] = useState(false);
   const [isBulkSelectionEnabled, setIsBulkSelectionEnabled] = useState(false);
   const [isLabelDialogOpen, setIsLabelDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   // Items that lack e.g. a photo for the target events, and the save that waits for them
   const [completion, setCompletion] = useState<{
     items: ProductToComplete[];
@@ -150,7 +163,7 @@ export function MyProductsPage() {
     if (!products) return;
     if (eventSelectionInitializedFor === eventSelectionEventId) return;
     const preselected = products
-      .filter((p) => p.eventIds?.includes(eventSelectionEventId) && !p.sold)
+      .filter((p) => p.eventIds?.includes(eventSelectionEventId) && !isGone(p))
       .map((p) => p._id);
     setSelectedProducts(preselected);
     setEventSelectionInitializedFor(eventSelectionEventId);
@@ -208,7 +221,7 @@ export function MyProductsPage() {
     if (!eventSelectionEventId || !products) return new Set<Id<'products'>>();
     return new Set(
       products
-        .filter((p) => p.eventIds?.includes(eventSelectionEventId) && !p.sold)
+        .filter((p) => p.eventIds?.includes(eventSelectionEventId) && !isGone(p))
         .map((p) => p._id as Id<'products'>)
     );
   }, [eventSelectionEventId, products]);
@@ -260,7 +273,7 @@ export function MyProductsPage() {
     if (!isEventSelectionMode) return false;
     const product = productsById.get(productId);
     if (!product) return false;
-    if (product.sold) return true;
+    if (isGone(product)) return true;
     if (isCategoryRefused(productId)) return true;
     // Ticked off in this selection but still announced: it can be ticked again
     if (!assignedProductIds.has(productId)) return isAdditionBlocked(productId);
@@ -279,6 +292,19 @@ export function MyProductsPage() {
     ).length;
     return placesLeft - added + freed;
   })();
+  // The own limits, in total and per category (#426), after this selection as well
+  const categoriesOf = (ids: Id<'products'>[]) =>
+    ids.flatMap((id) => productsById.get(id)?.productCategory ?? []);
+  const ownPlaces = useItemPlaces(
+    eventSelectionEventId,
+    categoriesOf(selectedProducts.filter((id) => !assignedProductIds.has(id))),
+    categoriesOf(
+      [...assignedSelectableIds].filter(
+        (id) =>
+          !selectedProducts.includes(id) && eventProductStatusMap.get(id as string) === 'announced'
+      )
+    )
+  );
   const isNewAtEvent = (productId: Id<'products'>) =>
     isEventSelectionMode && !assignedProductIds.has(productId);
 
@@ -299,6 +325,10 @@ export function MyProductsPage() {
         toast.error(t('myProducts.soldCannotAdd'));
         return;
       }
+      if (product.donated) {
+        toast.error(t('list.donatedCannotAdd', { ns: 'leftovers' }));
+        return;
+      }
       if (isCategoryRefused(productId)) {
         toast.error(t('myProducts.categoryNotAllowed', { event: selectionEvent?.title ?? '' }));
         return;
@@ -309,6 +339,14 @@ export function MyProductsPage() {
       }
       if (isSelectionLocked(productId)) {
         toast.error(t('myProducts.cannotUnregister'));
+        return;
+      }
+      const full =
+        isNewAtEvent(productId) &&
+        !selectedProducts.includes(productId) &&
+        fullPlace(ownPlaces.places, product.productCategory, categoryList);
+      if (full) {
+        toast.error(ownPlaces.fullText(full));
         return;
       }
     }
@@ -478,10 +516,11 @@ export function MyProductsPage() {
     : 0;
 
   const visibleProducts = products
-    ? products.filter((product) => !isEventSelectionMode || !product.sold)
+    ? products.filter((product) => !isEventSelectionMode || !isGone(product))
     : [];
 
-  const hiddenSoldCount = products ? products.filter((p) => p.sold).length : 0;
+  const hiddenCount = products ? products.filter(isGone).length : 0;
+  const donatedHidden = !!products?.some((p) => p.donated);
   // Items for a bazaar whose label was never printed, or changed since
   const withoutLabel = (products ?? [])
     .filter(
@@ -491,6 +530,8 @@ export function MyProductsPage() {
         (effectiveFilterEvent === 'all' || p.eventIds?.includes(effectiveFilterEvent))
     )
     .map((p) => p._id);
+  // Bazaars where unsold items can be donated or picked up by somebody else
+  const leftovers = leftoverEvents(allEvents ?? [], products ?? [], now);
   // Left over from the last bazaar, and not at the next one yet (#377)
   const takeAlong = (() => {
     const target = (events ?? [])
@@ -615,7 +656,7 @@ export function MyProductsPage() {
   const selectedSet = new Set(selectedProducts);
   // "Select all" covers what the filters show; handed-in items keep their place at the bazaar
   const selectableIds = filteredProducts
-    .filter((p) => !isEventSelectionMode || !(p.sold || isSelectionLocked(p._id)))
+    .filter((p) => !isEventSelectionMode || !(isGone(p) || isSelectionLocked(p._id)))
     .map((p) => p._id);
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedSet.has(id));
   const toggleSelectAll = () => {
@@ -632,12 +673,18 @@ export function MyProductsPage() {
       if (fitting.length < adding.length) toast.error(t('myProducts.noPlaceLeft'));
       adding = fitting;
     }
+    if (isEventSelectionMode) {
+      const items = adding.flatMap((id) => (isNewAtEvent(id) ? (productsById.get(id) ?? []) : []));
+      const { fit, full } = fitting(items, ownPlaces.places, categoryList);
+      if (full) toast.error(ownPlaces.fullText(full));
+      adding = adding.filter((id) => !isNewAtEvent(id) || fit.some((item) => item._id === id));
+    }
     setSelectedProducts((prev) => [...prev, ...adding]);
   };
   const selectAll =
     selectableIds.length > 0 ? { allSelected, onToggle: toggleSelectAll } : undefined;
   const selectedForLabels = filteredProducts
-    .filter((p) => selectedSet.has(p._id) && !p.sold)
+    .filter((p) => selectedSet.has(p._id) && !isGone(p))
     .map((p) => p._id);
 
   const selectedProductForDiscountDetails = useMemo(() => {
@@ -652,7 +699,7 @@ export function MyProductsPage() {
   const onPhone =
     typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 639px)').matches;
   const viewMode: ProductViewMode =
-    chosenView ?? (onPhone ? 'list' : autoViewMode((products ?? []).filter((p) => !p.sold)));
+    chosenView ?? (onPhone ? 'list' : autoViewMode((products ?? []).filter((p) => !isGone(p))));
   const changeView = (mode: ProductViewMode) => {
     setChosenView(mode);
     saveViewMode('myProducts', mode);
@@ -668,9 +715,15 @@ export function MyProductsPage() {
         )}
         <MyProductsPageHeader
           onCreateProduct={onCreateProduct}
+          onImport={() => setIsImportOpen(true)}
           onPrintBasketLabel={printBasketLabel}
           onPrintLabels={
-            products?.some((p) => !p.sold) ? () => setIsLabelDialogOpen(true) : undefined
+            products?.some((p) => !isGone(p)) ? () => setIsLabelDialogOpen(true) : undefined
+          }
+          leftoversPath={
+            leftovers.length === 0
+              ? undefined
+              : `/my-products/leftovers${filterEvent === 'all' ? '' : `?event=${filterEvent}`}`
           }
         />
 
@@ -684,7 +737,9 @@ export function MyProductsPage() {
             <ProductFilters
               viewMode={viewMode}
               onViewModeChange={changeView}
-              extraSortOptions={[{ value: 'newest', label: t('filters.newest') }]}
+              extraSortOptions={[
+                { value: 'newest', label: t('filters.newest', { ns: 'product' }) },
+              ]}
               defaultSort="newest"
               searchTerm={searchTerm}
               onSearchChange={setSearchTerm}
@@ -808,6 +863,7 @@ export function MyProductsPage() {
                       : placesAfterSelection === 0
                         ? t('myProducts.marketFull')
                         : t('myProducts.placesLeft', { count: placesAfterSelection }),
+                  ...ownPlaces.texts,
                   itemDeadline,
                 ]
                   .filter(Boolean)
@@ -895,9 +951,11 @@ export function MyProductsPage() {
                     }
                   />
                 )}
-                {!isEventSelectionMode && filterStatus === 'available' && hiddenSoldCount > 0 && (
+                {!isEventSelectionMode && filterStatus === 'available' && hiddenCount > 0 && (
                   <p className="text-sm text-muted-foreground mb-4">
-                    {t('myProducts.soldHidden', { count: hiddenSoldCount })}{' '}
+                    {donatedHidden
+                      ? t('list.goneHidden', { ns: 'leftovers', count: hiddenCount })
+                      : t('myProducts.soldHidden', { count: hiddenCount })}{' '}
                     <Trans
                       i18nKey="myProducts.showAllOrSales"
                       ns="seller"
@@ -1005,7 +1063,15 @@ export function MyProductsPage() {
         />
       )}
 
+      <MyItemsImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+
       <BulkEventAssignmentDialog
+        newCategoriesAt={(eventId) =>
+          selectedProducts.flatMap((id) => {
+            const product = productsById.get(id);
+            return product && !product.eventIds?.includes(eventId) ? product.productCategory : [];
+          })
+        }
         open={isBulkEventDialogOpen}
         onOpenChange={setIsBulkEventDialogOpen}
         selectedCount={selectedProducts.length}

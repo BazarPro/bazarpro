@@ -11,10 +11,9 @@ import {
   type Point,
   type PostalArea,
 } from './postalMap';
+import { REGION_IMAGE_HEIGHT, REGION_IMAGE_WIDTH } from './regionImageSize';
 
-/** Size of the picture in CSS pixels; it is drawn at twice that for sharp screens */
-export const REGION_IMAGE_WIDTH = 360;
-export const REGION_IMAGE_HEIGHT = 225;
+/** Drawn larger than its size in CSS pixels, for sharp screens */
 const DENSITY = 2;
 /** Room around the region, as a share of its size */
 const MARGIN = 0.18;

@@ -7,6 +7,7 @@ import type { Id } from '../../lib/api/types';
 import { VolunteerPlanner } from './VolunteerPlanner';
 import { VolunteerSignup } from './VolunteerSignup';
 import type { VendorWithCalculations } from '../../lib/api/types';
+import { toLocalValue } from '../../lib/eventDates';
 import { volunteerPlanRows } from '../../lib/volunteerPlanPdf';
 import {
   suggestedTasks,
@@ -39,6 +40,8 @@ const task = {
   instructions: '',
   variants: {},
   permissions: [],
+  sellers: true,
+  external: false,
 };
 let plan: VolunteerPlan;
 // Radix checkboxes in a form measure themselves
@@ -109,15 +112,37 @@ describe('volunteer planning', () => {
       suggestedTasks({ ...event, features: { directSale: true } }, labels).map((t) => t.title)
     ).toEqual(['before', 'desk', 'cafe', 'after']);
     expect(splitTask(task, 120).map((t) => t.ends - t.starts)).toEqual([7200000, 5400000]);
-    expect(copyTasks(plan, event.startDate, event.startDate + 86400000)[0]).not.toHaveProperty(
-      'taken'
-    );
+    expect(copyTasks(plan, event, event)[0]).not.toHaveProperty('taken');
   });
   it('creates the whole proposal with one mutation', () => {
     plan.tasks = [];
     showPlan();
     fireEvent.click(create());
     expect(change.mock.calls[0][0].action.tasks).toHaveLength(6);
+  });
+  it('lets the times be changed in the proposal and says what leaves its phase (#476)', () => {
+    plan.tasks = [];
+    showPlan();
+    expect(screen.queryByText(/Liegt nicht ganz/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zeiten ändern: Kasse' }));
+    const until = screen.getByLabelText('Ende');
+    // The inputs hold the time of the browser, wherever it runs
+    const at = (hour: number, minute = 0) =>
+      fireEvent.change(until, {
+        target: { value: toLocalValue(Date.UTC(2099, 8, 19, hour - 2, minute)) },
+      });
+    // Not into the pickup, which begins with the end
+    at(14, 30);
+    expect(screen.getByText('Liegt nicht ganz im Verkauf (10:00–13:30).')).toBeVisible();
+    at(9);
+    expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeVisible();
+    expect(create()).toBeDisabled();
+    at(12);
+    fireEvent.click(create());
+    const saved = change.mock.calls[0][0].action.tasks;
+    const desk = saved.find((shift: { title: string }) => shift.title === 'Kasse');
+    expect(desk).toMatchObject({ starts: event.startDate, ends: Date.UTC(2099, 8, 19, 10) });
+    expect(desk).not.toHaveProperty('phase');
   });
   it('saves only the chosen shifts, split and with the edited places', () => {
     plan.tasks = [];
@@ -300,6 +325,15 @@ describe('volunteer planning', () => {
     expect(screen.queryByRole('button', { name: 'Bei Abbau zusagen' })).toBeNull();
     fireEvent.click(heading);
     expect(screen.getByRole('button', { name: 'Bei Abbau zusagen' })).toBeVisible();
+  });
+  it('counts the free places of every shift, also of the own ones (#478)', () => {
+    plan.tasks = [{ ...task, taken: 1 }];
+    plan.entries = [entry];
+    showSignup();
+    expect(
+      screen.getByRole('button', { name: /Mithelfen.*1 Zusage von dir · 3 freie Plätze/ })
+    ).toBeVisible();
+    expect(screen.getByText(/Du bist überall eingetragen/)).toBeVisible();
   });
   it('lets a seller join with one tap, without a role or another user', () => {
     showSignup();

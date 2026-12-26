@@ -16,6 +16,10 @@ export interface TakeOver {
   title: string;
   team: boolean;
   sellers: boolean;
+  /** Only these of its sellers; absent: all */
+  sellerIds?: string[];
+  /** So long their numbers wait for them, as the input holds it; empty: until the end */
+  numbersUntil?: string;
   /** Its picture, until another one is chosen */
   coverImage?: string;
   /** Its times as the inputs hold them: the dates around the new one keep their distance */

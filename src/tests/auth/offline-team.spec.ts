@@ -53,7 +53,7 @@ test('the team accepts items and reads product pages offline, the intake is repl
   await youthBike.getByRole('button', { name: 'Annehmen', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Annehmen' }).click();
   await expect(page.getByText(/Offline gespeichert/).first()).toBeVisible();
-  await expect(youthBike.getByText('Erhältlich', { exact: true })).toBeVisible();
+  await expect(youthBike.getByText('Angenommen', { exact: true })).toBeVisible();
   await expect(page.getByText('1 Offline-Aktion wartet aufs Nachholen.')).toBeVisible();
 
   // A product page that was never opened, with its questions
@@ -67,7 +67,7 @@ test('the team accepts items and reads product pages offline, the intake is repl
   await page.context().setOffline(false);
   await expect(page.getByText('1 Offline-Aktion nachgeholt')).toBeVisible({ timeout: 30_000 });
   await page.reload();
-  await expect(youthBike.getByText('Erhältlich', { exact: true })).toBeVisible();
+  await expect(youthBike.getByText('Angenommen', { exact: true })).toBeVisible();
   await expect(page.getByText(/Offline-Aktion wartet/)).toHaveCount(0);
 });
 

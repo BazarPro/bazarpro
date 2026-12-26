@@ -1,14 +1,15 @@
 import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { useState } from 'react';
-import { Banknote, Info, PackageOpen } from 'lucide-react';
+import { Banknote, Gift, Info, Landmark, PackageOpen, SearchX } from 'lucide-react';
 import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
 import { Switch } from '../../../../../components/ui/switch';
+import { SettlementSums } from '../../../../../components/sellers/SettlementSums';
 import { dateLocale } from '../../../../../i18n/format';
 import { formatPrice } from '../../../../../lib/utils';
-import type { VendorWithCalculations } from '../../../../../lib/api/types';
+import type { PayoutMethod, VendorWithCalculations } from '../../../../../lib/api/types';
 import { Trans, useTranslation } from 'react-i18next';
 
 const MAX_LISTED_ITEMS = 6;
@@ -27,20 +28,26 @@ function endTime(end: number) {
 interface VendorSettlementProps {
   vendor: VendorWithCalculations;
   commissionPercent: number;
-  /** Unsold items still at the bazaar; they go back to the seller. */
-  itemsToReturn: { _id: string; title: string }[];
+  /** Unsold items still at the bazaar: back to the seller, or a donation they released (#423) */
+  itemsToReturn: { _id: string; title: string; donationReleased?: boolean; missing?: boolean }[];
   soldCount: number;
   returnedCount: number;
+  donatedCount?: number;
   /** Registered items that were never handed in. */
   notHandedInCount: number;
   isSubmitting: boolean;
-  onSettle: () => Promise<void>;
+  /** Without a connection nothing can be settled (#492) */
+  disconnected?: boolean;
+  /** With the items that stay as a donation */
+  onSettle: (donatedProductIds: string[]) => Promise<void>;
   /** `restoreItems`: also put what this settlement returned back on sale */
   onUndo: (restoreItems: boolean) => Promise<void>;
   /** The end of the bazaar while it runs: its items are still on sale */
   runningUntil?: number;
   /** Items this settlement returned, which taking it back can put on sale again */
   restorableCount?: number;
+  /** How the seller gets the money, where the bazaar offers transfers */
+  payoutMethod?: PayoutMethod;
 }
 
 /**
@@ -50,15 +57,18 @@ interface VendorSettlementProps {
 export function VendorSettlement({
   vendor,
   commissionPercent,
-  itemsToReturn,
+  itemsToReturn: unsoldItems,
   soldCount,
   returnedCount,
+  donatedCount = 0,
   notHandedInCount,
   isSubmitting,
+  disconnected = false,
   onSettle,
   onUndo,
   runningUntil,
   restorableCount = 0,
+  payoutMethod,
 }: VendorSettlementProps) {
   const { t } = useTranslation('organizer');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -66,16 +76,20 @@ export function VendorSettlement({
   const [moneyBack, setMoneyBack] = useState(false);
   const [restoreItems, setRestoreItems] = useState(true);
   const name = vendor.name ?? t('settle.seller');
+  const itemsToReturn = unsoldItems.filter((item) => !item.donationReleased);
+  const donations = unsoldItems.filter((item) => item.donationReleased);
   // With an intake fee and few sales the seller pays the bazaar instead
   const owes = vendor.payout < -0.005;
   const amount = formatPrice(Math.abs(vendor.payout));
+  const byTransfer =
+    vendor.payout > 0.005 && (vendor.paid ? !!vendor.paidByTransfer : payoutMethod === 'transfer');
+  const PayoutIcon = byTransfer ? Landmark : Banknote;
   const settledText =
     vendor.payout > 0.005
-      ? t('settle.paidOut', { amount })
+      ? t(byTransfer ? 'settle.transferred' : 'settle.paidOut', { amount })
       : owes
         ? t('settle.feeReceived', { amount, name })
         : t('settle.nothing');
-  const least = vendor.minCommission ? formatPrice(vendor.minCommission) : undefined;
   const hasMoney = Math.abs(vendor.payout) > 0.005;
 
   if (vendor.paid) {
@@ -83,12 +97,16 @@ export function VendorSettlement({
       <div className="space-y-3">
         <Notice variant="success" title={t('settle.settled')}>
           {settledText}
-          {returnedCount > 0 && t('settle.returned', { count: returnedCount })}.
+          {returnedCount > 0 && t('settle.returned', { count: returnedCount })}
+          {donatedCount > 0 &&
+            `, ${t('team.settleDonated', { ns: 'leftovers', count: donatedCount })}`}
+          .
         </Notice>
         <Button
           variant="ghost"
           size="sm"
           className="text-muted-foreground"
+          disabled={disconnected}
           onClick={() => {
             setMoneyBack(false);
             setRestoreItems(true);
@@ -105,7 +123,8 @@ export function VendorSettlement({
             <div className="space-y-2">
               <p>
                 {t('settle.undoText', { name })}
-                {vendor.payout > 0.005 && t('settle.undoTakeBack', { amount, name })}
+                {vendor.payout > 0.005 &&
+                  t(byTransfer ? 'settle.undoTransfer' : 'settle.undoTakeBack', { amount, name })}
                 {owes && t('settle.undoGiveBack', { amount, name })}
               </p>
               <p>{t(restorableCount > 0 ? 'settle.undoAgain' : 'settle.undoReturned')}</p>
@@ -113,7 +132,7 @@ export function VendorSettlement({
           }
           confirmLabel={t('settle.undoConfirm')}
           loading={isSubmitting}
-          disabled={hasMoney && !moneyBack}
+          disabled={disconnected || (hasMoney && !moneyBack)}
           onConfirm={async (e) => {
             e.preventDefault();
             await onUndo(restorableCount > 0 && restoreItems);
@@ -146,7 +165,7 @@ export function VendorSettlement({
               <Label htmlFor="payout-money-back" className="cursor-pointer leading-snug">
                 {owes
                   ? t('settle.gaveBack', { amount, name })
-                  : t('settle.tookBack', { amount, name })}
+                  : t(byTransfer ? 'settle.transferBack' : 'settle.tookBack', { amount, name })}
               </Label>
             </div>
           )}
@@ -174,7 +193,7 @@ export function VendorSettlement({
   }
 
   const returnCount = itemsToReturn.length;
-  const stillOnSale = runningUntil !== undefined && returnCount > 0;
+  const stillOnSale = runningUntil !== undefined && unsoldItems.length > 0;
 
   return (
     <div className="space-y-4">
@@ -203,8 +222,17 @@ export function VendorSettlement({
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {itemsToReturn.slice(0, MAX_LISTED_ITEMS).map((item) => (
                   <li key={item._id} className="flex items-center gap-2">
-                    <PackageOpen className="h-3.5 w-3.5 shrink-0" />
+                    {item.missing ? (
+                      <SearchX className="h-3.5 w-3.5 shrink-0 text-warning-soft-foreground" />
+                    ) : (
+                      <PackageOpen className="h-3.5 w-3.5 shrink-0" />
+                    )}
                     <span className="truncate">{item.title}</span>
+                    {item.missing && (
+                      <span className="shrink-0 text-warning-soft-foreground">
+                        {t('missing.short')}
+                      </span>
+                    )}
                   </li>
                 ))}
                 {returnCount > MAX_LISTED_ITEMS && (
@@ -212,6 +240,30 @@ export function VendorSettlement({
                 )}
               </ul>
             </>
+          )}
+          {donations.length > 0 && (
+            <div className="mt-3 border-t pt-3" data-testid="settle-donations">
+              <p className="text-sm">
+                <Trans
+                  i18nKey="team.settleStay"
+                  ns="leftovers"
+                  count={donations.length}
+                  values={{ count: donations.length }}
+                  components={{ b: <b /> }}
+                />
+              </p>
+              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                {donations.slice(0, MAX_LISTED_ITEMS).map((item) => (
+                  <li key={item._id} className="flex items-center gap-2">
+                    <Gift className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.title}</span>
+                  </li>
+                ))}
+                {donations.length > MAX_LISTED_ITEMS && (
+                  <li>{t('settle.more', { count: donations.length - MAX_LISTED_ITEMS })}</li>
+                )}
+              </ul>
+            </div>
           )}
         </section>
 
@@ -221,61 +273,11 @@ export function VendorSettlement({
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">
               2
             </span>
-            {owes ? t('settle.collectFee') : t('settle.payOut')}
+            {owes
+              ? t('settle.collectFee')
+              : t(byTransfer ? 'settle.transferTitle' : 'settle.payOut')}
           </h3>
-          <dl className="space-y-1 text-sm tabular-nums">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{t('settle.sold', { count: soldCount })}</dt>
-              <dd className="whitespace-nowrap">{formatPrice(vendor.totalRevenue)} €</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {vendor.feeGroup
-                  ? t(least ? 'settle.commissionGroupLeast' : 'settle.commissionGroup', {
-                      percent: commissionPercent,
-                      least,
-                      group: vendor.feeGroup.label,
-                    })
-                  : t(least ? 'settle.commissionLeast' : 'settle.commission', {
-                      percent: commissionPercent,
-                      least,
-                    })}
-              </dt>
-              <dd className="whitespace-nowrap">
-                {vendor.commission > 0 ? '−' : ''}
-                {formatPrice(vendor.commission)} €
-              </dd>
-            </div>
-            {vendor.receivedDirectly > 0.005 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{t('settle.receivedDirectly')}</dt>
-                <dd className="whitespace-nowrap">−{formatPrice(vendor.receivedDirectly)} €</dd>
-              </div>
-            )}
-            {vendor.intakeFee.total > 0 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">
-                  {t('settle.intakeFee', {
-                    items: vendor.intakeFee.items,
-                    perItem: formatPrice(vendor.intakeFee.perItem),
-                  })}
-                </dt>
-                <dd className="whitespace-nowrap">−{formatPrice(vendor.intakeFee.total)} €</dd>
-              </div>
-            )}
-            {vendor.feeCapCredit > 0 && (
-              <div className="flex justify-between gap-3 text-success-soft-foreground">
-                <dt>{t('settle.feeCap')}</dt>
-                <dd className="whitespace-nowrap">+{formatPrice(vendor.feeCapCredit)} €</dd>
-              </div>
-            )}
-            <div className="flex justify-between gap-3 border-t pt-2 text-base font-bold">
-              <dt>{owes ? t('settle.pays', { name }) : t('settle.payout')}</dt>
-              <dd className={`whitespace-nowrap ${owes ? 'text-destructive' : 'text-primary'}`}>
-                {amount} €
-              </dd>
-            </div>
-          </dl>
+          <SettlementSums vendor={vendor} soldCount={soldCount} percent={commissionPercent} />
         </section>
       </div>
 
@@ -290,7 +292,7 @@ export function VendorSettlement({
         size="lg"
         className="w-full gap-2 md:w-auto"
         onClick={() => setConfirmOpen(true)}
-        disabled={isSubmitting}
+        disabled={isSubmitting || disconnected}
       >
         <Banknote className="h-5 w-5" /> {t('settle.finish')}
       </Button>
@@ -308,26 +310,36 @@ export function VendorSettlement({
                   {t('settle.returnedItems', { count: returnCount })}
                 </li>
               )}
+              {donations.length > 0 && (
+                <li className="flex items-center gap-2">
+                  <Gift className="h-4 w-4 text-primary" />
+                  {t('team.settleDonated', { ns: 'leftovers', count: donations.length })}
+                </li>
+              )}
               <li className="flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-primary" />
+                <PayoutIcon className="h-4 w-4 text-primary" />
                 {settledText}
               </li>
             </ul>
+            {byTransfer && <Notice>{t('settle.transferFirst')}</Notice>}
             {stillOnSale && (
               <Notice
                 variant="warning"
                 title={t('settle.running', { time: endTime(runningUntil) })}
               >
-                {t('settle.stillOnSale', { count: returnCount })}
+                {donations.length > 0
+                  ? t('team.settleOnSale', { ns: 'leftovers', count: unsoldItems.length })
+                  : t('settle.stillOnSale', { count: returnCount })}
               </Notice>
             )}
           </div>
         }
         confirmLabel={isSubmitting ? t('settle.saving') : t('settle.done')}
         loading={isSubmitting}
+        disabled={disconnected}
         onConfirm={async (e) => {
           e.preventDefault();
-          await onSettle();
+          await onSettle(donations.map((item) => item._id));
           setConfirmOpen(false);
         }}
       />

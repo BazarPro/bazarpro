@@ -270,6 +270,12 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
     end_event(&db, desk.event, "13 months").await;
     exec(
         &db,
+        "UPDATE events SET welcome_text = 'Ruf mich an: 0151 1234567' WHERE id = $1",
+        desk.event,
+    )
+    .await;
+    exec(
+        &db,
         "WITH task AS (
            INSERT INTO volunteer_tasks (event_id, title, starts, ends, capacity, supplies, variants, instructions)
            VALUES ($1, 'Kasse', 1, 2, 1, false, '{}', '') RETURNING id, event_id)
@@ -311,6 +317,7 @@ async fn after_a_year_the_bazaar_is_only_for_its_team_and_loses_its_content(db: 
         "SELECT count(*) FROM event_location_categories WHERE event_id = $1",
         "SELECT count(*) FROM event_products WHERE event_id = $1 AND internal_note IS NOT NULL",
         "SELECT count(*) FROM events WHERE id = $1 AND logistics_note IS NOT NULL",
+        "SELECT count(*) FROM events WHERE id = $1 AND welcome_text IS NOT NULL",
     ] {
         assert_eq!(count(&db, sql, desk.event).await, 0, "{sql}");
     }
@@ -551,8 +558,10 @@ async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
     let desk = Desk::new(db.clone(), json!({})).await;
     let walk_in: Uuid = scalar!(
         &db,
-        "INSERT INTO users (name, contact_email, phone, status, managed_by_event_id)
-         VALUES ('Walk', 'walk@example.org', '0731', 'active', $1) RETURNING id",
+        "INSERT INTO users (name, contact_email, phone, street, zip_code, city, country, status,
+           managed_by_event_id)
+         VALUES ('Walk', 'walk@example.org', '0731', 'Gasse 1', '89073', 'Ulm', 'DE', 'active', $1)
+         RETURNING id",
         desk.event
     );
     end_event(&db, desk.event, "4 months").await;
@@ -602,6 +611,7 @@ async fn old_data_without_a_bazaar_is_cleaned_up(db: PgPool) {
         count(
             &db,
             "SELECT count(*) FROM users WHERE id = $1 AND contact_email IS NULL AND phone IS NULL
+               AND street IS NULL AND zip_code IS NULL AND city IS NULL AND country IS NULL
                AND name = 'Walk'",
             walk_in
         )

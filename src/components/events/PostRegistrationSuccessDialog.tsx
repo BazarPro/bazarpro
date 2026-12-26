@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuthState, useQuery } from '../../lib/api/react';
+import { useAuthState, useOptionalQuery, useQuery } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import {
   Dialog,
@@ -11,6 +11,7 @@ import {
   DialogFooter,
 } from '../ui/dialog';
 import { Button } from '../ui/button';
+import { WelcomeText } from './WelcomeText';
 import { Package, PlusCircle, CheckCircle2, ScanLine } from 'lucide-react';
 import type { Id } from '../../lib/api/types';
 import { getItemRegistrationState } from '../../shared/eventFeatures';
@@ -37,6 +38,8 @@ export function PostRegistrationSuccessDialog({
   const products = useQuery(api.products.getMyProducts, isAuthenticated ? {} : 'skip');
 
   const event = useQuery(api.events.getEvent, { id: eventId });
+
+  const welcome = useOptionalQuery(api.eventSeller.getWelcome, { eventId });
 
   const hasProducts = products && products.length > 0;
   // Brought to a bazaar before: their labels are there already
@@ -103,6 +106,8 @@ export function PostRegistrationSuccessDialog({
             />
           </DialogDescription>
         </DialogHeader>
+
+        {welcome && <WelcomeText text={welcome} />}
 
         {!itemsClosed && (
           <div className="grid gap-4 py-4">

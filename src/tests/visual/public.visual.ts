@@ -10,8 +10,9 @@ import {
   SKI_BAZAAR,
   YARD_SALE,
   BIKE_MARKET,
+  answerWith,
 } from './fixtures';
-import type { Page } from '@playwright/test';
+import { VISUAL_NOW } from './clock';
 
 /**
  * What visitors see in the app without an account: the start pages of instances without a
@@ -26,6 +27,7 @@ const PAGES = [
   ['imprint', '/imprint'],
   ['not-found', '/gibt-es-nicht'],
   ['invite-invalid', '/invite/ungueltiger-link'],
+  ['volunteer-link-invalid', '/volunteer/ungueltiger-link'],
   ['unsubscribe-without-link', '/benachrichtigungen/abbestellen'],
 ] as const;
 
@@ -37,17 +39,57 @@ for (const [name, path] of PAGES) {
   });
 }
 
-/**
- * Changes the backend's answer to `query` in this browser only: the other tests share the
- * database.
- */
-async function answerWith(page: Page, query: string, changes: Record<string, unknown>) {
-  await page.route(`**/api/query/${query}`, async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    await route.fulfill({ response, json: { ...body, value: { ...body.value, ...changes } } });
+test('helping without an account', async ({ page }) => {
+  const at = (day: number, hour: number) => VISUAL_NOW + day * 86_400_000 + (hour - 11) * 3_600_000;
+  const task = { supplies: false, free: 3, variants: {} };
+  const tasks = [
+    { ...task, id: 'a', title: 'Aufbau und Tische stellen', starts: at(6, 17), ends: at(6, 19) },
+    { ...task, id: 'b', title: 'Annahme', starts: at(6, 18), ends: at(6, 20) },
+    { ...task, id: 'c', title: 'Kasse', starts: at(7, 9), ends: at(7, 12), free: 0 },
+    {
+      ...task,
+      id: 'd',
+      title: 'Kuchen fürs Buffet',
+      starts: at(7, 9),
+      ends: at(7, 14),
+      supplies: true,
+      variants: { Apfelkuchen: 1, Marmorkuchen: 2 },
+    },
+  ];
+  const event = {
+    title: 'Kinderbasar im Gemeindehaus',
+    place: 'Gemeindehaus, Kirchplatz 3, 89077 Ulm',
+    startDate: at(7, 9),
+    endDate: at(7, 14),
+  };
+  await answerWith(page, 'volunteerGuests.getByLink', { event, open: true, tasks });
+  await page.goto('/volunteer/beispiel');
+  await page.getByRole('checkbox', { name: /^Aufbau/ }).click();
+  await page.getByRole('checkbox', { name: /Kuchen/ }).click();
+  await snap(page, 'public-volunteer-link');
+
+  const mine = { event, contact: 'basar@example.org', name: 'Eva Beispiel', link: 'beispiel' };
+  const [setup, intake, , cake] = tasks;
+  await answerWith(page, 'volunteerGuests.getMine', {
+    ...mine,
+    email: 'eva@example.org',
+    wishes: [
+      { ...setup, variant: null, possible: true },
+      { ...cake, variant: 'Marmorkuchen', possible: false },
+    ],
+    entries: [
+      {
+        ...intake,
+        instructions: 'Treffpunkt am Hintereingang, bitte feste Schuhe anziehen.',
+        variant: null,
+        confirmed: false,
+      },
+    ],
   });
-}
+  await page.goto('/volunteer/confirm/beispiel');
+  await expect(page.getByRole('button', { name: 'Ja, ich helfe mit' })).toBeVisible();
+  await snap(page, 'public-volunteer-confirm');
+});
 
 test('start page of the demo', async ({ page }) => {
   await answerWith(page, 'featureFlags.get', { is_demo_mode: true });
@@ -126,6 +168,23 @@ test('bazaar search', async ({ page }) => {
   await page.goto('/bazaars?q=Zzyzx');
   await page.waitForLoadState('networkidle');
   await snap(page, 'public-search-nothing-found');
+});
+
+test('bazaar search: the map', async ({ page }) => {
+  await page.goto('/bazaars?q=Ulm&km=100&view=map');
+  await expect(page.getByRole('group', { name: /^Karte der gefundenen Basare/ })).toBeVisible();
+  // The point of the place searched for pulses a few times
+  await page.waitForLoadState('networkidle');
+  await snap(page, 'public-search-map');
+  // A marker of several bazaars first goes closer to them
+  const marker = page.locator('[aria-pressed="false"].absolute:not([aria-hidden])').first();
+  await expect(async () => {
+    await marker.click();
+    await expect(page.getByRole('region', { name: 'Ausgewählte Basare' })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+  await snap(page, 'public-search-map-card');
 });
 
 const BAZAARS = [

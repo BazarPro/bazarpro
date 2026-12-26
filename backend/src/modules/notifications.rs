@@ -12,7 +12,9 @@ use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
-use crate::mail::{Detail, DetailStyle, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe};
+use crate::mail::{
+    Detail, DetailStyle, Entry, Link, NOTIFICATION_JOB, NotificationMail, Unsubscribe,
+};
 use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
@@ -40,16 +42,19 @@ pub enum Category {
     Buyer,
     Reminders,
     Organizer,
+    /// New bazaars and opened registrations near the place the user saved (`bazaar_alerts`)
+    Nearby,
 }
 
 impl Category {
-    pub const ALL: [Category; 6] = [
+    pub const ALL: [Category; 7] = [
         Self::Sales,
         Self::Offers,
         Self::Questions,
         Self::Buyer,
         Self::Reminders,
         Self::Organizer,
+        Self::Nearby,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -60,6 +65,7 @@ impl Category {
             Self::Buyer => "buyer",
             Self::Reminders => "reminders",
             Self::Organizer => "organizer",
+            Self::Nearby => "nearby",
         }
     }
 
@@ -72,6 +78,7 @@ impl Category {
             Self::Buyer => "Meine Vorschläge und Fragen",
             Self::Reminders => "Erinnerungen zum Basar",
             Self::Organizer => "Nachrichten vom Veranstalter",
+            Self::Nearby => "Neue Basare in deiner Nähe",
         }
     }
 
@@ -122,12 +129,16 @@ pub struct Content {
     pub paragraphs: Vec<String>,
     pub details: Vec<Detail>,
     pub detail_style: DetailStyle,
+    /// Several things the mail is about, each with its own link
+    pub entries: Vec<Entry>,
     pub link: Option<Link>,
     /// A second way on, shown as a plain link
     pub more: Option<Link>,
     pub footnote: Option<String>,
     /// Kind of email the user can switch off; without, the email is always sent
     pub category: Option<Category>,
+    /// A decision of the moderation or the answer to a report: banned accounts get it too
+    pub moderation: bool,
 }
 
 /// Translator for one language, passed to the content builders: `t("sale.subject", &[…])`.
@@ -206,8 +217,10 @@ pub fn wants_email(prefs: &Value, category: Option<Category>) -> bool {
 }
 
 /// Where notifications for a user go: login email, or the contact email of a walk-in seller.
-fn address(recipient: &Recipient) -> Option<String> {
-    if is_blocked(recipient.status.as_deref()) {
+/// Banned accounts only hear of decisions of the moderation.
+fn address(recipient: &Recipient, moderation: bool) -> Option<String> {
+    let status = recipient.status.as_deref();
+    if is_blocked(status) && !(moderation && status == Some("banned")) {
         return None;
     }
     recipient
@@ -240,8 +253,23 @@ pub async fn notify_user_at_event(
     reason: Option<&str>,
     delay: Duration,
 ) -> AppResult<()> {
+    queue_for_user(ctx, user, content, area, event, reason, delay).await?;
+    Ok(())
+}
+
+/// `notify_user_at_event` with the job of the mail, for a mail that may be taken back before
+/// it goes out; None when the user gets none.
+pub async fn queue_for_user(
+    ctx: &mut Ctx,
+    user: Uuid,
+    content: impl Fn(T) -> Content,
+    area: Option<Area>,
+    event: Option<Uuid>,
+    reason: Option<&str>,
+    delay: Duration,
+) -> AppResult<Option<Uuid>> {
     let Some(recipient) = recipient(ctx, user).await? else {
-        return Ok(());
+        return Ok(None);
     };
     // Walk-in sellers cannot log in, so they never see a marker
     if let Some(area) = area
@@ -251,11 +279,10 @@ pub async fn notify_user_at_event(
         add_tagged_notice(ctx, user, area, event, reason).await?;
     }
     match prepare(user, &recipient, &content) {
-        Some(mail) => {
-            crate::jobs::enqueue(ctx.conn(), NOTIFICATION_JOB, &mail, Utc::now() + delay).await?;
-            Ok(())
-        }
-        None => Ok(()),
+        Some(mail) => Ok(Some(
+            crate::jobs::enqueue(ctx.conn(), NOTIFICATION_JOB, &mail, Utc::now() + delay).await?,
+        )),
+        None => Ok(None),
     }
 }
 
@@ -265,6 +292,16 @@ pub async fn notify_users(
     ctx: &mut Ctx,
     users: &[Uuid],
     content: impl Fn(T) -> Content,
+    gap: Duration,
+) -> AppResult<()> {
+    notify_each(ctx, users, |_, t| content(t), gap).await
+}
+
+/// `notify_users` with a mail of their own for each: `content` gets the index in `users`.
+pub async fn notify_each(
+    ctx: &mut Ctx,
+    users: &[Uuid],
+    content: impl Fn(usize, T) -> Content,
     gap: Duration,
 ) -> AppResult<()> {
     if users.is_empty() {
@@ -286,7 +323,7 @@ pub async fn notify_users(
         .iter()
         .enumerate()
         .filter_map(|(index, user)| {
-            let mail = prepare(*user, recipients.get(user)?, &content)?;
+            let mail = prepare(*user, recipients.get(user)?, &|t| content(index, t))?;
             Some((mail, now + gap * index as i32))
         })
         .collect();
@@ -300,10 +337,10 @@ fn prepare(
     recipient: &Recipient,
     content: &impl Fn(T) -> Content,
 ) -> Option<NotificationMail> {
-    let to = address(recipient)?;
     let locale = recipient.locale.unwrap_or_default();
     let t = T(locale);
     let mail = content(t);
+    let to = address(recipient, mail.moderation)?;
     if !wants_email(&recipient.notification_prefs, mail.category) {
         return None;
     }
@@ -323,9 +360,11 @@ fn prepare(
         paragraphs: mail.paragraphs,
         details: mail.details,
         detail_style: mail.detail_style,
+        entries: mail.entries,
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,
+        moderation: mail.moderation,
         locale,
         unsubscribe,
     })
@@ -370,8 +409,19 @@ pub async fn notify_address(
     locale: Locale,
     content: impl Fn(T) -> Content,
 ) -> AppResult<()> {
+    notify_address_later(ctx, to, locale, content, Duration::zero()).await
+}
+
+/// `notify_address` for one of many mails: `delay` spreads them, as in `notify_user`.
+pub async fn notify_address_later(
+    ctx: &mut Ctx,
+    to: String,
+    locale: Locale,
+    content: impl Fn(T) -> Content,
+    delay: Duration,
+) -> AppResult<()> {
     let mail = content(T(locale));
-    queue(ctx, None, to, locale, mail, None, Duration::zero()).await
+    queue(ctx, None, to, locale, mail, None, delay).await
 }
 
 async fn queue(
@@ -391,9 +441,11 @@ async fn queue(
         paragraphs: mail.paragraphs,
         details: mail.details,
         detail_style: mail.detail_style,
+        entries: mail.entries,
         link: mail.link,
         more: mail.more,
         footnote: mail.footnote,
+        moderation: mail.moderation,
         locale,
         unsubscribe,
     };

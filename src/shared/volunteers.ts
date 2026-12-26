@@ -3,6 +3,7 @@ import type { HelperPermission, Locale } from './constants';
 import {
   berlinDayAt,
   berlinMinutes,
+  berlinOffsetHours,
   berlinStartOfDay,
   formatBerlinDate,
   formatBerlinRange,
@@ -30,6 +31,10 @@ export type TaskDetails = {
   variants: Record<string, number>;
   /** What who does the shift may do in the app */
   permissions: HelperPermission[];
+  /** Sellers see it and sign up alone */
+  sellers: boolean;
+  /** People without an account sign up through the link of the plan */
+  external: boolean;
 };
 export type VolunteerTask = TaskDetails & {
   id: string;
@@ -41,6 +46,8 @@ export type VolunteerEntry = {
   taskId: string;
   userId: Id<'users'> | null;
   guest: string | null;
+  /** Of a guest who signed up through the link; none when the team wrote them down */
+  guestEmail?: string | null;
   variant: string | null;
   confirmed: boolean;
   /** The rights of the shift apply: put down by the organizer, or released by them */
@@ -56,7 +63,46 @@ export type VolunteerAction =
   | { type: 'delete' | 'leave'; id: string }
   | { type: 'join'; id: string; seller?: string; guest?: string; variant?: string }
   | { type: 'confirm'; id: string; confirmed: boolean }
-  | { type: 'release'; id: string; released: boolean };
+  | { type: 'release'; id: string; released: boolean }
+  | { type: 'external'; ids: string[]; external: boolean };
+
+/** The bazaar as somebody with only a link sees it */
+export type GuestEvent = { title: string; place: string; startDate: number; endDate: number };
+/** A task opened to people without an account: times and places left, nobody's name */
+export type GuestTask = {
+  id: string;
+  title: string;
+  starts: number;
+  ends: number;
+  supplies: boolean;
+  free: number;
+  /** Left of each variety */
+  variants: Record<string, number>;
+};
+export type GuestPlan = { event: GuestEvent; open: boolean; tasks: GuestTask[] };
+export type GuestWish = { task: string; variant?: string };
+export type GuestEntry = {
+  id: string;
+  title: string;
+  starts: number;
+  ends: number;
+  supplies: boolean;
+  instructions: string;
+  variant: string | null;
+  confirmed: boolean;
+};
+/** What the link in the mail to a guest shows */
+export type GuestSignup = {
+  event: GuestEvent;
+  contact: string;
+  name: string;
+  email: string;
+  /** Not confirmed yet */
+  wishes: (GuestTask & { variant: string | null; possible: boolean })[];
+  entries: GuestEntry[];
+  /** The link of the plan, while it is open */
+  link: string | null;
+};
 
 /** How many of a variety are promised already */
 export function takenOf(task: VolunteerTask, variant: string): number {
@@ -82,14 +128,14 @@ export function staffing(tasks: VolunteerTask[]) {
 }
 
 /** "9:00–11:00", with the days when it goes past midnight */
-export function taskTime(task: Pick<TaskDetails, 'starts' | 'ends'>, locale: Locale): string {
+export function taskTime(task: { starts: number; ends: number }, locale: Locale): string {
   return formatBerlinDate(task.starts) === formatBerlinDate(task.ends)
     ? `${formatBerlinTime(task.starts)}–${formatBerlinTime(task.ends)}`
     : formatBerlinRange(task.starts, task.ends, locale);
 }
 
 /** The tasks in order, one group per day */
-export function byDay<T extends TaskDetails>(tasks: T[], locale: Locale) {
+export function byDay<T extends { starts: number }>(tasks: T[], locale: Locale) {
   const days: { day: string; tasks: T[] }[] = [];
   for (const task of tasks) {
     const day = formatBerlinDate(task.starts, locale);
@@ -148,6 +194,8 @@ export function suggestedTasks(
         variants: {},
         permissions: [],
         supplies: false,
+        sellers: true,
+        external: false,
       });
   }
   add(labels.setup, direct ? intake : intake - hour, direct ? (l?.dropoffEnd ?? start) : intake, 4);
@@ -176,25 +224,116 @@ export function splitTask(task: TaskDetails, minutes: number) {
   return rows;
 }
 
-// Copy only the schedule. Keep the local wall clock across daylight saving changes.
-export function copyTasks(plan: VolunteerPlan, source: number, target: number): TaskDetails[] {
-  const offset = target - source;
-  const move = (date: number) =>
-    date +
-    offset +
-    (new Date(date + offset).getTimezoneOffset() -
-      new Date(date).getTimezoneOffset() -
-      new Date(target).getTimezoneOffset() +
-      new Date(source).getTimezoneOffset()) *
-      60000;
-  return plan.tasks.map(({ starts, ends, ...task }) => ({
+type EventTimes = Pick<PlanningEvent, 'startDate' | 'endDate' | 'sellerLogistics'>;
+export type PhaseName = 'dropoff' | 'sale' | 'pickup';
+type Phase = { name: PhaseName; starts: number; ends: number };
+
+/** Drop-off, the sale of each day and pickup; without own times an hour before and after. */
+export function phasesOf({ startDate, endDate, sellerLogistics: l }: EventTimes): Phase[] {
+  const phases: Phase[] = [
+    {
+      name: 'dropoff',
+      starts: l?.dropoffStart ?? startDate - hour,
+      ends: l?.dropoffEnd ?? startDate,
+    },
+    ...openingHours(startDate, endDate).map((day) => ({ name: 'sale' as const, ...day })),
+    { name: 'pickup', starts: l?.pickupStart ?? endDate, ends: l?.pickupEnd ?? endDate + hour },
+  ];
+  return phases.filter(({ starts, ends }) => ends > starts);
+}
+
+type Span = { starts: number; ends: number };
+const contains = (outer: Span, inner: Span) =>
+  outer.starts <= inner.starts && inner.ends <= outer.ends;
+const overlap = (a: Span, b: Span) => Math.min(a.ends, b.ends) - Math.max(a.starts, b.starts);
+
+/** The phase a task lies in completely; none for setting up, clearing up and the like */
+export const phaseOf = (task: Span, event: EventTimes): PhaseName | undefined =>
+  phasesOf(event).find((phase) => contains(phase, task))?.name;
+
+/** Whether a task that belongs to a phase reaches beyond it, on every day */
+export const leavesPhase = (task: Span, name: PhaseName, event: EventTimes) =>
+  !phasesOf(event).some((phase) => phase.name === name && contains(phase, task));
+
+const QUARTER = 15 * 60000;
+
+/** As long after `to` as `date` is after `from` on the clock, across daylight saving changes */
+function moveClock(date: number, from: number, to: number): number {
+  const moved = date + to - from;
+  const change =
+    berlinOffsetHours(date) -
+    berlinOffsetHours(from) -
+    berlinOffsetHours(moved) +
+    berlinOffsetHours(to);
+  return moved + change * hour;
+}
+
+/**
+ * The schedule of an earlier bazaar for a new one, without who signed up. A task moves with the
+ * phase it was in, and gets longer or shorter with it (#476): the checkout covers the whole
+ * sale again, the pickup starts with the pickup. Before, after and in between it keeps its
+ * distance. Bazaars with another number of days have no days to match, there all moves with
+ * the start. `phase` is where the task was, to notice when it is not there any more.
+ */
+export function copyTasks(
+  plan: VolunteerPlan,
+  source: EventTimes,
+  target: EventTimes
+): (TaskDetails & { phase?: PhaseName })[] {
+  const [before, after] = [phasesOf(source), phasesOf(target)];
+  const days = (phases: Phase[]) => phases.filter(({ name }) => name === 'sale');
+  const pairs =
+    days(before).length === days(after).length
+      ? before.flatMap((from) => {
+          const index = before.filter(({ name }) => name === from.name).indexOf(from);
+          const to = after.filter(({ name }) => name === from.name)[index];
+          return to ? [{ from, to }] : [];
+        })
+      : [];
+
+  function move(task: Span): Span {
+    if (pairs.length === 0) {
+      const [starts, ends] = [task.starts, task.ends].map((date) =>
+        moveClock(date, source.startDate, target.startDate)
+      );
+      return { starts, ends };
+    }
+    const home = pairs.reduce((best, pair) =>
+      overlap(pair.from, task) > overlap(best.from, task) ? pair : best
+    );
+    const point = (date: number) => {
+      const at = { starts: date, ends: date };
+      const pair = contains(home.from, at) ? home : pairs.find(({ from }) => contains(from, at));
+      if (!pair) {
+        const [from, to] = pairs
+          .flatMap(({ from, to }) => [
+            [from.starts, to.starts],
+            [from.ends, to.ends],
+          ])
+          .reduce((a, b) => (Math.abs(b[0] - date) < Math.abs(a[0] - date) ? b : a));
+        return moveClock(date, from, to);
+      }
+      const { from, to } = pair;
+      const [length, next] = [from.ends - from.starts, to.ends - to.starts];
+      if (date === from.ends) return to.ends;
+      if (date === from.starts || length === next) return moveClock(date, from.starts, to.starts);
+      const scaled = to.starts + ((date - from.starts) / length) * next;
+      return Math.min(to.ends, Math.max(to.starts, Math.round(scaled / QUARTER) * QUARTER));
+    };
+    const starts = point(task.starts);
+    return { starts, ends: Math.max(point(task.ends), starts + QUARTER) };
+  }
+
+  return plan.tasks.map((task) => ({
     title: task.title,
-    starts: move(starts),
-    ends: move(ends),
+    ...move(task),
     supplies: task.supplies,
     variants: task.variants,
     instructions: task.instructions,
     capacity: task.capacity,
     permissions: task.permissions,
+    sellers: task.sellers,
+    external: task.external,
+    phase: phaseOf(task, source),
   }));
 }

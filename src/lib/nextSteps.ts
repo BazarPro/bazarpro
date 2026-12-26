@@ -1,5 +1,8 @@
 import type { NextStep } from '../components/ui/next-steps';
-import type { VendorWithCalculations } from './api/types';
+import type { EventOverview } from './api/types';
+import type { HelperPermission } from '../shared/constants';
+import { eventPhase } from '../shared/eventPhase';
+import { intakeStart } from './intakeTime';
 
 /**
  * At most one step is due now: the first one marked. Two rules may hold at once, e.g. no
@@ -22,13 +25,55 @@ export interface OrganizerStepState {
   lapsed?: boolean;
 }
 
-/** How far the settlement is: only sellers with sales or fees count (#330). */
-export function settlementProgress(vendors: Pick<VendorWithCalculations, 'hasMoney' | 'paid'>[]) {
-  const withMoney = vendors.filter((vendor) => vendor.hasMoney);
+/** What `organizerStepStates` needs of the overview's figures. */
+export function stepFigures({ promoted, sellers, toSettle, settled, items }: EventOverview) {
   return {
-    toSettle: withMoney.length,
-    settled: withMoney.filter((vendor) => vendor.paid).length,
+    promoted,
+    sellers,
+    toSettle,
+    settled,
+    products: items.total,
+    waiting: items.announced,
+    accepted: items.available + items.sold,
   };
+}
+
+/**
+ * Which steps the viewer may take (#481): the overview and the menu offer a helper only those
+ * the organizer allows them.
+ */
+export function stepsAllowed(
+  canLead: boolean,
+  can: (permission: HelperPermission) => boolean
+): Record<OrganizerStep, boolean> {
+  return {
+    promote: canLead,
+    sellers: canLead,
+    intake: can('intake'),
+    sale: can('sale'),
+    settle: can('payout'),
+  };
+}
+
+export type FiguresPhase = 'prepare' | 'intake' | 'sale' | 'wrapUp';
+
+/**
+ * Which figures matter now on the bazaar's overview (#431). By the start and end like
+ * everywhere; before the start the intake runs once its time has come, not with the first
+ * item taken in: that may be weeks before (#490).
+ */
+export function figuresPhase(
+  event: {
+    startDate: number;
+    endDate: number;
+    sellerLogistics?: { dropoffStart?: number | undefined } | undefined;
+  },
+  now: number
+): FiguresPhase {
+  const phase = eventPhase(event, now);
+  if (phase === 'ended') return 'wrapUp';
+  if (phase === 'running') return 'sale';
+  return intakeStart(event) <= now ? 'intake' : 'prepare';
 }
 
 /**
@@ -39,16 +84,21 @@ export function organizerStepStates({
   now,
   startDate,
   endDate,
+  intakeStarts,
   promoted,
   sellers,
   toSettle,
   settled,
   products,
   waiting,
+  accepted = 0,
+  allowed,
 }: {
   now: number;
   startDate: number;
   endDate: number;
+  /** When items are handed in (intakeStart): what comes in weeks before is no intake yet */
+  intakeStarts: number;
   promoted: boolean;
   sellers: number;
   /** Sellers with sales or fees to settle (#330), and of them those already settled */
@@ -57,14 +107,22 @@ export function organizerStepStates({
   /** Items of the bazaar, and of them those announced but not handed in yet */
   products: number;
   waiting: number;
+  /** Items the team took in */
+  accepted?: number;
+  /** The steps the viewer may take; only one of these is due for them */
+  allowed?: Record<OrganizerStep, boolean>;
 }): Record<OrganizerStep, OrganizerStepState> {
   const hasStarted = startDate <= now;
   const hasEnded = endDate < now;
+  const intakeRuns = hasStarted || intakeStarts <= now;
+  // More may be announced and handed in until then
+  const allTakenIn = intakeRuns && products > 0 && waiting === 0;
   const states: Record<OrganizerStep, OrganizerStepState> = {
     promote: {
       done: promoted,
-      // First thing to do: sellers and visitors need to hear of the bazaar
-      current: !hasStarted && !promoted,
+      // First thing to do: sellers and visitors need to hear of the bazaar. Once items are
+      // handed in, the intake is what matters
+      current: !hasStarted && !promoted && !(intakeRuns && accepted > 0),
       lapsed: hasStarted,
     },
     sellers: {
@@ -72,18 +130,19 @@ export function organizerStepStates({
       current: !hasStarted && promoted && sellers === 0,
     },
     intake: {
-      done: products > 0 && waiting === 0,
-      current: !hasStarted && sellers > 0,
+      done: allTakenIn,
+      current: !hasStarted && sellers > 0 && !allTakenIn,
     },
-    sale: { done: hasEnded, current: hasStarted && !hasEnded },
+    // Everything is there: the sale comes next, also before it starts
+    sale: { done: hasEnded, current: !hasEnded && (hasStarted || allTakenIn) },
     settle: {
       // Until the end further sellers may get something to settle
       done: hasEnded && sellers > 0 && settled === toSettle,
       current: hasEnded && settled < toSettle,
     },
   };
-  // One step at most is due now: the first one
-  const first = ORGANIZER_STEPS.find((step) => states[step].current);
+  // One step at most is due now: the first one the viewer may take
+  const first = ORGANIZER_STEPS.find((step) => states[step].current && (allowed?.[step] ?? true));
   for (const step of ORGANIZER_STEPS) states[step].current = step === first;
   return states;
 }

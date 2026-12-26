@@ -36,12 +36,14 @@ test('mixed cart gives the buyer only the selected proof and shares contact on c
   const { eventId, products, title } = createShowcase(info, 'Kaufnachweis');
   await configure(page, eventId);
   await add(page, products.mtb);
+  // Its price is agreed with a buyer, so the desk asks first
+  await page.getByRole('button', { name: 'Ja, 330,00 €' }).click();
   await add(page, products.kids);
   const picker = page.locator('details').filter({ hasText: 'Kaufnachweise' });
   await expect(picker.getByLabel(/Mountainbike/)).toBeChecked();
   await expect(picker.getByLabel(/Kinderrad/)).not.toBeChecked();
   await picker.getByLabel(/Fahrradcodierung/).fill('EIN-12345');
-  await page.getByLabel('452,00 € erhalten').check();
+  await page.getByLabel('402,00 € erhalten').check();
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   const link = page.getByRole('link', { name: 'Kaufnachweise' });
   await expect(link).toHaveAttribute('href', /\/proof#.+/);
@@ -50,7 +52,7 @@ test('mixed cart gives the buyer only the selected proof and shares contact on c
     await buyer.goto((await link.getAttribute('href'))!);
     await expect(buyer.getByRole('article')).toHaveCount(1);
     await expect(buyer.getByRole('article')).toContainText('EIN-12345');
-    await expect(buyer.getByRole('article')).toContainText('380,00 €');
+    await expect(buyer.getByRole('article')).toContainText('330,00 €');
     await expect(buyer.getByText(/Kinderrad/)).toHaveCount(0);
     await buyer.getByLabel('Vor- und Nachname').fill('Erika Beispiel');
     await buyer.getByLabel('E-Mail-Adresse', { exact: true }).fill('erika@example.org');

@@ -49,9 +49,48 @@
     "labelsMissing_other": "{{count}} Artikel haben noch kein gedrucktes Etikett.",
     "printMissing": "Fehlende Etiketten drucken"
   },
+  "itemPlaces": {
+    "total": "noch {{count}} von {{limit}} Artikeln möglich",
+    "category": "{{category}}: noch {{count}} von {{limit}}",
+    "over_one": "{{count}} Artikel zu viel (höchstens {{limit}})",
+    "over_other": "{{count}} Artikel zu viel (höchstens {{limit}})",
+    "categoryOver": "{{category}}: {{count}} zu viel (höchstens {{limit}})",
+    "full": "Du darfst hier höchstens {{limit}} Artikel anmelden. Mehr geht nicht.",
+    "categoryFull": "Aus „{{category}}“ darfst du hier höchstens {{limit}} Artikel anmelden. Mehr geht nicht."
+  },
   "header": {
     "title": "Meine Artikel",
-    "newProduct": "Neuer Artikel"
+    "newProduct": "Neuer Artikel",
+    "import": "Aus Tabelle importieren",
+    "more": "Weitere Aktionen"
+  },
+  "myImport": {
+    "title": "Artikel aus einer Tabelle importieren",
+    "text": "Wähle deine Excel- oder CSV-Datei. Die erste Zeile enthält die Spaltennamen. Die Artikel landen unter „Meine Artikel“, noch bei keinem Basar.",
+    "sampleHint": "Noch keine Tabelle?",
+    "sampleButton": "Beispieldatei herunterladen",
+    "item": "Artikel",
+    "price": "Preis",
+    "all": "Alle Zeilen auswählen",
+    "duplicates_one": "{{count}} Zeile steht schon weiter oben in der Datei",
+    "duplicates_other": "{{count}} Zeilen stehen schon weiter oben in der Datei",
+    "duplicatesText": "Hast du die Artikel wirklich mehrfach, lass die Haken stehen.",
+    "duplicatesOff": "Doppelte abwählen",
+    "sameAs": "Wie Zeile {{line}}",
+    "done_one": "{{count}} Artikel importiert",
+    "done_other": "{{count}} Artikel importiert",
+    "next": "Als Nächstes kannst du sie bei einem Basar anmelden.",
+    "sample": {
+      "file": "Artikel-Beispiel.csv",
+      "title": "Titel",
+      "price": "Preis",
+      "size": "Größe",
+      "category": "Kategorie",
+      "condition": "Zustand",
+      "description": "Beschreibung",
+      "item": "Beispielartikel {{number}}",
+      "note": "blau, kaum getragen"
+    }
   },
   "empty": {
     "title": "Keine Artikel gefunden",
@@ -70,8 +109,6 @@
     "offers_other": "{{count}} Preisvorschläge",
     "questions_one": "{{count}} offene Frage",
     "questions_other": "{{count}} offene Fragen",
-    "payout": "Auszahlung an dich: {{amount}} €",
-    "receivedDirectly": "Direkt erhalten, abzüglich Provision: {{amount}} €",
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "deleteTitle": "„{{title}}“ löschen?",
@@ -86,16 +123,12 @@
     "size": "Gr. {{size}}",
     "labelMissing": "Etikett fehlt"
   },
-  "discount": {
-    "button": "Rabatt",
-    "from": "Rabatt ab {{time}} Uhr"
-  },
   "bulkEvents": {
     "title_one": "Basare für {{count}} Artikel festlegen",
     "title_other": "Basare für {{count}} Artikel festlegen",
     "choose_one": "Wähle die Basare, bei denen du diesen Artikel anbieten möchtest",
     "choose_other": "Wähle die Basare, bei denen du diese Artikel anbieten möchtest",
-    "warning": "Achtung: Der Basarszuordnung wird für alle ausgewählten Artikel auf die hier getroffene Auswahl überschrieben."
+    "warning": "Achtung: Die Basarzuordnung wird für alle ausgewählten Artikel auf die hier getroffene Auswahl überschrieben."
   },
   "form": {
     "titleTooShort": "Der Titel muss mindestens 3 Zeichen haben",
@@ -107,18 +140,20 @@
     "minimumAbovePrice": "Der Mindestpreis muss unter dem Preis liegen",
     "imageRequired": "Mindestens ein Bild ist erforderlich",
     "locked": "Artikel ist gesperrt und kann nicht bearbeitet werden",
+    "goneHint": "Der Artikel ist verkauft oder gespendet und lässt sich nicht mehr bearbeiten.",
+    "handedInHint": "Der Artikel ist beim Basar angenommen. Beschreibung, Fotos, Verhandeln und weitere Basare kannst du weiter ändern. Der Rest ist bis zur Rückgabe fest.",
+    "leaveTitle": "Ohne Speichern verlassen?",
+    "leaveText": "Deine Änderungen an diesem Artikel sind noch nicht gespeichert.",
+    "leave": "Verlassen",
     "updated": "Artikel erfolgreich aktualisiert",
     "created": "Artikel erstellt",
     "saveFailed": "Artikel konnte nicht gespeichert werden",
     "notFound": "Artikel nicht gefunden",
     "editTitle": "Artikel bearbeiten",
     "newTitle": "Neuen Artikel erstellen",
-    "lockedHint": "Gesperrt, solange der Artikel bei einem Basar angenommen ist oder wenn er verkauft wurde. Nach der Rückgabe kannst du ihn wieder bearbeiten.",
     "saveChanges": "Änderungen speichern",
     "create": "Artikel erstellen",
     "delete": "Artikel löschen",
-    "confirmTitle": "Bist du sicher?",
-    "confirmDelete": "Diese Aktion kann nicht rückgängig gemacht werden. Der Artikel wird dauerhaft aus deinem Katalog und von allen Events entfernt.",
     "deleteAction": "Löschen",
     "name": "Titel *",
     "namePlaceholder": "z. B. Winterjacke blau, Größe 128",
@@ -145,8 +180,13 @@
     "minimumHint": "Käufer sehen ihn nicht. Die Kasse darf bis zu diesem Preis heruntergehen.",
     "events": "Angeboten bei Basar",
     "eventsHint": "Wähle die Basare, bei denen du diesen Artikel anbieten möchtest",
+    "noBazaar": "Du bist für keinen kommenden Basar angemeldet",
+    "noBazaarText": "Sobald du bei einem dabei bist, ordnest du deine Artikel hier zu.",
+    "findBazaar": "Basar finden",
+    "applicationRuns": "Deine Bewerbung läuft noch",
+    "applicationRunsText": "Sobald du einen Platz bei „{{event}}“ hast, ordnest du deine Artikel hier zu.",
     "ended": "(Beendet)",
-    "eventsLater": "Du kannst den Artikel auch später einem Basar zuordnen",
+    "eventsLater": "Du kannst den Artikel auch später einem Basar zuordnen. Wer seinen Link oder das Etikett hat, kann ihn trotzdem ansehen.",
     "imageRequiredFor": "Für {{events}} ist mindestens ein Bild nötig",
     "createAndNext": "Erstellen & weiterer Artikel",
     "createdNext": "„{{title}}“ erstellt. Du kannst direkt das nächste anlegen.",
@@ -169,44 +209,6 @@
     "priceRequired": "Bitte einen Preis eingeben",
     "createShort": "Erstellen",
     "createAndNextShort": "+ Weiterer Artikel"
-  },
-  "discountDialog": {
-    "title": "Rabatt anpassen",
-    "description": "Passe den Rabatt für „{{title}}“ an. Maximal {{max}}% Rabatt sind erlaubt.",
-    "onlyIncrease": "Aus Sicherheitsgründen kann ein gewählter Rabatt später nur noch <b>erhöht</b>, aber <b>nicht mehr verringert werden</b>.",
-    "atMaximum": "Der Rabatt liegt mit {{current}} % bereits beim Maximum dieses Basars ({{max}} %) und kann nicht weiter erhöht werden.",
-    "discount": "Rabatt: {{percent}}%",
-    "originalPrice": "Originalpreis:",
-    "newPrice": "Neuer Preis:",
-    "save": "Rabatt speichern",
-    "confirmTitle": "Rabatt endgültig bestätigen?",
-    "confirmText": "Du bist dabei, den Rabatt für <b>{{title}}</b> auf <b>{{percent}} %</b> zu erhöhen.<br/><br/>Der neue Verkaufspreis beträgt <b>{{price}} €</b>. Diese Änderung kann für die Dauer des Basars <b>nicht mehr rückgängig gemacht werden</b>.",
-    "saving": "Wird gespeichert…",
-    "apply": "Ja, Rabatt anwenden"
-  },
-  "filters": {
-    "search": "Suchen…",
-    "hide": "Filter ausblenden",
-    "show": "Filter anzeigen",
-    "multiSelect": "Mehrfachauswahl",
-    "event": "Basar",
-    "allEvents": "Alle Basare",
-    "category": "Kategorie",
-    "allCategories": "Alle Kategorien",
-    "status": "Status",
-    "allStatus": "Alle Status",
-    "available": "Verfügbar",
-    "sold": "Verkauft",
-    "choose": "Bitte auswählen",
-    "discount": "Rabatt (höchster zuerst)",
-    "name": "Name",
-    "priceAsc": "Preis aufsteigend",
-    "priceDesc": "Preis absteigend",
-    "minPrice": "Min. Preis",
-    "maxPrice": "Max. Preis",
-    "sortBy": "Sortieren nach:",
-    "newest": "Neueste zuerst",
-    "labelMissing": "Etikett fehlt"
   },
   "complete": {
     "title": "Artikel ergänzen ({{step}} von {{total}})",
@@ -235,6 +237,7 @@
     "formatSmall": "Format Klein: {{perPage}} kleine Etiketten pro Seite",
     "reusable": "Nur QR-Code: Du kannst diese Etiketten beim nächsten Basar wiederverwenden.",
     "reusableUniversal": "Mit deinem festen Sortierzeichen: Diese Etiketten kannst du bei jedem Basar mit Universal-Etiketten wiederverwenden.",
+    "sortMark": "Das farbige Zeichen auf dem Etikett, etwa „7 L · KM · 27“, ist das Sortierzeichen: Daran erkennt das Team beim Zurückgeben, wem der Artikel gehört. Es ist keine Größe.",
     "startAtSmall": "Erstes freies Feld (kleine Etiketten)",
     "startAtStandard": "Erstes freies Feld (große Etiketten)",
     "startAt": "Erstes freies Feld auf dem Bogen",
@@ -251,9 +254,6 @@
     "printBasket": "Korb-Etikett",
     "basketHint": "Dein Sortierzeichen groß zum Aufkleben auf deinen Korb",
     "numbered": "Mit deiner Verkäufernummer: Diese Etiketten gelten nur bei diesem Basar. Für andere Basare brauchst du neue."
-  },
-  "price": {
-    "free": "Zu verschenken"
   },
   "takeAlong": {
     "title": "Artikel mitnehmen",
@@ -293,6 +293,7 @@
       "added": "Angemeldet",
       "there": "War schon angemeldet",
       "sold": "Schon verkauft",
+      "donated": "Schon gespendet",
       "category": "Diese Kategorie nimmt der Basar nicht an",
       "incomplete": "Es fehlen noch Angaben",
       "unknown": "Kein Artikel aus deinem Konto",
@@ -306,5 +307,19 @@
     "labelsNumbered": "Auf den Etiketten von „{{event}}“ steht deine Verkäufernummer. Alte Etiketten gelten dort nicht.",
     "hintTextNewLabels_one": "Nimm ihn mit zu „{{event}}“. Er braucht nur ein neues Etikett.",
     "hintTextNewLabels_other": "Nimm sie mit zu „{{event}}“. Sie brauchen nur neue Etiketten."
+  },
+  "discountDialog": {
+    "title": "Rabatt anpassen",
+    "description": "Passe den Rabatt für „{{title}}“ an. Maximal {{max}}% Rabatt sind erlaubt.",
+    "onlyIncrease": "Aus Sicherheitsgründen kann ein gewählter Rabatt später nur noch <b>erhöht</b>, aber <b>nicht mehr verringert werden</b>.",
+    "atMaximum": "Der Rabatt liegt mit {{current}} % bereits beim Maximum dieses Basars ({{max}} %) und kann nicht weiter erhöht werden.",
+    "discount": "Rabatt: {{percent}}%",
+    "originalPrice": "Originalpreis:",
+    "newPrice": "Neuer Preis:",
+    "save": "Rabatt speichern",
+    "confirmTitle": "Rabatt endgültig bestätigen?",
+    "confirmText": "Du bist dabei, den Rabatt für <b>{{title}}</b> auf <b>{{percent}} %</b> zu erhöhen.<br/><br/>Der neue Verkaufspreis beträgt <b>{{price}} €</b>. Diese Änderung kann für die Dauer des Basars <b>nicht mehr rückgängig gemacht werden</b>.",
+    "saving": "Wird gespeichert…",
+    "apply": "Ja, Rabatt anwenden"
   }
 }

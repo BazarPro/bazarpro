@@ -814,7 +814,27 @@ describe('ApiClient', () => {
       expect(client.snapshot(api.events.get, { id: 'e1' })).toEqual({
         loaded: true,
         value: { title: 'Vom Gerät' },
+        fromDevice: true,
       });
+    });
+
+    test('say so until the backend confirmed them, also when nothing changed', async () => {
+      const store = memoryQueries();
+      store.claim('u1');
+      store.put('events.get:{"id":"e1"}', { title: 'Gleich' });
+      handlers['/api/query/events.get'] = () => ({
+        body: { value: { title: 'Gleich' }, topics: [] },
+      });
+      const client = new ApiClient();
+      client.setPersistence(store);
+      const listener = vi.fn();
+      client.watch(api.events.get, { id: 'e1' }, listener);
+      const kept = client.snapshot(api.events.get, { id: 'e1' });
+      expect(kept.fromDevice).toBe(true);
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+      const confirmed = client.snapshot(api.events.get, { id: 'e1' });
+      expect(confirmed.fromDevice).toBeUndefined();
+      expect(confirmed.value).toBe(kept.value);
     });
 
     test('are replaced by the answer of the backend and kept again', async () => {

@@ -137,6 +137,18 @@ pub async fn cancel(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
+/// Takes back a job that should not happen any more. True when it had not begun; one that is
+/// running may still get through, but is not tried again.
+pub async fn take_back(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<bool> {
+    let running: Option<bool> = sql_scalar!(
+        fetch_optional,
+        conn,
+        "DELETE FROM jobs WHERE id = $1 RETURNING locked_until IS NOT NULL",
+        id
+    );
+    Ok(running == Some(false))
+}
+
 struct ClaimedJob {
     id: Uuid,
     /// This worker's claim; a worker that took the job over has another one
@@ -434,6 +446,27 @@ pub const CRONS: &[CronJob] = &[
         name: "planned invitations",
         schedule: "* * * * *",
         kind: "invitationLists.sendDue",
+        payload: || serde_json::json!({}),
+    },
+    // Newly opened registrations near a saved place (#445): soon, places can be few
+    CronJob {
+        name: "opened registrations",
+        schedule: "*/5 * * * *",
+        kind: "bazaarAlerts.sendOpened",
+        payload: || serde_json::json!({}),
+    },
+    // Reservations nobody confirmed or picked up in time free their items (#430)
+    CronJob {
+        name: "reservations",
+        schedule: "* * * * *",
+        kind: "reservations.sweep",
+        payload: || serde_json::json!({}),
+    },
+    // Entry slots held for an address nobody confirmed in time (#427)
+    CronJob {
+        name: "time slots",
+        schedule: "* * * * *",
+        kind: "slots.sweep",
         payload: || serde_json::json!({}),
     },
     // Totals of users and items for the admin overview

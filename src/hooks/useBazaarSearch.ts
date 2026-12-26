@@ -5,8 +5,10 @@ import type { Doc } from '../lib/api/types';
 import {
   CONDITIONS,
   WHEN,
+  eventPosition,
   loadPlaces,
   locate,
+  matchesName,
   searchBazaars,
   type Condition,
   type Origin,
@@ -17,6 +19,13 @@ import {
 type Category = Doc<'categories'>;
 
 const DEFAULT_RADIUS = 25;
+
+/** Which part of the map shows, in its own units (PostalRegionMap) */
+interface MapView {
+  x: number;
+  y: number;
+  upp: number;
+}
 
 /**
  * The state of a bazaar search, kept in the address (`?q=89073&km=25&only=directSale`), so
@@ -46,18 +55,41 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     .filter((value): value is Condition => (CONDITIONS as readonly string[]).includes(value));
   const chosenCategories = (params.get('cat') ?? '').split(',').filter(Boolean);
 
+  const display = params.get('view') === 'map' ? 'map' : 'list';
+  // `?pos=62912,-388120,240`: the way back from a bazaar shows the same part of the map
+  const [x, y, upp] = (params.get('pos') ?? '').split(',').map(Number);
+  const mapView: MapView | undefined =
+    Number.isFinite(x) && Number.isFinite(y) && upp > 0 && Number.isFinite(upp)
+      ? { x, y, upp }
+      : undefined;
+
+  const [placesFailed, setPlacesFailed] = useState(false);
   useEffect(() => {
+    if (placesFailed) return;
     let live = true;
-    void loadPlaces().then((loaded) => live && setPlaces(loaded));
+    loadPlaces().then(
+      (loaded) => live && setPlaces(loaded),
+      () => live && setPlacesFailed(true)
+    );
     return () => {
       live = false;
     };
-  }, []);
+  }, [placesFailed]);
 
-  const origin = here ?? (places && query ? locate(places, query) : undefined);
-  const unknown = !!places && !!query && !here && !origin;
+  const origin = useMemo(
+    () => here ?? (places && query ? locate(places, query) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `here` follows the address
+    [places, query, params.get('at'), here?.label]
+  );
+  // No place: the name of a bazaar or its hall, "Lindenhalle"
+  const named = useMemo(() => {
+    if (!places || !query || origin) return undefined;
+    const found = events?.filter((event) => matchesName(event, query));
+    return found?.length ? found : undefined;
+  }, [places, query, origin, events]);
+  const unknown = !!places && !!query && !origin && !!events && !named;
 
-  const update = (changes: Record<string, string | undefined>) =>
+  const update = (changes: Record<string, string | undefined>, keepScroll = false) =>
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -67,25 +99,30 @@ export function useBazaarSearch<E extends Doc<'events'>>(
         }
         return next;
       },
-      { replace: true }
+      { replace: true, state: keepScroll ? { keepScroll } : null }
     );
 
   const now = useNow();
-  const results = useMemo(
-    () =>
-      !events
-        ? undefined
-        : // An unknown place filters nothing: all bazaars by date, the field says why
-          searchBazaars(events, {
-            places,
-            origin,
-            radius,
-            filters: { when, conditions, categories: chosenCategories },
-            categories,
-            now,
-          }),
+  const [results, unplaced] = useMemo(
+    () => {
+      if (!events) return [undefined, 0];
+      const options = {
+        places,
+        origin,
+        radius,
+        filters: { when, conditions, categories: chosenCategories },
+        categories,
+        now,
+      };
+      // An unknown place filters nothing: all bazaars by date, the field says why
+      const found = searchBazaars(named ?? events, options);
+      if (!origin || !places) return [found, 0];
+      // Without a known address they could be around the corner: said below the results
+      const anywhere = searchBazaars(events, { ...options, origin: undefined });
+      return [found, anywhere.filter(({ event }) => !eventPosition(places, event)).length];
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the arrays follow the address
-    [events, places, origin?.label, unknown, radius, when, params, categories, now]
+    [events, named, places, origin?.label, radius, when, params, categories, now]
   );
 
   return {
@@ -98,12 +135,23 @@ export function useBazaarSearch<E extends Doc<'events'>>(
     conditions,
     chosenCategories,
     results,
+    /** The text is the name of these bazaars, not a place */
+    named: !!named,
+    /** Bazaars left out around a place, as nobody knows where they are */
+    unplaced,
     filtered: conditions.length > 0 || chosenCategories.length > 0 || when !== 'upcoming',
-    search: (text: string) => update({ q: text.trim() || undefined, at: undefined }),
+    search: (text: string) =>
+      // Another place: the map goes there, not to where it was before
+      update({ q: text.trim() || undefined, at: undefined, pos: undefined }),
     useHere: ([latitude, longitude]: [number, number]) =>
-      update({ q: undefined, at: `${latitude.toFixed(2)},${longitude.toFixed(2)}` }),
+      update({
+        q: undefined,
+        at: `${latitude.toFixed(2)},${longitude.toFixed(2)}`,
+        pos: undefined,
+      }),
     setRadius: (value: number | undefined) =>
       update({
+        pos: undefined,
         km: value === undefined ? 'any' : value === DEFAULT_RADIUS ? undefined : String(value),
       }),
     setWhen: (value: When) => update({ when: value === 'upcoming' ? undefined : value }),
@@ -122,6 +170,15 @@ export function useBazaarSearch<E extends Doc<'events'>>(
         ).join(','),
       }),
     reset: () => update({ only: undefined, cat: undefined, when: undefined }),
+    /** The results as a list or on the map */
+    display,
+    setDisplay: (value: 'list' | 'map') =>
+      update({ view: value === 'map' ? value : undefined }, true),
+    mapView,
+    setMapView: ({ x, y, upp }: MapView) =>
+      update({ pos: [x.toFixed(), y.toFixed(), upp.toFixed(1)].join() }, true),
+    placesFailed,
+    retryPlaces: () => setPlacesFailed(false),
   };
 }
 

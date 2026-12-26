@@ -42,6 +42,9 @@ export function ImageUpload({
       setProcessingError(null);
       const currentTotalFiles = displayedInitialImageUrls.length + files.length;
       const filesToAdd = acceptedFiles.slice(0, maxFiles - currentTotalFiles);
+      setRejected(fileRejections);
+      // Only refused files: nothing changed, so a template chosen before stays (#495)
+      if (filesToAdd.length === 0) return;
 
       try {
         const normalizedFiles = await Promise.all(
@@ -54,8 +57,6 @@ export function ImageUpload({
         setProcessingError(t('upload.processingFailed'));
         console.error('Failed to process images before upload:', error);
       }
-
-      setRejected(fileRejections);
     },
     [files, displayedInitialImageUrls, maxFiles, onFilesChange, t]
   );

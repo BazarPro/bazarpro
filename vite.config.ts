@@ -1,6 +1,7 @@
 /// <reference types="vitest" />
 import { pwa } from './scripts/pwa.ts';
 import tailwindcss from '@tailwindcss/vite';
+import { TEAM_TEXTS } from './src/i18n/teamTexts.ts';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 //import basicSsl from '@vitejs/plugin-basic-ssl';
@@ -42,8 +43,9 @@ export default defineConfig({
             // compresses better
             {
               name: 'shared',
-              // Not the select list: many pages of the team have it, but no public one (#295)
-              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-select)|clsx|class-variance)|\/src\/(components\/ui(?!\/select\.)|lib|shared|hooks|i18n)\//,
+              // Not what many pages have, but not the first ones of a visitor (#295): form
+              // fields, QR codes, the cash desk, and what describes a bazaar
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-(?:select|radio-group|checkbox))|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode|radio-group|checkbox)\.)|lib(?!\/(?:qrCode|eventQrImage|checkout|eventTypes|eventDraft)\.)|shared(?!\/(?:postalCodes|berlinTime|categoryTree|eventJsonLd)\.)|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },
@@ -51,7 +53,7 @@ export default defineConfig({
               test: /\/src\/locales\/[^/]+\/(?!mail\.json)[^/]+\.json$/,
               name: (id: string) => {
                 const [, locale, file] = id.match(/\/locales\/([^/]+)\/([^/]+)\.json$/) ?? [];
-                const team = ['organizer', 'admin', 'onboarding'].includes(file);
+                const team = (TEAM_TEXTS as readonly string[]).includes(file);
                 return `texts-${locale}${team ? '-team' : ''}`;
               },
             },

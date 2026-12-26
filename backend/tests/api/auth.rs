@@ -431,10 +431,22 @@ async fn banned_and_deleted_accounts_cannot_sign_in(db: PgPool) {
             .await;
         assert_eq!(reply.status, StatusCode::FORBIDDEN);
         assert_eq!(reply.body["code"], code);
+        // Asking for a new password does not tell strangers: that comes with the right code
+        app.sent.lock().unwrap().clear();
         let reset = app
             .password(json!({ "flow": "reset", "email": email }))
             .await;
-        assert_eq!(reset.body["code"], code);
+        assert_eq!(reset.status, StatusCode::OK, "{}", reset.body);
+        let unknown = app
+            .password(json!({ "flow": "reset", "email": "nobody@example.org" }))
+            .await;
+        assert_eq!(reset.body, unknown.body);
+        let sent = app.last_code().await;
+        let done = app
+            .password(json!({ "flow": "reset-verification", "email": email,
+                "code": sent, "newPassword": "neuesgeheim123" }))
+            .await;
+        assert_eq!(done.body["code"], code);
     }
 }
 

@@ -340,6 +340,11 @@ async fn a_rejection_is_mailed_to_the_organizer_who_can_resubmit(db: PgPool) {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].to, "orga@test.example");
         assert!(sent[0].subject.contains("Flohmarkt"));
+        assert!(
+            sent[0]
+                .html
+                .contains("deinen öffentlichen Basar „Flohmarkt“ geprüft")
+        );
         assert!(sent[0].html.contains("Begründung: Kein Impressum"));
         assert!(
             sent[0]
@@ -1287,6 +1292,14 @@ async fn admin_lists(db: PgPool) {
         .clone();
     assert_eq!(public_only.as_array().unwrap().len(), 1);
     assert_eq!(public_only[0]["organizerEmail"], "orga@test.example");
+
+    // No name in the profile yet: the one of the contact field instead of "Unbekannt" (#470)
+    exec!(&db, "UPDATE users SET name = NULL WHERE id = $1", organizer);
+    exec!(&db, "UPDATE events SET contact_info = 'Vera Vogel, 0731 1'");
+    for name in ["events.getEventsForAdmin", "events.getPublicEventsForAdmin"] {
+        let events = app.query(name, json!({}), Some(&admin)).await;
+        assert_eq!(events.body["value"][0]["organizerName"], "Vera Vogel");
+    }
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

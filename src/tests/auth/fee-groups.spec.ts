@@ -61,6 +61,8 @@ test('a self-declared fee group is chosen at registration and checked at the int
   await expect(organizer.getByText('1 Selbstauskunft ist noch nicht geprüft')).toBeVisible();
   const row = organizer.getByRole('row', { name: /Vereinsmitglieder · prüfen/ });
   await row.click();
+  // The details name it as an open step, which leads to the items page
+  await organizer.getByRole('link', { name: 'Nachweis für „Vereinsmitglieder“ prüfen' }).click();
   const check = organizer.getByTestId('fee-group-check');
   await expect(check).toContainText('Ermäßigt: Vereinsmitglieder – Nachweis prüfen');
   await expect(check).toContainText('Mitgliedsausweis zeigen');

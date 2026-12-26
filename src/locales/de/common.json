@@ -48,6 +48,8 @@
     "events": "Basare",
     "participants": "Verkäufer",
     "products": "Artikel",
+    "reservations": "Reservierungen",
+    "myReservations": "Meine Reservierungen",
     "checkout": "Kasse",
     "cash": "Abrechnung",
     "promo": "Werbung",
@@ -65,11 +67,16 @@
     "participant": "Verkaufen",
     "admin": "Admin",
     "badge": {
-      "notifications": "{{count}} neue Benachrichtigungen",
-      "sales": "{{count}} neue Verkäufe",
-      "reports": "{{count}} offene Meldungen",
-      "approvals": "{{count}} Basare warten auf Freigabe",
-      "messages": "{{count}} offene Kontaktanfragen"
+      "notifications_one": "{{count}} neue Benachrichtigung",
+      "notifications_other": "{{count}} neue Benachrichtigungen",
+      "sales_one": "{{count}} neuer Verkauf",
+      "sales_other": "{{count}} neue Verkäufe",
+      "reports_one": "{{count}} offene Meldung",
+      "reports_other": "{{count}} offene Meldungen",
+      "approvals_one": "{{count}} Basar wartet auf Freigabe",
+      "approvals_other": "{{count}} Basare warten auf Freigabe",
+      "messages_one": "{{count}} offene Kontaktanfrage",
+      "messages_other": "{{count}} offene Kontaktanfragen"
     },
     "categories": "Kategorien & Services",
     "allBazaars": "Alle Basare",
@@ -78,7 +85,8 @@
     "sales": "Verkäufe",
     "findBazaars": "Basare finden",
     "find": "Finden",
-    "now": "Jetzt dran"
+    "now": "Jetzt dran",
+    "volunteers": "Helferplan"
   },
   "footer": {
     "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",
@@ -149,6 +157,19 @@
     "url": "Artikel-URL:",
     "downloadLabel": "Etikett als PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Bild",
+    "open": "Öffnen",
+    "download": "Herunterladen"
+  },
+  "message": {
+    "title": "Nachricht vom Veranstalter",
+    "toEvent": "Zum Basar",
+    "missing": "Diese Nachricht ist hier nicht zu sehen",
+    "missingText": "Vielleicht gibt es sie nicht mehr, oder sie ging an eine andere Adresse. Melde dich mit dem Konto an, an das die Mail kam.",
+    "toStart": "Zur Übersicht"
+  },
   "broadcasts": {
     "audience": {
       "all": "alle",
@@ -156,8 +177,11 @@
       "pickup": "mit abzuholenden Artikeln",
       "unsettled": "noch nicht abgerechnet",
       "withoutItems": "ohne angemeldete Artikel",
-      "volunteers": "eingetragene Helfer"
+      "volunteers": "alle im Helferplan"
     },
+    "checkoutTeam": "Kassenteam",
+    "toHelpers_one": " · an {{count}} Person ({{audience}})",
+    "toHelpers_other": " · an {{count}} Personen ({{audience}})",
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",
     "new": "Neu",

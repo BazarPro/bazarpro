@@ -84,6 +84,12 @@
       "organizer": {
         "title": "Messages from organizers",
         "description": "Messages from the bazaars where you sell. Important notices still reach you."
+      },
+      "nearby": {
+        "title": "New bazaars near you",
+        "description": "When there is a new bazaar in your area, for selling, for shopping or for both.",
+        "choose": "Choose place",
+        "change": "Change"
       }
     }
   },
@@ -96,7 +102,8 @@
     "exportFailed": "The data export failed.",
     "delete": "Delete account",
     "confirmTitle": "Are you absolutely sure?",
-    "confirmText": "You will be signed out and your registrations for upcoming bazaars will be cancelled. For {{count}} days you can reactivate your account by signing in again. After that we permanently delete your name, contact details, sign-in data and unsold items. Sales remain without your profile for the organizers' settlements.",
+    "confirmText": "You will be signed out and your registrations for upcoming bazaars will be cancelled. For {{count}} days you can reactivate your account by signing in again. After that we permanently delete your name, contact details, sign-in data and unsold items. Sales remain without your profile for the organizers' settlements, public questions about items stay under “Someone”.",
+    "confirmTextNow": "You cannot reactivate your account afterwards. You will be signed out, your registrations for upcoming bazaars will be cancelled, and we delete your name, contact details, sign-in data and unsold items right away. Sales remain without your profile for the organizers' settlements, public questions about items stay under “Someone”.",
     "confirm": "Yes, delete account",
     "deleting": "Deleting…",
     "deleted": "Account deleted.",

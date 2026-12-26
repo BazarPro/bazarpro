@@ -33,7 +33,7 @@
   },
   "participant-finish": {
     "title": "That's it!",
-    "description": "You can get started now: register for your first bazaar and add your items. If you need help again later, you can restart the tutorial at any time via the icon at the bottom right."
+    "description": "You can get started now: register for your first bazaar and add your items. If you need help later, you can take the app tour again at any time from the user menu at the top right."
   },
   "organizer-role-switch": {
     "title": "Switch roles at any time",
@@ -45,7 +45,7 @@
   },
   "organizer-new-event-details": {
     "title": "Fill in the bazaar details",
-    "description": "Give your bazaar a clear title and a description. Your participants will see this information later – keep it precise and appealing."
+    "description": "First choose what kind of bazaar it will be. Then you go step by step: date and place, sale, fees and description. Your draft is saved along the way."
   },
   "panel": {
     "close": "Close",
@@ -58,7 +58,7 @@
     "organizerHint": "Set up a bazaar and invite sellers.",
     "stopTitle": "Do you really want to end the tour?",
     "stopShort": "It only takes 1–2 minutes and helps you get started quickly.",
-    "stopRestart": "You can restart the tour at any time with the button at the bottom right if you need help later.",
+    "stopRestart": "If you need help later, take the app tour again from the user menu at the top right.",
     "backToTour": "Back to the tour",
     "stop": "End",
     "step": "Step {{current}} of {{total}}",

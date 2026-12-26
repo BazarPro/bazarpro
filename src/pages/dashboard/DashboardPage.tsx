@@ -16,7 +16,7 @@ import {
   Receipt,
   Search,
 } from 'lucide-react';
-import { useQuery } from '../../lib/api/react';
+import { useQuery, useQueryResult } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import type { Doc, FunctionReturnType } from '../../lib/api/types';
 import { Badge } from '../../components/ui/badge';
@@ -37,6 +37,7 @@ import { AdminOverviewPage } from '../administrator/AdminOverviewPage';
 import { formatEventPlace } from '../../shared/eventJsonLd';
 import { EventApprovalBadge } from '../../components/events/EventApprovalBadge';
 import { EventPublicationBadge } from '../../components/events/EventPublicationBadge';
+import { DiscountPhase } from '../../components/events/DiscountPhase';
 import { EventPhaseBadge } from '../../components/events/EventPhaseBadge';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { eventApproval } from '../../lib/eventApproval';
@@ -123,11 +124,12 @@ function SellerOverview() {
   const registered = useQuery(api.events.getMyRegisteredEvents, {});
   const products = useQuery(api.products.getMyProducts);
   const sales = useQuery(api.purchases.getMySales, {});
+  const applications = useQueryResult(api.eventApplications.getMyApplications, {});
 
   const upcoming = upcomingFirst(registered);
   const [next] = upcoming;
 
-  if (registered === undefined) {
+  if (registered === undefined || (!next && applications.loading)) {
     return (
       <Loading>
         <Skeleton className="h-48 rounded-xl" />
@@ -144,20 +146,32 @@ function SellerOverview() {
   // Sellers stand at their items: they set up instead of handing in (#299)
   const direct = !!next && resolveEventFeatures(next).directSale;
 
+  // No place yet, but the seller has done their part: they wait for the team (#486)
+  const applied = next
+    ? undefined
+    : (['open', 'waiting'] as const).flatMap((status) => {
+        const entry = applications.value?.find((candidate) => candidate.status === status);
+        return entry ? [{ ...entry, status }] : [];
+      })[0];
+
   // The way through a bazaar; the first open step is the one to do now
   const steps: NextStep[] = [
     {
       id: 'register',
       icon: Search,
-      title: next ? t('steps.registered') : t('steps.register'),
+      title: t(
+        next ? 'steps.registered' : applied ? `steps.applied.${applied.status}` : 'steps.register'
+      ),
       text: next
         ? seller?.sellerNumber !== undefined
           ? t('nextBazaar.sellerNumber', { number: seller.sellerNumber })
           : undefined
-        : isSingle
-          ? t('nextBazaar.noneSingle')
-          : t('nextBazaar.none'),
-      to: next ? undefined : '/browse-events',
+        : applied
+          ? t(`steps.appliedText.${applied.status}`, { event: applied.event.title })
+          : isSingle
+            ? t('nextBazaar.noneSingle')
+            : t('nextBazaar.none'),
+      to: next ? undefined : applied ? `/public-events/${applied.event._id}` : '/browse-events',
       done: !!next,
     },
     {
@@ -196,7 +210,7 @@ function SellerOverview() {
   if (current) current.current = true;
   // The one button of the card: what the step due now asks for
   const nextAction: Record<string, string> = {
-    register: t('steps.action.register'),
+    register: t(applied ? 'steps.action.applied' : 'steps.action.register'),
     products: count > 0 ? t('steps.action.moreProducts') : t('steps.action.products'),
     labels: t('steps.action.labels'),
     payout: t('steps.action.payout'),
@@ -204,6 +218,12 @@ function SellerOverview() {
 
   return (
     <>
+      {/* Prices may come down now: only for those with items there */}
+      {upcoming
+        .filter((event) => products?.some((item) => item.eventIds?.includes(event._id)))
+        .map((event) => (
+          <DiscountPhase key={event._id} event={event} forSeller />
+        ))}
       {/* The way through the bazaar and what to do now, in one card; the bazaar below */}
       <div className="mb-8">
         <BazaarJourney

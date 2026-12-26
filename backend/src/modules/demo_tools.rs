@@ -51,11 +51,15 @@ const MAX_SHIFT_DAYS: i64 = 300;
 const MAX_SELLERS: usize = 20;
 const MAX_ITEMS: usize = 20;
 /// The dates kept in `events.features`, see `features::Stored`
-const FEATURE_DATES: [&str; 4] = [
+const FEATURE_DATES: [&str; 8] = [
     "registrationStartsAt",
     "registrationEndsAt",
+    "sellerNumbersUntil",
     "itemRegistrationEndsAt",
     "discountStartsAt",
+    "reservationsStartAt",
+    "reservationsEndAt",
+    "reservationsPickupUntil",
 ];
 
 pub fn register(registry: &mut Registry) {
@@ -382,7 +386,8 @@ struct ShiftArgs {
 }
 
 /// Moves every date of a bazaar by the same span, also a running or past one: start and
-/// end, drop-off and pickup, the registration windows, discounts and shifts. Reminders
+/// end, drop-off and pickup, further dates, the registration windows, discounts, shifts and
+/// time slots. Reminders
 /// already sent count as sent when time goes on, and are due again when it goes back.
 async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
     require_control(ctx).await?;
@@ -413,6 +418,14 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
     for key in FEATURE_DATES {
         if let Some(time) = features.get(key).and_then(Value::as_f64) {
             features.insert(key.to_owned(), json!(time + shift_ms as f64));
+        }
+    }
+    let extra_dates = features.get_mut("extraDates").and_then(Value::as_array_mut);
+    for date in extra_dates.into_iter().flatten() {
+        for key in ["start", "end"] {
+            if let Some(time) = date.get(key).and_then(Value::as_f64) {
+                date[key] = json!(time + shift_ms as f64);
+            }
         }
     }
     sql_exec!(
@@ -449,6 +462,38 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         event.id,
         shift_ms,
         forgets
+    );
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE time_slots SET starts = starts + m.by, ends = ends + m.by
+         FROM (SELECT make_interval(mins => $2) AS by) m WHERE event_id = $1",
+        event.id,
+        args.minutes as i32
+    );
+    ctx.touch(Topic::Slots(event.id));
+    if forgets {
+        // Mailed to who waits for bazaars nearby once it is there and opens again
+        sql_exec!(
+            ctx.conn(),
+            "WITH shown AS (DELETE FROM bazaar_appearances WHERE event_id = $1)
+             DELETE FROM bazaar_openings WHERE event_id = $1",
+            event.id
+        );
+    }
+    // Not confirmed yet: the time left for it stays the same distance from the bazaar
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE reservations SET confirm_by = confirm_by + make_interval(mins => $2)
+         WHERE event_id = $1 AND confirmed_at IS NULL AND closed_at IS NULL",
+        event.id,
+        args.minutes as i32
+    );
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE pickup_passes SET valid_until = valid_until + make_interval(mins => $2)
+         WHERE event_id = $1",
+        event.id,
+        args.minutes as i32
     );
     // Single invitations have no plan, they only wait for the publication. Mails already sent
     // get older with the bazaar, so the reminder comes due

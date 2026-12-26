@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::event_roles::require_team;
+use super::event_roles::{Role, has_role_or_admin, require_team};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -67,7 +67,11 @@ struct SaveArgs {
 
 async fn save_promo(ctx: &mut Ctx, args: SaveArgs) -> AppResult<()> {
     let event = args.event_id.0;
-    let user = require_team(ctx, event).await?;
+    let user = ctx.require_user()?;
+    // The look of the bazaar for everyone, like its settings (#481); helpers download it
+    if !has_role_or_admin(ctx.conn(), event, user, Role::Organizer).await? {
+        return Err(AppError::forbidden("promo.organizerOnly"));
+    }
     if !args.promo.is_object() {
         return Err(invalid("promoNoObject"));
     }

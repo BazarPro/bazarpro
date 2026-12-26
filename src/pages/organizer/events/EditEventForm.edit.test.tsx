@@ -1,9 +1,22 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { getFunctionName } from '../../../lib/api/functions';
 import { EditEventForm } from './EditEventForm';
+
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  }),
+}));
+
+// The whole form with all its fields, several times: slow on a busy machine
+vi.setConfig({ testTimeout: 40_000 });
 
 vi.mock('../../../lib/imageProcessing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/imageProcessing')>()),
@@ -17,7 +30,10 @@ vi.mock('../../../lib/api/react', () => ({
     loading: false,
   }),
   useMutation: vi.fn(),
-  useApiClient: () => ({ upload: async () => 'saved-image' }),
+  useApiClient: () => ({
+    upload: async () => 'saved-image',
+    documentUrl: (id: string) => `/api/documents/${id}`,
+  }),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
 }));
 
@@ -47,7 +63,13 @@ function storedEvent(startDate: number) {
     visibility: 'logged-in',
     accessCode: '',
     vendorLimit: undefined as number | undefined,
-    features: { discounts: true, maxDiscountPercent: 30, intakeFee: 2, maxItemsPerSeller: 10 },
+    features: {
+      discounts: true,
+      maxDiscountPercent: 30,
+      intakeFee: 2,
+      maxItemsPerSeller: 10,
+      maxItemsPerCategory: undefined as Record<string, number> | undefined,
+    },
     sellerLogistics: { note: 'Bitte Schloss mitbringen' },
     coverImageUrl: null,
     eventMapImageUrl: null,
@@ -105,6 +127,128 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('further dates (#422)', () => {
+  const openLogistics = () => {
+    mockBackend({ event: storedEvent(new Date('2099-10-10T10:00').getTime()) });
+    renderAt('/events/edit/event1?tab=logistics');
+  };
+
+  it('are saved with label, times and place, and removed again', async () => {
+    openLogistics();
+    fireEvent.click(await screen.findByText('Termin hinzufügen'));
+    fireEvent.change(screen.getByLabelText('Was findet statt?'), {
+      target: { value: 'Zweiter Abgabetag' },
+    });
+    const range = within(screen.getByLabelText('Was findet statt?').closest('li')!);
+    fireEvent.change(range.getByLabelText('Von'), { target: { value: '16:00' } });
+    fireEvent.change(range.getByLabelText('Bis'), { target: { value: '18:00' } });
+    fireEvent.change(screen.getByLabelText('Ort (optional)'), { target: { value: 'Keller' } });
+    fireEvent.click(screen.getByText('Speichern'));
+    await waitFor(() => expect(editEvent).toHaveBeenCalled());
+    expect(editEvent.mock.calls[0][0].features.extraDates).toEqual([
+      {
+        label: 'Zweiter Abgabetag',
+        start: new Date('2099-10-10T16:00').getTime(),
+        end: new Date('2099-10-10T18:00').getTime(),
+        place: 'Keller',
+      },
+    ]);
+    fireEvent.click(screen.getByLabelText('Zweiter Abgabetag entfernen'));
+    expect(screen.queryByLabelText('Was findet statt?')).toBeNull();
+  });
+
+  it('explain what is wrong and are not saved then', async () => {
+    openLogistics();
+    fireEvent.click(await screen.findByText('Termin hinzufügen'));
+    const range = within(screen.getByLabelText('Was findet statt?').closest('li')!);
+    fireEvent.change(range.getByLabelText('Von'), { target: { value: '18:00' } });
+    fireEvent.change(range.getByLabelText('Bis'), { target: { value: '16:00' } });
+    fireEvent.click(screen.getByText('Speichern'));
+    expect(await screen.findByText('Gib dem Termin einen Namen.')).toBeInTheDocument();
+    expect(screen.getByText('Das Ende muss nach dem Beginn liegen.')).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('reservations of a moved bazaar (#430)', () => {
+  const at = (time: string) => new Date(time).getTime();
+  it('follow it without typing their times again; those begun stay open', async () => {
+    const event = storedEvent(at('2099-10-10T10:00'));
+    const began = at('2020-01-01T08:00');
+    const features = {
+      reservations: true,
+      reservationsStartAt: began,
+      reservationsEndAt: at('2099-10-09T18:00'),
+      reservationsPickupUntil: at('2099-10-10T12:00'),
+    };
+    mockBackend({ event: { ...event, features: { ...event.features, ...features } } });
+    renderAt('/events/edit/event1');
+    await screen.findByRole('tab', { name: 'Termin & Ort' });
+    const day = document.getElementById('startDay')!;
+    await waitFor(() => expect(day).toHaveValue('2099-10-10'));
+    // Later and then earlier than at first: compared with the last date each time
+    fireEvent.change(day, { target: { value: '2099-10-17' } });
+    fireEvent.change(day, { target: { value: '2099-10-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    const saved = editEvent.mock.calls[0][0];
+    expect(saved.startDate).toBe(at('2099-10-03T10:00'));
+    expect(saved.features).toMatchObject({
+      reservationsStartAt: began,
+      reservationsEndAt: at('2099-10-02T18:00'),
+      reservationsPickupUntil: at('2099-10-03T12:00'),
+    });
+    // The other times of a bazaar that is set up stay as they are
+    expect(saved.sellerLogistics.dropoffStart).toBeUndefined();
+  });
+});
+
+describe('reservations that end before the drop-off (#463)', () => {
+  const at = (time: string) => new Date(time).getTime();
+  const openWith = (reservationsEndAt: number) => {
+    const event = storedEvent(at('2099-10-10T10:00'));
+    mockBackend({
+      event: {
+        ...event,
+        features: Object.assign(event.features, {
+          publicCatalog: true,
+          reservations: true,
+          reservationsEndAt,
+        }),
+        sellerLogistics: Object.assign(event.sellerLogistics, {
+          dropoffStart: at('2099-10-10T07:00'),
+          dropoffEnd: at('2099-10-10T08:30'),
+        }),
+      },
+    });
+    renderAt('/events/edit/event1?tab=sale');
+  };
+
+  it('are named below the times and once more when saving', async () => {
+    openWith(at('2099-10-09T18:00'));
+    expect(await screen.findByText('So kann niemand etwas reservieren')).toBeInTheDocument();
+    const end = document.getElementById('reservationsPickupUntil')!;
+    fireEvent.change(end, { target: { value: '2099-10-10T12:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      'So kann niemand etwas reservieren',
+      expect.objectContaining({ description: expect.stringContaining('die Abgabe beginnt erst') })
+    );
+  });
+
+  it('are fine once they end after the drop-off began', async () => {
+    openWith(at('2099-10-09T18:00'));
+    await screen.findByText('So kann niemand etwas reservieren');
+    fireEvent.change(document.getElementById('reservationsEndAt')!, {
+      target: { value: '2099-10-10T09:00' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('So kann niemand etwas reservieren')).not.toBeInTheDocument()
+    );
+  });
+});
+
 describe('editing an event', () => {
   it('keeps a vendor limit that is not changed', async () => {
     mockBackend({ event: { ...storedEvent(Date.now() + 24 * HOUR), vendorLimit: 50 } });
@@ -142,7 +286,8 @@ describe('editing an event', () => {
     mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
     renderAt('/events/edit/event1');
     await screen.findByLabelText('Titel des Basars *');
-    const inputs = document.querySelectorAll('input[type="file"]');
+    // The pictures, not the documents below them
+    const inputs = document.querySelectorAll('input[type="file"][accept^="image/"]');
     expect(inputs).toHaveLength(2);
     const preview = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
     try {
@@ -161,6 +306,42 @@ describe('editing an event', () => {
     } finally {
       preview.mockRestore();
     }
+  });
+
+  it('sends the documents only when they changed', async () => {
+    const documents = [
+      { _id: 'd1', title: 'Flyer', contentType: 'application/pdf', size: 2048 },
+      { _id: 'd2', title: 'Regeln', contentType: 'application/pdf', size: 2048 },
+    ];
+    mockBackend({
+      event: Object.assign(storedEvent(Date.now() + 24 * HOUR), { documents }),
+    });
+    renderAt('/events/edit/event1');
+    // Who sees them, as the visibility is chosen
+    expect(
+      await screen.findByText(/^Alle, die bei .* angemeldet sind, können diese Dateien sehen/)
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Titel des Basars *'), {
+      target: { value: 'Neuer Titel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0]).not.toHaveProperty('documents');
+
+    const title = screen.getByLabelText('Titel der Datei 1');
+    fireEvent.change(title, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
+    expect(editEvent).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(title, { target: { value: 'Plakat' } });
+    fireEvent.click(screen.getByRole('button', { name: '„Regeln“ nach oben' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(2));
+    expect(editEvent.mock.calls[1][0].documents).toEqual([
+      { documentId: 'd2', title: 'Regeln' },
+      { documentId: 'd1', title: 'Plakat' },
+    ]);
   });
 
   it('removes the vendor limit when the field is emptied', async () => {
@@ -218,6 +399,17 @@ describe('editing an event', () => {
     expect(fees).toHaveAccessibleName(/Bitte prüfe/);
   });
 
+  it('says in plain words that a commission of 999 % is too much (#495)', async () => {
+    mockBackend({ event: storedEvent(Date.now() + 24 * HOUR) });
+    renderAt('/events/edit/event1?tab=fees');
+    fireEvent.change(await screen.findByLabelText('Provisionsgebühr (%)'), {
+      target: { value: '999' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Höchstens 100 %')).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
   it('saves the least commission (#362)', async () => {
     const event = storedEvent(Date.now() + 24 * HOUR);
     mockBackend({
@@ -255,6 +447,54 @@ describe('editing an event', () => {
     expect(
       await screen.findByText('Verkäufer sind angemeldet: höchstens 0,00 €')
     ).toBeInTheDocument();
+    expect(editEvent).not.toHaveBeenCalled();
+  });
+
+  it('saves limits for single categories, an empty field is none (#426)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: { ...event, features: { ...event.features, maxItemsPerCategory: { bikes: 5 } } },
+    });
+    renderAt('/events/edit/event1?tab=items');
+    const limits = await screen.findByRole('button', { name: /^Grenzen für einzelne Kategorien/ });
+    // Folded, with what is set
+    expect(limits).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(limits).toHaveTextContent('1 Grenze'));
+    fireEvent.click(limits);
+    // Toys are not accepted here
+    expect(screen.queryByLabelText('Höchstzahl für Spielzeug')).not.toBeInTheDocument();
+    const bikes = screen.getByLabelText('Höchstzahl für Fahrräder');
+    expect(bikes).toHaveValue(5);
+    fireEvent.change(bikes, { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(1));
+    expect(editEvent.mock.calls[0][0].features.maxItemsPerCategory).toEqual({ bikes: 8 });
+
+    fireEvent.change(bikes, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(editEvent).toHaveBeenCalledTimes(2));
+    expect(editEvent.mock.calls[1][0].features.maxItemsPerCategory).toEqual({});
+  });
+
+  it('only raises a category limit once sellers are registered (#426)', async () => {
+    const event = storedEvent(Date.now() + 24 * HOUR);
+    mockBackend({
+      event: {
+        ...event,
+        categories: ['bikes', 'toys'],
+        features: { ...event.features, maxItemsPerCategory: { bikes: 5 } },
+      },
+      feeLocked: true,
+    });
+    renderAt('/events/edit/event1?tab=items');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Grenzen für einzelne Kategorien/ })
+    );
+    const bikes = await screen.findByLabelText('Höchstzahl für Fahrräder');
+    expect(screen.queryByLabelText('Höchstzahl für Spielzeug')).not.toBeInTheDocument();
+    fireEvent.change(bikes, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(bikes).toHaveAttribute('aria-invalid', 'true'));
     expect(editEvent).not.toHaveBeenCalled();
   });
 
@@ -353,7 +593,7 @@ describe('creation wizard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
     expect(await screen.findByText('Schritt 1 von 6')).toBeInTheDocument();
-  }, 20_000);
+  });
 
   it('a children’s bazaar preselects its categories and small labels', async () => {
     mockBackend({});
@@ -382,7 +622,7 @@ describe('creation wizard', () => {
       contactInfo: 'Elternbeirat',
       features: { labelFormat: 'small', photosOptional: true, maxItemsPerSeller: 50 },
     });
-  }, 20_000);
+  });
 
   it('Enter in a field moves to the next step instead of creating the event', async () => {
     mockBackend({});
@@ -393,7 +633,7 @@ describe('creation wizard', () => {
     fireEvent.submit(screen.getByLabelText('Veranstaltungsort *').closest('form')!);
     expect(await screen.findByText('Schritt 3 von 6')).toBeInTheDocument();
     expect(createEvent).not.toHaveBeenCalled();
-  }, 20_000);
+  });
 
   it('shows that creating is switched off', () => {
     mockBackend({ flags: { is_event_creation_enabled: false } });

@@ -21,6 +21,7 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { NativeSelect } from '../../../components/ui/native-select';
 import { PageHeader } from '../../../components/ui/page-header';
 import { QRCodeScanner } from '../../../components/ui/QRCodeScanner';
+import { useItemPlaces } from '../../../hooks/useItemPlaces';
 import { labelMissing } from '../../../hooks/useMyProductsFilters';
 import { api } from '../../../lib/api/functions';
 import { useApiClient, useMutation, useQuery } from '../../../lib/api/react';
@@ -42,9 +43,20 @@ interface Scanned {
   /** Unknown: a label of somebody else, or no label at all */
   title?: string;
   price?: number;
-  result: 'added' | 'there' | 'sold' | 'category' | 'incomplete' | 'unknown' | 'failed';
+  result: 'added' | 'there' | 'sold' | 'donated' | 'category' | 'incomplete' | 'unknown' | 'failed';
   /** What the server said */
   error?: string;
+}
+
+/** What is left of the seller's own limits at the bazaar (#426); nothing without limits. */
+function PlacesLeft({ eventId }: { eventId: string }) {
+  const { texts } = useItemPlaces(eventId);
+  if (texts.length === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground" aria-live="polite">
+      {texts.join(' · ')}
+    </p>
+  );
 }
 
 /**
@@ -52,7 +64,7 @@ interface Scanned {
  * all at once (#377). Nothing is typed again: the label leads to the item in the account.
  */
 export function TakeAlongPage() {
-  const { t } = useTranslation('seller');
+  const { t } = useTranslation(['seller', 'product']);
   const client = useApiClient();
   const [params, setParams] = useSearchParams();
   const products = useQuery(api.products.getMyProducts);
@@ -242,6 +254,8 @@ export function TakeAlongPage() {
             </Notice>
           )}
 
+          <PlacesLeft eventId={target._id} />
+
           <section aria-label={t('takeAlong.scan')} className="space-y-3">
             <QRCodeScanner onScanSuccess={(value) => void scan(value)} compact />
             <form onSubmit={submit} className="flex gap-2">
@@ -317,7 +331,9 @@ export function TakeAlongPage() {
                       </span>
                       {entry.price !== undefined && (
                         <span className="shrink-0 tabular-nums">
-                          {formatItemPrice(entry.price)}
+                          {entry.price === 0
+                            ? t('price.free', { ns: 'product' })
+                            : formatItemPrice(entry.price)}
                         </span>
                       )}
                       {entry.result === 'added' && (

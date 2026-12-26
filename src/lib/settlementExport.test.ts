@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { jsPDF } from 'jspdf';
+import i18n from '../i18n';
 import type { SettlementExport, SettlementSale, SettlementSeller } from './api/types';
 import {
   buildSettlementPdf,
   downloadSettlementCsv,
   downloadSettlementPdf,
+  SALE_COLUMNS,
+  SELLER_COLUMNS,
+  SELLER_COLUMNS_CAP,
+  saleHeaders,
   saleRows,
   salesCsv,
+  sellerHeaders,
   sellerRows,
   sellersCsv,
 } from './settlementExport';
@@ -90,6 +97,41 @@ describe('settlement export', () => {
       '14,00',
       '126,00',
     ]);
+  });
+
+  it('names the discount instead of the list price (#489)', () => {
+    const source = (overrides: Partial<SettlementSale>) => saleRows([sale(overrides)])[0][6];
+    expect(source({ priceSource: 'list', discountPercent: 25 })).toBe('25 % Rabatt');
+    expect(source({ priceSource: 'list', discountPercent: 25, directSale: true })).toBe(
+      '25 % Rabatt, direkt bezahlt'
+    );
+    expect(source({ priceSource: 'list' })).toBe('Listenpreis');
+    expect(source({ priceSource: 'offer' })).toBe('Preisvorschlag');
+  });
+
+  it('calls only what a seller gets the payout, and the cap column what it is (#495)', () => {
+    expect(sellerHeaders(true)).toEqual(
+      expect.arrayContaining(['Vom Deckel erstattet (€)', 'Auszahlung (€)'])
+    );
+    expect(saleHeaders().at(-1)).toBe('Nach Provision (€)');
+  });
+
+  it.each(['de', 'en'])('breaks no word in the header of the PDF (%s)', async (language) => {
+    await i18n.changeLanguage(language);
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    for (const [headers, columns] of [
+      [sellerHeaders(), SELLER_COLUMNS],
+      [sellerHeaders(true), SELLER_COLUMNS_CAP],
+      [saleHeaders(), SALE_COLUMNS],
+    ] as const) {
+      headers.forEach((header, index) => {
+        const lines = doc.splitTextToSize(header, columns[index] - 2) as string[];
+        expect(lines.join(' ')).toBe(header);
+      });
+    }
+    await i18n.changeLanguage('de');
   });
 
   it('has the fee cap column at every event with a cap, credits or not', () => {

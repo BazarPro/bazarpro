@@ -39,6 +39,7 @@ test('settlement with a least commission', async ({ page }) => {
 
   await page.goto(`${bazaar}/sellers`);
   await page.getByText('Hanna Händler').filter({ visible: true }).first().click();
+  await page.getByRole('link', { name: 'Abrechnung öffnen' }).click();
   await expect(page).toHaveURL(/vendor=/);
   await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
   await expect(page.getByText(/^Provision \(/)).toBeVisible();
@@ -57,23 +58,21 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
   const bazaar = await bazaarPath(page, BIKE_MARKET);
   for (let i = 0; i < 2; i++) {
     await page.goto(`${bazaar}/products`);
-    await selectTab(page, /^Im Verkauf/);
+    await selectTab(page, /^Angenommen/);
     await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
     await page.waitForURL(/\/checkout$/);
   }
   await expect(page.getByTestId('checkout-commission')).toHaveCount(2);
+  // The item scanned first stands below the newest one
+  const line = page.getByTestId('checkout-line').filter({ hasText: 'Marke: Rose' });
   // Agreed on 20 €: 20 % would be 4 €
-  await page.getByRole('main').getByRole('combobox').first().selectOption('negotiated');
-  await page.getByRole('textbox', { name: /reis/ }).first().fill('20');
+  await line.getByRole('combobox').selectOption('negotiated');
+  await line.getByRole('textbox', { name: /reis/ }).fill('20');
   await snap(page, 'fees-checkout-direct', { viewport: isPhone });
   const collect = page.getByRole('button', { name: 'Kassieren', exact: true });
   const received = page.locator('#checkout-money-received');
   if (isPhone) {
-    const details = page
-      .getByTestId('checkout-line')
-      .first()
-      .getByRole('button', { name: /Details/ });
-    await details.click();
+    await line.getByRole('button', { name: /Details/ }).click();
     await expect(page.getByText('Marke: Rose')).toBeVisible();
     await page.getByRole('button', { name: 'Weniger' }).click();
     await expect(page.getByText('Marke: Rose')).toBeHidden();
@@ -108,13 +107,14 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
     }
   } else {
     // Same total, different commission. A previous confirmation must stay invalid.
-    await page.getByRole('main').getByRole('combobox').nth(1).selectOption('negotiated');
-    const prices = page.getByRole('textbox', { name: 'Vereinbarter Preis' });
-    await prices.nth(1).fill('40');
+    const other = page.getByTestId('checkout-line').filter({ hasNotText: 'Marke: Rose' });
+    const price = (item: typeof line) => item.getByRole('textbox', { name: 'Vereinbarter Preis' });
+    await other.getByRole('combobox').selectOption('negotiated');
+    await price(other).fill('40');
     await expect(received).toHaveAccessibleName(/13,00 €/);
     await received.click();
-    await prices.first().fill('30');
-    await prices.nth(1).fill('30');
+    await price(line).fill('30');
+    await price(other).fill('30');
     await expect(received).toHaveAccessibleName(/12,00 €/);
     await expect(received).not.toBeChecked();
     await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
@@ -133,6 +133,11 @@ test('wizard: fees', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Weiter', exact: true });
   await next.click();
   await expect(page.getByRole('heading', { name: 'Artikel und Verkauf' })).toBeVisible();
+  await snap(page, 'wizard-items');
+  // What few bazaars need is folded
+  await page.getByRole('button', { name: /^Mehr zum Verkauf/ }).click();
+  await page.getByRole('button', { name: /^Mehr zu den Artikeln/ }).click();
+  await snap(page, 'wizard-items-more');
   await next.click();
   await expect(page.getByRole('heading', { name: 'Gebühren und Anmeldung' })).toBeVisible();
   await page.locator('#commission').fill('10');
@@ -172,7 +177,7 @@ test('card payment with a paired Solo', async ({ page, isPhone }) => {
   await login(page, USERS.bikeOrganizer, 'organizer');
   const bazaar = await bazaarPath(page, BIKE_MARKET);
   await page.goto(bazaar + '/products');
-  await selectTab(page, /^Im Verkauf/);
+  await selectTab(page, /^Angenommen/);
   await page.getByRole('button', { name: 'Zur Kasse' }).first().click();
   await page.waitForURL(/\/checkout$/);
   if (isPhone) await page.getByRole('button', { name: 'Kassieren', exact: true }).click();

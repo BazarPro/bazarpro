@@ -112,6 +112,23 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('region', { name: 'Meine Basare' })).toBeInTheDocument();
   });
 
+  it('tells sellers with items there that prices may come down now (#489)', () => {
+    const running = {
+      ...kita,
+      startDate: now - DAY / 24,
+      endDate: now + DAY / 24,
+      features: { discounts: true, discountStartsAt: now - 1000, maxDiscountPercent: 50 },
+    };
+    seller({
+      'events.getMyRegisteredEvents': [running, { ...running, _id: 'e2', title: 'Ohne Artikel' }],
+    });
+    renderAt(<DashboardPage />);
+    const hint = screen.getByTestId('discount-phase');
+    expect(hint).toHaveTextContent(/Rabattphase seit \d+:\d\d Uhr, bis zu 50 %/);
+    fireEvent.click(within(hint).getByRole('link', { name: 'Zu meinen Artikeln' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-products|{"filterEvent":"e1"}');
+  });
+
   it('leads to the items of that bazaar', () => {
     seller();
     renderAt(<DashboardPage />);
@@ -126,6 +143,36 @@ describe('DashboardPage', () => {
       within(screen.getByTestId('next-step')).getByText('Du bist noch für keinen Basar angemeldet.')
     ).toBeInTheDocument();
     expect(screen.getByText('Noch nichts verkauft')).toBeInTheDocument();
+  });
+
+  it('waits for the team while an application runs (#486)', () => {
+    const application = (status: string) => ({
+      event: { _id: 'e9', title: 'Herbstbasar' },
+      status,
+      appliedAt: 1,
+    });
+    const none = { 'events.getMyRegisteredEvents': [], 'purchases.getMySales': [] };
+    const applications = 'eventApplications.getMyApplications';
+    seller({ ...none, [applications]: [application('declined'), application('open')] });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByText(/Deine Bewerbung bei „Herbstbasar“ läuft/)).toBeInTheDocument();
+    expect(step.queryByText(/noch für keinen Basar/)).toBeNull();
+    fireEvent.click(step.getByRole('link', { name: /Bewerbung ansehen/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/public-events/e9');
+  });
+
+  it('is back at the search after a refusal', () => {
+    seller({
+      'events.getMyRegisteredEvents': [],
+      'purchases.getMySales': [],
+      'eventApplications.getMyApplications': [
+        { event: { _id: 'e9', title: 'Herbstbasar' }, status: 'declined', appliedAt: 1 },
+      ],
+    });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByText('Du bist noch für keinen Basar angemeldet.')).toBeInTheDocument();
   });
 
   it('names fees above the takings as fees due, not as a payout below zero', () => {

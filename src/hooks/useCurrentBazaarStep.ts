@@ -1,10 +1,12 @@
 import { api } from '../lib/api/functions';
 import { useOptionalQuery as useQuery } from '../lib/api/react';
 import type { Id } from '../lib/api/types';
+import { intakeStart } from '../lib/intakeTime';
 import {
   ORGANIZER_STEPS,
   organizerStepStates,
-  settlementProgress,
+  stepFigures,
+  stepsAllowed,
   type OrganizerStep,
 } from '../lib/nextSteps';
 
@@ -19,19 +21,20 @@ export function useCurrentBazaarStep(eventId: Id<'events'> | undefined): Organiz
   const canManage = !!roles && (roles.includes('organizer') || roles.includes('coorganizer'));
   const args = eventId && canManage ? { eventId } : 'skip';
   const event = useQuery(api.events.getEvent, eventId ? { id: eventId } : 'skip');
-  const products = useQuery(api.eventProducts.getProductsForEventManagement, args);
-  const vendors = useQuery(api.eventRoles.getVendorsForEvent, args);
-  const promo = useQuery(api.promos.getPromo, args);
-  if (!event || !products || !vendors || promo === undefined) return undefined;
+  const overview = useQuery(api.insights.getOverview, args);
+  const permissions = useQuery(api.eventRoles.getMyPermissionsForEvent, args);
+  const viewer = useQuery(api.users.viewer);
+  if (!event || !overview || !permissions) return undefined;
   const states = organizerStepStates({
     now: Date.now(),
     startDate: event.startDate,
     endDate: event.endDate,
-    promoted: !!promo,
-    sellers: vendors.length,
-    ...settlementProgress(vendors),
-    products: products.length,
-    waiting: products.filter((product) => product.status === 'announced').length,
+    intakeStarts: intakeStart(event),
+    ...stepFigures(overview),
+    allowed: stepsAllowed(
+      !!roles?.includes('organizer') || viewer?.systemRole === 'admin',
+      (permission) => permissions.includes(permission)
+    ),
   });
   return ORGANIZER_STEPS.find((step) => states[step].current);
 }

@@ -4,11 +4,16 @@
 //! S3-compatible bucket (e.g. Garage, SeaweedFS) when several instances run. The `files`
 //! table holds their metadata; tables reference it with foreign keys, so a referenced
 //! file cannot be deleted.
+//!
+//! Pictures are public to whoever has their address, except those of items hidden by the
+//! moderation. Private files (attachments and
+//! documents, see `modules::documents`) are never served here.
 
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::extract::{DefaultBodyLimit, OptionalFromRequestParts, Path, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -100,7 +105,7 @@ pub fn url(config: &Config, id: Uuid) -> String {
 
 /// The type by content: only the formats the upload field accepts, whatever the browser
 /// claims, so nobody can store HTML or scripts under our domain.
-fn sniff_image_type(bytes: &[u8]) -> Option<&'static str> {
+pub fn sniff_image_type(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         Some("image/jpeg")
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -126,6 +131,17 @@ pub async fn store(
     content_type: &str,
     uploaded_by: Option<Uuid>,
 ) -> anyhow::Result<Uuid> {
+    store_as(state, conn, bytes, content_type, uploaded_by, false).await
+}
+
+async fn store_as(
+    state: &AppState,
+    conn: &mut PgConnection,
+    bytes: Bytes,
+    content_type: &str,
+    uploaded_by: Option<Uuid>,
+    private: bool,
+) -> anyhow::Result<Uuid> {
     let id = Uuid::new_v4();
     let storage_key = format!("files/{id}");
     let sha256 = hex::encode(Sha256::digest(&bytes));
@@ -136,14 +152,15 @@ pub async fn store(
         .await?;
     sql_exec!(
         conn,
-        "INSERT INTO files (id, storage_key, content_type, size_bytes, sha256, uploaded_by)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO files (id, storage_key, content_type, size_bytes, sha256, uploaded_by, private)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
         id,
         &storage_key,
         content_type,
         size,
         sha256,
-        uploaded_by
+        uploaded_by,
+        private
     );
     Ok(id)
 }
@@ -167,8 +184,7 @@ pub async fn delete(state: &AppState, conn: &mut PgConnection, id: Uuid) -> anyh
 }
 
 /// `generateUploadUrl` + upload in one: signed-in users only, so the storage cannot be
-/// filled anonymously, and limited per user in number and in bytes nothing references.
-/// Answers `{storageId}`.
+/// filled anonymously. Answers `{storageId}`.
 async fn upload(
     State(state): State<AppState>,
     current: Option<AuthUser>,
@@ -182,7 +198,19 @@ async fn upload(
             &[],
         )
     })?;
-    let limit = format!("upload:{}", current.user_id);
+    let id = store_upload(&state, current.user_id, body, content_type, false).await?;
+    Ok(Json(json!({ "storageId": id })))
+}
+
+/// Stores the upload of a user, limited in number and in bytes nothing references.
+pub async fn store_upload(
+    state: &AppState,
+    user: Uuid,
+    bytes: Bytes,
+    content_type: &str,
+    private: bool,
+) -> AppResult<Uuid> {
+    let limit = format!("upload:{}", user);
     if !rate_limit::try_consume(&state.db, &limit, UPLOADS_PER_HOUR).await? {
         return Err(AppError::too_many_requests("upload.tooMany"));
     }
@@ -200,32 +228,62 @@ async fn upload(
             "SELECT coalesce(sum(size_bytes), 0)::bigint FROM files f
          WHERE uploaded_by = $1 AND {UNREFERENCED}"
         )),
-        current.user_id
+        user
     );
-    if unreferenced + body.len() as i64 > MAX_UNREFERENCED_BYTES {
+    if unreferenced + bytes.len() as i64 > MAX_UNREFERENCED_BYTES {
         return Err(AppError::too_many_requests("upload.quotaExceeded"));
     }
-    let id = store(&state, &mut tx, body, content_type, Some(current.user_id)).await?;
+    let id = store_as(state, &mut tx, bytes, content_type, Some(user), private).await?;
     tx.commit().await?;
-    Ok(Json(json!({ "storageId": id })))
+    Ok(id)
 }
 
-async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Response> {
+/// Whether a user still sees the picture of a hidden item: the seller, the team of its
+/// bazaars and the administrators.
+async fn sees_hidden_image(conn: &mut PgConnection, file: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $2 AND system_role = 'admin')
+             OR EXISTS (SELECT 1 FROM product_images i JOIN products p ON p.id = i.product_id
+                        WHERE i.file_id = $1 AND p.vendor_id = $2)
+             OR EXISTS (SELECT 1 FROM product_images i
+                        JOIN event_products ep ON ep.product_id = i.product_id
+                        JOIN event_roles r ON r.event_id = ep.event_id
+                        WHERE i.file_id = $1 AND r.user_id = $2 AND r.role <> 'seller')",
+        file,
+        user
+    ))
+}
+
+async fn download(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    mut parts: Parts,
+) -> AppResult<Response> {
     let not_found = || AppError::not_found("notFound.page");
     let id = Uuid::parse_str(&id).map_err(|_| not_found())?;
-    let row: Option<(String, Option<String>, Option<i64>)> = sql_as!(
+    // A copied item shares its pictures; one visible copy keeps them public
+    let row: Option<(String, Option<String>, Option<i64>, bool)> = sql_as!(
         fetch_optional,
         &state.db,
-        "SELECT storage_key, content_type, size_bytes FROM files WHERE id = $1",
+        "SELECT storage_key, content_type, size_bytes,
+                COALESCE((SELECT bool_and(p.hidden_at IS NOT NULL) FROM product_images i
+                          JOIN products p ON p.id = i.product_id WHERE i.file_id = f.id), false)
+         FROM files f WHERE id = $1 AND NOT private",
         id
     );
-    let (key, content_type, size) = row.ok_or_else(not_found)?;
-    let object = match state.storage.get(&object_path(&key)).await {
-        Ok(object) => object,
-        Err(object_store::Error::NotFound { .. }) => return Err(not_found()),
-        Err(err) => return Err(anyhow::Error::from(err).into()),
-    };
-
+    let (key, content_type, size, hidden) = row.ok_or_else(not_found)?;
+    if hidden {
+        let user = <AuthUser as OptionalFromRequestParts<AppState>>::from_request_parts(
+            &mut parts, &state,
+        )
+        .await?
+        .ok_or_else(not_found)?;
+        if !sees_hidden_image(&mut *state.db.acquire().await?, id, user.user_id).await? {
+            return Err(not_found());
+        }
+    }
     let mut headers = HeaderMap::new();
     let content_type = content_type.unwrap_or_else(|| "application/octet-stream".to_owned());
     headers.insert(
@@ -239,9 +297,25 @@ async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppR
     // A file never changes under its ID
     headers.insert(
         header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=31536000, immutable"),
+        HeaderValue::from_static(if hidden {
+            "private, no-store"
+        } else {
+            "public, max-age=31536000, immutable"
+        }),
     );
-    // Imported files may be of any type: never run them as a page of our domain
+    // Imported files may be of any type
+    respond(&state, &key, headers).await
+}
+
+/// The bytes of a file with these headers, never run as a page of our domain.
+pub async fn respond(state: &AppState, key: &str, mut headers: HeaderMap) -> AppResult<Response> {
+    let object = match state.storage.get(&object_path(key)).await {
+        Ok(object) => object,
+        Err(object_store::Error::NotFound { .. }) => {
+            return Err(AppError::not_found("notFound.page"));
+        }
+        Err(err) => return Err(anyhow::Error::from(err).into()),
+    };
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -258,12 +332,13 @@ async fn download(State(state): State<AppState>, Path(id): Path<String>) -> AppR
         .into_response())
 }
 
-/// For arguments that name a file: a clean error instead of a foreign key violation.
+/// For arguments that name a picture: a clean error instead of a foreign key violation.
+/// Private files count as missing, a cover or product image would make them public.
 pub async fn ensure_exists(conn: &mut PgConnection, id: Uuid) -> AppResult<()> {
     let exists: bool = sql_scalar!(
         fetch_one,
         conn,
-        "SELECT EXISTS (SELECT 1 FROM files WHERE id = $1)",
+        "SELECT EXISTS (SELECT 1 FROM files WHERE id = $1 AND NOT private)",
         id
     );
     if exists {
@@ -284,7 +359,8 @@ pub async fn delete_later(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<()>
 const UNREFERENCED: &str = "NOT EXISTS (SELECT 1 FROM product_images WHERE file_id = f.id)
    AND NOT EXISTS (SELECT 1 FROM events
                    WHERE cover_image_id = f.id OR map_image_id = f.id OR region_map_image_id = f.id)
-   AND NOT EXISTS (SELECT 1 FROM site_settings WHERE logo_id = f.id)";
+   AND NOT EXISTS (SELECT 1 FROM site_settings WHERE logo_id = f.id)
+   AND NOT EXISTS (SELECT 1 FROM documents WHERE file_id = f.id)";
 
 pub fn delete_if_unreferenced(
     state: AppState,
@@ -315,7 +391,7 @@ struct CleanupArgs {
     batch_size: Option<i64>,
 }
 
-/// Hourly cron: deletes files no product, event or the instance logo references, batch by
+/// Hourly cron: deletes files no product, event, document or the instance logo references, batch by
 /// batch. Files of the last `ORPHAN_AGE_HOURS` are kept: they may have been uploaded for a
 /// form not saved yet.
 pub fn cleanup_orphaned_uploads(

@@ -159,6 +159,14 @@ async fn withdraw_offers(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
 /// recorded of them stays (offer_records). Sold items stay for the deadlines of
 /// modules::retention.
 async fn delete_unsold_products(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
+    let unsold: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT id FROM products p WHERE p.vendor_id = $1
+           AND NOT EXISTS (SELECT 1 FROM purchases pu WHERE pu.product_id = p.id)",
+        user
+    );
+    super::reservations::products_gone(ctx, &unsold).await?;
     // The images are left to the cleanup of orphaned uploads
     let deleted: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -214,6 +222,17 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
     );
     withdraw_offers(ctx, user).await?;
     delete_unsold_products(ctx, user).await?;
+    // Their first name stands at their questions, on open pages and in shared answers. Not
+    // through the topic of the user: visitors would get the id of the account with it.
+    let asked_about: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT product_id FROM product_questions WHERE asker_id = $1",
+        user
+    );
+    for product in asked_about {
+        ctx.touch(Topic::Product(product));
+    }
 
     // Sign-ins (their codes go with the accounts), sessions and what only the user saw
     for table in [
@@ -223,7 +242,13 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         "sumup_connections",
         "sumup_oauth_states",
         "unread_notices",
+        "seller_notes",
         "event_broadcast_recipients",
+        // Bank details for payouts
+        "payout_choices",
+        "event_applications",
+        "bazaar_alerts",
+        "pickup_passes",
     ] {
         sql_exec!(
             ctx.conn(),
@@ -231,6 +256,11 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
             user
         );
     }
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM payout_payers p USING events e WHERE e.id = p.event_id AND e.organizer_id = $1",
+        user
+    );
     sql_exec!(
         ctx.conn(),
         "UPDATE reports SET reporter_email = NULL WHERE reporter_id = $1",
@@ -244,6 +274,28 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         user,
         &email
     );
+    // Booked time slots, also those reserved by address without the account
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM slot_bookings
+         WHERE user_id = $1 OR ($2::text IS NOT NULL AND email = $2)",
+        user,
+        &email
+    );
+    // Shifts they promised without their account
+    if let Some(email) = &email {
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM volunteer_entries
+             WHERE guest_id IN (SELECT id FROM volunteer_guests WHERE email = $1)",
+            email
+        );
+        sql_exec!(
+            ctx.conn(),
+            "DELETE FROM volunteer_guests WHERE email = $1",
+            email
+        );
+    }
     // Mails and other work still waiting for the user, e.g. starter items
     sql_exec!(
         ctx.conn(),
@@ -253,6 +305,7 @@ pub async fn anonymize(ctx: &mut Ctx, user: Uuid) -> AppResult<()> {
         &email
     );
     if let Some(email) = &email {
+        super::reservations::forget_address(ctx, email).await?;
         crate::auth::rate_limit::forget(ctx.conn(), email).await?;
         sql_exec!(
             ctx.conn(),

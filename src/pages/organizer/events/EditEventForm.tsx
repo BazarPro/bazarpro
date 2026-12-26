@@ -14,23 +14,30 @@ import { isSettingsTab, SETTINGS_TABS, type SettingsTab, useSettingsTab } from '
 import { SettingsTabsList } from './SettingsTabsList';
 import { useApiClient, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
-import type { Doc, Id } from '../../../lib/api/types';
+import type { Doc, DocumentArgs, Id } from '../../../lib/api/types';
+import { TEXT_LIMITS } from '../../../shared/textLimits';
 import { LABEL_FORMATS, LABEL_MARKS } from '../../../shared/constants';
 import { EditEventBasicInfo } from './components/EditEventBasicInfo';
 import { EditEventCategories } from './components/EditEventCategories';
 import { EditEventContact } from './components/EditEventContact';
 import { EditEventAccess } from './components/EditEventAccess';
 import { EditEventMapSection } from './components/EditEventMapSection';
+import { EditEventDocuments } from './components/EditEventDocuments';
+import { EditEventWelcome } from './components/EditEventWelcome';
 import { EditEventFeatures } from './components/EditEventFeatures';
 import { FormSection, FORM_ROWS } from '../../../components/ui/form-section';
-import { followEventDates, type EventTimes } from '../../../lib/eventDates';
+import { followEventDates, followExtraDates, type EventTimes } from '../../../lib/eventDates';
 import { EditEventSellerInfo } from './components/EditEventSellerInfo';
 import { logisticsFromForm } from '../../../lib/sellerLogistics';
 import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
+  MAX_EXTRA_DATES,
+  MAX_EXTRA_DATE_TEXT,
+  MAX_DONATION_PURPOSE,
   itemRegistrationClosesAt,
   resolveEventFeatures,
+  type EventFeatures,
   type StoredEventFeatures,
 } from '../../../shared/eventFeatures';
 import {
@@ -64,6 +71,7 @@ interface RegisteredTerms {
   minCommission: number;
   intakeFee: number;
   maxItemsPerSeller?: number;
+  maxItemsPerCategory?: Record<string, number>;
   /** Unset: no cap, the highest there is */
   maxFeesPerSeller?: number;
   /** Fee groups sellers registered with: they stay and only get cheaper (#302) */
@@ -74,6 +82,15 @@ import { coverFile, coverForKind, DEFAULT_COVER } from '../../../lib/eventCovers
 import { CopiedCoverContext } from './components/wizard/copiedCover';
 import { WizardPictures } from './components/wizard/WizardPictures';
 import { zodMessage } from '../../../i18n/zodMessage';
+import {
+  documentArgs,
+  documentsChanged,
+  documentsReady,
+  draftsOf,
+  type DraftDocument,
+} from '../../../lib/documents';
+import { eventApproval } from '../../../lib/eventApproval';
+import { publication } from '../../../lib/publication';
 import i18n from '../../../i18n';
 import { EventTypePicker } from './components/EventTypePicker';
 import { EditEventRegion } from './components/EditEventRegion';
@@ -97,6 +114,7 @@ import {
 import { PublicationChoice } from './components/wizard/PublicationChoice';
 import { TakeOverChoice } from './components/wizard/TakeOverChoice';
 import { scheduledTime, scheduleError, type ScheduleValue } from '../../../lib/schedule';
+import { reservationTimesProblem } from '../../../lib/reservationTimes';
 import { WizardSummary } from './components/wizard/WizardSummary';
 import { EditEventFeeGroups } from './components/EditEventFeeGroups';
 import {
@@ -169,15 +187,32 @@ const buildEventSchema = (
       categories: z.array(z.string()).min(1, zodMessage('form.categoryRequired', 'organizer')),
       services: z.array(z.string()),
       contactInfo: z.string().min(1, zodMessage('form.contactRequired', 'organizer')),
-      commission: z.number().min(0).max(100),
+      commission: z
+        .number(zodMessage('form.commissionRequired', 'organizer'))
+        .min(0, zodMessage('form.feeNegative', 'organizer'))
+        .max(100, zodMessage('form.maxPercent', 'organizer', { max: 100 })),
       visibility: z.enum(EVENT_VISIBILITY),
       accessCode: z.string().optional(),
       vendorLimit: z.number().optional().or(z.nan()),
+      /** For those who joined (#447) */
+      welcomeText: z.string().max(TEXT_LIMITS.eventWelcome).optional(),
       coverImageFile: z.any().optional(),
       removeCoverImage: z.boolean().optional(),
       coverTemplate: z.string().optional(),
       eventMapImageFile: z.any().optional(),
       removeEventMapImage: z.boolean().optional(),
+      documents: z
+        .custom<DraftDocument[]>()
+        .optional()
+        .refine(
+          (documents) => !documents?.some((document) => document.uploading),
+          zodMessage('documentUpload.stillUploading', 'organizer')
+        )
+        // The field itself says which one
+        .refine(
+          (documents) => documentsReady(documents ?? []),
+          zodMessage('documentUpload.titleMissing', 'organizer')
+        ),
       features: z.object({
         discounts: z.boolean(),
         discountStartsAt: z.string().optional(),
@@ -193,7 +228,40 @@ const buildEventSchema = (
         questions: z.boolean(),
         questionsDuringEventOnly: z.boolean(),
         photosOptional: z.boolean(),
+        donations: z.boolean(),
+        donationPurpose: z.string().max(MAX_DONATION_PURPOSE),
         volunteerPlan: z.boolean(),
+        timeSlots: z.boolean(),
+        extraDates: z
+          .array(
+            z.object({
+              label: z
+                .string()
+                .trim()
+                .min(1, zodMessage('extraDates.labelRequired', 'organizer'))
+                .max(MAX_EXTRA_DATE_TEXT),
+              start: z.string(),
+              end: z.string(),
+              place: z.string().trim().max(MAX_EXTRA_DATE_TEXT),
+            })
+          )
+          .max(MAX_EXTRA_DATES)
+          .superRefine((dates, ctx) =>
+            dates.forEach(({ start, end }, index) => {
+              const complete = start && end;
+              if (complete && new Date(end) > new Date(start)) return;
+              ctx.addIssue({
+                code: 'custom',
+                message: i18n.t(
+                  complete ? 'extraDates.endAfterStart' : 'extraDates.timesRequired',
+                  {
+                    ns: 'organizer',
+                  }
+                ),
+                path: [index, 'end'],
+              });
+            })
+          ),
         publicCatalog: z.boolean(),
         requiredFields: z.array(z.string()),
         maxItemsPerSeller: z
@@ -208,13 +276,28 @@ const buildEventSchema = (
           .min(1, zodMessage('form.minOne', 'organizer'))
           .optional()
           .or(z.nan()),
+        /** By category id (#426); an empty field is NaN */
+        maxItemsPerCategory: z.record(
+          z.string(),
+          z
+            .number()
+            .int(zodMessage('form.wholeNumber', 'organizer'))
+            .min(1, zodMessage('form.minOne', 'organizer'))
+            .optional()
+            .or(z.nan())
+        ),
         labelFormat: z.enum(LABEL_FORMATS),
         priceOnLabel: z.boolean(),
         labelMark: z.enum(LABEL_MARKS),
         privateSellersOnly: z.boolean(),
         fixedSellerData: z.boolean(),
         cardPayments: z.boolean(),
+        bankTransfer: z.boolean(),
         directSale: z.boolean(),
+        reservations: z.boolean(),
+        reservationsStartAt: z.string(),
+        reservationsEndAt: z.string(),
+        reservationsPickupUntil: z.string(),
         purchaseProofs: z.object({
           mode: z.enum(['off', 'request', 'suggest', 'all']),
           minimum: z.number().min(0).nullish(),
@@ -223,6 +306,7 @@ const buildEventSchema = (
           address: z.boolean(),
         }),
         registrationOpen: z.boolean(),
+        applications: z.boolean(),
         registrationStartsAt: z.string(),
         registrationEndsAt: z.string(),
         itemRegistrationOpen: z.boolean(),
@@ -368,6 +452,25 @@ const buildEventSchema = (
       }
     )
     .refine(
+      ({ features, startDate, endDate }) => {
+        const start = new Date(startDate).getTime();
+        const end = new Date(endDate).getTime();
+        if (!takesReservations(features) || Number.isNaN(start) || Number.isNaN(end)) return true;
+        const time = (value: string, otherwise: number) =>
+          value ? new Date(value).getTime() : otherwise;
+        const closes = time(features.reservationsEndAt, start);
+        const until = time(features.reservationsPickupUntil, end);
+        // Same rule as `check_times` in the backend
+        return (
+          time(features.reservationsStartAt, -Infinity) < closes && closes <= until && until <= end
+        );
+      },
+      {
+        ...zodMessage('features.reservationTimes', 'organizer'),
+        path: ['features', 'reservationsEndAt'],
+      }
+    )
+    .refine(
       ({ features: { registrationOpen, registrationStartsAt, registrationEndsAt } }) =>
         !registrationOpen ||
         !registrationStartsAt ||
@@ -401,6 +504,10 @@ const buildEventSchema = (
         path: ['features', 'registrationStartsAt'],
       }
     )
+    .refine(({ features }) => !features.donations || !!features.donationPurpose.trim(), {
+      ...zodMessage('features.donationPurposeMissing', 'organizer'),
+      path: ['features', 'donationPurpose'],
+    })
     .refine(
       ({ features: { regionOnly, allowedPostalCodes } }) =>
         !regionOnly || regionSize(allowedPostalCodes) > 0,
@@ -464,6 +571,19 @@ const buildEventSchema = (
             min: terms.maxItemsPerSeller,
           }),
           path: ['features', 'maxItemsPerSeller'],
+        });
+      }
+      for (const [category, value] of Object.entries(data.features.maxItemsPerCategory)) {
+        const before = terms.maxItemsPerCategory?.[category];
+        const after = given(value);
+        if (after === undefined || (before !== undefined && after >= before)) continue;
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            before === undefined
+              ? i18n.t('categoryLimits.locked', { ns: 'organizer' })
+              : i18n.t('form.registeredMinItems', { ns: 'organizer', min: before }),
+          path: ['features', 'maxItemsPerCategory', category],
         });
       }
       // Fee groups sellers registered with stay (the form offers no removal) and only get
@@ -536,8 +656,13 @@ function draftValues(data: EventFormData): DraftValues {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out on purpose
   const { coverImageFile, eventMapImageFile, removeCoverImage, removeEventMapImage, ...rest } =
     data;
-  // null: JSON would drop undefined, and a removed cover would come back as the default
-  return { ...rest, coverTemplate: rest.coverTemplate ?? null };
+  return {
+    ...rest,
+    // Uploads are cleaned up after some hours, only documents of an earlier bazaar stay
+    documents: rest.documents?.filter((document) => document.documentId && !document.fileId),
+    // null: JSON would drop undefined, and a removed cover would come back as the default
+    coverTemplate: rest.coverTemplate ?? null,
+  };
 }
 
 function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormData {
@@ -553,11 +678,21 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     questions: features.questions,
     questionsDuringEventOnly: features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose ?? '',
     volunteerPlan: features.volunteerPlan,
+    timeSlots: features.timeSlots,
+    extraDates: (features.extraDates ?? []).map(({ label, start, end, place }) => ({
+      label,
+      start: formatForDateTimeLocal(start),
+      end: formatForDateTimeLocal(end),
+      place: place ?? '',
+    })),
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields ?? [],
     maxItemsPerSeller: features.maxItemsPerSeller,
     maxItemsTotal: features.maxItemsTotal,
+    maxItemsPerCategory: features.maxItemsPerCategory ?? {},
     labelFormat: features.labelFormat,
     priceOnLabel: features.priceOnLabel,
     labelMark: features.labelMark,
@@ -577,7 +712,18 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     privateSellersOnly: features.privateSellersOnly,
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
+    bankTransfer: features.bankTransfer,
     directSale: features.directSale,
+    reservations: features.reservations,
+    reservationsStartAt: features.reservationsStartAt
+      ? formatForDateTimeLocal(features.reservationsStartAt)
+      : '',
+    reservationsEndAt: features.reservationsEndAt
+      ? formatForDateTimeLocal(features.reservationsEndAt)
+      : '',
+    reservationsPickupUntil: features.reservationsPickupUntil
+      ? formatForDateTimeLocal(features.reservationsPickupUntil)
+      : '',
     purchaseProofs: features.purchaseProofs ?? {
       mode: 'off',
       minimum: 250,
@@ -586,6 +732,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
       address: false,
     },
     registrationOpen: features.registrationOpen,
+    applications: features.applications,
     registrationStartsAt: features.registrationStartsAt
       ? formatForDateTimeLocal(features.registrationStartsAt)
       : '',
@@ -641,11 +788,28 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     questionsDuringEventOnly:
       features.publicCatalog && features.questions && features.questionsDuringEventOnly,
     photosOptional: features.photosOptional,
+    donations: features.donations,
+    donationPurpose: features.donationPurpose.trim(),
     volunteerPlan: features.volunteerPlan,
+    timeSlots: features.timeSlots,
+    // Always sent: an empty list removes them
+    extraDates: features.extraDates.map(({ label, start, end, place }) => ({
+      label: label.trim(),
+      start: new Date(start).getTime(),
+      end: new Date(end).getTime(),
+      place: place.trim() || undefined,
+    })),
     publicCatalog: features.publicCatalog,
     requiredFields: features.requiredFields,
     maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
     maxItemsTotal: givenNumber(features.maxItemsTotal) ?? null,
+    // Always sent: an empty map removes the limits
+    maxItemsPerCategory: Object.fromEntries(
+      Object.entries(features.maxItemsPerCategory).flatMap(([category, value]) => {
+        const limit = givenNumber(value);
+        return limit === undefined ? [] : [[category, limit]];
+      })
+    ),
     labelFormat: features.labelFormat,
     priceOnLabel: features.priceOnLabel,
     labelMark: features.labelMark,
@@ -675,10 +839,20 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     privateSellersOnly: features.privateSellersOnly,
     fixedSellerData: features.fixedSellerData,
     cardPayments: features.cardPayments,
+    // Nothing is paid out at a direct sale
+    bankTransfer: features.bankTransfer && !features.directSale,
     directSale: features.directSale,
+    reservations: takesReservations(features),
+    reservationsStartAt: timeFromForm(takesReservations(features), features.reservationsStartAt),
+    reservationsEndAt: timeFromForm(takesReservations(features), features.reservationsEndAt),
+    reservationsPickupUntil: timeFromForm(
+      takesReservations(features),
+      features.reservationsPickupUntil
+    ),
     purchaseProofs: features.purchaseProofs,
     // Sent in full: without a time the window is gone
     registrationOpen: features.registrationOpen,
+    applications: features.applications,
     registrationStartsAt: timeFromForm(features.registrationOpen, features.registrationStartsAt),
     registrationEndsAt: timeFromForm(features.registrationOpen, features.registrationEndsAt),
     itemRegistrationOpen: features.itemRegistrationOpen,
@@ -707,6 +881,13 @@ function storedFeatures({
     minCommission: minCommission ?? undefined,
     eventType: eventType ?? undefined,
   } satisfies StoredEventFeatures;
+}
+
+/** The switch is off for everybody without the online list, and with a direct sale. */
+function takesReservations(
+  features: Pick<EventFeatures, 'reservations' | 'publicCatalog' | 'directSale'>
+): boolean {
+  return features.reservations && features.publicCatalog && !features.directSale;
 }
 
 /** A datetime-local value as timestamp; nothing while its switch is off. */
@@ -772,8 +953,14 @@ function formatForDateTimeLocal(timestamp: number): string {
  */
 const SECTION_FIELDS = {
   basics: ['title', 'location', 'address', 'startDate', 'endDate'],
-  sale: ['features.maxDiscountPercent', 'features.discountStartsAt'],
-  items: ['categories', 'features.maxItemsPerSeller', 'features.maxItemsTotal'],
+  sale: ['features.maxDiscountPercent', 'features.discountStartsAt', 'features.reservationsEndAt'],
+  items: [
+    'categories',
+    'features.maxItemsPerSeller',
+    'features.maxItemsTotal',
+    'features.maxItemsPerCategory',
+    'features.donationPurpose',
+  ],
   fees: [
     'commission',
     'features.minCommission',
@@ -788,8 +975,9 @@ const SECTION_FIELDS = {
     'features.registrationStartsAt',
     'features.registrationEndsAt',
     'features.allowedPostalCodes',
+    'welcomeText',
   ],
-  logistics: ['sellerLogistics'],
+  logistics: ['sellerLogistics', 'features.extraDates'],
   details: ['description', 'contactInfo'],
 } as const;
 type SectionKey = keyof typeof SECTION_FIELDS;
@@ -986,7 +1174,7 @@ function stepKey<T extends string>(id: T, directSale: boolean | undefined) {
 /** The fields of a tab of the settings; the basics there hold the description and contact too */
 function editSectionFields(id: SettingsTab): readonly string[] {
   return id === 'basics'
-    ? [...SECTION_FIELDS.basics, ...SECTION_FIELDS.details]
+    ? [...SECTION_FIELDS.basics, ...SECTION_FIELDS.details, 'documents']
     : SECTION_FIELDS[id];
 }
 
@@ -1079,6 +1267,44 @@ function AdvancedDisclosure({
   );
 }
 
+/** Settings of the wizard step "items and sale" that few bazaars need, by their group */
+const RARE_SETTINGS = {
+  sale: ['priceOffers', 'minimumPrice', 'questions', 'reservations', 'bankTransfer'],
+  items: [
+    'donations',
+    'requiredFields',
+    'maxItemsTotal',
+    'maxItemsPerCategory',
+    'purchaseProofs.mode',
+  ],
+} as const;
+const RARE_FIELDS = {
+  sale: ['features.reservationsEndAt'],
+  items: ['features.donationPurpose', 'features.maxItemsTotal', 'features.maxItemsPerCategory'],
+};
+
+/** Folded, but open from the start once the template or the last bazaar uses one of them */
+function RareSettings({ part }: { part: keyof typeof RARE_SETTINGS }) {
+  const { t } = useTranslation('organizer');
+  const { getValues } = useFormContext();
+  const used = RARE_SETTINGS[part].some((name) => {
+    const value: unknown = getValues(`features.${name}`);
+    return typeof value === 'object' && value !== null
+      ? Object.keys(value).length > 0
+      : !!value && value !== 'off';
+  });
+  return (
+    <Disclosure
+      title={t(`wizard.rare.${part}.title`)}
+      hint={t(`wizard.rare.${part}.hint`)}
+      fields={RARE_FIELDS[part]}
+      defaultOpen={used}
+    >
+      <EditEventFeatures parts={[part]} showHeader={false} advanced="only" />
+    </Disclosure>
+  );
+}
+
 /** "details" exists only in the wizard; the edit page keeps them with the basics */
 type EventSectionId = SettingsTab | 'details';
 
@@ -1104,6 +1330,8 @@ function EventSection({
     eventId: Id<'events'>;
     coverImageUrl?: string | null;
     eventMapImageUrl?: string | null;
+    /** Others see the page of the bazaar already */
+    published: boolean;
     isRunning: boolean;
     feeLock: FeeLock;
     /** Ids of the fee groups sellers registered with */
@@ -1133,6 +1361,7 @@ function EventSection({
             <EditEventContact parts={['contact']} bare />
           </EditEventBasicInfo>
           {map}
+          <EditEventDocuments published={editing.published} />
         </>
       ) : (
         <EditEventBasicInfo allowCoverImage={false} parts={['when']} usualTimes={usualTimes} />
@@ -1142,7 +1371,11 @@ function EventSection({
         // Two cards: with room between them
         <div className="space-y-4">
           <FormSection>
-            <EditEventBasicInfo allowCoverImage={false} parts={['description']} />
+            <EditEventBasicInfo
+              allowCoverImage={false}
+              parts={['description']}
+              usualTimes={usualTimes}
+            />
             <EditEventContact parts={['contact']} bare />
           </FormSection>
           <EditEventMapSection
@@ -1153,12 +1386,25 @@ function EventSection({
         </div>
       );
     case 'sale':
-      return <EditEventFeatures parts={['sale']} showHeader={false} eventId={editing?.eventId} />;
+      return editing ? (
+        <EditEventFeatures parts={['sale']} showHeader={false} eventId={editing.eventId} />
+      ) : (
+        <>
+          <EditEventFeatures parts={['sale']} showHeader={false} advanced="exclude" />
+          <RareSettings part="sale" />
+        </>
+      );
     case 'items':
       return (
         <>
           <EditEventCategories categoryList={categories} />
-          <EditEventFeatures parts={['items']} showHeader={false} feeLock={feeLock} />
+          <EditEventFeatures
+            parts={['items']}
+            showHeader={false}
+            feeLock={feeLock}
+            advanced={editing ? 'include' : 'exclude'}
+          />
+          {!editing && <RareSettings part="items" />}
         </>
       );
     case 'fees':
@@ -1202,12 +1448,15 @@ function EventSection({
               bare
             />
             {editing ? (
-              <EditEventRegion />
+              <>
+                <EditEventRegion />
+                <EditEventWelcome />
+              </>
             ) : (
               // Private sellers, fixed data and postal codes: rarely needed, folded. A plain
               // wrapper: the row padding of FORM_ROWS goes around the box, not into it
               <div>
-                <AdvancedDisclosure fields={['features.allowedPostalCodes']}>
+                <AdvancedDisclosure fields={['features.allowedPostalCodes', 'welcomeText']}>
                   <div className={cn(FORM_ROWS, 'p-5 sm:p-6')}>
                     <EditEventFeatures
                       parts={['registration']}
@@ -1216,6 +1465,7 @@ function EventSection({
                       bare
                     />
                     <EditEventRegion />
+                    <EditEventWelcome />
                   </div>
                 </AdvancedDisclosure>
               </div>
@@ -1338,6 +1588,7 @@ export function EditEventForm({
           minCommission: event.features?.minCommission ?? 0,
           intakeFee: event.features?.intakeFee ?? 0,
           maxItemsPerSeller: event.features?.maxItemsPerSeller,
+          maxItemsPerCategory: event.features?.maxItemsPerCategory,
           maxFeesPerSeller: event.features?.maxFeesPerSeller,
           feeGroups: event.features?.feeGroups ?? [],
         }
@@ -1369,11 +1620,13 @@ export function EditEventForm({
       visibility: event ? (event.visibility as EventVisibility) : EVENT_VISIBILITY[0],
       accessCode: event ? event.accessCode : '',
       vendorLimit: event ? event.vendorLimit : undefined,
+      welcomeText: event?.welcomeText ?? '',
       coverImageFile: undefined,
       removeCoverImage: false,
       coverTemplate: eventId ? undefined : DEFAULT_COVER,
       eventMapImageFile: undefined,
       removeEventMapImage: false,
+      documents: draftsOf(event?.documents),
       features: featuresToForm(event?.features),
       sellerLogistics: logisticsToForm(event?.sellerLogistics),
     },
@@ -1382,13 +1635,14 @@ export function EditEventForm({
   const {
     handleSubmit,
     reset,
-    formState: { isSubmitting, isDirty },
+    formState: { isSubmitting, isDirty, defaultValues },
   } = methods;
   const directSale = methods.watch('features.directSale');
   const registrationOpen = useRegistrationOpen();
 
   // While a bazaar is set up, drop-off, pickup and the other times around it follow its
-  // date: picking the day suggests them on the same day, moving it moves them along
+  // date: picking the day suggests them on the same day, moving it moves them along. Later
+  // only the times of the reservations do, like `move_times` in the backend
   const lastEventTimes = useRef<EventTimes>({ startDate: '', endDate: '' });
   // Copied from an earlier bazaar: its picture and people come along, and its times count
   // as the last ones until the new date is picked
@@ -1399,7 +1653,6 @@ export function EditEventForm({
     setTakeOverState(next);
   };
   useEffect(() => {
-    if (isEditing) return;
     const values = methods.getValues();
     lastEventTimes.current = { startDate: values.startDate, endDate: values.endDate };
     const subscription = methods.watch((current, { name }) => {
@@ -1425,15 +1678,33 @@ export function EditEventForm({
         registrationEndsAt: features.registrationEndsAt ?? '',
         itemRegistrationEndsAt: features.itemRegistrationEndsAt ?? '',
         discountStartsAt: features.discountStartsAt ?? '',
+        reservationsStartAt: features.reservationsStartAt ?? '',
+        reservationsEndAt: features.reservationsEndAt ?? '',
+        reservationsPickupUntil: features.reservationsPickupUntil ?? '',
       });
       if (!changes) return;
+      const extraDates = isEditing
+        ? undefined
+        : followExtraDates(
+            lastEventTimes.current.startDate,
+            next.startDate,
+            methods.getValues('features.extraDates')
+          );
       lastEventTimes.current = next;
+      if (extraDates) methods.setValue('features.extraDates', extraDates, { shouldDirty: true });
       for (const [key, value] of Object.entries(changes)) {
+        if (isEditing && !key.startsWith('reservations')) continue;
+        // Reserving has begun: it must not close again until a later start
+        const began = key === 'reservationsStartAt' && features.reservationsStartAt;
+        if (isEditing && began && new Date(began) <= new Date()) continue;
         const field =
           key === 'registrationStartsAt' ||
           key === 'registrationEndsAt' ||
           key === 'itemRegistrationEndsAt' ||
-          key === 'discountStartsAt'
+          key === 'discountStartsAt' ||
+          key === 'reservationsStartAt' ||
+          key === 'reservationsEndAt' ||
+          key === 'reservationsPickupUntil'
             ? (`features.${key}` as const)
             : (`sellerLogistics.${key as 'dropoffStart'}` as const);
         methods.setValue(field, value, { shouldDirty: true });
@@ -1462,10 +1733,12 @@ export function EditEventForm({
       visibility: event.visibility as EventVisibility,
       accessCode: event.accessCode || '',
       vendorLimit: event.vendorLimit,
+      welcomeText: event.welcomeText ?? '',
       coverImageFile: undefined,
       removeCoverImage: false,
       eventMapImageFile: undefined,
       removeEventMapImage: false,
+      documents: draftsOf(event.documents),
       features: featuresToForm(event.features),
       sellerLogistics: logisticsToForm(event.sellerLogistics),
     });
@@ -1475,11 +1748,12 @@ export function EditEventForm({
     const template = pastEvents?.find((e) => e._id === templateId);
     if (template) {
       // Not everything hangs on the bazaar itself; without these the copy still works
-      const [locations, source] = await Promise.all([
+      const [locations, source, page] = await Promise.all([
         client
           .query(api.eventLocationCategories.listForEvent, { eventId: template._id })
           .catch(() => []),
         client.query(api.invitationLists.getSource, { eventId: template._id }).catch(() => null),
+        client.query(api.events.getEvent, { id: template._id }).catch(() => null),
       ]);
       setPendingLocationCategories(locations.map((location) => location.label));
       setTakeOver({
@@ -1505,9 +1779,11 @@ export function EditEventForm({
         visibility: template.visibility as EventVisibility,
         accessCode: template.accessCode || '',
         vendorLimit: template.vendorLimit,
+        welcomeText: page?.welcomeText ?? '',
         coverImageFile: undefined,
         removeCoverImage: false,
         coverTemplate: template.coverImage ? undefined : DEFAULT_COVER,
+        documents: draftsOf(page?.documents),
         // The times around the bazaar move to the new date once it is picked. Closing the
         // registration by hand belonged to the old bazaar
         features: {
@@ -1562,6 +1838,8 @@ export function EditEventForm({
       // A start for the title; the organizer adds town or year in "When and where?"
       title: current.title.trim() ? current.title : t(`eventTypes.${type.id}.exampleTitle`),
       coverTemplate: current.coverImageFile ? undefined : coverForKind(type.item),
+      // Those of a bazaar chosen before to copy
+      documents: current.documents?.filter((document) => document.fileId),
       commission: type.commission,
       categories: matching.length > 0 ? matching : current.categories,
       // Kept with the bazaar: the conditions show an example that fits it (#303)
@@ -1882,6 +2160,7 @@ export function EditEventForm({
           services: string[];
           accessCode?: string;
           vendorLimit?: number;
+          welcomeText: string;
           clearVendorLimit?: boolean;
           coverImage?: Id<'_storage'>;
           eventMapImage?: Id<'_storage'>;
@@ -1891,6 +2170,7 @@ export function EditEventForm({
           clearRegionMapImage?: boolean;
           features: FeaturesArgs;
           sellerLogistics: StoredLogistics;
+          documents?: DocumentArgs[];
         } = {
           id: eventId,
           title: data.title,
@@ -1906,6 +2186,7 @@ export function EditEventForm({
           services: data.services,
           // Empty removes the code; left out it would stay
           accessCode: data.accessCode ?? '',
+          welcomeText: data.welcomeText ?? '',
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit
@@ -1932,8 +2213,21 @@ export function EditEventForm({
           editPayload.clearEventMapImage = true;
         }
 
+        const documents = data.documents ?? [];
+        if (documentsChanged(documents, (defaultValues?.documents ?? []) as DraftDocument[])) {
+          editPayload.documents = documentArgs(documents);
+        }
+
         await editEvent(editPayload);
         toast.success(t('form.updated'));
+        // The times may sit in another tab than the one just changed
+        const nothingToReserve = reservationTimesProblem(data, t);
+        if (nothingToReserve) {
+          toast.warning(t('reservationTimes.title'), {
+            description: nothingToReserve,
+            duration: 15_000,
+          });
+        }
         // Stay here: what was saved is the new starting point, its pictures are uploaded
         savedOver.current = event;
         reset({
@@ -1948,6 +2242,11 @@ export function EditEventForm({
         // Older servers reject unknown fields. On creation the default is off, but an
         // edit must still send false to turn card payments off again.
         if (!features.cardPayments) delete features.cardPayments;
+        if (!features.bankTransfer) delete features.bankTransfer;
+        if (!features.donations) {
+          delete features.donations;
+          delete features.donationPurpose;
+        }
         const newEventId = await createEvent({
           title: data.title,
           description: data.description,
@@ -1961,6 +2260,7 @@ export function EditEventForm({
           categories: data.categories as Id<'categories'>[],
           services: data.services,
           accessCode: data.accessCode || undefined,
+          welcomeText: data.welcomeText?.trim() || undefined,
           vendorLimit:
             typeof data.vendorLimit === 'number' && !isNaN(data.vendorLimit)
               ? data.vendorLimit
@@ -1976,9 +2276,18 @@ export function EditEventForm({
                   eventId: takeOver.eventId as Id<'events'>,
                   team: takeOver.team,
                   sellers: takeOver.sellers,
+                  ...(takeOver.sellers && {
+                    sellerIds: takeOver.sellerIds as Id<'users'>[] | undefined,
+                    // Only labels with the number promise one
+                    ...(takeOver.numbersUntil &&
+                      data.features.labelMark === 'sellerNumber' && {
+                        numbersUntil: new Date(takeOver.numbersUntil).getTime(),
+                      }),
+                  }),
                 }
               : undefined,
           ...(publishAt !== null && { heldBack: true, publishAt }),
+          ...(data.documents?.length && { documents: documentArgs(data.documents) }),
         });
         for (const label of pendingLocationCategories) {
           const trimmed = label.trim();
@@ -2056,6 +2365,7 @@ export function EditEventForm({
                   className="gap-5"
                 >
                   <SettingsTabsList
+                    active={activeTab}
                     directSale={directSale}
                     invalid={(id) =>
                       editSectionFields(id).some((field) => get(methods.formState.errors, field))
@@ -2081,6 +2391,10 @@ export function EditEventForm({
                           eventId: eventId!,
                           coverImageUrl: event?.coverImageUrl,
                           eventMapImageUrl: event?.eventMapImageUrl,
+                          published:
+                            !!event &&
+                            publication(event, now) === 'published' &&
+                            (eventApproval(event) ?? 'approved') === 'approved',
                           isRunning,
                           feeLock,
                           registeredFeeGroups: registeredTerms.current?.feeGroups.map((g) => g.id),

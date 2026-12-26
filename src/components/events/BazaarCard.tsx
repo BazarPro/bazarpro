@@ -128,7 +128,8 @@ export function BazaarCard({
           )}
         />
         <DateBadge start={event.startDate} />
-        {badge && <span className="absolute right-3 top-3">{badge}</span>}
+        {/* Translucent badges need a ground of their own on a picture */}
+        {badge && <span className="absolute right-3 top-3 flex rounded-full bg-card">{badge}</span>}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="space-y-1">
@@ -205,7 +206,7 @@ export function BazaarCard({
                 {registration.blocked ?? (
                   <>
                     <Check className="size-3 shrink-0" />
-                    {t('finder.registrationOpen')}
+                    {t(registration.applies ? 'finder.applicationOpen' : 'finder.registrationOpen')}
                   </>
                 )}
               </span>

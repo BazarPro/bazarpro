@@ -7,7 +7,7 @@ use std::io::Write;
 
 use axum::http::StatusCode;
 use bazarpro_backend::import::{self, uuid_for};
-use common::TestApp;
+use common::{TestApp, fixtures};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -244,10 +244,12 @@ async fn imports_an_export_and_skips_what_points_nowhere(db: PgPool) {
         (json!({ "sales": false }), Some("admin"))
     );
 
-    // The image is served, under the ID derived from the storage ID
-    let file = app
-        .get(&format!("/api/files/{}", uuid_for("storage-img")), None)
-        .await;
+    // The image is served, under the ID derived from the storage ID; the item is hidden, so
+    // only to those who still see it
+    let path = format!("/api/files/{}", uuid_for("storage-img"));
+    assert_eq!(app.get(&path, None).await.status, StatusCode::NOT_FOUND);
+    let erika = fixtures::session(&db, uuid_for("user-erika")).await;
+    let file = app.get(&path, Some(&erika)).await;
     assert_eq!(file.status, StatusCode::OK);
     assert_eq!(file.bytes, PNG);
 

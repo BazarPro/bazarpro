@@ -17,6 +17,8 @@ interface ProductNegotiationForStaffProps {
   acceptsOffers: boolean;
   /** Item accepted and event running, see areOffersOpen. */
   offersOpen: boolean;
+  /** What the item costs now */
+  price: number;
 }
 
 /**
@@ -28,6 +30,7 @@ export function ProductNegotiationForStaff({
   minimumPrice,
   acceptsOffers,
   offersOpen,
+  price,
 }: ProductNegotiationForStaffProps) {
   const { t } = useTranslation('organizer');
   const [showMinimum, setShowMinimum] = useState(false);
@@ -96,7 +99,11 @@ export function ProductNegotiationForStaff({
           {staffOffers && staffOffers.offers.length > 0 && (
             <>
               <OfferListHeader count={staffOffers.offers.length} />
-              <OfferList offers={staffOffers.offers} canRespond={staffOffers.canRespond} />
+              <OfferList
+                offers={staffOffers.offers}
+                price={price}
+                canRespond={staffOffers.canRespond}
+              />
             </>
           )}
         </div>

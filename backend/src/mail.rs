@@ -464,6 +464,13 @@ pub struct Link {
     pub path: String,
 }
 
+/// One of several things a mail is about, with its own way there.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Entry {
+    pub link: Link,
+    pub text: String,
+}
+
 /// Links to switch a category of emails off without logging in.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -505,11 +512,17 @@ pub struct NotificationMail {
     pub details: Vec<Detail>,
     #[serde(default)]
     pub detail_style: DetailStyle,
+    /// Below the text and the details
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<Entry>,
     pub link: Option<Link>,
     /// A second way on, shown as a plain link
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub more: Option<Link>,
     pub footnote: Option<String>,
+    /// A decision of the moderation, also sent to a banned account
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moderation: bool,
     pub locale: Locale,
     pub unsubscribe: Option<Unsubscribe>,
 }
@@ -566,6 +579,19 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
     } else {
         format!("{paragraphs}{table}")
     };
+    let entries: String = mail
+        .entries
+        .iter()
+        .map(|entry| {
+            format!(
+                r#"
+            <p style="margin: 0 0 16px;"><a href="{site}{}" style="color: #1d4ed8; font-weight: 600;">{}</a><br>{}</p>"#,
+                escape_html(&entry.link.path),
+                escape_html(&entry.link.label),
+                escape_html(&entry.text)
+            )
+        })
+        .collect();
     let button = mail
         .link
         .as_ref()
@@ -616,7 +642,7 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
     let content = format!(
         r#"
             <div style="text-align: left;">
-            <h1>{}</h1>{body}
+            <h1>{}</h1>{body}{entries}
             {button}
             {more}
             {footnote}
@@ -640,6 +666,12 @@ pub fn render_notification(config: &Config, brand: &Brand, mail: &NotificationMa
         parts.extend(mail.paragraphs.iter().cloned());
         parts.push(details);
     }
+    parts.extend(mail.entries.iter().map(|entry| {
+        format!(
+            "{}\n{}\n{site}{}",
+            entry.link.label, entry.text, entry.link.path
+        )
+    }));
     parts.extend(mail.link.iter().chain(&mail.more).map(link_line));
     parts.extend(mail.footnote.clone());
     parts.extend(mail.unsubscribe.as_ref().map(|links| {
@@ -674,10 +706,18 @@ pub fn send_notification(
         if flags::get(&mut conn, flags::E2E_AUTH_SKIP_EMAIL, false).await? {
             return Ok(());
         }
-        // Delayed mails may come due after the user deleted the account or was banned
+        // Delayed mails may come due after the user deleted the account or was banned. The
+        // moderation tells a banned account why, so its own mails still go out.
         if let Some(user) = mail.user_id {
-            let blocked: Option<bool> = sql_scalar!(fetch_optional, &mut *conn, "SELECT COALESCE(status IN ('deleted', 'banned'), false) OR anonymized_at IS NOT NULL
-                 FROM users WHERE id = $1", user)
+            let blocked: Option<bool> = sql_scalar!(
+                fetch_optional,
+                &mut *conn,
+                "SELECT COALESCE(status = 'deleted' OR (status = 'banned' AND NOT $2), false)
+                   OR anonymized_at IS NOT NULL
+                 FROM users WHERE id = $1",
+                user,
+                mail.moderation
+            )
             .flatten();
             if blocked != Some(false) {
                 return Ok(());
@@ -789,12 +829,14 @@ mod tests {
                 row("Auszahlung", "90,00 €"),
             ],
             detail_style: DetailStyle::Sum,
+            entries: Vec::new(),
             link: Some(Link {
                 label: "Meine Verkäufe".into(),
                 path: "/my-sales".into(),
             }),
             more: None,
             footnote: None,
+            moderation: false,
             locale: Locale::De,
             unsubscribe: None,
         };
@@ -807,6 +849,48 @@ mod tests {
         assert!(rendered.text.starts_with(&format!(
             "Verkauft\n\nRad & Helm\n\nRad: 100,00 €\nProvision: −10,00 €\nAuszahlung: 90,00 €\n\nMeine Verkäufe: {}/my-sales\n\n-- \n© ",
             config.site_url
+        )));
+    }
+
+    #[test]
+    fn several_things_come_with_a_link_each() {
+        let config = Config::for_tests("");
+        let site = &config.site_url;
+        let mail = NotificationMail {
+            user_id: None,
+            to: "anna@example.org".into(),
+            subject: "Neu".into(),
+            heading: "Neu".into(),
+            paragraphs: vec!["Offen:".into()],
+            details: Vec::new(),
+            detail_style: DetailStyle::Plain,
+            entries: vec![Entry {
+                link: Link {
+                    label: "Rad & Helm".into(),
+                    path: "/public-events/1".into(),
+                },
+                text: "Samstag · Ulm".into(),
+            }],
+            link: None,
+            more: None,
+            footnote: None,
+            moderation: false,
+            locale: Locale::De,
+            unsubscribe: None,
+        };
+        let rendered = render_notification(&config, &brand("BazarPro"), &mail);
+        assert!(
+            rendered
+                .html
+                .contains(&format!(r#"<a href="{site}/public-events/1""#))
+        );
+        assert!(
+            rendered
+                .html
+                .contains("Rad &amp; Helm</a><br>Samstag · Ulm")
+        );
+        assert!(rendered.text.contains(&format!(
+            "Offen:\n\nRad & Helm\nSamstag · Ulm\n{site}/public-events/1"
         )));
     }
 }

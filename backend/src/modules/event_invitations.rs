@@ -14,10 +14,10 @@ use uuid::Uuid;
 use super::berlin_time::format_range;
 use super::docs;
 use super::event_roles::{self, Role};
-use super::events::{EventDetails, details, is_published};
-use super::features::{FeeGroup, keeps_seller_numbers};
+use super::events::{EventDetails, details, is_published, name_or_contact};
+use super::features::{FeeGroup, keeps_seller_numbers, seller_numbers_wait};
 use super::instance::EMAIL_PATTERN;
-use super::notifications::{self, Content, T};
+use super::notifications::{self, Category, Content, T};
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
@@ -25,7 +25,7 @@ use crate::mail::Detail;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
-use crate::shape::{Id, ms};
+use crate::shape::{Id, ms, ms_opt};
 
 /// Per bazaar and 24 hours, also when taken back again: the mails go to strangers
 pub const MAX_INVITATIONS_PER_DAY: i64 = 30;
@@ -36,6 +36,29 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventInvitations.decline" => decline);
     register!(registry, Query "eventInvitations.listOpen" => list_open);
     register!(registry, Query "eventInvitations.getByToken" => get_by_token);
+    register!(registry, Mutation "eventInvitations.newTokenForE2E" => new_token_for_e2e);
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct E2eArgs {
+    event_id: Id,
+    email: String,
+}
+
+/// The link of a mail is stored nowhere: the tests get a new one instead.
+async fn new_token_for_e2e(ctx: &mut Ctx, args: E2eArgs) -> AppResult<String> {
+    super::users::require_e2e(ctx).await?;
+    let token = new_token();
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE event_invitations SET token_hash = $3
+         WHERE event_id = $1 AND email = $2 AND closed_at IS NULL",
+        args.event_id.0,
+        args.email,
+        token_hash(&token)
+    );
+    Ok(token)
 }
 
 /// The secret in the link of a mail; only its hash is stored.
@@ -128,7 +151,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
             fetch_one,
             ctx.conn(),
             "SELECT EXISTS (SELECT 1 FROM users u JOIN event_roles r ON r.user_id = u.id
-                            WHERE r.event_id = $1
+                            WHERE r.event_id = $1 AND r.role = 'seller'
                               AND lower(btrim(COALESCE(u.email, u.contact_email))) = $2)",
             event_id,
             &email
@@ -175,10 +198,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     ctx.touch(Topic::Event(event_id));
 
     let inviter = docs::user(ctx.conn(), viewer).await?;
-    let inviter_name = inviter
-        .as_ref()
-        .and_then(|user| user.name.clone())
-        .unwrap_or_default();
+    let inviter_name = name_or_contact(inviter.and_then(|user| user.name), &event.contact_info);
     let locale: Locale = sql_scalar!(
         fetch_optional,
         ctx.conn(),
@@ -188,7 +208,7 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     .flatten()
     .unwrap_or_default();
     notifications::notify_address(ctx, email, locale, |t: T| {
-        mail(&event, args.helper, &inviter_name, &token, t)
+        mail(&event, args.helper, inviter_name.as_deref(), &token, t)
     })
     .await?;
     Ok(Sent {
@@ -197,9 +217,19 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     })
 }
 
-/// The mail to a single person, now or once the bazaar is published.
-pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T) -> Content {
-    let values = [("event", event.title.as_str()), ("name", inviter)];
+/// The mail to a single person, now or once the bazaar is published. Without a name to put in
+/// front the sentence starts with the person invited (#470).
+pub fn mail(
+    event: &docs::Event,
+    helper: bool,
+    inviter: Option<&str>,
+    token: &str,
+    t: T,
+) -> Content {
+    let values = [
+        ("event", event.title.as_str()),
+        ("name", inviter.unwrap_or_default()),
+    ];
     let mut details = vec![
         Detail {
             label: t.t("reminder.bazaar", &[]),
@@ -222,7 +252,14 @@ pub fn mail(event: &docs::Event, helper: bool, inviter: &str, token: &str, t: T)
         subject: t.t("invitation.subject", &values),
         heading: t.t("invitation.heading", &values),
         paragraphs: vec![
-            t.t(&format!("invitation.{role}"), &values),
+            t.t(
+                &if inviter.is_some() {
+                    format!("invitation.{role}")
+                } else {
+                    format!("invitation.nameless.{role}")
+                },
+                &values,
+            ),
             t.t("invitation.next", &[]),
         ],
         details,
@@ -318,6 +355,9 @@ struct InvitationView {
     last_name: Option<String>,
     /// Kept for them: they had it at the bazaars before
     seller_number: Option<i32>,
+    /// So long it waits; none: until the bazaar is over
+    #[serde(with = "ms_opt")]
+    seller_number_until: Option<chrono::DateTime<chrono::Utc>>,
     /// The fee group the organizer put them in
     fee_group: Option<String>,
     /// They said no; the link still lets them change their mind
@@ -340,13 +380,22 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Invita
         return Ok(None);
     }
     let fee_group = invitation.group_of(&event).map(|group| group.label);
-    let seller_number = invitation.number_at(&event);
+    // Promised only while it waits for them; free again, they may still get it
+    let seller_number = invitation
+        .number_at(&event)
+        .filter(|_| invitation.declined_at.is_none())
+        .filter(|_| seller_numbers_wait(&event, chrono::Utc::now()));
+    let seller_number_until = event
+        .resolved_features()
+        .seller_numbers_until
+        .filter(|_| seller_number.is_some());
     Ok(Some(InvitationView {
         email: invitation.email,
         helper: invitation.helper,
         first_name: invitation.first_name,
         last_name: invitation.last_name,
         seller_number,
+        seller_number_until,
         fee_group,
         declined: invitation.declined_at.is_some(),
         event: details(ctx, event, false).await?,
@@ -372,7 +421,8 @@ const INVITATION_COLUMNS: &str = "id, event_id, email, helper, first_name, last_
     seller_number, fee_group_id, invited_by, declined_at";
 
 impl Invitation {
-    /// The number kept for them, while the labels of the bazaar show it.
+    /// The number they had, while the labels of the bazaar show it. After declining or once
+    /// the deadline has passed somebody else may have it (`seller_numbers::take_released`).
     pub fn number_at(&self, event: &docs::Event) -> Option<i32> {
         self.seller_number.filter(|_| keeps_seller_numbers(event))
     }
@@ -419,8 +469,24 @@ pub async fn reserved_for(
     .await
 }
 
-/// The person says no: no reminder, and the organizer sees it. The link stays valid, so they
-/// can still change their mind.
+/// Whether the organizer invited the account to sell, by the list or alone, and it has not
+/// joined since. Without the link their address has to be confirmed: anybody can type one in.
+pub async fn is_invited(ctx: &mut Ctx, event: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM event_invitations i
+                        JOIN users u ON lower(btrim(u.email)) = i.email
+                        WHERE i.event_id = $1 AND u.id = $2 AND u.email_verified_at IS NOT NULL
+                          AND i.closed_at IS NULL AND i.sent_at IS NOT NULL
+                          AND NOT i.helper)",
+        event,
+        user
+    ))
+}
+
+/// The person says no: their number is free for others, no reminder, and the organizer sees
+/// it. The link stays valid, so they can still change their mind.
 async fn decline(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Success> {
     let invitation = by_token(ctx, &args.token)
         .await?
@@ -447,6 +513,69 @@ pub async fn check(ctx: &mut Ctx, event: Uuid, token: &str, user: Uuid) -> AppRe
         return Err(AppError::forbidden("invitation.otherAccount"));
     }
     Ok(invitation)
+}
+
+/// Accepting an invitation as helper: on the team with all rights, and nothing of selling.
+/// Whoever was on the team already gets no second mail.
+pub async fn join_as_helper(
+    ctx: &mut Ctx,
+    event: &docs::Event,
+    invitation: &Invitation,
+    user: Uuid,
+) -> AppResult<()> {
+    let team = event_roles::has_role(ctx.conn(), event.id, user, Role::Organizer).await?
+        || event_roles::is_appointed(ctx.conn(), event.id, user).await?;
+    redeem(ctx, invitation, user).await?;
+    if team {
+        return Ok(());
+    }
+    let content = |t: T| welcome_helper(event, t);
+    notifications::notify_user_at_event(
+        ctx,
+        user,
+        content,
+        None,
+        Some(event.id),
+        None,
+        chrono::Duration::zero(),
+    )
+    .await
+}
+
+/// When and where they help, and that selling is something of its own.
+fn welcome_helper(event: &docs::Event, t: T) -> Content {
+    let values = [("event", event.title.as_str())];
+    let mut details = vec![Detail {
+        label: t.t("invitation.when", &[]),
+        value: format_range(event.start_date, Some(event.end_date), t.0),
+    }];
+    let place = event.place();
+    if !place.is_empty() {
+        details.push(Detail {
+            label: t.t("reminder.location", &[]),
+            value: place,
+        });
+    }
+    let mut paragraphs = vec![
+        t.t("invitation.helping.text", &values),
+        t.t("invitation.helping.sell", &[]),
+    ];
+    let contact = event.contact_info.trim();
+    if !contact.is_empty() {
+        paragraphs.push(t.t("reminder.contact", &[("contact", contact)]));
+    }
+    Content {
+        subject: t.t("invitation.helping.subject", &values),
+        heading: t.t("invitation.helping.heading", &[]),
+        paragraphs,
+        details,
+        link: t.link(
+            "invitation.helping.link",
+            format!("/events/view/{}", event.id),
+        ),
+        category: Some(Category::Reminders),
+        ..Content::default()
+    }
 }
 
 /// After joining: the link is used up, and a helper invitation takes effect.

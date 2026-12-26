@@ -16,7 +16,15 @@ const ROLELESS = [
 ];
 
 /** More pages that open without an account */
-const VISITOR = ['/events/new', '/invite/', '/benachrichtigungen/'];
+const VISITOR = [
+  '/events/new',
+  '/invite/',
+  '/pickup/',
+  '/reservation',
+  '/slot/',
+  '/volunteer/',
+  '/benachrichtigungen/',
+];
 
 const pathOf = (fullPath: string) => splitLocalePrefix(fullPath.split(/[?#]/)[0]).path;
 

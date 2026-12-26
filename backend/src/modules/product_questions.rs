@@ -82,7 +82,7 @@ async fn list_for_product(ctx: &mut Ctx, args: ProductArgs) -> AppResult<Vec<Que
         fetch_all,
         ctx.conn(),
         "SELECT id, asker_id, question, answer, created_at, answered_at FROM product_questions
-         WHERE product_id = $1 ORDER BY created_at, id",
+         WHERE product_id = $1 AND hidden_at IS NULL ORDER BY created_at, id",
         product.id
     );
     let mut views = Vec::new();
@@ -214,7 +214,8 @@ async fn answer(ctx: &mut Ctx, args: AnswerArgs) -> AppResult<()> {
     let question: Option<(Uuid, Uuid, String, Option<String>)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT product_id, asker_id, question, answer FROM product_questions WHERE id = $1",
+        "SELECT product_id, asker_id, question, answer FROM product_questions
+         WHERE id = $1 AND hidden_at IS NULL",
         args.question_id.0
     );
     let (product_id, asker, question, previous) =

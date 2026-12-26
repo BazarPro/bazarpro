@@ -74,10 +74,23 @@ export function useQueryResult<Query extends FunctionReference<'query'>>(
   };
 }
 
+/**
+ * Whether the answer a query shows is only the one kept on the device, before the backend
+ * confirmed it: enough to look at, too old to sell by.
+ */
+export function useIsFromDevice<Query extends FunctionReference<'query'>>(
+  query: Query,
+  ...rest: OptionalRestArgsOrSkip<Query>
+): boolean {
+  return useQueryState(query, ...rest)?.fromDevice === true;
+}
+
 function useQueryState<Query extends FunctionReference<'query'>>(
   query: Query,
   ...rest: OptionalRestArgsOrSkip<Query>
-): { value: FunctionReturnType<Query> | undefined; error?: unknown } | undefined {
+):
+  | { value: FunctionReturnType<Query> | undefined; error?: unknown; fromDevice?: true }
+  | undefined {
   const client = useApiClient();
   const skip = rest[0] === 'skip';
   const args = (skip ? {} : (rest[0] ?? {})) as Record<string, unknown>;
@@ -96,7 +109,11 @@ function useQueryState<Query extends FunctionReference<'query'>>(
     key === null ? undefined : client.snapshot(query, stableArgs)
   );
   if (!state?.loaded) return undefined;
-  return { value: state.value as FunctionReturnType<Query>, error: state.error };
+  return {
+    value: state.value as FunctionReturnType<Query>,
+    error: state.error,
+    fromDevice: state.fromDevice,
+  };
 }
 
 export type ReactMutation<Mutation extends FunctionReference<'mutation'>> = ((

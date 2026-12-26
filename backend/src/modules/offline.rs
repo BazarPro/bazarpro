@@ -15,7 +15,7 @@ use serde_with::skip_serializing_none;
 use sha2::Sha256;
 use uuid::Uuid;
 
-use super::event_roles::{Role, has_role_or_admin, require_team};
+use super::event_roles::{Permission, Role, has_role_or_admin, require_permission, require_team};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -272,7 +272,7 @@ async fn resolve_failed_action(ctx: &mut Ctx, args: ActionArgs) -> AppResult<Suc
         args.action_id.0
     )
     .ok_or_else(|| AppError::not_found("notFound.content"))?;
-    require_team(ctx, event).await?;
+    require_permission(ctx, event, Permission::Payout).await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE offline_actions SET resolved_at = now(), resolved_by = $2

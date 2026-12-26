@@ -6,10 +6,9 @@ import { api } from '../../../../lib/api/functions';
 import type { Id, Doc } from '../../../../lib/api/types';
 import { Button } from '../../../../components/ui/button';
 import { ClipboardList, ExternalLink, LayoutDashboard, Mail, Phone, User } from 'lucide-react';
-import { Badge } from '../../../../components/ui/badge';
 import { InternalNoteEditor } from '../../../../components/products/InternalNoteEditor';
 import { useNavigate } from 'react-router-dom';
-import { getEventProductStatusTitle } from '../../../../lib/eventProductStatus';
+import { ItemStatusBadge } from '../../../../components/products/ItemStatusBadge';
 import { ProductRolePanel } from './ProductRolePanel';
 import { WalkInBadge } from '../../../../components/walkIn/WalkInBadge';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +24,7 @@ type EventProductWithDetails = Doc<'eventProducts'> & {
   product: Doc<'products'>;
   vendor: Doc<'users'> | null;
   discountPercent?: number;
+  reserved?: boolean;
 };
 
 export function PublicProductOrganizerActions({
@@ -50,13 +50,9 @@ export function PublicProductOrganizerActions({
     <ProductRolePanel icon={ClipboardList} title={t('staff.panel')} testId="organizer-panel">
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">{t('staff.status')}</span>
-        <Badge
-          variant={
-            ep.status === 'available' ? 'default' : ep.status === 'sold' ? 'secondary' : 'outline'
-          }
-        >
-          {getEventProductStatusTitle(ep.status)}
-        </Badge>
+        <ItemStatusBadge
+          status={ep.status === 'available' && ep.reserved ? 'reserved' : ep.status}
+        />
       </div>
 
       {ep.vendor && (

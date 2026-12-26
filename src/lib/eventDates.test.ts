@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToTime, followEventDates, joinLocal, splitLocal } from './eventDates';
+import { addToTime, followEventDates, followExtraDates, joinLocal, splitLocal } from './eventDates';
 
 const empty = {
   dropoffStart: '',
@@ -10,6 +10,9 @@ const empty = {
   registrationEndsAt: '',
   itemRegistrationEndsAt: '',
   discountStartsAt: '',
+  reservationsStartAt: '',
+  reservationsEndAt: '',
+  reservationsPickupUntil: '',
 };
 
 describe('event dates', () => {
@@ -53,6 +56,8 @@ describe('event dates', () => {
         registrationStartsAt: '2099-04-01T10:00',
         registrationEndsAt: '2099-04-15T20:00',
         itemRegistrationEndsAt: '2099-04-16T20:00',
+        reservationsEndAt: '2099-04-18T09:00',
+        reservationsPickupUntil: '2099-04-18T13:00',
       }
     );
     expect(changes).toEqual({
@@ -63,6 +68,8 @@ describe('event dates', () => {
       registrationStartsAt: '2099-04-08T10:00',
       registrationEndsAt: '2099-04-22T20:00',
       itemRegistrationEndsAt: '2099-04-23T20:00',
+      reservationsEndAt: '2099-04-25T09:00',
+      reservationsPickupUntil: '2099-04-25T14:00',
     });
   });
 
@@ -74,5 +81,21 @@ describe('event dates', () => {
         empty
       )
     ).toBeUndefined();
+  });
+});
+
+describe('followExtraDates', () => {
+  const dates = [{ label: 'Kuchen', start: '2099-04-17T16:00', end: '2099-04-17T18:00' }];
+
+  it('keeps the distance to the start', () => {
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-25T10:00', dates)).toEqual([
+      { label: 'Kuchen', start: '2099-04-24T16:00', end: '2099-04-24T18:00' },
+    ]);
+  });
+
+  it('changes nothing without a move or without a time before', () => {
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-18T10:00', dates)).toBeUndefined();
+    expect(followExtraDates('', '2099-04-18T10:00', dates)).toBeUndefined();
+    expect(followExtraDates('2099-04-18T10:00', '2099-04-25T10:00', [])).toBeUndefined();
   });
 });

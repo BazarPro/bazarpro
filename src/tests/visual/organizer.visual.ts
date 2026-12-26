@@ -15,7 +15,9 @@ import {
   BOOK_SALE,
   PENDING_BAZAAR,
   REJECTED_BAZAAR,
+  answerWith,
 } from './fixtures';
+import { VISUAL_BROWSER_NOW, VISUAL_NOW } from './clock';
 
 /**
  * The organizer's side: every page of the running kids' bazaar with its tabs and dialogs,
@@ -69,6 +71,72 @@ test('volunteer planning', async ({ page }) => {
   await snap(page, 'organizer-volunteers');
 });
 
+test('volunteer plan with helpers who have no account', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  const at = (hours: number) => VISUAL_NOW + 7 * 86_400_000 + hours * 3_600_000;
+  const id = (digit: number) => `00000000-0000-4000-8000-00000000000${digit}`;
+  const task = {
+    capacity: 4,
+    taken: 0,
+    counts: {},
+    supplies: false,
+    instructions: '',
+    variants: {},
+    permissions: [],
+    sellers: true,
+    external: true,
+  };
+  await answerWith(page, 'volunteers.plan', {
+    tasks: [
+      { ...task, id: id(1), title: 'Aufbau', starts: at(-3), ends: at(-1), taken: 2 },
+      {
+        ...task,
+        id: id(2),
+        title: 'Kasse',
+        starts: at(-1),
+        ends: at(2),
+        capacity: 2,
+        permissions: ['sale'],
+        external: false,
+      },
+      { ...task, id: id(3), title: 'Tresor bewachen', starts: at(2), ends: at(3), sellers: false },
+    ],
+    entries: ['Eva Beispiel', 'Paul Muster'].map((guest, index) => ({
+      id: guest,
+      taskId: id(1),
+      userId: null,
+      guest,
+      guestEmail: index ? null : 'eva@example.org',
+      variant: null,
+      confirmed: false,
+      released: false,
+    })),
+  });
+  await answerWith(page, 'volunteerGuests.getLink', {
+    token: 'beispiel',
+    open: true,
+    live: true,
+  });
+  await answerWith(page, 'broadcasts.getBroadcastPreview', { recipients: 1, withoutAddress: 1 });
+  await page.goto(`${bazaar}/volunteers`);
+  await expect(page.getByRole('button', { name: /Aufbau/ })).toBeVisible();
+  await snap(page, 'organizer-volunteers-planned');
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Link für Helfer ohne Konto' }),
+    'organizer-volunteers-link'
+  );
+  await page.getByRole('button', { name: /Tresor/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.getByLabel('Aufgabe', { exact: true })).toHaveValue('Tresor bewachen');
+  await snap(page, 'organizer-volunteers-task', { viewport: true });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Aufbau/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Nachricht' }).click();
+  await expect(page.getByText('1 Person bekommt die Nachricht.')).toBeVisible();
+  await snap(page, 'organizer-volunteers-message', { viewport: true });
+});
+
 test('sellers', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
@@ -104,6 +172,38 @@ test('sellers', async ({ page, isPhone }) => {
     await page.getByRole('button', { name: /^Anmeldung offen/ }).click();
     await snap(page, 'organizer-sellers-registration');
   }
+});
+
+test('seller details', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByRole('button', { name: 'Clara Wagner' }).filter({ visible: true }).click();
+  const details = page.getByRole('dialog');
+  await expect(details.getByText('Notizen')).toBeVisible();
+  await snap(page, 'organizer-seller-details', { viewport: true });
+
+  // Written, not saved: the other tests share the bazaar
+  await details.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
+  await details.getByRole('textbox').fill('Bitte bei der Abholung die blaue Box mitnehmen.');
+  await snap(page, 'organizer-seller-details-note', { viewport: true });
+  await details.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+});
+
+test('a fee group for several sellers', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
+  await page.getByRole('checkbox').filter({ visible: true }).nth(2).click();
+  await snap(page, 'organizer-sellers-select', { viewport: true });
+
+  await page.getByRole('button', { name: 'Alle Treffer auswählen' }).click();
+  await page.getByRole('button', { name: 'Gebührengruppe zuordnen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Neue Gebührengruppe').selectOption({ index: 1 });
+  await expect(dialog.getByRole('status')).toBeVisible();
+  await snap(page, 'organizer-sellers-assign', { viewport: true });
 });
 
 test('regular sellers', async ({ page }) => {
@@ -146,10 +246,10 @@ test('items', async ({ page, isPhone }) => {
   }
 
   for (const [name, tab] of [
-    ['check-in', /^Annahme/],
-    ['on-sale', /^Im Verkauf/],
+    ['check-in', /^Angemeldet/],
+    ['on-sale', /^Angenommen/],
     ['sold', /^Verkauft/],
-    ['return', /^Rückgabe/],
+    ['return', /^Zurückgegeben/],
   ] as const) {
     await selectTab(page, tab);
     await snap(page, `organizer-items-${name}`);
@@ -161,6 +261,20 @@ test('items', async ({ page, isPhone }) => {
     page.getByRole('button', { name: 'Weitere Aktionen' }).first(),
     'organizer-items-actions'
   );
+});
+
+test('set-up plan', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/products/setup`);
+  await expect(page.getByRole('heading', { name: 'Aufbau planen' })).toBeVisible();
+  await snap(page, 'organizer-setup-plan');
+
+  await page
+    .getByRole('link', { name: /Artikel ansehen/ })
+    .first()
+    .click();
+  await expect(page.getByRole('link', { name: 'Zur Übersicht' })).toBeVisible();
+  await snap(page, 'organizer-setup-plan-items');
 });
 
 test('item seen by the organizer', async ({ page }) => {
@@ -179,7 +293,7 @@ test('cash desk', async ({ page }) => {
   // Three items in the cart, as if scanned: "Zur Kasse" in the list of items
   for (let i = 0; i < 3; i++) {
     await page.goto(`${bazaar}/products`);
-    await selectTab(page, /^Im Verkauf/);
+    await selectTab(page, /^Angenommen/);
     await page.getByRole('button', { name: 'Zur Kasse' }).nth(i).click();
     await page.waitForURL(/\/checkout$/);
   }
@@ -199,6 +313,55 @@ test('settlement', async ({ page }) => {
 
   await page.getByRole('button', { name: 'So kommt der Betrag zustande' }).click();
   await snap(page, 'organizer-settlement-explained');
+});
+
+test('comparison with an earlier bazaar', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  // No earlier bazaar in the demo data belongs to the same organizer
+  const start = Date.parse('2027-03-13T08:00:00Z');
+  const back = Date.parse('2026-09-19T12:00:00Z');
+  const hour = 3_600_000;
+  const answers: Record<string, unknown> = {
+    getEarlierEvents: [{ _id: 'autumn', title: 'Herbstbasar Kita Sonnenschein', startDate: back }],
+    compare: {
+      asOf: VISUAL_BROWSER_NOW,
+      current: {
+        title: KIDS_BAZAAR,
+        startDate: start,
+        endDate: start + 10 * hour,
+        until: VISUAL_BROWSER_NOW,
+        sales: { revenue: 405.4, items: 21, purchases: 9, unassignedItems: 0 },
+      },
+      earlier: {
+        title: 'Herbstbasar Kita Sonnenschein',
+        startDate: back,
+        endDate: back + 5 * hour,
+        until: back + VISUAL_BROWSER_NOW - start,
+        sales: { revenue: 312.5, items: 24, purchases: 9, unassignedItems: 0 },
+      },
+      earlierFinal: { revenue: 1284.5, items: 143, purchases: 61, unassignedItems: 0 },
+      openConflicts: 0,
+    },
+  };
+  await page.route(/\/api\/query\/insights\.(getEarlierEvents|compare)/, (route) =>
+    route.fulfill({
+      json: { topics: [], value: answers[route.request().url().split('insights.')[1]] },
+    })
+  );
+  await page.goto(`${bazaar}/cash`);
+  await expect(page.getByText('30 % mehr')).toBeVisible();
+  await snap(page, 'organizer-comparison');
+});
+
+test('purchases and receipts', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  await page.goto(`${bazaar}/receipts`);
+  await expect(page.getByText(/^7 Einkäufe /)).toBeVisible();
+  await snap(page, 'organizer-receipts');
+
+  await page.getByRole('link', { name: /Kinderfahrrad 16 Zoll/ }).click();
+  await expect(page.getByTestId('receipt')).toBeVisible();
+  await snap(page, 'organizer-receipt');
 });
 
 test('promotion', async ({ page }) => {
@@ -247,6 +410,17 @@ test('settings', async ({ page }) => {
     page.getByRole('button', { name: 'Basar löschen' }),
     'organizer-settings-delete'
   );
+});
+
+// Without sellers yet: with them only limits that are there could still be changed
+test('settings: limits for single categories', async ({ page }) => {
+  await login(page, USERS.newOrganizer, 'organizer');
+  await page.goto(`${await bazaarPath(page, PENDING_BAZAAR)}/settings?tab=items`);
+  await page.getByRole('button', { name: /^Grenzen für einzelne Kategorien/ }).click();
+  await page.getByRole('spinbutton', { name: 'Höchstzahl für Fahrräder', exact: true }).fill('5');
+  await page.getByRole('button', { name: 'Grenzen für Unterkategorien von Fahrräder' }).click();
+  await page.getByRole('spinbutton', { name: 'Höchstzahl für E-Bikes & Pedelecs' }).fill('2');
+  await snap(page, 'organizer-settings-category-limits');
 });
 
 // Bazaars of other organizers in the other states of their life

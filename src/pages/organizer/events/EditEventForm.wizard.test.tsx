@@ -304,7 +304,14 @@ describe('event creation wizard', () => {
     fillWhenAndWhere('Skibasar');
     next();
     expect(await screen.findByText('Wie wird verkauft?')).toBeInTheDocument();
+    // What few need is folded, but open where the template uses it
+    expect(screen.getByRole('button', { name: /^Mehr zum Verkauf/ })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
     expect(screen.getByRole('checkbox', { name: /Verhandeln vor Ort/ })).toBeChecked();
+    const items = screen.getByRole('button', { name: /^Mehr zu den Artikeln/ });
+    expect(items).toHaveAttribute('aria-expanded', 'false');
     scrollTo.mockRestore();
   }, 20_000);
 
@@ -423,6 +430,8 @@ describe('event creation wizard', () => {
     await waitFor(() => expect(createEvent).toHaveBeenCalledTimes(1));
     expect(fetch).toHaveBeenCalledWith('/images/covers/kids.webp');
     expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('cardPayments');
+    expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('bankTransfer');
+    expect(createEvent.mock.calls[0][0].features).not.toHaveProperty('donations');
     expect(createEvent.mock.calls[0][0]).toMatchObject({
       coverImage: 'file1',
       startDate: new Date('2099-04-18T09:00').getTime(),

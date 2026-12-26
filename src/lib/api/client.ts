@@ -1,4 +1,5 @@
 import type {
+  DocumentUpload,
   FunctionReference,
   FunctionReturnType,
   Id,
@@ -6,6 +7,7 @@ import type {
   SumUpSoloCalls,
 } from './types';
 import { getFunctionName } from './functions';
+import type { Locale } from '../../shared/constants';
 import { isNetworkError } from '../networkError';
 import { openPersistedQueries, type PersistedQueries } from './persistedQueries';
 import { removeDeviceFiles, setDeviceOwner } from '../deviceFiles';
@@ -34,6 +36,8 @@ export type QueryState = {
   loaded: boolean;
   value?: unknown;
   error?: unknown;
+  /** The answer came from the device, not yet from the backend: it may be out of date */
+  fromDevice?: true;
 };
 
 const EMPTY: QueryState = { loaded: false };
@@ -57,8 +61,6 @@ interface Entry {
   again: boolean;
   /** Failed fetches in a row (network or server errors) */
   retries: number;
-  /** The answer came from the device, not yet from the backend */
-  fromDevice: boolean;
   /** Values of optimistic updates still running, newest last */
   optimistic: { id: number; value: unknown }[];
   evictTimer?: ReturnType<typeof setTimeout>;
@@ -271,6 +273,29 @@ export class ApiClient {
     return ((await response.json()) as { storageId: Id<'_storage'> }).storageId;
   }
 
+  /** Uploads an attachment or document; the server answers with the type it found. */
+  async uploadDocument(file: Blob): Promise<DocumentUpload> {
+    const response = await fetch(`${this.baseUrl}/api/documents`, {
+      ...this.authInit({ 'Content-Type': file.type }),
+      method: 'POST',
+      body: file,
+    });
+    if (!response.ok) throw await readError(response);
+    return (await response.json()) as DocumentUpload;
+  }
+
+  /** Address of a document; the server checks who opens it. */
+  documentUrl(id: Id<'documents'>): string {
+    return `${this.baseUrl}/api/documents/${id}`;
+  }
+
+  /** The bytes of a document, for the mobile app: its session is no cookie. */
+  async downloadDocument(id: Id<'documents'>): Promise<Blob> {
+    const response = await fetch(this.documentUrl(id), this.authInit());
+    if (!response.ok) throw await readError(response);
+    return response.blob();
+  }
+
   private async callQuery(name: string, args: Record<string, unknown>, catalogVersion?: string) {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), QUERY_TIMEOUT_MS);
@@ -384,7 +409,7 @@ export class ApiClient {
     this.persisted?.put(key, value);
     const entry = this.entries.get(key);
     if (entry) {
-      entry.state = { loaded: true, value };
+      entry.state = { ...entry.state, loaded: true, value, error: undefined };
       entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
       this.emit(entry);
@@ -396,11 +421,10 @@ export class ApiClient {
     const key = keyOf(name, args);
     this.persisted?.put(key, value);
     const entry = this.entries.get(key);
-    if (entry && (!entry.state.loaded || entry.fromDevice)) {
+    if (entry && (!entry.state.loaded || entry.state.fromDevice)) {
       entry.state = { loaded: true, value };
       entry.catalogVersion = undefined;
       entry.json = JSON.stringify(value);
-      entry.fromDevice = false;
       this.emit(entry);
     }
   }
@@ -503,7 +527,6 @@ export class ApiClient {
         waiting: [],
         again: false,
         retries: 0,
-        fromDevice: false,
         optimistic: [],
         lastLoad: 0,
       };
@@ -529,9 +552,8 @@ export class ApiClient {
 
   /** The answer kept on the device, until the backend answers; emit tells the pages */
   private showFromDevice(entry: Entry, value: unknown) {
-    entry.state = { loaded: true, value };
+    entry.state = { loaded: true, value, fromDevice: true };
     entry.json = JSON.stringify(value);
-    entry.fromDevice = true;
   }
 
   /**
@@ -544,7 +566,6 @@ export class ApiClient {
       entry.optimistic = [];
       entry.topics = [];
       entry.retries = 0;
-      entry.fromDevice = false;
       entry.catalogVersion = undefined;
       entry.json = undefined;
       entry.state = EMPTY;
@@ -558,7 +579,8 @@ export class ApiClient {
     if (
       view.loaded === entry.view.loaded &&
       view.value === entry.view.value &&
-      view.error === entry.view.error
+      view.error === entry.view.error &&
+      view.fromDevice === entry.view.fromDevice
     ) {
       return;
     }
@@ -616,11 +638,13 @@ export class ApiClient {
           }
           entry.catalogVersion = catalogVersion;
           const json = JSON.stringify(value);
-          if (json !== entry.json || entry.fromDevice) {
+          if (json !== entry.json || entry.state.fromDevice) {
             this.persisted?.put(keyOf(entry.name, entry.args), value);
-            entry.fromDevice = false;
           }
-          if (json !== entry.json || !entry.state.loaded || entry.state.error) {
+          if (entry.state.fromDevice && json === entry.json) {
+            // The same answer keeps its identity, now confirmed by the backend
+            entry.state = { loaded: true, value: entry.state.value };
+          } else if (json !== entry.json || !entry.state.loaded || entry.state.error) {
             entry.json = json;
             entry.state = { loaded: true, value };
           }
@@ -906,6 +930,18 @@ export class ApiClient {
     const { token } = (await response.json()) as { token?: string };
     if (token) this.app?.setToken(token);
     await this.refreshSession();
+  }
+
+  /** A visitor without an account reserves an entry; the answer comes by email. */
+  async reserveSlot(args: {
+    eventId: string;
+    slotId: string;
+    name: string;
+    email: string;
+    places: number;
+    locale: Locale;
+  }): Promise<void> {
+    await this.post('/api/slots/reserve', args);
   }
 
   /** The app's OAuth deep link `bazarpro://auth?code=…` came back. */

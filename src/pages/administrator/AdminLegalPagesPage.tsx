@@ -16,7 +16,7 @@ import { Label } from '../../components/ui/label';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
 import { ANALYTICS_DIRECTIVE, applyLegalDirectives } from '../../lib/legalDirectives';
-import { LEGAL_PAGES, hasPlaceholders } from '../../lib/legalPages';
+import { LEGAL_PAGES, hasPlaceholders, isLegalPageIncomplete } from '../../lib/legalPages';
 import { formatDateTime } from '../../lib/moderation';
 import { runtimeConfig } from '../../lib/runtimeConfig';
 import { LEGAL_MARKDOWN_CLASSES } from '../public/legal/LegalPage';
@@ -99,7 +99,7 @@ export function AdminLegalPagesPage() {
           return {
             value,
             label: LEGAL_PAGES[value].tab,
-            count: page && (!page.version || page.hasPlaceholders) ? 1 : undefined,
+            count: page && isLegalPageIncomplete(page, isSingle) ? 1 : undefined,
           };
         })}
       />

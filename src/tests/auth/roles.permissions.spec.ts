@@ -2,9 +2,17 @@ import { test, expect, type Page } from '@playwright/test';
 import { fillProfileForm } from '../helpers/profile';
 import { approveEventByTitle } from '../helpers/eventApproval';
 import { fillEventWizard } from '../helpers/eventForm';
+import { BUYER, createShowcase } from '../helpers/features';
 import { isOverview } from '../utils';
 
 test.describe('role permissions', () => {
+  test('the items of a foreign bazaar say who may see them', async ({ page }, testInfo) => {
+    const { eventId } = createShowcase(testInfo, 'Fremd');
+    await login(page, BUYER, '123456');
+    await page.goto(`/events/view/${eventId}/products`);
+    await expect(page.getByText('Keine Berechtigung')).toBeVisible();
+  });
+
   test('helper cannot manage helpers, organizer has settings access', async ({
     page,
     browser,

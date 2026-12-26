@@ -9,15 +9,13 @@ import { areOffersOpen, discountedPrice } from '../../../shared/eventFeatures';
 import { ErrorState } from '../../../components/ui/error-state';
 import { PackageSearch } from 'lucide-react';
 import { PublicProductImageGallery } from './components/PublicProductImageGallery';
-import { PublicProductOwnerActions } from './components/PublicProductOwnerActions';
 import { PublicProductDetails, PublicProductSummary } from './components/PublicProductInfo';
 import { PublicProductVendorCard } from './components/PublicProductVendorCard';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
 import { PublicProductOffer } from './components/PublicProductOffer';
-import { PublicProductOffersForSeller } from './components/PublicProductOffersForSeller';
-import { lazyPart } from '../../../lib/lazyPage';
+import { lazyDialog, lazyPart } from '../../../lib/lazyPage';
 import { PublicProductQuestions } from './components/PublicProductQuestions';
 import { ProductRolePanel, ProductRoleSwitch } from './components/ProductRolePanel';
 import { getProductViewMode } from '../../../lib/productViewMode';
@@ -29,18 +27,30 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { useDisconnected } from '../../../lib/offlineMode';
 import { usePendingChanges } from '../../../lib/pendingChanges';
 import { BackButton } from '../../../components/navigation/BackButton';
-import { ProductDiscountDialog } from '../../seller/products/components/ProductDiscountDialog';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { Seo } from '../../../components/seo/Seo';
 import { buildSeoDescription, toAbsoluteUrl } from '../../../lib/seo';
 import { Footer } from '../../../components/layout/Footer';
+import { ReserveOnProductPage } from '../../../components/reservations/ReserveOnProductPage';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
 import { areQuestionsOpen } from '../../../shared/eventFeatures';
 
-// Only the team sees these
+// Only the owner and the team see these
+const PublicProductOwnerActions = lazyPart(
+  () => import('./components/PublicProductOwnerActions'),
+  'PublicProductOwnerActions'
+);
+const PublicProductOffersForSeller = lazyPart(
+  () => import('./components/PublicProductOffersForSeller'),
+  'PublicProductOffersForSeller'
+);
+const ProductDiscountDialog = lazyDialog(
+  () => import('../../seller/products/components/ProductDiscountDialog'),
+  'ProductDiscountDialog'
+);
 const PublicProductOrganizerActions = lazyPart(
   () => import('./components/PublicProductOrganizerActions'),
   'PublicProductOrganizerActions'
@@ -257,7 +267,11 @@ export function PublicProduct() {
     !!features?.priceOffers && !!product.acceptsOffers && !product.sold && !product.moderation;
   const offersOpen = !!product.activeListing && areOffersOpen(product.activeListing, Date.now());
   const canMakeOffer = mode.buyerActions && mayParticipate && sellerTakesOffers && offersOpen;
-  const eventList = closestEvent ? [closestEvent] : [];
+  // The team reads about its own bazaar, everybody else about the one it is on sale at
+  const shownEventId = mode.panel === 'organizer' ? product.organizerEventId : listing?.eventId;
+  const shownEvent = events?.find((event) => event._id === shownEventId) ?? closestEvent;
+  const eventList = shownEvent ? [shownEvent] : [];
+  const currentPrice = discountedPrice(product.price, product.discountPercent);
 
   return (
     <div>
@@ -314,7 +328,9 @@ export function PublicProduct() {
 
                 <div className="space-y-2">
                   <h2 className="text-sm font-medium text-muted-foreground">
-                    {product.sold ? t('page.offeredAt') : t('page.availableAt')}
+                    {product.sold || !listing || listing.eventId !== shownEvent?._id
+                      ? t('page.offeredAt')
+                      : t('page.availableAt')}
                   </h2>
                   <PublicProductVendorCard
                     events={eventList}
@@ -329,10 +345,17 @@ export function PublicProduct() {
                   )}
                 </div>
 
+                {listing?.features.reservations &&
+                  mode.buyerActions &&
+                  mayParticipate &&
+                  !product.moderation && (
+                    <ReserveOnProductPage product={product} listing={listing} />
+                  )}
+
                 {canMakeOffer && product.activeListing && (
                   <PublicProductOffer
                     productId={productId as Id<'products'>}
-                    currentPrice={discountedPrice(product.price, product.discountPercent)}
+                    currentPrice={currentPrice}
                     eventTitle={product.activeListing.eventTitle}
                     isLoggedIn={!!currentUser}
                   />
@@ -353,9 +376,14 @@ export function PublicProduct() {
                   isOngoingEvent={!!ongoingEvent}
                   isAvailable={product.isAvailable}
                   discountRules={product.discountRules}
+                  sold={product.sold}
+                  statuses={product.eventStatuses}
                 >
                   {showSellerOffers && (
-                    <PublicProductOffersForSeller productId={productId as Id<'products'>} />
+                    <PublicProductOffersForSeller
+                      productId={productId as Id<'products'>}
+                      price={currentPrice}
+                    />
                   )}
                 </PublicProductOwnerActions>
               )}
@@ -369,6 +397,7 @@ export function PublicProduct() {
                     <ProductNegotiationForStaff
                       productId={productId as Id<'products'>}
                       offersOpen={offersOpen}
+                      price={currentPrice}
                       minimumPrice={features?.minimumPrice ? product.minimumPrice : undefined}
                       acceptsOffers={!!features?.priceOffers && !!product.acceptsOffers}
                     />

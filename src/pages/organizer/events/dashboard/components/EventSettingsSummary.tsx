@@ -2,10 +2,11 @@ import { formatRegion, postalRegion } from '../../../../../shared/postalCodes';
 import { countryName } from '../../../../../i18n/countries';
 import type { ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react';
-import type { Doc } from '../../../../../lib/api/types';
+import type { Doc, DocumentView } from '../../../../../lib/api/types';
 import {
   itemRegistrationClosesAt,
   registrationClosesAt,
+  getReservationState,
   resolveEventFeatures,
 } from '../../../../../shared/eventFeatures';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
@@ -16,14 +17,15 @@ import { useTranslation } from 'react-i18next';
 import { useServiceLabel } from '../../../../../i18n/services';
 import { useRequirableFields } from '../../../../../hooks/useCategoryFields';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
-import { eventCategoryNames } from '../../../../../i18n/categories';
+import { categoryLimitText, eventCategoryNames } from '../../../../../i18n/categories';
 import { api } from '../../../../../lib/api/functions';
 import { useQuery } from '../../../../../lib/api/react';
 import { formatEventPlace } from '../../../../../shared/eventJsonLd';
 import { toAbsoluteUrl } from '../../../../../lib/seo';
+import { DocumentList } from '../../../../../components/documents/DocumentList';
 import { SETTINGS_TABS, type SettingsTab } from '../../settingsTabs';
 
-type EventWithLabels = Doc<'events'> & { categoryLabels: string[] };
+type EventWithLabels = Doc<'events'> & { categoryLabels: string[]; documents?: DocumentView[] };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -97,6 +99,7 @@ export function EventSettingsSummary({
     minute: '2-digit',
   });
   const features = resolveEventFeatures(event);
+  const categoryLimits = categoryLimitText(features.maxItemsPerCategory, categoryList);
   const region = postalRegion(event.features);
   const logistics = event.sellerLogistics;
   const discountDetail = [
@@ -105,6 +108,8 @@ export function EventSettingsSummary({
       : t('summary.fromStart'),
     t('summary.maxDiscount', { percent: features.maxDiscountPercent }),
   ].join(', ');
+
+  const reservationTimes = getReservationState(event, 0);
 
   const feature = (on: boolean, title: string, detail?: string) => (
     <Feature key={title} on={on} title={title} detail={detail} />
@@ -118,6 +123,11 @@ export function EventSettingsSummary({
       <Row key="location" label={t('summary.location')}>
         {formatEventPlace(event)}
       </Row>,
+      !!event.documents?.length && (
+        <Row key="documents" label={t('documents.title')}>
+          <DocumentList documents={event.documents} />
+        </Row>
+      ),
     ],
     sale: [
       <Features key="features" label={t('summary.features')}>
@@ -133,7 +143,16 @@ export function EventSettingsSummary({
             : undefined
         )}
         {feature(features.publicCatalog, t('summary.publicCatalog'))}
+        {feature(
+          features.reservations,
+          t('summary.reservations'),
+          t('summary.reservationTimes', {
+            until: timeFormat.format(reservationTimes.closesAt),
+            pickup: timeFormat.format(reservationTimes.pickupUntil),
+          })
+        )}
         {feature(features.cardPayments, t('summary.cardPayments'))}
+        {feature(features.bankTransfer, t('summary.bankTransfer'))}
       </Features>,
     ],
     items: [
@@ -160,6 +179,7 @@ export function EventSettingsSummary({
       </Row>,
       <Features key="features" label={t('summary.features')}>
         {feature(features.photosOptional, t('summary.photosOptional'))}
+        {feature(features.donations, t('summary.donations'), features.donationPurpose)}
         {(features.requiredFields?.length ?? 0) > 0 &&
           feature(
             true,
@@ -174,6 +194,8 @@ export function EventSettingsSummary({
           feature(true, t('summary.maxItems', { count: features.maxItemsPerSeller }))}
         {features.maxItemsTotal !== undefined &&
           feature(true, t('summary.maxItemsTotal', { count: features.maxItemsTotal }))}
+        {categoryLimits &&
+          feature(true, t('summary.maxItemsPerCategory', { limits: categoryLimits }))}
         {feature(
           true,
           features.labelFormat === 'small' ? t('summary.labelsSmall') : t('summary.labelsLarge')
@@ -249,6 +271,7 @@ export function EventSettingsSummary({
             t('region.short', { codes: formatRegion(region, 8) }),
             region.parts.map((part) => countryName(part.country)).join(', ')
           )}
+        {feature(features.applications, t('features.applications'))}
         {feature(features.privateSellersOnly, t('summary.privateSellers'))}
         {feature(features.fixedSellerData, t('summary.fixedData'))}
         {feature(features.volunteerPlan, t('features.volunteerPlan'))}
@@ -265,6 +288,14 @@ export function EventSettingsSummary({
           ? formatRange(logistics.pickupStart, logistics.pickupEnd)
           : t('summary.notGiven')}
       </Row>,
+      ...(features.extraDates ?? []).map(({ label, start, end, place }) => (
+        <Row key={`${label} ${start}`} label={label}>
+          {[formatRange(start, end), place].filter(Boolean).join(', ')}
+        </Row>
+      )),
+      <Features key="features" label={t('summary.features')}>
+        {[feature(features.timeSlots, t('slots.switch'))]}
+      </Features>,
     ],
   };
 

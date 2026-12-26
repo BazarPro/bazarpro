@@ -351,6 +351,25 @@ html [data-sonner-toaster] [data-sonner-toast] [data-title] {
   }
 }
 
+/* The line of an item just scanned lights up and fades; still a short mark with reduced motion */
+@utility animate-scanned {
+  opacity: 0;
+  animation: scanned 1.6s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation-timing-function: step-end;
+  }
+}
+
+@keyframes scanned {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes shake {
   20%,
   60% {
@@ -387,5 +406,19 @@ html [data-sonner-toaster] [data-sonner-toast] [data-title] {
     100% {
       mask-image: linear-gradient(to right, transparent, black 1.5rem);
     }
+  }
+}
+
+/* What stands in a `print-only` element at the end of the page is printed instead of the
+   page, e.g. a receipt without the menu and what only the team may see. */
+.print-only {
+  display: none;
+}
+@media print {
+  body:has(> .print-only) > :not(.print-only) {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
   }
 }

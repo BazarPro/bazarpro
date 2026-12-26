@@ -16,6 +16,7 @@ import { QrCode } from '../../../components/ui/QrCode';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { FormSection } from '../../../components/ui/form-section';
 import { cn } from '../../../lib/utils';
@@ -192,6 +193,16 @@ export function DigitalIdCard() {
                 )}
                 <p className="max-w-xs text-xs text-muted-foreground">
                   {t('digitalId.noScreenshot')}
+                </p>
+                {/* This code is for the seller only (#420) */}
+                <p className="max-w-xs text-xs text-muted-foreground">
+                  {t('page.someoneElse', { ns: 'leftovers' })}{' '}
+                  <Link
+                    to="/my-products/leftovers"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t('page.someoneElseLink', { ns: 'leftovers' })}
+                  </Link>
                 </p>
               </div>
             </div>

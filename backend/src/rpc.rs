@@ -27,6 +27,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::auth::AuthUser;
+use crate::auth::rate_limit::Client;
 use crate::bench_timing::{self, Phase};
 use crate::error::{AppError, AppResult};
 use crate::realtime::{self, Topic};
@@ -35,6 +36,9 @@ use crate::realtime::{self, Topic};
 pub struct Ctx {
     pub state: AppState,
     pub user: Option<Uuid>,
+    /// Where a mutation comes from, for limits of functions without sign-in; None for
+    /// queries, jobs and the CLI
+    pub client: Option<Client>,
     pub tx: Transaction<'static, Postgres>,
     pub(crate) catalog_end: Option<chrono::DateTime<chrono::Utc>>,
     topics: Vec<Topic>,
@@ -67,6 +71,7 @@ impl Ctx {
         Ok(Self {
             state: state.clone(),
             user: None,
+            client: None,
             tx: state.db.begin().await?,
             catalog_end: None,
             topics: Vec::new(),
@@ -251,6 +256,7 @@ async fn query_snapshot(
     let mut ctx = Ctx {
         state: state.clone(),
         user,
+        client: None,
         tx: bench_timing::begin(
             &state.db,
             "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY",
@@ -286,6 +292,7 @@ fn begin_statement(name: &str) -> &'static str {
 async fn run_mutation(
     state: &AppState,
     user: Option<Uuid>,
+    client: Option<Client>,
     name: &str,
     handler: Handler,
     args: Value,
@@ -300,6 +307,7 @@ async fn run_mutation(
             let mut ctx = Ctx {
                 state: state.clone(),
                 user,
+                client: client.clone(),
                 tx: bench_timing::begin(&state.db, begin_statement(name)).await?,
                 catalog_end: None,
                 topics: Vec::new(),
@@ -736,11 +744,12 @@ pub async fn mutation_handler(
     State(state): State<AppState>,
     Path(name): Path<String>,
     current: Option<AuthUser>,
+    client: Client,
     Json(args): Json<Value>,
 ) -> AppResult<Json<Value>> {
     let handler = find(&name, Kind::Mutation)?;
     let user = current.map(|c| c.user_id);
-    let (value, topics) = run_mutation(&state, user, &name, handler, args).await?;
+    let (value, topics) = run_mutation(&state, user, Some(client), &name, handler, args).await?;
     // The client refetches its queries of these before the call resolves, so it sees the
     // change right away; other users' topics stay private, like on the WebSocket
     let topics: Vec<String> = topics
@@ -768,7 +777,9 @@ pub async fn call(
     match kind {
         Kind::Query | Kind::InternalQuery => Ok(run_query(state, user, handler, args).await?.0),
         Kind::Mutation | Kind::InternalMutation => {
-            Ok(run_mutation(state, user, name, handler, args).await?.0)
+            Ok(run_mutation(state, user, None, name, handler, args)
+                .await?
+                .0)
         }
     }
 }

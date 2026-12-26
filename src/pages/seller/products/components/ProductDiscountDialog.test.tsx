@@ -49,6 +49,12 @@ describe('ProductDiscountDialog', () => {
     expect(screen.getByText('160,00 €')).toBeInTheDocument();
   });
 
+  it('shows a reduction and a new price that sum up to the old one (#489)', () => {
+    renderDialog({ originalPrice: 3.5, currentDiscount: 25 });
+    expect(screen.getByText('2,63 €')).toBeInTheDocument();
+    expect(screen.getByText('−0,87 €')).toBeInTheDocument();
+  });
+
   it('asks for confirmation before saving', async () => {
     const { slider, onSave } = renderDialog({ maxDiscount: 30 });
     const save = screen.getByRole('button', { name: 'Rabatt speichern' });

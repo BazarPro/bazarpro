@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
+import { personNameLimit } from '../../lib/personName';
 import { isPostalCodeValid } from '../../shared/constants';
 
 /** Error text in the current language, read when validating */
@@ -133,7 +134,14 @@ export function ValidateProfileInformation({
           phone: getValues('phone'),
         };
 
-        const result = basicProfileSchema.safeParse(values);
+        const result = basicProfileSchema
+          .extend({
+            firstName: basicProfileSchema.shape.firstName.refine(
+              ...personNameLimit(user.firstName)
+            ),
+            lastName: basicProfileSchema.shape.lastName.refine(...personNameLimit(user.lastName)),
+          })
+          .safeParse(values);
 
         if (!result.success) {
           applyZodErrors(result);

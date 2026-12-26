@@ -40,7 +40,12 @@
     "title": "Dein Artikel",
     "edit": "Bearbeiten",
     "delete": "Löschen",
-    "adjustDiscount": "Rabatt anpassen"
+    "adjustDiscount": "Rabatt anpassen",
+    "status": "Status",
+    "lockedHint": "Der Artikel ist beim Basar angenommen. Beschreibung, Fotos und Verhandeln kannst du weiter ändern, alles andere erst wieder nach der Rückgabe.",
+    "goneHint": "Der Artikel ist verkauft oder gespendet und lässt sich nicht mehr bearbeiten.",
+    "confirmTitle": "Bist du sicher?",
+    "confirmDelete": "Diese Aktion kann nicht rückgängig gemacht werden. Der Artikel wird dauerhaft aus deinem Katalog und von allen Events entfernt."
   },
   "gallery": {
     "sold": "Verkauft",
@@ -63,7 +68,13 @@
     "title": "Preis vorschlagen",
     "loginToOffer": "Der Verkäufer nimmt Preisvorschläge an. <login>Melde dich an</login>, um einen Preis vorzuschlagen.",
     "yours": "Dein Vorschlag: <b>{{amount}} €</b>",
-    "payOnSite": "Bezahlt wird vor Ort bei „{{event}}“. Nenne an der Kasse deinen Namen, dort ist der vereinbarte Preis hinterlegt.",
+    "countered": "Du hast {{proposed}} € vorgeschlagen, der Verkäufer gibt den Artikel für {{amount}} € ab. Du musst nichts kaufen: Passt dir der Preis nicht, zieh den Vorschlag zurück.",
+    "agreed": "Vereinbart: <b>{{amount}} €</b>",
+    "payOnSite": "Bezahlt wird vor Ort bei „{{event}}“. Zeig an der Kasse diesen Code, dort ist der vereinbarte Preis hinterlegt.",
+    "code": "Code für die Kasse",
+    "name": "Dein Name",
+    "nameHint": "Der Verkäufer sieht ihn. An der Kasse zeigt er, dass der Preis für dich vereinbart ist.",
+    "nameMissing": "Bitte gib deinen Namen ein.",
     "yourPrice": "Dein Preis (aktuell {{price}} €)",
     "placeholder": "z. B. 80",
     "message": "Nachricht (optional)",
@@ -82,7 +93,19 @@
     "accepted": "Angenommen",
     "open": "Offen",
     "accept": "Annehmen",
-    "reject": "Ablehnen"
+    "reject": "Ablehnen",
+    "proposed": "Vorschlag war {{amount}} €",
+    "acceptTitle": "Vorschlag über {{amount}} € annehmen?",
+    "acceptText": "{{name}} bekommt eine Mail und kann den Artikel an der Kasse zu diesem Preis kaufen. Das lässt sich nicht zurücknehmen.",
+    "acceptOthers": "Die anderen offenen Vorschläge werden abgelehnt.",
+    "rejectTitle": "Vorschlag über {{amount}} € ablehnen?",
+    "rejectText": "{{name}} bekommt eine Mail und kann einen neuen Vorschlag machen.",
+    "counter": "Anderer Preis",
+    "counterTitle": "Zu einem anderen Preis annehmen",
+    "counterText": "{{name}} bekommt eine Mail mit deinem Preis und kann den Artikel dafür an der Kasse kaufen, muss aber nicht. Das lässt sich nicht zurücknehmen.",
+    "counterPrice": "Dein Preis (€)",
+    "counterRange": "Mehr als {{from}} € und weniger als {{to}} €",
+    "counterConfirm": "Zu diesem Preis annehmen"
   },
   "questions": {
     "answerSaved": "Antwort gespeichert",
@@ -99,10 +122,44 @@
     "answerLabel": "Antwort: ",
     "edit": "ändern",
     "unanswered": "Noch nicht beantwortet",
+    "contactDetails": "Das können alle lesen. Lass Telefonnummern, E-Mail-Adressen und Links besser weg.",
     "askPlaceholder": "Deine Frage an den Verkäufer (für alle sichtbar)",
     "sending": "Wird gesendet…",
     "ask": "Frage stellen",
     "loginToAsk": "Anmelden und Frage stellen",
     "opensAt": "Fragen zu diesem Artikel sind ab Basarbeginn möglich ({{date}})."
+  },
+  "price": {
+    "free": "Zu verschenken",
+    "payout": "Auszahlung an dich: {{amount}} €",
+    "receivedDirectly": "Direkt erhalten, abzüglich Provision: {{amount}} €"
+  },
+  "discount": {
+    "button": "Rabatt",
+    "from": "Rabatt ab {{time}} Uhr"
+  },
+  "filters": {
+    "search": "Suchen…",
+    "hide": "Filter ausblenden",
+    "show": "Filter anzeigen",
+    "multiSelect": "Mehrfachauswahl",
+    "event": "Basar",
+    "allEvents": "Alle Basare",
+    "category": "Kategorie",
+    "allCategories": "Alle Kategorien",
+    "status": "Status",
+    "allStatus": "Alle Status",
+    "available": "Verfügbar",
+    "sold": "Verkauft",
+    "choose": "Bitte auswählen",
+    "discount": "Rabatt (höchster zuerst)",
+    "name": "Name",
+    "priceAsc": "Preis aufsteigend",
+    "priceDesc": "Preis absteigend",
+    "minPrice": "Min. Preis",
+    "maxPrice": "Max. Preis",
+    "sortBy": "Sortieren nach:",
+    "newest": "Neueste zuerst",
+    "labelMissing": "Etikett fehlt"
   }
 }

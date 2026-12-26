@@ -1,0 +1,122 @@
+{
+  "card": {
+    "add": "Choose",
+    "addExplained": "Choose to reserve",
+    "addLabel": "Choose “{{title}}” to reserve it",
+    "added": "Chosen",
+    "removeLabel": "Take “{{title}}” out of your selection",
+    "reserved": "Reserved"
+  },
+  "intro": {
+    "title": "Choose items and pick them up at the bazaar",
+    "text": "You can reserve until {{until}}, pick up and pay by {{pickup}}. You need no account for this.",
+    "textSame": "You can reserve, pick up and pay until {{until}}. You need no account for this.",
+    "onlyThere": "You can choose everything that was already handed in at the bazaar.",
+    "empty": "As soon as items are there, you can reserve them here until {{until}} and pick them up at the bazaar. You need no account for this.",
+    "notYet": "You can reserve items from {{from}}."
+  },
+  "bar": {
+    "count_one": "{{count}} item chosen",
+    "count_other": "{{count}} items chosen",
+    "open": "Reserve",
+    "view": "View selection"
+  },
+  "dialog": {
+    "title": "Reserve items",
+    "text": "We set the items aside for you. You pay when you pick them up.",
+    "items": "Your selection",
+    "remove": "Remove “{{title}}”",
+    "total": "Total",
+    "gone": "No longer available: {{titles}}",
+    "empty": "There is nothing left in your selection.",
+    "tooMany": "You can reserve at most {{max}} items at a time.",
+    "name": "Your name",
+    "nameHint": "So the team finds your items.",
+    "email": "Your email address",
+    "emailHint": "We send you the link to confirm and your pickup number there.",
+    "privacy": "Only the team of the bazaar sees your name and email address. We delete them {{days}} days after the bazaar.",
+    "privacyLink": "Privacy",
+    "submit": "Reserve now",
+    "sending": "Reserving …"
+  },
+  "sent": {
+    "title": "Now confirm your email address",
+    "text": "We sent a link to {{email}}. Click it by {{time}}, otherwise the items are free for everyone again. You then get your pickup number.",
+    "spam": "Nothing arrived? Also look in your spam folder.",
+    "done": "Got it"
+  },
+  "page": {
+    "title": "Your reservation",
+    "loading": "Loading the reservation …",
+    "unknown": "This reservation does not exist (any more)",
+    "unknownText": "The link is incomplete, or the bazaar ended a while ago.",
+    "number": "Your pickup number",
+    "numberText": "Give it at the cash desk. You pay on site.",
+    "pickup": "Pick up by",
+    "when": "Bazaar",
+    "where": "Place",
+    "items": "Items",
+    "total": "To pay",
+    "confirmTitle": "Confirm your reservation",
+    "confirmText": "Confirm by {{time}}, otherwise the items are free for everyone again.",
+    "confirm": "Confirm reservation",
+    "packed": "Your items are packed and ready.",
+    "cancel": "Cancel reservation",
+    "cancelTitle": "Cancel the reservation?",
+    "cancelText": "The items are then free for everyone at once.",
+    "cancelled": "You cancelled. The items are free for everyone again.",
+    "over": {
+      "pickedUp": "You picked up your items. Enjoy them!",
+      "cancelled": "You cancelled this reservation.",
+      "team": "The team of the bazaar cancelled this reservation.",
+      "expired": "The time for this reservation is up, the items are free for everyone again.",
+      "lost": "Unfortunately no item of this reservation is left."
+    },
+    "released": {
+      "pickedUp": "Picked up",
+      "sold": "No longer available",
+      "returned": "Back with the seller",
+      "removed": "No longer at the bazaar",
+      "team": "Taken out by the team",
+      "closed": "Free again"
+    }
+  },
+  "receipt": {
+    "title": "Your receipt",
+    "number": "No. {{number}}",
+    "total": "Paid",
+    "discounted": "{{price}} € − {{percent}} % discount",
+    "agreed": "Agreed price instead of {{price}} €",
+    "reduced": "Instead of {{price}} €",
+    "paid": {
+      "cash": "Paid in cash on {{time}}",
+      "card": "Paid by card on {{time}}",
+      "direct": "Paid directly to the seller on {{time}}"
+    },
+    "save": "Receipt as PDF",
+    "failed": "The receipt could not be created.",
+    "keep": "You find the receipt here until {{days}} days after the bazaar. Save it if you need it for longer.",
+    "left": "Not taken"
+  },
+  "mine": {
+    "title": "My reservations",
+    "none": "You have not reserved anything yet",
+    "noneText": "At some bazaars you can reserve items online beforehand. Whatever you reserve with the email address of your account then appears here.",
+    "find": "Find bazaars",
+    "number": "No.",
+    "until": "Pick up by {{time}}",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "unknownText": "We delete reservations some days after the bazaar.",
+    "status": {
+      "pending": "Not confirmed yet",
+      "confirmed": "Reserved",
+      "packed": "Ready for you",
+      "pickedUp": "Picked up",
+      "cancelled": "Cancelled",
+      "team": "Cancelled by the team",
+      "expired": "Expired",
+      "lost": "No longer available"
+    }
+  }
+}

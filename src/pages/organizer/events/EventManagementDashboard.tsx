@@ -1,11 +1,21 @@
-import type { ProductWithStatus } from './dashboard/components/inventoryTypes';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
+import { OverviewFigures } from './dashboard/components/OverviewFigures';
+import { OverviewShortcuts } from './dashboard/components/OverviewShortcuts';
 import { type NextStep } from '../../../components/ui/next-steps';
-import { organizerStepStates, settlementProgress } from '../../../lib/nextSteps';
+import { intakeStart } from '../../../lib/intakeTime';
+import {
+  figuresPhase,
+  organizerStepStates,
+  stepFigures,
+  stepsAllowed,
+  type OrganizerStep,
+} from '../../../lib/nextSteps';
+import { headcount } from '../../../lib/headcount';
 import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
-import { StatStrip, StatTile } from '../../../components/ui/stat-tile';
+import { StatTile } from '../../../components/ui/stat-tile';
 import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
+import { DiscountPhase } from '../../../components/events/DiscountPhase';
 import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
 import { PublicationNotice } from '../../../components/events/PublicationNotice';
 import { EventShareActions } from '../../../components/events/EventShareActions';
@@ -22,16 +32,18 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { ApplicationsBar } from '../../../components/applications/ApplicationsBar';
 import { RegularsBar } from '../../../components/regulars/RegularsBar';
 import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { useEventAccess } from '../../../hooks/useEventAccess';
+import { useNowPassing } from '../../../hooks/useNowPassing';
 import { eventApproval } from '../../../lib/eventApproval';
 import { api } from '../../../lib/api/functions';
 import type { Id } from '../../../lib/api/types';
-import { formatDateRangeDE, formatPrice } from '../../../lib/utils';
+import { formatDateRangeDE } from '../../../lib/utils';
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert';
 import { toast } from 'sonner';
@@ -40,30 +52,46 @@ import { ModerationNotice } from '../../../components/moderation/ModerationNotic
 import { Trans, useTranslation } from 'react-i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { EventNotFound } from '../../../components/events/EventNotFound';
+import { HELPER_PERMISSIONS, type HelperPermission } from '../../../shared/constants';
 import { staffing } from '../../../shared/volunteers';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
 
+/** What the helper may do here, so nobody has to try it out (#481) */
+function OwnRights({ can }: { can: (permission: HelperPermission) => boolean }) {
+  const { t } = useTranslation('organizer');
+  const own = HELPER_PERMISSIONS.filter(can);
+  return (
+    <Notice icon={HandHeart} title={t('team.rightsTitle')}>
+      {own.length === HELPER_PERMISSIONS.length
+        ? t('team.rightsAll')
+        : own.length === 0
+          ? t('team.rightsNone')
+          : t('team.rights', {
+              rights: own.map((right) => t(`sellers.roleShort.${right}`)).join(', '),
+            })}
+    </Notice>
+  );
+}
+
 export function EventManagementDashboard() {
-  const { t } = useTranslation(['organizer', 'events']);
+  const { t } = useTranslation(['organizer', 'events', 'volunteers']);
   // Hooks
   const params = useParams();
   const eventId = params.eventId as Id<'events'>;
 
   const navigate = useNavigate();
 
-  const { isLoading, canManage, canLead } = useEventAccess(eventId);
+  const { isLoading, canManage, canLead, isAdmin, can } = useEventAccess(eventId);
 
-  const products = useQuery(
-    api.eventProducts.getProductsForEventManagement,
-    canManage ? { eventId: eventId } : 'skip'
-  ) as ProductWithStatus[] | undefined;
-  const vendors = useQuery(
-    api.eventRoles.getVendorsForEvent,
-    canManage ? { eventId: eventId } : 'skip'
-  );
+  const overview = useQuery(api.insights.getOverview, canManage ? { eventId } : 'skip');
   const event = useQuery(api.events.getEvent, { id: eventId });
-  const promo = useQuery(api.promos.getPromo, canManage ? { eventId } : 'skip');
   const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
+  // The figures and the due step change with these times, without a reload
+  const now = useNowPassing([
+    event && intakeStart(event),
+    event?.startDate,
+    event && event.endDate + 1,
+  ]);
   const requestReview = useMutation(api.events.requestEventReviewForOrganizer);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [isResubmitting, setIsResubmitting] = useState(false);
@@ -82,32 +110,24 @@ export function EventManagementDashboard() {
     return <EventNotFound />;
   }
 
-  if (!event || !products || !vendors) {
+  if (!event || !overview) {
     return <PageSkeleton />;
   }
 
-  // What buyers paid: discounts and negotiated prices count, not the list price
-  const totalRevenue = products
-    .filter((p) => p.status === 'sold')
-    .reduce((sum, p) => sum + (p.sale?.totalAmount ?? p.price), 0);
-
   // The way through the bazaar: what is done, and what is due now
-  const now = Date.now();
-  const waiting = products.filter((p) => p.status === 'announced').length;
-  const sold = products.filter((p) => p.status === 'sold').length;
-  const { toSettle, settled } = settlementProgress(vendors);
   const base = `/events/view/${eventId}`;
-  const promoted = !!promo;
+  const { items } = overview;
+  const { promoted, sellers, toSettle, settled, products, waiting } = stepFigures(overview);
+  const phase = figuresPhase(event, now);
+  // Helpers get the way only to what the organizer allows them (#481)
+  const allowed = stepsAllowed(canLead, can);
   const state = organizerStepStates({
     now,
     startDate: event.startDate,
     endDate: event.endDate,
-    promoted,
-    sellers: vendors.length,
-    toSettle,
-    settled,
-    products: products.length,
-    waiting,
+    intakeStarts: intakeStart(event),
+    ...stepFigures(overview),
+    allowed,
   });
   const steps: NextStep[] = [
     {
@@ -115,14 +135,15 @@ export function EventManagementDashboard() {
       icon: Megaphone,
       title: t('dashboard.steps.promote'),
       text: promoted ? t('dashboard.steps.promoteDone') : t('dashboard.steps.promoteText'),
-      to: `${base}/promo`,
+      to: allowed.promote ? `${base}/promo` : undefined,
       ...state.promote,
     },
     {
       id: 'sellers',
       icon: Users,
       title: t('dashboard.steps.sellers'),
-      text: t('dashboard.steps.sellersText', { count: vendors.length }),
+      text: headcount(t, sellers, overview.helpers),
+      // Everyone in the team may look at the list
       to: `${base}/sellers`,
       ...state.sellers,
     },
@@ -133,18 +154,17 @@ export function EventManagementDashboard() {
       text:
         waiting > 0
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
-          : t('dashboard.steps.intakeText', { count: products.length }),
-      to: `${base}/products?tab=announced`,
+          : t('dashboard.steps.intakeText', { count: products }),
+      to: allowed.intake ? `${base}/products?tab=announced` : undefined,
       ...state.intake,
     },
     {
       id: 'sale',
       icon: ShoppingCart,
       title: t('dashboard.steps.sale'),
-      // The revenue stands in its tile below
-      text: t('dashboard.steps.saleText', { sold, total: products.length }),
-      progress: products.length > 0 ? sold / products.length : undefined,
-      to: `${base}/checkout`,
+      text: t('dashboard.steps.saleText', { sold: items.sold, total: products }),
+      progress: products > 0 ? items.sold / products : undefined,
+      to: allowed.sale ? `${base}/checkout` : undefined,
       ...state.sale,
     },
     {
@@ -156,7 +176,7 @@ export function EventManagementDashboard() {
           ? t('dashboard.steps.settleText', { settled, total: toSettle })
           : t('dashboard.steps.settleNothing'),
       progress: toSettle > 0 ? settled / toSettle : undefined,
-      to: `${base}/cash`,
+      to: allowed.settle ? `${base}/cash` : undefined,
       ...state.settle,
     },
   ];
@@ -164,12 +184,12 @@ export function EventManagementDashboard() {
   // One step at most is due now: the card shows it with its button
   const current = steps.find((step) => step.current);
   // Steps before the current one that are still open: easy to forget once the bazaar runs
-  const currentIndex = current ? steps.indexOf(current) : steps.length;
+  // Nothing due for this helper before the end: what is open then still lies ahead
+  const currentIndex = current ? steps.indexOf(current) : event.endDate < now ? steps.length : 0;
   const leftBehind = steps.filter(
-    (step, index) => index < currentIndex && !step.done && step.to && !step.lapsed
+    (step, index) =>
+      index < currentIndex && !step.done && allowed[step.id as OrganizerStep] && !step.lapsed
   );
-  // Figures the card above already names are left out of the tiles below: not twice
-  const inCard = new Set([current?.id, ...leftBehind.map((step) => step.id)]);
   const nextAction: Record<string, string> = {
     promote: t('dashboard.next.promote'),
     sellers: t('dashboard.next.sellers'),
@@ -184,7 +204,7 @@ export function EventManagementDashboard() {
 
   const approval = eventApproval(event);
   const isRejected = approval === 'rejected';
-  const canRequestReview = isRejected;
+  const canRequestReview = isRejected && canLead;
 
   const handleRequestReview = async () => {
     setIsResubmitting(true);
@@ -245,7 +265,7 @@ export function EventManagementDashboard() {
             </AlertDescription>
           </Alert>
         )}
-        <PublicationNotice event={event} canLead={canLead} className="mb-6" />
+        <PublicationNotice event={event} canLead={canLead} reviews={isAdmin} className="mb-6" />
 
         {/* Which bazaar and where it stands: compact, the next step is what counts here */}
         <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
@@ -280,6 +300,13 @@ export function EventManagementDashboard() {
         </header>
 
         <div className="space-y-4">
+          <OverviewFigures
+            eventId={eventId}
+            phase={phase}
+            overview={overview}
+            helpers={{ ...helpers, free: helpWanted }}
+            can={can}
+          />
           {/* The way through the bazaar and what to do now, in one card */}
           <BazaarJourney
             steps={steps}
@@ -287,7 +314,7 @@ export function EventManagementDashboard() {
             nowLabel={t('dashboard.next.now')}
             positionLabel={(position, total) => t('dashboard.next.position', { position, total })}
             action={current ? nextAction[current.id] : null}
-            doneText={t('dashboard.next.allDone')}
+            doneText={canLead ? t('dashboard.next.allDone') : t('team.nothingNow')}
           >
             {leftBehind.length > 0 && (
               <div className="border-t border-tag/50 pt-4">
@@ -316,11 +343,14 @@ export function EventManagementDashboard() {
               </div>
             )}
           </BazaarJourney>
+          {!canLead && <OwnRights can={can} />}
+          <DiscountPhase event={event} />
+          {canLead && event.endDate >= now && <ApplicationsBar event={event} openOnly />}
           {canLead && event.endDate >= now && (
             <RegularsBar
               eventId={eventId}
               openOnly
-              offer={event.startDate > now && !vendors.some((vendor) => !vendor.isHelper)}
+              offer={event.startDate > now && overview.sellers === 0}
             />
           )}
           {canLead && event.endDate < now && (
@@ -336,48 +366,25 @@ export function EventManagementDashboard() {
               {t('dashboard.again.text')}
             </Notice>
           )}
-          <StatStrip
-            items={[
-              {
-                icon: Users,
-                label: t('dashboard.sellersTile'),
-                value: vendors.length,
-                to: `${base}/sellers`,
-              },
-              {
-                icon: PackageCheck,
-                label: t('dashboard.products'),
-                value: products.length,
-                hint:
-                  waiting > 0 && !inCard.has('intake')
-                    ? t('dashboard.steps.intakeWaiting', { count: waiting })
-                    : undefined,
-                urgent: waiting > 0 && !inCard.has('intake'),
-                to: `${base}/products`,
-              },
-              {
-                icon: Banknote,
-                label: t('dashboard.revenue'),
-                value: `${formatPrice(totalRevenue)} €`,
-                // Without items "0 von 0 verkauft" says nothing
-                hint:
-                  inCard.has('sale') || products.length === 0
-                    ? undefined
-                    : t('dashboard.soldOf', { sold, total: products.length }),
-                to: `${base}/products?tab=sold`,
-              },
-            ]}
-          />
-          {helpers.total > 0 && (
+          {/* Before, the free places stand in the figures; now only shifts still to come count */}
+          {phase !== 'prepare' && helpWanted > 0 && (
             <StatTile
               icon={HandHeart}
               label={t('dashboard.volunteersTile')}
               value={`${helpers.taken} / ${helpers.total}`}
-              hint={helpWanted ? t('events:volunteers.free', { count: helpWanted }) : undefined}
-              urgent={helpWanted > 0}
+              hint={t('volunteers:free', { count: helpWanted })}
+              urgent
               to={`${base}/volunteers`}
             />
           )}
+          <OverviewShortcuts
+            eventId={eventId}
+            phase={phase}
+            volunteerPlan={helpers.total > 0}
+            features={event.features}
+            canLead={canLead}
+            can={can}
+          />
         </div>
       </div>
     </div>

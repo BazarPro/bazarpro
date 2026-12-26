@@ -45,6 +45,11 @@ describe('labels', () => {
     expect(labelPrice(1200)).toBe('1200');
   });
 
+  it('free items say so instead of a price of 0,00 (#494)', () => {
+    expect(labelPrice(0)).toBe('gratis');
+    expect(labelInfoLine({ title: 'Body', size: '104', price: 0 })).toBe('Gr. 104 · gratis');
+  });
+
   it('small labels: size next to the price, above it when both do not fit', () => {
     const title = 'Winterjacke mit Kapuze, gefüttert, dunkelblau';
     const texts = (size: string, price: number) => {
@@ -58,6 +63,16 @@ describe('labels', () => {
     expect(sizeRow.x).toBeLessThan(priceRow.x);
     const titleLines = row.filter((c) => c.t.length > 3 && title.includes(c.t.replace('…', '')));
     expect(titleLines.map((c) => c.t)).toHaveLength(2);
+
+    // Two digits before the comma: a little smaller, but still in one row (#494)
+    for (const [size, price] of [
+      ['116', 12.5],
+      ['XXL', 45],
+    ] as const) {
+      const tight = texts(size, price);
+      const [left, right] = [size, labelPrice(price)].map((t) => tight.find((c) => c.t === t)!);
+      expect(left.y).toBe(right.y);
+    }
 
     const stacked = texts('134/140', 999.99);
     const [sizeStack, priceStack] = ['134/140', '999,99'].map(

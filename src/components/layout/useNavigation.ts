@@ -1,6 +1,7 @@
 import {
   Banknote,
   Box,
+  CalendarCheck,
   Calendar,
   FileText,
   Flag,
@@ -15,6 +16,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  ShoppingBag,
   ShoppingCart,
   Tags,
   ToggleRight,
@@ -26,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 import { useUserRole, type UserRole } from '../../context/UserRoleContext';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
 import { api } from '../../lib/api/functions';
-import { useQuery } from '../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
 import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
@@ -40,8 +42,8 @@ export interface NavItem {
   /** Shorter name in the phone's tab bar */
   tabLabel?: string;
   page: string;
-  /** A page that belongs to this entry without being below its address */
-  alsoActiveOn?: string;
+  /** Pages that belong to this entry without being below its address */
+  alsoActiveOn?: string[];
   badge?: number;
   badgeLabel?: BadgeKind;
   /** Also in the phone's tab bar; the rest stays behind "Menü" */
@@ -80,6 +82,11 @@ export function useNavigation({
     eventId ? { eventId } : 'skip'
   );
   const roles = useQuery(api.eventRoles.getMyRolesForEvent, eventId ? { eventId } : 'skip');
+  // An entry only for who reserved something (#493)
+  const reservations = useOptionalQuery(
+    api.reservations.getMine,
+    role === 'participant' ? {} : 'skip'
+  );
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -124,6 +131,9 @@ export function useNavigation({
       badgeLabel: 'sales',
       tab: true,
     },
+    ...(reservations?.length
+      ? [{ icon: ShoppingBag, label: t('menu.myReservations'), page: '/my-reservations' }]
+      : []),
     {
       icon: Search,
       label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),
@@ -148,8 +158,9 @@ export function useNavigation({
   ];
 
   const adminItems: NavItem[] = [
-    // The overview shows the admin overview in this role (src/pages/dashboard)
-    overview,
+    // The overview shows the admin overview in this role (src/pages/dashboard); /admin is
+    // the same page under its own address
+    { ...overview, alsoActiveOn: ['/admin'] },
     {
       icon: Flag,
       label: t('menu.reports'),
@@ -203,15 +214,27 @@ export function useNavigation({
           icon: Users,
           label: t('menu.participants'),
           page: `/events/view/${eventId}/sellers`,
-          alsoActiveOn: `/events/view/${eventId}/regulars`,
+          alsoActiveOn: [
+            `/events/view/${eventId}/regulars`,
+            `/events/view/${eventId}/applications`,
+          ],
           current: at('sellers'),
         },
         ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
           ? [
               {
                 icon: Calendar,
-                label: t('events:volunteers.title'),
+                label: t('menu.volunteers'),
                 page: `/events/view/${eventId}/volunteers`,
+              },
+            ]
+          : []),
+        ...(event?.features?.timeSlots
+          ? [
+              {
+                icon: CalendarCheck,
+                label: t('events:slots.title'),
+                page: `/events/view/${eventId}/slots`,
               },
             ]
           : []),
@@ -222,6 +245,15 @@ export function useNavigation({
           tab: true,
           current: at('intake'),
         },
+        ...(event?.features?.reservations
+          ? [
+              {
+                icon: ShoppingBag,
+                label: t('menu.reservations'),
+                page: `/events/view/${eventId}/reservations`,
+              },
+            ]
+          : []),
         ...(allows('sale')
           ? [
               {
@@ -233,13 +265,14 @@ export function useNavigation({
               },
             ]
           : []),
-        // The cash page also lists the offline sales that could not be booked
-        ...(allows('cashSummary', 'sale')
+        // The cash page also lists the payouts and the offline sales that could not be booked
+        ...(allows('cashSummary', 'sale', 'payout')
           ? [
               {
                 icon: Banknote,
                 label: t('menu.cash'),
                 page: `/events/view/${eventId}/cash`,
+                alsoActiveOn: [`/events/view/${eventId}/receipts`],
                 tab: ended || !allows('sale'),
                 current: at('settle'),
               },
@@ -278,8 +311,8 @@ export function useNavigation({
 
 /** Whether a menu entry belongs to the page shown; sub-pages count, e.g. a new item. */
 export function isActivePage(item: NavItem, currentPage: string, allPages: NavItem[]): boolean {
-  if (item.page === currentPage || item.alsoActiveOn === currentPage) return true;
-  if (allPages.some((other) => other.alsoActiveOn === currentPage)) return false;
+  if (item.page === currentPage || item.alsoActiveOn?.includes(currentPage)) return true;
+  if (allPages.some((other) => other.alsoActiveOn?.includes(currentPage))) return false;
   if (item.page === '/') return false;
   // The most specific entry wins: the bazaar's overview is not active on its sub-pages
   return (

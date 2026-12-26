@@ -13,6 +13,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
+import { ReservationTimesNotice } from '../ReservationTimesNotice';
 import { VISIBILITY_OPTIONS } from '../../../../../constants/records';
 import type { EventVisibility } from '../../../../../shared/constants';
 import { cn, formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
@@ -52,6 +53,7 @@ interface SummaryValues {
   contactInfo?: string;
   features?: {
     directSale?: boolean;
+    reservations?: boolean;
     publicCatalog?: boolean;
     discounts?: boolean;
     maxDiscountPercent?: number;
@@ -60,12 +62,16 @@ interface SummaryValues {
     questions?: boolean;
     maxItemsPerSeller?: number;
     maxItemsTotal?: number;
+    maxItemsPerCategory?: Record<string, number>;
     maxFeesPerSeller?: number;
     intakeFee?: number;
     minCommission?: number;
     feeGroups?: FeeGroup[];
     volunteerPlan?: boolean;
+    timeSlots?: boolean;
+    extraDates?: { label: string }[];
     registrationOpen?: boolean;
+    applications?: boolean;
     itemRegistrationOpen?: boolean;
     regionOnly?: boolean;
     allowedPostalCodes?: PostalCodesByCountry;
@@ -160,6 +166,10 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
         ? t('wizard.summary.feat.discountsUpTo', { percent })
         : t('wizard.summary.feat.discounts')),
     features.publicCatalog && features.priceOffers && t('wizard.summary.feat.priceOffers'),
+    features.publicCatalog &&
+      !features.directSale &&
+      features.reservations &&
+      t('wizard.summary.feat.reservations'),
     features.minimumPrice && t('wizard.summary.feat.minimumPrice'),
     features.publicCatalog && features.questions && t('wizard.summary.feat.questions'),
   ].filter(Boolean) as string[];
@@ -167,10 +177,12 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
   const categoryCount = values.categories?.length ?? 0;
   const maxItems = given(features.maxItemsPerSeller);
   const maxItemsTotal = given(features.maxItemsTotal);
+  const categoryLimits = Object.values(features.maxItemsPerCategory ?? {}).filter(given).length;
   const items = [
     t('wizard.summary.categoryCount', { count: categoryCount }),
     maxItems ? t('wizard.summary.maxItems', { count: maxItems }) : undefined,
     maxItemsTotal ? t('wizard.summary.maxItemsTotal', { count: maxItemsTotal }) : undefined,
+    categoryLimits ? t('wizard.summary.categoryLimits', { count: categoryLimits }) : undefined,
   ].filter(Boolean);
 
   const intakeFee = given(features.intakeFee);
@@ -198,6 +210,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
     features.registrationOpen === false || features.itemRegistrationOpen === false
       ? t('wizard.summary.registrationClosed')
       : t('wizard.summary.registrationOpen'),
+    features.applications ? t('features.applications') : undefined,
     features.volunteerPlan ? t('features.volunteerPlan') : undefined,
     region ? t('region.short', { codes: formatRegion(region, 4) }) : undefined,
   ].filter(Boolean);
@@ -228,6 +241,8 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
       logistics.pickupStart,
       logistics.pickupEnd
     ),
+    ...(features.extraDates ?? []).map(({ label }) => label.trim()),
+    features.timeSlots && t('slots.switch'),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -248,6 +263,7 @@ export function WizardSummary({ onEdit }: { onEdit: (step: SummaryStep) => void 
           <p className="text-sm text-muted-foreground">{t('wizard.summary.readyText')}</p>
         </div>
       </div>
+      <ReservationTimesNotice />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Fact
           icon={<Calendar className="h-4 w-4" />}

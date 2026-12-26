@@ -140,6 +140,37 @@ export function lookupOffline(
   return snapshot?.items.find((item) => item.productId === productId) ?? null;
 }
 
+/**
+ * The confirmed reservations known when the copy was made (#430), so the desk calls them up
+ * without internet too. One that came later is not in there: then the sale counts, and the
+ * person hears by mail that the item is gone.
+ */
+export function reservationsInCopy(snapshot: CheckoutSnapshot | null, now: number) {
+  const found = new Map<
+    string,
+    {
+      _id: Id<'reservations'>;
+      number: number;
+      name: string;
+      until: number;
+      productIds: Id<'products'>[];
+    }
+  >();
+  for (const { reservation, productId, status } of snapshot?.items ?? []) {
+    if (reservation?.number === undefined || reservation.until <= now) continue;
+    if (status !== 'available') continue;
+    const known = found.get(reservation._id);
+    if (known) known.productIds.push(productId);
+    else
+      found.set(reservation._id, {
+        ...reservation,
+        number: reservation.number,
+        productIds: [productId],
+      });
+  }
+  return [...found.values()].sort((a, b) => a.number - b.number);
+}
+
 /** Loads the current items for offline use; keeps what this desk sold but did not book yet. */
 export async function downloadSnapshot(client: ApiClient, eventId: string): Promise<void> {
   const snapshot = await client.query(api.purchases.getCheckoutSnapshot, {
@@ -166,6 +197,8 @@ function markSold(
   spent: (FeeCapSpent | undefined)[] = []
 ): CheckoutSnapshot {
   const sold = new Set(sales.flatMap((sale) => sale.items.map((item) => item.eventProductId)));
+  // Picked up: what the person left behind is free again, as in the backend
+  const pickedUp = new Set(sales.flatMap((sale) => sale.items.map((item) => item.reservationId)));
   const used = new Map<string, number>();
   for (const perSeller of spent) {
     for (const [seller, amount] of Object.entries(perSeller ?? {})) {
@@ -182,9 +215,12 @@ function markSold(
           ? item.feeCapLeft
           : Math.max(Math.round((item.feeCapLeft - taken) * 100), 0) / 100;
       const status = sold.has(item.eventProductId) ? ('sold' as const) : item.status;
-      return status === item.status && feeCapLeft === item.feeCapLeft
+      const reservation = pickedUp.has(item.reservation?._id) ? undefined : item.reservation;
+      return status === item.status &&
+        feeCapLeft === item.feeCapLeft &&
+        reservation === item.reservation
         ? item
-        : { ...item, status, feeCapLeft };
+        : { ...item, status, feeCapLeft, reservation };
     }),
   };
 }

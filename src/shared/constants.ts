@@ -51,7 +51,8 @@ export function isPriceInRange(price: number): boolean {
 
 /**
  * Status progression for products in events/fairs. `rejected`: the team turned an announced
- * item down; it is neither listed nor sold.
+ * item down; it is neither listed nor sold. `donated`: unsold and kept by the bazaar as a
+ * donation, as its seller chose (#423).
  */
 export const EVENT_PRODUCT_STATUSES = [
   'announced',
@@ -59,8 +60,16 @@ export const EVENT_PRODUCT_STATUSES = [
   'sold',
   'returned',
   'rejected',
+  'donated',
 ] as const;
 export type EventProductStatus = (typeof EVENT_PRODUCT_STATUSES)[number];
+
+/**
+ * What seller and team read about an item: its status at the bazaar, and `reserved` for one
+ * that is taken in and spoken for.
+ */
+export const ITEM_STATUSES = [...EVENT_PRODUCT_STATUSES, 'reserved'] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
 /**
  * User roles within event organization.
@@ -168,6 +177,8 @@ export const NOTIFICATION_CATEGORIES = [
   'buyer',
   'reminders',
   'organizer',
+  // Only with a saved place (bazaarAlerts)
+  'nearby',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -190,11 +201,17 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
     title: 'Nachrichten vom Veranstalter',
     description: 'Rundmails der Basare, bei denen du verkaufst. Wichtige Hinweise kommen trotzdem.',
   },
+  nearby: {
+    title: 'Neue Basare in deiner Nähe',
+    description:
+      'Wenn es im Umkreis einen neuen Basar gibt, zum Verkaufen, zum Einkaufen oder für beides.',
+  },
 };
 
 /**
  * Who gets a message from the organizer: everyone, sellers with accepted items, sellers
- * with unsold items still to pick up, or sellers who have not announced an item (#304).
+ * with unsold items still to pick up, sellers who have not announced an item (#304),
+ * everybody in the volunteer plan, or the helpers of chosen shifts and the cash desk.
  */
 export const BROADCAST_AUDIENCES = [
   'all',
@@ -202,6 +219,7 @@ export const BROADCAST_AUDIENCES = [
   'pickup',
   'withoutItems',
   'volunteers',
+  'helpers',
 ] as const;
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
 
@@ -222,13 +240,16 @@ export const MIN_PASSWORD_LENGTH = 10;
 export const COUNTRIES = ['DE', 'AT', 'CH', 'LI', 'LU'] as const;
 export type Country = (typeof COUNTRIES)[number];
 
-/** Postal codes per country: five digits in Germany, four in the others. */
+/**
+ * Postal codes per country: five digits in Germany, four in the others. None starts with
+ * 00 in Germany or with 0 in the others.
+ */
 export const POSTAL_CODE_PATTERNS: Record<Country, RegExp> = {
-  DE: /^\d{5}$/,
-  AT: /^\d{4}$/,
-  CH: /^\d{4}$/,
-  LI: /^\d{4}$/,
-  LU: /^(L-)?\d{4}$/i,
+  DE: /^(?!00)\d{5}$/,
+  AT: /^[1-9]\d{3}$/,
+  CH: /^[1-9]\d{3}$/,
+  LI: /^[1-9]\d{3}$/,
+  LU: /^(L-)?[1-9]\d{3}$/i,
 };
 
 /** No country counts as Germany; free text of older profiles has no known format. */

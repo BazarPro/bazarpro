@@ -105,7 +105,11 @@ export function DangerZoneCard() {
             </Button>
           }
           title={t('danger.confirmTitle')}
-          description={t('danger.confirmText', { count: deletionInfo?.graceDays ?? 30 })}
+          description={
+            immediately
+              ? t('danger.confirmTextNow')
+              : t('danger.confirmText', { count: deletionInfo?.graceDays ?? 30 })
+          }
           confirmLabel={isDeleting ? t('danger.deleting') : t('danger.confirm')}
           loading={isDeleting}
           onConfirm={handleDeleteAccount}

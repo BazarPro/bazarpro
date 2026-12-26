@@ -7,8 +7,9 @@
 //! compares: of any number of parallel requests only as many get through as attempts are
 //! left. Whoever got it right gives the attempt back.
 //!
-//! Runs on the pool, not in the transaction of the request: the attempt must stay
-//! recorded although the request itself fails and rolls back.
+//! Guesses run on the pool, not in the transaction of the request: the attempt must stay
+//! recorded although the request itself fails and rolls back. Where only what succeeded
+//! counts (reservations), it is part of the transaction.
 
 use std::convert::Infallible;
 use std::net::IpAddr;
@@ -16,7 +17,7 @@ use std::net::IpAddr;
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 /// Wrong passwords, codes and access codes per hour
 pub const GUESSES_PER_HOUR: f64 = 10.0;
@@ -28,6 +29,11 @@ const PASSWORD_GUESSES_PER_ADDRESS: f64 = 100.0;
 /// a mail to an address nobody confirmed, so a script must not get many of them; a
 /// family or a club behind one address still gets all of theirs.
 const SIGN_UPS_PER_HOUR: f64 = 20.0;
+/// Reservations of time slots from one client per hour: each holds places for a while
+const SLOTS_PER_CLIENT: f64 = 10.0;
+/// Mails about reservations to one address nobody confirmed, per hour and per day
+const MAILS_PER_ADDRESS: f64 = 5.0;
+const MAILS_PER_ADDRESS_AND_DAY: f64 = 10.0;
 
 /// Whether the client may sign up once more. Without a reverse proxy all requests are
 /// one client: there the limit would be one for the whole instance, so it does not apply.
@@ -38,8 +44,55 @@ pub async fn may_sign_up(db: &PgPool, client: &Client) -> sqlx::Result<bool> {
     try_consume(db, &format!("signUp:{}", client.0), SIGN_UPS_PER_HOUR).await
 }
 
+/// Whether a visitor without an account may reserve a time slot once more (`slots`). Counted
+/// per client like sign-ups, and per address: each reservation sends it a mail.
+pub async fn may_reserve(db: &PgPool, client: &Client, email: &str) -> sqlx::Result<bool> {
+    if client.is_known()
+        && !try_consume(db, &format!("reserve:{}", client.0), SLOTS_PER_CLIENT).await?
+    {
+        return Ok(false);
+    }
+    may_mail(&mut *db.acquire().await?, "slotMail", email).await
+}
+
+/// Whether one more mail may go to an address nobody confirmed; `kind` is one of those
+/// `forget` knows. An hourly limit alone would let a stranger send over a hundred a day.
+pub async fn may_mail(conn: &mut PgConnection, kind: &str, email: &str) -> sqlx::Result<bool> {
+    Ok(
+        try_consume(&mut *conn, &format!("{kind}:{email}"), MAILS_PER_ADDRESS).await?
+            && try_consume_daily(
+                conn,
+                &format!("{kind}Day:{email}"),
+                MAILS_PER_ADDRESS_AND_DAY,
+            )
+            .await?,
+    )
+}
+
 /// Takes one attempt; false if none is left.
-pub async fn try_consume(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::Result<bool> {
+pub async fn try_consume(
+    db: impl PgExecutor<'_>,
+    identifier: &str,
+    per_hour: f64,
+) -> sqlx::Result<bool> {
+    take(db, identifier, per_hour, per_hour / 3600.0).await
+}
+
+/// Like `try_consume` with as many attempts per day.
+pub async fn try_consume_daily(
+    db: impl PgExecutor<'_>,
+    identifier: &str,
+    per_day: f64,
+) -> sqlx::Result<bool> {
+    take(db, identifier, per_day, per_day / 86_400.0).await
+}
+
+async fn take(
+    db: impl PgExecutor<'_>,
+    identifier: &str,
+    most: f64,
+    per_second: f64,
+) -> sqlx::Result<bool> {
     // A full bucket is not stored. An existing one is only updated while an attempt is
     // left: the row lock makes parallel requests see each other's attempt
     let taken: Option<bool> = sql_scalar!(
@@ -55,8 +108,8 @@ pub async fn try_consume(db: &PgPool, identifier: &str, per_hour: f64) -> sqlx::
              + extract(epoch FROM now() - l.last_attempt_at) * $3) >= 1
          RETURNING true",
         identifier,
-        per_hour,
-        per_hour / 3600.0
+        most,
+        per_second
     );
     Ok(taken.is_some())
 }
@@ -88,7 +141,16 @@ pub async fn forget(conn: &mut PgConnection, email: &str) -> sqlx::Result<()> {
         conn,
         "DELETE FROM auth_rate_limits
          WHERE identifier = ANY($1) OR starts_with(identifier, $2) OR starts_with(identifier, $3)",
-        [format!("password:{email}"), format!("codeMail:{email}")],
+        [
+            format!("password:{email}"),
+            format!("codeMail:{email}"),
+            format!("slotMail:{email}"),
+            format!("slotMailDay:{email}"),
+            format!("reservationMail:{email}"),
+            format!("reservationMailDay:{email}"),
+            format!("reportMail:{email}"),
+            format!("reportMailDay:{email}"),
+        ],
         format!("password:{email}|"),
         format!("code:{email}|")
     );
@@ -122,6 +184,12 @@ impl Client {
             }
             None => UNKNOWN_CLIENT.to_owned(),
         })
+    }
+
+    /// The identifier of this client's own limit for `what`; None without a reverse proxy,
+    /// where one client's limit would be everybody's.
+    pub fn key(&self, what: &str) -> Option<String> {
+        self.is_known().then(|| format!("{what}:{}", self.0))
     }
 
     /// false without a reverse proxy in front, when all requests count as one client.

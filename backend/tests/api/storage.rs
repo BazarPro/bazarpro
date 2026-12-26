@@ -124,7 +124,7 @@ async fn unsaved_uploads_of_a_user_are_limited_in_bytes(db: PgPool) {
         refused.body["message"]
             .as_str()
             .unwrap()
-            .starts_with("Du hast zu viele Bilder hochgeladen")
+            .starts_with("Du hast zu viele Dateien hochgeladen")
     );
     let files: i64 = scalar!(&db, "SELECT count(*) FROM files");
     assert_eq!(files, 3);

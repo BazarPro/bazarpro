@@ -84,6 +84,12 @@
       "organizer": {
         "title": "Nachrichten vom Veranstalter",
         "description": "Rundmails der Basare, bei denen du verkaufst. Wichtige Hinweise kommen trotzdem."
+      },
+      "nearby": {
+        "title": "Neue Basare in deiner Nähe",
+        "description": "Wenn es im Umkreis einen neuen Basar gibt, zum Verkaufen, zum Einkaufen oder für beides.",
+        "choose": "Ort wählen",
+        "change": "Ändern"
       }
     }
   },
@@ -96,7 +102,8 @@
     "exportFailed": "Datenexport fehlgeschlagen.",
     "delete": "Konto löschen",
     "confirmTitle": "Bist du dir absolut sicher?",
-    "confirmText": "Du wirst abgemeldet und deine Anmeldungen bei kommenden Basaren werden storniert. {{count}} Tage lang kannst du dein Konto reaktivieren, indem du dich wieder anmeldest. Danach löschen wir deinen Namen, deine Kontaktdaten, deine Anmeldedaten und deine nicht verkauften Artikel endgültig. Verkäufe bleiben ohne dein Profil für die Abrechnung der Veranstalter erhalten.",
+    "confirmText": "Du wirst abgemeldet und deine Anmeldungen bei kommenden Basaren werden storniert. {{count}} Tage lang kannst du dein Konto reaktivieren, indem du dich wieder anmeldest. Danach löschen wir deinen Namen, deine Kontaktdaten, deine Anmeldedaten und deine nicht verkauften Artikel endgültig. Verkäufe bleiben ohne dein Profil für die Abrechnung der Veranstalter erhalten, öffentliche Fragen zu Artikeln unter „Jemand“.",
+    "confirmTextNow": "Dein Konto lässt sich danach nicht reaktivieren. Du wirst abgemeldet, deine Anmeldungen bei kommenden Basaren werden storniert, und wir löschen sofort deinen Namen, deine Kontaktdaten, deine Anmeldedaten und deine nicht verkauften Artikel. Verkäufe bleiben ohne dein Profil für die Abrechnung der Veranstalter erhalten, öffentliche Fragen zu Artikeln unter „Jemand“.",
     "confirm": "Ja, Konto löschen",
     "deleting": "Lösche…",
     "deleted": "Konto erfolgreich gelöscht.",

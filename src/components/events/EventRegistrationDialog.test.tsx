@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id } from '../../lib/api/types';
 import { EventRegistrationDialog } from './EventRegistrationDialog';
@@ -23,8 +23,7 @@ const eventId = '0199f2a4-7c1e-7b3a-9d2e-5f6a7b8c9d0e' as Id<'events'>;
 function renderDialog(
   features: Record<string, unknown>,
   invitation?: string,
-  places: { vendorLimit?: number; sellerCount?: number; regionMapImage?: Id<'_storage'> } = {},
-  invitedAsHelper?: boolean
+  places: { vendorLimit?: number; sellerCount?: number; regionMapImage?: Id<'_storage'> } = {}
 ) {
   render(
     <EventRegistrationDialog
@@ -34,7 +33,6 @@ function renderDialog(
       eventTitle="Kinderbasar"
       hasAccessCode={false}
       invitation={invitation}
-      invitedAsHelper={invitedAsHelper}
       conditions={{
         commission: 10,
         features,
@@ -60,6 +58,13 @@ describe('EventRegistrationDialog', () => {
     renderDialog({ registrationOpen: false });
     expect(screen.getByText('Anmeldung geschlossen')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+  });
+
+  it('offers to confirm only once it is known that the profile is complete', () => {
+    answers.current['users.getMissinfProfileData'] = undefined;
+    renderDialog({});
+    expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('names the time the registration opens', () => {
@@ -139,12 +144,6 @@ describe('EventRegistrationDialog', () => {
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
   });
 
-  it('lets invited helpers join although all places are taken', () => {
-    renderDialog({}, 'token', { vendorLimit: 50, sellerCount: 50 }, true);
-    expect(screen.queryByText('Alle Plätze belegt')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Anmelden bestätigen' })).toBeEnabled();
-  });
-
   it('lets the team join while the registration is closed and full', () => {
     answers.current['eventRoles.getMyRolesForEvent'] = ['coorganizer'];
     renderDialog({ registrationOpen: false }, undefined, { vendorLimit: 50, sellerCount: 50 });
@@ -156,5 +155,38 @@ describe('EventRegistrationDialog', () => {
     renderDialog({}, undefined, { vendorLimit: 50, sellerCount: 50 });
     expect(screen.getByText('Alle Plätze belegt')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+  });
+
+  it('says before applying that this is no place yet (#419)', () => {
+    answers.current['eventApplications.getMine'] = { invited: false };
+    renderDialog({ applications: true });
+    expect(screen.getByText('Damit hast du noch keinen Platz')).toBeVisible();
+    expect(screen.getByLabelText('Nachricht an das Team (freiwillig)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Bewerbung senden' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Anmelden bestätigen' })).toBeNull();
+  });
+
+  it('counts the characters of the message once it gets long (#486)', () => {
+    answers.current['eventApplications.getMine'] = { invited: false };
+    renderDialog({ applications: true });
+    const field = screen.getByLabelText('Nachricht an das Team (freiwillig)');
+    fireEvent.change(field, { target: { value: 'a'.repeat(700) } });
+    expect(screen.queryByText(/von 1000 Zeichen/)).toBeNull();
+    fireEvent.change(field, { target: { value: 'a'.repeat(1000) } });
+    expect(screen.getByText('1000 von 1000 Zeichen')).toBeVisible();
+  });
+
+  it('lets people the organizer invited join without applying', () => {
+    answers.current['eventApplications.getMine'] = { invited: true };
+    renderDialog({ applications: true });
+    expect(screen.queryByText('Damit hast du noch keinen Platz')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Anmelden bestätigen' })).toBeEnabled();
+  });
+
+  it('does not offer to apply twice', () => {
+    answers.current['eventApplications.getMine'] = { status: 'waiting', invited: false };
+    renderDialog({ applications: true });
+    expect(screen.getByText('Du stehst auf der Warteliste')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Bewerbung senden' })).toBeNull();
   });
 });

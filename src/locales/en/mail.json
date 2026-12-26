@@ -12,7 +12,8 @@
     "questions": "Questions",
     "buyer": "My offers and questions",
     "reminders": "Bazaar reminders",
-    "organizer": "Messages from the organizer"
+    "organizer": "Messages from the organizer",
+    "nearby": "New bazaars near you"
   },
   "common": {
     "unknown": "Unknown",
@@ -49,11 +50,16 @@
     "subjectImportant": "Important: {{subject}} – {{event}}",
     "headingImportant": "Important: {{subject}}",
     "intro": "Message from the organizer of “{{event}}”:",
-    "link": "Go to the bazaar"
+    "files": "Files with this message: {{files}}. You sign in briefly to open them.",
+    "filesNoAccount": "Files with this message: {{files}}. They can only be opened with an account. Please ask the team of the bazaar for them.",
+    "openFiles": "Open files",
+    "link": "Go to the bazaar",
+    "guest": "You receive this email because you signed up to help at “{{event}}”."
   },
   "moderation": {
     "reason": "Reason: {{reason}}",
     "appeal": "If you think the decision is wrong, reply via the contact form. We will review it again.",
+    "contact": "Open contact form",
     "viewProduct": "View item",
     "openEvent": "Open bazaar",
     "productHidden": {
@@ -87,14 +93,29 @@
       "subject": "Your {{brand}} account was suspended",
       "heading": "Account suspended",
       "text": "We suspended your account for violating our terms of use.",
-      "appeal": "If you think the decision is wrong, write to us via the contact form."
+      "content": "Your items and public questions are hidden from others. What you already dropped off at a bazaar can still be sold there, and the team settles up with you."
+    },
+    "unbanned": {
+      "subject": "Your {{brand}} account is active again",
+      "heading": "Suspension lifted",
+      "text": "We lifted the suspension of your account. You can sign in again. Whatever was hidden only because of the suspension is visible again.",
+      "link": "Sign in"
     }
   },
   "report": {
+    "account": "A user account",
+    "product": "Item",
+    "received": {
+      "subject": "We received your report",
+      "heading": "Thank you for your report",
+      "text": "We will review the content and write to you with our decision.",
+      "date": "Reported on"
+    },
     "closed": {
       "subject": "Your report was handled",
       "heading": "Thank you for your report",
       "resolved": "We reviewed your report and restricted the content.",
+      "handled": "We reviewed your report. You are right, the content breaks our rules. We have taken action against it.",
       "dismissed": "We reviewed your report. In our view the content does not break our rules, so it stays visible.",
       "target": "Reported content"
     },
@@ -102,7 +123,6 @@
       "subject": "New report: {{label}}",
       "heading": "New report received",
       "text": "Content on {{brand}} was reported. Please review it soon.",
-      "content": "Content",
       "reason": "Reason",
       "link": "View reports",
       "footnote": "You get this email because you are an administrator at {{brand}}."
@@ -112,7 +132,7 @@
     "rejected": {
       "subject": "Your bazaar “{{title}}” was not approved",
       "heading": "Bazaar not approved",
-      "text": "We reviewed your public bazaar and unfortunately cannot publish it like this.",
+      "text": "We reviewed your public bazaar “{{title}}” and unfortunately cannot publish it like this.",
       "resubmit": "You can adjust the bazaar and submit it for review again in the settings.",
       "link": "Open bazaar"
     },
@@ -142,6 +162,58 @@
       "answer": "Answer: “{{answer}}”"
     }
   },
+  "reservation": {
+    "number": "Pickup number",
+    "bazaar": "Bazaar",
+    "until": "Pick up by",
+    "total": "To pay",
+    "deadline": "{{date}}, {{time}}",
+    "confirm": {
+      "subject": "Confirm your reservation at “{{event}}”",
+      "heading": "Confirm your reservation",
+      "text_one": "{{count}} item was chosen at “{{event}}” with this email address.",
+      "text_other": "{{count}} items were chosen at “{{event}}” with this email address.",
+      "until": "Confirm by {{time}}, otherwise the items are free for everyone again. You then get your pickup number.",
+      "link": "Confirm reservation",
+      "footnote": "You did not choose anything? Then simply ignore this email."
+    },
+    "confirmed": {
+      "subject": "Pickup number {{number}} at “{{event}}”",
+      "heading": "Your pickup number: {{number}}",
+      "text": "Your items are waiting for you at “{{event}}”. Give your pickup number at the cash desk, you pay on site.",
+      "link": "View reservation",
+      "footnote": "You do not need the items after all? You can cancel with the link, so someone else can have them."
+    },
+    "over": {
+      "subject": "Your reservation at “{{event}}” was cancelled",
+      "heading": "Reservation cancelled",
+      "team": "The team of “{{event}}” cancelled your reservation with pickup number {{number}}. The items are no longer set aside for you.",
+      "deleted": "“{{event}}” was deleted. Your reservation with pickup number {{number}} is therefore no longer valid."
+    },
+    "moved": {
+      "moved": {
+        "subject": "New date: {{event}}",
+        "heading": "The bazaar was moved",
+        "text": "“{{event}}” has a new date. Your reservation with pickup number {{number}} is still valid."
+      },
+      "until": {
+        "subject": "New pickup time at “{{event}}”",
+        "heading": "Your pickup time has changed",
+        "text": "“{{event}}” has a new time for the pickup. Your reservation with pickup number {{number}} is still valid."
+      },
+      "cancel": "Does this not suit you? Then please cancel with the link in your first email."
+    },
+    "lost": {
+      "subject": "Change to your reservation at “{{event}}”",
+      "heading_one": "One item is no longer available",
+      "heading_other": "{{count}} items are no longer available",
+      "text_one": "Unfortunately this item is no longer available: {{titles}}. We are sorry.",
+      "text_other": "Unfortunately these items are no longer available: {{titles}}. We are sorry.",
+      "left_one": "{{count}} item is still reserved for you under pickup number {{number}}.",
+      "left_other": "{{count}} items are still reserved for you under pickup number {{number}}.",
+      "none": "This ends your reservation with pickup number {{number}}, there is nothing for you to do."
+    }
+  },
   "offer": {
     "new": {
       "subject": "New price offer for “{{title}}”",
@@ -155,8 +227,14 @@
       "subject": "Your price offer for “{{title}}” was accepted",
       "heading": "Offer accepted",
       "text": "The seller agrees to {{amount}} for “{{title}}”.",
-      "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name, the agreed price is stored there.",
-      "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name, the agreed price is stored there."
+      "payAt": "You pay on site at “{{event}}”. Tell the cash desk your name and the code {{code}}, the agreed price is stored there.",
+      "payAtEvent": "You pay on site at the bazaar. Tell the cash desk your name and the code {{code}}, the agreed price is stored there."
+    },
+    "countered": {
+      "subject": "Agreed for {{amount}}: “{{title}}”",
+      "heading": "The seller names another price",
+      "text": "You offered {{proposed}} for “{{title}}”. The seller lets you have the item for {{amount}}.",
+      "free": "You do not have to buy anything. If the price does not suit you, simply do not come or withdraw the offer on the item's page."
     },
     "rejected": {
       "subject": "Your price offer for “{{title}}” was declined",
@@ -212,14 +290,23 @@
       "text_one": "{{count}} of your items was just sold at “{{event}}”.",
       "text_other": "{{count}} of your items were just sold at “{{event}}”.",
       "link": "My sales"
+    },
+    "undone": {
+      "subject": "Sale cancelled: {{title}}",
+      "heading": "The sale was cancelled",
+      "text": "The sale of “{{title}}” for {{amount}} at “{{event}}” was cancelled at the cash desk. The email about this sale no longer applies.",
+      "direct": "The item is on sale again. If the buyer already gave you the money, please give it back.",
+      "next": "The item is on sale again. There is nothing you need to do."
     }
   },
   "receipt": {
+    "labelPrice": "Label price",
     "withdrawn": "Consent to share contact details withdrawn",
     "remove": "Stop using and delete this buyer’s details unless another legal basis permits retention.",
     "proof": "Open purchase records (30 days)",
     "contact": "Shared buyer details",
     "purpose": "Use only to document this sale and to contact the buyer if the item is found. Keep secure and delete when no longer needed.",
+    "number": "Receipt number: {{number}}",
     "reference": "Purchase ID",
     "heading": "Thank you for your purchase",
     "item": "Item",
@@ -238,7 +325,7 @@
   "reminder": {
     "bazaar": "Bazaar",
     "location": "Location",
-    "dropoff": "Hand-in",
+    "dropoff": "Drop-off",
     "setup": "Setup",
     "yourNumber": "Your number",
     "yourItems": "Your items",
@@ -246,7 +333,7 @@
     "dayBefore": {
       "subject": "Almost time: {{event}}",
       "heading": "Everything you need for “{{event}}”",
-      "digitalId": "Show the digital ID from your account at the hand-in, it makes things faster.",
+      "digitalId": "Show the digital ID from your account at the drop-off, it makes things faster.",
       "digitalIdSetup": "Show the digital ID from your account at setup, it makes things faster.",
       "link": "My items",
       "labels": "Print the labels under “My items” beforehand and attach them to the items."
@@ -254,20 +341,26 @@
     "pickup": {
       "subject": "Pickup: {{event}}",
       "subjectTeardown": "Teardown: {{event}}",
+      "subjectTransfer": "Your money from “{{event}}”",
       "heading": "Pick up your items and your money",
       "headingTeardown": "Teardown and settlement",
+      "headingItems": "Pick up your items",
+      "headingTransfer": "Your money will be transferred",
       "over_one": "“{{event}}” is over. You sold {{count}} item.",
       "over_other": "“{{event}}” is over. You sold {{count}} items.",
       "more_one": " and {{count}} more",
       "more_other": " and {{count}} more",
       "toPickUp": "To pick up: {{items}}.",
       "toTakeBack": "Take back with you: {{items}}.",
+      "byTransfer": "The organizer transfers your money to the account you gave.",
+      "nothingLeft": "There is nothing for you to pick up.",
       "when": "Pickup: {{pickup}}, {{location}}.",
       "whenTeardown": "Teardown: {{pickup}}, {{location}}.",
       "where": "Location: {{location}}.",
       "sold": "Sold",
       "feeDue": "Intake fee to pay",
       "payout": "Payout",
+      "payoutTransfer": "Bank transfer",
       "unsold": "To pick up",
       "unsoldTeardown": "To take back",
       "link": "My sales"
@@ -287,6 +380,7 @@
       "heading": "Thank you for helping!",
       "text": "It is almost time. This is what you signed up for at “{{event}}”:",
       "cannot": "Something came up? Withdraw on the bazaar page before it starts, so someone else can step in.",
+      "cannotGuest": "Something came up? Withdraw before it starts, through the link in the email you confirmed your sign-up with. Then someone else can step in.",
       "link": "View my sign-ups"
     },
     "itemsUntil": "Register items until",
@@ -297,28 +391,114 @@
       "leave": "Changed your mind? Leave on the bazaar page, so somebody else can have the place."
     }
   },
+  "slot": {
+    "entry": "Entry",
+    "dropoff": "Drop-off",
+    "setup": "Setup",
+    "pickup": "Pickup",
+    "teardown": "Teardown",
+    "yours": "Your time slot",
+    "before": "Before",
+    "persons": "People",
+    "code": "Your code",
+    "manage": "View or cancel the time slot",
+    "again": "Choose a new time slot",
+    "showCode": "Show your code at the entrance, or the QR code behind the link.",
+    "showId": "Show the digital ID from your account on site, it speeds things up.",
+    "cannot": "Can't make it? Please cancel with the link, so that your place is free again.",
+    "cannotSeller": "Can't make it at this time? Use the link to choose another one or cancel. You stay registered as a seller.",
+    "stillSeller": "You stay registered as a seller.",
+    "confirm": {
+      "subject": "Please confirm: your place at “{{event}}”",
+      "heading": "Confirm your reservation",
+      "text": "A time slot at “{{event}}” was reserved with this email address.",
+      "until": "Confirm by {{time}}, otherwise the place is free again. You then get your code for the entrance.",
+      "link": "Confirm reservation",
+      "footnote": "You did not reserve anything? Then simply ignore this email."
+    },
+    "booked": {
+      "subject": "Your time slot ({{purpose}}): {{event}}",
+      "heading": "Your time slot is booked",
+      "text": "We have a place for you at “{{event}}”."
+    },
+    "bookedSeller": {
+      "subject": "Your time slot ({{purpose}}): {{event}}",
+      "heading": "Your time slot is booked",
+      "text": "The team of “{{event}}” expects you at this time."
+    },
+    "changed": {
+      "subject": "Time slot changed ({{purpose}}): {{event}}",
+      "heading": "You changed your time slot",
+      "text": "The team of “{{event}}” now expects you at the new time. The one before is no longer valid."
+    },
+    "cancelled": {
+      "subject": "Time slot cancelled ({{purpose}}): {{event}}",
+      "heading": "You cancelled your time slot",
+      "text": "Thank you for letting “{{event}}” know. If another time suits you better, choose a new one."
+    },
+    "already": {
+      "subject": "Your reservation ({{purpose}}): {{event}}",
+      "heading": "You have a reservation already",
+      "text": "There is already a reservation for your address for “{{event}}”. A second one is not possible. If you would like another time, cancel this one first."
+    },
+    "moved": {
+      "subject": "New time ({{purpose}}): {{event}}",
+      "heading": "Your time slot has changed",
+      "text": "The organizer of “{{event}}” moved your time slot. It stays booked for you."
+    },
+    "removed": {
+      "subject": "Time slot cancelled ({{purpose}}): {{event}}",
+      "heading": "Your time slot is cancelled",
+      "text": "The organizer of “{{event}}” cancelled your time slot. Perhaps another time suits you."
+    },
+    "eventDeleted": {
+      "subject": "Cancelled: {{event}}",
+      "heading": "The bazaar will not take place",
+      "text": "The organizer deleted “{{event}}”. Your time slot is no longer valid."
+    }
+  },
   "invitation": {
     "subject": "Invitation to the bazaar: {{event}}",
     "heading": "You are invited",
     "seller": "{{name}} invites you to take part in “{{event}}” as a seller.",
     "helper": "{{name}} invites you to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers.",
+    "nameless": {
+      "seller": "You are invited to take part in “{{event}}” as a seller.",
+      "helper": "You are invited to help at “{{event}}”. Helpers accept items, sell at the cash desk and settle with the sellers."
+    },
+    "helping": {
+      "subject": "You are helping: {{event}}",
+      "heading": "Great that you are helping!",
+      "text": "You are now a helper at “{{event}}”. In the app you accept items, sell at the cash desk and settle with the sellers. It is worth having a look at the pages before the day of the bazaar.",
+      "sell": "Would you like to sell something yourself, too? Then register as a seller on the page of the bazaar. You only get your seller number then.",
+      "link": "Go to the team view"
+    },
     "next": "The link shows all details of the bazaar. Accept the invitation with a free account.",
     "when": "When",
     "link": "View invitation",
     "footnote": "The organizer entered your address for this invitation. If you do not want to take part, just ignore this email."
+  },
+  "volunteerGuest": {
+    "subject": "Please confirm: you are helping at “{{event}}”",
+    "heading": "Confirm your sign-up",
+    "text": "Great that you want to help at “{{event}}”! Your place is only yours once you confirm.",
+    "keep": "Keep this email: the same link shows what you signed up for and lets you withdraw until it starts.",
+    "link": "Confirm sign-up",
+    "footnote": "This was not you? Just ignore this email. Without a confirmation we delete the details after a few days."
   },
   "invitationList": {
     "heading": "You are invited again",
     "headingName": "Hello {{firstName}}, are you in again?",
     "first": {
       "subject": "Invitation to the bazaar: {{event}}",
-      "text": "{{name}} invites you to take part in “{{event}}” as a seller again."
+      "text": "{{name}} invites you to take part as a seller again."
     },
     "reminder": {
       "subject": "Are you in? {{event}}",
-      "text": "{{name}} would like to know whether you take part in “{{event}}” as a seller. You have not answered yet."
+      "text": "{{name}} would like to know whether you take part as a seller again. You have not answered yet."
     },
     "number": "Your seller number {{number}} is reserved for you.",
+    "numberUntil": "Your seller number {{number}} is reserved for you until {{date}}.",
     "early": "You can register right now. Registration opens for everyone else on {{date}}.",
     "next": "Follow the link to accept with a free account or to decline with one click.",
     "link": "Accept or decline",
@@ -338,6 +518,7 @@
       "heading": "Exclusion lifted",
       "text": "The organizer has taken back your exclusion from “{{event}}”. You are a seller there again and can register items.",
       "join": "The organizer has taken back your exclusion from “{{event}}”. You can register as a seller again.",
+      "apply": "The organizer has taken back your exclusion from “{{event}}”. You can apply for a place again.",
       "joinClosed": "The organizer has taken back your exclusion from “{{event}}”. Registration is closed right now: if you would like to take part, ask the organizer for an invitation."
     },
     "rejected": {
@@ -364,14 +545,69 @@
       "text": "The organizer of “{{event}}” has unregistered you as a seller because you have not registered any items yet. Your place is now free for others.",
       "message": "Message from the organizer: {{message}}",
       "join": "You can register again while places are left.",
+      "apply": "You can apply again while registration is open.",
       "joinClosed": "Registration is closed at the moment. If you would still like to take part, ask the organizer."
     },
     "joined": {
       "subject": "You are in: {{event}}",
+      "acceptedSubject": "You have a place: {{event}}",
+      "accepted": "The team has accepted your application.",
       "heading": "You are selling at “{{event}}”",
       "text": "Add your items next. Then print the labels under “My items”.",
       "textClosed": "You find everything else on the bazaar page.",
       "link": "Add items"
+    }
+  },
+  "nearby": {
+    "shop": {
+      "one": {
+        "subject": "New bazaar: {{event}}",
+        "text": "“{{event}}” takes place near you. Its page has everything you need to know for shopping there."
+      },
+      "many": {
+        "subject": "{{count}} new bazaars near you",
+        "text": "There are {{count}} new bazaars near you:",
+        "sell": "registration for sellers open"
+      }
+    },
+    "one": {
+      "subject": "Registration open: {{event}}",
+      "heading": "New bazaar near you",
+      "text": "You can now register as a seller at “{{event}}”.",
+      "apply": "You can now apply for a place as a seller at “{{event}}”.",
+      "link": "Open bazaar"
+    },
+    "many": {
+      "subject": "{{count}} bazaars near you: registration open",
+      "heading": "New bazaars near you",
+      "text": "Registration for sellers is now open at {{count}} bazaars:",
+      "link": "See all in the search"
+    }
+  },
+  "application": {
+    "received": {
+      "subject": "We have your application: {{event}}",
+      "heading": "Your application has arrived",
+      "text": "You applied for a place as a seller at “{{event}}”. You do not have a place yet: the team chooses and sends you an email.",
+      "withdraw": "Changed your mind? You can withdraw your application on the page of the bazaar."
+    },
+    "waiting": {
+      "subject": "You are on the waiting list: {{event}}",
+      "heading": "You are on the waiting list",
+      "text": "You do not have a place as a seller at “{{event}}” yet. If one becomes free, the team can move you up. You will get an email then.",
+      "withdraw": "You do not want to wait any longer? Withdraw your application on the bazaar's page."
+    },
+    "declined": {
+      "subject": "No place this time: {{event}}",
+      "heading": "It did not work out this time",
+      "text": "Unfortunately the team of “{{event}}” cannot give you a place as a seller this time."
+    },
+    "freed": {
+      "subject": "A place is free: {{event}}",
+      "heading": "A place is free again",
+      "text_one": "A seller has left “{{event}}”. {{count}} person is on the waiting list.",
+      "text_other": "A seller has left “{{event}}”. {{count}} people are on the waiting list.",
+      "link": "View applications"
     }
   },
   "settled": {
@@ -384,9 +620,12 @@
     "intakeFee": "Intake fee",
     "feeCap": "Back through the fee cap",
     "paidOut": "Paid out",
+    "transferred": "Transferred",
     "feePaid": "Paid by you",
-    "returned_one": "{{count}} unsold item went back to you.",
-    "returned_other": "{{count}} unsold items went back to you.",
+    "returned_one": "{{count}} unsold item went back to you: {{items}}.",
+    "returned_other": "{{count}} unsold items went back to you: {{items}}.",
+    "donated_one": "You donated {{count}} item: {{items}}. Thank you!",
+    "donated_other": "You donated {{count}} items: {{items}}. Thank you!",
     "footnote": "Something is not right? Please contact the organizer.",
     "undone": {
       "subject": "Settlement taken back: {{event}}",
@@ -395,5 +634,24 @@
       "restored_one": "{{count}} item is on sale again.",
       "restored_other": "{{count}} items are on sale again."
     }
+  },
+  "pickedUp": {
+    "subject": "Your unsold items were picked up: {{event}}",
+    "heading": "Your unsold items were picked up",
+    "text_one": "At “{{event}}”, {{count}} unsold item was picked up with your pickup pass. The pass is now used up.",
+    "text_other": "At “{{event}}”, {{count}} unsold items were picked up with your pickup pass. The pass is now used up.",
+    "payout": "No money was paid out."
+  },
+  "payoutChanged": {
+    "subject": "Your payout at “{{event}}” was changed",
+    "heading": "Your payout was changed",
+    "text": "The team of “{{event}}” entered how you get your money.",
+    "wrong": "Is this not right? Then please contact the organizer right away.",
+    "payout": "Payout",
+    "transfer": "Bank transfer",
+    "cash": "Cash on site",
+    "account": "Account",
+    "contact": "Contact",
+    "link": "Go to the bazaar"
   }
 }

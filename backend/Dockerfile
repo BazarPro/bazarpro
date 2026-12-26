@@ -1,6 +1,6 @@
 # BazarPro backend (replaces convex-backend and convex-init).
 # Build from the repository root, the mail and error texts come from src/locales and
-# the text limits from src/shared/textLimits.json (shared with the forms):
+# the text limits and IBAN lengths from src/shared/*.json (shared with the forms):
 #   docker build -f backend/Dockerfile .
 # The compiler runs on the build machine and cross-compiles for the other architecture:
 # emulated by QEMU the arm64 build of a release took 90 minutes and held up the deploy.
@@ -30,7 +30,8 @@ COPY backend/Cargo.toml backend/Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
     && cargo build --release --target "$(cat /rust-target)" && rm -rf src
 COPY src/locales /app/src/locales
-COPY src/shared/textLimits.json /app/src/shared/textLimits.json
+COPY src/shared/*.json /app/src/shared/
+COPY src/assets/postal-centroids.json /app/src/assets/postal-centroids.json
 COPY backend/migrations ./migrations
 COPY backend/src ./src
 RUN touch src/main.rs src/lib.rs && cargo build --release --target "$(cat /rust-target)" \

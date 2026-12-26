@@ -102,7 +102,11 @@ describe('SellerConditions', () => {
   });
 
   it('says so when there are no fees', () => {
-    render(<SellerConditions event={{ commission: 0, features: { discounts: false } }} />);
+    render(
+      <SellerConditions
+        event={{ commission: 0, features: { discounts: false, directSale: true } }}
+      />
+    );
     expect(screen.getByText(/Keine Gebühren/)).toBeInTheDocument();
     expect(screen.queryByText('Rechenbeispiel')).not.toBeInTheDocument();
     expect(screen.queryByText('Das ist möglich')).not.toBeInTheDocument();

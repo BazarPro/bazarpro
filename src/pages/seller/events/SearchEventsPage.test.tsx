@@ -8,6 +8,7 @@ import { SearchEventsPage } from './SearchEventsPage';
 
 vi.mock('../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useOptionalQuery: (query: never, args: never) => useQuery(query, args),
   useMutation: () => vi.fn(),
   useAuthState: () => ({}),
 }));
@@ -63,7 +64,8 @@ function mockQueries(
   registered: unknown[] | undefined,
   unread: Record<string, unknown> = {},
   excluded: unknown[] = [],
-  notices: Record<string, number> = {}
+  notices: Record<string, number> = {},
+  applications: unknown[] = []
 ) {
   vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
     if (!query || args === 'skip') return undefined;
@@ -80,6 +82,8 @@ function mockQueries(
         return unread;
       case 'eventExclusions.getMyExcludedEvents':
         return excluded;
+      case 'eventApplications.getMyApplications':
+        return applications;
       case 'notifications.getUnreadNoticeCounts':
         return notices;
       default:
@@ -105,7 +109,7 @@ function renderPage() {
 }
 
 function search(text: string) {
-  const field = screen.getByLabelText('PLZ oder Ort');
+  const field = screen.getByLabelText('PLZ, Ort oder Name des Basars');
   fireEvent.change(field, { target: { value: text } });
   fireEvent.submit(field.closest('form')!);
 }
@@ -168,6 +172,28 @@ describe('find bazaars', () => {
     ).toBeTruthy();
   });
 
+  it('says which bazaars a search around a place cannot tell about, and finds names', async () => {
+    mockQueries([]);
+    renderPage();
+    search('89075');
+    // MINE has no postal code
+    expect(await screen.findByText(/^1 Basar fehlt hier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Basare zeigen' }));
+    expect(screen.queryByText(/fehlt hier/)).toBeNull();
+    expect(screen.getByText(MINE.title)).toBeTruthy();
+
+    search(MINE.title);
+    expect(await screen.findByRole('heading', { name: /^1 Basar mit „/ })).toBeTruthy();
+    expect(screen.queryByText(LONG_TITLE)).toBeNull();
+    expect(screen.queryByText(/finden wir weder/)).toBeNull();
+
+    // Only over ones have the name
+    search('Frühjahrsbasar');
+    expect(await screen.findByText(/Zu „Frühjahrsbasar“ gibt es hier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vergangene zeigen' }));
+    expect(screen.getByText('Frühjahrsbasar')).toBeTruthy();
+  });
+
   it('loads past bazaars on request and marks them as over', () => {
     mockQueries([]);
     renderPage();
@@ -194,5 +220,25 @@ describe('find bazaars', () => {
     renderPage();
     fireEvent.click(screen.getByRole('link', { name: LONG_TITLE }));
     expect(screen.getByTestId('location').textContent).toBe('/public-events/e2');
+  });
+
+  it('offers to apply where the team chooses, also when all places are taken', () => {
+    const chosen = { features: { applications: true }, vendorLimit: 2, sellerCount: 2 };
+    mockQueries([], {}, [], {}, []);
+    const answer = vi.mocked(useQuery).getMockImplementation()!;
+    vi.mocked(useQuery).mockImplementation(((query: never, args: never) =>
+      query && getFunctionName(query) === 'events.get'
+        ? [{ ...OTHER, ...chosen }]
+        : answer(query, args)) as typeof useQuery);
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Bewerben' })).toBeEnabled();
+  });
+
+  it('marks a bazaar the seller applied at, without applying again', () => {
+    mockQueries([], {}, [], {}, [{ event: OTHER, status: 'waiting', appliedAt: 1 }]);
+    renderPage();
+    const card = screen.getByRole('link', { name: LONG_TITLE }).closest('article')!;
+    expect(within(card).getByText('Warteliste')).toBeVisible();
+    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
   });
 });

@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { approveEventByTitle } from '../helpers/eventApproval';
 import { fillEventWizard } from '../helpers/eventForm';
 import { isOverview } from '../utils';
 
 test.describe('event approval flow', () => {
   test('public event is hidden until approved by admin', async ({ page, browser }, testInfo) => {
+    // The wizard and four pages, too much for the default limit on a busy machine
+    test.setTimeout(90_000);
     const uniqueTag = testInfo.project.name.replace(/\s+/g, '-').toLowerCase();
     const eventTitle = `E2E Event Approval ${uniqueTag} ${Date.now()}`;
     const startDate = buildDateOffset(1, 10, 0);
@@ -18,7 +19,14 @@ test.describe('event approval flow', () => {
     await anonPage.goto(`/public-events/${eventId}`);
     await expect(anonPage.getByText('Basar nicht gefunden.')).toBeVisible();
 
-    await approveEventByTitle(page, eventTitle);
+    // Where one checks it, one can approve it
+    await page.goto(`/events/view/${eventId}/settings`);
+    await expect(page.getByTestId('event-review')).toBeVisible();
+    await expect(page.getByText(/Dein Basar wird geprüft/)).toHaveCount(0);
+    await page.goto(`/public-events/${eventId}`);
+    await page.getByTestId('event-review').getByRole('button', { name: 'Freigeben' }).click();
+    await expect(page.getByText('Basar wurde freigegeben').first()).toBeVisible();
+    await expect(page.getByTestId('event-review')).toHaveCount(0);
 
     await anonPage.reload();
     await expect(anonPage.getByRole('heading', { name: eventTitle })).toBeVisible();

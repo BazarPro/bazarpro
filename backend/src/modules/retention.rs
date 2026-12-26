@@ -17,7 +17,9 @@
 //!
 //! Besides: deleted accounts are anonymized (#168), walk-in sellers lose their contact,
 //! contact messages, reports, the moderation log, the team's offline actions and the
-//! exclusions of sellers (after the settlement) and expired sign-ins are cleaned up.
+//! exclusions of sellers and the bank details for payouts (both after the settlement),
+//! names and addresses of reservations and
+//! expired sign-ins are cleaned up.
 //!
 //! Every step works in batches, each in its own transaction, and is idempotent. When a
 //! step had a full batch, the job schedules itself again right away.
@@ -33,6 +35,7 @@ use super::account_deletion::{self, ANONYMIZE_STEP};
 use super::docs::{self, Event};
 use super::event_products::return_leftover_items;
 use super::event_seller::settle_sellers_without_money;
+use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
 use crate::AppState;
 use crate::config::Retention;
@@ -142,9 +145,10 @@ async fn return_leftovers(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     Ok(Done::of(events.len(), args.size()))
 }
 
-/// Settlement over: sold items go with their images, questions and offers; the sales keep
-/// title, category and seller (#167). So do the questions and offers of returned items,
-/// and the record of accepted items unless the bazaar keeps one (fixedSellerData).
+/// Settlement over: sold and donated items go with their images, questions and offers; the
+/// sales keep title, category and seller (#167). So do the questions and offers of returned
+/// items, the notes on sellers and the record of accepted items unless the bazaar keeps one
+/// (fixedSellerData).
 async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<Uuid> = sql_scalar!(
         fetch_all,
@@ -160,11 +164,14 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
             fetch_all,
             ctx.conn(),
             "SELECT i.file_id FROM product_images i
-             JOIN purchases pu ON pu.product_id = i.product_id WHERE pu.event_id = $1",
+             JOIN purchases pu ON pu.product_id = i.product_id WHERE pu.event_id = $1
+             UNION SELECT i.file_id FROM product_images i
+             JOIN event_products ep ON ep.product_id = i.product_id
+             WHERE ep.event_id = $1 AND ep.status = 'donated'",
             event
         );
         // Relations, images, offers and questions go with the product (foreign keys)
-        let deleted: Vec<(Uuid, Uuid)> = sql_as!(
+        let mut deleted: Vec<(Uuid, Uuid)> = sql_as!(
             fetch_all,
             ctx.conn(),
             "DELETE FROM products p USING purchases pu
@@ -172,7 +179,23 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
              RETURNING p.id, p.vendor_id",
             event
         );
-        for table in ["product_questions", "product_offers"] {
+        // Donated ones are gone as well (#423)
+        let donated: Vec<(Uuid, Uuid)> = sql_as!(
+            fetch_all,
+            ctx.conn(),
+            "DELETE FROM products p USING event_products ep
+             WHERE ep.product_id = p.id AND ep.event_id = $1 AND ep.status = 'donated'
+             RETURNING p.id, p.vendor_id",
+            event
+        );
+        deleted.extend(donated);
+        // Pickup passes (#420): what was handed over by one is settled
+        for table in [
+            "product_questions",
+            "product_offers",
+            "seller_notes",
+            "pickup_passes",
+        ] {
             sql_exec!(
                 ctx.conn(),
                 sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE event_id = $1")),
@@ -206,14 +229,14 @@ async fn purge_sold_items(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
 type EventFiles = (Uuid, Option<Uuid>, Option<Uuid>, Option<Uuid>);
 
 /// Public archive over: the bazaar keeps title, dates, place and fees for the settlement;
-/// cover, map, picture of the region, description, logistics note, messages, promo texts, storage locations and
-/// internal notes go. From now on only the team sees it (`is_archived`).
+/// cover, map, picture of the region, description, logistics note, welcome text, messages,
+/// documents, promo texts, storage locations and internal notes go. From now on only the team sees it (`is_archived`).
 async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let events: Vec<EventFiles> = sql_as!(
         fetch_all,
         ctx.conn(),
         "UPDATE events SET cover_image_id = NULL, map_image_id = NULL, region_map_image_id = NULL,
-           description = '', logistics_note = NULL, content_purged_at = now()
+           description = '', logistics_note = NULL, welcome_text = NULL, content_purged_at = now()
          FROM (SELECT id, cover_image_id, map_image_id, region_map_image_id FROM events
                WHERE content_purged_at IS NULL AND end_date < now() - make_interval(days => $1)
                ORDER BY end_date LIMIT $2 FOR UPDATE) old
@@ -223,6 +246,7 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         args.size()
     );
     let ids: Vec<Uuid> = events.iter().map(|(id, ..)| *id).collect();
+    let documents = super::documents::delete_of_events(ctx, &ids).await?;
     for table in [
         "event_broadcasts",
         "event_location_categories",
@@ -250,6 +274,7 @@ async fn purge_event_content(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> 
         .iter()
         .flat_map(|(_, cover, map, region)| [*cover, *map, *region])
         .flatten()
+        .chain(documents)
         .collect();
     delete_files(ctx, files).await?;
     for id in &ids {
@@ -293,17 +318,20 @@ async fn reduce_seller_records(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
     Ok(Done::of(items.max(sellers) as usize, batch))
 }
 
-/// Walk-in sellers gave an address and phone only to be told about their items; both go
-/// some time after their last bazaar. Name and address stay with the seller rows.
+/// Walk-in sellers gave contact details and their address only for this bazaar; both go some
+/// time after their last one. What the settlement and the proof need stays with the seller
+/// rows.
 async fn clear_walk_in_contacts(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done> {
     let cleared: Vec<Uuid> = sql_scalar!(
         fetch_all,
         ctx.conn(),
-        "UPDATE users SET contact_email = NULL, phone = NULL
+        "UPDATE users SET contact_email = NULL, phone = NULL, street = NULL, zip_code = NULL,
+           city = NULL, country = NULL
          WHERE id IN (
            SELECT u.id FROM users u
            WHERE u.managed_by_event_id IS NOT NULL
-             AND (u.contact_email IS NOT NULL OR u.phone IS NOT NULL)
+             AND (u.contact_email IS NOT NULL OR u.phone IS NOT NULL OR u.street IS NOT NULL
+                  OR u.zip_code IS NOT NULL OR u.city IS NOT NULL)
              AND NOT EXISTS (
                SELECT 1 FROM events e
                WHERE e.end_date >= now() - make_interval(days => $1)
@@ -363,10 +391,20 @@ async fn delete_expired_events(ctx: &mut Ctx, args: BatchArgs) -> AppResult<Done
 /// log, banned addresses, expired sessions and codes, jobs that gave up.
 async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
     let retention = ctx.state.config.retention.clone();
-    let statements: [(&str, Option<i32>); 15] = [
+    let statements: [(&str, Option<i32>); 21] = [
         (
             super::event_invitations::CLEAN_UP_SQL,
             Some(super::event_invitations::CLOSED_DAYS),
+        ),
+        (
+            super::volunteer_guests::CLEAN_UP_SQL,
+            Some(retention.walk_in_contact_days),
+        ),
+        // Who is in stands in the sellers; the others' applications matter until the end
+        (super::event_applications::CLEAN_UP_SQL, None),
+        (
+            super::reservations::CLEAN_UP_SQL,
+            Some(super::reservations::KEPT_DAYS),
         ),
         // Only the last day counts (`invitation_lists::MAX_PER_DAY`)
         (
@@ -380,7 +418,8 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
             Some(retention.contact_message_days),
         ),
         (
-            "UPDATE reports SET reporter_email = NULL, reporter_id = NULL, details = ''
+            "UPDATE reports SET reporter_email = NULL, reporter_id = NULL, details = '',
+               reporter_message = NULL
              WHERE resolved_at < now() - make_interval(days => $1)
                AND (reporter_email IS NOT NULL OR reporter_id IS NOT NULL OR details <> '')",
             Some(retention.report_days),
@@ -398,6 +437,18 @@ async fn clean_up_old_data(ctx: &mut Ctx, _: BatchArgs) -> AppResult<Done> {
             "DELETE FROM event_exclusions x USING events e
              WHERE e.id = x.event_id AND e.end_date < now() - make_interval(days => $1)",
             Some(SETTLEMENT_DAYS as i32),
+        ),
+        (
+            payouts::DELETE_BANK_DETAILS_SQL,
+            Some(SETTLEMENT_DAYS as i32),
+        ),
+        (payouts::DELETE_PAYERS_SQL, Some(SETTLEMENT_DAYS as i32)),
+        // Who came when is of no use once the bazaar and the slot are over (`slots`)
+        (
+            "DELETE FROM slot_bookings b USING time_slots s, events e
+             WHERE s.id = b.slot_id AND e.id = s.event_id
+               AND GREATEST(s.ends, e.end_date) < now()",
+            None,
         ),
         // Offline actions of the team (item titles, notes) are settled with the bazaar
         (

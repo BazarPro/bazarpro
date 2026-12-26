@@ -22,6 +22,9 @@ import { formatPrice } from '../../lib/utils';
 import { useCategoryFieldDefinitions } from '../../hooks/useCategoryFields';
 import { cn } from '../../lib/utils';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { api } from '../../lib/api/functions';
+import { useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import { FeeGroupList, MyFeeGroup } from './FeeGroups';
 import { RegionMapLink } from './RegionMap';
@@ -49,7 +52,11 @@ export function SellerConditions({
   const { t } = useTranslation('events');
   const { lines, example } = describeSellerFees(event);
   const fieldDefinitions = useCategoryFieldDefinitions();
-  const { duties, options } = describeSellerRules(event, fieldDefinitions);
+  const categories = useQuery(
+    api.categories.getAllCategories,
+    event.features?.maxItemsPerCategory ? {} : 'skip'
+  );
+  const { duties, options } = describeSellerRules(event, fieldDefinitions, categories);
   const schedule = describeSellerSchedule(event);
   const groups = describeFeeGroups(event);
   // Beside the bazaar page the fees stay open, the rules behind one click
@@ -101,7 +108,13 @@ export function SellerConditions({
         {(schedule.rows.length > 0 || schedule.note) && (
           <ConditionsSection title={schedule.title}>
             {schedule.rows.length > 0 && (
-              <dl className="space-y-2 text-sm">
+              // Beside the list of all dates (EventSchedule) the same times are not told twice
+              <dl
+                className={cn(
+                  'space-y-2 text-sm',
+                  compact && 'group-has-[#event-schedule]/dates:hidden'
+                )}
+              >
                 {schedule.rows.map((row) => (
                   <div key={row.label}>
                     <dt className="font-medium">{row.label}</dt>
@@ -109,6 +122,14 @@ export function SellerConditions({
                   </div>
                 ))}
               </dl>
+            )}
+            {compact && schedule.rows.length > 0 && (
+              <a
+                href="#event-schedule"
+                className="hidden text-sm font-medium text-primary underline-offset-2 group-has-[#event-schedule]/dates:block hover:underline"
+              >
+                {t('conditions.allDates')}
+              </a>
             )}
             {schedule.note && (
               <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">
@@ -165,6 +186,14 @@ export function SellerConditions({
                       </ConditionLine>
                     ))}
                   </ul>
+                  {key === 'options' && eventId && !event.features?.directSale && (
+                    <Link
+                      to={`/my-products/leftovers?event=${eventId}`}
+                      className="mt-3 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      {t('conditions.leftovers')}
+                    </Link>
+                  )}
                 </ConditionsSection>
               )
           )}

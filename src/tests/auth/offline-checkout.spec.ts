@@ -54,11 +54,20 @@ test('two offline desks sell the same item: one is booked, the other is a confli
     second.getByText('1 Artikel konnte nicht gebucht werden – siehe Abrechnung.')
   ).toBeVisible({ timeout: 30_000 });
 
+  // The desk concerned sees what is too much in its till (#488)
+  const notice = second.getByTestId('desk-conflict');
+  await expect(notice).toContainText('Du hast 600,00 € zu viel in der Kasse.');
+
   await page.goto(`/events/view/${showcase.eventId}/cash`);
   await expect(page.getByText('1 offener Konflikt')).toBeVisible();
-  await expect(page.getByText('An einer anderen Kasse schon verkauft')).toBeVisible();
+  await expect(page.getByText(/600,00 € zu viel.* Bitte dem Käufer zurückgeben/)).toBeVisible();
+  await expect(page.getByText(/^Gültig ist Beleg [0-9A-F]{4}-[0-9A-F]{4} von /)).toBeVisible();
   await page.getByRole('button', { name: 'Erledigt' }).click();
+  await page.getByRole('button', { name: 'Ja, zurückgegeben' }).click();
   await expect(page.getByText('1 offener Konflikt')).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+  await page.getByText('1 geklärter Konflikt').click();
+  await expect(page.getByText('Geld zurückgegeben')).toBeVisible();
 
   await second.context().close();
 });

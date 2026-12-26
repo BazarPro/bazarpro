@@ -20,11 +20,16 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route("/ws", get(realtime::ws_handler))
         .nest("/auth", auth::router())
         .nest("/files", storage::router())
+        .nest("/documents", crate::modules::documents::router())
         .nest("/sumup", crate::modules::sumup::router())
         .merge(rpc_routes())
         .route(
             "/unsubscribe",
             post(crate::modules::notifications::one_click_handler),
+        )
+        .route(
+            "/slots/reserve",
+            post(crate::modules::slots::reserve_handler),
         )
         .layer(axum::middleware::from_fn(run_to_completion))
         .layer(app_cors(config));

@@ -9,11 +9,15 @@ import { MyBazaars } from './MyBazaars';
 
 const leaveEvent = vi.hoisted(() => vi.fn());
 
-vi.mock('../../lib/api/react', () => ({
-  useQuery: vi.fn(),
-  useMutation: () => leaveEvent,
-  useAuthState: () => ({}),
-}));
+vi.mock('../../lib/api/react', () => {
+  const useQuery = vi.fn();
+  return {
+    useQuery,
+    useOptionalQuery: useQuery,
+    useMutation: () => leaveEvent,
+    useAuthState: () => ({}),
+  };
+});
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../components/ui/image-with-fallback', () => ({ ImageWithFallback: () => null }));
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,7 +48,9 @@ function mockQueries(
   registered: unknown[] | undefined,
   unread: Record<string, unknown> = {},
   excluded: unknown[] = [],
-  notices: Record<string, number> = {}
+  notices: Record<string, number> = {},
+  teamNote: { text: string } | null = null,
+  applications: unknown[] = []
 ) {
   vi.mocked(useQuery).mockImplementation(((query: unknown, args: unknown) => {
     if (!query || args === 'skip') return undefined;
@@ -59,8 +65,12 @@ function mockQueries(
         return unread;
       case 'eventExclusions.getMyExcludedEvents':
         return excluded;
+      case 'eventApplications.getMyApplications':
+        return applications;
       case 'notifications.getUnreadNoticeCounts':
         return notices;
+      case 'sellerNotes.getMine':
+        return teamNote;
       default:
         return undefined;
     }
@@ -114,6 +124,38 @@ describe('my bazaars on the overview', () => {
     expect(within(mine).getByText(/Nr\. 12/)).toBeTruthy();
     expect(within(mine).getByRole('link', { name: 'Meine Artikel (4)' })).toBeTruthy();
     expect(within(mine).getByText('Abgabe:')).toBeTruthy();
+  });
+
+  it('says how many items were taken in, without the rejected ones (#472)', () => {
+    mockQueries([MINE]);
+    const other = vi.mocked(useQuery).getMockImplementation()!;
+    vi.mocked(useQuery).mockImplementation(((query: FunctionReference<'query'>, args: unknown) =>
+      getFunctionName(query) === 'eventProducts.getMyEventProductStatuses'
+        ? ['announced', 'available', 'reserved', 'sold', 'rejected'].map((status, i) => ({
+            productId: `p${i}`,
+            status,
+          }))
+        : other(query as never, args as never)) as typeof useQuery);
+    renderPage();
+    expect(screen.getByText('3 von 4 Artikeln angenommen')).toBeVisible();
+  });
+
+  it('shows what the team wrote for the seller, with the way to the page', () => {
+    mockQueries([MINE], {}, [], {}, { text: 'Bitte die blaue Box mitnehmen' });
+    renderPage();
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Hinweis vom Team: Bitte die blaue Box mitnehmen' })
+    );
+    expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
+  });
+
+  it('asks what happens to unsold items in the last days before the bazaar (#491)', () => {
+    mockQueries([MINE, OTHER]);
+    renderPage();
+    const links = screen.getAllByRole('link', { name: 'Was passiert mit Unverkauftem?' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/my-products/leftovers?event=e1',
+    ]);
   });
 
   it('leaves out a hand-in that is already over', () => {
@@ -182,5 +224,21 @@ describe('my bazaars on the overview', () => {
     renderPage();
     fireEvent.click(screen.getByRole('link', { name: 'Meine Artikel (4)' }));
     expect(screen.getByTestId('location').textContent).toBe('/my-products');
+  });
+
+  it('shows applications apart, also before the first bazaar', () => {
+    mockQueries([], {}, [], {}, null, [{ event: OTHER, status: 'open', appliedAt: 1 }]);
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Meine Bewerbungen' })).toBeVisible();
+    expect(screen.getByText(/^Noch hast du keinen Platz/)).toBeVisible();
+    expect(screen.queryByText('Angemeldet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bewerbung zurückziehen' })).toBeEnabled();
+  });
+
+  it('shows what the team wrote when it declined (#486)', () => {
+    const answer = 'Diesmal waren es zu viele.';
+    mockQueries([], {}, [], {}, null, [{ event: OTHER, status: 'declined', appliedAt: 1, answer }]);
+    renderPage();
+    expect(screen.getByText(`Nachricht vom Team: ${answer}`)).toBeVisible();
   });
 });

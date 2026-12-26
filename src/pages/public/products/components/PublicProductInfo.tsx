@@ -1,6 +1,7 @@
 import { formatItemPrice } from '../../../../lib/productDisplay';
 import { Badge } from '../../../../components/ui/badge';
 import { cn } from '../../../../lib/utils';
+import { discountedPrice } from '../../../../shared/eventFeatures';
 import { CONDITION_OPTIONS } from '../../../../constants/records';
 import { useTranslation } from 'react-i18next';
 import { categoryFieldText } from '../../../../i18n/categoryFields';
@@ -31,7 +32,6 @@ export function PublicProductSummary({
   negotiable?: boolean;
 }) {
   const { t } = useTranslation('product');
-  const discountedPrice = discountPercent ? price * (1 - discountPercent / 100) : null;
 
   return (
     <div className="space-y-4">
@@ -45,10 +45,10 @@ export function PublicProductSummary({
       <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight break-words">{title}</h1>
 
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-        {discountedPrice ? (
+        {discountPercent ? (
           <>
             <span className="text-3xl sm:text-4xl font-bold tabular-nums">
-              {formatItemPrice(discountedPrice)}
+              {formatItemPrice(discountedPrice(price, discountPercent))}
             </span>
             <span className="pb-1 text-muted-foreground line-through tabular-nums">
               {formatItemPrice(price)}
@@ -65,7 +65,7 @@ export function PublicProductSummary({
               price === 0 && 'text-success-soft-foreground'
             )}
           >
-            {price === 0 ? t('price.free', { ns: 'seller' }) : `${formatItemPrice(price)}`}
+            {price === 0 ? t('price.free') : `${formatItemPrice(price)}`}
           </span>
         )}
         {negotiable && !sold && (

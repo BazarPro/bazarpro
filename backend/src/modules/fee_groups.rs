@@ -4,7 +4,7 @@
 //! item of the seller can be accepted, so nobody is settled with a group nobody checked.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{self, Event};
-use super::event_roles::{self, Permission, Role, assert_vendor_not_paid_out, require_permission};
+use super::event_roles::{self, Permission, Role, require_permission};
 use super::features::{FeeGroup, FeeGroupAssignment};
 use super::sales::{self, ACCEPTED_STATUSES};
 use crate::error::{AppError, AppResult};
@@ -30,6 +30,8 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "feeGroups.confirmFeeGroup" => confirm_fee_group);
     register!(registry, Mutation "feeGroups.removeFeeGroup" => remove_fee_group);
     register!(registry, Mutation "feeGroups.assignFeeGroup" => assign_fee_group);
+    register!(registry, Query "feeGroups.previewAssignment" => preview_assignment);
+    register!(registry, Mutation "feeGroups.assignFeeGroupToSellers" => assign_fee_group_to_sellers);
 }
 
 /// The fees one seller pays at the bazaar: the bazaar's or those of their group.
@@ -522,28 +524,63 @@ async fn decide(
     by: Uuid,
     group: Option<Option<String>>,
 ) -> AppResult<()> {
-    assert_vendor_not_paid_out(ctx.conn(), event.id, seller).await?;
-    if docs::event_seller(ctx.conn(), event.id, seller)
-        .await?
-        .is_none()
-    {
-        return Err(AppError::bad_request("seller.notSeller"));
+    let row = docs::event_seller(ctx.conn(), event.id, seller).await?;
+    match locked(row.as_ref()) {
+        Some(Skip::PaidOut) => return Err(AppError::bad_request("seller.paidOutUndoFirst")),
+        Some(_) => return Err(AppError::bad_request("seller.notSeller")),
+        None => {}
     }
-    sales::lock_seller_fees(ctx.conn(), event.id, seller).await?;
+    store_decision(ctx, event, &[seller], by, group).await
+}
+
+/// Why nobody can decide on the seller's group: no seller of the event, or settled.
+fn locked(row: Option<&docs::EventSeller>) -> Option<Skip> {
+    match row {
+        None => Some(Skip::NotSeller),
+        Some(row) if row.payout_received => Some(Skip::PaidOut),
+        Some(_) => None,
+    }
+}
+
+/// Stores the decision for sellers who are not `locked`. Only those with sales are booked
+/// anew, one by one.
+async fn store_decision(
+    ctx: &mut Ctx,
+    event: &Event,
+    sellers: &[Uuid],
+    by: Uuid,
+    group: Option<Option<String>>,
+) -> AppResult<()> {
+    let mut sellers = sellers.to_vec();
+    // Always in the same order, so two of these do not wait for each other
+    sellers.sort_unstable();
+    let with_sales: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT seller_id FROM purchases
+         WHERE event_id = $1 AND seller_id = ANY($2) ORDER BY seller_id",
+        event.id,
+        &sellers
+    );
+    sales::lock_fees_of_sellers(ctx.conn(), event.id, &sellers).await?;
     sql_exec!(
         ctx.conn(),
         "UPDATE event_sellers SET fee_group_id = CASE WHEN $3 THEN $4 ELSE fee_group_id END,
            fee_group_decided_at = now(), fee_group_decided_by = $5
-         WHERE event_id = $1 AND user_id = $2",
+         WHERE event_id = $1 AND user_id = ANY($2)",
         event.id,
-        seller,
+        &sellers,
         group.is_some(),
         group.flatten(),
         by
     );
-    reprice_seller_sales(ctx.conn(), event, seller).await?;
+    for seller in with_sales {
+        reprice_seller_sales(ctx.conn(), event, seller).await?;
+    }
     ctx.touch(Topic::Event(event.id));
-    ctx.touch(Topic::User(seller));
+    for seller in sellers {
+        ctx.touch(Topic::User(seller));
+    }
     Ok(())
 }
 
@@ -610,26 +647,181 @@ struct AssignArgs {
     group_id: Option<String>,
 }
 
-/// The organizer puts a seller in a group by hand, e.g. a helper without rights in the
-/// helper group. Changes money, so organizers only.
-async fn assign_fee_group(ctx: &mut Ctx, args: AssignArgs) -> AppResult<()> {
-    let (event_id, seller) = (args.event_id.0, args.seller_id.0);
+/// Who hands out groups by hand: it changes money, so organizers only. Also checks the group.
+async fn require_assigner(
+    ctx: &mut Ctx,
+    event_id: Uuid,
+    group: Option<&str>,
+) -> AppResult<(Uuid, Event)> {
     let by = ctx.require_user()?;
     if !event_roles::has_role_or_admin(ctx.conn(), event_id, by, Role::Organizer).await? {
         return Err(AppError::forbidden("feeGroup.organizerOnly"));
     }
     let event = event_of(ctx, event_id).await?;
-    if let Some(group) = &args.group_id
+    if let Some(group) = group
         && !event
             .resolved_features()
             .fee_groups
             .iter()
             // Shifts are earned, not assigned
-            .any(|g| &g.id == group && g.assignment != FeeGroupAssignment::Shifts)
+            .any(|g| g.id == group && g.assignment != FeeGroupAssignment::Shifts)
     {
         return Err(AppError::bad_request("feeGroup.unknown"));
     }
-    decide(ctx, &event, seller, by, Some(args.group_id)).await
+    Ok((by, event))
+}
+
+/// The organizer puts a seller in a group by hand, e.g. a helper without rights in the
+/// helper group.
+async fn assign_fee_group(ctx: &mut Ctx, args: AssignArgs) -> AppResult<()> {
+    let (by, event) = require_assigner(ctx, args.event_id.0, args.group_id.as_deref()).await?;
+    decide(ctx, &event, args.seller_id.0, by, Some(args.group_id)).await
+}
+
+/// Most sellers in one assignment; more than any bazaar has, and the ids fit in a query
+const MAX_ASSIGNED: usize = 1000;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AssignManyArgs {
+    event_id: Id,
+    seller_ids: Vec<Id>,
+    /// None: no group
+    group_id: Option<String>,
+}
+
+/// Why an assignment leaves a seller as they are
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Skip {
+    /// Settled: the fees are final
+    PaidOut,
+    /// Not a seller of the event (any more)
+    NotSeller,
+    /// In the group already, or without one
+    Unchanged,
+    /// Says to belong to this very group, and nobody has seen the proof yet: that is
+    /// checked in person, one by one
+    ProofPending,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Assigned {
+    seller_id: Uuid,
+    /// Another group stays in effect, by the helper role or by shifts: it is cheaper
+    applies: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Skipped {
+    seller_id: Uuid,
+    reason: Skip,
+}
+
+/// What an assignment changes and whom it leaves out, in the order asked for
+#[derive(Serialize)]
+struct Assignment {
+    changed: Vec<Assigned>,
+    skipped: Vec<Skipped>,
+}
+
+/// Decides for each seller whether the group is assigned, with the checks of the single
+/// assignment (`locked`). Shared by the preview and the assignment itself.
+async fn plan_assignment(
+    ctx: &mut Ctx,
+    event: &Event,
+    sellers: &[Id],
+    group: Option<&str>,
+) -> AppResult<Assignment> {
+    if sellers.len() > MAX_ASSIGNED {
+        return Err(AppError::coded(
+            axum::http::StatusCode::BAD_REQUEST,
+            "feeGroup.tooMany",
+            &[("max", &MAX_ASSIGNED.to_string())],
+        ));
+    }
+    let mut rows = docs::event_sellers(ctx.conn(), event.id).await?;
+    let helpers: HashSet<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT user_id FROM event_roles
+         WHERE event_id = $1 AND role = 'coorganizer' AND appointed",
+        event.id
+    )
+    .into_iter()
+    .collect();
+    let groups = event.resolved_features().fee_groups;
+    let mut plan = Assignment {
+        changed: Vec::new(),
+        skipped: Vec::new(),
+    };
+    let mut seen = HashSet::new();
+    for seller in sellers.iter().map(|id| id.0).filter(|id| seen.insert(*id)) {
+        let row = rows.remove(&seller);
+        let helper = helpers.contains(&seller);
+        // A group gone from the settings counts as none
+        let stored = row
+            .as_ref()
+            .and_then(|row| row.fee_group_id.as_deref())
+            .filter(|stored| groups.iter().any(|g| g.id == *stored));
+        let reason = locked(row.as_ref()).or_else(|| {
+            let waits = row
+                .as_ref()
+                .is_some_and(|row| row.fee_group_decided_at.is_none())
+                && groups.iter().any(|g| {
+                    Some(g.id.as_str()) == stored
+                        && g.assignment == FeeGroupAssignment::SelfDeclared
+                });
+            match (stored == group, waits) {
+                (true, true) => Some(Skip::ProofPending),
+                (true, false) => Some(Skip::Unchanged),
+                (false, _) => None,
+            }
+        });
+        if let Some(reason) = reason {
+            plan.skipped.push(Skipped {
+                seller_id: seller,
+                reason,
+            });
+            continue;
+        }
+        let after = Membership {
+            stored: group.map(str::to_owned),
+            decided_at: Some(Utc::now()),
+            ..Membership::from_row(row.as_ref(), helper)
+        };
+        plan.changed.push(Assigned {
+            seller_id: seller,
+            applies: after
+                .fees(event)
+                .group
+                .filter(|applied| Some(applied.id.as_str()) != group)
+                .map(|applied| applied.label),
+        });
+    }
+    Ok(plan)
+}
+
+/// What `assign_fee_group_to_sellers` would do now; changes nothing.
+async fn preview_assignment(ctx: &mut Ctx, args: AssignManyArgs) -> AppResult<Assignment> {
+    ctx.read(Topic::Event(args.event_id.0));
+    let (_, event) = require_assigner(ctx, args.event_id.0, args.group_id.as_deref()).await?;
+    plan_assignment(ctx, &event, &args.seller_ids, args.group_id.as_deref()).await
+}
+
+/// Puts several sellers in a group at once, or takes them out (#443). Whoever cannot be
+/// changed is left out and named with the reason; the others are changed.
+async fn assign_fee_group_to_sellers(ctx: &mut Ctx, args: AssignManyArgs) -> AppResult<Assignment> {
+    let (by, event) = require_assigner(ctx, args.event_id.0, args.group_id.as_deref()).await?;
+    let plan = plan_assignment(ctx, &event, &args.seller_ids, args.group_id.as_deref()).await?;
+    let sellers: Vec<Uuid> = plan.changed.iter().map(|seller| seller.seller_id).collect();
+    if !sellers.is_empty() {
+        store_decision(ctx, &event, &sellers, by, Some(args.group_id)).await?;
+    }
+    Ok(plan)
 }
 
 #[cfg(test)]

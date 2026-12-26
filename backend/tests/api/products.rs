@@ -598,6 +598,7 @@ async fn handed_in_items_are_locked_until_returned_or_the_bazaar_ends(db: PgPool
     update["productId"] = json!(item);
     update.as_object_mut().unwrap().remove("vendorId");
     update.as_object_mut().unwrap().remove("sold");
+    update["price"] = json!(35);
     assert_eq!(
         app.mutation(
             "products.updateProduct",
@@ -606,7 +607,7 @@ async fn handed_in_items_are_locked_until_returned_or_the_bazaar_ends(db: PgPool
         )
         .await
         .body["code"],
-        "product.locked"
+        "product.handedInFixed"
     );
     assert_eq!(
         app.query(
@@ -1075,7 +1076,7 @@ async fn discounts_during_the_running_event(db: PgPool) {
     );
     assert_eq!(
         (
-            product["eventStatus"].clone(),
+            product["eventStatuses"][0]["status"].clone(),
             product["isAvailable"].clone(),
             product["isLocked"].clone()
         ),
@@ -1727,6 +1728,339 @@ async fn items_go_into_sub_categories_a_bazaar_allows(db: PgPool) {
     assert_eq!(moved.body["code"], "product.categoryNotAllowed");
 }
 
+/// `products.updateProduct` of a whole item, as the form sends it, with its bazaars.
+async fn update(
+    app: &TestApp,
+    seller: &Seller,
+    product: Uuid,
+    mut args: Value,
+    events: &[Uuid],
+) -> common::Reply {
+    let object = args.as_object_mut().unwrap();
+    object.remove("vendorId");
+    object.remove("sold");
+    object.insert("productId".into(), json!(product));
+    object.insert("eventIds".into(), json!(events));
+    app.mutation("products.updateProduct", args, Some(&seller.session))
+        .await
+}
+
+/// #464: a field the bazaar asks for and the bazaar itself are saved in one step. Before,
+/// one of the two was always checked against the state without the other.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn required_field_and_bazaar_are_saved_in_one_step(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let erika = seller(&db, "Erika").await;
+    let bikes = fixtures::category(&db, "Fahrräder").await;
+    let bazaar = async |photos_optional: bool| {
+        let event = fixtures::event(
+            &db,
+            EventSpec {
+                features: json!({
+                    "photosOptional": photos_optional, "requiredFields": ["frameNumber"]
+                }),
+                ..EventSpec::new("Radmarkt", organizer)
+            },
+        )
+        .await;
+        takes_part(&app, event, &erika).await;
+        event
+    };
+    let image = photo(&app, &erika).await;
+    for with_photo in [false, true] {
+        let event = bazaar(!with_photo).await;
+        let id = add(&app, &erika, product_args(&erika, bikes, vec![])).await;
+        let bare = product_args(&erika, bikes, vec![]);
+        let mut complete = product_args(
+            &erika,
+            bikes,
+            if with_photo {
+                vec![image.clone()]
+            } else {
+                vec![]
+            },
+        );
+        complete["attributes"] = json!({ "frameNumber": "WBK1" });
+
+        // All or nothing: without the field neither the text nor the bazaar is saved
+        let mut renamed = bare.clone();
+        renamed["title"] = json!("Anderes Rad");
+        assert_eq!(
+            update(&app, &erika, id, renamed, &[event]).await.body["code"],
+            "product.incomplete"
+        );
+        assert_eq!(status_of(&db, event, id).await, None);
+        let title: String = scalar!(&db, "SELECT title FROM products WHERE id = $1", id);
+        assert_eq!(title, "Kinderfahrrad");
+
+        // Joining: field (and photo) with the bazaar
+        update(&app, &erika, id, complete.clone(), &[event])
+            .await
+            .ok();
+        assert_eq!(
+            status_of(&db, event, id).await.as_deref(),
+            Some("announced")
+        );
+        // Emptied while it stays there: refused
+        assert!(update(&app, &erika, id, bare.clone(), &[event]).await.body["code"].is_string());
+        // Leaving: field (and photo) emptied with the bazaar
+        update(&app, &erika, id, bare, &[]).await.ok();
+        assert_eq!(status_of(&db, event, id).await, None);
+    }
+}
+
+/// #482: after the hand-in the seller still edits what neither the label nor the sale
+/// depends on.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_handed_in_item_keeps_description_photos_and_offers_open(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let erika = seller(&db, "Erika").await;
+    let bikes = fixtures::category(&db, "Fahrräder").await;
+    let toys = fixtures::category(&db, "Spielzeug").await;
+    let running = EventSpec {
+        start_hours: -1,
+        end_hours: 5,
+        features: json!({ "itemRegistrationEndsAt": fixtures::ITEMS_UNTIL_THE_END }),
+        ..EventSpec::new("Läuft", organizer)
+    };
+    let event = fixtures::event(&db, running).await;
+    let (first, second) = (photo(&app, &erika).await, photo(&app, &erika).await);
+    let mut args = product_args(&erika, bikes, vec![first]);
+    args["attributes"] = json!({ "frameNumber": "WBK1" });
+    let id = add(&app, &erika, args.clone()).await;
+    announce(&app, &erika, event, id).await.ok();
+    set_status(&db, event, id, "available").await;
+
+    let save = async |change: Value| {
+        let mut args = args.clone();
+        args.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        update(&app, &erika, id, args, &[event]).await
+    };
+    save(json!({
+        "description": "Neue Klingel", "images": [second], "acceptsOffers": true, "minimumPrice": 30
+    }))
+    .await
+    .ok();
+    let stored: (String, bool, f64) = row!(
+        &db,
+        "SELECT description, accepts_offers, minimum_price::float8 FROM products WHERE id = $1",
+        id
+    );
+    assert_eq!(stored, ("Neue Klingel".into(), true, 30.0));
+    for fixed in [
+        json!({ "title": "Rennrad" }),
+        json!({ "price": 41 }),
+        json!({ "condition": "new" }),
+        json!({ "productCategory": toys }),
+        json!({ "attributes": { "frameNumber": "WBK2" } }),
+    ] {
+        assert_eq!(
+            save(fixed.clone()).await.body["code"],
+            "product.handedInFixed",
+            "{fixed}"
+        );
+    }
+    // The bazaar asks for a photo: the last one stays
+    assert_eq!(
+        save(json!({ "images": [] })).await.body["code"],
+        "product.photoRequired"
+    );
+    // Untouched bazaar or not in the list: the team has it, it stays there
+    update(&app, &erika, id, args.clone(), &[]).await.ok();
+    assert_eq!(
+        status_of(&db, event, id).await.as_deref(),
+        Some("available")
+    );
+    // Only the owner
+    let other = seller(&db, "Other").await;
+    assert_eq!(
+        update(&app, &other, id, args.clone(), &[event]).await.body["code"],
+        "auth.forbidden"
+    );
+    // Sold or donated: gone, nothing changes any more
+    for status in ["sold", "donated"] {
+        set_status(&db, event, id, status).await;
+        assert_eq!(save(json!({})).await.body["code"], "product.locked");
+    }
+}
+
+/// #494: a category only has to fit the bazaars still to come.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_finished_bazaar_does_not_restrict_the_category(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let erika = seller(&db, "Erika").await;
+    let bikes = fixtures::category(&db, "Fahrräder").await;
+    let toys = fixtures::category(&db, "Spielzeug").await;
+    let mut events = Vec::new();
+    for (start_hours, end_hours) in [(-48, -40), (24, 30)] {
+        let event = fixtures::event(
+            &db,
+            EventSpec {
+                start_hours,
+                end_hours,
+                features: json!({ "photosOptional": true }),
+                ..EventSpec::new("Radmarkt", organizer)
+            },
+        )
+        .await;
+        allow(&db, event, &[bikes]).await;
+        events.push(event);
+    }
+    let id = add(&app, &erika, product_args(&erika, bikes, vec![])).await;
+    fixtures::event_product(&db, events[0], id, "returned").await;
+    let toy = product_args(&erika, toys, vec![]);
+    update(&app, &erika, id, toy, &[events[0]]).await.ok();
+
+    let bike = add(&app, &erika, product_args(&erika, bikes, vec![])).await;
+    announce(&app, &erika, events[1], bike).await.ok();
+    let refused = update(
+        &app,
+        &erika,
+        bike,
+        product_args(&erika, toys, vec![]),
+        &[events[1]],
+    )
+    .await;
+    assert_eq!(refused.body["code"], "product.categoryNotAllowed");
+}
+
+/// #472: where the item is, for its seller; #475: which bazaar the team manages it at.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_seller_sees_the_state_at_each_bazaar_and_the_team_the_running_one(db: PgPool) {
+    let app = TestApp::new(db.clone());
+    let organizer = fixtures::user(&db, "Orga").await;
+    let team = fixtures::session(&db, organizer).await;
+    let admin = fixtures::session(&db, fixtures::admin(&db, "Admin").await).await;
+    let erika = seller(&db, "Erika").await;
+    let id = fixtures::product(&db, erika.id, "Ski", 50.0).await;
+    let mut events = Vec::new();
+    for (title, start_hours, end_hours, status) in [
+        ("Später", 100, 110, "announced"),
+        ("Vorbei", -100, -90, "returned"),
+        ("Nie dort", -200, -190, "announced"),
+        ("Läuft", -1, 5, "available"),
+        ("Bald", 24, 30, "announced"),
+    ] {
+        let event = fixtures::event(
+            &db,
+            EventSpec {
+                start_hours,
+                end_hours,
+                ..EventSpec::new(title, organizer)
+            },
+        )
+        .await;
+        events.push((event, fixtures::event_product(&db, event, id, status).await));
+    }
+    let (running, running_relation) = events[3];
+    let details = async |session: &str| {
+        app.query(
+            "products.getProduct",
+            json!({ "productId": id }),
+            Some(session),
+        )
+        .await
+        .body["value"]
+            .clone()
+    };
+    let statuses = async || -> Vec<(String, String)> {
+        details(&erika.session).await["eventStatuses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|at| {
+                (
+                    at["eventTitle"].as_str().unwrap().to_owned(),
+                    at["status"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let mine = async || {
+        app.query("products.getMyProducts", json!({}), Some(&erika.session))
+            .await
+            .body["value"][0]["eventStatus"]
+            .clone()
+    };
+    let expected = |running: &str| {
+        [
+            ("Läuft", running),
+            ("Bald", "announced"),
+            ("Später", "announced"),
+            ("Vorbei", "returned"),
+        ]
+        .map(|(title, status)| (title.to_owned(), status.to_owned()))
+        .to_vec()
+    };
+    assert_eq!(statuses().await, expected("available"));
+    assert_eq!(mine().await, "available");
+    // Nobody else learns the states
+    assert_eq!(details(&team).await["eventStatuses"], Value::Null);
+    for session in [&team, &admin] {
+        assert_eq!(
+            details(session).await["organizerEventId"],
+            json!(running),
+            "the running bazaar comes first"
+        );
+    }
+
+    // An agreed price reserves it
+    exec!(
+        &db,
+        "INSERT INTO product_offers (event_id, product_id, event_product_id, buyer_id, amount, status)
+         VALUES ($1, $2, $3, $4, 40, 'accepted')",
+        running,
+        id,
+        running_relation,
+        organizer
+    );
+    let app = TestApp::new(db.clone());
+    let at_event = app
+        .query(
+            "eventProducts.getMyEventProductStatuses",
+            json!({ "eventId": running }),
+            Some(&erika.session),
+        )
+        .await;
+    assert_eq!(at_event.body["value"][0]["status"], "reserved");
+    let own = app
+        .query("products.getMyProducts", json!({}), Some(&erika.session))
+        .await;
+    assert_eq!(own.body["value"][0]["eventStatus"], "reserved");
+    let managed = app
+        .query(
+            "eventProducts.getEventProduct",
+            json!({ "eventId": running, "productId": id }),
+            Some(&team),
+        )
+        .await;
+    assert_eq!(managed.body["value"]["reserved"], true);
+    // The team reads it in its list and when scanning
+    let list = app
+        .query(
+            "eventProducts.getProductsForEventManagement",
+            json!({ "eventId": running }),
+            Some(&team),
+        )
+        .await;
+    assert_eq!(list.body["value"][0]["status"], "available");
+    assert_eq!(list.body["value"][0]["reserved"], true);
+    exec!(&db, "UPDATE product_offers SET status = 'rejected'");
+    let list = app
+        .query(
+            "eventProducts.getProductsForEventManagement",
+            json!({ "eventId": running }),
+            Some(&team),
+        )
+        .await;
+    assert!(list.body["value"][0].get("reserved").is_none());
+}
+
 /// Whether the seller's only item has a printed label (products.getMyProducts).
 async fn label_printed(app: &TestApp, seller: &Seller) -> bool {
     let reply = app
@@ -1795,6 +2129,18 @@ async fn labels_are_missing_until_printed_and_again_after_a_change(db: PgPool) {
     );
     // A new price makes the printed label out of date
     exec!(&db, "UPDATE products SET price = 41 WHERE id = $1", id);
+    assert!(!label_printed(&app, &erika).await);
+    // Back to the printed one: the label fits again (#482)
+    exec!(&db, "UPDATE products SET price = 40 WHERE id = $1", id);
+    assert!(label_printed(&app, &erika).await);
+    // Not when it is out of date for another reason, e.g. a new seller number
+    exec!(&db, "UPDATE products SET price = 41 WHERE id = $1", id);
+    exec!(
+        &db,
+        "UPDATE products SET label_printed_at = NULL WHERE id = $1",
+        id
+    );
+    exec!(&db, "UPDATE products SET price = 40 WHERE id = $1", id);
     assert!(!label_printed(&app, &erika).await);
 }
 

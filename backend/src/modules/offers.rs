@@ -20,6 +20,8 @@ use super::events::admitted_by_visibility;
 use super::features::are_offers_open;
 use super::notifications::{self, Area, Category, Content, T, format_euro};
 use super::purchases::current_list_price;
+use super::reservations;
+use super::text_limits;
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -92,6 +94,8 @@ struct MakeArgs {
     product_id: Id,
     amount: f64,
     message: Option<String>,
+    /// For an account without a name: the cash desk asks for it
+    name: Option<String>,
 }
 
 /// A buyer proposes (or changes) a price for an item at its next event; the event must
@@ -124,6 +128,9 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     if !are_offers_open(&relation.status, &event, now) {
         return Err(AppError::bad_request("offer.notOpenYet"));
     }
+    if reservations::is_held(ctx, relation.id).await? {
+        return Err(AppError::bad_request("offer.reserved"));
+    }
     let amount = Decimal::from_f64(args.amount)
         .map(|a| a.cents())
         .filter(|a| *a > Decimal::ZERO)
@@ -132,6 +139,7 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     if amount >= list_price {
         return Err(AppError::bad_request("offer.belowPrice"));
     }
+    ensure_name(ctx, user, args.name.as_deref()).await?;
     let message: Option<String> = args
         .message
         .map(|m| {
@@ -217,6 +225,75 @@ async fn make_offer(ctx: &mut Ctx, args: MakeArgs) -> AppResult<Uuid> {
     Ok(id)
 }
 
+/// An agreed price belongs to a person the cash desk can ask for (#474): an account without
+/// a name gets the one typed with the offer.
+async fn ensure_name(ctx: &mut Ctx, user: Uuid, typed: Option<&str>) -> AppResult<()> {
+    let known = docs::user(ctx.conn(), user)
+        .await?
+        .is_some_and(|user| !person_name(&user).is_empty());
+    if known {
+        return Ok(());
+    }
+    let name = typed.unwrap_or_default().trim();
+    if name.is_empty() {
+        return Err(AppError::bad_request("offer.nameRequired"));
+    }
+    text_limits::check("personName", name, None)?;
+    sql_exec!(
+        ctx.conn(),
+        "UPDATE users SET name = $2 WHERE id = $1",
+        user,
+        name
+    );
+    ctx.touch(Topic::User(user));
+    Ok(())
+}
+
+/// First and last name, else the name of the account; empty without either.
+fn person_name(user: &User) -> String {
+    let full = [&user.first_name, &user.last_name]
+        .into_iter()
+        .filter_map(|part| part.as_deref().map(str::trim))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if !full.is_empty() {
+        return full;
+    }
+    user.name.as_deref().unwrap_or_default().trim().to_owned()
+}
+
+/// The code the buyer shows at the cash desk, next to their name; the desk sees the same.
+/// It only tells people apart, so it comes from the ID and is not stored.
+fn offer_code(offer: Uuid) -> String {
+    format!("{:04}", offer.as_u128() % 10_000)
+}
+
+/// Before a sale at an online desk: a price agreed with somebody must not get lost in
+/// silence (#474). `known`: the offer the sale redeems, and the one the team was asked about
+/// and sells the item to somebody else anyway.
+pub async fn assert_not_agreed(
+    ctx: &mut Ctx,
+    event_product: Uuid,
+    known: &[Option<Uuid>],
+) -> AppResult<()> {
+    let agreed = offers_for(ctx, event_product)
+        .await?
+        .into_iter()
+        .find(|offer| offer.status == "accepted" && !known.contains(&Some(offer.id)));
+    let Some(offer) = agreed else {
+        return Ok(());
+    };
+    Err(AppError::coded(
+        axum::http::StatusCode::CONFLICT,
+        "checkout.priceAgreed",
+        &[
+            ("amount", &format_euro(offer.amount)),
+            ("code", &offer_code(offer.id)),
+        ],
+    ))
+}
+
 fn touch_offer(ctx: &mut Ctx, product: &Product, buyer: Uuid) {
     ctx.touch(Topic::Product(product.id));
     ctx.touch(Topic::User(product.vendor_id));
@@ -237,12 +314,13 @@ struct OfferRow {
     event_product_id: Uuid,
     buyer_id: Uuid,
     amount: Decimal,
+    proposed_amount: Option<Decimal>,
     message: Option<String>,
     status: String,
     created_at: DateTime<Utc>,
 }
 
-const OFFER_COLUMNS: &str = "id, event_id, product_id, event_product_id, buyer_id, amount, message, status::text AS status, created_at";
+const OFFER_COLUMNS: &str = "id, event_id, product_id, event_product_id, buyer_id, amount, proposed_amount, message, status::text AS status, created_at";
 
 async fn offer(ctx: &mut Ctx, id: Uuid) -> sqlx::Result<Option<OfferRow>> {
     let _sql = crate::bench_timing::sql();
@@ -290,10 +368,13 @@ async fn withdraw_offer(ctx: &mut Ctx, args: OfferArgs) -> AppResult<()> {
 struct RespondArgs {
     offer_id: Id,
     accept: bool,
+    /// Accepts at this price instead, above the offer and below the current price
+    amount: Option<f64>,
 }
 
 /// The seller accepts or rejects an open offer. Accepting rejects all other open offers
-/// for the item, so only one buyer holds a deal.
+/// for the item, so only one buyer holds a deal. With `amount` they accept at another
+/// price; the buyer hears it and is free to come or not.
 async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
     let user = ctx.require_user()?;
     let offer = offer(ctx, args.offer_id.0)
@@ -322,22 +403,42 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
     {
         return Err(AppError::bad_request("offer.notOpenYet"));
     }
+    if args.accept && reservations::is_held(ctx, relation.id).await? {
+        return Err(AppError::bad_request("offer.reserved"));
+    }
+    let countered = match args.amount.filter(|_| args.accept) {
+        Some(amount) => {
+            let amount = Decimal::from_f64(amount)
+                .map(|a| a.cents())
+                .ok_or_else(|| AppError::bad_request("offer.invalidAmount"))?;
+            if amount < offer.amount || amount >= current_list_price(&product, &relation) {
+                return Err(AppError::bad_request("offer.counterRange"));
+            }
+            Some(amount).filter(|amount| *amount != offer.amount)
+        }
+        None => None,
+    };
     let others = offers_for(ctx, offer.event_product_id).await?;
     if args.accept && others.iter().any(|other| other.status == "accepted") {
         return Err(AppError::bad_request("offer.youAccepted"));
     }
     sql_exec!(
         ctx.conn(),
-        "UPDATE product_offers SET status = $2::offer_status, responded_at = now() WHERE id = $1",
+        "UPDATE product_offers SET status = $2::offer_status, responded_at = now(),
+           amount = COALESCE($3, amount), proposed_amount = CASE WHEN $3 IS NOT NULL THEN amount END
+         WHERE id = $1",
         offer.id,
-        if args.accept { "accepted" } else { "rejected" }
+        if args.accept { "accepted" } else { "rejected" },
+        countered
     );
     touch_offer(ctx, &product, offer.buyer_id);
     let (title, path) = (
         product.title.clone(),
         format!("/products/view/{}", product.id),
     );
-    let amount = format_euro(offer.amount);
+    let amount = format_euro(countered.unwrap_or(offer.amount));
+    let proposed = format_euro(offer.amount);
+    let code = offer_code(offer.id);
     let event_title = event.as_ref().map(|e| e.title.clone());
     let accept = args.accept;
     notifications::notify_user(
@@ -345,13 +446,20 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
         offer.buyer_id,
         |t: T| Content {
             category: Some(Category::Buyer),
-            subject: if accept {
+            subject: if countered.is_some() {
+                t.t(
+                    "offer.countered.subject",
+                    &[("amount", &amount), ("title", &title)],
+                )
+            } else if accept {
                 t.t("offer.accepted.subject", &[("title", &title)])
             } else {
                 t.t("offer.rejected.subject", &[("title", &title)])
             },
             heading: t.t(
-                if accept {
+                if countered.is_some() {
+                    "offer.countered.heading"
+                } else if accept {
                     "offer.accepted.heading"
                 } else {
                     "offer.rejected.heading"
@@ -359,16 +467,31 @@ async fn respond_to_offer(ctx: &mut Ctx, args: RespondArgs) -> AppResult<()> {
                 &[],
             ),
             paragraphs: if accept {
-                vec![
+                let mut paragraphs = vec![if countered.is_some() {
+                    t.t(
+                        "offer.countered.text",
+                        &[
+                            ("amount", &amount),
+                            ("proposed", &proposed),
+                            ("title", &title),
+                        ],
+                    )
+                } else {
                     t.t(
                         "offer.accepted.text",
                         &[("amount", &amount), ("title", &title)],
-                    ),
-                    match &event_title {
-                        Some(event) => t.t("offer.accepted.payAt", &[("event", event)]),
-                        None => t.t("offer.accepted.payAtEvent", &[]),
-                    },
-                ]
+                    )
+                }];
+                paragraphs.push(match &event_title {
+                    Some(event) => {
+                        t.t("offer.accepted.payAt", &[("event", event), ("code", &code)])
+                    }
+                    None => t.t("offer.accepted.payAtEvent", &[("code", &code)]),
+                });
+                if countered.is_some() {
+                    paragraphs.push(t.t("offer.countered.free", &[]));
+                }
+                paragraphs
             } else {
                 vec![t.t(
                     "offer.rejected.text",
@@ -421,11 +544,15 @@ pub struct OfferView {
     #[serde(rename = "_id")]
     id: Uuid,
     amount: Decimal,
+    /// What the buyer had proposed, when the seller accepted at another price
+    proposed_amount: Option<Decimal>,
     message: Option<String>,
     status: String,
     #[serde(with = "ms")]
     created_at: DateTime<Utc>,
     buyer_name: String,
+    /// Of an accepted offer, for its buyer and the cash desk
+    code: Option<String>,
 }
 
 async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResult<Vec<OfferView>> {
@@ -434,24 +561,16 @@ async fn views(ctx: &mut Ctx, offers: Vec<OfferRow>, full_name: bool) -> AppResu
         let buyer = docs::user(ctx.conn(), offer.buyer_id).await?;
         let mut name = display_name(buyer.as_ref(), T(crate::i18n::Locale::De));
         if full_name {
-            let full = buyer
-                .as_ref()
-                .map(|b| {
-                    [b.first_name.clone(), b.last_name.clone()]
-                        .into_iter()
-                        .flatten()
-                        .filter(|p| !p.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                })
-                .unwrap_or_default();
+            let full = buyer.as_ref().map(person_name).unwrap_or_default();
             if !full.is_empty() {
                 name = full;
             }
         }
         result.push(OfferView {
+            code: (full_name && offer.status == "accepted").then(|| offer_code(offer.id)),
             id: offer.id,
             amount: offer.amount,
+            proposed_amount: offer.proposed_amount,
             message: offer.message,
             status: offer.status,
             created_at: offer.created_at,
@@ -582,7 +701,9 @@ async fn get_my_offer_for_product(
     let Some(latest) = latest else {
         return Ok(None);
     };
+    let code = (latest.status == "accepted").then(|| offer_code(latest.id));
     let mut view = views(ctx, vec![latest], false).await?;
+    view[0].code = code;
     // The own offer: no buyer name to look up
     view[0].buyer_name = display_name(None, T(crate::i18n::Locale::De));
     Ok(view.pop())
@@ -736,6 +857,7 @@ struct OpenOffer {
     buyer_id: Uuid,
     product_id: Uuid,
     amount: rust_decimal::Decimal,
+    proposed_amount: Option<rust_decimal::Decimal>,
     status: String,
     closed_by: Option<String>,
     closed_from_status: Option<String>,
@@ -743,7 +865,8 @@ struct OpenOffer {
 
 async fn offers_of(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<Vec<OpenOffer>> {
     sqlx::query_as(
-        "SELECT id, buyer_id, product_id, amount, status::text AS status, closed_by::text AS closed_by,
+        "SELECT id, buyer_id, product_id, amount, proposed_amount, status::text AS status,
+                closed_by::text AS closed_by,
                 closed_from_status::text AS closed_from_status
          FROM product_offers WHERE event_product_id = $1 ORDER BY created_at",
     )
@@ -753,13 +876,14 @@ async fn offers_of(ctx: &mut Ctx, event_product: Uuid) -> sqlx::Result<Vec<OpenO
 }
 
 /// The item was sold, returned or taken out (`reason`): its open and accepted offers end
-/// and the buyers are told.
+/// and the buyers are told. So does a reservation that holds it (#430).
 pub async fn close_offers_for_event_product(
     ctx: &mut Ctx,
     event_product: Uuid,
     title: &str,
     reason: &str,
 ) -> AppResult<()> {
+    reservations::item_gone(ctx, event_product, reason).await?;
     for offer in offers_of(ctx, event_product).await? {
         if offer.status != "pending" && offer.status != "accepted" {
             continue;
@@ -826,14 +950,21 @@ pub async fn reopen_closed_offers(
             ctx.conn(),
             "UPDATE product_offers SET status = $2::offer_status,
                responded_at = CASE WHEN $2 = 'accepted' THEN responded_at END,
-               closed_by = NULL, closed_from_status = NULL
+               closed_by = NULL, closed_from_status = NULL,
+               -- Open again: at the price the buyer proposed, not the one agreed then
+               amount = CASE WHEN $2 = 'accepted' THEN amount
+                             ELSE COALESCE(proposed_amount, amount) END,
+               proposed_amount = CASE WHEN $2 = 'accepted' THEN proposed_amount END
              WHERE id = $1",
             offer.id,
             status
         );
         ctx.touch(Topic::Product(offer.product_id));
         ctx.touch(Topic::User(offer.buyer_id));
-        let amount = format_euro(offer.amount);
+        let amount = format_euro(match offer.proposed_amount {
+            Some(proposed) if status == "pending" => proposed,
+            _ => offer.amount,
+        });
         let path = format!("/products/view/{}", offer.product_id);
         notifications::notify_user(
             ctx,

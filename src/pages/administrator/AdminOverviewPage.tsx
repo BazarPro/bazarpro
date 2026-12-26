@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '../../lib/api/functions';
+import { isLegalPageIncomplete } from '../../lib/legalPages';
 import { runtimeConfig } from '../../lib/runtimeConfig';
 import { useTranslation } from 'react-i18next';
 import { dateLocale } from '../../i18n/format';
@@ -41,9 +42,8 @@ export function AdminOverviewPage() {
   const { t } = useTranslation('admin');
   const overview = useQuery(api.moderation.getOverview, {});
   const legalPages = useQuery(api.sitePages.listForAdmin, {});
-  // A self-hosted instance must publish its own texts; bazarpro.de falls back to built-in ones
-  const incompleteLegalPages = legalPages?.filter(
-    (page) => page.hasPlaceholders || (runtimeConfig.mode === 'single' && !page.version)
+  const incompleteLegalPages = legalPages?.filter((page) =>
+    isLegalPageIncomplete(page, runtimeConfig.mode === 'single')
   ).length;
 
   const flags = useQuery(api.featureFlags.listForAdmin, {});

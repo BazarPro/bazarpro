@@ -11,8 +11,11 @@ import type deEvents from '../locales/de/events.json';
 import type deSales from '../locales/de/sales.json';
 import type deSeller from '../locales/de/seller.json';
 import type deRecords from '../locales/de/records.json';
+import type deReservations from '../locales/de/reservations.json';
 import type deErrors from '../locales/de/errors.json';
 import type deDashboard from '../locales/de/dashboard.json';
+import type deLeftovers from '../locales/de/leftovers.json';
+import type deVolunteers from '../locales/de/volunteers.json';
 
 /**
  * All translation files: src/locales/<language>/<namespace>.json. German is the
@@ -43,8 +46,11 @@ export interface SourceResources {
   sales: typeof deSales;
   seller: typeof deSeller;
   records: typeof deRecords;
+  reservations: typeof deReservations;
   auth: typeof deAuth;
   account: typeof deAccount;
   errors: typeof deErrors;
   dashboard: typeof deDashboard;
+  leftovers: typeof deLeftovers;
+  volunteers: typeof deVolunteers;
 }

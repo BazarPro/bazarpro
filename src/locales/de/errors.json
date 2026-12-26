@@ -3,7 +3,37 @@
     "invalid": "Bitte prüfe die Angaben im Helferplan.",
     "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt.",
     "off": "Der Helferplan ist für diesen Basar ausgeschaltet.",
+    "linkGone": "Dieser Link gilt nicht mehr.",
+    "linkClosed": "Die Anmeldung über diesen Link ist gerade geschlossen.",
+    "guestName": "Bitte gib deinen Namen an.",
+    "guestTaken": "Einer dieser Plätze ist gerade vergeben worden. Bitte wähle noch einmal.",
+    "guestLimit": "Gerade gab es sehr viele Anmeldungen. Bitte versuche es morgen noch einmal oder frag beim Veranstalter nach.",
     "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind."
+  },
+  "slots": {
+    "arrived": "Du warst schon da. Dieses Zeitfenster lässt sich nicht mehr ändern.",
+    "bookingGone": "Diese Buchung gibt es nicht mehr.",
+    "capacity": "Gib 1 bis {{max}} Plätze an.",
+    "capacityTaken": "Es sind schon {{taken}} Plätze gebucht. Weniger geht nicht.",
+    "confirmLate": "Diese Reservierung lässt sich nicht mehr bestätigen, die Zeit dafür ist um. Bitte reserviere neu.",
+    "count": "Ein Basar kann höchstens {{max}} Zeitfenster haben.",
+    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+    "full": "Dieses Zeitfenster ist gerade voll geworden. Bitte wähle ein anderes.",
+    "gone": "Dieses Zeitfenster gibt es nicht mehr.",
+    "inPast": "Das Zeitfenster liegt in der Vergangenheit.",
+    "inUse": "Die Zeitfenster lassen sich nicht ausschalten, solange jemand gebucht hat. Lösche zuerst die gebuchten Zeitfenster, dann bekommen alle eine Mail.",
+    "name": "Bitte gib einen Namen mit höchstens 100 Zeichen ein.",
+    "notCancellable": "Diese Buchung lässt sich nicht mehr absagen.",
+    "notOpen": "Für diesen Basar kannst du gerade nichts buchen.",
+    "off": "Zeitfenster sind für diesen Basar ausgeschaltet.",
+    "over": "Dieses Zeitfenster ist schon vorbei.",
+    "overlap": "Für diesen Zweck gibt es zu dieser Zeit schon ein Zeitfenster.",
+    "persons": "Du kannst für 1 bis {{max}} Personen reservieren.",
+    "sellersOnly": "Melde dich zuerst als Verkäufer an, dann kannst du ein Zeitfenster buchen.",
+    "tooFewPlaces": "In diesem Zeitfenster sind nur noch {{free}} Plätze frei.",
+    "tooLong": "Ein Zeitfenster kann höchstens einen Tag dauern.",
+    "tooMany": "Es gab gerade sehr viele Reservierungen. Bitte versuche es in einer Stunde noch einmal."
   },
   "account": {
     "cannotReactivate": "Account kann nicht reaktiviert werden.",
@@ -22,11 +52,24 @@
   "broadcast": {
     "bodyLength": "Die Nachricht braucht 10 bis {{max}} Zeichen.",
     "importantSent": "Heute wurde schon eine wichtige Nachricht verschickt.",
-    "noRecipients": "Keine Verkäufer, die diese Nachricht bekommen würden.",
+    "noRecipients": "Diese Nachricht würde gerade niemanden erreichen.",
+    "taskGone": "Eine der ausgewählten Schichten gibt es nicht mehr. Bitte wähle noch einmal.",
     "perDay": "Höchstens {{max}} Nachrichten pro Tag. Versuche es morgen wieder.",
     "subjectLength": "Der Betreff braucht 3 bis {{max}} Zeichen."
   },
+  "document": {
+    "gone": "Die Datei „{{title}}“ ist nicht mehr da. Bitte entferne sie und lade sie noch einmal hoch.",
+    "notFound": "Diese Datei gibt es nicht mehr oder du darfst sie nicht öffnen.",
+    "titleLength": "Jede Datei braucht einen Titel mit höchstens {{max}} Zeichen.",
+    "tooLarge": "Die Datei ist zu groß. Erlaubt sind höchstens {{max}} MB.",
+    "tooMany": "Erlaubt sind höchstens {{max}} Dateien.",
+    "unsupportedType": "Erlaubt sind nur Bilder (JPG, PNG, WEBP) und PDF-Dateien.",
+    "uploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es noch einmal."
+  },
   "checkout": {
+    "priceAgreed": "Für diesen Artikel sind {{amount}} mit jemandem vereinbart (Code {{code}}). Wähle den vereinbarten Preis oder verkaufe den Artikel bewusst an jemand anderen.",
+    "reserved": "Reserviert für Abholnummer {{number}}. Rufe die Reservierung ab oder verkaufe den Artikel bewusst trotzdem.",
+    "beingReserved": "Jemand reserviert den Artikel gerade online. Bis {{time}} Uhr ist er festgehalten, wenn du ihn nicht bewusst trotzdem verkaufst.",
     "duplicate": "Ein Artikel liegt doppelt im Warenkorb.",
     "empty": "Der Warenkorb ist leer.",
     "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse für den Beleg ein.",
@@ -70,10 +113,14 @@
     "notYet": "Rabatte sind erst ab der vom Veranstalter festgelegten Uhrzeit möglich."
   },
   "event": {
+    "reservationTimes": "Prüfe die Zeiten der Reservierung: Der Beginn muss vor dem Ende liegen, die Abholfrist nach dem Ende und vor dem Schluss des Basars.",
     "feeCapRange": "Der Gebühren-Deckel muss zwischen 0 und 10.000 € liegen.",
     "full": "„{{event}}“ ist voll: Alle {{limit}} Plätze für Artikel sind vergeben.",
     "blocked": "Dieser Basar wurde von der Moderation gesperrt.",
     "endBeforeStart": "Das Ende der {{label}} muss nach dem Beginn liegen.",
+    "extraDatesTooMany": "Ein Basar kann höchstens {{max}} weitere Termine haben.",
+    "extraDateText": "Jeder weitere Termin braucht eine Bezeichnung. Bezeichnung und Ort dürfen höchstens {{max}} Zeichen haben.",
+    "extraDateEnd": "„{{label}}“: Das Ende muss nach dem Beginn liegen.",
     "feesOnlyLower": "Seit sich Verkäufer angemeldet haben, können Provision, Mindestprovision, Annahmegebühr und Gebühren-Deckel nur noch gesenkt werden.",
     "intakeFeeRange": "Die Annahmegebühr muss zwischen 0 und 100 € liegen.",
     "minCommissionRange": "Die Mindestprovision muss zwischen 0 und 100 € liegen.",
@@ -133,7 +180,19 @@
     "excluded": "Der Veranstalter hat dich von diesem Basar ausgeschlossen.",
     "postalCode": "Dieser Basar ist nur für Verkäufer aus seiner Region: Postleitzahlen {{codes}}. Wenn du trotzdem mitmachen möchtest, frag beim Veranstalter nach einer Einladung.",
     "postalCodeMissing": "Bitte trag zuerst deine Postleitzahl in dein Profil ein: Dieser Basar ist nur für Verkäufer aus seiner Region.",
-    "notPublished": "Dieser Basar ist noch nicht veröffentlicht."
+    "notPublished": "Dieser Basar ist noch nicht veröffentlicht.",
+    "applicationNeeded": "Bei diesem Basar wählt das Team die Verkäufer aus. Bitte bewirb dich um einen Platz."
+  },
+  "application": {
+    "notHere": "Bei diesem Basar brauchst du keine Bewerbung. Du kannst dich direkt anmelden.",
+    "sellsAlready": "Du bist bei diesem Basar schon als Verkäufer dabei.",
+    "already": "Du hast dich hier schon beworben.",
+    "answeredOften": "Du hast {{max}}-mal auf diese Bewerbung geantwortet. Weitere Mails gehen nicht raus, annehmen kannst du sie weiterhin.",
+    "messageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein.",
+    "count": "Bitte wähle zwischen 1 und {{max}} Bewerbungen aus.",
+    "changed": "Mindestens eine Bewerbung hat sich gerade geändert. Bitte prüfe die Auswahl noch einmal.",
+    "full": "Es ist kein Platz mehr frei. Erhöhe das Limit für Verkäufer oder setze die Bewerbung auf die Warteliste.",
+    "tooMany": "So viele Plätze sind nicht mehr frei. Noch frei: {{left}}."
   },
   "leave": {
     "itemsHandledIn": "Du kannst dich nicht abmelden, solange Artikel bereits angenommen, verkauft oder zurückgegeben sind.",
@@ -166,7 +225,21 @@
     "tooMany": "Höchstens {{max}} Offline-Aktionen auf einmal nachholen.",
     "wrongEvent": "Die Aktion betrifft einen Artikel eines anderen Basars."
   },
+  "reservation": {
+    "closed": "Bei diesem Basar kann gerade nichts reserviert werden.",
+    "name": "Bitte gib deinen Namen ein.",
+    "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "empty": "Wähle zuerst Artikel aus.",
+    "limit": "Du kannst bei einem Basar höchstens {{max}} Artikel auf einmal reservieren.",
+    "tooMany": "Das waren gerade zu viele Reservierungen. Bitte versuche es später noch einmal.",
+    "itemsGone": "Nicht mehr zu haben: {{titles}}. Nimm das aus deiner Auswahl und versuche es noch einmal.",
+    "unknown": "Diese Reservierung gibt es nicht (mehr).",
+    "over": "Diese Reservierung ist schon beendet.",
+    "inUse": "Die Reservierungen lassen sich nicht ausschalten, solange noch welche offen sind. Hebe sie zuerst unter „Reservierungen“ auf, dann bekommen alle eine Mail."
+  },
   "offer": {
+    "nameRequired": "Bitte gib deinen Namen an. Damit findet dich die Kasse, wenn dein Vorschlag angenommen wird.",
+    "reserved": "Der Artikel ist gerade reserviert, dafür sind keine Preisvorschläge möglich.",
     "alreadyAcceptedOther": "Der Verkäufer hat bereits einen anderen Vorschlag angenommen.",
     "alreadyAcceptedYours": "Der Verkäufer hat bereits einen Vorschlag von dir angenommen.",
     "belowPrice": "Dein Vorschlag muss unter dem aktuellen Preis liegen.",
@@ -175,6 +248,7 @@
     "notAllowed": "Für diesen Artikel sind keine Preisvorschläge möglich.",
     "notOpen": "Dieser Vorschlag ist nicht mehr offen.",
     "ownItem": "Für eigene Artikel kannst du keinen Preis vorschlagen.",
+    "counterRange": "Dein Preis muss zwischen dem Vorschlag und dem aktuellen Preis liegen.",
     "youAccepted": "Du hast für diesen Artikel bereits einen Vorschlag angenommen.",
     "notOpenYet": "Preisvorschläge sind erst möglich, wenn der Artikel angenommen wurde und der Basar läuft."
   },
@@ -211,9 +285,12 @@
     "titleTooShort": "Der Titel muss mindestens 3 Zeichen haben",
     "tooManyImages": "Höchstens {{max}} Bilder pro Artikel.",
     "tooManyLabels": "Höchstens {{max}} Etiketten auf einmal.",
+    "undoAcceptReturned": "Der Artikel wurde schon zurückgegeben. Nimm zuerst die Rückgabe zurück.",
+    "undoAcceptReserved": "Der Artikel ist reserviert oder zu einem vereinbarten Preis vergeben. Erst wenn das beendet ist, lässt sich die Annahme zurücknehmen.",
     "unavailable": "Der Artikel ist nicht mehr verfügbar.",
     "walkInOnly": "Nur Artikel von vor Ort angelegten Verkäufern können hier erfasst werden.",
     "fieldRequired": "Für „{{event}}“ ist die Angabe „{{field}}“ nötig.",
+    "handedInFixed": "Der Artikel ist beim Basar angenommen. Bis zur Rückgabe kannst du nur Beschreibung, Fotos, Verhandeln und weitere Basare ändern.",
     "dataFixed": "Titel, Kategorie, Preis und Pflichtangaben sind fest: Der Artikel wurde bei einem laufenden Basar mit Nachweis angenommen.",
     "importEmpty": "Die Liste enthält keine Artikel.",
     "importTooMany": "Höchstens {{max}} Artikel auf einmal importieren.",
@@ -254,6 +331,7 @@
   },
   "seller": {
     "itemLimit": "Bei „{{event}}“ sind höchstens {{limit}} Artikel pro Verkäufer erlaubt. Du kannst noch {{left}} anmelden.",
+    "categoryLimit": "Bei „{{event}}“ sind höchstens {{limit}} Artikel aus „{{category}}“ pro Verkäufer erlaubt. Diese Grenze hast du erreicht.",
     "notHelper": "Nur ein Helfer dieses Basars kann ihn übernehmen.",
     "notParticipant": "Der Nutzer nimmt nicht an diesem Basar teil.",
     "nothingHandedIn": "Dieser Verkäufer hat nichts abgegeben, es gibt nichts abzurechnen.",
@@ -265,8 +343,22 @@
     "paidOutUndoFirst": "Der Verkäufer ist bereits abgerechnet. Nimm zuerst die Auszahlung zurück, um seine Artikel zu ändern.",
     "payoutStaffOnly": "Nur Veranstalter und Helfer können Auszahlungen als erledigt markieren",
     "undoPayoutStaffOnly": "Nur Veranstalter und Helfer können Auszahlungen zurücknehmen",
+    "addressMissing": "Dieser Basar führt einen Verkäufernachweis. Trage zuerst Straße, Postleitzahl und Ort des Verkäufers ein.",
+    "detailsRecorded": "Name und Anschrift sind schon für den Nachweis festgehalten und lassen sich nicht mehr ändern.",
     "unregisterPast": "Nach dem Basar kann niemand mehr abgemeldet werden.",
     "unregisterMessageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein."
+  },
+  "payout": {
+    "notOffered": "Dieser Basar zahlt nur bar aus.",
+    "holder": "Gib an, auf welchen Namen das Konto läuft (höchstens 70 Zeichen, lateinische Buchstaben).",
+    "iban": "Diese IBAN stimmt nicht. Vergleiche sie noch einmal mit deiner Karte oder deinem Kontoauszug.",
+    "exported": "Deine Überweisung ist schon vorbereitet. Wende dich an den Veranstalter, wenn sich etwas ändern soll.",
+    "cashFixed": "Der Basar ist vorbei und dein Geld wird bar vorbereitet. Wende dich an den Veranstalter, wenn du doch eine Überweisung möchtest.",
+    "notOver": "Die Datei gibt es erst, wenn der Basar vorbei ist.",
+    "organizerOnly": "Die Datei für die Bank kann nur der Veranstalter erstellen.",
+    "payer": "Gib das Konto an, von dem das Geld überwiesen wird.",
+    "nothing": "Es gibt gerade nichts zu überweisen.",
+    "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal."
   },
   "settings": {
     "domainFormat": "Bitte gib die Domain ohne https:// an, z. B. basar.example.org.",
@@ -289,15 +381,24 @@
     "notApproved": "Der Basar ist noch nicht freigegeben. Einladungen gehen erst danach raus.",
     "nobodyToRemind": "Gerade gibt es niemanden zu erinnern.",
     "notPublished": "Der Basar ist noch nicht veröffentlicht. Einladungen gehen erst danach raus.",
-    "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen."
+    "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen.",
+    "noNumbers": "Verkäufernummern werden nur reserviert, wenn sie bei diesem Basar auf den Etiketten stehen.",
+    "numbersUntil": "Bitte wähle einen Zeitpunkt in der Zukunft und vor dem Ende des Basars."
+  },
+  "bazaarAlert": {
+    "unknownPlace": "Diesen Ort kennen wir nicht. Versuch es mit der Postleitzahl.",
+    "radius": "Bitte wähle einen Umkreis aus der Liste."
   },
   "helper": {
-    "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben.",
-    "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben.",
-    "return": "Die Rückgabe hat dir der Veranstalter nicht freigegeben.",
-    "payout": "Abrechnung und Auszahlung hat dir der Veranstalter nicht freigegeben.",
-    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben.",
+    "intake": "Die Warenannahme hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "sale": "Die Kasse hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "return": "Die Rückgabe hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "payout": "Abrechnung und Auszahlung hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
+    "cashSummary": "Den Kassensturz hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst.",
     "sellerData": "Die Daten der Verkäufer hat dir der Veranstalter nicht freigegeben."
+  },
+  "insights": {
+    "notEarlier": "Der Vergleich geht nur mit einem früheren Basar."
   },
   "exclusion": {
     "hasItems": "Der Verkäufer hat noch angemeldete Artikel bei diesem Basar. Lehne sie zuerst als nicht abgegeben ab.",
@@ -313,13 +414,22 @@
     "sellerLeft": "Der Verkäufer nimmt nicht mehr an diesem Basar teil."
   },
   "upload": {
-    "quotaExceeded": "Du hast zu viele Bilder hochgeladen, die noch nicht gespeichert sind. Bitte speichere zuerst oder versuche es später noch einmal.",
-    "tooMany": "Du hast sehr viele Bilder hochgeladen. Bitte versuche es später noch einmal."
+    "quotaExceeded": "Du hast zu viele Dateien hochgeladen, die noch nicht gespeichert sind. Bitte speichere zuerst oder versuche es später noch einmal.",
+    "tooMany": "Du hast sehr viele Dateien hochgeladen. Bitte versuche es später noch einmal."
   },
   "categoryField": {
     "inUse": "Dieses Zusatzfeld wird noch von Kategorien verwendet. Entferne es dort zuerst."
   },
+  "promo": {
+    "organizerOnly": "Das Werbematerial gestaltet nur der Veranstalter. Herunterladen und teilen kannst du es trotzdem."
+  },
+  "sellerNote": {
+    "notAllowed": "Notizen schreibt nur, wer Artikel annimmt, zurückgibt, abrechnet oder die Daten der Verkäufer sieht.",
+    "changed": "Die Notiz wurde inzwischen von jemand anderem geändert. Bitte prüfe sie, bevor du speicherst.",
+    "tooLong": "Die Notiz darf höchstens {{max}} Zeichen haben."
+  },
   "feeGroup": {
+    "tooMany": "Es lassen sich höchstens {{max}} Personen auf einmal zuordnen.",
     "unconfirmed": "{{group}}: Bitte zuerst den Nachweis prüfen und die Gruppe bestätigen oder entfernen.",
     "unknown": "Diese Gebührengruppe gibt es bei diesem Basar nicht.",
     "decided": "Das Team hat deine Gruppe schon geprüft. Für eine Änderung sprich bitte das Team an.",
@@ -330,6 +440,29 @@
   },
   "leftovers": {
     "notOver": "Übrige Artikel können erst nach dem Basar gesammelt zurückgegeben werden."
+  },
+  "donation": {
+    "off": "Bei diesem Basar gibt es keine Spenden.",
+    "purposeMissing": "Bitte gib an, wofür die gespendeten Artikel sind.",
+    "decided": "Über „{{title}}“ ist schon entschieden, das lässt sich nicht mehr ändern.",
+    "notReleased": "„{{title}}“ ist nicht zur Spende freigegeben und geht zurück an den Verkäufer.",
+    "notAccepted": "„{{title}}“ wurde nicht angenommen und kann nicht gespendet werden.",
+    "handedBack": "„{{title}}“ wurde schon zurückgegeben.",
+    "elsewhere": "„{{title}}“ ist schon bei einem anderen Basar abgegeben.",
+    "donated": "Der Artikel ist als gespendet vermerkt.",
+    "notDonated": "Der Artikel ist nicht als gespendet vermerkt.",
+    "gone": "„{{title}}“ wurde gespendet und kann nicht mehr angemeldet werden.",
+    "tooMany": "Höchstens {{max}} Artikel auf einmal."
+  },
+  "pickup": {
+    "unknown": "Dieser Abholschein gilt nicht für diesen Basar.",
+    "used": "Dieser Abholschein wurde schon eingelöst.",
+    "revoked": "Dieser Abholschein wurde zurückgezogen.",
+    "expired": "Dieser Abholschein ist abgelaufen.",
+    "changed": "Die offenen Artikel haben sich gerade geändert. Bitte sieh noch einmal nach.",
+    "nothingLeft": "Es ist nichts mehr zurückzugeben.",
+    "nothingThere": "Es liegen keine Artikel von dir beim Basar, die jemand abholen könnte.",
+    "tooMany": "Zu viele Abholscheine in kurzer Zeit. Bitte versuch es später noch einmal."
   },
   "featureFlags": {
     "unknown": "Diesen Schalter gibt es nicht."
@@ -363,6 +496,7 @@
       "eventLocation": "Der Ort darf höchstens {{max}} Zeichen lang sein.",
       "eventDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
       "eventContact": "Die Kontaktdaten dürfen höchstens {{max}} Zeichen lang sein.",
+      "eventWelcome": "Der Willkommenstext darf höchstens {{max}} Zeichen lang sein.",
       "itemTitle": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
       "itemDescription": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
       "personName": "Vor- und Nachname dürfen je höchstens {{max}} Zeichen lang sein.",

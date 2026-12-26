@@ -3,7 +3,37 @@
     "invalid": "Check the volunteer plan details.",
     "conflict": "This place is taken, the times overlap or the signup is locked.",
     "off": "The volunteer plan is switched off for this bazaar.",
+    "linkGone": "This link is no longer valid.",
+    "linkClosed": "Signing up through this link is closed right now.",
+    "guestName": "Please enter your name.",
+    "guestTaken": "One of these places has just been taken. Please choose again.",
+    "guestLimit": "There have been a lot of sign-ups just now. Please try again tomorrow or ask the organizer.",
     "inUse": "The volunteer plan cannot be switched off while people are signed up."
+  },
+  "slots": {
+    "arrived": "You have been there already. This time slot can no longer be changed.",
+    "bookingGone": "This booking no longer exists.",
+    "capacity": "Enter 1 to {{max}} places.",
+    "capacityTaken": "{{taken}} places are already booked. You cannot go below that.",
+    "confirmLate": "This reservation can no longer be confirmed, the time for it is up. Please reserve again.",
+    "count": "A bazaar can have at most {{max}} time slots.",
+    "email": "Please enter a valid email address.",
+    "endBeforeStart": "The end must be after the start.",
+    "full": "This time slot has just filled up. Please choose another one.",
+    "gone": "This time slot no longer exists.",
+    "inPast": "The time slot is in the past.",
+    "inUse": "The time slots cannot be switched off while somebody has booked one. Delete the booked time slots first, then everybody gets an email.",
+    "name": "Please enter a name with at most 100 characters.",
+    "notCancellable": "This booking can no longer be cancelled.",
+    "notOpen": "You cannot book anything for this bazaar right now.",
+    "off": "Time slots are switched off for this bazaar.",
+    "over": "This time slot is over.",
+    "overlap": "There is already a time slot for this purpose at this time.",
+    "persons": "You can reserve for 1 to {{max}} people.",
+    "sellersOnly": "Join as a seller first, then you can book a time slot.",
+    "tooFewPlaces": "Only {{free}} places are left in this time slot.",
+    "tooLong": "A time slot can last one day at most.",
+    "tooMany": "There were a lot of reservations just now. Please try again in an hour."
   },
   "account": {
     "cannotReactivate": "The account cannot be reactivated.",
@@ -22,11 +52,24 @@
   "broadcast": {
     "bodyLength": "The message needs 10 to {{max}} characters.",
     "importantSent": "An important message was already sent today.",
-    "noRecipients": "No sellers would receive this message.",
+    "noRecipients": "This message would not reach anyone right now.",
+    "taskGone": "One of the chosen shifts no longer exists. Please choose again.",
     "perDay": "At most {{max}} messages per day. Try again tomorrow.",
     "subjectLength": "The subject needs 3 to {{max}} characters."
   },
+  "document": {
+    "gone": "The file “{{title}}” is no longer there. Please remove it and upload it again.",
+    "notFound": "This file no longer exists or you are not allowed to open it.",
+    "titleLength": "Every file needs a title of at most {{max}} characters.",
+    "tooLarge": "The file is too large. At most {{max}} MB are allowed.",
+    "tooMany": "At most {{max}} files are allowed.",
+    "unsupportedType": "Only images (JPG, PNG, WEBP) and PDF files are allowed.",
+    "uploadFailed": "The file could not be uploaded. Please try again."
+  },
   "checkout": {
+    "priceAgreed": "{{amount}} is agreed with somebody for this item (code {{code}}). Choose the agreed price or deliberately sell the item to somebody else.",
+    "reserved": "Reserved for pickup number {{number}}. Call up the reservation, or deliberately sell the item anyway.",
+    "beingReserved": "Someone is reserving this item online right now. It is held until {{time}} unless you deliberately sell it anyway.",
     "duplicate": "An item is in the cart twice.",
     "empty": "The cart is empty.",
     "invalidEmail": "Please enter a valid email address for the receipt.",
@@ -70,10 +113,14 @@
     "notYet": "Discounts are only possible from the time set by the organizer."
   },
   "event": {
+    "reservationTimes": "Check the reservation times: the start must be before the end, the pickup deadline after the end and before the bazaar closes.",
     "feeCapRange": "The fee cap must be between 0 and 10,000 €.",
     "full": "“{{event}}” is full: all {{limit}} places for items are taken.",
     "blocked": "This bazaar was blocked by moderation.",
     "endBeforeStart": "The end of the {{label}} must be after its start.",
+    "extraDatesTooMany": "A bazaar can have at most {{max}} further dates.",
+    "extraDateText": "Every further date needs a name. Name and place can have at most {{max}} characters.",
+    "extraDateEnd": "“{{label}}”: The end must be after the start.",
     "feesOnlyLower": "Since sellers have registered, commission, minimum commission, intake fee and fee cap can only be lowered.",
     "intakeFeeRange": "The intake fee must be between 0 and 100 €.",
     "minCommissionRange": "The minimum commission must be between 0 and 100 €.",
@@ -133,7 +180,19 @@
     "excluded": "The organizer has excluded you from this bazaar.",
     "postalCode": "This bazaar is only for sellers from its region: postal codes {{codes}}. If you would like to take part anyway, ask the organizer for an invitation.",
     "postalCodeMissing": "Please add your postal code to your profile first: this bazaar is only for sellers from its region.",
-    "notPublished": "This bazaar is not published yet."
+    "notPublished": "This bazaar is not published yet.",
+    "applicationNeeded": "The team chooses the sellers of this bazaar. Please apply for a place."
+  },
+  "application": {
+    "notHere": "This bazaar needs no application. You can register directly.",
+    "sellsAlready": "You are already a seller at this bazaar.",
+    "already": "You have already applied here.",
+    "answeredOften": "You have answered this application {{max}} times. No more emails are sent, but you can still accept it.",
+    "messageTooLong": "The message can be at most {{max}} characters long.",
+    "count": "Please select between 1 and {{max}} applications.",
+    "changed": "At least one application has just changed. Please check your selection again.",
+    "full": "There are no places left. Raise the seller limit or put the application on the waiting list.",
+    "tooMany": "There are not that many places left. Still free: {{left}}."
   },
   "leave": {
     "itemsHandledIn": "You cannot withdraw while items are already accepted, sold or returned.",
@@ -166,7 +225,21 @@
     "tooMany": "Replay at most {{max}} offline actions at once.",
     "wrongEvent": "The action is about an item of another bazaar."
   },
+  "reservation": {
+    "closed": "Nothing can be reserved at this bazaar right now.",
+    "name": "Please enter your name.",
+    "email": "Please enter a valid email address.",
+    "empty": "Choose some items first.",
+    "limit": "You can reserve at most {{max}} items at a time at one bazaar.",
+    "tooMany": "That was too many reservations just now. Please try again later.",
+    "itemsGone": "No longer available: {{titles}}. Take this out of your selection and try again.",
+    "unknown": "This reservation does not exist (any more).",
+    "over": "This reservation has already ended.",
+    "inUse": "Reservations cannot be switched off while some are still open. Cancel them under “Reservations” first, then everybody gets an email."
+  },
   "offer": {
+    "nameRequired": "Please enter your name. The cash desk finds you by it if your offer is accepted.",
+    "reserved": "The item is reserved at the moment, so no price offers are possible.",
     "alreadyAcceptedOther": "The seller has already accepted another offer.",
     "alreadyAcceptedYours": "The seller has already accepted an offer from you.",
     "belowPrice": "Your offer must be below the current price.",
@@ -175,6 +248,7 @@
     "notAllowed": "No price offers are possible for this item.",
     "notOpen": "This offer is no longer open.",
     "ownItem": "You cannot suggest a price for your own items.",
+    "counterRange": "Your price must be between the offer and the current price.",
     "youAccepted": "You have already accepted an offer for this item.",
     "notOpenYet": "Price offers are only possible once the item is accepted and the bazaar is running."
   },
@@ -211,9 +285,12 @@
     "titleTooShort": "The item title needs at least 3 characters.",
     "tooManyImages": "At most {{max}} images per item.",
     "tooManyLabels": "At most {{max}} labels at once.",
+    "undoAcceptReturned": "The item was already returned. Undo the return first.",
+    "undoAcceptReserved": "The item is reserved or promised to a buyer at an agreed price. You can undo the check-in once that has ended.",
     "unavailable": "The item is no longer available.",
     "walkInOnly": "Only items of sellers created on site can be recorded here.",
     "fieldRequired": "“{{event}}” requires the detail “{{field}}”.",
+    "handedInFixed": "The item is checked in at the bazaar. Until you get it back, you can only change the description, photos, negotiating and further bazaars.",
     "dataFixed": "Title, category, price and required details are fixed: the item was accepted at a running bazaar that keeps a record.",
     "importEmpty": "The list contains no items.",
     "importTooMany": "Import at most {{max}} items at once.",
@@ -254,6 +331,7 @@
   },
   "seller": {
     "itemLimit": "At “{{event}}” at most {{limit}} items per seller are allowed. You can register {{left}} more.",
+    "categoryLimit": "At “{{event}}” at most {{limit}} items from “{{category}}” per seller are allowed. You have reached this limit.",
     "notHelper": "Only a helper of this bazaar can take it over.",
     "notParticipant": "This user is not a participant of the bazaar.",
     "nothingHandedIn": "This seller has not handed in anything, so there is nothing to settle.",
@@ -265,8 +343,22 @@
     "paidOutUndoFirst": "The seller is already settled. Undo the payout first to change their items.",
     "payoutStaffOnly": "Only organizers and helpers can mark payouts as done.",
     "undoPayoutStaffOnly": "Only organizers and helpers can undo payouts.",
+    "addressMissing": "This bazaar keeps a record of its sellers. Enter the seller’s street, postal code and town first.",
+    "detailsRecorded": "Name and address are already recorded for the proof and can no longer be changed.",
     "unregisterPast": "Nobody can be unregistered after the bazaar.",
     "unregisterMessageTooLong": "The message may be at most {{max}} characters long."
+  },
+  "payout": {
+    "notOffered": "This bazaar only pays out in cash.",
+    "holder": "Enter the name the account is held in (70 characters at most, Latin letters).",
+    "iban": "This IBAN is not correct. Compare it with your card or bank statement again.",
+    "exported": "Your transfer has already been prepared. Contact the organizer if something needs to change.",
+    "cashFixed": "The bazaar is over and your money is being prepared in cash. Contact the organizer if you would prefer a transfer.",
+    "notOver": "The file is only available once the bazaar is over.",
+    "organizerOnly": "Only the organizer can create the file for the bank.",
+    "payer": "Enter the account the money is transferred from.",
+    "nothing": "There is nothing to transfer right now.",
+    "changed": "Something has changed in the meantime. Check the number and total, then create the file again."
   },
   "settings": {
     "domainFormat": "Please enter the domain without https://, e.g. bazaar.example.org.",
@@ -289,15 +381,24 @@
     "notApproved": "The bazaar is not approved yet. Invitations go out after that.",
     "nobodyToRemind": "There is nobody to remind right now.",
     "notPublished": "The bazaar is not published yet. Invitations go out after that.",
-    "sellsAlready": "This person already sells at this bazaar or has accepted their invitation."
+    "sellsAlready": "This person already sells at this bazaar or has accepted their invitation.",
+    "noNumbers": "Seller numbers are only reserved if this bazaar prints them on its labels.",
+    "numbersUntil": "Please choose a time in the future and before the bazaar ends."
+  },
+  "bazaarAlert": {
+    "unknownPlace": "We don’t know this place. Try the postal code.",
+    "radius": "Please choose a radius from the list."
   },
   "helper": {
-    "intake": "The organizer has not allowed you to do the intake.",
-    "sale": "The organizer has not allowed you to use the cash desk.",
-    "return": "The organizer has not allowed you to return items.",
-    "payout": "The organizer has not allowed you to settle and pay out sellers.",
-    "cashSummary": "The organizer has not allowed you to see the cash summary.",
+    "intake": "The organizer has not allowed you to do the intake. Ask them if you are meant to take this on.",
+    "sale": "The organizer has not allowed you to use the cash desk. Ask them if you are meant to take this on.",
+    "return": "The organizer has not allowed you to return items. Ask them if you are meant to take this on.",
+    "payout": "The organizer has not allowed you to settle and pay out sellers. Ask them if you are meant to take this on.",
+    "cashSummary": "The organizer has not allowed you to see the cash summary. Ask them if you are meant to take this on.",
     "sellerData": "The organizer has not allowed you to see the sellers' data."
+  },
+  "insights": {
+    "notEarlier": "You can only compare with an earlier bazaar."
   },
   "exclusion": {
     "hasItems": "The seller still has announced items at this bazaar. Reject them as not handed in first.",
@@ -313,13 +414,22 @@
     "sellerLeft": "The seller no longer takes part in this bazaar."
   },
   "upload": {
-    "quotaExceeded": "You have uploaded too many images that are not saved yet. Please save first or try again later.",
-    "tooMany": "You have uploaded a lot of images. Please try again later."
+    "quotaExceeded": "You have uploaded too many files that are not saved yet. Please save first or try again later.",
+    "tooMany": "You have uploaded a lot of files. Please try again later."
   },
   "categoryField": {
     "inUse": "Categories still use this extra field. Remove it there first."
   },
+  "promo": {
+    "organizerOnly": "Only the organizer designs the promotional material. You can still download and share it."
+  },
+  "sellerNote": {
+    "notAllowed": "Only those who accept or return items, settle or see the sellers' data write notes.",
+    "changed": "Somebody else has changed the note in the meantime. Please check it before you save.",
+    "tooLong": "The note may have at most {{max}} characters."
+  },
   "feeGroup": {
+    "tooMany": "At most {{max}} people can be assigned at once.",
     "unconfirmed": "{{group}}: Please check the proof first and confirm or remove the group.",
     "unknown": "This fee group does not exist at this bazaar.",
     "decided": "The team has already checked your group. Please talk to the team to change it.",
@@ -330,6 +440,29 @@
   },
   "leftovers": {
     "notOver": "Remaining items can only be returned all at once after the bazaar."
+  },
+  "donation": {
+    "off": "This bazaar takes no donations.",
+    "purposeMissing": "Please say what the donated items are for.",
+    "decided": "“{{title}}” has already been decided on and can no longer be changed.",
+    "notReleased": "“{{title}}” is not released as a donation and goes back to the seller.",
+    "notAccepted": "“{{title}}” was not handed in and cannot be donated.",
+    "handedBack": "“{{title}}” has already been returned.",
+    "elsewhere": "“{{title}}” has already been handed in at another bazaar.",
+    "donated": "The item is recorded as donated.",
+    "notDonated": "The item is not recorded as donated.",
+    "gone": "“{{title}}” was donated and can no longer be registered.",
+    "tooMany": "At most {{max}} items at once."
+  },
+  "pickup": {
+    "unknown": "This pickup pass is not valid for this bazaar.",
+    "used": "This pickup pass has already been used.",
+    "revoked": "This pickup pass was withdrawn.",
+    "expired": "This pickup pass has expired.",
+    "changed": "The open items have just changed. Please check again.",
+    "nothingLeft": "There is nothing left to return.",
+    "nothingThere": "None of your items are at the bazaar for anyone to pick up.",
+    "tooMany": "Too many pickup passes in a short time. Please try again later."
   },
   "featureFlags": {
     "unknown": "There is no such switch."
@@ -363,6 +496,7 @@
       "eventLocation": "The venue must be at most {{max}} characters long.",
       "eventDescription": "The description must be at most {{max}} characters long.",
       "eventContact": "The contact details must be at most {{max}} characters long.",
+      "eventWelcome": "The welcome text can be at most {{max}} characters long.",
       "itemTitle": "The title must be at most {{max}} characters long.",
       "itemDescription": "The description must be at most {{max}} characters long.",
       "personName": "First and last name must be at most {{max}} characters long each.",

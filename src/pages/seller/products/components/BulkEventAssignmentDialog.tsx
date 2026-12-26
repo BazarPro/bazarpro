@@ -9,6 +9,8 @@ import {
 } from '../../../../components/ui/dialog';
 import { MyProductSelectEvents } from './MyProductSelectEvents';
 import { useTranslation } from 'react-i18next';
+import { api } from '../../../../lib/api/functions';
+import { useQuery } from '../../../../lib/api/react';
 
 /**
  * Modal to assign multiple selected products to one or more events at once. Uses ProductEvents for event selection.
@@ -21,6 +23,8 @@ interface BulkEventAssignmentDialogProps {
   onSelectedEventsChange: (eventIds: string[]) => void;
   onSave: () => Promise<void>;
   isSubmitting: boolean;
+  /** Categories of the selected items that are new at the bazaar, for its item limits */
+  newCategoriesAt?: (eventId: string) => string[];
 }
 
 export function BulkEventAssignmentDialog({
@@ -31,8 +35,12 @@ export function BulkEventAssignmentDialog({
   onSelectedEventsChange,
   onSave,
   isSubmitting,
+  newCategoriesAt,
 }: BulkEventAssignmentDialogProps) {
   const { t } = useTranslation('seller');
+  // Without a bazaar still to come there is nothing to save (#486)
+  const events = useQuery(api.events.getMyRegisteredEvents, open ? { includePast: true } : 'skip');
+  const choosable = !!events?.some((event) => event.endDate >= Date.now());
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined}>
@@ -44,15 +52,16 @@ export function BulkEventAssignmentDialog({
             selectedEvents={selectedEventIds}
             onEventsChange={onSelectedEventsChange}
             hideDisclaimer={true}
+            newCategoriesAt={newCategoriesAt}
             description={t('bulkEvents.choose', { count: selectedCount })}
           />
-          <Notice variant="warning">{t('bulkEvents.warning')}</Notice>
+          {choosable && <Notice variant="warning">{t('bulkEvents.warning')}</Notice>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel', { ns: 'common' })}
           </Button>
-          <Button onClick={onSave} disabled={isSubmitting}>
+          <Button onClick={onSave} disabled={isSubmitting || !choosable}>
             {isSubmitting
               ? t('actions.saving', { ns: 'common' })
               : t('actions.save', { ns: 'common' })}

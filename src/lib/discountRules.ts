@@ -11,7 +11,7 @@ export function getDiscountButtonState(rules: DiscountRules | undefined): {
   disabled: boolean;
   label: string;
 } {
-  const label = i18n.t('discount.button', { ns: 'seller' });
+  const label = i18n.t('discount.button', { ns: 'product' });
   if (!rules || rules.allowed) return { visible: true, disabled: false, label };
   if (rules.discountStartsAt && rules.discountStartsAt > Date.now()) {
     const time = new Date(rules.discountStartsAt).toLocaleTimeString(dateLocale(), {
@@ -21,7 +21,7 @@ export function getDiscountButtonState(rules: DiscountRules | undefined): {
     return {
       visible: true,
       disabled: true,
-      label: i18n.t('discount.from', { ns: 'seller', time }),
+      label: i18n.t('discount.from', { ns: 'product', time }),
     };
   }
   return { visible: false, disabled: true, label };

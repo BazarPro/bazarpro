@@ -461,6 +461,15 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         "UPDATE event_roles SET permissions = '{sale}' WHERE user_id = $1 AND role = 'coorganizer'",
         helper
     );
+    // Sold own items there; the other two only helped, one of them with a number (#471)
+    let item = fixtures::product(&s.db, helper, "Rad", 20.0).await;
+    fixtures::event_product(&s.db, s.event, item, "sold").await;
+    let numbered = fixtures::user(&s.db, "Mit Nummer").await;
+    s.join(numbered, None).await.ok();
+    let helps_only = fixtures::user(&s.db, "Nur Helfer").await;
+    for user in [numbered, helps_only] {
+        fixtures::role(&s.db, s.event, user, "coorganizer").await;
+    }
     exec!(
         &s.db,
         "INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)",
@@ -482,7 +491,7 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         .ok();
     assert_eq!(
         source.body["value"],
-        json!({ "sellers": 1, "active": 0, "withoutEmail": 0, "helpers": 1 })
+        json!({ "sellers": 1, "active": 0, "withoutEmail": 0, "helpers": 3 })
     );
 
     let created = s
@@ -506,6 +515,17 @@ async fn a_new_bazaar_takes_team_and_sellers_along(db: PgPool) {
         s.seller(new, helper).await.0,
         s.seller(s.event, helper).await.0
     );
+    for user in [numbered, helps_only] {
+        let roles: Vec<String> = sqlx::query_scalar(
+            "SELECT role::text FROM event_roles WHERE event_id = $1 AND user_id = $2",
+        )
+        .bind(new)
+        .bind(user)
+        .fetch_all(&s.db)
+        .await
+        .unwrap();
+        assert_eq!(roles, ["coorganizer"]);
+    }
     let permissions: Option<Vec<String>> = sqlx::query_scalar(
         "SELECT permissions FROM event_roles
          WHERE event_id = $1 AND user_id = $2 AND role = 'coorganizer'",
@@ -685,4 +705,303 @@ async fn people_without_an_address_are_not_created_twice(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(numbers, [5, 7, 9]);
+}
+
+impl Setup {
+    /// Numbers of the bazaar wait until then; none: until it is over.
+    async fn reserve_until(&self, until: Option<f64>) -> Reply {
+        self.call("invitationLists.reserveNumbers", json!({ "until": until }))
+            .await
+    }
+
+    async fn deadline_passed(&self) {
+        exec!(
+            &self.db,
+            "UPDATE events SET features = features || jsonb_build_object('sellerNumbersUntil', $2::float8)
+             WHERE id = $1",
+            self.event,
+            now_ms() - 1000.0
+        );
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_declined_number_goes_to_the_next_one(db: PgPool) {
+    let s = setup(db).await;
+    s.import(json!([
+        { "firstName": "Anna", "email": "anna@test.example", "number": 1 },
+        { "firstName": "Bea", "email": "bea@test.example", "number": 2 },
+    ]))
+    .await;
+    s.send_now().await;
+    let token = s.tokens("anna@test.example")[0].clone();
+    s.app
+        .mutation("eventInvitations.decline", json!({ "token": token }), None)
+        .await
+        .ok();
+    let list = s.list().await;
+    let anna = list["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["email"] == "anna@test.example")
+        .unwrap();
+    assert_eq!(anna["numberReleased"], true);
+    let shown = s
+        .app
+        .query(
+            "eventInvitations.getByToken",
+            json!({ "token": token }),
+            None,
+        )
+        .await
+        .ok();
+    assert_eq!(shown.body["value"]["sellerNumber"], json!(null));
+    // Anna's is free, Bea's is not
+    let (cem, dana) = (
+        fixtures::user(&s.db, "Cem").await,
+        fixtures::user(&s.db, "Dana").await,
+    );
+    s.join(cem, None).await.ok();
+    s.join(dana, None).await.ok();
+    assert_eq!(s.seller(s.event, cem).await.0, Some(1));
+    assert_eq!(s.seller(s.event, dana).await.0, Some(3));
+    // Changed her mind: welcome, with another number
+    let anna = fixtures::user(&s.db, "Anna").await;
+    s.join(anna, Some(&token)).await.ok();
+    assert_eq!(s.seller(s.event, anna).await.0, Some(4));
+    let bea = fixtures::user(&s.db, "Bea").await;
+    s.join(bea, None).await.ok();
+    assert_eq!(s.seller(s.event, bea).await.0, Some(2));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn numbers_wait_until_the_deadline_and_are_given_out_once(db: PgPool) {
+    let s = setup(db).await;
+    s.import(json!([
+        { "firstName": "Anna", "email": "anna@test.example", "number": 1 },
+        { "firstName": "Bea", "email": "bea@test.example", "number": 2 },
+        { "firstName": "Cem", "email": "cem@test.example", "number": 3 },
+    ]))
+    .await;
+    let refused = s.reserve_until(Some(now_ms() - HOUR)).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    let refused = s.reserve_until(Some(now_ms() + 90.0 * 24.0 * HOUR)).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    s.reserve_until(Some(now_ms() + 2.0 * HOUR)).await.ok();
+    s.send_now().await;
+    {
+        let sent = s.app.sent.lock().unwrap();
+        let mail = sent.iter().find(|m| m.to == "anna@test.example").unwrap();
+        assert!(
+            mail.text.contains("Deine Verkäufernummer 1 ist bis "),
+            "{}",
+            mail.text
+        );
+    }
+    let early = fixtures::user(&s.db, "Early").await;
+    s.join(early, None).await.ok();
+    assert_eq!(s.seller(s.event, early).await.0, Some(4));
+
+    s.deadline_passed().await;
+    // Seven at once, Bea among them: every number once, the released ones first
+    let bea = fixtures::user(&s.db, "Bea").await;
+    let mut users = vec![bea];
+    for i in 0..6 {
+        users.push(fixtures::user(&s.db, &format!("Neu {i}")).await);
+    }
+    let joins = users.iter().map(|user| s.join(*user, None));
+    for reply in futures::future::join_all(joins).await {
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    }
+    let numbers: Vec<i32> =
+        sqlx::query_scalar("SELECT number FROM event_sellers WHERE event_id = $1 ORDER BY number")
+            .bind(s.event)
+            .fetch_all(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7, 8]);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_released_number_can_be_reserved_for_somebody_else(db: PgPool) {
+    let s = setup(db).await;
+    s.import(json!([{ "firstName": "Anna", "email": "anna@test.example", "number": 7 }]))
+        .await;
+    s.send_now().await;
+    s.deadline_passed().await;
+    s.reserve_until(None).await.ok();
+    exec!(&s.db, "UPDATE event_invitations SET declined_at = now()");
+    let added = s
+        .import(json!([{ "firstName": "Bea", "email": "bea@test.example", "number": 7 }]))
+        .await;
+    assert_eq!(added["invited"], 1, "{added}");
+    let numbers: Vec<(String, Option<i32>)> =
+        sqlx::query_as("SELECT email, seller_number FROM event_invitations ORDER BY email")
+            .fetch_all(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(
+        numbers,
+        [
+            ("anna@test.example".to_owned(), None),
+            ("bea@test.example".to_owned(), Some(7))
+        ]
+    );
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn numbers_are_not_reserved_where_labels_do_not_show_them(db: PgPool) {
+    let s = setup(db).await;
+    exec!(&s.db, "UPDATE events SET features = '{}'");
+    let refused = s.reserve_until(Some(now_ms() + HOUR)).await;
+    assert!(refused.body.to_string().contains("invitation.noNumbers"));
+    let stranger = fixtures::session(&s.db, fixtures::user(&s.db, "Fremd").await).await;
+    let refused = s
+        .app
+        .mutation(
+            "invitationLists.reserveNumbers",
+            json!({ "eventId": s.event, "until": null }),
+            Some(&stranger),
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn chosen_sellers_come_along_and_conflicts_are_named(db: PgPool) {
+    let s = setup(db).await;
+    let mut ids = Vec::new();
+    for name in ["Anna", "Bea", "Cem", "Dana"] {
+        let user = fixtures::user(&s.db, name).await;
+        s.join(user, None).await.ok();
+        ids.push(user);
+    }
+    let mut spec = EventSpec::new("Neuer", s.organizer_id);
+    spec.features = json!({ "labelMark": "sellerNumber" });
+    let new = fixtures::event(&s.db, spec).await;
+    // Anna sells there already, Bea is excluded, Cem's number is taken
+    fixtures::role(&s.db, new, ids[0], "seller").await;
+    fixtures::event_seller(&s.db, new, ids[0], 3, false).await;
+    exec!(
+        &s.db,
+        "INSERT INTO event_exclusions (event_id, user_id) VALUES ($1, $2)",
+        new,
+        ids[1]
+    );
+    let preview = async |session: &str| {
+        s.app
+            .query(
+                "invitationLists.previewSource",
+                json!({ "fromEventId": s.event, "eventId": new }),
+                Some(session),
+            )
+            .await
+    };
+    let people = preview(&s.organizer).await.ok().body["value"].clone();
+    let conflicts: Vec<(&str, i64, &Value)> = people
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["name"].as_str().unwrap(),
+                p["number"].as_i64().unwrap(),
+                &p["conflict"],
+            )
+        })
+        .collect();
+    assert_eq!(
+        conflicts,
+        [
+            ("Anna", 1, &json!("known")),
+            ("Bea", 2, &json!("excluded")),
+            ("Cem", 3, &json!("numberTaken")),
+            ("Dana", 4, &Value::Null)
+        ]
+    );
+    let stranger = fixtures::session(&s.db, ids[0]).await;
+    assert_eq!(preview(&stranger).await.status, StatusCode::FORBIDDEN);
+
+    let stray = fixtures::user(&s.db, "Nie Dabei").await;
+    s.app
+        .mutation(
+            "invitationLists.addFromEvent",
+            json!({ "eventId": new, "fromEventId": s.event, "sellerIds": [ids[2], stray] }),
+            Some(&s.organizer),
+        )
+        .await
+        .ok();
+    let listed: Vec<(String, Option<i32>)> =
+        sqlx::query_as("SELECT email, seller_number FROM event_invitations WHERE event_id = $1")
+            .bind(new)
+            .fetch_all(&s.db)
+            .await
+            .unwrap();
+    assert_eq!(listed, [("cem@test.example".to_owned(), None)]);
+    // Nothing goes out by itself
+    s.send_due().await;
+    let sent = s.app.sent.lock().unwrap();
+    assert!(!sent.iter().any(|mail| mail.subject.contains("Neuer")));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_new_bazaar_takes_only_the_chosen_sellers_until_a_deadline(db: PgPool) {
+    let s = setup(db).await;
+    let mut ids = Vec::new();
+    for name in ["Anna", "Bea"] {
+        let user = fixtures::user(&s.db, name).await;
+        s.join(user, None).await.ok();
+        ids.push(user);
+    }
+    let create = async |label: &str, until: f64| {
+        let args = json!({
+            "title": "Frühjahrsbasar", "description": "D", "location": "Halle",
+            "startDate": now_ms() + 72.0 * HOUR, "endDate": now_ms() + 78.0 * HOUR,
+            "contactInfo": "orga@test.de", "categories": [], "services": [],
+            "visibility": "public", "commission": 10, "features": { "labelMark": label },
+            "takeOver": { "eventId": s.event, "team": false, "sellers": true,
+                          "sellerIds": [ids[1]], "numbersUntil": until },
+        });
+        s.app
+            .mutation("events.createEvent", args, Some(&s.organizer))
+            .await
+    };
+    let events = async || -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM events")
+            .fetch_one(&s.db)
+            .await
+            .unwrap()
+    };
+    // A deadline after the bazaar is refused, and no bazaar stays behind
+    let late = create("sellerNumber", now_ms() + 100.0 * HOUR).await;
+    assert_eq!(late.status, StatusCode::BAD_REQUEST, "{}", late.body);
+    assert_eq!(events().await, 1);
+
+    let until = (now_ms() + 24.0 * HOUR).round();
+    let created = create("sellerNumber", until).await.ok();
+    let new: Uuid = created.body["value"].as_str().unwrap().parse().unwrap();
+    let kept = async |event: Uuid| -> (Vec<(String, Option<i32>)>, Option<f64>) {
+        let listed = sqlx::query_as(
+            "SELECT email, seller_number FROM event_invitations WHERE event_id = $1",
+        )
+        .bind(event)
+        .fetch_all(&s.db)
+        .await
+        .unwrap();
+        let until = sqlx::query_scalar(
+            "SELECT (features->>'sellerNumbersUntil')::float8 FROM events WHERE id = $1",
+        )
+        .bind(event)
+        .fetch_one(&s.db)
+        .await
+        .unwrap();
+        (listed, until)
+    };
+    let bea = "bea@test.example".to_owned();
+    assert_eq!(kept(new).await, (vec![(bea.clone(), Some(2))], Some(until)));
+    // Labels without the number: the people come along, nothing is promised
+    let created = create("none", until).await.ok();
+    let new: Uuid = created.body["value"].as_str().unwrap().parse().unwrap();
+    assert_eq!(kept(new).await, (vec![(bea, None)], None));
 }

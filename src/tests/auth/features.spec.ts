@@ -99,6 +99,7 @@ test.describe('price offers', () => {
     await expect(offers.getByText('360,00 €')).toBeVisible();
     const offer370 = offers.locator('li').filter({ hasText: '370,00 €' });
     await offer370.getByRole('button', { name: 'Annehmen' }).click();
+    await seller.getByRole('alertdialog').getByRole('button', { name: 'Annehmen' }).click();
     await expectToast(seller, 'Vorschlag angenommen');
     await expect(offers.getByText('360,00 €')).toHaveCount(0);
 
@@ -107,7 +108,11 @@ test.describe('price offers', () => {
     await firstBuyer.goto(productPath);
     await expect(firstBuyer.getByText('Abgelehnt')).toBeVisible();
 
-    // Organizer sells with the accepted offer
+    // The buyer gets a code to show at the desk (#474)
+    await buyer.goto(productPath);
+    const code = (await buyer.getByText(/^\d{4}$/).textContent())!;
+
+    // The desk asks who buys, with name and code, before it sells at any price
     await login(page, ORGANIZER);
     await openProductInManagement(page, showcase.eventId, showcase.products.trekking);
     await page
@@ -115,7 +120,9 @@ test.describe('price offers', () => {
       .getByRole('button', { name: 'Zur Kasse', exact: true })
       .first()
       .click();
-    await page.getByLabel('Preis', { exact: true }).selectOption({ index: 1 });
+    await expect(page.getByTestId('checkout-agreed')).toContainText(`(Code ${code})`);
+    await expect(page.getByRole('button', { name: 'Verkauf abschließen' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Ja, 370,00 €' }).click();
     await page.getByLabel('370,00 € erhalten').check();
     await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
     await expect(page.getByText('1 Artikel verkauft')).toBeVisible();
@@ -192,7 +199,7 @@ test.describe('questions', () => {
 });
 
 test.describe('discounts and editing rules', () => {
-  test('accepted items are locked and discountable; returned items are editable without discount', async ({
+  test('accepted items are partly editable and discountable; returned items are editable without discount', async ({
     page,
   }, testInfo) => {
     const showcase = createShowcase(testInfo, 'Editing');
@@ -200,15 +207,15 @@ test.describe('discounts and editing rules', () => {
 
     // Kinderrad is handed in (available, 20 % discount)
     await page.goto(`/products/view/${showcase.products.kids}`);
-    await expect(page.getByText(/Gesperrt, solange der Artikel/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeDisabled();
+    await expect(page.getByText(/Der Artikel ist beim Basar angenommen/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
     await page.getByRole('button', { name: 'Rabatt anpassen' }).click();
     await expect(page.getByText('Maximal 30% Rabatt sind erlaubt.')).toBeVisible();
     await page.getByRole('button', { name: 'Abbrechen' }).click();
 
     // Laufrad was returned: editable again, no discount
     await page.goto(`/products/view/${showcase.products.balance}`);
-    await expect(page.getByText(/Gesperrt, solange der Artikel/)).toHaveCount(0);
+    await expect(page.getByText(/Der Artikel ist beim Basar angenommen/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Rabatt anpassen' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Bearbeiten' }).click();
     await page.waitForURL(`**/products/edit/${showcase.products.balance}`);

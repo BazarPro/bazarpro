@@ -33,6 +33,7 @@ pub fn check(field: &'static str, value: &str, previous: Option<&str>) -> AppRes
         "eventLocation" => "text.tooLong.eventLocation",
         "eventDescription" => "text.tooLong.eventDescription",
         "eventContact" => "text.tooLong.eventContact",
+        "eventWelcome" => "text.tooLong.eventWelcome",
         "itemTitle" => "text.tooLong.itemTitle",
         "itemDescription" => "text.tooLong.itemDescription",
         "personName" => "text.tooLong.personName",
@@ -56,9 +57,11 @@ mod tests {
             "eventLocation",
             "eventDescription",
             "eventContact",
+            "eventWelcome",
             "itemTitle",
             "itemDescription",
             "personName",
+            "address",
         ] {
             assert!(limit(field) > 0, "{field}");
         }

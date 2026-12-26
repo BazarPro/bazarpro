@@ -58,6 +58,7 @@ test('the bazaar menu follows the roadmap (#332)', async ({ page }) => {
     /Verkäufer/,
     /Helferplan/,
     /Artikel/,
+    /Reservierungen/,
     /Kasse/,
     /Abrechnung/,
     /Einstellungen/,
@@ -84,3 +85,32 @@ test('"Meine Artikel" on a bazaar page filters the items without editing them', 
   await expect(page.getByRole('button', { name: 'Artikel bei Basar bearbeiten' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bearbeitung abbrechen' })).toHaveCount(0);
 });
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 820, height: 1180 },
+]) {
+  test(`the tour marks the switch between selling and organizing at ${viewport.width} px (#494)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await login(page, SELLER);
+    await page.getByTestId('header-user-menu').click();
+    await page.getByRole('menuitem', { name: 'App-Rundgang starten' }).click();
+    await page.getByRole('button', { name: /Als Verkäufer teilnehmen/ }).click();
+    // The open menu hides the rest of the page from the accessibility tree
+    await page.locator('button', { hasText: /^Weiter$/ }).click();
+    await expect(page.getByText('Schritt 2 von 9')).toBeVisible();
+    // Only once the menu stands still: a mark measured while it slides in sits beside the switch
+    await expect(async () => {
+      const mark = await page.getByTestId('onboarding-highlight').boundingBox();
+      const target = await page
+        .getByRole('dialog')
+        .locator('[data-onboarding-id="sidebar-role-switch"]')
+        .boundingBox();
+      expect(mark!.x).toBeCloseTo(target!.x - 4, 0);
+      expect(mark!.y).toBeCloseTo(target!.y - 4, 0);
+      expect(mark!.width).toBeCloseTo(target!.width + 8, 0);
+    }).toPass({ timeout: 5000 });
+  });
+}

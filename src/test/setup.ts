@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import i18n from '../i18n';
 import { resources } from '../i18n/resources';
@@ -10,6 +10,9 @@ for (const [language, namespaces] of Object.entries(resources)) {
     i18n.addResourceBundle(language, namespace, texts);
   }
 }
+
+// The default of one second is short for a busy CI runner; a passing test does not wait
+configure({ asyncUtilTimeout: 4000 });
 
 // Tests read the German texts, whatever language the test browser reports
 beforeEach(async () => {

@@ -12,7 +12,7 @@ import { WalkInBadge } from '../../../../components/walkIn/WalkInBadge';
 import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBadge';
 import { FeeGroupBadge } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
-import { useQuery } from '../../../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
@@ -26,7 +26,7 @@ import {
   TableRow,
 } from '../../../../components/ui/table';
 import {
-  CheckCircle2,
+  ListChecks,
   History,
   Mail,
   Phone,
@@ -38,6 +38,8 @@ import {
   Plus,
   Printer,
   BadgePercent,
+  ScanLine,
+  StickyNote,
 } from 'lucide-react';
 import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
@@ -45,6 +47,7 @@ import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Button } from '../../../../components/ui/button';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
+import { headcount } from '../../../../lib/headcount';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,14 +64,23 @@ import {
   type HelperAction,
 } from '../../../../components/helpers/HelperRoleDialog';
 import { HelperRoles } from '../../../../components/helpers/HelperRoles';
-import { rightsOf } from '../../../../components/helpers/volunteerNames';
+import { helpsOnly, rightsOf } from '../../../../components/helpers/volunteerNames';
 import { InviteDialog } from '../../../../components/invitations/InviteDialog';
 import { OpenInvitations } from '../../../../components/invitations/OpenInvitations';
 import { ExcludedBadge } from '../../../../components/participation/ExcludedBadge';
 import { RegistrationPanel } from '../../../../components/participation/RegistrationPanel';
 import { useTranslation } from 'react-i18next';
+import { ApplicationsBar } from '../../../../components/applications/ApplicationsBar';
 import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
+import { SellerInitials } from '../../../../components/sellers/SellerInitials';
+import { SettlementBadge } from '../../../../components/sellers/SettlementBadge';
+import { SellerSelectionBar } from '../../../../components/sellers/SellerSelectionBar';
+import { FeeGroupAssignDialog } from '../../../../components/sellers/FeeGroupAssignDialog';
+import { SellerDetailsSheet } from '../../../../components/sellers/details/SellerDetailsSheet';
+import { useSellerParam } from '../../../../components/sellers/details/useSellerParam';
+import { TeamScanner } from '../../../../components/scanner/LazyTeamScanner';
+import { Checkbox } from '../../../../components/ui/checkbox';
 import {
   HELPER_PERMISSIONS,
   type BroadcastAudience,
@@ -77,7 +89,8 @@ import {
 
 const NO_LABELS: Id<'products'>[] = [];
 
-type SellerFilter = 'all' | 'open' | 'paid' | 'helpers' | 'withoutItems';
+const SELLER_FILTERS = ['all', 'open', 'paid', 'helpers', 'withoutItems'] as const;
+type SellerFilter = (typeof SELLER_FILTERS)[number];
 
 /** All sellers, those without a group, or the id of one fee group */
 type GroupFilter = 'all' | 'none' | (string & {});
@@ -90,11 +103,13 @@ export function SellerManagementPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
-  // The settlement opens this page on the sellers still to be paid
+  // The settlement and the overview open this page on the sellers still to be paid
   const location = useLocation();
-  const [activeFilter, setActiveFilter] = useState<SellerFilter>(
-    () => (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all'
-  );
+  const [activeFilter, setActiveFilter] = useState<SellerFilter>(() => {
+    const linked = new URLSearchParams(location.search).get('filter') as SellerFilter | null;
+    if (linked && SELLER_FILTERS.includes(linked)) return linked;
+    return (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all';
+  });
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [walkInDialogOpen, setWalkInDialogOpen] = useState(false);
@@ -109,6 +124,12 @@ export function SellerManagementPage() {
   );
 
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
+  const details = useSellerParam();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  // Several sellers for one fee group; outlives a change of the filter
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<Id<'users'>>>(new Set());
+  const [assignOpen, setAssignOpen] = useState(false);
 
   const event = useQuery(api.events.getEvent, { id: eventId as Id<'events'> });
   // Writing to all sellers and appointing helpers stays with the organizer (and admins),
@@ -124,6 +145,11 @@ export function SellerManagementPage() {
   const vendors = useQuery(api.eventRoles.getVendorsForEvent, {
     eventId: eventId as Id<'events'>,
   }) as VendorWithCalculations[] | undefined;
+  const notes = useOptionalQuery(
+    api.sellerNotes.listForEvent,
+    canManage ? { eventId: eventId as Id<'events'> } : 'skip'
+  );
+  const withNote = useMemo(() => new Set(notes?.map((entry) => entry.sellerId)), [notes]);
   // Only universal labels bring a sorting code along: one sheet for each seller's basket
   const sortSheetSellers = (vendors ?? []).flatMap((v) =>
     v.sortCode === undefined
@@ -196,7 +222,9 @@ export function SellerManagementPage() {
     // The helpers are filtered by role instead
     if (activeFilter === 'helpers') {
       // Nothing more to filter
-    } else if (shownGroupFilter === 'none') result = result.filter((v) => !v.feeGroup);
+    } else if (shownGroupFilter === 'none') {
+      result = result.filter((v) => !v.feeGroup && !helpsOnly(v));
+    }
     // Unchecked self-declarations first: they hold up the intake
     else if (shownGroupFilter !== 'all') {
       result = result
@@ -220,14 +248,71 @@ export function SellerManagementPage() {
   }, [vendors, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const withoutItems = (vendors ?? []).filter((v) => v.withoutItems).length;
+  const sellerCount = (vendors ?? []).filter((v) => v.sells).length;
+  const helperCount = (vendors ?? []).filter((v) => v.isHelper).length;
   const openBroadcast = (audience: BroadcastAudience) => {
     setBroadcastAudience(audience);
     setBroadcastOpen(true);
   };
 
-  const handleSelectVendor = (vendorId: Id<'users'>) => {
-    navigate(`/events/view/${eventId}/products?vendor=${vendorId}`);
+  // Shift groups are earned by finished shifts, nobody is put into them
+  const canAssign = canBroadcast && feeGroups.some((group) => group.assignment !== 'shifts');
+  const selecting = selectMode && canAssign;
+  // A fee group is for who sells: helpers without a seller number are left out
+  const selectable = filteredVendors.filter((v) => !helpsOnly(v));
+  const selected = (vendors ?? []).filter((v) => selectedIds.has(v._id));
+  const shownSelected = filteredVendors.filter((v) => selectedIds.has(v._id)).length;
+  const toggle = (vendorId: Id<'users'>) =>
+    setSelectedIds((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(vendorId)) next.add(vendorId);
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
   };
+
+  const handleSelectVendor = (vendorId: Id<'users'>) => {
+    if (!selecting) details.open(vendorId);
+    else if (selectable.some((v) => v._id === vendorId)) toggle(vendorId);
+  };
+  // The name is the row's button, so the keyboard gets there, too
+  const nameButton = (v: VendorWithCalculations) =>
+    selecting ? (
+      <span className="break-words font-medium">{v.name}</span>
+    ) : (
+      <button
+        type="button"
+        data-seller-trigger={v._id}
+        aria-haspopup="dialog"
+        className="break-words rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleSelectVendor(v._id);
+        }}
+      >
+        {v.name}
+      </button>
+    );
+  const selectBox = (v: VendorWithCalculations) =>
+    !helpsOnly(v) && (
+      <Checkbox
+        className="size-5"
+        checked={selectedIds.has(v._id)}
+        aria-label={t('sellerSelection.select', { name: v.name })}
+        onClick={(e) => e.stopPropagation()}
+        onCheckedChange={() => toggle(v._id)}
+      />
+    );
+  const noteMark = (v: VendorWithCalculations) =>
+    withNote.has(v._id) && (
+      <StickyNote
+        role="img"
+        aria-label={t('sellerNote.has')}
+        className="size-3.5 shrink-0 text-muted-foreground"
+      />
+    );
 
   const pendingGroups =
     activeFilter === 'helpers' || shownGroupFilter === 'all' || shownGroupFilter === 'none'
@@ -253,6 +338,7 @@ export function SellerManagementPage() {
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
         title={t('sellers.title')}
+        description={vendors && headcount(t, sellerCount, helperCount)}
         actions={
           // Phones: one line, the main action wide, the others as icons
           <div className="flex gap-2 sm:flex-wrap">
@@ -295,44 +381,46 @@ export function SellerManagementPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button className="gap-2 max-sm:flex-1">
-                  <Plus className="h-4 w-4" /> {t('sellers.add')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {can('intake') && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => setWalkInDialogOpen(true)}
-                  >
-                    <UserPlus className="mr-2 h-4 w-4" /> {t('sellers.walkIn')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
-                    <ShieldCheck className="mr-2 h-4 w-4" /> {t('sellers.addHelper')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => setInviteOpen(true)}
-                  >
-                    <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
-                  </DropdownMenuItem>
-                )}
-                {canManageHelpers && (
-                  <DropdownMenuItem
-                    disabled={!!event && event.endDate < Date.now()}
-                    onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
-                  >
-                    <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {(can('intake') || canManageHelpers) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button className="gap-2 max-sm:flex-1">
+                    <Plus className="h-4 w-4" /> {t('sellers.add')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {can('intake') && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => setWalkInDialogOpen(true)}
+                    >
+                      <UserPlus className="mr-2 h-4 w-4" /> {t('sellers.walkIn')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
+                      <ShieldCheck className="mr-2 h-4 w-4" /> {t('sellers.addHelper')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => setInviteOpen(true)}
+                    >
+                      <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
+                    </DropdownMenuItem>
+                  )}
+                  {canManageHelpers && (
+                    <DropdownMenuItem
+                      disabled={!!event && event.endDate < Date.now()}
+                      onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                    >
+                      <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         }
       />
@@ -341,19 +429,16 @@ export function SellerManagementPage() {
         <RegistrationPanel
           event={event}
           canSwitch={canBroadcast}
-          sellers={vendors?.filter((v) => !v.isHelper).length}
+          sellers={vendors && sellerCount}
         />
       )}
+
+      {canBroadcast && event && <ApplicationsBar event={event} />}
 
       {canBroadcast && (
         <RegularsBar
           eventId={eventId as Id<'events'>}
-          offer={
-            !!event &&
-            event.startDate > Date.now() &&
-            !!vendors &&
-            !vendors.some((vendor) => !vendor.isHelper)
-          }
+          offer={!!event && event.startDate > Date.now() && !!vendors && sellerCount === 0}
         />
       )}
 
@@ -361,14 +446,14 @@ export function SellerManagementPage() {
         <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-4">
         <Tabs
           value={activeFilter}
           onValueChange={(v) => setActiveFilter(v as SellerFilter)}
-          className="w-full sm:w-auto"
+          className="w-full sm:w-auto sm:shrink-0"
         >
           {/* Phones: one row to swipe, a fade at the edge says so */}
-          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-5">
+          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 *:sm:px-3">
             <TabsTrigger value="all">{t('sellers.all')}</TabsTrigger>
             <TabsTrigger value="open">{t('sellers.open')}</TabsTrigger>
             <TabsTrigger value="paid">{t('sellers.paid')}</TabsTrigger>
@@ -414,7 +499,7 @@ export function SellerManagementPage() {
           {activeFilter !== 'helpers' && feeGroups.length > 0 && (
             <NativeSelect
               aria-label={t('sellerFeeGroup.filter')}
-              className="w-full sm:w-52"
+              className="w-full sm:w-44"
               value={shownGroupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
             >
@@ -432,12 +517,36 @@ export function SellerManagementPage() {
               <option value="none">{t('sellerFeeGroup.none')}</option>
             </NativeSelect>
           )}
-          <SearchInput
-            className="w-full sm:w-72"
-            placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+          <div className="flex w-full gap-2 sm:w-auto">
+            <SearchInput
+              className="min-w-0 flex-1 sm:w-56 sm:flex-none"
+              placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t('scanner.sellerTitle')}
+              title={t('scanner.sellerTitle')}
+              onClick={() => setScannerOpen(true)}
+            >
+              <ScanLine className="h-4 w-4" />
+            </Button>
+            {canAssign && (
+              <Button
+                variant="outline"
+                size="icon"
+                aria-pressed={selecting}
+                aria-label={t('sellerSelection.start')}
+                title={t('sellerSelection.startHint')}
+                className={cn(selecting && 'border-primary bg-primary/10 text-primary')}
+                onClick={() => (selecting ? stopSelecting() : setSelectMode(true))}
+              >
+                <ListChecks className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -463,6 +572,7 @@ export function SellerManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                {selecting && <TableHead className="w-10" />}
                 <TableHead>{t('sellers.participant')}</TableHead>
                 {showData && <TableHead>{t('sellers.details')}</TableHead>}
                 {showAmounts && (
@@ -477,7 +587,9 @@ export function SellerManagementPage() {
               {filteredVendors.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={3 + [showData, showAmounts, showRoles].filter(Boolean).length}
+                    colSpan={
+                      3 + [selecting, showData, showAmounts, showRoles].filter(Boolean).length
+                    }
                     className="h-32 text-center text-muted-foreground italic"
                   >
                     {vendors ? (
@@ -494,20 +606,27 @@ export function SellerManagementPage() {
                     <TableRow
                       key={v._id}
                       className="cursor-pointer hover:bg-muted/50 transition-colors group"
+                      data-state={selecting && selectedIds.has(v._id) ? 'selected' : undefined}
                       onClick={() => handleSelectVendor(v._id)}
                     >
+                      {selecting && <TableCell>{selectBox(v)}</TableCell>}
                       <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-3">
                           <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center text-primary shrink-0">
-                            {isOwner ? <Crown className="h-5 w-5" /> : <Initials name={v.name} />}
+                            {isOwner ? (
+                              <Crown className="h-5 w-5" />
+                            ) : (
+                              <SellerInitials name={v.name} />
+                            )}
                           </div>
                           <div className="flex flex-col min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                              <span className="font-medium">{v.name}</span>
+                              {nameButton(v)}
                               <SellerNumberBadge number={v.sellerNumber} />
                               {v.managedByEventId && <WalkInBadge />}
                               {v.excluded && <ExcludedBadge exclusion={v.excluded} />}
                               <FeeGroupBadge group={v.feeGroup} />
+                              {noteMark(v)}
                             </div>
                             {/* Mail and phone follow in the next column */}
                             {v.managedByEventId && (
@@ -537,12 +656,12 @@ export function SellerManagementPage() {
                       {showAmounts && (
                         <TableCell className="text-right">
                           <div className="font-medium tabular-nums">
-                            {formatPrice(v.totalRevenue)} €
+                            {!helpsOnly(v) && `${formatPrice(v.totalRevenue)} €`}
                           </div>
                         </TableCell>
                       )}
                       <TableCell className="text-center">
-                        <SettlementBadge vendor={v} />
+                        {!helpsOnly(v) && <SettlementBadge vendor={v} />}
                       </TableCell>
                       {showRoles && (
                         <TableCell className="min-w-40 whitespace-normal text-center">
@@ -586,21 +705,25 @@ export function SellerManagementPage() {
               return (
                 <div
                   key={v._id}
-                  className="flex flex-col gap-3 bg-card border rounded-xl p-4 shadow-xs"
+                  className={cn(
+                    'flex cursor-pointer flex-col gap-3 bg-card border rounded-xl p-4 shadow-xs',
+                    selecting && selectedIds.has(v._id) && 'border-primary'
+                  )}
                   onClick={() => handleSelectVendor(v._id)}
                 >
                   <div className="flex justify-between items-start gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="h-10 w-10 shrink-0 bg-primary/10 rounded-full flex items-center justify-center text-primary">
-                        {isOwner ? <Crown className="h-6 w-6" /> : <Initials name={v.name} />}
+                        {isOwner ? <Crown className="h-6 w-6" /> : <SellerInitials name={v.name} />}
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="break-words font-medium">{v.name}</span>
+                          {nameButton(v)}
                           <SellerNumberBadge number={v.sellerNumber} />
                           {v.managedByEventId && <WalkInBadge />}
                           {v.excluded && <ExcludedBadge exclusion={v.excluded} />}
                           <FeeGroupBadge group={v.feeGroup} />
+                          {noteMark(v)}
                           {isOwner && <Crown className="h-3.5 w-3.5 text-primary" />}
                           {v.isHelper && !isOwner && (
                             <ShieldCheck className="h-3.5 w-3.5 text-primary" />
@@ -618,23 +741,31 @@ export function SellerManagementPage() {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    {selecting ? (
+                      selectBox(v)
+                    ) : (
+                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 pt-2 border-t">
-                    {showAmounts && (
-                      <div>
-                        <div className="text-xs text-muted-foreground">{t('sellers.revenue')}</div>
-                        <div className="text-base font-semibold tabular-nums">
-                          {formatPrice(v.totalRevenue)} €
+                  {!helpsOnly(v) && (
+                    <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                      {showAmounts && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            {t('sellers.revenue')}
+                          </div>
+                          <div className="text-base font-semibold tabular-nums">
+                            {formatPrice(v.totalRevenue)} €
+                          </div>
                         </div>
+                      )}
+                      <div className={cn(showAmounts && 'text-right')}>
+                        <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
+                        <SettlementBadge vendor={v} />
                       </div>
-                    )}
-                    <div className={cn(showAmounts && 'text-right')}>
-                      <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                      <SettlementBadge vendor={v} />
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })
@@ -642,10 +773,56 @@ export function SellerManagementPage() {
         </div>
       </div>
 
+      {selecting && (
+        <SellerSelectionBar
+          count={selected.length}
+          hidden={selected.length - shownSelected}
+          moreHits={selectable.length > shownSelected}
+          onSelectHits={() =>
+            setSelectedIds((ids) => new Set([...ids, ...selectable.map((v) => v._id)]))
+          }
+          onClear={() => setSelectedIds(new Set())}
+          onAssign={() => setAssignOpen(true)}
+          onStop={stopSelecting}
+        />
+      )}
+
       {canManageHelpers && <OpenInvitations eventId={eventId as Id<'events'>} />}
 
       <BroadcastList eventId={eventId as Id<'events'>} title={t('sellers.sentMessages')} />
 
+      <SellerDetailsSheet
+        eventId={eventId as Id<'events'>}
+        event={event}
+        sellerId={details.sellerId}
+        onClose={details.close}
+        vendors={vendors}
+        plan={plan}
+        can={can}
+        onEditRights={
+          canManageHelpers
+            ? (vendor) => setHelperAction({ mode: vendor.ownPermissions ? 'edit' : 'add', vendor })
+            : undefined
+        }
+      />
+      <TeamScanner
+        eventId={eventId as Id<'events'>}
+        open={scannerOpen}
+        onOpenChange={setScannerOpen}
+        onSeller={details.open}
+      />
+      {canAssign && event && (
+        <FeeGroupAssignDialog
+          eventId={eventId as Id<'events'>}
+          sellerIds={selected.map((v) => v._id)}
+          vendors={vendors ?? []}
+          groups={feeGroups}
+          commission={event.commission}
+          open={assignOpen}
+          onOpenChange={setAssignOpen}
+          onDone={stopSelecting}
+        />
+      )}
       <BroadcastDialog
         eventId={eventId as Id<'events'>}
         initialAudience={broadcastAudience}
@@ -692,44 +869,5 @@ export function SellerManagementPage() {
         onActionChange={setHelperAction}
       />
     </div>
-  );
-}
-
-/** Where the seller stands in the settlement; green once there is nothing left to do. */
-function SettlementBadge({ vendor }: { vendor: VendorWithCalculations }) {
-  const { t } = useTranslation('organizer');
-  const { settlement, hasMoney } = vendor;
-  if (settlement === 'settled' || settlement === 'clear') {
-    return (
-      <Badge variant="success" className="gap-1.5 whitespace-nowrap">
-        <CheckCircle2 className="h-3 w-3" />{' '}
-        {hasMoney ? t('sellers.paid') : t('sellers.nothingOpen')}
-      </Badge>
-    );
-  }
-  // The usual states: quiet text, only what happened stands out
-  return (
-    <span className="whitespace-nowrap text-sm text-muted-foreground">
-      {settlement === 'itemsLeft'
-        ? t('sellers.itemsLeft')
-        : settlement === 'nothingHandedIn'
-          ? t('sellers.nothingHandedIn')
-          : t('sellers.open')}
-    </span>
-  );
-}
-
-/** "Lena Hoffmann" → "LH": tells the rows apart better than one icon for everybody */
-function Initials({ name }: { name?: string }) {
-  const letters = (name ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .filter((letter) => /\p{L}/u.test(letter));
-  const text = (letters.length > 1 ? letters[0] + letters[letters.length - 1] : letters[0]) ?? '?';
-  return (
-    <span aria-hidden="true" className="font-display text-sm font-bold">
-      {text.toUpperCase()}
-    </span>
   );
 }

@@ -1,4 +1,20 @@
-import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
+import type { ExtraDate } from '../../shared/eventFeatures';
+import type {
+  Attendee,
+  OpenSlot,
+  OwnSlotBooking,
+  SlotEvent,
+  SlotPurpose,
+  SlotReservation,
+  TeamSlot,
+} from '../../shared/timeSlots';
+import type {
+  GuestPlan,
+  GuestSignup,
+  GuestWish,
+  VolunteerAction,
+  VolunteerPlan,
+} from '../../shared/volunteers';
 /**
  * Types of the backend functions and documents, the contract between app and backend
  * (backend/src/modules). Generated once from the former Convex definitions; keep it in
@@ -9,18 +25,28 @@ import type { VolunteerAction, VolunteerPlan } from '../../shared/volunteers';
 
 import type { CategoryField, DescribedAttribute } from '../../shared/categoryFields';
 import type { FeeGroup } from '../../shared/feeGroups';
-import type { EventProductStatus, HelperPermission, LabelMark } from '../../shared/constants';
+import type {
+  BroadcastAudience,
+  EventProductStatus,
+  ItemStatus,
+  HelperPermission,
+  LabelMark,
+  Locale,
+  NotificationCategory,
+} from '../../shared/constants';
 
 export type TableName =
   | '_storage'
   | 'categories'
   | 'contactMessages'
+  | 'documents'
   | 'eventBroadcasts'
   | 'eventLocationCategories'
   | 'eventProducts'
   | 'eventRole'
   | 'eventSeller'
   | 'eventInvitations'
+  | 'eventApplications'
   | 'events'
   | 'featureFlags'
   | 'messages'
@@ -30,6 +56,7 @@ export type TableName =
   | 'products'
   | 'purchase'
   | 'reports'
+  | 'reservations'
   | 'sitePages'
   | 'users';
 
@@ -40,6 +67,25 @@ export type Doc<T extends keyof Docs> = Docs[T];
 
 /** A service a bazaar may offer (#256); events store `name`. */
 export type EventService = { name: string; nameEn?: string };
+
+/** Items of a bazaar with the same category and size (#424). */
+export type SetupCount = {
+  categoryId: Id<'categories'>;
+  size?: string;
+  /** All but rejected ones */
+  registered: number;
+  /** Handed in, whatever became of them */
+  accepted: number;
+};
+
+/** How many items a seller may bring to a bazaar and has there (#426). */
+export type ItemPlaces = {
+  /** Missing: no limit per seller */
+  limit?: number;
+  taken: number;
+  /** A main category counts its sub-categories too */
+  categories: { categoryId: Id<'categories'>; limit: number; taken: number }[];
+};
 
 /** Names of a category in other languages; `label` counts where one is missing. */
 export type CategoryTranslations = { en?: string | undefined };
@@ -119,11 +165,17 @@ export interface Docs {
           priceOffers?: boolean | undefined;
           questionsDuringEventOnly?: boolean | undefined;
           photosOptional?: boolean | undefined;
+          donations?: boolean | undefined;
+          donationPurpose?: string | undefined;
           volunteerPlan?: boolean | undefined;
+          timeSlots?: boolean | undefined;
+          extraDates?: ExtraDate[] | undefined;
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
           maxItemsPerSeller?: number | undefined;
           maxItemsTotal?: number | undefined;
+          /** By category id (#426) */
+          maxItemsPerCategory?: Record<string, number> | undefined;
           labelFormat?: 'small' | 'standard' | undefined;
           priceOnLabel?: boolean | undefined;
           labelMark?: LabelMark | undefined;
@@ -135,7 +187,12 @@ export interface Docs {
           purchaseProofs?: ProofSettings;
           fixedSellerData?: boolean | undefined;
           cardPayments?: boolean | undefined;
+          bankTransfer?: boolean | undefined;
           directSale?: boolean | undefined;
+          reservations?: boolean | undefined;
+          reservationsStartAt?: number | undefined;
+          reservationsEndAt?: number | undefined;
+          reservationsPickupUntil?: number | undefined;
           registrationOpen?: boolean | undefined;
           registrationStartsAt?: number | undefined;
           registrationEndsAt?: number | undefined;
@@ -325,7 +382,7 @@ export interface Docs {
     senderId: Id<'users'>;
     subject: string;
     body: string;
-    audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+    audience: BroadcastAudience;
     important: boolean;
     recipientIds: Id<'users'>[];
     createdAt: number;
@@ -372,14 +429,40 @@ export interface Docs {
   };
 }
 
+/** For the audience `helpers`: these shifts and supply lists, and who may use the cash desk */
+export type ChosenHelpers = { tasks: string[]; checkoutTeam: boolean };
+
+/** An attachment of a message or a document on the page of a bazaar */
+export type DocumentView = {
+  _id: Id<'documents'>;
+  title: string;
+  contentType: string;
+  size: number;
+};
+
+/** Answer of an upload: a private file that belongs to nothing yet */
+export type DocumentUpload = { fileId: string; contentType: string; size: number };
+
+/** A document of a form: saved already, or an upload */
+export type DocumentArgs = {
+  documentId?: Id<'documents'> | undefined;
+  fileId?: string | undefined;
+  title: string;
+};
+
 export type BroadcastView = {
-  audience?: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers' | undefined;
+  audience?: BroadcastAudience | undefined;
+  /** For the team: titles of the chosen shifts and supply lists */
+  tasks?: string[] | undefined;
+  checkoutTeam?: boolean | undefined;
   recipientCount?: number | undefined;
   subject: string;
   body: string;
   important: boolean;
   createdAt: number;
   _id: Id<'eventBroadcasts'>;
+  /** Left out when there are none */
+  attachments?: DocumentView[] | undefined;
 };
 
 /** A value of an item with the name of its field (in German and maybe English) */
@@ -467,6 +550,126 @@ export type PurchaseProof = {
   withdrawn?: boolean;
   buyer?: { name: string; email: string; address: string };
 };
+/** What was sold; a purchase is what one buyer took home, however many items */
+export type SalesTotals = {
+  revenue: number;
+  items: number;
+  purchases: number;
+  /** Items from before purchases were recorded: which were bought together is not known */
+  unassignedItems: number;
+};
+export type EventOverview = {
+  promoted: boolean;
+  /** Who sells; helpers count here only with items of their own (`sells`) */
+  sellers: number;
+  /** Who helps, by appointment or by shift */
+  helpers: number;
+  /** Only with a seller limit */
+  placesTaken?: number;
+  places?: number;
+  /** As the tabs of the item list count them */
+  items: {
+    total: number;
+    announced: number;
+    available: number;
+    /** Of the available ones those that stay as a donation */
+    released: number;
+    sold: number;
+    returned: number;
+    donated: number;
+  };
+  toSettle: number;
+  settled: number;
+  purchases: number;
+  itemsSold: number;
+  unassignedItems: number;
+  /** Missing without the right to the cash summary */
+  revenue?: number;
+  /** Items of offline sales that could not be booked: in no figure yet */
+  openConflicts: number;
+};
+export type CashierTakings = {
+  userId?: Id<'users'>;
+  /** Missing once the account is deleted, and while it has none */
+  name?: string;
+  deleted: boolean;
+  purchases: number;
+  items: number;
+  unassignedItems: number;
+  /** What came into the till; of a direct sale only the commission */
+  cash: number;
+  card: number;
+  /** When the last booking arrived, not when the buyer paid */
+  lastBookingAt?: number;
+};
+export type ComparedEvent = {
+  title: string;
+  startDate: number;
+  endDate: number;
+  /** Sales up to here count; missing: all of them */
+  until?: number;
+  sales: SalesTotals;
+};
+export type SalesComparison = {
+  asOf: number;
+  current: ComparedEvent;
+  earlier: ComparedEvent;
+  /** While the bazaar runs: how the earlier one ended */
+  earlierFinal?: SalesTotals;
+  openConflicts: number;
+};
+/** One purchase in the list of a bazaar (receipts.list) */
+export type ReceiptRow = {
+  _id: string;
+  number: string;
+  /** An item from before purchases were recorded */
+  single: boolean;
+  soldAt: number;
+  cashier?: string;
+  items: number;
+  cancelled: number;
+  /** The first few */
+  titles: string[];
+  total: number;
+};
+export type PurchaseReceipt = {
+  _id: string;
+  number: string;
+  eventTitle: string;
+  eventPlace: string;
+  soldAt: number;
+  paymentMethod: PaymentMethod;
+  cashier?: string;
+  single: boolean;
+  items: {
+    title: string;
+    /** For the team; not on the buyer's print */
+    sellerNumber?: number;
+    amount: number;
+    /** The price on the label, where the buyer paid less */
+    listPrice?: number;
+    /** ... because of the seller's discount */
+    discountPercent?: number;
+    /** ... because the price was agreed */
+    agreed?: boolean;
+    directSale: boolean;
+    cancelledAt?: number;
+  }[];
+  /** Without what was undone */
+  total: number;
+  /** Paid at an offline desk, but not booked: the team still has to settle it */
+  unbooked: { title: string; amount: number }[];
+};
+/** What the buyer gets of it, printed, as a PDF or behind the link of a reservation. */
+export type BuyerReceipt = Pick<
+  PurchaseReceipt,
+  'number' | 'eventTitle' | 'eventPlace' | 'soldAt' | 'paymentMethod' | 'total'
+> & {
+  items: Pick<
+    PurchaseReceipt['items'][number],
+    'title' | 'amount' | 'listPrice' | 'discountPercent' | 'agreed' | 'directSale' | 'cancelledAt'
+  >[];
+};
 export type ProofSelection = { productId: string; coding?: string };
 export type EventFeatures = {
   purchaseProofs?: ProofSettings;
@@ -478,11 +681,17 @@ export type EventFeatures = {
   questions: boolean;
   questionsDuringEventOnly: boolean;
   photosOptional: boolean;
+  donations: boolean;
+  donationPurpose?: string | undefined;
   volunteerPlan: boolean;
+  timeSlots: boolean;
+  extraDates?: ExtraDate[];
   publicCatalog: boolean;
   requiredFields?: string[] | undefined;
   maxItemsPerSeller?: number | undefined;
   maxItemsTotal?: number | undefined;
+  /** By category id (#426) */
+  maxItemsPerCategory?: Record<string, number> | undefined;
   labelFormat: 'small' | 'standard';
   priceOnLabel: boolean;
   labelMark: LabelMark;
@@ -493,12 +702,82 @@ export type EventFeatures = {
   privateSellersOnly: boolean;
   fixedSellerData: boolean;
   cardPayments: boolean;
+  bankTransfer?: boolean | undefined;
   directSale: boolean;
+  reservations: boolean;
+  reservationsStartAt?: number | undefined;
+  reservationsEndAt?: number | undefined;
+  reservationsPickupUntil?: number | undefined;
   registrationOpen?: boolean | undefined;
   registrationStartsAt?: number | undefined;
   registrationEndsAt?: number | undefined;
   itemRegistrationOpen?: boolean | undefined;
   itemRegistrationEndsAt?: number | undefined;
+};
+
+/** How a reservation ended. */
+export type ReservationEnd = 'pickedUp' | 'cancelled' | 'team' | 'expired' | 'lost';
+/** Why a reservation does not hold an item any more. */
+export type ReservationItemEnd = 'pickedUp' | 'sold' | 'returned' | 'removed' | 'team' | 'closed';
+
+/** What the link in the mail shows. */
+export type PublicReservation = {
+  status: 'pending' | 'confirmed' | 'packed' | ReservationEnd;
+  number?: number;
+  name: string;
+  confirmBy: number;
+  pickupUntil: number;
+  event: {
+    _id: Id<'events'>;
+    title: string;
+    place: string;
+    startDate: number;
+    endDate: number;
+  };
+  items: {
+    productId?: Id<'products'>;
+    title: string;
+    price?: number;
+    releasedAs?: ReservationItemEnd;
+  }[];
+  total: number;
+  /** Picked up: what was paid at the cash desk */
+  receipt?: Omit<BuyerReceipt, 'eventTitle' | 'eventPlace'>;
+};
+
+/** Entry of "my reservations" of an account. */
+export type MyReservation = Pick<PublicReservation, 'status' | 'number' | 'pickupUntil'> & {
+  _id: Id<'reservations'>;
+  itemCount: number;
+  eventTitle: string;
+  startDate: number;
+  endDate: number;
+};
+
+/** With the link of the mail, or signed in with its address */
+export type ReservationKey = { token: string } | { reservationId: Id<'reservations'> };
+
+export type TeamReservation = {
+  _id: Id<'reservations'>;
+  number: number;
+  name: string;
+  /** Only for who may see the contact data of sellers */
+  email?: string;
+  confirmedAt: number;
+  packedAt?: number;
+  closedAt?: number;
+  closedAs?: ReservationEnd;
+  items: {
+    productId?: Id<'products'>;
+    title: string;
+    price?: number;
+    image?: Id<'_storage'>;
+    sellerNumber?: number;
+    sortCode?: number;
+    locationLabel?: string;
+    internalNote?: string;
+    releasedAs?: ReservationItemEnd;
+  }[];
 };
 
 export type IntakeFee = { perItem: number; items: number; total: number };
@@ -529,10 +808,42 @@ export type ProductWithEvents = {
   unansweredQuestionCount?: number | undefined;
   isLocked: boolean;
   canDelete?: boolean | undefined;
+  /** Where the item is: its state at the bazaar that matters now */
   eventStatus?: string | undefined;
   isAvailable?: boolean | undefined;
   sale?: SaleInfo | undefined;
+  /** Kept by a bazaar as a donation (#423): like a sold item it is gone */
+  donated?: boolean | undefined;
+  /** Bazaars that may keep it as a donation when it does not sell */
+  donationEvents?: string[] | undefined;
 };
+
+/** The seller's item at one of its bazaars. */
+export type ProductEventStatus = {
+  eventId: Id<'events'>;
+  eventTitle: string;
+  status: ItemStatus;
+  endDate: number;
+};
+
+/** One of the seller's items at a bazaar with what happens to it unsold (#423). */
+export type DonationItem = {
+  productId: Id<'products'>;
+  title: string;
+  price: number;
+  image?: Id<'_storage'> | undefined;
+  size?: string | undefined;
+  status: EventProductStatus;
+  released: boolean;
+  autoReturned: boolean;
+  /** Its label was printed and no longer fits; false while there never was one */
+  reprint: boolean;
+  /** Neither sold, handed back nor donated yet */
+  changeable: boolean;
+};
+
+/** A pass for somebody else to pick up the unsold items (#420). */
+export type PickupPassState = 'valid' | 'expired' | 'revoked' | 'used';
 
 export type ProofItem = {
   /** Missing for a sold item whose product was deleted */
@@ -586,6 +897,8 @@ export type SettlementSale = {
   category: string;
   sellerNumber?: number | undefined;
   listPrice: number;
+  /** The seller's discount, when the item was sold with one */
+  discountPercent?: number | undefined;
   totalAmount: number;
   priceSource: SaleInfo['priceSource'];
   commission: number;
@@ -631,6 +944,8 @@ export type SaleInfo = {
 
 export type TargetInfo = {
   label: string;
+  /** The item a question was asked about */
+  productTitle?: string | undefined;
   path?: string | undefined;
   ownerId?: Id<'users'> | undefined;
   ownerName?: string | undefined;
@@ -689,6 +1004,8 @@ export type VendorWithCalculations = {
   /** Direct sales: what the seller got from the buyers and keeps; not in the payout */
   receivedDirectly: number;
   paid: boolean;
+  /** Settled by bank transfer, not from the cash box (#421) */
+  paidByTransfer?: boolean | undefined;
   /**
    * Where the seller stands in the settlement (#330): settled, money still due, only unsold
    * items to give back, nothing open any more, or never handed anything in
@@ -701,6 +1018,11 @@ export type VendorWithCalculations = {
   /** The viewer may not see the seller's amounts (right `sellerData`): they are 0 */
   amountsHidden?: boolean | undefined;
   isHelper: boolean;
+  /**
+   * Counts among the sellers. Helpers only with items of their own (#479): the others have no
+   * seller number, or one from when every helper got one
+   */
+  sells: boolean;
   /** What the helper may do, in person and by shifts; only for helpers */
   helperPermissions?: HelperPermission[] | undefined;
   /** The rights the organizer gave the helper in person; missing when not appointed */
@@ -724,6 +1046,83 @@ export type VendorWithCalculations = {
   withoutItems?: boolean | undefined;
 };
 
+/** How a seller gets the payout (#421) */
+export type PayoutMethod = 'cash' | 'transfer';
+
+export type BankAccount = { holder: string; iban: string };
+
+export type OwnPayout = {
+  /** Missing: not chosen yet */
+  method?: PayoutMethod | undefined;
+  /** In full: only the seller sees it */
+  account?: BankAccount | undefined;
+  /** The name in the profile, to start with */
+  name: string;
+  /** Why the choice is final for the seller; the team can still change it */
+  locked?: 'paid' | 'exported' | 'cash' | 'closed' | undefined;
+};
+
+export type SellerPayoutChoice = {
+  method?: PayoutMethod | undefined;
+  /** Missing for a transfer whose details cannot be used */
+  holder?: string | undefined;
+  /** Masked */
+  iban?: string | undefined;
+  exportedAt?: number | undefined;
+  /** The amount in that file; the payout may have changed since */
+  exportedAmount?: number | undefined;
+  /** Who of the team noted it; missing when the seller chose */
+  notedBy?: string | undefined;
+};
+
+/** A seller who gets or got money (#421, #429) */
+export type Payout = {
+  sellerId: Id<'users'>;
+  sellerNumber?: number | undefined;
+  name: string;
+  amount: number;
+  /**
+   * What happens to the money: into the file for the bank, in cash, not chosen yet, a
+   * transfer with unusable details, or already settled
+   */
+  group: 'transfer' | 'cash' | 'missing' | 'invalid' | 'paid';
+  holder?: string | undefined;
+  /** Masked */
+  iban?: string | undefined;
+  paidByTransfer: boolean;
+  /** When the seller was last in a file for the bank */
+  exportedAt?: number | undefined;
+  /** The amount in that file; the payout may have changed since */
+  exportedAmount?: number | undefined;
+  /** In a file with the current details: the next one leaves them out */
+  inFile: boolean;
+};
+
+export type PayoutOverview = {
+  title: string;
+  endDate: number;
+  /** When the amounts were computed */
+  asOf: number;
+  /** Otherwise every open payout is cash */
+  bankTransfer: boolean;
+  /** By seller number */
+  payouts: Payout[];
+  /** The account the money goes out from, masked */
+  payer?: BankAccount | undefined;
+  /** The latest files, newest first */
+  exports: {
+    _id: string;
+    createdAt: number;
+    /** Null when the account is gone */
+    createdBy?: string | null | undefined;
+    messageId: string;
+    payments: number;
+    total: number;
+  }[];
+  /** Only the organizer makes the file: it holds every full IBAN */
+  mayExport: boolean;
+};
+
 /** A seller's fee group as the team sees it (#302) */
 export type VendorFeeGroup = {
   /** Missing once paid out: then the group as settled */
@@ -735,6 +1134,31 @@ export type VendorFeeGroup = {
   byRole: boolean;
   /** The group the seller chose or was put in, when another one applies */
   chosen?: string | undefined;
+};
+
+/** Whom an assignment of a fee group changes, and whom it leaves out with the reason (#443) */
+export type FeeGroupAssignmentResult = {
+  /** `applies`: the cheaper group by the helper role or shifts that stays in effect */
+  changed: { sellerId: Id<'users'>; applies?: string | undefined }[];
+  skipped: {
+    sellerId: Id<'users'>;
+    reason: 'paidOut' | 'notSeller' | 'unchanged' | 'proofPending';
+  }[];
+};
+
+/** Who reads a note on a seller: only the team, or the seller as well (#435) */
+export type SellerNoteAudience = 'team' | 'seller';
+
+export type SellerNote = {
+  text: string;
+  version: string;
+  updatedAt: number;
+  /** Who wrote it last; missing when the account is gone */
+  updatedBy?: string | undefined;
+};
+
+export type SellerNotes = { sellerId: Id<'users'> } & {
+  [audience in SellerNoteAudience]?: SellerNote | undefined;
 };
 
 /** The signed-in seller's fee group at a bazaar (#302) */
@@ -775,6 +1199,8 @@ export interface InvitationListEntry {
   firstName?: string;
   lastName?: string;
   sellerNumber?: number;
+  /** They declined or the deadline has passed: the number is for others again */
+  numberReleased?: boolean;
   feeGroup?: string;
   status: InvitationStatus;
   sendAt?: number;
@@ -800,10 +1226,137 @@ export interface InvitationListAdded {
   renumbered: number;
 }
 
+/** Where an application for a place as seller stands (#419) */
+export type ApplicationStatus = 'open' | 'waiting' | 'accepted' | 'declined' | 'withdrawn';
+
+export interface EventApplication {
+  _id: Id<'eventApplications'>;
+  userId: Id<'users'>;
+  name?: string;
+  email?: string;
+  zipCode?: string;
+  city?: string;
+  status: Exclude<ApplicationStatus, 'withdrawn'>;
+  message?: string;
+  feeGroupId?: string;
+  appliedAt: number;
+  decidedAt?: number;
+  /** Earlier bazaars of the same organizer they sold at */
+  earlier: number;
+}
+
+/** A seller of an earlier bazaar, and what stands in the way of taking them over (#418) */
+export interface SourceSeller {
+  userId: Id<'users'>;
+  name: string;
+  number?: number;
+  /** Handed something in there */
+  active: boolean;
+  /** numberTaken: they come along with a new number */
+  conflict?: 'known' | 'excluded' | 'numberTaken';
+}
+
+/** What somebody waits for: bazaars to sell at, to shop at, or both (#487) */
+export type AlertInterest = 'sell' | 'shop' | 'both';
+
+/** The place somebody waits for bazaars around (#445) */
+export interface BazaarAlert {
+  /** As the search shows it: "89073", "6900 (AT)", "Ulm" */
+  place: string;
+  radiusKm: number;
+  interest: AlertInterest;
+  enabled: boolean;
+}
+
 export interface Api {
+  slots: {
+    forEvent: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { slots: OpenSlot[]; mine: OwnSlotBooking[] }
+    >;
+    entry: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { event: SlotEvent; slots: OpenSlot[] } | null
+    >;
+    book: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
+    cancel: FunctionReference<'mutation', { eventId: Id<'events'>; bookingId: string }, null>;
+    byToken: FunctionReference<'query', { token: string }, SlotReservation | null>;
+    confirm: FunctionReference<'mutation', { token: string }, null>;
+    cancelByToken: FunctionReference<'mutation', { token: string }, null>;
+    overview: FunctionReference<'query', { eventId: Id<'events'> }, TeamSlot[]>;
+    bookings: FunctionReference<'query', { eventId: Id<'events'>; slotId: string }, Attendee[]>;
+    find: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; text?: string; sellerId?: Id<'users'> },
+      Attendee[]
+    >;
+    setArrived: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; bookingId: string; arrived: boolean },
+      null
+    >;
+    add: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        purpose: SlotPurpose;
+        slots: { start: number; end: number }[];
+        capacity: number;
+      },
+      null
+    >;
+    edit: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; slotId: string; start: number; end: number; capacity: number },
+      null
+    >;
+    remove: FunctionReference<'mutation', { eventId: Id<'events'>; slotId: string }, null>;
+    addGuest: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; slotId: string; name: string },
+      null
+    >;
+    removeBooking: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; bookingId: string },
+      null
+    >;
+  };
   volunteers: {
     plan: FunctionReference<'query', { eventId: Id<'events'>; roster?: boolean }, VolunteerPlan>;
     change: FunctionReference<'mutation', { eventId: Id<'events'>; action: VolunteerAction }, null>;
+  };
+  /** Signing up for the volunteer plan without an account */
+  volunteerGuests: {
+    getLink: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { token: string; open: boolean; live: boolean } | null
+    >;
+    setLink: FunctionReference<'mutation', { eventId: Id<'events'>; open: boolean }, null>;
+    getByLink: FunctionReference<'query', { token: string }, GuestPlan | null>;
+    signUp: FunctionReference<
+      'mutation',
+      { token: string; name: string; email: string; wishes: GuestWish[]; locale?: Locale },
+      null
+    >;
+    getMine: FunctionReference<'query', { token: string }, GuestSignup | null>;
+    confirm: FunctionReference<'mutation', { token: string }, { joined: number; missed: string[] }>;
+    withdraw: FunctionReference<'mutation', { token: string; entryId: string }, null>;
+  };
+  /** Mails about new bazaars and opened registrations near a place (#445, #487) */
+  bazaarAlerts: {
+    getMine: FunctionReference<'query', EmptyObject, BazaarAlert | null>;
+    /** Switches the mails on as well */
+    save: FunctionReference<
+      'mutation',
+      { place: string; radiusKm: number; interest: AlertInterest },
+      null
+    >;
+    setEnabled: FunctionReference<'mutation', { enabled: boolean }, null>;
+    remove: FunctionReference<'mutation', EmptyObject, null>;
   };
   auth: {
     isAuthenticated: FunctionReference<'query', EmptyObject, boolean>;
@@ -820,9 +1373,18 @@ export interface Api {
       'query',
       {
         eventId: Id<'events'>;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+        audience: BroadcastAudience;
+        chosen?: ChosenHelpers;
       },
-      { recipients: number; left: number; importantLeft: number }
+      {
+        recipients: number;
+        /** For messages to helpers: sign-ups of people nobody can write to */
+        withoutAddress?: number;
+        /** Of these, sellers and helpers who cannot sign in and open files */
+        withoutAccount?: number;
+        left: number;
+        importantLeft: number;
+      }
     >;
     sendSellerBroadcast: FunctionReference<
       'mutation',
@@ -830,10 +1392,18 @@ export interface Api {
         eventId: Id<'events'>;
         subject: string;
         body: string;
-        audience: 'pickup' | 'all' | 'accepted' | 'withoutItems' | 'volunteers';
+        audience: BroadcastAudience;
+        chosen?: ChosenHelpers;
         important: boolean;
+        attachments?: DocumentArgs[];
       },
       number
+    >;
+    /** Where the mail of a message with files leads; null for everybody else */
+    getMessage: FunctionReference<
+      'query',
+      { id: Id<'eventBroadcasts'> },
+      (BroadcastView & { eventId: Id<'events'>; eventTitle: string }) | null
     >;
     getMyUnreadMessages: FunctionReference<
       'query',
@@ -841,6 +1411,9 @@ export interface Api {
       { [x: Id<'events'>]: UnreadMessages }
     >;
     listEventBroadcasts: FunctionReference<'query', { eventId: Id<'events'> }, BroadcastView[]>;
+  };
+  documents: {
+    discardUploads: FunctionReference<'mutation', { fileIds: string[] }, null>;
   };
   categories: {
     createCategory: FunctionReference<
@@ -926,6 +1499,8 @@ export interface Api {
     >;
   };
   eventProducts: {
+    /** Items per category and size, to plan the set-up (#424) */
+    getSetupCounts: FunctionReference<'query', { eventId: Id<'events'> }, SetupCount[]>;
     addProductToEvent: FunctionReference<
       'mutation',
       {
@@ -964,8 +1539,10 @@ export interface Api {
       { eventId: Id<'events'> },
       {
         productId: Id<'products'>;
-        status: EventProductStatus;
+        status: ItemStatus;
         discountPercent: number | undefined;
+        /** Left to the bazaar as a donation when it does not sell (#423) */
+        donationReleased?: boolean | undefined;
       }[]
     >;
     getFixedItemData: FunctionReference<
@@ -1015,6 +1592,14 @@ export interface Api {
         autoReturnedAt?: number | undefined;
         /** Returned by settling the seller; taking that back can restore it (#411) */
         returnedBySettlement?: boolean | undefined;
+        /** The seller leaves it to the bazaar as a donation when it does not sell (#423) */
+        donationReleased?: boolean | undefined;
+        /** The mark on its label does not fit that choice any more */
+        donationLabelOutdated?: boolean | undefined;
+        /** The team did not find it when giving back what was not sold (#495) */
+        missing?: boolean | undefined;
+        /** Taken in, and somebody reserved it or agreed a price */
+        reserved?: boolean | undefined;
         _id: Id<'products'>;
         _creationTime: number;
         moderation?: { hiddenAt: number; hiddenBy: Id<'users'>; reason: string } | undefined;
@@ -1098,6 +1683,8 @@ export interface Api {
           locale?: 'de' | 'en' | undefined;
         } | null;
         locationLabel: string | undefined;
+        /** Taken in, and somebody reserved it or agreed a price */
+        reserved: boolean;
         _id: Id<'eventProducts'>;
         _creationTime: number;
         discountPercent?: number | undefined;
@@ -1131,7 +1718,10 @@ export interface Api {
       'mutation',
       {
         locationCategoryId?: Id<'eventLocationCategories'> | undefined;
-        /** Sold only by purchases.*; rejecting has its own functions */
+        /**
+         * Sold only by purchases.*; rejecting has its own functions. `announced` takes back an
+         * acceptance: not once reserved, sold, handed back or settled (#469)
+         */
         status: 'announced' | 'available' | 'returned';
         eventProductId: Id<'eventProducts'>;
         /** The status the team saw; refused if the item has moved on since */
@@ -1190,6 +1780,12 @@ export interface Api {
       'mutation',
       { eventProductId: Id<'eventProducts'> },
       { success: boolean }
+    >;
+    /** Marks an unsold item nobody finds, or found again; its status and fees stay (#495) */
+    setMissing: FunctionReference<
+      'mutation',
+      { eventProductId: Id<'eventProducts'>; missing: boolean },
+      null
     >;
     /** The signed-in seller's items turned down at this bazaar, newest first */
     getMyRejections: FunctionReference<'query', { eventId: Id<'events'> }, MyRejection[]>;
@@ -1266,8 +1862,26 @@ export interface Api {
     >;
     addFromEvent: FunctionReference<
       'mutation',
-      { eventId: Id<'events'>; fromEventId: Id<'events'>; onlyActive: boolean },
+      {
+        eventId: Id<'events'>;
+        fromEventId: Id<'events'>;
+        onlyActive?: boolean;
+        /** Only these of its sellers */
+        sellerIds?: Id<'users'>[];
+      },
       InvitationListAdded
+    >;
+    /** Who can come along from an earlier bazaar; eventId: the bazaar they go to */
+    previewSource: FunctionReference<
+      'query',
+      { fromEventId: Id<'events'>; eventId?: Id<'events'> },
+      SourceSeller[]
+    >;
+    /** Until when the numbers wait; null: until the bazaar is over */
+    reserveNumbers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; until: number | null },
+      null
     >;
     /** null takes the plan back */
     plan: FunctionReference<
@@ -1279,6 +1893,54 @@ export interface Api {
     remove: FunctionReference<
       'mutation',
       { eventId: Id<'events'>; invitationIds: Id<'eventInvitations'>[] },
+      { count: number }
+    >;
+  };
+  eventApplications: {
+    apply: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        accessCode?: string | undefined;
+        privateSeller?: boolean | undefined;
+        feeGroupId?: string | undefined;
+        message?: string | undefined;
+      },
+      { success: boolean }
+    >;
+    withdraw: FunctionReference<'mutation', { eventId: Id<'events'> }, { success: boolean }>;
+    /** null for visitors; without status: never applied */
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        status?: ApplicationStatus;
+        appliedAt?: number;
+        /** What the team wrote with "waiting" or "declined" */
+        answer?: string;
+        invited: boolean;
+      } | null
+    >;
+    getMyApplications: FunctionReference<
+      'query',
+      EmptyObject,
+      {
+        event: Doc<'events'>;
+        status: Extract<ApplicationStatus, 'open' | 'waiting' | 'declined'>;
+        appliedAt: number;
+        answer?: string;
+      }[]
+    >;
+    /** For the organizer only */
+    list: FunctionReference<'query', { eventId: Id<'events'> }, EventApplication[]>;
+    decide: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        applicationIds: Id<'eventApplications'>[];
+        decision: 'accept' | 'wait' | 'decline';
+        message?: string | undefined;
+      },
       { count: number }
     >;
   };
@@ -1316,6 +1978,8 @@ export interface Api {
         lastName?: string;
         /** Kept for them from the bazaars before */
         sellerNumber?: number;
+        /** So long the number waits; without: until the bazaar is over */
+        sellerNumberUntil?: number;
         /** Name of the fee group the organizer put them in */
         feeGroup?: string;
         /** They said no; the link still lets them change their mind */
@@ -1356,7 +2020,8 @@ export interface Api {
         feeGroupId?: string | undefined;
         eventId: Id<'events'>;
       },
-      Id<'eventSeller'>
+      /** null: invited as helper, so there is no seller */
+      Id<'eventSeller'> | null
     >;
     removeSellerAndCoorganizerRoles: FunctionReference<'mutation', EmptyObject, false | null>;
     /** Unregisters every seller without items (#304); returns how many */
@@ -1365,6 +2030,8 @@ export interface Api {
       { eventId: Id<'events'>; message?: string | undefined },
       number
     >;
+    /** What the organizer tells those who are in (#447); null for everyone else */
+    getWelcome: FunctionReference<'query', { eventId: Id<'events'> }, string | null>;
     isEventSellerForEvent: FunctionReference<'query', { eventId: Id<'events'> }, boolean>;
     checkAccessCode: FunctionReference<
       'mutation',
@@ -1384,6 +2051,8 @@ export interface Api {
       {
         eventId: Id<'events'>;
         vendorUserId: Id<'users'>;
+        /** Unsold items the team keeps as a donation (#423); the others go back */
+        donatedProductIds?: Id<'products'>[] | undefined;
       },
       { returned: number }
     >;
@@ -1423,6 +2092,18 @@ export interface Api {
       'mutation',
       { eventId: Id<'events'>; sellerId: Id<'users'>; groupId: string | null },
       null
+    >;
+    /** What assigning a group to several sellers would change now (#443) */
+    previewAssignment: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[]; groupId: string | null },
+      FeeGroupAssignmentResult
+    >;
+    /** Puts several sellers in a group, or takes them out; leaves out whom it cannot change */
+    assignFeeGroupToSellers: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[]; groupId: string | null },
+      FeeGroupAssignmentResult
     >;
   };
   events: {
@@ -1472,11 +2153,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1488,7 +2175,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1556,11 +2248,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1572,7 +2270,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1642,11 +2345,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1658,7 +2367,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1728,11 +2442,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1744,7 +2464,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1785,8 +2510,12 @@ export interface Api {
       'query',
       { id: Id<'events'> },
       {
+        /** Only for the team */
+        welcomeText?: string;
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
+        /** Flyer, rules and the like on its page; left out when there are none */
+        documents?: DocumentView[];
         categoryLabels: string[];
         /** Places for items left on the whole market; only with maxItemsTotal */
         itemPlacesLeft?: number;
@@ -1824,11 +2553,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1840,7 +2575,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1876,6 +2616,8 @@ export interface Api {
       {
         coverImageUrl: string | null;
         eventMapImageUrl: string | null;
+        /** Flyer, rules and the like on its page; left out when there are none */
+        documents?: DocumentView[];
         categoryLabels: string[];
         /** Places for items left on the whole market; only with maxItemsTotal */
         itemPlacesLeft?: number;
@@ -1913,11 +2655,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -1929,7 +2677,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -1997,11 +2750,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2013,7 +2772,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2046,8 +2810,22 @@ export interface Api {
     createEvent: FunctionReference<
       'mutation',
       {
+        /** Files of its page; may name documents of an earlier bazaar */
+        documents?: DocumentArgs[] | undefined;
         /** People of an earlier bazaar: helpers join at once, sellers go on the list */
-        takeOver?: { eventId: Id<'events'>; team: boolean; sellers: boolean } | undefined;
+        takeOver?:
+          | {
+              eventId: Id<'events'>;
+              team: boolean;
+              sellers: boolean;
+              /** Only these of its sellers */
+              sellerIds?: Id<'users'>[];
+              /** So long their numbers wait for them */
+              numbersUntil?: number;
+            }
+          | undefined;
+        /** For those who joined, never for visitors (#447) */
+        welcomeText?: string | undefined;
         /** Published later, at publishAt */
         heldBack?: boolean | undefined;
         publishAt?: number | undefined;
@@ -2069,12 +2847,18 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               /** null clears it; left out, the stored value stays (older apps) */
               maxItemsTotal?: number | null | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2085,8 +2869,14 @@ export interface Api {
               privateSellersOnly?: boolean | undefined;
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
+              applications?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2117,6 +2907,10 @@ export interface Api {
     editEvent: FunctionReference<
       'mutation',
       {
+        /** Files of its page in their order; left out they stay */
+        documents?: DocumentArgs[] | undefined;
+        /** Empty removes it */
+        welcomeText?: string | undefined;
         coverImage?: Id<'_storage'> | undefined;
         eventMapImage?: Id<'_storage'> | undefined;
         /** Picture of the region of a bazaar for its region (#304), made by the app */
@@ -2135,12 +2929,18 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               /** null clears it; left out, the stored value stays (older apps) */
               maxItemsTotal?: number | null | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2151,8 +2951,14 @@ export interface Api {
               privateSellersOnly?: boolean | undefined;
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
+              applications?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2248,11 +3054,17 @@ export interface Api {
               priceOffers?: boolean | undefined;
               questionsDuringEventOnly?: boolean | undefined;
               photosOptional?: boolean | undefined;
+              donations?: boolean | undefined;
+              donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
+              timeSlots?: boolean | undefined;
+              extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
               maxItemsPerSeller?: number | undefined;
               maxItemsTotal?: number | undefined;
+              /** By category id (#426) */
+              maxItemsPerCategory?: Record<string, number> | undefined;
               labelFormat?: 'small' | 'standard' | undefined;
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
@@ -2264,7 +3076,12 @@ export interface Api {
               purchaseProofs?: ProofSettings;
               fixedSellerData?: boolean | undefined;
               cardPayments?: boolean | undefined;
+              bankTransfer?: boolean | undefined;
               directSale?: boolean | undefined;
+              reservations?: boolean | undefined;
+              reservationsStartAt?: number | undefined;
+              reservationsEndAt?: number | undefined;
+              reservationsPickupUntil?: number | undefined;
             }
           | undefined;
         sellerLogistics?:
@@ -2320,6 +3137,8 @@ export interface Api {
         /** Paid by card: on the organizer's account, not in the cash box */
         totalCardRevenue: number;
         cardSalesCount: number;
+        /** Paid out by bank transfer: from the account, not from the cash box (#421) */
+        totalTransferred?: number;
         salesCount: number;
         vendorsPaidCount: number;
         vendorsTotalCount: number;
@@ -2424,6 +3243,36 @@ export interface Api {
     move: FunctionReference<'mutation', { name: string; up: boolean }, null>;
     delete: FunctionReference<'mutation', { name: string }, null>;
   };
+  insights: {
+    getOverview: FunctionReference<'query', { eventId: Id<'events'> }, EventOverview>;
+    getCashiers: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        cashiers: CashierTakings[];
+        /** Sales whose cashier is not known */
+        unassigned?: CashierTakings;
+        totalCash: number;
+        totalCard: number;
+        openConflicts: number;
+      }
+    >;
+    getEarlierEvents: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { _id: Id<'events'>; title: string; startDate: number }[]
+    >;
+    compare: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        earlierEventId: Id<'events'>;
+        /** Asks again every minute: the earlier figures go on too */
+        minute?: number | undefined;
+      },
+      SalesComparison
+    >;
+  };
   instance: {
     checkSystem: FunctionReference<
       'mutation',
@@ -2502,8 +3351,98 @@ export interface Api {
           sortCode: number | undefined;
           size: string | undefined;
           price: number | undefined;
+          /** Unsold it stays as a donation (#423) */
+          donation?: boolean | undefined;
         }[];
       }
+    >;
+  };
+  donations: {
+    getMyItems: FunctionReference<'query', { eventId: Id<'events'> }, DonationItem[]>;
+    setReleased: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; productIds: Id<'products'>[]; released: boolean },
+      { updatedCount: number }
+    >;
+    confirm: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; productIds: Id<'products'>[] },
+      { donatedCount: number }
+    >;
+    undo: FunctionReference<
+      'mutation',
+      { eventProductId: Id<'eventProducts'> },
+      { success: boolean }
+    >;
+  };
+  pickupPasses: {
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        /** Unsold items still at the bazaar, without the released donations */
+        openCount: number;
+        possible: boolean;
+        pass?:
+          | {
+              state: PickupPassState;
+              createdAt: number;
+              validUntil: number;
+              usedAt?: number | undefined;
+              returnedCount?: number | undefined;
+            }
+          | undefined;
+      }
+    >;
+    /** The token is only in this answer */
+    create: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'> },
+      { token: string; validUntil: number }
+    >;
+    revoke: FunctionReference<'mutation', { eventId: Id<'events'> }, { success: boolean }>;
+    getByToken: FunctionReference<
+      'query',
+      { token: string },
+      {
+        state: PickupPassState;
+        eventTitle: string;
+        validUntil: number;
+        place?: string | undefined;
+        pickupStart?: number | undefined;
+        pickupEnd?: number | undefined;
+        sellerNumber?: number | undefined;
+      } | null
+    >;
+    check: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; token: string },
+      {
+        state: PickupPassState;
+        eventTitle: string;
+        sellerId: Id<'users'>;
+        sellerNumber?: number | undefined;
+        /** Missing from older backends, like `missingTitles` */
+        sellerName?: string | undefined;
+        validUntil: number;
+        usedAt?: number | undefined;
+        returnedCount?: number | undefined;
+        items: {
+          productId: Id<'products'>;
+          title: string;
+          image?: Id<'_storage'> | undefined;
+          locationLabel?: string | undefined;
+        }[];
+        /** Released donations: they stay at the bazaar */
+        donationCount: number;
+        /** Items the team did not find (#495): not handed over */
+        missingTitles?: string[] | undefined;
+      } | null
+    >;
+    handOver: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; token: string; productIds: Id<'products'>[] },
+      { returnedCount: number }
     >;
   };
   messages: {
@@ -2518,6 +3457,7 @@ export interface Api {
       'mutation',
       {
         email?: string | undefined;
+        locale?: 'de' | 'en' | undefined;
         reason: 'illegal' | 'fraud' | 'offensive' | 'personalData' | 'spam' | 'other';
         targetType: 'user' | 'event' | 'product' | 'question';
         targetId: string;
@@ -2558,6 +3498,7 @@ export interface Api {
         resolvedAt?: number | undefined;
         resolvedBy?: Id<'users'> | undefined;
         resolutionNote?: string | undefined;
+        reporterMessage?: string | undefined;
         status: 'open' | 'resolved' | 'dismissed';
         reason: 'illegal' | 'fraud' | 'offensive' | 'personalData' | 'spam' | 'other';
         createdAt: number;
@@ -2570,6 +3511,7 @@ export interface Api {
       'mutation',
       {
         note?: string | undefined;
+        reporterMessage?: string | undefined;
         status: 'resolved' | 'dismissed';
         reportId: Id<'reports'>;
       },
@@ -2580,6 +3522,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         productId: Id<'products'>;
       },
       null
@@ -2590,6 +3533,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         eventId: Id<'events'>;
       },
       null
@@ -2600,6 +3544,7 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
         questionId: Id<'productQuestions'>;
       },
       null
@@ -2609,6 +3554,9 @@ export interface Api {
       {
         reportId?: Id<'reports'> | undefined;
         reason: string;
+        reporterMessage?: string | undefined;
+        /** Hides the items and public questions of the account too */
+        hideContent?: boolean | undefined;
         userId: Id<'users'>;
       },
       null
@@ -2655,6 +3603,8 @@ export interface Api {
           answer?: string | undefined;
           answeredBy?: Id<'users'> | undefined;
           answeredAt?: number | undefined;
+          /** Hidden with the ban of the asker */
+          hiddenAt?: number | undefined;
           eventId: Id<'events'>;
           productId: Id<'products'>;
           createdAt: number;
@@ -2684,6 +3634,12 @@ export interface Api {
         questionCount: number;
         sellerEventCount: number;
         reportCount: number;
+        /** What a ban can hide, and the open reports about it */
+        visibleQuestionCount: number;
+        openContentReportCount: number;
+        /** What lifting the ban shows again */
+        banHidProducts: number;
+        banHidQuestions: number;
         history: {
           _id: Id<'moderationLog'>;
           _creationTime: number;
@@ -2781,7 +3737,7 @@ export interface Api {
     getMyNotificationPrefs: FunctionReference<
       'query',
       EmptyObject,
-      Record<'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer', boolean> | null
+      Record<NotificationCategory, boolean> | null
     >;
     updateMyNotificationPrefs: FunctionReference<
       'mutation',
@@ -2800,7 +3756,7 @@ export interface Api {
     getUnsubscribeInfo: FunctionReference<
       'query',
       {
-        category: 'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer';
+        category: NotificationCategory;
         token: string;
       },
       { category: string; subscribed: boolean; canLogIn: boolean } | null
@@ -2808,7 +3764,7 @@ export interface Api {
     unsubscribe: FunctionReference<
       'mutation',
       {
-        category: 'offers' | 'reminders' | 'sales' | 'questions' | 'buyer' | 'organizer';
+        category: NotificationCategory;
         token: string;
       },
       null
@@ -2867,6 +3823,69 @@ export interface Api {
       { keys: string; products: string }
     >;
   };
+  reservations: {
+    /** The items somebody holds right now, for the public list */
+    getReservedProducts: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
+    create: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        productIds: Id<'products'>[];
+        name: string;
+        email: string;
+        locale?: string;
+      },
+      { confirmBy: number }
+    >;
+    getByToken: FunctionReference<'query', { token: string }, PublicReservation | null>;
+    /** Of the account with the address, open ones first */
+    getMine: FunctionReference<'query', EmptyObject, MyReservation[]>;
+    getMyReservation: FunctionReference<
+      'query',
+      { reservationId: Id<'reservations'> },
+      PublicReservation | null
+    >;
+    confirm: FunctionReference<'mutation', ReservationKey, { number: number }>;
+    cancel: FunctionReference<'mutation', ReservationKey, { success: boolean }>;
+    listForTeam: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        pickupUntil: number;
+        /** Not confirmed yet */
+        pending: number;
+        reservations: TeamReservation[];
+      }
+    >;
+    /** Open ones for the cash desk, also part of the offline copy (`reservation` of items) */
+    getForDesk: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      {
+        _id: Id<'reservations'>;
+        number: number;
+        name: string;
+        until: number;
+        packed: boolean;
+        productIds: Id<'products'>[];
+      }[]
+    >;
+    setPacked: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'>; packed: boolean },
+      { success: boolean }
+    >;
+    cancelForTeam: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'> },
+      { success: boolean }
+    >;
+    releaseItem: FunctionReference<
+      'mutation',
+      { reservationId: Id<'reservations'>; productId: Id<'products'> },
+      { success: boolean }
+    >;
+  };
   offers: {
     makeOffer: FunctionReference<
       'mutation',
@@ -2874,13 +3893,15 @@ export interface Api {
         message?: string | undefined;
         productId: Id<'products'>;
         amount: number;
+        /** For an account without a name */
+        name?: string | undefined;
       },
       Id<'productOffers'>
     >;
     withdrawOffer: FunctionReference<'mutation', { offerId: Id<'productOffers'> }, null>;
     respondToOffer: FunctionReference<
       'mutation',
-      { offerId: Id<'productOffers'>; accept: boolean },
+      { offerId: Id<'productOffers'>; accept: boolean; amount?: number | undefined },
       null
     >;
     getOffersForProduct: FunctionReference<
@@ -2889,6 +3910,8 @@ export interface Api {
       {
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
@@ -2902,6 +3925,8 @@ export interface Api {
         offers: {
           _id: Id<'productOffers'>;
           amount: number;
+          /** What the buyer had proposed, when accepted at another price */
+          proposedAmount?: number | undefined;
           message: string | undefined;
           status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
           createdAt: number;
@@ -2916,10 +3941,14 @@ export interface Api {
       {
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
         buyerName: string;
+        /** Of an accepted offer: the buyer shows it at the cash desk */
+        code?: string;
       } | null
     >;
     /** The seller accepted the offer of someone else: no new ones */
@@ -2931,9 +3960,13 @@ export interface Api {
         buyerName: string;
         _id: Id<'productOffers'>;
         amount: number;
+        /** What the buyer had proposed, when accepted at another price */
+        proposedAmount?: number | undefined;
         message: string | undefined;
         status: 'pending' | 'rejected' | 'accepted' | 'withdrawn' | 'redeemed';
         createdAt: number;
+        /** What the buyer shows; missing in a copy from before it existed */
+        code?: string;
       }[]
     >;
   };
@@ -2966,6 +3999,22 @@ export interface Api {
   };
   products: {
     generateUploadUrl: FunctionReference<'mutation', EmptyObject, string>;
+    /** Items of a file for the own stock (#417); the same `requestId` adds them once */
+    importMyProducts: FunctionReference<
+      'mutation',
+      {
+        requestId: string;
+        items: {
+          title: string;
+          description: string;
+          condition: 'new' | 'very-good' | 'good' | 'ok';
+          productCategory: Id<'categories'>;
+          price: number;
+          attributes?: Record<string, string> | undefined;
+        }[];
+      },
+      number
+    >;
     addProduct: FunctionReference<
       'mutation',
       {
@@ -2998,6 +4047,8 @@ export interface Api {
         price: number;
         readyForSale: boolean;
         productId: Id<'products'>;
+        /** The bazaars it is announced for from now on; without it they stay */
+        eventIds?: Id<'events'>[] | undefined;
       },
       null
     >;
@@ -3066,7 +4117,8 @@ export interface Api {
           discountPercent?: number | undefined;
           discountRules?: DiscountRules | undefined;
           isLocked: boolean;
-          eventStatus?: string | undefined;
+          /** For its seller: the item at each of its bazaars, the one that matters now first */
+          eventStatuses?: ProductEventStatus[] | undefined;
           isAvailable?: boolean | undefined;
         })
       | null
@@ -3097,6 +4149,51 @@ export interface Api {
       { url: string }
     >;
     disconnect: FunctionReference<'mutation', EmptyObject, { success: boolean }>;
+  };
+  payouts: {
+    /** The own choice; null where the bazaar pays in cash only or the user does not sell */
+    getMine: FunctionReference<'query', { eventId: Id<'events'> }, OwnPayout | null>;
+    setMine: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; method: PayoutMethod; account?: BankAccount | undefined },
+      null
+    >;
+    /** Who still gets money and how; for whoever settles the sellers */
+    getOverview: FunctionReference<'query', { eventId: Id<'events'> }, PayoutOverview>;
+    /** One seller's choice for whoever settles them; null like `getMine` */
+    getForSeller: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; sellerId: Id<'users'> },
+      SellerPayoutChoice | null
+    >;
+    setForSeller: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        method: PayoutMethod;
+        account?: BankAccount | undefined;
+      },
+      null
+    >;
+    /** Cash for everyone of these who has not chosen or whose details are unusable */
+    payMissingInCash: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerIds: Id<'users'>[] },
+      { changed: number }
+    >;
+    /** The file for the online banking; only while number and sum are as previewed */
+    exportTransfers: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        payer?: BankAccount | undefined;
+        again?: boolean | undefined;
+        payments: number;
+        total: number;
+      },
+      { messageId: string; xml: string; payments: number; total: number }
+    >;
   };
   purchases: {
     sellProduct: FunctionReference<
@@ -3140,6 +4237,12 @@ export interface Api {
           offerId?: Id<'productOffers'> | undefined;
           negotiatedPrice?: number | undefined;
           eventProductId: Id<'eventProducts'>;
+          /** The reservation the item is picked up with */
+          reservationId?: Id<'reservations'> | undefined;
+          /** Sold to somebody else although this reservation holds it */
+          releaseReservationId?: Id<'reservations'> | undefined;
+          /** The price is agreed with this offer, but the item goes to somebody else */
+          releaseOfferId?: Id<'productOffers'> | undefined;
         }[];
         /** From the app: a retry after a lost reply returns the first sale */
         deskSaleId?: string | undefined;
@@ -3169,6 +4272,8 @@ export interface Api {
         discountPercent: number | undefined;
         listPrice: number;
         minimumPrice: number | undefined;
+        /** Held for somebody until `until`; without a number not confirmed yet */
+        reservation?: { _id: Id<'reservations'>; number?: number; name: string; until: number };
         sellerPaidOut: boolean;
         categoryId?: string;
         attributes: CategoryAttribute[];
@@ -3213,6 +4318,9 @@ export interface Api {
             paid: number;
             priceSource: 'list' | 'offer' | 'negotiated';
             offerId?: Id<'productOffers'> | undefined;
+            reservationId?: Id<'reservations'> | undefined;
+            /** Direct sale: the commission the desk took */
+            taken?: number | undefined;
           }[];
         }[];
       },
@@ -3238,11 +4346,23 @@ export interface Api {
         paymentMethod: PaymentMethod;
         cardTransactionCode?: string;
         resolvedAt?: number;
+        resolvedBy?: string;
+        /** Whether the buyer got the money back; missing where nobody was asked */
+        refunded?: boolean;
+        /** The buyer paid the seller, the desk took only the commission */
+        directSale?: boolean;
+        /** What the desk took; missing when not known */
+        taken?: number;
+        /** Sold by the viewer */
+        mine?: boolean;
+        /** The sale of the item that counts */
+        validReceipt?: string;
+        validCashier?: string;
       }[]
     >;
     resolveSaleConflict: FunctionReference<
       'mutation',
-      { conflictId: string },
+      { conflictId: string; refunded?: boolean },
       { success: boolean }
     >;
     undoSale: FunctionReference<
@@ -3291,8 +4411,12 @@ export interface Api {
           minCommission?: number | undefined;
           /** The seller's fee group (#302) */
           feeGroup?: string | undefined;
+          /** Sellers choose between cash and a transfer (#421) */
+          bankTransfer?: boolean | undefined;
         };
         paid: boolean;
+        /** Settled by bank transfer, not in cash */
+        paidByTransfer?: boolean | undefined;
         sellerNumber: number | undefined;
         items: {
           hasProof?: boolean;
@@ -3302,6 +4426,12 @@ export interface Api {
           description: string;
           images: Id<'_storage'>[];
           sale: SaleInfo;
+        }[];
+        /** What did not sell and is back with the seller or was donated */
+        unsold: {
+          productId: Id<'products'>;
+          title: string;
+          status: 'returned' | 'donated';
         }[];
         totals: {
           revenue: number;
@@ -3314,9 +4444,56 @@ export interface Api {
       }[]
     >;
   };
+  receipts: {
+    list: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        search?: string | undefined;
+        cashierId?: Id<'users'> | undefined;
+        unassigned?: boolean | undefined;
+        page?: number | undefined;
+      },
+      { total: number; purchases: number; pageSize: number; receipts: ReceiptRow[] }
+    >;
+    get: FunctionReference<
+      'query',
+      {
+        eventId: Id<'events'>;
+        receiptId?: string | undefined;
+        /** The purchase this item was sold with */
+        productId?: Id<'products'> | undefined;
+      },
+      PurchaseReceipt | null
+    >;
+  };
+  sellerNotes: {
+    /** The team's notes on the sellers who have one (#435) */
+    listForEvent: FunctionReference<'query', { eventId: Id<'events'> }, SellerNotes[]>;
+    /** What the team wrote for the signed-in seller; never its internal note */
+    getMine: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { text: string; updatedAt: number } | null
+    >;
+    /** `version`: of the note the writer saw, null for none; refused when it is another now */
+    save: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        audience: SellerNoteAudience;
+        text: string;
+        version: string | null;
+      },
+      null
+    >;
+  };
   sellerNumbers: {
     assignMissingSellerNumbers: FunctionReference<'mutation', { eventId: Id<'events'> }, number>;
     getMySellerNumber: FunctionReference<'query', { eventId: Id<'events'> }, number | null>;
+    /** The seller's own limits at a bazaar and what is used of them; null for others */
+    getMyItemPlaces: FunctionReference<'query', { eventId: Id<'events'> }, ItemPlaces | null>;
   };
   sellerRecords: {
     getProofOfOffers: FunctionReference<
@@ -3586,6 +4763,14 @@ export interface Api {
           intakeFee?: number | undefined;
           privateSellerConfirmedAt?: number | undefined;
           recordedDetails?: Record<string, string | number> | undefined;
+          /** What the team wrote for the seller */
+          noteFromTeam?: string | undefined;
+        }[];
+        applications: {
+          event: string;
+          status: string;
+          message?: string | undefined;
+          appliedAt: number;
         }[];
         offers: {
           event: string;
@@ -3603,6 +4788,16 @@ export interface Api {
           createdAt: number;
         }[];
         eventRoles: { event: string; role: string; createdAt: number }[];
+        timeSlots: {
+          event: string;
+          purpose: SlotPurpose;
+          start: number;
+          end: number;
+          name?: string;
+          places: number;
+          bookedAt: number;
+          arrivedAt?: number;
+        }[];
         exportDate: string;
       }
     >;
@@ -3655,9 +4850,31 @@ export interface Api {
         contactEmail?: string | undefined;
         firstName: string;
         lastName: string;
+        /** Street, postal code and town are needed where the bazaar keeps a record (#473) */
+        street?: string | undefined;
+        zipCode?: string | undefined;
+        city?: string | undefined;
+        country?: string | undefined;
         eventId: Id<'events'>;
       },
       Id<'users'>
+    >;
+    /** Fields left out stay as they are; name and address stay once recorded for the proof */
+    updateWalkInSeller: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        firstName?: string | undefined;
+        lastName?: string | undefined;
+        phone?: string | undefined;
+        contactEmail?: string | undefined;
+        street?: string | undefined;
+        zipCode?: string | undefined;
+        city?: string | undefined;
+        country?: string | undefined;
+      },
+      null
     >;
     saveWalkInProduct: FunctionReference<
       'mutation',

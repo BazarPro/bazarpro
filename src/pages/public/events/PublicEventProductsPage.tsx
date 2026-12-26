@@ -30,6 +30,7 @@ import { Footer } from '../../../components/layout/Footer';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { useTranslation } from 'react-i18next';
 import { categoryNames } from '../../../i18n/categories';
+import { formatDayTime } from '../../../i18n/format';
 import { withSubcategories } from '../../../shared/categoryTree';
 import {
   autoViewMode,
@@ -38,6 +39,15 @@ import {
   type ProductViewMode,
 } from '../../../lib/productDisplay';
 import { cn } from '../../../lib/utils';
+import {
+  discountedPrice,
+  getReservationState,
+  resolveEventFeatures,
+} from '../../../shared/eventFeatures';
+import { useNowPassing } from '../../../hooks/useNowPassing';
+import { ReservationIntro } from '../../../components/reservations/ReservationIntro';
+import { ReservationBar } from '../../../components/reservations/ReservationBar';
+import { ReserveButton } from '../../../components/reservations/ReserveButton';
 
 /**
  *  Public Event Product List showing all products for a public event
@@ -99,6 +109,19 @@ export function PublicEventProductsPage() {
     eventId ? { eventId: eventId as Id<'events'> } : 'skip'
   );
   const categoryList = usePublicQuery(api.categories.getAllCategories, {});
+  const takesReservations = !!event && resolveEventFeatures(event).reservations;
+  const reservedIds = usePublicQuery(
+    api.reservations.getReservedProducts,
+    takesReservations ? { eventId: event._id } : 'skip'
+  );
+  const reservedProducts = useMemo(() => new Set<string>(reservedIds), [reservedIds]);
+  const reservationTimes = event && getReservationState(event, 0);
+  const now = useNowPassing([
+    reservationTimes?.opensAt,
+    reservationTimes?.closesAt,
+    event?.sellerLogistics?.dropoffStart,
+    event?.endDate,
+  ]);
 
   const filteredProducts = useMemo(() => {
     // Type definition for product with potential discountPercent
@@ -106,6 +129,9 @@ export function PublicEventProductsPage() {
       discountPercent?: number;
       status: string;
     }
+    // As on the card: what the item costs now, not what it cost before the discount (#477)
+    const priceNow = (p: ProductWithDiscount) =>
+      Math.round(discountedPrice(p.price, p.discountPercent) * 100) / 100;
     const productList = (products as ProductWithDiscount[] | undefined) ?? [];
     const inCategory =
       filterCategory === 'all' ? undefined : withSubcategories(filterCategory, categoryList);
@@ -113,17 +139,17 @@ export function PublicEventProductsPage() {
       const matchesSearch = p.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = !inCategory || inCategory.has(p.productCategory);
       const matchesStatus = isOnOffer(p);
-      const matchesMinPrice = minPrice === '' || !(p.price < amountValue(minPrice));
-      const matchesMaxPrice = maxPrice === '' || !(p.price > amountValue(maxPrice));
+      const matchesMinPrice = minPrice === '' || !(priceNow(p) < amountValue(minPrice));
+      const matchesMaxPrice = maxPrice === '' || !(priceNow(p) > amountValue(maxPrice));
       return (
         matchesSearch && matchesCategory && matchesStatus && matchesMinPrice && matchesMaxPrice
       );
     });
 
     if (sortBy === 'price-asc') {
-      result = [...result].sort((a, b) => a.price - b.price);
+      result = [...result].sort((a, b) => priceNow(a) - priceNow(b));
     } else if (sortBy === 'price-desc') {
-      result = [...result].sort((a, b) => b.price - a.price);
+      result = [...result].sort((a, b) => priceNow(b) - priceNow(a));
     } else if (sortBy === 'name') {
       result = [...result].sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === 'discount') {
@@ -210,6 +236,24 @@ export function PublicEventProductsPage() {
     );
   }
 
+  const reservationsOpen = getReservationState(event, now).open;
+  // Why there is nothing: too early, sold or over
+  const nothingOffered = () => {
+    if (now >= event.endDate) {
+      return { title: t('offers.nothing.over'), text: t('offers.nothing.overText') };
+    }
+    if (products.some((product) => product.status === 'sold')) {
+      return { title: t('offers.nothing.soldOut'), text: t('offers.nothing.soldOutText') };
+    }
+    const from = event.sellerLogistics?.dropoffStart;
+    return {
+      title: t('offers.none'),
+      text:
+        from !== undefined && now < from
+          ? t('offers.nothing.from', { from: formatDayTime(from) })
+          : t('offers.noneText'),
+    };
+  };
   const coverImageUrl = coverImageUrls?.[0];
   const dateRange = formatDateRange(event.startDate, event.endDate);
   const description = buildSeoDescription(
@@ -258,6 +302,8 @@ export function PublicEventProductsPage() {
           </span>
         </h2>
 
+        {takesReservations && <ReservationIntro event={event} now={now} empty={offered === 0} />}
+
         <ProductFilters
           searchTerm={searchTerm}
           onSearchChange={(val) => updateParams({ q: val })}
@@ -285,20 +331,40 @@ export function PublicEventProductsPage() {
           )}
           id="products-start"
         >
-          {paginatedProducts.map((product: Doc<'products'>) => (
-            <Link
-              key={product._id}
-              to={`/products/view/${product._id}`}
-              state={{ from: 'public-event', eventId }}
-              className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ProductCard
-                product={product}
-                layout={viewMode}
-                categoryLabel={categoryNames([product.productCategory], categoryList)?.[0]}
-              />
-            </Link>
-          ))}
+          {paginatedProducts.map((product) => {
+            const card = (
+              <Link
+                key={product._id}
+                to={`/products/view/${product._id}`}
+                state={{ from: 'public-event', eventId }}
+                className="min-w-0 flex-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ProductCard
+                  product={product}
+                  layout={viewMode}
+                  categoryLabel={categoryNames([product.productCategory], categoryList)?.[0]}
+                />
+              </Link>
+            );
+            const reserved = reservedProducts.has(product._id);
+            if (!takesReservations || !(reservationsOpen || reserved)) return card;
+            return (
+              <div
+                key={product._id}
+                className={cn('flex gap-1.5', viewMode === 'list' ? 'items-center' : 'flex-col')}
+              >
+                {card}
+                {(reserved || product.status === 'available') && (
+                  <ReserveButton
+                    eventId={event._id}
+                    product={product}
+                    reserved={reserved}
+                    compact={viewMode === 'list'}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <Pagination
@@ -311,7 +377,7 @@ export function PublicEventProductsPage() {
 
         {filteredProducts.length === 0 &&
           (offered === 0 ? (
-            <EmptyState icon={Tag} title={t('offers.none')} text={t('offers.noneText')}>
+            <EmptyState icon={Tag} {...nothingOffered()}>
               <Button variant="outline" asChild>
                 <Link to={`/public-events/${eventId}`} state={location.state}>
                   {t('offers.toEvent')}
@@ -321,6 +387,19 @@ export function PublicEventProductsPage() {
           ) : (
             <EmptyState icon={Tag} title={t('offers.empty')} text={t('offers.emptyText')} />
           ))}
+
+        {reservationsOpen && (
+          <ReservationBar
+            eventId={event._id}
+            items={products.map((product) => ({
+              ...product,
+              free:
+                isOnOffer(product) &&
+                product.status === 'available' &&
+                !reservedProducts.has(product._id),
+            }))}
+          />
+        )}
       </div>
       {/* Impressum, Datenschutz and AGB; the event page is the start page of a self-hosted instance */}
       <div className="mt-16">

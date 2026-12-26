@@ -35,6 +35,8 @@ export const SKI_BAZAAR = 'Skibasar Skiclub Blautal';
 export const BIKE_MARKET = 'Fahrradflohmarkt Ulm';
 /** 10 % commission, at least 0.50 € per sold item (min-commission.sql) */
 export const SHOWCASE = 'Fahrradbörse Bürgerhalle (alle Funktionen)';
+/** Over since the day before, with transfers and four open payouts (payouts.sql) */
+export const TRANSFER_BAZAAR = 'Frühjahrsbasar Turnhalle';
 export const YARD_SALE = 'Hofflohmarkt Südstadt';
 export const BOOK_SALE = 'Bücherflohmarkt Stadtbibliothek';
 export const FULL_BAZAAR = 'Kleiderbasar Gemeindehaus';
@@ -146,6 +148,8 @@ export async function settle(page: Page) {
 type SnapOptions = {
   /** The visible screen only, e.g. with a menu or dialog open; default: the whole page */
   viewport?: boolean;
+  /** With `viewport`: this part near the top of the screen instead of the top of the page */
+  from?: Locator;
   /** Parts that differ on every run, painted over */
   mask?: Locator[];
 };
@@ -156,6 +160,9 @@ type SnapOptions = {
  */
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {
   await settle(page);
+  await options.from?.evaluate((part) =>
+    window.scrollBy({ top: part.getBoundingClientRect().top - 90, behavior: 'instant' })
+  );
   // Toasts of the steps before come and go on their own timer
   await page
     .locator('[data-sonner-toast]')
@@ -254,4 +261,16 @@ export async function publicBazaarPath(page: Page, title: string) {
   const link = page.getByRole('link', { name: title }).first();
   await expect(link).toBeVisible();
   return (await link.getAttribute('href'))!.split('?')[0];
+}
+
+/**
+ * Changes the backend's answer to `query` in this browser only: the other tests share the
+ * database.
+ */
+export async function answerWith(page: Page, query: string, changes: Record<string, unknown>) {
+  await page.route(`**/api/query/${query}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, value: { ...body.value, ...changes } } });
+  });
 }

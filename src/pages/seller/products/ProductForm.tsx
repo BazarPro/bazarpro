@@ -9,6 +9,7 @@ import { useApiClient, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 import type { Doc, Id } from '../../../lib/api/types';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
+import { useLeaveWarning } from '../../../hooks/useLeaveWarning';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { MyProductBasicInfo } from './components/MyProductBasicInfo';
@@ -171,9 +172,20 @@ export function ProductForm() {
   } = methods;
 
   const selectedEventIds = useWatch({ control: methods.control, name: 'eventIds' }) ?? [];
-  const chosenEvents = (registeredEvents ?? []).filter((event) =>
-    selectedEventIds.includes(event._id)
+  const statusAt = new Map(product?.eventStatuses?.map((at) => [at.eventId, at.status]));
+  // What the chosen bazaars ask for: not those that are over or gave the item back
+  const now = Date.now();
+  const chosenEvents = (registeredEvents ?? []).filter(
+    (event) =>
+      selectedEventIds.includes(event._id) &&
+      event.endDate >= now &&
+      !['returned', 'rejected', 'sold', 'donated'].includes(statusAt.get(event._id) ?? '')
   );
+  // Sold or donated: nothing is left to edit. At a bazaar: only what the team did not take
+  // in and the label does not show (#482)
+  const gone =
+    !!product?.sold || !!product?.eventStatuses?.some(({ status }) => status === 'donated');
+  const handedIn = !!product?.isLocked && !gone;
   // Photos are optional unless a chosen event requires one
   const eventsRequiringPhoto = chosenEvents.filter((event) =>
     missingForEvent({ images: [] }, event).includes('photo')
@@ -258,9 +270,15 @@ export function ProductForm() {
     }
   }, [existingImageUrlsQuery]);
 
+  // The photos already saved are kept outside the form
+  const imagesChanged =
+    !!product && existingImageIds.join() !== (product.images as string[]).join();
+  const editDirty = isDirty || imagesChanged;
+  const leaveWarning = useLeaveWarning(isEditing && editDirty && !gone);
+
   const onSubmit = async (data: ProductFormData, createAnother = false) => {
     if (!currentUser) return;
-    if (isEditing && product?.isLocked) {
+    if (gone) {
       toast.error(t('form.locked'));
       return;
     }
@@ -291,7 +309,7 @@ export function ProductForm() {
     const refusing = chosenEvents.find(
       (event) => !isCategoryAllowed(data.categoryId, event.categories, categoryList)
     );
-    if (refusing && !fixedData?.fixed) {
+    if (refusing && !fixedData?.fixed && !handedIn) {
       toast.error(t('form.categoryNotAllowedShort', { event: refusing.title }));
       return;
     }
@@ -300,7 +318,7 @@ export function ProductForm() {
     const missingField = categoryFields.find(
       (field) => requiredFields.includes(field.key) && !data.attributes?.[field.key]?.trim()
     );
-    if (missingField) {
+    if (missingField && !handedIn) {
       const events = chosenEvents
         .filter((event) => resolveEventFeatures(event).requiredFields?.includes(missingField.key))
         .map((event) => event.title)
@@ -328,32 +346,19 @@ export function ProductForm() {
 
     try {
       if (isEditing && productId) {
-        const saveProduct = () =>
-          updateProduct({
-            productId,
-            title: data.title,
-            description: data.description,
-            condition,
-            productCategory: data.categoryId as Id<'categories'>,
-            images: finalImageIds,
-            price: data.price,
-            readyForSale: true,
-            ...productExtrasPayload(data),
-          });
-        const saveEvents = () =>
-          setProductEvents({
-            productId,
-            eventIds: (data.eventIds ?? []).map((id) => id as Id<'events'>),
-          });
-        // The server checks photos against the events: a new photo has to be saved before
-        // announcing, leaving an event that requires photos before removing the last one.
-        if (finalImageIds.length === 0) {
-          await saveEvents();
-          await saveProduct();
-        } else {
-          await saveProduct();
-          await saveEvents();
-        }
+        // In one step: the server checks the new data against the bazaars chosen now
+        await updateProduct({
+          productId,
+          title: data.title,
+          description: data.description,
+          condition,
+          productCategory: data.categoryId as Id<'categories'>,
+          images: finalImageIds,
+          price: data.price,
+          readyForSale: true,
+          ...productExtrasPayload(data),
+          eventIds: (data.eventIds ?? []).map((id) => id as Id<'events'>),
+        });
         toast.success(t('form.updated'));
       } else {
         const newProductId = await addProduct({
@@ -404,6 +409,7 @@ export function ProductForm() {
         }
       }
 
+      leaveWarning.allow();
       navigate('/my-products');
     } catch (error) {
       console.error('Failed to save product:', error);
@@ -415,6 +421,7 @@ export function ProductForm() {
 
   const handleDelete = async () => {
     await deleteProduct({ id: productId as Id<'products'> });
+    leaveWarning.allow();
     navigate('/my-products');
   };
 
@@ -446,11 +453,7 @@ export function ProductForm() {
       </button>
     );
 
-  const disabled = isSubmitting || !currentUser || !!isLocked;
-  // The photos already saved are kept outside the form
-  const imagesChanged =
-    !!product && existingImageIds.join() !== (product.images as string[]).join();
-  const editDirty = isDirty || imagesChanged;
+  const disabled = isSubmitting || !currentUser;
   const discard = () => {
     reset();
     if (product) setExistingImageIds(product.images);
@@ -465,7 +468,7 @@ export function ProductForm() {
       existingImageIds={existingImageIds}
       eventsRequiringPhoto={eventsRequiringPhoto.map((event) => event.title)}
       bazaars={chosenEvents}
-      fixed={isEditing && (fixedData?.fixed ?? true)}
+      fixed={isEditing && (handedIn || (fixedData?.fixed ?? true))}
       hint={!isEditing && existingImageIds.length === 0}
     />
   );
@@ -482,10 +485,20 @@ export function ProductForm() {
             className="mb-8"
           />
 
-          {isLocked && (
+          {gone ? (
             <Notice variant="warning" className="mb-6" icon={Lock}>
-              {t('form.lockedHint')}
+              {t('form.goneHint')}
             </Notice>
+          ) : handedIn ? (
+            <Notice className="mb-6" icon={Lock}>
+              {t('form.handedInHint')}
+            </Notice>
+          ) : (
+            fixedData?.fixed && (
+              <Notice className="mb-6" icon={Lock}>
+                {t('form.fixedHint')}
+              </Notice>
+            )
           )}
 
           {copySource && (
@@ -496,26 +509,28 @@ export function ProductForm() {
 
           <FormProvider {...methods}>
             <form onSubmit={handleSubmit((data) => onSubmit(data, false))} className="space-y-6">
-              {fixedData?.fixed && <Notice icon={Lock}>{t('form.fixedHint')}</Notice>}
-              {/* A new item starts with the photo: name and category can be suggested from it */}
-              {!isEditing && images}
-              <MyProductBasicInfo
-                bazaars={chosenEvents}
-                requiredFields={requiredFields}
-                fixedFields={fixedData?.fixed ? fixedData.fieldKeys : undefined}
-                negotiation={negotiation}
-              />
-              {isEditing && images}
+              <fieldset disabled={gone} className="min-w-0 space-y-6 disabled:opacity-60">
+                {/* A new item starts with the photo: name and category can be suggested from it */}
+                {!isEditing && images}
+                <MyProductBasicInfo
+                  bazaars={chosenEvents}
+                  requiredFields={requiredFields}
+                  fixedFields={fixedData?.fixed ? fixedData.fieldKeys : undefined}
+                  handedIn={handedIn}
+                  negotiation={negotiation}
+                />
+                {isEditing && images}
 
-              <div className="bg-card rounded-xl border p-5 sm:p-6">
-                <MyProductSelectEvents announcedEvents={productEventIds} />
-              </div>
+                <div className="bg-card rounded-xl border p-5 sm:p-6">
+                  <MyProductSelectEvents announcedEvents={productEventIds} statusAt={statusAt} />
+                </div>
+              </fieldset>
 
               <FormSaveBar
                 status={isEditing}
                 dirty={isEditing && editDirty}
                 saving={isSubmitting}
-                disabled={!currentUser || !!isLocked || (isEditing && !editDirty)}
+                disabled={!currentUser || gone || (isEditing && !editDirty)}
                 onDiscard={isEditing ? discard : undefined}
                 saveAriaLabel={isEditing ? undefined : t('form.create')}
                 // Phones: both side by side with short words, the bar stays one row high
@@ -552,8 +567,8 @@ export function ProductForm() {
                         {t('form.delete')}
                       </Button>
                     }
-                    title={t('form.confirmTitle')}
-                    description={t('form.confirmDelete')}
+                    title={t('owner.confirmTitle', { ns: 'product' })}
+                    description={t('owner.confirmDelete', { ns: 'product' })}
                     confirmLabel={t('form.deleteAction')}
                     onConfirm={handleDelete}
                     destructive
@@ -562,6 +577,7 @@ export function ProductForm() {
               </FormSaveBar>
             </form>
           </FormProvider>
+          {leaveWarning.dialog}
         </div>
       </div>
     </div>

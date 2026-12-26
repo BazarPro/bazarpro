@@ -3,7 +3,10 @@
   "eventLocation": 120,
   "eventDescription": 5000,
   "eventContact": 500,
+  "eventWelcome": 2000,
   "itemTitle": 80,
   "itemDescription": 2000,
-  "personName": 50
+  "personName": 50,
+  "address": 120,
+  "applicationMessage": 1000
 }

@@ -10,6 +10,8 @@ import type { FeeGroup } from './feeGroups';
 
 /** Highest discount a seller may ever grant, regardless of the event setting. */
 export const MAX_DISCOUNT_PERCENT = 50;
+/** Characters of the purpose of donations; the backend checks the same. */
+export const MAX_DONATION_PURPOSE = 120;
 
 export interface ProofSettings {
   mode: 'off' | 'suggest' | 'request' | 'all';
@@ -18,6 +20,18 @@ export interface ProofSettings {
   contact: boolean;
   address: boolean;
 }
+
+/** A further date of a bazaar, e.g. a second drop-off day or the pickup of the cakes. */
+export interface ExtraDate {
+  label: string;
+  start: number;
+  end: number;
+  place?: string;
+}
+
+/** As the backend checks them (`sanitize_extra_dates`) */
+export const MAX_EXTRA_DATES = 20;
+export const MAX_EXTRA_DATE_TEXT = 100;
 
 export interface EventFeatures {
   purchaseProofs?: ProofSettings;
@@ -38,6 +52,12 @@ export interface EventFeatures {
   /** Items without a photo are allowed, e.g. for a children's bazaar with many small items. */
   photosOptional: boolean;
   /**
+   * Sellers may release single items as a donation; the unsold ones stay when the team
+   * sorts back (#423). `donationPurpose` says what becomes of them.
+   */
+  donations: boolean;
+  donationPurpose?: string;
+  /**
    * Visitors see the items online, before and during the bazaar. Off: nothing lists them,
    * the QR code on a label still opens the item's price page. Offers and questions need it.
    */
@@ -54,6 +74,12 @@ export interface EventFeatures {
    * limit. Items already registered stay when it is lowered.
    */
   maxItemsTotal?: number;
+  /**
+   * Upper bound of items a seller may register per category (#426), by category id, e.g. three
+   * pairs of shoes. A main category counts its sub-categories together; all limits hold at
+   * the same time.
+   */
+  maxItemsPerCategory?: Record<string, number>;
   /** Label sheet sellers print for this event. */
   labelFormat: LabelFormat;
   /** Print the price on labels; only takes effect while discounts are off. */
@@ -83,6 +109,13 @@ export interface EventFeatures {
   feeGroups?: FeeGroup[];
   /** Sellers sign up for shifts and supply lists (src/shared/volunteers.ts). */
   volunteerPlan: boolean;
+  /** Entry, drop-off and pickup can be booked in time slots (src/shared/timeSlots.ts, #427). */
+  timeSlots: boolean;
+  /**
+   * Dates besides the bazaar, the drop-off and the pickup, only announced on its page (#422),
+   * in the order they happen; unset means none. No deadline and no reminder depends on them.
+   */
+  extraDates?: ExtraDate[];
   /** Sellers confirm when joining that they sell as private persons, not as traders. */
   privateSellersOnly: boolean;
   /**
@@ -97,12 +130,38 @@ export interface EventFeatures {
    */
   cardPayments: boolean;
   /**
+   * Sellers choose between cash and a bank transfer for their payout; the team gets a file
+   * for its online banking (#421). Never at a direct sale: nothing is paid out there.
+   */
+  bankTransfer: boolean;
+  /**
    * Direct sale: buyers pay the seller at the item. The cash desk books the sale at the
    * agreed price and takes only the commission from the seller; nothing is paid out later.
    */
   directSale: boolean;
+  /**
+   * Visitors reserve items of the online list for pickup, without an account (#430). Needs
+   * the public catalogue and a cash desk that takes the money, so no direct sale.
+   */
+  reservations: boolean;
+  /** Reserving is possible from this time on; unset: right away. */
+  reservationsStartAt?: number;
+  /** Reserving ends at this time; unset: when the bazaar starts. */
+  reservationsEndAt?: number;
+  /** Not picked up by then, the items are free again; unset: the end of the bazaar. */
+  reservationsPickupUntil?: number;
   /** Sellers may join on their own. Off: only people the organizer invites get in. */
   registrationOpen: boolean;
+  /**
+   * Sellers apply and the team chooses who gets a place (#419). Off: whoever registers is
+   * in, as long as places are left. People the organizer invited never have to apply.
+   */
+  applications: boolean;
+  /**
+   * So long the numbers of invited regulars wait for them (#418); unset: until the bazaar is
+   * over. Only counts while the labels show the seller number.
+   */
+  sellerNumbersUntil?: number;
   /** Joining is possible from this time on; unset: right away. */
   registrationStartsAt?: number;
   /** Joining ends at this time; unset: with the bazaar. */
@@ -141,7 +200,9 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   questions: false,
   questionsDuringEventOnly: false,
   photosOptional: false,
+  donations: false,
   volunteerPlan: false,
+  timeSlots: false,
   publicCatalog: true,
   labelFormat: 'standard',
   priceOnLabel: false,
@@ -149,8 +210,11 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   privateSellersOnly: false,
   fixedSellerData: false,
   cardPayments: false,
+  bankTransfer: false,
   directSale: false,
+  reservations: false,
   registrationOpen: true,
+  applications: false,
   itemRegistrationOpen: true,
 };
 
@@ -169,6 +233,7 @@ export function resolveEventFeatures(event: { features?: StoredEventFeatures }):
         ? stored.labelMark
         : 'universal',
     maxDiscountPercent,
+    bankTransfer: !!stored.bankTransfer && !stored.directSale,
   };
 }
 
@@ -212,6 +277,40 @@ export function missingForEvent(
   return missing;
 }
 
+/**
+ * Whether visitors can reserve items right now, and the times around it. Same rule as
+ * `is_open` in backend/src/modules/reservations.rs.
+ */
+export function getReservationState(
+  event: { startDate: number; endDate: number; features?: StoredEventFeatures },
+  now: number
+): { open: boolean; opensAt?: number; closesAt: number; pickupUntil: number } {
+  const features = resolveEventFeatures(event);
+  const opensAt = features.reservationsStartAt;
+  const pickupUntil = Math.min(features.reservationsPickupUntil ?? event.endDate, event.endDate);
+  const closesAt = Math.min(features.reservationsEndAt ?? event.startDate, pickupUntil);
+  const open = features.reservations && now >= (opensAt ?? 0) && now < closesAt;
+  return { open, opensAt, closesAt, pickupUntil };
+}
+
+/**
+ * The reservations end before the first item is handed in: only accepted items can be
+ * reserved, so there would be nothing to choose (#463). Without drop-off times that holds
+ * for an end before the bazaar starts, unless items come in earlier.
+ */
+export function reservationsEndTooEarly(event: {
+  startDate: number;
+  endDate: number;
+  features?: StoredEventFeatures;
+  sellerLogistics?: { dropoffStart?: number };
+}): { closesAt: number; dropoffStart?: number } | undefined {
+  if (!resolveEventFeatures(event).reservations) return undefined;
+  const { closesAt } = getReservationState(event, 0);
+  const dropoffStart = event.sellerLogistics?.dropoffStart;
+  const early = dropoffStart === undefined ? closesAt < event.startDate : closesAt <= dropoffStart;
+  return early ? { closesAt, dropoffStart } : undefined;
+}
+
 /** Whether questions on items of this event can be asked right now. */
 export function areQuestionsOpen(
   event: { startDate: number; endDate: number; features?: StoredEventFeatures },
@@ -253,9 +352,13 @@ export function getDiscountAvailability(
   return { allowed: true };
 }
 
-/** Price after a seller discount; the list price at the cash desk without an offer. */
+/**
+ * Price after a seller discount; the list price at the cash desk without an offer. Rounded
+ * to the cent like the backend does (half a cent up), so sums match what the desk takes.
+ */
 export function discountedPrice(price: number, discountPercent?: number): number {
-  return discountPercent ? price * (1 - discountPercent / 100) : price;
+  if (!discountPercent) return price;
+  return Math.round((Math.round(price * 100) * (100 - discountPercent)) / 100) / 100;
 }
 
 /**

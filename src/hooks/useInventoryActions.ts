@@ -6,11 +6,25 @@ import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../lib/errors';
 import type { useOfflineIntake } from '../lib/offlineActions';
 
-export type InventoryActionType = 'return' | 'undoSale' | 'undoReturn' | 'markAvailable';
+export type InventoryActionType =
+  | 'return'
+  | 'undoSale'
+  | 'undoReturn'
+  | 'markAvailable'
+  | 'undoAcceptance'
+  | 'donate'
+  | 'undoDonation';
+
+/** What the app on the device keeps and sends later; the rest needs the backend (#492) */
+export const WORKS_OFFLINE: readonly InventoryActionType[] = [
+  'markAvailable',
+  'undoAcceptance',
+  'return',
+];
 
 /**
- * The team's actions on an item. With `intake` (useOfflineIntake) accepting and returning
- * also work offline: they are queued and replayed once online.
+ * The team's actions on an item. With `intake` (useOfflineIntake) accepting, taking that
+ * back and returning also work offline: they are queued and replayed once online.
  */
 export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -18,6 +32,8 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
   const updateStatusMutation = useMutation(api.eventProducts.updateProductStatus);
   const undoSaleMutation = useMutation(api.purchases.undoSale);
   const undoReturnMutation = useMutation(api.eventProducts.undoReturn);
+  const donateMutation = useMutation(api.donations.confirm);
+  const undoDonationMutation = useMutation(api.donations.undo);
   const markAllAvailableMutation = useMutation(api.eventProducts.markAllVendorProductsAvailable);
 
   const performAction = async (
@@ -25,6 +41,8 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
     args: {
       eventProductId?: Id<'eventProducts'>;
       eventId?: Id<'events'>;
+      /** For a donation, which the backend takes for several items at once */
+      productId?: Id<'products'>;
       vendorId?: Id<'users'>;
       locationCategoryId?: Id<'eventLocationCategories'>;
       /** The item title, for an action the backend refuses after offline */
@@ -36,16 +54,20 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
     let queued = false;
     try {
       switch (type) {
-        case 'return': {
+        case 'return':
+        case 'undoAcceptance': {
           if (!args.eventProductId) throw new Error('Missing ID');
-          const returned = { eventProductId: args.eventProductId, status: 'returned' as const };
+          const changed = {
+            eventProductId: args.eventProductId,
+            status: type === 'return' ? ('returned' as const) : ('announced' as const),
+          };
           if (intake) {
             ({ queued } = await intake.run(
-              { name: 'eventProducts.updateProductStatus', args: returned },
+              { name: 'eventProducts.updateProductStatus', args: changed },
               args.label ?? ''
             ));
           } else {
-            await updateStatusMutation(returned);
+            await updateStatusMutation(changed);
           }
           break;
         }
@@ -56,6 +78,15 @@ export function useInventoryActions(intake?: ReturnType<typeof useOfflineIntake>
         case 'undoReturn':
           if (!args.eventProductId) throw new Error('Missing ID');
           await undoReturnMutation({ eventProductId: args.eventProductId });
+          break;
+        case 'donate':
+          // Never queued: only the backend knows what the seller wants by now (#423)
+          if (!args.eventId || !args.productId) throw new Error('Missing ID');
+          await donateMutation({ eventId: args.eventId, productIds: [args.productId] });
+          break;
+        case 'undoDonation':
+          if (!args.eventProductId) throw new Error('Missing ID');
+          await undoDonationMutation({ eventProductId: args.eventProductId });
           break;
         case 'markAvailable': {
           if (!args.eventProductId) throw new Error('Missing ID');

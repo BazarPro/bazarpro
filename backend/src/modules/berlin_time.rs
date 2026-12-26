@@ -1,6 +1,6 @@
 //! Dates and times on Berlin time, in German or English.
 
-use chrono::{DateTime, Datelike, Duration, NaiveTime, TimeZone, Timelike, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
 use chrono_tz::Europe::Berlin;
 
 use crate::i18n::Locale;
@@ -106,9 +106,14 @@ pub fn format_range(start: DateTime<Utc>, end: Option<DateTime<Utc>>, locale: Lo
     )
 }
 
+/// The day in Berlin.
+pub fn date(time: DateTime<Utc>) -> NaiveDate {
+    time.with_timezone(&Berlin).date_naive()
+}
+
 /// Midnight in Berlin at the start of the day of `time`.
 pub fn start_of_day(time: DateTime<Utc>) -> DateTime<Utc> {
-    let day = time.with_timezone(&Berlin).date_naive();
+    let day = date(time);
     Berlin
         .from_local_datetime(&day.and_time(NaiveTime::MIN))
         .earliest()

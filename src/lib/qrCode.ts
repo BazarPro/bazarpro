@@ -10,7 +10,8 @@ import { getSiteUrl } from './seo';
  * enough.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Also the training labels, whose ids look like a UUID but are none (lib/trainingLabels.ts) */
+const UUID = /^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/i;
 
 /** Error correction from most (30 % of the code may be damaged) to least (7 %) */
 const LEVELS = ['H', 'Q', 'M', 'L'] as const;

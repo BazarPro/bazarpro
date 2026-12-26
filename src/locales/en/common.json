@@ -48,6 +48,8 @@
     "events": "Bazaars",
     "participants": "Sellers",
     "products": "Items",
+    "reservations": "Reservations",
+    "myReservations": "My reservations",
     "checkout": "Cash desk",
     "cash": "Settlement",
     "promo": "Promotion",
@@ -65,11 +67,16 @@
     "participant": "Sell",
     "admin": "Admin",
     "badge": {
-      "notifications": "{{count}} new notifications",
-      "sales": "{{count}} new sales",
-      "reports": "{{count}} open reports",
-      "approvals": "{{count}} bazaars awaiting approval",
-      "messages": "{{count}} open contact requests"
+      "notifications_one": "{{count}} new notification",
+      "notifications_other": "{{count}} new notifications",
+      "sales_one": "{{count}} new sale",
+      "sales_other": "{{count}} new sales",
+      "reports_one": "{{count}} open report",
+      "reports_other": "{{count}} open reports",
+      "approvals_one": "{{count}} bazaar awaiting approval",
+      "approvals_other": "{{count}} bazaars awaiting approval",
+      "messages_one": "{{count}} open contact request",
+      "messages_other": "{{count}} open contact requests"
     },
     "categories": "Categories & services",
     "allBazaars": "All bazaars",
@@ -78,7 +85,8 @@
     "sales": "Sales",
     "findBazaars": "Find bazaars",
     "find": "Find",
-    "now": "Due now"
+    "now": "Due now",
+    "volunteers": "Volunteer plan"
   },
   "footer": {
     "tagline": "Second-hand bazaars without the paperwork.",
@@ -149,6 +157,19 @@
     "url": "Item URL:",
     "downloadLabel": "Label as PDF"
   },
+  "documents": {
+    "pdf": "PDF",
+    "image": "Image",
+    "open": "Open",
+    "download": "Download"
+  },
+  "message": {
+    "title": "Message from the organizer",
+    "toEvent": "Go to the bazaar",
+    "missing": "This message cannot be shown here",
+    "missingText": "It may no longer exist, or it went to another address. Sign in with the account that received the email.",
+    "toStart": "To the overview"
+  },
   "broadcasts": {
     "audience": {
       "all": "all",
@@ -156,8 +177,11 @@
       "pickup": "with items to pick up",
       "unsettled": "not yet settled",
       "withoutItems": "without registered items",
-      "volunteers": "signed-up volunteers"
+      "volunteers": "everyone in the volunteer plan"
     },
+    "checkoutTeam": "cash desk team",
+    "toHelpers_one": " · to {{count}} person ({{audience}})",
+    "toHelpers_other": " · to {{count}} people ({{audience}})",
     "recipients": " · to {{count}} sellers ({{audience}})",
     "important": "Important",
     "new": "New",

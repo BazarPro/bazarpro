@@ -18,10 +18,13 @@ use super::event_roles::load_vendors_with_calculations;
 use super::events::{is_event_approved, is_published};
 use super::features::{item_registration_closes_at, item_registration_is_open};
 use super::notifications::{self, Category, Content, T};
+use super::payouts;
 use super::sales::SETTLEMENT_DAYS;
+use super::slots::{self, Purpose};
 use crate::AppState;
 use crate::config::Retention;
 use crate::error::AppResult;
+use crate::i18n::Locale;
 use crate::mail::{Detail, DetailStyle};
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -148,7 +151,10 @@ async fn no_items_candidates(ctx: &mut Ctx) -> sqlx::Result<Vec<Event>> {
 #[derive(sqlx::FromRow)]
 pub struct Shift {
     entry: Uuid,
-    pub user_id: Uuid,
+    pub user_id: Option<Uuid>,
+    /// Of who signed up through the link, without an account (`volunteer_guests`)
+    guest_email: Option<String>,
+    guest_locale: Option<Locale>,
     pub title: String,
     pub starts: DateTime<Utc>,
     pub ends: DateTime<Utc>,
@@ -161,10 +167,11 @@ pub struct Shift {
 async fn due_shifts(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<Shift>> {
     let now = Utc::now();
     let shifts: Vec<Shift> = sqlx::query_as(
-        "SELECT v.id AS entry, v.user_id, t.title, to_timestamp(t.starts / 1000.0) AS starts,
+        "SELECT v.id AS entry, v.user_id, g.email AS guest_email, g.locale AS guest_locale, t.title, to_timestamp(t.starts / 1000.0) AS starts,
                 to_timestamp(t.ends / 1000.0) AS ends, v.variant, t.instructions
          FROM volunteer_entries v JOIN volunteer_tasks t ON t.id = v.task_id
-         WHERE v.event_id = $1 AND v.user_id IS NOT NULL
+         LEFT JOIN volunteer_guests g ON g.id = v.guest_id
+         WHERE v.event_id = $1 AND (v.user_id IS NOT NULL OR g.id IS NOT NULL)
            AND v.reminded_for IS DISTINCT FROM t.starts AND t.starts > $2
            AND NOT EXISTS (SELECT 1 FROM event_exclusions x
                            WHERE x.event_id = v.event_id AND x.user_id = v.user_id)
@@ -300,13 +307,15 @@ fn note_paragraphs(event: &Event) -> Vec<String> {
         .and_then(|l| l.note.as_deref())
         .map(str::trim)
         .filter(|n| !n.is_empty())
-        .map(|note| {
-            PARAGRAPHS
-                .split(note)
-                .map(|p| p.trim().to_owned())
-                .collect()
-        })
+        .map(split_paragraphs)
         .unwrap_or_default()
+}
+
+fn split_paragraphs(text: &str) -> Vec<String> {
+    PARAGRAPHS
+        .split(text)
+        .map(|p| p.trim().to_owned())
+        .collect()
 }
 
 fn contact_paragraph(event: &Event, t: T) -> Vec<String> {
@@ -398,8 +407,17 @@ fn item_deadline(event: &Event, now: DateTime<Utc>, t: T) -> Option<Detail> {
     })
 }
 
-/// The confirmation to a new seller: when and where, their number and what comes next.
-pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) -> Content {
+/// The confirmation to a new seller: when and where, their number and what comes next, with
+/// the organizer's own words to them (#447). `accepted`: the team chose them (#419), so the
+/// mail is an answer and not a reminder.
+pub fn joined_info(
+    event: &Event,
+    seller_number: i32,
+    welcome: Option<&str>,
+    accepted: bool,
+    now: DateTime<Utc>,
+    t: T,
+) -> Content {
     let logistics = event.seller_logistics.clone().unwrap_or_default();
     let direct = event.resolved_features().direct_sale;
     let mut details = vec![
@@ -440,10 +458,19 @@ pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) 
         },
         &[],
     )];
+    if accepted {
+        paragraphs.insert(0, t.t("participation.joined.accepted", &[]));
+    }
+    paragraphs.extend(welcome.into_iter().flat_map(split_paragraphs));
     paragraphs.extend(note_paragraphs(event));
     paragraphs.extend(contact_paragraph(event, t));
+    let subject = if accepted {
+        "participation.joined.acceptedSubject"
+    } else {
+        "participation.joined.subject"
+    };
     Content {
-        subject: t.t("participation.joined.subject", &[("event", &event.title)]),
+        subject: t.t(subject, &[("event", &event.title)]),
         heading: t.t("participation.joined.heading", &[("event", &event.title)]),
         paragraphs,
         details,
@@ -456,7 +483,7 @@ pub fn joined_info(event: &Event, seller_number: i32, now: DateTime<Utc>, t: T) 
                 format!("/public-events/{}", event.id),
             )
         },
-        category: Some(Category::Reminders),
+        category: (!accepted).then_some(Category::Reminders),
         ..Content::default()
     }
 }
@@ -483,14 +510,26 @@ fn no_items_reminder(event: &Event, now: DateTime<Utc>, t: T) -> Content {
     }
 }
 
-/// The reminder after the bazaar to pick up unsold items and the money.
+/// Neither items nor money wait for the seller at the bazaar. Fees are paid on site, also by
+/// who chose a transfer.
+fn nothing_left(event: &Event, payout: Decimal, transfer: bool, unsold: &[String]) -> bool {
+    transfer
+        && payout > Decimal::ZERO
+        && unsold.is_empty()
+        && !event.resolved_features().direct_sale
+}
+
+/// The reminder after the bazaar to pick up unsold items and the money. `unsold` without
+/// what stays as a donation; `transfer`: the money goes to the seller's account.
 pub fn pickup_reminder(
     event: &Event,
     sold: i64,
     payout: Decimal,
+    transfer: bool,
     unsold: &[String],
     t: T,
 ) -> Content {
+    let transfer = transfer && payout > Decimal::ZERO;
     let logistics = event.seller_logistics.clone().unwrap_or_default();
     let pickup = range(t, logistics.pickup_start, logistics.pickup_end);
     // Direct sale: sellers take down their stand and take the rest back (#299)
@@ -520,24 +559,34 @@ pub fn pickup_reminder(
             &[("items", &listed)],
         ));
     }
+    if transfer {
+        paragraphs.push(t.t("reminder.pickup.byTransfer", &[]));
+    }
     let place = event.place();
-    paragraphs.push(match &pickup {
-        Some(pickup) => t.t(
-            if direct {
-                "reminder.pickup.whenTeardown"
-            } else {
-                "reminder.pickup.when"
-            },
-            &[("pickup", pickup), ("location", &place)],
-        ),
-        None => t.t("reminder.pickup.where", &[("location", &place)]),
-    });
+    let nothing_left = nothing_left(event, payout, transfer, unsold);
+    if nothing_left {
+        paragraphs.push(t.t("reminder.pickup.nothingLeft", &[]));
+    } else {
+        paragraphs.push(match &pickup {
+            Some(pickup) => t.t(
+                if direct {
+                    "reminder.pickup.whenTeardown"
+                } else {
+                    "reminder.pickup.when"
+                },
+                &[("pickup", pickup), ("location", &place)],
+            ),
+            None => t.t("reminder.pickup.where", &[("location", &place)]),
+        });
+    }
     paragraphs.extend(note_paragraphs(event));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t(
             if direct {
                 "reminder.pickup.subjectTeardown"
+            } else if nothing_left {
+                "reminder.pickup.subjectTransfer"
             } else {
                 "reminder.pickup.subject"
             },
@@ -546,6 +595,10 @@ pub fn pickup_reminder(
         heading: t.t(
             if direct {
                 "reminder.pickup.headingTeardown"
+            } else if nothing_left {
+                "reminder.pickup.headingTransfer"
+            } else if transfer {
+                "reminder.pickup.headingItems"
             } else {
                 "reminder.pickup.heading"
             },
@@ -561,6 +614,8 @@ pub fn pickup_reminder(
                 label: t.t(
                     if payout < Decimal::ZERO {
                         "reminder.pickup.feeDue"
+                    } else if transfer {
+                        "reminder.pickup.payoutTransfer"
                     } else {
                         "reminder.pickup.payout"
                     },
@@ -586,8 +641,9 @@ pub fn pickup_reminder(
     }
 }
 
-/// The reminder of everything a volunteer signed up for the next day.
-pub fn shift_reminder(event: &Event, shifts: &[Shift], t: T) -> Content {
+/// The reminder of everything a volunteer signed up for the next day. Without an account
+/// (`guest`) there is nothing to open but the link in the mail they got when they signed up.
+pub fn shift_reminder(event: &Event, shifts: &[Shift], guest: bool, t: T) -> Content {
     let values = [("event", event.title.as_str())];
     let mut details: Vec<Detail> = shifts
         .iter()
@@ -612,18 +668,27 @@ pub fn shift_reminder(event: &Event, shifts: &[Shift], t: T) -> Content {
             paragraphs.push(line);
         }
     }
-    paragraphs.push(t.t("reminder.shift.cannot", &[]));
+    paragraphs.push(t.t(
+        if guest {
+            "reminder.shift.cannotGuest"
+        } else {
+            "reminder.shift.cannot"
+        },
+        &[],
+    ));
     paragraphs.extend(contact_paragraph(event, t));
     Content {
         subject: t.t("reminder.shift.subject", &values),
         heading: t.t("reminder.shift.heading", &[]),
         paragraphs,
         details,
-        link: t.link(
-            "reminder.shift.link",
-            format!("/public-events/{}#mithelfen", event.id),
-        ),
-        category: Some(Category::Reminders),
+        link: t
+            .link(
+                "reminder.shift.link",
+                format!("/public-events/{}#mithelfen", event.id),
+            )
+            .filter(|_| !guest),
+        category: (!guest).then_some(Category::Reminders),
         ..Content::default()
     }
 }
@@ -680,10 +745,14 @@ struct EventArgs {
     event_id: Id,
 }
 
-/// Items of the event per seller: (seller, status, title).
+/// Items of the event per seller: (seller, status, title). One left to the bazaar as a
+/// donation (#423) has the status "donated": nobody comes back for it.
 async fn items(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<(Uuid, String, String)>> {
     sqlx::query_as(
-        "SELECT p.vendor_id, ep.status::text, p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
+        "SELECT p.vendor_id,
+                CASE WHEN ep.status = 'available' AND ep.donation_released_at IS NOT NULL
+                     THEN 'donated' ELSE ep.status::text END,
+                p.title FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 ORDER BY ep.created_at, ep.id",
     )
     .bind(event)
@@ -752,6 +821,7 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         "SELECT user_id FROM event_roles WHERE event_id = $1 AND role = 'seller' ORDER BY created_at",
         event.id
     );
+    let slots = slots::booked_times(ctx, &event, Purpose::Dropoff).await?;
     let mut sent = 0;
     for seller in sellers {
         let count = items
@@ -769,7 +839,13 @@ async fn send_day_before_info(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         notifications::notify_user(
             ctx,
             seller,
-            |t: T| day_before_info(&event, count, number, t),
+            |t: T| {
+                let mut mail = day_before_info(&event, count, number, t);
+                let slot = slots.get(&seller);
+                mail.details
+                    .extend(slot.map(|time| slots::reminder_detail(*time, t)));
+                mail
+            },
             None,
             Duration::milliseconds(sent * SEND_GAP_MS),
         )
@@ -794,6 +870,7 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         event.id
     );
     let items = items(ctx, event.id).await?;
+    let slots = slots::booked_times(ctx, &event, Purpose::Pickup).await?;
     let mut sent = 0;
     for vendor in load_vendors_with_calculations(ctx, event.id).await? {
         if vendor.paid {
@@ -816,10 +893,24 @@ async fn send_pickup_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
             .filter(|(_, status, _)| status == "available")
             .map(|(.., title)| title.clone())
             .collect();
+        let transfer = payouts::paid_by_transfer(ctx.conn(), &event, vendor.user.id).await?;
+        // Gave everything away and gets no money: nothing to come back for
+        if unsold.is_empty() && sold == 0 && vendor.payout == Decimal::ZERO {
+            continue;
+        }
         notifications::notify_user(
             ctx,
             vendor.user.id,
-            |t: T| pickup_reminder(&event, sold, vendor.payout, &unsold, t),
+            |t: T| {
+                let mut mail = pickup_reminder(&event, sold, vendor.payout, transfer, &unsold, t);
+                // Next to "nothing to pick up" a booked time would only confuse
+                let slot = slots
+                    .get(&vendor.user.id)
+                    .filter(|_| !nothing_left(&event, vendor.payout, transfer, &unsold));
+                mail.details
+                    .extend(slot.map(|time| slots::reminder_detail(*time, t)));
+                mail
+            },
             None,
             Duration::milliseconds(sent * SEND_GAP_MS),
         )
@@ -880,18 +971,20 @@ async fn send_export_reminder(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
 }
 
 /// Evening before a shift or a drop-off: one mail per volunteer with everything due then,
-/// once per start time. Guests without account are on the organizer's list only.
+/// once per start time. Who the team wrote down without an account is on its list only.
 async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> {
     let Some(event) = docs::event(ctx.conn(), args.event_id.0).await? else {
         return Ok(0);
     };
-    let mut by_user: Vec<(Uuid, Vec<Shift>)> = Vec::new();
+    let mut by_user: Vec<Vec<Shift>> = Vec::new();
     let mut entries = Vec::new();
     for shift in due_shifts(ctx, event.id).await? {
         entries.push(shift.entry);
-        match by_user.iter_mut().find(|(user, _)| *user == shift.user_id) {
-            Some((_, shifts)) => shifts.push(shift),
-            None => by_user.push((shift.user_id, vec![shift])),
+        let same =
+            |own: &Shift| (own.user_id, &own.guest_email) == (shift.user_id, &shift.guest_email);
+        match by_user.iter_mut().find(|shifts| same(&shifts[0])) {
+            Some(shifts) => shifts.push(shift),
+            None => by_user.push(vec![shift]),
         }
     }
     sql_exec!(
@@ -901,15 +994,17 @@ async fn send_shift_reminders(ctx: &mut Ctx, args: EventArgs) -> AppResult<i64> 
         &entries
     );
     let mut sent = 0;
-    for (user, shifts) in &by_user {
-        notifications::notify_user(
-            ctx,
-            *user,
-            |t: T| shift_reminder(&event, shifts, t),
-            None,
-            Duration::milliseconds(sent * SEND_GAP_MS),
-        )
-        .await?;
+    for shifts in &by_user {
+        let delay = Duration::milliseconds(sent * SEND_GAP_MS);
+        let person = &shifts[0];
+        if let Some(user) = person.user_id {
+            let mail = |t: T| shift_reminder(&event, shifts, false, t);
+            notifications::notify_user(ctx, user, mail, None, delay).await?;
+        } else if let Some(email) = &person.guest_email {
+            let mail = |t: T| shift_reminder(&event, shifts, true, t);
+            let locale = person.guest_locale.unwrap_or_default();
+            notifications::notify_address_later(ctx, email.clone(), locale, mail, delay).await?;
+        }
         sent += 1;
     }
     Ok(sent)

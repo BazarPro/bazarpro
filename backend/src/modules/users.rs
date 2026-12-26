@@ -19,6 +19,7 @@ use super::docs::{self, User};
 use super::event_roles::{Role, has_any_role, require_seller_view};
 use super::features::{postal_code_digits, profile_country};
 use super::offline;
+use super::payouts;
 use super::seller_records::{
     FIXED_PROFILE_FIELDS, is_postal_code_fixed, is_profile_fixed, missing_profile_fields,
     postal_code_fixed_by, profile_field,
@@ -430,6 +431,20 @@ struct ExportParticipation {
     private_seller_confirmed_at: Option<DateTime<Utc>>,
     /// Name, address and contact as the bazaar keeps them
     recorded_details: Option<serde_json::Value>,
+    /// What the team wrote for the seller (`seller_notes`); its internal note is not in here
+    note_from_team: Option<String>,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportApplication {
+    event: String,
+    status: String,
+    message: Option<String>,
+    answer_from_team: Option<String>,
+    #[serde(with = "ms")]
+    applied_at: DateTime<Utc>,
 }
 
 #[skip_serializing_none]
@@ -457,6 +472,48 @@ struct ExportQuestion {
     created_at: DateTime<Utc>,
 }
 
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportReservation {
+    event: String,
+    name: String,
+    pickup_number: Option<i32>,
+    items: Vec<String>,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+}
+
+/// Items left to a bazaar as a donation (#423)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportDonation {
+    event: String,
+    product: String,
+    #[serde(with = "ms_opt")]
+    released_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    donated_at: Option<DateTime<Utc>>,
+}
+
+/// Passes for somebody else to pick up the unsold items (#420)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportPickupPass {
+    event: String,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+    #[serde(with = "ms")]
+    valid_until: DateTime<Utc>,
+    #[serde(with = "ms_opt")]
+    revoked_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    used_at: Option<DateTime<Utc>>,
+    returned_count: Option<i32>,
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct ExportRole {
@@ -464,6 +521,54 @@ struct ExportRole {
     role: String,
     #[serde(with = "ms")]
     created_at: DateTime<Utc>,
+}
+
+/// A booked time slot, with the account or by its address
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportTimeSlot {
+    event: String,
+    purpose: String,
+    #[serde(with = "ms")]
+    start: DateTime<Utc>,
+    #[serde(with = "ms")]
+    end: DateTime<Utc>,
+    name: Option<String>,
+    places: i32,
+    #[serde(with = "ms")]
+    booked_at: DateTime<Utc>,
+    #[serde(with = "ms_opt")]
+    arrived_at: Option<DateTime<Utc>>,
+}
+
+/// The place bazaars around are watched for (#445)
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportAlert {
+    place: String,
+    radius_km: i32,
+    /// sell, shop or both
+    interest: String,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+}
+
+/// A task promised or wished for, with the account or through the link by its address (#436)
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ExportShift {
+    event: String,
+    task: String,
+    /// Milliseconds, as the plan holds them
+    start: i64,
+    end: i64,
+    /// As given when signing up without an account
+    name: Option<String>,
+    variant: Option<String>,
+    /// false: signed up, but the link in the mail was not used yet
+    confirmed: bool,
 }
 
 #[derive(Serialize)]
@@ -474,14 +579,24 @@ struct Export {
     organized_events: Vec<ExportEvent>,
     sales: Vec<ExportSale>,
     seller_participations: Vec<ExportParticipation>,
+    applications: Vec<ExportApplication>,
     offers: Vec<ExportOffer>,
     questions: Vec<ExportQuestion>,
+    /// Made without an account, with the address of this one
+    reservations: Vec<ExportReservation>,
+    donations: Vec<ExportDonation>,
+    pickup_passes: Vec<ExportPickupPass>,
     event_roles: Vec<ExportRole>,
+    time_slots: Vec<ExportTimeSlot>,
+    payout_choices: Vec<payouts::ExportChoice>,
+    bazaar_alert: Option<ExportAlert>,
+    volunteer_shifts: Vec<ExportShift>,
     export_date: String,
 }
 
 /// The own data for download (GDPR, Art. 15 and 20): profile, items, organized events,
-/// sales and payouts, offers, questions and roles.
+/// sales and payouts with the bank details, applications, offers, questions, donations, pickup
+/// passes, roles, time slots, volunteer shifts and the place of the bazaar alerts.
 async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
     let (id, user) = me(ctx).await?;
     let products = sql_as!(
@@ -512,18 +627,60 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         fetch_all,
         ctx.conn(),
         "SELECT e.title AS event, s.number AS seller_number, s.payout_received, s.payout_amount,
-                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details
+                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
+                n.text AS note_from_team
          FROM event_sellers s JOIN events e ON e.id = s.event_id
+         LEFT JOIN seller_notes n
+           ON n.event_id = s.event_id AND n.user_id = s.user_id AND n.audience = 'seller'
          WHERE s.user_id = $1 ORDER BY s.created_at",
         id
     );
-    let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.message, o.status::text AS status,
+    let applications = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, a.status, a.message, a.answer AS answer_from_team, a.applied_at
+         FROM event_applications a JOIN events e ON e.id = a.event_id
+         WHERE a.user_id = $1 ORDER BY a.applied_at",
+        id
+    );
+    let offers = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, o.amount, o.proposed_amount, o.message, o.status::text AS status,
                 o.created_at
          FROM product_offers o JOIN events e ON e.id = o.event_id JOIN products p ON p.id = o.product_id
          WHERE o.buyer_id = $1 ORDER BY o.created_at", id);
     let questions = sql_as!(fetch_all, ctx.conn(), "SELECT e.title AS event, p.title AS product, q.question, q.answer, q.created_at
          FROM product_questions q JOIN events e ON e.id = q.event_id JOIN products p ON p.id = q.product_id
          WHERE q.asker_id = $1 ORDER BY q.created_at", id);
+    let reservations = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, r.name, r.number AS pickup_number, r.created_at,
+                ARRAY(SELECT title FROM reservation_items i WHERE i.reservation_id = r.id
+                      ORDER BY position) AS items
+         FROM reservations r JOIN events e ON e.id = r.event_id
+         JOIN users u ON lower(btrim(u.email)) = r.email
+         WHERE u.id = $1 AND u.email_verified_at IS NOT NULL ORDER BY r.created_at",
+        id
+    );
+    let donations = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, p.title AS product, ep.donation_released_at AS released_at,
+                ep.donated_at
+         FROM event_products ep JOIN events e ON e.id = ep.event_id
+         JOIN products p ON p.id = ep.product_id
+         WHERE p.vendor_id = $1 AND ep.donation_released_at IS NOT NULL
+         ORDER BY ep.donation_released_at, ep.id",
+        id
+    );
+    let pickup_passes = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT e.title AS event, w.created_at, w.valid_until, w.revoked_at, w.used_at,
+                w.returned_count
+         FROM pickup_passes w JOIN events e ON e.id = w.event_id
+         WHERE w.user_id = $1 ORDER BY w.created_at",
+        id
+    );
     let event_roles = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -531,6 +688,41 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
          FROM event_roles r JOIN events e ON e.id = r.event_id
          WHERE r.user_id = $1 ORDER BY r.created_at",
         id
+    );
+    let time_slots = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        r#"SELECT e.title AS event, b.purpose, s.starts AS start, s.ends AS "end", b.name, b.places,
+                b.created_at AS booked_at, b.arrived_at
+         FROM slot_bookings b JOIN time_slots s ON s.id = b.slot_id JOIN events e ON e.id = b.event_id
+         WHERE b.user_id = $1 OR b.email = lower(btrim($2)) ORDER BY b.created_at"#,
+        id,
+        &user.email
+    );
+    let payout_choices = payouts::own_choices(ctx, id).await?;
+    let bazaar_alert = sql_as!(
+        fetch_optional,
+        ctx.conn(),
+        "SELECT place, radius_km, interest, created_at FROM bazaar_alerts WHERE user_id = $1",
+        id
+    );
+    let volunteer_shifts = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        r#"SELECT * FROM (
+             SELECT e.title AS event, t.title AS task, t.starts AS start, t.ends AS "end", v.guest AS name,
+               v.variant, true AS confirmed
+             FROM volunteer_entries v JOIN volunteer_tasks t ON t.id = v.task_id
+             JOIN events e ON e.id = v.event_id LEFT JOIN volunteer_guests g ON g.id = v.guest_id
+             WHERE v.user_id = $1 OR g.email = lower(btrim($2))
+             UNION ALL
+             SELECT e.title, t.title, t.starts, t.ends, g.name, w->>'variant', false
+             FROM volunteer_guests g CROSS JOIN jsonb_array_elements(g.wishes) w
+             JOIN volunteer_tasks t ON t.id = (w->>'task')::uuid JOIN events e ON e.id = g.event_id
+             WHERE g.email = lower(btrim($2))) shifts
+           ORDER BY start, task"#,
+        id,
+        &user.email
     );
     Ok(Export {
         profile: ExportProfile {
@@ -549,14 +741,22 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         organized_events,
         sales,
         seller_participations,
+        applications,
         offers,
         questions,
+        reservations,
+        donations,
+        pickup_passes,
         event_roles,
+        time_slots,
+        payout_choices,
+        bazaar_alert,
+        volunteer_shifts,
         export_date: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     })
 }
 
-async fn require_e2e(ctx: &mut Ctx) -> AppResult<()> {
+pub async fn require_e2e(ctx: &mut Ctx) -> AppResult<()> {
     if flags::get(ctx.conn(), flags::E2E_AUTH_SKIP_EMAIL, false).await? {
         Ok(())
     } else {

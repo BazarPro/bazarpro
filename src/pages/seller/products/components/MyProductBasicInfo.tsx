@@ -23,6 +23,7 @@ import type { ReactNode } from 'react';
  * `allowOffers`: false for walk-in sellers, see MyProductNegotiation. `requiredFields`:
  * category fields a chosen bazaar requires. `fixedFields`: set while a bazaar keeps a
  * record of the item; title, category, price and these fields cannot change then.
+ * `handedIn`: at a bazaar right now, only description and negotiation can still change.
  * `negotiation`: the negotiation box, or what to show instead (e.g. a button to open it).
  * `bazaars`: the chosen bazaars; only categories all of them take can be picked.
  */
@@ -30,16 +31,18 @@ export function MyProductBasicInfo({
   allowOffers = true,
   requiredFields,
   fixedFields,
+  handedIn = false,
   negotiation,
   bazaars = [],
 }: {
   allowOffers?: boolean;
   requiredFields?: string[];
   fixedFields?: string[];
+  handedIn?: boolean;
   negotiation?: ReactNode;
   bazaars?: { title: string; categories?: string[] }[];
 }) {
-  const fixed = fixedFields !== undefined;
+  const fixed = handedIn || fixedFields !== undefined;
   const { t } = useTranslation('seller');
   const {
     register,
@@ -111,7 +114,7 @@ export function MyProductBasicInfo({
           {errors.price ? (
             <FieldError id="price-error">{errors.price.message as string}</FieldError>
           ) : (
-            <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
+            !fixed && <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
           )}
         </div>
 
@@ -140,7 +143,8 @@ export function MyProductBasicInfo({
               })}
             </FieldError>
           ) : (
-            restricted && (
+            restricted &&
+            !fixed && (
               <p className="text-xs text-muted-foreground">
                 {t('form.categoriesOfBazaar', {
                   events: restricting.map((event) => event.title).join(', '),
@@ -154,6 +158,7 @@ export function MyProductBasicInfo({
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium leading-none">{t('form.condition')}</legend>
         <ConditionPicker
+          disabled={handedIn}
           errorId={errors.condition ? 'condition-error' : undefined}
           value={condition}
           label={t('form.condition')}
@@ -166,7 +171,11 @@ export function MyProductBasicInfo({
         )}
       </fieldset>
 
-      <MyProductCategoryFields requiredFields={requiredFields} fixedFields={fixedFields} />
+      <MyProductCategoryFields
+        requiredFields={requiredFields}
+        fixedFields={fixedFields}
+        allFixed={handedIn}
+      />
 
       <div className="space-y-2">
         <Label htmlFor="description">{t('form.description')}</Label>

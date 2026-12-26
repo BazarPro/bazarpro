@@ -1,0 +1,122 @@
+{
+  "card": {
+    "add": "Auswählen",
+    "addExplained": "Zum Reservieren auswählen",
+    "addLabel": "„{{title}}“ zum Reservieren auswählen",
+    "added": "Ausgewählt",
+    "removeLabel": "„{{title}}“ aus der Auswahl nehmen",
+    "reserved": "Reserviert"
+  },
+  "intro": {
+    "title": "Such dir Artikel aus und hol sie beim Basar ab",
+    "text": "Reservieren kannst du bis {{until}}, abholen und bezahlen bis {{pickup}}. Dafür brauchst du kein Konto.",
+    "textSame": "Reservieren, abholen und bezahlen kannst du bis {{until}}. Dafür brauchst du kein Konto.",
+    "onlyThere": "Auswählen kannst du alles, was schon beim Basar abgegeben wurde.",
+    "empty": "Sobald Artikel da sind, kannst du sie hier bis {{until}} reservieren und beim Basar abholen. Dafür brauchst du kein Konto.",
+    "notYet": "Artikel reservieren kannst du ab {{from}}."
+  },
+  "bar": {
+    "count_one": "{{count}} Artikel ausgewählt",
+    "count_other": "{{count}} Artikel ausgewählt",
+    "open": "Reservieren",
+    "view": "Zur Auswahl"
+  },
+  "dialog": {
+    "title": "Artikel reservieren",
+    "text": "Wir legen die Artikel für dich zurück. Bezahlt wird beim Abholen.",
+    "items": "Deine Auswahl",
+    "remove": "„{{title}}“ entfernen",
+    "total": "Zusammen",
+    "gone": "Nicht mehr zu haben: {{titles}}",
+    "empty": "In deiner Auswahl ist nichts mehr.",
+    "tooMany": "Auf einmal kannst du höchstens {{max}} Artikel reservieren.",
+    "name": "Dein Name",
+    "nameHint": "So findet das Team deine Artikel.",
+    "email": "Deine E-Mail-Adresse",
+    "emailHint": "Dorthin schicken wir dir den Link zum Bestätigen und deine Abholnummer.",
+    "privacy": "Deinen Namen und deine E-Mail-Adresse sieht nur das Team des Basars. {{days}} Tage nach dem Basar löschen wir sie.",
+    "privacyLink": "Datenschutz",
+    "submit": "Jetzt reservieren",
+    "sending": "Wird reserviert …"
+  },
+  "sent": {
+    "title": "Bestätige noch deine E-Mail-Adresse",
+    "text": "Wir haben dir an {{email}} einen Link geschickt. Klicke bis {{time}} Uhr darauf, sonst sind die Artikel wieder für alle frei. Danach bekommst du deine Abholnummer.",
+    "spam": "Nichts angekommen? Schau auch im Spam-Ordner nach.",
+    "done": "Alles klar"
+  },
+  "page": {
+    "title": "Deine Reservierung",
+    "loading": "Reservierung wird geladen …",
+    "unknown": "Diese Reservierung gibt es nicht (mehr)",
+    "unknownText": "Der Link ist unvollständig, oder der Basar ist schon eine Weile vorbei.",
+    "number": "Deine Abholnummer",
+    "numberText": "Nenne sie an der Kasse. Bezahlt wird vor Ort.",
+    "pickup": "Abholen bis",
+    "when": "Basar",
+    "where": "Ort",
+    "items": "Artikel",
+    "total": "Zu zahlen",
+    "confirmTitle": "Bestätige deine Reservierung",
+    "confirmText": "Bestätige bis {{time}} Uhr, sonst sind die Artikel wieder für alle frei.",
+    "confirm": "Reservierung bestätigen",
+    "packed": "Deine Artikel liegen fertig gepackt bereit.",
+    "cancel": "Reservierung absagen",
+    "cancelTitle": "Reservierung absagen?",
+    "cancelText": "Die Artikel sind dann sofort wieder für alle frei.",
+    "cancelled": "Du hast abgesagt. Die Artikel sind wieder für alle frei.",
+    "over": {
+      "pickedUp": "Du hast deine Artikel abgeholt. Viel Freude damit!",
+      "cancelled": "Du hast diese Reservierung abgesagt.",
+      "team": "Das Team des Basars hat diese Reservierung aufgehoben.",
+      "expired": "Die Zeit für diese Reservierung ist abgelaufen, die Artikel sind wieder für alle frei.",
+      "lost": "Von dieser Reservierung ist leider kein Artikel mehr da."
+    },
+    "released": {
+      "pickedUp": "Abgeholt",
+      "sold": "Nicht mehr da",
+      "returned": "Zurück beim Verkäufer",
+      "removed": "Nicht mehr beim Basar",
+      "team": "Vom Team herausgenommen",
+      "closed": "Wieder frei"
+    }
+  },
+  "receipt": {
+    "title": "Dein Beleg",
+    "number": "Nr. {{number}}",
+    "total": "Bezahlt",
+    "discounted": "{{price}} € − {{percent}} % Rabatt",
+    "agreed": "Vereinbarter Preis statt {{price}} €",
+    "reduced": "Statt {{price}} €",
+    "paid": {
+      "cash": "Bar bezahlt am {{time}}",
+      "card": "Mit Karte bezahlt am {{time}}",
+      "direct": "Direkt beim Verkäufer bezahlt am {{time}}"
+    },
+    "save": "Beleg als PDF",
+    "failed": "Der Beleg ließ sich nicht erstellen.",
+    "keep": "Den Beleg findest du hier bis {{days}} Tage nach dem Basar. Speichere ihn, wenn du ihn länger brauchst.",
+    "left": "Nicht mitgenommen"
+  },
+  "mine": {
+    "title": "Meine Reservierungen",
+    "none": "Du hast noch nichts reserviert",
+    "noneText": "Bei manchen Basaren kannst du Artikel vorher online reservieren. Was du mit der E-Mail-Adresse deines Kontos reservierst, steht dann hier.",
+    "find": "Basare finden",
+    "number": "Nr.",
+    "until": "Abholen bis {{time}}",
+    "items_one": "{{count}} Artikel",
+    "items_other": "{{count}} Artikel",
+    "unknownText": "Reservierungen löschen wir einige Tage nach dem Basar.",
+    "status": {
+      "pending": "Noch nicht bestätigt",
+      "confirmed": "Reserviert",
+      "packed": "Liegt bereit",
+      "pickedUp": "Abgeholt",
+      "cancelled": "Abgesagt",
+      "team": "Vom Team aufgehoben",
+      "expired": "Abgelaufen",
+      "lost": "Nicht mehr da"
+    }
+  }
+}

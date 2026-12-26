@@ -60,9 +60,11 @@ test('my items', async ({ page }) => {
 test('my items: dialogs', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/my-products');
-  await expect(page.getByRole('button', { name: 'Neuer Artikel' }).first()).toBeVisible();
+  // Both layouts have it, and it comes with the items: before that the optional pictures were skipped
+  const actions = page.getByRole('button', { name: /^Weitere Aktionen für/ });
+  await expect(actions.filter({ visible: true }).first()).toBeVisible();
   for (const [name, opener] of [
-    ['actions', page.getByRole('button', { name: /^Weitere Aktionen für/ }).first()],
+    ['actions', actions],
     ['discount', page.getByRole('button', { name: 'Rabatt' }).first()],
     ['qr-code', page.getByRole('button', { name: 'QR-Code' }).first()],
     ['print-labels', page.getByRole('button', { name: 'Drucken' }).first()],
@@ -70,6 +72,37 @@ test('my items: dialogs', async ({ page }) => {
     // The phone's list has no discount button
     await openAndSnap(page, opener, `seller-items-${name}`, { optional: true });
   }
+});
+
+test('my items: import from a table', async ({ page, isPhone }) => {
+  await login(page, USERS.seller);
+  await page.goto('/my-products');
+  if (isPhone) {
+    await page.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+    await snap(page, 'seller-items-menu', { viewport: true });
+    await page.getByRole('menuitem', { name: 'Aus Tabelle importieren' }).click();
+  } else await page.getByRole('button', { name: 'Aus Tabelle importieren' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Noch keine Tabelle?')).toBeVisible();
+  await snap(page, 'seller-items-import');
+
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'artikel.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        'Titel;Preis;Größe;Kategorie;Zustand',
+        'Winterjacke blau;12,50;98;Kinderkleidung;Sehr gut',
+        'Holzpuzzle Tiere;4;;Spiele & Puzzles;Gut',
+        'Matschhose;viel;104;Kinderkleidung;Gut',
+      ].join('\n')
+    ),
+  });
+  const submit = dialog.getByRole('button', { name: /Artikel importieren$/ });
+  await expect(submit).toBeVisible();
+  await snap(page, 'seller-items-import-columns');
+  await submit.scrollIntoViewIfNeeded();
+  await snap(page, 'seller-items-import-preview');
 });
 
 test('item form', async ({ page }) => {
@@ -112,7 +145,8 @@ test('account', async ({ page }) => {
   await snap(page, 'seller-account');
 
   await page.getByRole('button', { name: 'Ausweis anzeigen' }).click();
-  await snap(page, 'seller-account-id');
+  // How long the code is valid counts down
+  await snap(page, 'seller-account-id', { mask: [page.getByText(/^Gültig für/).locator('../..')] });
 
   await openAndSnap(
     page,
@@ -126,6 +160,11 @@ test('find a bazaar and register', async ({ page }) => {
   await page.goto('/browse-events');
   await expect(page.getByRole('link', { name: FULL_BAZAAR }).first()).toBeVisible();
   await snap(page, 'seller-browse');
+  await openAndSnap(
+    page,
+    page.getByRole('button', { name: 'Benachrichtigen' }),
+    'seller-browse-alert'
+  );
 
   // Registering opens the dialog with the conditions; nothing is sent
   await openAndSnap(

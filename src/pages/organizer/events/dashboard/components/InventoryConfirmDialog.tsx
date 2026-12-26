@@ -10,10 +10,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../../../components/ui/select';
-import type { Doc, Id, VendorWithCalculations } from '../../../../../lib/api/types';
+import type { Doc, Id } from '../../../../../lib/api/types';
 import { SellerIdCheck } from '../../../../../components/sellers/SellerIdCheck';
 import { FeeGroupCheck } from '../../../../../components/sellers/FeeGroupCheck';
+import { Notice } from '../../../../../components/ui/notice';
+import { useEarlyIntakeText } from '../../../../../components/scanner/EarlyIntakeDialog';
+import { IntakeOfflineNotice } from '../../../../../components/scanner/IntakeOfflineNotice';
+import type { earlyIntake } from '../../../../../lib/intakeTime';
 import { formatPrice } from '../../../../../lib/utils';
+import { lacksAddress } from '../../../../../lib/walkInDetails';
 import { useTranslation } from 'react-i18next';
 
 interface InventoryConfirmDialogProps {
@@ -30,9 +35,13 @@ interface InventoryConfirmDialogProps {
   /** For “accept product” only: current organizer note (e.g. key board hook). */
   initialNote?: string;
   /** For “accept product” only: the seller whose details the intake records (fixedSellerData). */
-  idCheck?: VendorWithCalculations | undefined;
+  idCheck?: React.ComponentProps<typeof SellerIdCheck> | undefined;
   /** For “accept product” only: a self-declared fee group to check first (#302) */
   feeGroupCheck?: React.ComponentProps<typeof FeeGroupCheck> | undefined;
+  /** For “accept product” only: days before the drop-off, so ask whether it is there (#490) */
+  early?: ReturnType<typeof earlyIntake>;
+  /** The connection was lost and the device does not keep this action (#492) */
+  blocked?: boolean;
   onConfirm: (options?: {
     locationCategoryId?: Id<'eventLocationCategories'>;
     internalNote?: string;
@@ -51,12 +60,15 @@ export function InventoryConfirmDialog({
   initialNote,
   idCheck,
   feeGroupCheck,
+  early,
+  blocked = false,
   onConfirm,
   isSubmitting,
 }: InventoryConfirmDialogProps) {
   const { t } = useTranslation('organizer');
   const [acceptLocation, setAcceptLocation] = useState<string>('none');
   const [note, setNote] = useState('');
+  const earlyText = useEarlyIntakeText();
 
   useEffect(() => {
     if (open) {
@@ -90,11 +102,29 @@ export function InventoryConfirmDialog({
           description: t('confirm.undoReturnText', { title: productTitle }),
           actionLabel: t('confirm.undoReturnAction'),
         };
+      case 'donate':
+        return {
+          title: t('team.confirmTitle', { ns: 'leftovers' }),
+          description: t('team.confirmText', { ns: 'leftovers', title: productTitle }),
+          actionLabel: t('team.confirmAction', { ns: 'leftovers' }),
+        };
+      case 'undoDonation':
+        return {
+          title: t('team.undoTitle', { ns: 'leftovers' }),
+          description: t('team.undoText', { ns: 'leftovers', title: productTitle }),
+          actionLabel: t('team.undo', { ns: 'leftovers' }),
+        };
       case 'markAvailable':
         return {
-          title: t('confirm.acceptTitle'),
+          title: t(early ? 'early.title' : 'confirm.acceptTitle'),
           description: t('confirm.acceptText', { title: productTitle }),
           actionLabel: t('confirm.acceptAction'),
+        };
+      case 'undoAcceptance':
+        return {
+          title: t('confirm.undoAcceptanceTitle'),
+          description: t('confirm.undoAcceptanceText', { title: productTitle }),
+          actionLabel: t('list.undoAcceptance'),
         };
       default:
         return {
@@ -130,15 +160,20 @@ export function InventoryConfirmDialog({
       description={content.description}
       confirmLabel={isSubmitting ? t('confirm.processing') : content.actionLabel}
       loading={isSubmitting}
-      destructive={type === 'undoSale' || type === 'undoReturn'}
-      // A self-declared fee group is confirmed or removed first
-      disabled={type === 'markAvailable' && !!feeGroupCheck}
+      destructive={type === 'undoSale' || type === 'undoReturn' || type === 'undoDonation'}
+      disabled={
+        blocked ||
+        // A self-declared fee group is confirmed or removed first, a missing address added
+        (type === 'markAvailable' && (!!feeGroupCheck || lacksAddress(idCheck?.seller)))
+      }
       onConfirm={(e) => {
         e.preventDefault();
         runConfirm();
       }}
     >
-      {type === 'markAvailable' && idCheck && <SellerIdCheck seller={idCheck} />}
+      {blocked && <IntakeOfflineNotice />}
+      {type === 'markAvailable' && early && <Notice variant="warning">{earlyText(early)}</Notice>}
+      {type === 'markAvailable' && idCheck && <SellerIdCheck {...idCheck} />}
       {type === 'markAvailable' && feeGroupCheck && <FeeGroupCheck {...feeGroupCheck} />}
       {showLocationSelect && (
         <div className="grid gap-2 py-2">

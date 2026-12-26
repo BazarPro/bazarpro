@@ -1,22 +1,36 @@
 import { VolunteerCardLines } from '../helpers/VolunteerSignup';
-import { Ban, Check, Clock, LogOut, Megaphone, PackagePlus, Printer } from 'lucide-react';
+import { SlotCardLines } from '../slots/SellerSlots';
+import {
+  Ban,
+  Check,
+  Clock,
+  LogOut,
+  Megaphone,
+  MessageSquareText,
+  PackageCheck,
+  PackageOpen,
+  PackagePlus,
+  Printer,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
-import { useMutation, useQuery } from '../../lib/api/react';
+import { useMutation, useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Doc, Exclusion } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { describeSellerSchedule } from '../../lib/sellerFees';
 import { cn, formatDateDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
-import { itemRegistrationClosesAt } from '../../shared/eventFeatures';
+import { itemRegistrationClosesAt, resolveEventFeatures } from '../../shared/eventFeatures';
 import { isEventOver } from '../../shared/eventPhase';
 import { BazaarResultCard } from '../events/BazaarSearch';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { itemRegistrationText } from './itemRegistrationText';
+
+const LEFTOVERS_BEFORE = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * A bazaar the seller joined, in the same card as the search results: below the date and
@@ -45,13 +59,23 @@ export function OwnBazaarCard({
 }) {
   const { t } = useTranslation('events');
   const productCount = useQuery(api.events.getMyProductCountForEvent, { eventId: event._id });
+  const statuses = useOptionalQuery(api.eventProducts.getMyEventProductStatuses, {
+    eventId: event._id,
+  });
+  const taking = (statuses ?? []).filter(({ status }) => status !== 'rejected');
+  const accepted = taking.filter(({ status }) => status !== 'announced').length;
   const sellerNumber = useQuery(
     api.sellerNumbers.getMySellerNumber,
     exclusion ? 'skip' : { eventId: event._id }
   );
+  const teamNote = useOptionalQuery(api.sellerNotes.getMine, { eventId: event._id });
   const leaveEvent = useMutation(api.events.leaveEvent);
-  const now = useNowPassing([itemRegistrationClosesAt(event), event.endDate]);
+  // Donating, or somebody else picking up (#491): time to think of it shortly before
+  const leftoversFrom = event.startDate - LEFTOVERS_BEFORE;
+  const now = useNowPassing([leftoversFrom, itemRegistrationClosesAt(event), event.endDate]);
   const over = isEventOver(event, now);
+  const asksForLeftovers =
+    !!productCount && !exclusion && now >= leftoversFrom && !resolveEventFeatures(event).directSale;
 
   const handleLeave = async () => {
     try {
@@ -94,7 +118,12 @@ export function OwnBazaarCard({
         }
         status={
           // Only what is news; the items are counted on the button
-          (exclusion || unreadMessages > 0 || schedule.length > 0 || !over) && (
+          (exclusion ||
+            teamNote ||
+            unreadMessages > 0 ||
+            schedule.length > 0 ||
+            accepted > 0 ||
+            !over) && (
             <ul className="space-y-1.5 text-sm">
               {exclusion && (
                 <li className={cn(line, 'text-destructive')}>
@@ -108,6 +137,24 @@ export function OwnBazaarCard({
                   <Link to={page} state={{ from }} className={cn(link, 'text-primary')}>
                     {t('search.newMessages', { count: unreadMessages })}
                   </Link>
+                </li>
+              )}
+              {teamNote && (
+                <li className={line}>
+                  <MessageSquareText className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <Link
+                    to={page}
+                    state={{ from }}
+                    className={cn(link, 'line-clamp-2 [overflow-wrap:anywhere]')}
+                  >
+                    {t('noteFromTeam.card', { text: teamNote.text })}
+                  </Link>
+                </li>
+              )}
+              {accepted > 0 && (
+                <li className={line}>
+                  <PackageCheck className="mt-0.5 size-4 shrink-0 text-success-soft-foreground" />
+                  {t('search.acceptedItems', { accepted, total: taking.length })}
                 </li>
               )}
               {!over && !exclusion && (
@@ -124,6 +171,18 @@ export function OwnBazaarCard({
                   </span>
                 </li>
               ))}
+              {asksForLeftovers && (
+                <li className={line}>
+                  <PackageOpen className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <Link
+                    to={`/my-products/leftovers?event=${event._id}`}
+                    className={cn(link, 'text-primary')}
+                  >
+                    {t('search.leftovers')}
+                  </Link>
+                </li>
+              )}
+              {!over && !exclusion && <SlotCardLines event={event} page={page} from={from} />}
               {!over && !exclusion && <VolunteerCardLines event={event} page={page} from={from} />}
             </ul>
           )

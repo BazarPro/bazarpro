@@ -451,3 +451,164 @@ async fn walk_in_items_count_towards_the_limit_of_the_whole_market(db: PgPool) {
         .await;
     assert_eq!(reply.body["code"], "event.full", "{}", reply.body);
 }
+
+/// A bazaar that keeps a record of its sellers.
+async fn desk_with_record(db: PgPool) -> Desk {
+    let desk = Desk::new(db.clone()).await;
+    exec!(
+        &db,
+        r#"UPDATE events SET features = features || '{"fixedSellerData": true}' WHERE id = $1"#,
+        desk.event
+    );
+    desk
+}
+
+const ADDRESS: [(&str, &str); 4] = [
+    ("street", "Gasse 1"),
+    ("zipCode", "89073"),
+    ("city", "Ulm"),
+    ("country", "DE"),
+];
+
+impl Desk {
+    async fn with_address(&self, function: &str, mut args: Value) -> common::Reply {
+        args["eventId"] = json!(self.event);
+        for (key, value) in ADDRESS {
+            args[key] = json!(value);
+        }
+        self.app.mutation(function, args, Some(&self.team)).await
+    }
+
+    async fn accept_all(&self, seller: Uuid) -> common::Reply {
+        self.app
+            .mutation(
+                "eventProducts.markAllVendorProductsAvailable",
+                json!({ "eventId": self.event, "vendorId": seller }),
+                Some(&self.team),
+            )
+            .await
+    }
+
+    async fn proof(&self) -> Value {
+        self.app
+            .query(
+                "sellerRecords.getProofOfOffers",
+                json!({ "eventId": self.event }),
+                Some(&self.team),
+            )
+            .await
+            .ok()
+            .body["value"]["items"]
+            .clone()
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_proof_has_name_and_address_of_a_seller_without_account(db: PgPool) {
+    let desk = desk_with_record(db.clone()).await;
+    let create = "walkInSellers.createWalkInSeller";
+    let person = json!({ "firstName": "Uwe", "lastName": "Muster" });
+    let mut without = person.clone();
+    without["eventId"] = json!(desk.event);
+    without["street"] = json!("Gasse 1");
+    let reply = desk.app.mutation(create, without, Some(&desk.team)).await;
+    assert_eq!(reply.body["code"], "seller.addressMissing");
+
+    let reply = desk.with_address(create, person).await.ok();
+    let seller: Uuid = reply.body["value"].as_str().unwrap().parse().unwrap();
+    desk.save(seller, json!({}), &desk.team).await.ok();
+    desk.accept_all(seller).await.ok();
+    let proof = desk.proof().await;
+    assert_eq!(proof.as_array().unwrap().len(), 1);
+    assert_eq!(proof[0]["seller"]["firstName"], "Uwe");
+    assert_eq!(proof[0]["seller"]["lastName"], "Muster");
+    for (key, value) in ADDRESS {
+        assert_eq!(proof[0]["seller"][key], value, "{key}");
+    }
+
+    // Recorded: it stays, the phone number may change
+    let update = "walkInSellers.updateWalkInSeller";
+    let change = |field: &str, value: &str| json!({ "eventId": desk.event, "sellerId": seller, field: value });
+    for args in [change("street", "Gasse 2"), change("lastName", "Anders")] {
+        let reply = desk.app.mutation(update, args, Some(&desk.team)).await;
+        assert_eq!(reply.body["code"], "seller.detailsRecorded");
+    }
+    let phone = change("phone", "0731 1");
+    desk.app
+        .mutation(update, phone, Some(&desk.team))
+        .await
+        .ok();
+    // What is left out stays
+    let kept: (Option<String>, Option<String>) =
+        row!(&db, "SELECT street, phone FROM users WHERE id = $1", seller);
+    assert_eq!(kept, (Some("Gasse 1".into()), Some("0731 1".into())));
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_address_missing_on_the_list_is_added_before_the_first_item(db: PgPool) {
+    let desk = desk_with_record(db.clone()).await;
+    // From a list of regular sellers: only the name
+    let seller = fixtures::user(&db, "Uwe").await;
+    exec!(
+        &db,
+        "UPDATE users SET managed_by_event_id = $2, first_name = 'Uwe', last_name = 'Muster',
+           street = NULL, zip_code = NULL, city = NULL WHERE id = $1",
+        seller,
+        desk.event
+    );
+    fixtures::role(&db, desk.event, seller, "seller").await;
+    fixtures::event_seller(&db, desk.event, seller, 5, false).await;
+    let product = desk.save(seller, json!({}), &desk.team).await.ok().body["value"].clone();
+    let relation: Uuid = scalar!(
+        &db,
+        "SELECT id FROM event_products WHERE product_id = $1",
+        serde_json::from_value::<Uuid>(product).unwrap()
+    );
+    let accept = || {
+        desk.app.mutation(
+            "eventProducts.updateProductStatus",
+            json!({ "eventProductId": relation, "status": "available" }),
+            Some(&desk.team),
+        )
+    };
+    assert_eq!(accept().await.body["code"], "seller.addressMissing");
+    assert_eq!(
+        desk.accept_all(seller).await.body["code"],
+        "seller.addressMissing"
+    );
+
+    let update = "walkInSellers.updateWalkInSeller";
+    let args = json!({ "sellerId": seller });
+    let stranger = fixtures::session(&db, fixtures::user(&db, "Fremd").await).await;
+    let reply = desk
+        .app
+        .mutation(
+            update,
+            json!({ "eventId": desk.event, "sellerId": seller, "street": "X" }),
+            Some(&stranger),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    desk.with_address(update, args.clone()).await.ok();
+    accept().await.ok();
+    assert_eq!(desk.proof().await[0]["seller"]["city"], "Ulm");
+
+    // Accepted before the address was asked for: it can still be added, once
+    exec!(
+        &db,
+        "UPDATE event_sellers SET seller_snapshot = seller_snapshot - ARRAY['street', 'city']
+         WHERE user_id = $1",
+        seller
+    );
+    exec!(&db, "UPDATE users SET street = NULL WHERE id = $1", seller);
+    desk.with_address(update, args).await.ok();
+    assert_eq!(desk.proof().await[0]["seller"]["street"], "Gasse 1");
+
+    // Somebody with an account changes their profile themselves
+    let regular = fixtures::user(&db, "Regular").await;
+    fixtures::role(&db, desk.event, regular, "seller").await;
+    let reply = desk
+        .with_address(update, json!({ "sellerId": regular }))
+        .await;
+    assert_eq!(reply.body["code"], "product.walkInOnly");
+}

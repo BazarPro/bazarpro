@@ -25,7 +25,8 @@ async function shot(page: Page, name: string) {
 
 test('the team returns what is left after the bazaar at once', async ({ page }, testInfo) => {
   const showcase = createShowcase(testInfo, 'Leftovers');
-  runBackend('seed.endEvent', { eventId: showcase.eventId, hoursAgo: 2 });
+  // With the pickup still open, so the cron of the test below leaves it alone
+  runBackend('seed.endEvent', { eventId: showcase.eventId, hoursAgo: 2, pickupHours: 3 });
 
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}/products`);
@@ -40,8 +41,11 @@ test('the team returns what is left after the bazaar at once', async ({ page }, 
   await dialog.getByRole('button', { name: 'Zurückgeben' }).click();
   await expectToast(page, /Artikel zurückgegeben/);
   // Live: nothing left to return, nothing marked as returned by the cron
-  await expect(page.getByRole('button', { name: 'Weitere Aktionen' })).toBeHidden();
-  await page.getByRole('tab', { name: /Rückgabe/ }).click();
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Alle übrigen zurückgeben/ })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: /Zurückgegeben/ }).click();
   await expect(page.getByTestId('auto-returned-notice')).toBeHidden();
 });
 

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { StorageImage } from '../ui/StorageImage';
 import type { Id } from '../../lib/api/types';
 import { cn } from '../../lib/utils';
-import { REGION_IMAGE_HEIGHT, REGION_IMAGE_WIDTH } from '../../lib/regionImage';
+import { REGION_IMAGE_HEIGHT, REGION_IMAGE_WIDTH } from '../../lib/regionImageSize';
 
 type RegionMapProps = {
   image?: Id<'_storage'>;

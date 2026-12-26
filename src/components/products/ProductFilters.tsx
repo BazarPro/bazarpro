@@ -74,7 +74,7 @@ export function ProductFilters({
   extraSortOptions = [],
   defaultSort,
 }: ProductFiltersProps) {
-  const { t } = useTranslation('seller');
+  const { t } = useTranslation('product');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const hasAdvancedFilterSelection = useMemo(
     () =>

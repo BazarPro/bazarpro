@@ -607,7 +607,7 @@ impl Demo<'_> {
                features = CASE WHEN features ? 'discountStartsAt'
                  THEN jsonb_set(features, '{discountStartsAt}',
                    to_jsonb((extract(epoch FROM least($2 + ($3 - $2) / 2, $9::timestamptz - interval '30 minutes')) * 1000)::bigint))
-                 ELSE features END - 'itemRegistrationEndsAt',
+                 ELSE features END - 'itemRegistrationEndsAt' - 'reservationsEndAt',
                created_at = least($2, $9::timestamptz) - interval '45 days',
                approved_at = CASE WHEN approved_at IS NULL THEN NULL ELSE least($2, $9::timestamptz) - interval '44 days' END
              WHERE id = $1", event, start, end, dropoff_start, dropoff_end, pickup_start, pickup_end, note, now);
@@ -619,6 +619,11 @@ impl Demo<'_> {
             "UPDATE products p SET created_at = ep.created_at, updated_at = ep.created_at
                FROM event_products ep WHERE ep.product_id = p.id AND ep.event_id = $1",
             "UPDATE purchases SET created_at = $2 + random() * ($3 - $2) WHERE event_id = $1",
+            // The items of one cart were sold at the same time
+            "UPDATE desk_sales SET sold_at = $2 + random() * ($3 - $2) WHERE event_id = $1",
+            "UPDATE desk_sales SET created_at = sold_at WHERE event_id = $1",
+            "UPDATE purchases p SET created_at = d.sold_at FROM desk_sales d
+               WHERE d.id = p.desk_sale_id AND p.event_id = $1",
             "UPDATE purchases SET payout_date = $3 + interval '30 minutes' + random() * interval '90 minutes'
                WHERE event_id = $1 AND payout_status",
             "UPDATE product_offers SET created_at = $2 + random() * ($3 - $2) * 0.6 WHERE event_id = $1",
@@ -1035,6 +1040,10 @@ async fn kids_bazaar(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                 "firstName": demo.text(WALK_IN.first),
                 "lastName": demo.text(WALK_IN.last),
                 "phone": "0731 556677",
+                "street": "Münsterplatz 7",
+                "zipCode": "89073",
+                "city": "Ulm",
+                "country": "DE",
             }),
         )
         .await?;

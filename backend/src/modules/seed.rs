@@ -26,6 +26,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, InternalMutation "seed.removeAllData" => remove_all_data);
     register!(registry, InternalMutation "seed.createFeatureShowcase" => create_feature_showcase);
     register!(registry, InternalMutation "seed.endEvent" => end_event);
+    register!(registry, InternalMutation "seed.reservationToken" => reservation_token);
 }
 
 #[derive(Deserialize)]
@@ -58,6 +59,8 @@ struct EndArgs {
     event_id: Id,
     /// How long ago the bazaar ended
     hours_ago: i32,
+    /// For how long sellers still pick up, so the nightly return leaves the items
+    pickup_hours: Option<i32>,
 }
 
 /// Moves a test bazaar into the past, without the dates around it, e.g. for what happens
@@ -70,11 +73,16 @@ async fn end_event(ctx: &mut Ctx, args: EndArgs) -> AppResult<()> {
         ctx.conn(),
         "UPDATE events SET start_date = now() - make_interval(hours => $2 + 6),
            end_date = now() - make_interval(hours => $2),
-           dropoff_start = NULL, dropoff_end = NULL, pickup_start = NULL, pickup_end = NULL,
+           dropoff_start = NULL, dropoff_end = NULL,
+           pickup_start = CASE WHEN $3::int IS NOT NULL
+             THEN now() - make_interval(hours => $2) END,
+           pickup_end = now() + make_interval(hours => $3),
            features = features - 'discountStartsAt' - 'itemRegistrationEndsAt'
+             - 'reservationsStartAt' - 'reservationsEndAt' - 'reservationsPickupUntil'
          WHERE id = $1",
         args.event_id.0,
-        args.hours_ago
+        args.hours_ago,
+        args.pickup_hours
     );
     ctx.touch(Topic::Event(args.event_id.0));
     Ok(())
@@ -86,8 +94,37 @@ struct UserArgs {
     user_id: Id,
 }
 
-/// Two example items for a new account (flag is_create_products_on_signup_enabled),
-/// with the photos of the demo items if there are any.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReservationTokenArgs {
+    event_id: Id,
+    email: String,
+}
+
+/// A new token for the last reservation of an address: end-to-end tests get no mails, and
+/// only its hash is stored (#430). Only where test data may be wiped.
+async fn reservation_token(ctx: &mut Ctx, args: ReservationTokenArgs) -> AppResult<String> {
+    if std::env::var("ALLOW_REMOVE_ALL_DATA").as_deref() != Ok("true") {
+        return Err(AppError::forbidden("DEMO_DATA_NOT_ALLOWED"));
+    }
+    let token = super::event_invitations::new_token();
+    let renewed = sql_exec!(
+        ctx.conn(),
+        "UPDATE reservations SET token_hash = $3 WHERE id =
+           (SELECT id FROM reservations WHERE event_id = $1 AND email = $2
+            ORDER BY created_at DESC LIMIT 1)",
+        args.event_id.0,
+        &args.email,
+        super::event_invitations::token_hash(&token)
+    );
+    if renewed.rows_affected() == 0 {
+        return Err(AppError::not_found("reservation.unknown"));
+    }
+    Ok(token)
+}
+
+/// Two example items for a new account (flag is_create_products_on_signup_enabled), marked as
+/// such in their title (#494), with the photos of the demo items if there are any.
 async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()> {
     let category: Option<Uuid> = sql_scalar!(
         fetch_optional,
@@ -100,15 +137,15 @@ async fn create_starter_products(ctx: &mut Ctx, args: UserArgs) -> AppResult<()>
     };
     let items = [
         (
-            "Mountainbike 'Rockrider' 26 Zoll",
-            "Gut erhaltenes Mountainbike für Einsteiger. 21 Gänge, Federgabel vorne. Bremsen und Schaltung wurden erst kürzlich geprüft. Kleine Kratzer am Rahmen, aber technisch einwandfrei.",
+            "Beispiel: Mountainbike 'Rockrider' 26 Zoll",
+            "Nur ein Beispiel zum Ausprobieren, du kannst es ändern oder löschen. Gut erhaltenes Mountainbike für Einsteiger. 21 Gänge, Federgabel vorne. Bremsen und Schaltung wurden erst kürzlich geprüft. Kleine Kratzer am Rahmen, aber technisch einwandfrei.",
             "good",
             "145",
             "Mountainbike",
         ),
         (
-            "Fahrradhelm Gr. M (55-59cm) FLAIR",
-            "Sicherer Fahrradhelm der Marke FLAIR in Größe M (55-59cm). Verstellbar für optimalen Sitz. Inklusive Belüftungssystem und waschbarem Innenfutter. Der Helm ist sturzfrei und in sehr gutem Zustand.",
+            "Beispiel: Fahrradhelm Gr. M (55-59cm) FLAIR",
+            "Nur ein Beispiel zum Ausprobieren, du kannst es ändern oder löschen. Sicherer Fahrradhelm der Marke FLAIR in Größe M (55-59cm). Verstellbar für optimalen Sitz. Inklusive Belüftungssystem und waschbarem Innenfutter. Der Helm ist sturzfrei und in sehr gutem Zustand.",
             "very-good",
             "35",
             "Kindersitz",

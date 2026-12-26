@@ -1,5 +1,5 @@
 import { Notice } from '../../../../components/ui/notice';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuthActions } from '../../../../lib/api/react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
@@ -10,6 +10,7 @@ import { PasswordInput } from '../../../../components/auth/PasswordInput';
 import { MIN_PASSWORD_LENGTH } from '../../../../shared/constants';
 import { apiErrorCode } from '../../../../lib/errors';
 import { useTranslation } from 'react-i18next';
+import { AccountBanned } from './AccountBanned';
 import { CodeInput } from './CodeInput';
 
 export function ForgotPasswordForm() {
@@ -18,7 +19,7 @@ export function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [info, setInfo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRequested, setIsRequested] = useState(false);
@@ -59,9 +60,8 @@ export function ForgotPasswordForm() {
         setInfo(t('reset.requested'));
         toast.success(t('reset.requestedToast'));
       })
-      .catch(() => {
-        setError(t('reset.requestFailed'));
-      })
+      // Whether the account is banned or deleted only shows once the code was right
+      .catch(() => setError(t('reset.requestFailed')))
       .finally(() => setIsSubmitting(false));
   };
 
@@ -94,7 +94,11 @@ export function ForgotPasswordForm() {
           setError(t('reset.codeInvalid'));
           return;
         }
-        setError(t('reset.failed'));
+        if (code === 'ACCOUNT_DELETED') {
+          setError(t('register.deletedOrBanned'));
+          return;
+        }
+        setError(code === 'ACCOUNT_BANNED' ? <AccountBanned /> : t('reset.failed'));
       })
       .finally(() => setIsSubmitting(false));
   };

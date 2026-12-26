@@ -11,9 +11,12 @@ import {
   DEFAULT_EVENT_FEATURES,
   areOffersOpen,
   areQuestionsOpen,
+  discountedPrice,
   getDiscountAvailability,
   getItemRegistrationState,
   getRegistrationState,
+  getReservationState,
+  reservationsEndTooEarly,
   missingInfoLabel,
   resolveEventFeatures,
 } from './eventFeatures';
@@ -78,6 +81,14 @@ describe('category fields', () => {
 });
 
 describe('event feature helpers', () => {
+  test('a discounted price is a price in cents, half a cent up like on the server', () => {
+    expect(discountedPrice(3.5, 25)).toBe(2.63);
+    // 3.075, which a float holds as a bit less
+    expect(discountedPrice(4.1, 25)).toBe(3.08);
+    expect(discountedPrice(20, 25)).toBe(15);
+    expect(discountedPrice(20)).toBe(20);
+  });
+
   const HOUR = 60 * 60 * 1000;
   const now = 1_800_000_000_000;
   const running = { startDate: now - HOUR, endDate: now + HOUR };
@@ -128,6 +139,13 @@ describe('event feature helpers', () => {
       getDiscountAvailability({ ...running, features: { discountStartsAt: now } }, now)
     ).toEqual({ allowed: true });
   });
+});
+
+test('transfers are off by default and never on at a direct sale (#421)', () => {
+  const transfers = (features?: object) => resolveEventFeatures({ features }).bankTransfer;
+  expect(transfers()).toBe(false);
+  expect(transfers({ bankTransfer: true })).toBe(true);
+  expect(transfers({ bankTransfer: true, directSale: true })).toBe(false);
 });
 
 describe('opening rules', () => {
@@ -228,5 +246,73 @@ describe('getItemRegistrationState', () => {
   test('switched off', () => {
     const closed = { ...event, features: { itemRegistrationOpen: false } };
     expect(getItemRegistrationState(closed, now).open).toBe(false);
+  });
+});
+
+describe('getReservationState', () => {
+  const now = Date.UTC(2026, 2, 1, 10);
+  const hour = 3_600_000;
+  const event = { startDate: now + hour, endDate: now + 9 * hour };
+  const state = (features: Record<string, unknown>, time = now) =>
+    getReservationState({ ...event, features: { reservations: true, ...features } }, time);
+
+  test('only where the bazaar offers it', () => {
+    expect(getReservationState(event, now).open).toBe(false);
+    expect(state({}).open).toBe(true);
+  });
+
+  test('until the bazaar starts, to be picked up until it ends', () => {
+    expect(state({})).toMatchObject({ closesAt: event.startDate, pickupUntil: event.endDate });
+    expect(state({}, event.startDate).open).toBe(false);
+  });
+
+  test("the organizer's times, but nothing past the pickup or the bazaar", () => {
+    expect(state({ reservationsStartAt: now + 1 }).open).toBe(false);
+    expect(state({ reservationsStartAt: now }).open).toBe(true);
+    const pickupUntil = now + 3 * hour;
+    const late = { reservationsEndAt: now + 5 * hour, reservationsPickupUntil: pickupUntil };
+    expect(state(late)).toMatchObject({ closesAt: pickupUntil, pickupUntil });
+    // The bazaar was shortened after the times were set
+    expect(state({ reservationsPickupUntil: now + 99 * hour }).pickupUntil).toBe(event.endDate);
+  });
+});
+
+describe('reservationsEndTooEarly', () => {
+  const hour = 3_600_000;
+  const startDate = Date.UTC(2027, 2, 13, 9);
+  const dropoffStart = startDate - 2 * hour;
+  const check = (reservationsEndAt?: number, sellerLogistics?: { dropoffStart?: number }) =>
+    reservationsEndTooEarly({
+      startDate,
+      endDate: startDate + 5 * hour,
+      features: { reservations: true, reservationsEndAt },
+      sellerLogistics,
+    });
+
+  test('the evening before a drop-off in the morning', () => {
+    const closesAt = startDate - 15 * hour;
+    expect(check(closesAt, { dropoffStart })).toEqual({ closesAt, dropoffStart });
+    expect(check(dropoffStart, { dropoffStart })).toBeDefined();
+    expect(check(dropoffStart + 1, { dropoffStart })).toBeUndefined();
+  });
+
+  test('without an own end the start of the bazaar counts', () => {
+    expect(check(undefined, { dropoffStart })).toBeUndefined();
+    expect(check(undefined, { dropoffStart: startDate })).toBeDefined();
+  });
+
+  test('without drop-off times only an end before the bazaar', () => {
+    expect(check()).toBeUndefined();
+    expect(check(startDate - hour)).toEqual({ closesAt: startDate - hour });
+  });
+
+  test('not where nothing can be reserved online anyway', () => {
+    expect(
+      reservationsEndTooEarly({
+        startDate,
+        endDate: startDate + hour,
+        sellerLogistics: { dropoffStart: startDate },
+      })
+    ).toBeUndefined();
   });
 });

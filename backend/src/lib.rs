@@ -44,6 +44,7 @@ pub mod query_cache;
 pub mod realtime;
 mod routes;
 pub mod rpc;
+mod sealed;
 pub mod shape;
 pub mod storage;
 
@@ -125,8 +126,17 @@ pub fn job_registry() -> jobs::Registry {
             modules::events::touch_time_boundaries,
         )
         .register(modules::offers::EXPIRE_JOB, modules::offers::expire_job)
+        .register(
+            modules::reservations::SWEEP_JOB,
+            modules::reservations::sweep_job,
+        )
+        .register(modules::slots::SWEEP_JOB, modules::slots::sweep_job)
         .register(modules::retention::RUN_JOB, modules::retention::run_job)
         .register(modules::reminders::DUE_JOB, modules::reminders::due_job)
+        .register(
+            modules::bazaar_alerts::OPENED_JOB,
+            modules::bazaar_alerts::opened_job,
+        )
         .register(
             modules::invitation_lists::DUE_JOB,
             modules::invitation_lists::due_job,

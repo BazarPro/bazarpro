@@ -296,6 +296,7 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         &event,
         0,
         rust_decimal::Decimal::new(-6, 0),
+        true,
         &unsold,
         T(Locale::De),
     );
@@ -310,6 +311,23 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         content
             .paragraphs
             .contains(&"Abholung: Samstag, 17. Oktober 2026, 16:00–17:00 Uhr, Halle.".to_owned())
+    );
+
+    // By bank transfer nobody is sent for money, and with nothing left not at all
+    let paid = |unsold: &[String]| {
+        let payout = rust_decimal::Decimal::new(72, 0);
+        pickup_reminder(&event, 1, payout, true, unsold, T(Locale::De))
+    };
+    let some = paid(&unsold[..1]);
+    assert_eq!(some.heading, "Hol deine Artikel ab");
+    assert!(some.paragraphs.iter().any(|p| p.starts_with("Abholung:")));
+    assert!(some.details.iter().any(|d| d.label == "Überweisung"));
+    let none = paid(&[]);
+    assert_eq!(none.heading, "Dein Geld wird überwiesen");
+    assert!(!none.paragraphs.iter().any(|p| p.starts_with("Abholung:")));
+    assert!(
+        none.paragraphs
+            .contains(&"Du musst nichts abholen.".to_owned())
     );
 }
 

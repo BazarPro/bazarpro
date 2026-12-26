@@ -29,6 +29,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { CountrySelect } from '../../../../components/ui/country-select';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { InfoTip, LabelWithInfo } from '../../../../components/ui/info-tip';
+import { Notice } from '../../../../components/ui/notice';
 import { cn } from '../../../../lib/utils';
 import {
   addToTime,
@@ -54,6 +55,9 @@ interface EditEventBasicInfoProps {
   /** More fields at the end of the card, e.g. the contact on the edit page */
   children?: ReactNode;
 }
+
+/** A date or time written in a text: "10 Uhr", "9:30", "14.3.", "10 am" */
+const TIME_IN_TEXT = /\d\s*(uhr|[ap]m)\b|\d[:.]\d\d\b|\b\d{1,2}\.\s?\d{1,2}\./i;
 
 export type BasicInfoPart = 'when' | 'description';
 
@@ -260,6 +264,10 @@ export function EditEventBasicInfo({
         )}
       </div>
       <TextLength value={descriptionValue} limit="eventDescription" />
+      {/* Copied along with the text of the last bazaar (#476) */}
+      {usualTimes && TIME_IN_TEXT.test(descriptionValue) && (
+        <Notice>{t('form.copiedDescription')}</Notice>
+      )}
       {errors.description && (
         <FieldError id="description-error">{errors.description.message as string}</FieldError>
       )}

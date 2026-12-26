@@ -159,6 +159,13 @@ describe('describeSellerFees', () => {
 });
 
 describe('describeSellerRules', () => {
+  it('says when the money can be transferred (#421)', () => {
+    const texts = (bankTransfer: boolean) =>
+      describeSellerRules({ commission: 0, features: { bankTransfer } }).options.map((r) => r.text);
+    expect(texts(true)).toContain('Auszahlung bar oder per Überweisung');
+    expect(texts(false)).not.toContain('Auszahlung bar oder per Überweisung');
+  });
+
   it('names the region first (#304)', () => {
     const { duties } = describeSellerRules({
       commission: 0,
@@ -208,8 +215,24 @@ describe('describeSellerRules', () => {
       'Käufer können dir online Preise vorschlagen, du entscheidest',
       'Verhandeln an der Kasse bis zu deinem Mindestpreis',
       'Käufer können online Fragen zu deinen Artikeln stellen',
+      'Jemand anderes kann abholen, was nicht verkauft wurde',
     ]);
     expect([...duties, ...options].every((rule) => rule.allowed)).toBe(true);
+  });
+
+  it('names the limits of single categories, without names nothing (#426)', () => {
+    const event = {
+      commission: 0,
+      features: { maxItemsPerCategory: { shoes: 3, jackets: 5 }, photosOptional: true },
+    };
+    const categories = [
+      { _id: 'shoes', label: 'Schuhe' },
+      { _id: 'jackets', label: 'Jacken' },
+    ];
+    expect(
+      describeSellerRules(event, undefined, categories).duties.map(({ text }) => text)
+    ).toEqual(['Höchstens pro Verkäufer: 3 × Schuhe, 5 × Jacken']);
+    expect(describeSellerRules(event).duties).toEqual([]);
   });
 
   it('tells how many places of the whole market are left', () => {
@@ -230,10 +253,30 @@ describe('describeSellerRules', () => {
   it('leaves out what the bazaar does not offer (#303)', () => {
     const { duties, options } = describeSellerRules({
       commission: 0,
-      features: { discounts: false, priceOffers: false, minimumPrice: false },
+      features: {
+        discounts: false,
+        priceOffers: false,
+        minimumPrice: false,
+        photosOptional: false,
+        directSale: true,
+      },
     });
-    expect(duties.map((rule) => rule.text)).toEqual(['Mindestens ein Foto pro Artikel']);
+    expect(duties.map((rule) => rule.text)).toEqual([
+      'Mindestens ein Foto pro Artikel',
+      'Direktverkauf: Käufer bezahlen dich direkt an deinem Artikel',
+    ]);
     expect(options).toEqual([]);
+  });
+
+  it('names what can happen to unsold items (#491)', () => {
+    const { options } = describeSellerRules({
+      commission: 0,
+      features: { discounts: false, donations: true, donationPurpose: 'Tafel Ulm' },
+    });
+    expect(options.map((rule) => rule.text)).toEqual([
+      'Unverkauftes kannst du spenden: Tafel Ulm',
+      'Jemand anderes kann abholen, was nicht verkauft wurde',
+    ]);
   });
 });
 

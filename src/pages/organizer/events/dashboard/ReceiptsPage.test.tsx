@@ -1,0 +1,150 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../../i18n';
+import { getFunctionName } from '../../../../lib/api/functions';
+import { useQuery } from '../../../../lib/api/react';
+import type { FunctionReference } from '../../../../lib/api/types';
+import { ReceiptsPage } from './ReceiptsPage';
+
+const access = vi.hoisted(() => ({ rights: ['sale'] }));
+vi.mock('../../../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../../../hooks/useEventAccess', () => ({
+  useEventAccess: () => ({
+    isLoading: false,
+    can: (permission: string) => access.rights.includes(permission),
+  }),
+}));
+
+const ITEM = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const LIST = {
+  total: 2,
+  purchases: 1,
+  pageSize: 30,
+  receipts: [
+    {
+      _id: 'r1',
+      number: '7F3A-92C1',
+      single: false,
+      soldAt: 0,
+      cashier: 'Lena',
+      items: 5,
+      cancelled: 1,
+      titles: ['Ball', 'Laufrad', 'Puzzle'],
+      total: 28.5,
+    },
+    {
+      _id: 'r2',
+      number: '11AA-22BB',
+      single: false,
+      soldAt: 0,
+      items: 0,
+      cancelled: 1,
+      titles: ['Jacke'],
+      total: 0,
+    },
+  ],
+};
+const RECEIPT = {
+  _id: 'r1',
+  number: '7F3A-92C1',
+  eventTitle: 'Kinderbasar',
+  eventPlace: 'Ulm',
+  soldAt: 0,
+  paymentMethod: 'cash',
+  cashier: 'Lena',
+  single: false,
+  items: [
+    { title: 'Laufrad', sellerNumber: 12, amount: 25, directSale: false },
+    { title: 'Jacke', sellerNumber: 13, amount: 9, directSale: false, cancelledAt: 1000 },
+  ],
+  total: 25,
+  unbooked: [],
+};
+
+let results: Record<string, unknown>;
+const lastArgs = (name: string) =>
+  vi
+    .mocked(useQuery)
+    .mock.calls.filter(([fn]) => getFunctionName(fn as FunctionReference<'query'>) === name)
+    .at(-1)?.[1];
+
+function Address() {
+  return <output>{useLocation().search}</output>;
+}
+const show = (search = '') =>
+  render(
+    <MemoryRouter initialEntries={[`/events/view/evt1/receipts${search}`]}>
+      <Address />
+      <Routes>
+        <Route path="/events/view/:eventId/receipts" element={<ReceiptsPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+describe('ReceiptsPage (#433)', () => {
+  beforeEach(() => {
+    access.rights = ['sale'];
+    results = { 'receipts.list': LIST, 'receipts.get': RECEIPT };
+    vi.mocked(useQuery).mockClear();
+    vi.mocked(useQuery).mockImplementation(
+      ((fn: FunctionReference<'query'>) => results[getFunctionName(fn)]) as typeof useQuery
+    );
+  });
+
+  it('lists the purchases with what was undone in them', () => {
+    show();
+    expect(screen.getByText('1 Einkauf · 1 storniert')).toBeInTheDocument();
+    const [first, second] = screen.getAllByRole('link');
+    expect(first).toHaveTextContent('Ball, Laufrad, Puzzle und 3 weitere');
+    expect(first).toHaveTextContent('1 storniert');
+    expect(first).toHaveAttribute('href', '/events/view/evt1/receipts?receipt=r1');
+    expect(second).toHaveTextContent('Storniert');
+  });
+
+  it('searches by number, and a scanned label opens the receipt of its item', async () => {
+    show('?cashier=u1');
+    const field = screen.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: '7f3a' } });
+    await waitFor(() =>
+      expect(lastArgs('receipts.list')).toEqual({
+        eventId: 'evt1',
+        page: 1,
+        search: '7f3a',
+        cashierId: 'u1',
+      })
+    );
+    fireEvent.change(field, { target: { value: ITEM } });
+    expect(await screen.findByRole('heading', { name: '7F3A-92C1' })).toBeInTheDocument();
+    expect(lastArgs('receipts.get')).toEqual({ eventId: 'evt1', productId: ITEM });
+  });
+
+  it('shows a purchase to the team and prints it without what is internal', () => {
+    show('?q=rad&receipt=r1');
+    const view = screen.getByTestId('receipt');
+    expect(view).toHaveTextContent('Lena');
+    expect(view).toHaveTextContent('Nr. 13 · storniert am');
+    const paper = screen.getByTestId('receipt-print');
+    expect(paper).toHaveTextContent('Laufrad25,00 €');
+    expect(paper).not.toHaveTextContent('Lena');
+    expect(paper).not.toHaveTextContent('Jacke');
+    expect(paper).not.toHaveTextContent('Nr. 12');
+    expect(screen.getByRole('link', { name: 'Alle Einkäufe' })).toHaveAttribute(
+      'href',
+      '/events/view/evt1/receipts?q=rad'
+    );
+  });
+
+  it('says so when there is no such receipt here', () => {
+    results['receipts.get'] = null;
+    show('?receipt=other');
+    expect(screen.getByText('Diesen Beleg gibt es bei diesem Basar nicht')).toBeInTheDocument();
+  });
+
+  it('asks for nothing without the right to it', () => {
+    access.rights = ['intake'];
+    show();
+    expect(screen.getByText(/sehen nur Helfer mit Rechten/)).toBeInTheDocument();
+    expect(useQuery).not.toHaveBeenCalled();
+  });
+});

@@ -43,6 +43,28 @@ describe('ValidateProfileInformation', () => {
     );
   });
 
+  it('names a first name that is too long instead of cutting it', async () => {
+    const tooLong = 'Anna'.repeat(13);
+    const saved = 'Maximiliane'.repeat(5);
+    render(
+      <ValidateProfileInformation
+        missingProfileData={['firstName', 'phone']}
+        user={{ lastName: saved } as Doc<'users'>}
+      />
+    );
+    expect(screen.getByLabelText('Vorname')).not.toHaveAttribute('maxlength');
+    fill('Vorname', tooLong);
+    fill('Telefonnummer', '0123456789');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    // Only once: the last name was saved before the limit existed
+    expect(await screen.findAllByText(/je höchstens 50 Zeichen/)).toHaveLength(1);
+    expect(update).not.toHaveBeenCalled();
+
+    fill('Vorname', 'Anna');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+  });
+
   it('keeps a country typed into an older profile', () => {
     renderAddressStep('United Kingdom');
     expect(screen.getByLabelText('Land')).toHaveValue('United Kingdom');

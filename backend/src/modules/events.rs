@@ -19,7 +19,10 @@ use uuid::Uuid;
 
 use super::access::{active_admins, is_platform_admin, require_admin};
 use super::category_fields::{self, requirable_fields};
+use super::category_limits;
 use super::docs::{self, Event};
+use super::documents::{self, DocumentArgs, DocumentView};
+use super::event_applications;
 use super::event_exclusions::{exclusion, has_handed_in};
 use super::event_roles::{
     self, Permission, Role, TEAM, has_any_role_or_admin, has_role_or_admin, is_bystander,
@@ -27,12 +30,13 @@ use super::event_roles::{
 };
 use super::features::{
     self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT, default_item_deadline,
-    item_registration_closes_at,
+    item_registration_closes_at, keeps_seller_numbers,
 };
+use super::invitation_lists::Chosen;
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
 use super::{invitation_lists, retention, sales, seller_numbers};
-use crate::config::InstanceMode;
+use crate::config::{Config, InstanceMode};
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
 use crate::money::Cents;
@@ -380,6 +384,29 @@ struct AdminEvent {
     organizer_email: Option<String>,
 }
 
+/// The name of the account that organizes, else the one in the contact field of the bazaar:
+/// new organizers often have none in their profile yet (#470).
+pub fn name_or_contact(name: Option<String>, contact: &str) -> Option<String> {
+    name.map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .or_else(|| contact_name(contact))
+}
+
+/// The field is free text, usually "name, phone, email" or one of them per line. Only a first
+/// part that can be a name counts, no address, website or number.
+fn contact_name(contact: &str) -> Option<String> {
+    let first = contact
+        .split(['\n', ',', ';', '|', '·', '('])
+        .map(str::trim)
+        .find(|part| !part.is_empty())?;
+    let plausible = first.chars().any(char::is_alphabetic)
+        && first.chars().count() <= 60
+        && !first.contains(['@', ':', '/'])
+        && !first.contains(|c: char| c.is_ascii_digit())
+        && (first.contains(' ') || !first.contains('.'));
+    plausible.then(|| first.to_owned())
+}
+
 /// Name and address of an organizer; a deleted account is shown as such.
 const DELETED_AWARE_ORGANIZER: &str =
     "SELECT CASE WHEN anonymized_at IS NULL THEN name ELSE 'Gelöschtes Konto' END, email
@@ -402,8 +429,8 @@ async fn with_organizers(ctx: &mut Ctx, events: Vec<Event>) -> AppResult<Vec<Adm
             event.approval_status = Some(if approved { "approved" } else { "pending" }.to_owned());
         }
         result.push(AdminEvent {
+            organizer_name: name_or_contact(organizer_name, &event.contact_info),
             event: view(event, true),
-            organizer_name,
             organizer_email,
         });
     }
@@ -426,8 +453,8 @@ async fn get_public_events_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<
         );
         let (organizer_name, organizer_email) = organizer.unwrap_or_default();
         result.push(AdminEvent {
+            organizer_name: name_or_contact(organizer_name, &event.contact_info),
             event: view(event, true),
-            organizer_name,
             organizer_email,
         });
     }
@@ -560,7 +587,7 @@ async fn reject_event_for_admin(ctx: &mut Ctx, args: RejectArgs) -> AppResult<()
             subject: t.t("event.rejected.subject", &[("title", &title)]),
             heading: t.t("event.rejected.heading", &[]),
             paragraphs: vec![
-                t.t("event.rejected.text", &[]),
+                t.t("event.rejected.text", &[("title", &title)]),
                 t.t("moderation.reason", &[("reason", &reason)]),
                 t.t("event.rejected.resubmit", &[]),
             ],
@@ -621,9 +648,35 @@ pub struct EventDetails {
     pub cover_image_url: Option<String>,
     pub event_map_image_url: Option<String>,
     pub category_labels: Vec<String>,
+    /// For new sellers (#447); only the team gets it here, for the form
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub welcome_text: Option<String>,
     /// Places for items left on the whole market; only with a limit (maxItemsTotal)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_places_left: Option<i64>,
+    /// Flyer, rules and the like; only for those who see the page of the bazaar
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<DocumentView>,
+}
+
+/// What the organizer tells new sellers (#447). Not in `Event`: visitors get that one.
+pub async fn welcome_text(
+    conn: &mut sqlx::PgConnection,
+    event: Uuid,
+) -> sqlx::Result<Option<String>> {
+    Ok(sql_scalar!(
+        fetch_optional,
+        conn,
+        "SELECT welcome_text FROM events WHERE id = $1",
+        event
+    )
+    .flatten())
+}
+
+/// The text as stored: trimmed, none when empty.
+fn sanitize_welcome(text: &str) -> AppResult<Option<String>> {
+    super::text_limits::check("eventWelcome", text, None)?;
+    Ok(Some(text.trim().to_owned()).filter(|text| !text.is_empty()))
 }
 
 pub(super) async fn details(
@@ -646,12 +699,32 @@ pub(super) async fn details(
         ),
         None => None,
     };
+    let welcome_text = if show_access_code {
+        welcome_text(ctx.conn(), event.id).await?
+    } else {
+        None
+    };
     Ok(EventDetails {
         item_places_left,
+        welcome_text,
         cover_image_url: event.cover_image.map(|id| storage::url(&config, id)),
         event_map_image_url: event.event_map_image.map(|id| storage::url(&config, id)),
         category_labels: labels,
         event: view(event, show_access_code),
+        documents: Vec::new(),
+    })
+}
+
+/// `details` with the documents of the page
+async fn page_details(
+    ctx: &mut Ctx,
+    event: Event,
+    show_access_code: bool,
+) -> AppResult<EventDetails> {
+    let documents = documents::of_event(ctx.conn(), event.id).await?;
+    Ok(EventDetails {
+        documents,
+        ..details(ctx, event, show_access_code).await?
     })
 }
 
@@ -674,7 +747,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
         if event.visibility != "public" || !is_live(&event) || archived {
             return Ok(None);
         }
-        return Ok(Some(details(ctx, event, false).await?));
+        return Ok(Some(page_details(ctx, event, false).await?));
     };
     ctx.read(Topic::User(user));
     if !admitted_by_visibility(ctx.conn(), &event, Some(user)).await? {
@@ -692,7 +765,7 @@ async fn get_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<Option<EventDetails
     {
         return Ok(None);
     }
-    Ok(Some(details(ctx, event, team).await?))
+    Ok(Some(page_details(ctx, event, team).await?))
 }
 
 /// The team sees the access code, archived events and those not approved or published yet; everybody else what visitors see, on public events (`is_bystander`).
@@ -714,6 +787,27 @@ fn public_event_audience<'a>(
     .boxed()
 }
 
+/// Whether the viewer sees the page of the event, and with it its documents. Blocked,
+/// archived, unapproved and unpublished ones only the team.
+pub async fn shows_page(
+    conn: &mut sqlx::PgConnection,
+    config: &Config,
+    event: &Event,
+    viewer: Option<Uuid>,
+) -> sqlx::Result<bool> {
+    // Whoever has the link of an "approved" event sees its page and can join with the code
+    if event.visibility != "approved" && !admitted_by_visibility(&mut *conn, event, viewer).await? {
+        return Ok(false);
+    }
+    if is_live(event) && !retention::is_archived(&config.retention, event) {
+        return Ok(true);
+    }
+    match viewer {
+        Some(user) => has_any_role_or_admin(conn, event.id, user, &TEAM).await,
+        None => Ok(false),
+    }
+}
+
 async fn get_public_event_for_viewer(
     ctx: &mut Ctx,
     args: IdArgs,
@@ -725,31 +819,12 @@ async fn get_public_event_for_viewer(
     if let Some(user) = ctx.user {
         ctx.read(Topic::User(user));
     }
-    let viewer = ctx.user;
-    // Whoever has the link of an "approved" event sees its page and can join with the code
-    if event.visibility != "approved" && !admitted_by_visibility(ctx.conn(), &event, viewer).await?
-    {
+    let (config, viewer) = (ctx.state.config.clone(), ctx.user);
+    if !shows_page(ctx.conn(), &config, &event, viewer).await? {
         return Ok(None);
     }
-    if retention::is_archived(&ctx.state.config.retention, &event) {
-        let team = match ctx.user {
-            Some(user) => has_any_role_or_admin(ctx.conn(), event.id, user, &TEAM).await?,
-            None => false,
-        };
-        if !team {
-            return Ok(None);
-        }
-    }
-    if !is_live(&event) {
-        let Some(user) = ctx.user else {
-            return Ok(None);
-        };
-        if !has_any_role_or_admin(ctx.conn(), event.id, user, &TEAM).await? {
-            return Ok(None);
-        }
-    }
     let show = sees_access_code(ctx, event.id).await?;
-    Ok(Some(details(ctx, event, show).await?))
+    Ok(Some(page_details(ctx, event, show).await?))
 }
 
 #[derive(Deserialize)]
@@ -825,6 +900,13 @@ struct FeaturesArgs {
     photos_optional: Option<bool>,
     /// Absent (older apps): stays as stored
     volunteer_plan: Option<bool>,
+    /// Absent (older apps): stays as stored
+    time_slots: Option<bool>,
+    /// Further dates, only announced (#422); absent (older apps): the stored ones stay
+    extra_dates: Option<Vec<ExtraDateArgs>>,
+    /// Absent (older apps): switch and purpose stay as stored
+    donations: Option<bool>,
+    donation_purpose: Option<String>,
     public_catalog: Option<bool>,
     #[serde(default, with = "serde_with::rust::double_option")]
     required_fields: Option<Option<Vec<String>>>,
@@ -832,6 +914,9 @@ struct FeaturesArgs {
     /// Some(None) (null) clears it; left out, the stored value stays (older apps)
     #[serde(default, with = "serde_with::rust::double_option")]
     max_items_total: Option<Option<f64>>,
+    /// Limits per seller for single categories (#426), by category id; empty clears them,
+    /// left out (older apps) the stored ones stay
+    max_items_per_category: Option<BTreeMap<Uuid, f64>>,
     label_format: Option<String>,
     price_on_label: Option<bool>,
     label_mark: Option<String>,
@@ -845,11 +930,19 @@ struct FeaturesArgs {
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
     card_payments: Option<bool>,
+    bank_transfer: Option<bool>,
     direct_sale: Option<bool>,
+    /// Absent (older apps): switch and times stay as stored
+    reservations: Option<bool>,
+    reservations_start_at: Option<f64>,
+    reservations_end_at: Option<f64>,
+    reservations_pickup_until: Option<f64>,
     /// Absent (older apps): switch and window stay as stored
     registration_open: Option<bool>,
     registration_starts_at: Option<f64>,
     registration_ends_at: Option<f64>,
+    /// Absent (older apps): stays as stored
+    applications: Option<bool>,
     /// Absent (older apps): switch and deadline stay as stored
     item_registration_open: Option<bool>,
     item_registration_ends_at: Option<f64>,
@@ -865,6 +958,68 @@ struct FeaturesArgs {
     allowed_postal_codes: Option<Option<BTreeMap<String, Vec<String>>>>,
 }
 
+/// A date besides the bazaar, the drop-off and the pickup, e.g. a second drop-off day or
+/// the pickup of the cakes. Only shown on the page of the bazaar: no deadline and no
+/// reminder depends on it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ExtraDateArgs {
+    label: String,
+    start: f64,
+    end: f64,
+    place: Option<String>,
+}
+
+const MAX_EXTRA_DATES: usize = 20;
+const MAX_EXTRA_DATE_TEXT: usize = 100;
+
+/// Checks the further dates and stores them in the order they happen; they may overlap.
+fn sanitize_extra_dates(dates: Vec<ExtraDateArgs>) -> AppResult<Value> {
+    if dates.len() > MAX_EXTRA_DATES {
+        return Err(AppError::coded(
+            StatusCode::BAD_REQUEST,
+            "event.extraDatesTooMany",
+            &[("max", &MAX_EXTRA_DATES.to_string())],
+        ));
+    }
+    let too_long = |text: &str| text.chars().count() > MAX_EXTRA_DATE_TEXT;
+    let mut stored = Vec::new();
+    for date in dates {
+        let label = date.label.trim().to_owned();
+        let place = date.place.unwrap_or_default().trim().to_owned();
+        if label.is_empty() || too_long(&label) || too_long(&place) {
+            return Err(AppError::coded(
+                StatusCode::BAD_REQUEST,
+                "event.extraDateText",
+                &[("max", &MAX_EXTRA_DATE_TEXT.to_string())],
+            ));
+        }
+        if from_ms(date.start).is_none() || from_ms(date.end).is_none() {
+            return Err(invalid("extraDates"));
+        }
+        if date.end <= date.start {
+            return Err(AppError::coded(
+                StatusCode::BAD_REQUEST,
+                "event.extraDateEnd",
+                &[("label", &label)],
+            ));
+        }
+        let mut entry = json!({ "label": label, "start": date.start, "end": date.end });
+        if !place.is_empty() {
+            entry["place"] = json!(place);
+        }
+        stored.push((date.start, entry));
+    }
+    stored.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(if stored.is_empty() {
+        Value::Null
+    } else {
+        stored.into_iter().map(|(_, entry)| entry).collect()
+    })
+}
+
+/// Characters of what the donations are for, e.g. "Kleiderkammer der Gemeinde"
+const MAX_DONATION_PURPOSE: usize = 120;
 /// Most prefixes a bazaar's region may have; the map joins whole areas to shorter ones
 const MAX_POSTAL_PREFIXES: usize = 500;
 
@@ -1242,6 +1397,16 @@ fn sanitize_features(
         )?),
     );
     put(
+        "maxItemsPerCategory",
+        match features.max_items_per_category {
+            Some(limits) => category_limits::sanitize(limits)?,
+            None => previous
+                .and_then(|p| p.get("maxItemsPerCategory"))
+                .cloned()
+                .unwrap_or_default(),
+        },
+    );
+    put(
         "labelFormat",
         json!(
             features
@@ -1313,15 +1478,51 @@ fn sanitize_features(
         ),
     );
     put(
-        "directSale",
+        "bankTransfer",
         json!(
             features
-                .direct_sale
-                .or(previous_bool("directSale"))
+                .bank_transfer
+                .or(previous_bool("bankTransfer"))
                 .unwrap_or(false)
         ),
     );
+    let direct_sale = features
+        .direct_sale
+        .or(previous_bool("directSale"))
+        .unwrap_or(false);
+    put("directSale", json!(direct_sale));
     let previous_time = |key: &str| previous.and_then(|p| p.get(key)).and_then(Value::as_f64);
+    // Reservations need the online list, and a desk that takes the money for the items (#430)
+    let reservations = match features.reservations {
+        Some(on) => (
+            on,
+            [
+                ("reservationsStartAt", features.reservations_start_at),
+                ("reservationsEndAt", features.reservations_end_at),
+                (
+                    "reservationsPickupUntil",
+                    features.reservations_pickup_until,
+                ),
+            ],
+        ),
+        None => (
+            previous_bool("reservations").unwrap_or(false),
+            [
+                "reservationsStartAt",
+                "reservationsEndAt",
+                "reservationsPickupUntil",
+            ]
+            .map(|key| (key, previous_time(key))),
+        ),
+    };
+    let (on, times) = reservations;
+    put("reservations", json!(on && public_catalog && !direct_sale));
+    for (key, time) in times {
+        if time.is_some_and(|ms| from_ms(ms).is_none()) {
+            return Err(invalid(key));
+        }
+        put(key, json!(time));
+    }
     let sent_window = (
         features.registration_starts_at,
         features.registration_ends_at,
@@ -1374,6 +1575,20 @@ fn sanitize_features(
     put("registrationOpen", json!(registration_open));
     put("registrationStartsAt", json!(starts));
     put("registrationEndsAt", json!(ends));
+    put(
+        "applications",
+        json!(
+            features
+                .applications
+                .or(previous_bool("applications"))
+                .unwrap_or(false)
+        ),
+    );
+    // Set on the page of the regulars (`invitationLists.reserveNumbers`), not in the form
+    put(
+        "sellerNumbersUntil",
+        json!(previous_time("sellerNumbersUntil")),
+    );
     put("itemRegistrationOpen", json!(items_open));
     put("itemRegistrationEndsAt", json!(items_end));
     let fee_groups = match features.fee_groups {
@@ -1395,6 +1610,48 @@ fn sanitize_features(
     }
     put("feeGroups", fee_groups);
     put("volunteerPlan", json!(volunteer_plan));
+    put(
+        "timeSlots",
+        json!(
+            features
+                .time_slots
+                .or(previous_bool("timeSlots"))
+                .unwrap_or(false)
+        ),
+    );
+    put(
+        "extraDates",
+        match features.extra_dates {
+            Some(dates) => sanitize_extra_dates(dates)?,
+            None => previous
+                .and_then(|p| p.get("extraDates"))
+                .cloned()
+                .unwrap_or(Value::Null),
+        },
+    );
+    let donations = features
+        .donations
+        .or(previous_bool("donations"))
+        .unwrap_or(false);
+    let purpose = match features.donation_purpose {
+        Some(purpose) => purpose.trim().to_owned(),
+        None => previous
+            .and_then(|p| p.get("donationPurpose"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+    };
+    if purpose.chars().count() > MAX_DONATION_PURPOSE {
+        return Err(invalid("donationPurpose"));
+    }
+    // Sellers decide by what becomes of their items
+    if donations && purpose.is_empty() {
+        return Err(AppError::bad_request("donation.purposeMissing"));
+    }
+    put("donations", json!(donations));
+    if !purpose.is_empty() {
+        put("donationPurpose", json!(purpose));
+    }
     let previous_postal = |key: &str| previous.and_then(|p| p.get(key)).cloned();
     let postal_codes = match features.allowed_postal_codes {
         Some(region) => sanitize_postal_region(region.unwrap_or_default())?,
@@ -1721,12 +1978,17 @@ struct CreateArgs {
     commission: f64,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// Shown to sellers once they are in (#447)
+    welcome_text: Option<String>,
     /// People of an earlier bazaar to take along
     take_over: Option<TakeOverArgs>,
     /// Published later (#376); absent: at once
     #[serde(default)]
     held_back: bool,
     publish_at: Option<f64>,
+    /// Flyer, rules and the like on its page (#444)
+    #[serde(default)]
+    documents: Vec<DocumentArgs>,
 }
 
 #[derive(Deserialize)]
@@ -1737,6 +1999,10 @@ struct TakeOverArgs {
     team: bool,
     /// The sellers go on the list of invitations, which the organizer sends later
     sellers: bool,
+    /// Only these of them (#418); absent: all
+    seller_ids: Option<Vec<Id>>,
+    /// Until when their numbers wait for them; absent: until the bazaar is over
+    numbers_until: Option<f64>,
 }
 
 /// Creates an event with the creator as organizer. Public events on the platform wait for
@@ -1797,10 +2063,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
     .await?;
     let public = args.visibility == "public" && !single;
     let known = requirable_keys(ctx).await?;
-    let features = args
+    let mut features = args
         .features
         .map(|f| sanitize_features(f, None, &known))
         .transpose()?;
+    if let Some(features) = &mut features {
+        let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
+        category_limits::keep_accepted(ctx.conn(), features, &accepted).await?;
+    }
     let logistics = args.seller_logistics.map(sanitize_logistics).transpose()?;
     let logistics = logistics.as_ref();
     let start = time_arg(args.start_date, "startDate")?;
@@ -1811,19 +2081,22 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
         end,
         logistics.and_then(|l| l.dropoff_end),
     )?;
+    super::reservations::check_times(&features::resolve(features.as_ref()), start, end)?;
     let publish_at = publication(args.held_back, args.publish_at, start)?;
     let address = sanitize_address(args.address)?;
+    let welcome = sanitize_welcome(args.welcome_text.as_deref().unwrap_or_default())?;
     let id: Uuid = sql_scalar!(fetch_one, ctx.conn(), "INSERT INTO events (title, description, cover_image_id, map_image_id, location, start_date,
            end_date, contact_info, services, visibility, is_approved, approval_status, access_code,
            vendor_limit, commission, features, dropoff_start, dropoff_end, pickup_start, pickup_end,
            logistics_note, organizer_id, street, postal_code, city, country, region_map_image_id,
-           held_back, publish_at)
+           held_back, publish_at, welcome_text)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::event_visibility, $11,
            $12::approval_status, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-           $26, $27, $28, $29)
-         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at);
+           $26, $27, $28, $29, $30)
+         RETURNING id", &args.title, &args.description, args.cover_image.map(|id| id.0), args.event_map_image.map(|id| id.0), &args.location, start, end, &args.contact_info, &args.services, &args.visibility, !public, if public { "pending" } else { "approved" }, &args.access_code, args.vendor_limit.map(|limit| limit as i32), money(args.commission, "commission")?, features.unwrap_or_else(|| json!({})), logistics.and_then(|l| l.dropoff_start), logistics.and_then(|l| l.dropoff_end), logistics.and_then(|l| l.pickup_start), logistics.and_then(|l| l.pickup_end), logistics.and_then(|l| l.note.clone()), user, &address.street, &address.postal_code, &address.city, &address.country, args.region_map_image.map(|id| id.0), args.held_back, publish_at, welcome);
     set_categories(ctx, id, &args.categories).await?;
     event_roles::add_role(ctx, id, user, Role::Organizer).await?;
+    documents::set_for_event(ctx, user, id, args.documents, true).await?;
     if let Some(from) = args.take_over {
         let event = load(ctx, id).await?;
         // The team first: who helps again is not invited as a seller as well
@@ -1831,7 +2104,14 @@ async fn create_event(ctx: &mut Ctx, args: CreateArgs) -> AppResult<Uuid> {
             invitation_lists::take_team(ctx, &event, from.event_id.0, user).await?;
         }
         if from.sellers {
-            invitation_lists::take_sellers(ctx, &event, from.event_id.0, user, false).await?;
+            let only = match from.seller_ids {
+                Some(ids) => Chosen::These(ids.into_iter().map(|id| id.0).collect()),
+                None => Chosen::All,
+            };
+            invitation_lists::take_sellers(ctx, &event, from.event_id.0, user, only).await?;
+            if keeps_seller_numbers(&event) && from.numbers_until.is_some() {
+                invitation_lists::store_numbers_until(ctx, &event, from.numbers_until).await?;
+            }
         }
     }
     if public {
@@ -1936,6 +2216,10 @@ struct EditArgs {
     clear_region_map_image: Option<bool>,
     features: Option<FeaturesArgs>,
     seller_logistics: Option<LogisticsArgs>,
+    /// Absent (unchanged, older apps): the documents of the page stay
+    documents: Option<Vec<DocumentArgs>>,
+    /// Empty removes it; absent (older apps): the stored one stays
+    welcome_text: Option<String>,
 }
 
 /// Edits an event (organizer only). A running event keeps its dates, commission and
@@ -1995,13 +2279,22 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         return Err(AppError::bad_request("event.publishAfterStart"));
     }
     let known = requirable_keys(ctx).await?;
-    let features = match args.features {
+    let mut features = match args.features {
         Some(features) => sanitize_features(features, event.features.as_ref(), &known)?,
         None => event.features.clone().unwrap_or_else(|| json!({})),
     };
+    let accepted: Vec<Uuid> = args.categories.iter().map(|id| id.0).collect();
+    category_limits::keep_accepted(ctx.conn(), &mut features, &accepted).await?;
+    super::reservations::move_times(&mut features, &event, start);
     let resolved = features::resolve(Some(&features));
     if !resolved.volunteer_plan {
         super::volunteers::assert_unused(ctx, event.id).await?;
+    }
+    if !resolved.time_slots {
+        super::slots::assert_unused(ctx, event.id).await?;
+    }
+    if !resolved.reservations {
+        super::reservations::assert_unused(ctx, event.id).await?;
     }
     // A sale is booked the way the event was set when it was made. Switching afterwards
     // would leave one cash summary with both kinds, and desks selling the old way
@@ -2062,7 +2355,9 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
                 .and_then(Value::as_f64)
                 .unwrap_or(f64::INFINITY)
         };
-        if limit(Some(&features)) < limit(event.features.as_ref()) {
+        if limit(Some(&features)) < limit(event.features.as_ref())
+            || category_limits::stricter(&event.resolved_features(), &resolved)
+        {
             return Err(AppError::bad_request("event.limitOnlyHigher"));
         }
         check_fee_groups_lock(&event.resolved_features(), &resolved, commission, running)?;
@@ -2080,6 +2375,12 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         None => event.seller_logistics.as_ref().and_then(|l| l.dropoff_end),
     };
     check_registration_start(Some(&features), start, end, dropoff_end)?;
+    let welcome = args
+        .welcome_text
+        .as_deref()
+        .map(sanitize_welcome)
+        .transpose()?;
+    super::reservations::check_times(&resolved, start, end)?;
     let keep_address = args.address.is_none();
     let address = sanitize_address(args.address)?;
     sqlx::query(
@@ -2103,7 +2404,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
            city = CASE WHEN $27 THEN city ELSE $30 END,
            country = CASE WHEN $27 THEN country ELSE $31 END,
            region_map_image_id =
-             CASE WHEN $32 THEN NULL ELSE COALESCE($33, region_map_image_id) END
+             CASE WHEN $32 THEN NULL ELSE COALESCE($33, region_map_image_id) END,
+           welcome_text = CASE WHEN $34 THEN $35 ELSE welcome_text END
          WHERE id = $1",
     )
     .bind(event.id)
@@ -2148,6 +2450,8 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
     .bind(&address.country)
     .bind(args.clear_region_map_image == Some(true))
     .bind(args.region_map_image.map(|id| id.0))
+    .bind(welcome.is_some())
+    .bind(welcome.flatten())
     .execute(ctx.conn())
     .await?;
     let old_mark = event.resolved_features().label_mark;
@@ -2157,8 +2461,13 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         super::labels::outdate_labels(ctx, event.id).await?;
     }
     super::volunteers::move_with_event(ctx, event.id, event.start_date, start).await?;
+    super::slots::move_with_event(ctx, &event, start).await?;
+    super::reservations::tell_moved(ctx, &event).await?;
     super::volunteers::fees_changed(ctx, &event, &resolved).await?;
     set_categories(ctx, event.id, &args.categories).await?;
+    if let Some(documents) = args.documents {
+        documents::set_for_event(ctx, user, event.id, documents, false).await?;
+    }
     if making_public {
         notify_admins_about_pending_event(ctx, event.id, user).await?;
     }
@@ -2322,6 +2631,8 @@ async fn delete_event(ctx: &mut Ctx, args: IdArgs) -> AppResult<()> {
             &[],
         ));
     }
+    super::slots::tell_event_deleted(ctx, &event).await?;
+    super::reservations::event_deleted(ctx, &event).await?;
     // Items, roles, sellers, messages and offers of the event go with it (foreign keys)
     sql_exec!(ctx.conn(), "DELETE FROM events WHERE id = $1", event.id);
     touch_event(ctx, event.id);
@@ -2392,6 +2703,7 @@ async fn leave_event(ctx: &mut Ctx, args: EventArgs) -> AppResult<()> {
         );
     }
     event_roles::remove_role(ctx, event.id, user, Role::Seller).await?;
+    event_applications::place_freed(ctx, &event).await?;
     // Their sign-ups went with the seller row
     event_roles::sync_shift_rights(ctx, event.id, user).await?;
     Ok(())
@@ -2434,6 +2746,8 @@ struct FinancialSummary {
     total_direct_commission: Decimal,
     total_payout_soll: Decimal,
     total_paid_out: Decimal,
+    /// Of it by bank transfer: from the organizer's account, not out of the cash box
+    total_transferred: Decimal,
     total_pending_payout: Decimal,
     total_intake_fees: Decimal,
     /// Fees above the cap given back to sellers
@@ -2466,9 +2780,11 @@ async fn get_event_financial_summary(
     let payout_soll: Decimal = purchases.iter().map(|p| p.payout_amount).sum();
     let (card_sales, card): (i64, Decimal) = sqlx::query_as(
         // What the desk took by card: at a direct sale only the commission
-        "SELECT count(*),
-           COALESCE(sum(CASE WHEN direct_sale THEN commission_amount ELSE total_amount END), 0)
-         FROM purchases WHERE event_id = $1 AND payment_method = 'card'",
+        sqlx::AssertSqlSafe(format!(
+            "SELECT count(*), COALESCE(sum({}), 0)
+             FROM purchases p WHERE event_id = $1 AND payment_method = 'card'",
+            docs::TAKEN_SQL
+        )),
     )
     .bind(event)
     .fetch_one(ctx.conn())
@@ -2496,6 +2812,11 @@ async fn get_event_financial_summary(
             .sum()
     };
     let paid_out = sum(true, false);
+    let transferred: Decimal = vendors
+        .iter()
+        .filter(|v| v.paid_by_transfer)
+        .map(|v| v.payout)
+        .sum();
     let fees_collected = -sum(true, true);
     let pending = sum(false, false);
     let mut to_collect: Vec<SellerToCollect> = vendors
@@ -2521,14 +2842,15 @@ async fn get_event_financial_summary(
         total_direct_commission: direct_commission,
         total_payout_soll: payout_soll,
         total_paid_out: paid_out,
+        total_transferred: transferred,
         total_pending_payout: pending,
         total_intake_fees: vendors.iter().map(|v| v.intake_fee.total).sum(),
         total_fee_cap_credits: vendors.iter().map(|v| v.fee_cap_credit).sum(),
         total_fees_collected: fees_collected,
         total_fees_to_collect: to_collect.iter().map(|s| s.amount).sum(),
         sellers_to_collect: to_collect,
-        // Payouts are made in cash, so with many card payments this can be negative
-        cash_in_hand_soll: taken - card - paid_out + fees_collected,
+        // Payouts are mostly made in cash, so with many card payments this can be negative
+        cash_in_hand_soll: taken - card - (paid_out - transferred) + fees_collected,
         total_card_revenue: card,
         card_sales_count: card_sales,
         sales_count: purchases.len(),
@@ -2564,7 +2886,8 @@ pub async fn events_crossing_time_boundaries(
            LATERAL (SELECT ARRAY(
              SELECT to_timestamp((features->>key)::double precision / 1000)
              FROM unnest(ARRAY['discountStartsAt', 'registrationStartsAt', 'registrationEndsAt',
-                               'itemRegistrationEndsAt']) key
+                               'itemRegistrationEndsAt', 'reservationsStartAt',
+                               'reservationsEndAt', 'reservationsPickupUntil']) key
              WHERE jsonb_typeof(features->key) = 'number'
            ) AS times) f
          WHERE (start_date > $1 AND start_date <= $2)
@@ -2632,7 +2955,9 @@ pub fn notify_admins_event_pending(
                     .collect::<Vec<_>>()
                     .join(" ");
                 if full.is_empty() {
-                    o.name.clone().or_else(|| o.email.clone()).unwrap_or_default()
+                    name_or_contact(o.name.clone(), &event.contact_info)
+                        .or_else(|| o.email.clone())
+                        .unwrap_or_default()
                 } else {
                     full
                 }

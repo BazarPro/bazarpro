@@ -290,6 +290,9 @@ function QuestionList({
               {question.answer && (
                 <p className="border-l-2 pl-3 text-sm text-muted-foreground">{question.answer}</p>
               )}
+              {question.hiddenAt && (
+                <p className="text-xs text-destructive">{t('content.questionHidden')}</p>
+              )}
             </div>
             <Button
               variant="ghost"

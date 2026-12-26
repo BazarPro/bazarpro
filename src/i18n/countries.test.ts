@@ -11,6 +11,11 @@ describe('countries', () => {
   it('checks postal codes by country', () => {
     expect(isPostalCodeValid('89073', 'DE')).toBe(true);
     expect(isPostalCodeValid('6900', 'DE')).toBe(false);
+    // No place has them
+    expect(isPostalCodeValid('00000', 'DE')).toBe(false);
+    expect(isPostalCodeValid('00000', undefined)).toBe(false);
+    expect(isPostalCodeValid('01067', 'DE')).toBe(true);
+    expect(isPostalCodeValid('0000', 'AT')).toBe(false);
     expect(isPostalCodeValid('6900', 'AT')).toBe(true);
     expect(isPostalCodeValid('89073', 'AT')).toBe(false);
     // No country counts as Germany, free text has no known format
