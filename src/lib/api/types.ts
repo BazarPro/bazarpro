@@ -1251,6 +1251,8 @@ export interface SourceSeller {
   number?: number;
   /** Handed something in there */
   active: boolean;
+  /** No address: created without an account instead of invited */
+  withoutAccount: boolean;
   /** numberTaken: they come along with a new number */
   conflict?: 'known' | 'excluded' | 'numberTaken';
 }
@@ -1936,7 +1938,13 @@ export interface Api {
   eventInvitations: {
     send: FunctionReference<
       'mutation',
-      { eventId: Id<'events'>; email: string; helper: boolean },
+      {
+        eventId: Id<'events'>;
+        email: string;
+        helper: boolean;
+        /** A seller without an account who goes on with their own */
+        walkInId?: Id<'users'>;
+      },
       /** waits: the mail goes out once the bazaar is published */
       { success: boolean; waits: boolean }
     >;
@@ -1973,6 +1981,8 @@ export interface Api {
         feeGroup?: string;
         /** They said no; the link still lets them change their mind */
         declined: boolean;
+        /** The team recorded items for them already */
+        walkIn: boolean;
         event: NonNullable<Api['events']['getPublicEventForViewer']['_returnType']>;
       } | null
     >;
@@ -3201,7 +3211,12 @@ export interface Api {
     getMyAccess: FunctionReference<
       'query',
       EmptyObject,
-      { canOrganize: boolean; canCreateEvents: boolean }
+      {
+        canOrganize: boolean;
+        canCreateEvents: boolean;
+        /** Has a bazaar of their own to work on; helpers do not. Older backends do not say */
+        organizes?: boolean;
+      }
     >;
   };
   labels: {
@@ -3509,6 +3524,8 @@ export interface Api {
         createdAt: number;
         lastLoginAt: number | undefined;
         isWalkIn: boolean;
+        /** The bazaar whose team created this seller without an account */
+        managedByEvent?: { _id: Id<'events'>; title: string; hidden: boolean };
         productCount: number;
         hiddenProductCount: number;
         events: { _id: Id<'events'>; title: string; hidden: boolean }[];
@@ -4624,6 +4641,8 @@ export interface Api {
         systemRole: 'admin' | 'user' | undefined;
         lastLoginAt: number | undefined;
         isWalkIn: boolean;
+        /** The bazaar whose team created this seller without an account */
+        eventTitle?: string;
       }[]
     >;
     setMyLocale: FunctionReference<'mutation', { locale: 'de' | 'en' }, null>;
@@ -4662,9 +4681,17 @@ export interface Api {
       },
       null
     >;
+    /** Not once the bazaar took something in from them */
+    deleteWalkInSeller: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerId: Id<'users'> },
+      null
+    >;
     saveWalkInProduct: FunctionReference<
       'mutation',
       {
+        /** A new item that lies on the table: taken in at once */
+        accept?: boolean;
         images?: Id<'_storage'>[] | undefined;
         attributes?: Record<string, string> | undefined;
         acceptsOffers?: boolean | undefined;

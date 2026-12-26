@@ -96,3 +96,36 @@ test('an invited helper joins without selling and sees only what they may do', a
       .getByText(/^Nr\. \d+$/)
   ).toBeVisible();
 });
+
+test('a seller without an account goes on with their own', async ({ page }, testInfo) => {
+  const { eventId, walkInId, title } = createShowcase(testInfo, 'EigenesKonto');
+  await login(page, ORGANIZER);
+  await page.goto(`/events/view/${eventId}/products?vendor=${walkInId}`);
+  await page.getByRole('button', { name: 'Weitere Aktionen für Erika Muster' }).click();
+  await page.getByRole('menuitem', { name: 'Zu eigenem Konto einladen' }).click();
+  await details(page).getByLabel('E-Mail-Adresse').fill(OTHER_BUYER);
+  await details(page).getByRole('button', { name: 'Einladung senden' }).click();
+  await expectToast(page, `Einladung an ${OTHER_BUYER} verschickt`);
+
+  const token = runBackend<string>('eventInvitations.newTokenForE2E', {
+    eventId,
+    email: OTHER_BUYER,
+  });
+  const seller = await loginAs(page, OTHER_BUYER);
+  await seller.goto(`/invite/${token}`);
+  await expect(seller.getByRole('heading', { name: title })).toBeVisible();
+  await expect(seller.getByText(/hier schon als Verkäufer erfasst/)).toBeVisible();
+  await seller.getByRole('button', { name: 'Einladung annehmen' }).click();
+  await (await completeProfile(seller.getByRole('dialog'))).click();
+  await seller.waitForURL(`**/public-events/${eventId}`);
+  await expect(seller.getByText('Du verkaufst hier').first()).toBeVisible();
+
+  // The items recorded at the table are theirs now, and nobody is listed twice
+  await seller.goto(`/my-products?event=${eventId}`);
+  await expect(seller.getByText('Faltrad Brompton M6L').first()).toBeVisible();
+  await page.goto(`/events/view/${eventId}/sellers`);
+  const row = page.getByRole('row').filter({ hasText: OTHER_BUYER });
+  await expect(row).toContainText('Nr. 4');
+  await expect(row.getByText('Ohne Konto')).toHaveCount(0);
+  await expect(page.getByText('Erika Muster')).toHaveCount(0);
+});

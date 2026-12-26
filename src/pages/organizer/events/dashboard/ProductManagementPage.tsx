@@ -6,6 +6,7 @@ import { countryName } from '../../../../i18n/countries';
 import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { helpsOnly } from '../../../../components/helpers/volunteerNames';
+import { InviteDialog } from '../../../../components/invitations/InviteDialog';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
@@ -58,6 +59,8 @@ import {
   SlidersHorizontal,
   HandHelping,
   Pencil,
+  Trash2,
+  UserPlus,
 } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
@@ -154,6 +157,12 @@ export function ProductManagementPage() {
   const [walkInProductOpen, setWalkInProductOpen] = useState(false);
   const [walkInImportOpen, setWalkInImportOpen] = useState(false);
   const [walkInDetailsOpen, setWalkInDetailsOpen] = useState(false);
+  // Nobody found at the table: created with the name searched for
+  const [walkInName, setWalkInName] = useState<string>();
+  const [walkInDeleteOpen, setWalkInDeleteOpen] = useState(false);
+  const [walkInInviteOpen, setWalkInInviteOpen] = useState(false);
+  const deleteWalkInSeller = useMutation(api.walkInSellers.deleteWalkInSeller);
+  const { run: runDelete, busy: isDeletingSeller } = useChange();
   const [acceptAllOpen, setAcceptAllOpen] = useState(false);
   const [editingWalkIn, setEditingWalkIn] = useState<ProductWithStatus | null>(null);
   const [deletingWalkIn, setDeletingWalkIn] = useState<ProductWithStatus | null>(null);
@@ -335,6 +344,15 @@ export function ProductManagementPage() {
     event.endDate >= now &&
     // Without the right to the sellers' data they are only known until the first acceptance
     (can('sellerData') || selectedVendor.detailsRecorded === false);
+  // Created twice or by mistake; what the bazaar took in stays
+  const canDeleteWalkIn =
+    can('intake') &&
+    selectedVendor?.managedByEventId === eventId &&
+    !selectedVendor.paid &&
+    !!event &&
+    event.endDate >= now;
+  const canInviteWalkIn =
+    canLead && selectedVendor?.managedByEventId === eventId && !!event && event.endDate >= now;
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
   // The fee group by hand: organizer only, chosen in the "…" menu like the helper rights
   const canChooseFeeGroup =
@@ -352,6 +370,8 @@ export function ProductManagementPage() {
     const donated = vendorProducts.filter((p) => p.status === 'donated').length;
     return { announced, available, sold, returned, rejected, donated };
   }, [vendorProducts]);
+
+  const handedIn = stats.available + stats.sold + stats.returned + stats.donated;
 
   const announcedItems = useMemo(
     () => vendorProducts.filter((p) => p.status === 'announced'),
@@ -451,6 +471,9 @@ export function ProductManagementPage() {
       setLocalSearchTerm('');
       updateParams({ vendor: vId, q: '', tab: 'all' });
       navigate(location.pathname + location.search, { replace: true, state: {} });
+    } else if (location.state?.addItem) {
+      setWalkInProductOpen(true);
+      navigate(location.pathname + location.search, { replace: true, state: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, navigate, location.pathname]);
@@ -479,6 +502,33 @@ export function ProductManagementPage() {
     () => (localSearchTerm ? products?.find((p) => p._id === localSearchTerm) : undefined),
     [products, localSearchTerm]
   );
+
+  // Somebody without an account comes to the table and nothing matches their name
+  const newSellerName = deferredSearchTerm.trim();
+  const canCreateNamed =
+    can('intake') &&
+    !!event &&
+    event.endDate >= now &&
+    !disconnected &&
+    !selectedVendorId &&
+    !!vendors &&
+    !!products &&
+    deferredSearchTerm === localSearchTerm &&
+    // A name, not a seller number or a scanned code
+    /^[^\d]{2,}$/u.test(newSellerName) &&
+    vendorSuggestions.length === 0 &&
+    filteredProducts.length === 0;
+
+  const handleDeleteSeller = async () => {
+    if (!selectedVendor) return;
+    const { _id: sellerId, name } = selectedVendor;
+    await runDelete(async () => {
+      await deleteWalkInSeller({ eventId, sellerId });
+      setWalkInDeleteOpen(false);
+      setSelectedVendorId(null);
+      toast.success(t('walkIn.sellerDeleted', { name }));
+    });
+  };
 
   const handleBulkAccept = async () => {
     if (!selectedVendorId) return;
@@ -757,6 +807,26 @@ export function ProductManagementPage() {
                 ))}
               </div>
             )}
+            {showSuggestions && canCreateNamed && (
+              <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-md border bg-popover shadow-lg animate-in fade-in zoom-in-95">
+                <div className="bg-muted/50 p-2 text-xs font-bold uppercase text-muted-foreground">
+                  {t('walkIn.nobody')}
+                </div>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-accent"
+                  onClick={() => {
+                    setShowSuggestions(false);
+                    setWalkInName(newSellerName);
+                  }}
+                >
+                  <UserPlus className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 break-words">
+                    {t('walkIn.createNamed', { name: newSellerName })}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
           <Button
             variant="outline"
@@ -831,6 +901,8 @@ export function ProductManagementPage() {
           eventId={eventId}
           sellerId={selectedVendor._id}
           sellerName={selectedVendor.name ?? t('products.seller')}
+          seller={selectedVendor}
+          withContact={can('sellerData')}
           open={walkInProductOpen}
           onOpenChange={setWalkInProductOpen}
         />
@@ -896,6 +968,8 @@ export function ProductManagementPage() {
                 vendors={vendors}
               />
               {(canEditWalkIn ||
+                canDeleteWalkIn ||
+                canInviteWalkIn ||
                 canChooseFeeGroup ||
                 canManageHelper ||
                 (canExclude && !selectedVendor.excluded)) && (
@@ -916,6 +990,14 @@ export function ProductManagementPage() {
                         onSelect={() => setWalkInDetailsOpen(true)}
                       >
                         <Pencil /> {t('walkIn.edit')}
+                      </DropdownMenuItem>
+                    )}
+                    {canInviteWalkIn && (
+                      <DropdownMenuItem
+                        disabled={disconnected}
+                        onSelect={() => setWalkInInviteOpen(true)}
+                      >
+                        <Mail /> {t('walkIn.invite')}
                       </DropdownMenuItem>
                     )}
                     {canChooseFeeGroup && (
@@ -941,6 +1023,26 @@ export function ProductManagementPage() {
                           <ShieldCheck /> {t('sellers.appointHelper')}
                         </DropdownMenuItem>
                       )}
+                    {canDeleteWalkIn && (
+                      <>
+                        <DropdownMenuSeparator className="first:hidden" />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={disconnected || handedIn > 0}
+                          onSelect={() => setWalkInDeleteOpen(true)}
+                        >
+                          <Trash2 />
+                          <span className="flex flex-col">
+                            {t('walkIn.delete')}
+                            {handedIn > 0 && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('walkIn.deleteHasItems')}
+                              </span>
+                            )}
+                          </span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
                     {canExclude && !selectedVendor.excluded && (
                       <>
                         {(canManageHelper || canChooseFeeGroup) && <DropdownMenuSeparator />}
@@ -1413,6 +1515,45 @@ export function ProductManagementPage() {
           onOpenChange={setWalkInDetailsOpen}
         />
       )}
+
+      <WalkInSellerDialog
+        eventId={eventId}
+        vendors={vendors}
+        initialName={walkInName}
+        open={walkInName !== undefined}
+        onOpenChange={(open) => !open && setWalkInName(undefined)}
+        onCreated={(sellerId) => {
+          setSelectedVendorId(sellerId);
+          setWalkInProductOpen(true);
+        }}
+        onOpenSeller={setSelectedVendorId}
+      />
+
+      {selectedVendor && canInviteWalkIn && (
+        <InviteDialog
+          key={`invite-${selectedVendor._id}`}
+          eventId={eventId}
+          vendors={vendors ?? []}
+          walkIn={selectedVendor}
+          open={walkInInviteOpen}
+          onOpenChange={setWalkInInviteOpen}
+        />
+      )}
+
+      <ConfirmDialog
+        open={walkInDeleteOpen}
+        onOpenChange={(open) => !isDeletingSeller && setWalkInDeleteOpen(open)}
+        title={t('walkIn.deleteSellerTitle', { name: selectedVendor?.name })}
+        description={t('walkIn.deleteSellerText')}
+        confirmLabel={t('walkIn.delete')}
+        destructive
+        loading={isDeletingSeller}
+        onConfirm={(e) => {
+          // Open while deleting, so a double click does not ask twice
+          e.preventDefault();
+          void handleDeleteSeller();
+        }}
+      />
 
       <ConfirmDialog
         open={!!rejectScope}

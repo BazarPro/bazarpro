@@ -16,6 +16,7 @@ use super::features::{FeeGroup, keeps_seller_numbers, seller_numbers_wait};
 use super::guest_access::{new_token, token_hash};
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Category, Content, T};
+use super::walk_in_sellers::is_walk_in_of;
 use crate::auth::users::normalize_email;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Locale;
@@ -65,6 +66,8 @@ struct SendArgs {
     event_id: Id,
     email: String,
     helper: bool,
+    /// A seller without an account who gets their own with it (`walk_in_sellers::hand_over`)
+    walk_in_id: Option<Id>,
 }
 
 #[derive(Serialize)]
@@ -92,6 +95,12 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     let email = normalize_email(&args.email);
     if !EMAIL_PATTERN.is_match(&email) {
         return Err(AppError::bad_request("invitation.invalidEmail"));
+    }
+    let walk_in = args.walk_in_id.map(|id| id.0);
+    if let Some(walk_in) = walk_in
+        && (args.helper || !is_walk_in_of(ctx, event_id, walk_in).await?)
+    {
+        return Err(AppError::bad_request("invitation.walkInOnly"));
     }
     // The link would never work (`join_event`): the exclusion has to be taken back first
     let excluded: bool = sql_scalar!(
@@ -125,20 +134,22 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
         event_id,
         &email
     );
-    if on_list && !args.helper {
+    if on_list && !args.helper && walk_in.is_none() {
         return Err(AppError::bad_request("invitation.onList"));
     }
     // Sellers hear of the bazaar once it is published (#376); helpers prepare it
     let waits = !args.helper && !is_published(&event);
-    if waits {
+    if waits || walk_in.is_some() {
         let sells: bool = sql_scalar!(
             fetch_one,
             ctx.conn(),
             "SELECT EXISTS (SELECT 1 FROM users u JOIN event_roles r ON r.user_id = u.id
                             WHERE r.event_id = $1 AND r.role = 'seller'
+                              AND u.id IS DISTINCT FROM $3
                               AND lower(btrim(COALESCE(u.email, u.contact_email))) = $2)",
             event_id,
-            &email
+            &email,
+            walk_in
         );
         if sells {
             return Err(AppError::bad_request("invitation.sellsAlready"));
@@ -148,19 +159,22 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     sql_exec!(
         ctx.conn(),
         "UPDATE event_invitations SET closed_at = now()
-         WHERE event_id = $1 AND email = $2 AND NOT from_list AND closed_at IS NULL",
+         WHERE event_id = $1 AND (email = $2 OR walk_in_id = $3) AND NOT from_list
+           AND closed_at IS NULL",
         event_id,
-        &email
+        &email,
+        walk_in
     );
     if waits {
         // No link yet: `invitationLists.sendDue` makes it with the mail
         sql_exec!(
             ctx.conn(),
-            "INSERT INTO event_invitations (event_id, email, helper, invited_by, send_at)
-             VALUES ($1, $2, false, $3, now())",
+            "INSERT INTO event_invitations (event_id, email, helper, invited_by, send_at, walk_in_id)
+             VALUES ($1, $2, false, $3, now(), $4)",
             event_id,
             &email,
-            viewer
+            viewer,
+            walk_in
         );
         ctx.touch(Topic::Event(event_id));
         return Ok(Sent {
@@ -171,13 +185,15 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     let token = new_token();
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO event_invitations (event_id, email, helper, invited_by, token_hash, sent_at)
-         VALUES ($1, $2, $3, $4, $5, now())",
+        "INSERT INTO event_invitations (event_id, email, helper, invited_by, token_hash, sent_at,
+           walk_in_id)
+         VALUES ($1, $2, $3, $4, $5, now(), $6)",
         event_id,
         &email,
         args.helper,
         viewer,
-        token_hash(&token)
+        token_hash(&token),
+        walk_in
     );
     ctx.touch(Topic::Event(event_id));
 
@@ -191,8 +207,13 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     )
     .flatten()
     .unwrap_or_default();
+    let whom = match walk_in {
+        Some(_) => Invitee::WalkIn,
+        None if args.helper => Invitee::Helper,
+        None => Invitee::Seller,
+    };
     notifications::notify_address(ctx, email, locale, |t: T| {
-        mail(&event, args.helper, inviter_name.as_deref(), &token, t)
+        mail(&event, whom, inviter_name.as_deref(), &token, t)
     })
     .await?;
     Ok(Sent {
@@ -201,11 +222,20 @@ async fn send(ctx: &mut Ctx, args: SendArgs) -> AppResult<Sent> {
     })
 }
 
+/// As what a single person is invited.
+#[derive(Clone, Copy)]
+pub enum Invitee {
+    Seller,
+    Helper,
+    /// Sells here already, without an account
+    WalkIn,
+}
+
 /// The mail to a single person, now or once the bazaar is published. Without a name to put in
 /// front the sentence starts with the person invited (#470).
 pub fn mail(
     event: &docs::Event,
-    helper: bool,
+    whom: Invitee,
     inviter: Option<&str>,
     token: &str,
     t: T,
@@ -225,7 +255,11 @@ pub fn mail(
         },
     ];
     details.extend(notifications::place_detail(event, t));
-    let role = if helper { "helper" } else { "seller" };
+    let role = match whom {
+        Invitee::Seller => "seller",
+        Invitee::Helper => "helper",
+        Invitee::WalkIn => "walkIn",
+    };
     Content {
         subject: t.t("invitation.subject", &values),
         heading: t.t("invitation.heading", &values),
@@ -332,6 +366,8 @@ struct InvitationView {
     fee_group: Option<String>,
     /// They said no; the link still lets them change their mind
     declined: bool,
+    /// The team recorded items for them already: with an account they are theirs
+    walk_in: bool,
     event: EventDetails,
 }
 
@@ -368,6 +404,7 @@ async fn get_by_token(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Invita
         seller_number_until,
         fee_group,
         declined: invitation.declined_at.is_some(),
+        walk_in: invitation.walk_in_id.is_some(),
         event: details(ctx, event, false).await?,
     }))
 }
@@ -385,10 +422,11 @@ pub struct Invitation {
     pub fee_group_id: Option<String>,
     pub invited_by: Option<Uuid>,
     pub declined_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub walk_in_id: Option<Uuid>,
 }
 
 const INVITATION_COLUMNS: &str = "id, event_id, email, helper, first_name, last_name,
-    seller_number, fee_group_id, invited_by, declined_at";
+    seller_number, fee_group_id, invited_by, declined_at, walk_in_id";
 
 impl Invitation {
     /// The number they had, while the labels of the bazaar show it. After declining or once

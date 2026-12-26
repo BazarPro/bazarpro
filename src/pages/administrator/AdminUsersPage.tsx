@@ -3,7 +3,7 @@ import { SearchInput } from '../../components/ui/search-input';
 import { PageHeader } from '../../components/ui/page-header';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { useMemo, useState } from 'react';
-import { WalkInBadge } from '../../components/walkIn/WalkInBadge';
+import { Notice } from '../../components/ui/notice';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '../../lib/api/react';
 import { toast } from 'sonner';
@@ -49,7 +49,8 @@ function statusLabel(status: string): string {
     : status;
 }
 
-type StatusFilter = 'all' | 'active' | 'banned' | 'admin';
+/** walkIn: sellers a bazaar recorded at the table. Nobody signs in there, so they are no users */
+type StatusFilter = 'all' | 'active' | 'banned' | 'admin' | 'walkIn';
 
 export function AdminUsersPage() {
   const { t } = useTranslation('admin');
@@ -59,25 +60,32 @@ export function AdminUsersPage() {
   const [filter, setFilter] = useState<StatusFilter>('all');
   const selectedId = (params.get('user') ?? undefined) as Id<'users'> | undefined;
 
-  const filtered = useMemo(() => {
+  const { filtered, walkInMatches } = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (users ?? [])
+    const matching = (users ?? []).filter(
+      (u) =>
+        !term ||
+        (u.name ?? '').toLowerCase().includes(term) ||
+        (u.email ?? '').toLowerCase().includes(term) ||
+        (u.phone ?? '').includes(term)
+    );
+    const listed = matching
       .filter((u) => {
+        if (filter === 'walkIn' || u.isWalkIn) return filter === 'walkIn' && u.isWalkIn;
         const status = u.status ?? 'active';
         if (filter === 'active') return status === 'active';
         if (filter === 'banned') return status === 'banned';
         if (filter === 'admin') return u.systemRole === 'admin';
         return true;
       })
-      .filter(
-        (u) =>
-          !term ||
-          (u.name ?? '').toLowerCase().includes(term) ||
-          (u.email ?? '').toLowerCase().includes(term) ||
-          (u.phone ?? '').includes(term)
-      )
       .sort((a, b) => b._creationTime - a._creationTime);
+    return {
+      filtered: listed,
+      // Somebody asks to be deleted and only a bazaar knows them: not to be missed
+      walkInMatches: term && filter !== 'walkIn' ? matching.filter((u) => u.isWalkIn).length : 0,
+    };
   }, [users, search, filter]);
+  const walkIns = filter === 'walkIn';
   const { pageItems, page, totalPages, setPage } = usePagedItems(filtered, `${filter}:${search}`);
 
   const openUser = (userId: Id<'users'> | undefined) => {
@@ -103,6 +111,7 @@ export function AdminUsersPage() {
             { value: 'active', label: t('users.active') },
             { value: 'banned', label: t('users.banned') },
             { value: 'admin', label: t('users.admins') },
+            { value: 'walkIn', label: t('users.walkIns') },
           ]}
         />
         <SearchInput
@@ -114,14 +123,36 @@ export function AdminUsersPage() {
         />
       </div>
 
+      {walkIns && <p className="text-sm text-muted-foreground">{t('users.walkInsHint')}</p>}
+      {walkInMatches > 0 && (
+        <Notice
+          action={
+            <Button size="sm" variant="outline" onClick={() => setFilter('walkIn')}>
+              {t('users.walkInMatchesShow')}
+            </Button>
+          }
+        >
+          {t('users.walkInMatches', { count: walkInMatches })}
+        </Notice>
+      )}
+
       <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <Table stacked>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('users.user')}</TableHead>
-              <TableHead>{t('users.statusColumn')}</TableHead>
-              <TableHead>{t('users.registered')}</TableHead>
-              <TableHead>{t('users.lastLogin')}</TableHead>
+              <TableHead>{t(walkIns ? 'users.seller' : 'users.user')}</TableHead>
+              {walkIns ? (
+                <>
+                  <TableHead>{t('users.bazaar')}</TableHead>
+                  <TableHead>{t('users.recordedAt')}</TableHead>
+                </>
+              ) : (
+                <>
+                  <TableHead>{t('users.statusColumn')}</TableHead>
+                  <TableHead>{t('users.registered')}</TableHead>
+                  <TableHead>{t('users.lastLogin')}</TableHead>
+                </>
+              )}
               <TableHead className="w-0">
                 <span className="sr-only">{t('users.action')}</span>
               </TableHead>
@@ -129,11 +160,14 @@ export function AdminUsersPage() {
           </TableHeader>
           <TableBody>
             {users === undefined ? (
-              <TableRowsSkeleton columns={5} />
+              <TableRowsSkeleton columns={walkIns ? 4 : 5} />
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                  {t('users.none')}
+                <TableCell
+                  colSpan={walkIns ? 4 : 5}
+                  className="py-6 text-center text-muted-foreground"
+                >
+                  {t(walkIns ? 'users.noWalkIns' : 'users.none')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -145,7 +179,11 @@ export function AdminUsersPage() {
                     className="group cursor-pointer"
                     onClick={() => openUser(u._id)}
                   >
-                    <TableCell data-inline className="@max-4xl:min-w-0 @max-4xl:flex-1">
+                    {/* From zero, or a long name pushes the arrow onto a line of its own */}
+                    <TableCell
+                      data-inline
+                      className="@max-4xl:min-w-0 @max-4xl:flex-1 @max-4xl:basis-0!"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -160,7 +198,6 @@ export function AdminUsersPage() {
                         {u.systemRole === 'admin' && (
                           <Badge variant="info">{t('users.admin')}</Badge>
                         )}
-                        {u.isWalkIn && <WalkInBadge />}
                         {status !== 'active' && (
                           <Badge
                             variant={status === 'banned' ? 'danger' : 'outline'}
@@ -174,13 +211,22 @@ export function AdminUsersPage() {
                         {u.email || u.phone || t('users.noContact')}
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground @4xl:hidden">
-                        {t('users.registered')} {formatDateDEShort(u._creationTime)}
+                        {u.isWalkIn
+                          ? [
+                              u.eventTitle,
+                              `${t('users.recordedAt')} ${formatDateDEShort(u._creationTime)}`,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : `${t('users.registered')} ${formatDateDEShort(u._creationTime)}`}
                         {u.lastLoginAt &&
                           ` · ${t('users.lastLogin')} ${formatDateDEShort(u.lastLoginAt)}`}
                       </div>
                     </TableCell>
                     <TableCell className="@max-4xl:hidden!">
-                      {status === 'active' ? (
+                      {u.isWalkIn ? (
+                        (u.eventTitle ?? '—')
+                      ) : status === 'active' ? (
                         <span className="text-muted-foreground">{statusLabel(status)}</span>
                       ) : (
                         <Badge variant={status === 'banned' ? 'danger' : 'outline'}>
@@ -191,10 +237,12 @@ export function AdminUsersPage() {
                     <TableCell className="tabular-nums @max-4xl:hidden!">
                       {formatDateDEShort(u._creationTime)}
                     </TableCell>
-                    <TableCell className="tabular-nums text-muted-foreground @max-4xl:hidden!">
-                      {u.lastLoginAt ? formatDateDEShort(u.lastLoginAt) : '—'}
-                    </TableCell>
-                    <TableCell data-inline className="w-0 @max-4xl:self-center">
+                    {!walkIns && (
+                      <TableCell className="tabular-nums text-muted-foreground @max-4xl:hidden!">
+                        {u.lastLoginAt ? formatDateDEShort(u.lastLoginAt) : '—'}
+                      </TableCell>
+                    )}
+                    <TableCell data-inline className="w-0 @max-4xl:w-auto @max-4xl:self-center">
                       <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                     </TableCell>
                   </TableRow>
@@ -229,11 +277,30 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
     ? [
         { label: t('users.email'), value: summary.email ?? '—' },
         { label: t('users.phone'), value: summary.phone ?? '—' },
-        { label: t('users.registered'), value: formatDateDEShort(summary.createdAt) },
-        {
-          label: t('users.lastLogin'),
-          value: summary.lastLoginAt ? formatDateTime(summary.lastLoginAt) : '—',
-        },
+        ...(summary.isWalkIn
+          ? [
+              {
+                label: t('users.bazaar'),
+                value: summary.managedByEvent ? (
+                  <Link
+                    to={`/events/view/${summary.managedByEvent._id}`}
+                    className="wrap-anywhere underline"
+                  >
+                    {summary.managedByEvent.title}
+                  </Link>
+                ) : (
+                  '—'
+                ),
+              },
+              { label: t('users.recordedAt'), value: formatDateDEShort(summary.createdAt) },
+            ]
+          : [
+              { label: t('users.registered'), value: formatDateDEShort(summary.createdAt) },
+              {
+                label: t('users.lastLogin'),
+                value: summary.lastLoginAt ? formatDateTime(summary.lastLoginAt) : '—',
+              },
+            ]),
         {
           label: t('users.items'),
           value: summary.hiddenProductCount
@@ -243,14 +310,20 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
               })
             : String(summary.productCount),
         },
-        { label: t('users.questions'), value: String(summary.questionCount) },
-        { label: t('users.sellerEvents'), value: String(summary.sellerEventCount) },
-        { label: t('users.reportsAbout'), value: String(summary.reportCount) },
+        ...(summary.isWalkIn
+          ? []
+          : [
+              { label: t('users.questions'), value: String(summary.questionCount) },
+              { label: t('users.sellerEvents'), value: String(summary.sellerEventCount) },
+              { label: t('users.reportsAbout'), value: String(summary.reportCount) },
+            ]),
       ]
     : [];
 
   const canBan =
     summary &&
+    // Nobody signs in there; the bazaar decides on its sellers itself
+    !summary.isWalkIn &&
     summary.status !== 'banned' &&
     summary.systemRole !== 'admin' &&
     viewer?._id !== summary._id;
@@ -261,9 +334,11 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
         <DialogHeader>
           <DialogTitle>{summary?.name ?? summary?.email ?? t('users.user')}</DialogTitle>
           <DialogDescription>
-            {summary
-              ? `${statusLabel(summary.status)}${summary.systemRole === 'admin' ? t('users.administrator') : ''}${summary.isWalkIn ? t('users.walkIn') : ''}`
-              : t('users.loadingShort')}
+            {!summary
+              ? t('users.loadingShort')
+              : summary.isWalkIn
+                ? t('users.walkIn')
+                : `${statusLabel(summary.status)}${summary.systemRole === 'admin' ? t('users.administrator') : ''}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -298,11 +373,13 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
               <Button variant="outline" size="sm" asChild>
                 <Link to={`/admin/content?user=${summary._id}`}>{t('users.viewItems')}</Link>
               </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/admin/content?tab=questions&user=${summary._id}`}>
-                  {t('users.viewQuestions')}
-                </Link>
-              </Button>
+              {!summary.isWalkIn && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/admin/content?tab=questions&user=${summary._id}`}>
+                    {t('users.viewQuestions')}
+                  </Link>
+                </Button>
+              )}
               {canBan && (
                 <Button
                   variant="danger"
@@ -390,6 +467,7 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
           <DeleteUserDialog
             userId={summary._id}
             label={summary.name ?? summary.email ?? t('users.user')}
+            isWalkIn={summary.isWalkIn}
             onClose={(deleted) => {
               setDeleting(false);
               if (deleted) onClose();
@@ -405,10 +483,12 @@ function UserDetail({ userId, onClose }: { userId: Id<'users'>; onClose: () => v
 function DeleteUserDialog({
   userId,
   label,
+  isWalkIn,
   onClose,
 }: {
   userId: Id<'users'>;
   label: string;
+  isWalkIn: boolean;
   onClose: (deleted: boolean) => void;
 }) {
   const { t } = useTranslation('admin');
@@ -423,7 +503,7 @@ function DeleteUserDialog({
     setBusy(true);
     try {
       await deleteUser({ userId, settlementExported: exported });
-      toast.success(t('users.deleted'));
+      toast.success(t(isWalkIn ? 'users.walkInDeleted' : 'users.deleted'));
       onClose(true);
     } catch (error) {
       toast.error(t('users.error'), {
@@ -445,7 +525,7 @@ function DeleteUserDialog({
       open
       onOpenChange={(open) => !open && onClose(false)}
       title={t('users.deleteTitle', { name: label })}
-      description={t('users.deleteText')}
+      description={t(isWalkIn ? 'users.deleteWalkInText' : 'users.deleteText')}
       confirmLabel={t('users.deleteConfirm')}
       onConfirm={(e) => {
         e.preventDefault();

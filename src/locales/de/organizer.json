@@ -532,9 +532,6 @@
       "now": "Jetzt dran",
       "position": "Schritt {{position}} von {{total}}"
     },
-    "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
-    "qrShort": "QR-Code",
-    "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
     "volunteersTile": "Helferplan",
     "again": {
       "title": "Bereit für den nächsten?",
@@ -581,13 +578,7 @@
     "toDonate_one": "{{count}} als Spende freigegeben",
     "toDonate_other": "{{count}} als Spende freigegeben",
     "toReturn": "Rückgabe offen",
-    "toSettle": "Abrechnung offen",
-    "shortcuts": "Weitere Seiten",
-    "links": {
-      "regulars": "Stammverkäufer",
-      "receipts": "Einkäufe & Belege",
-      "compare": "Mit früherem Basar vergleichen"
-    }
+    "toSettle": "Abrechnung offen"
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -690,7 +681,6 @@
     "status": "Abrechnung",
     "role": "Rolle",
     "noneForFilter": "Keine Einträge für diesen Filter gefunden",
-    "walkInCreated": "Vor Ort angelegt",
     "owner": "Inhaber",
     "removeHelper": "Helfer-Rechte entziehen",
     "none": "Keine Teilnehmer gefunden",
@@ -1253,20 +1243,20 @@
     "mode": "Was gezählt wird",
     "modes": {
       "registered": "Angemeldet",
-      "accepted": "Angenommen"
+      "accepted": "Insgesamt abgegeben"
     },
     "counted": {
       "registered": "Angemeldete Artikel",
-      "accepted": "Angenommene Artikel"
+      "accepted": "Insgesamt abgegebene Artikel"
     },
-    "modeHint": "„Angemeldet“ zählt alle Artikel des Basars. „Angenommen“ zählt nur, was wirklich abgegeben wurde, auch wenn es schon verkauft oder zurückgegeben ist. Abgelehnte und abgemeldete Artikel zählen nie mit.",
+    "modeHint": "„Angemeldet“ zählt alle Artikel des Basars. „Insgesamt abgegeben“ zählt, was wirklich gebracht wurde, auch wenn es schon verkauft oder zurückgegeben ist. Abgelehnte und abgemeldete Artikel zählen nie mit.",
     "asOf": "Stand: {{time}}",
     "total_one": "{{count}} Artikel insgesamt",
     "total_other": "{{count}} Artikel insgesamt",
     "items_one": "{{count}} Artikel",
     "items_other": "{{count}} Artikel",
     "none": "Noch keine Artikel angemeldet",
-    "noneAccepted": "Noch keine Artikel angenommen",
+    "noneAccepted": "Noch keine Artikel abgegeben",
     "withoutSize": "Ohne Größe",
     "size": "Größe {{size}}",
     "direct": "Ohne Unterkategorie",
@@ -1384,7 +1374,7 @@
     "badge": "Ohne Konto",
     "badgeTitle": "Vor Ort angelegt: kein eigenes Konto, der Veranstalter handelt für diesen Verkäufer",
     "itemTitle": "Artikel für {{name}} erfassen",
-    "itemText": "Der Artikel wird als „angemeldet“ angelegt. Danach wie gewohnt annehmen und den QR-Code drucken.",
+    "itemText": "Name, Preis, Kategorie und Zustand reichen. Etiketten druckst du danach auf der Seite des Verkäufers.",
     "images": "Bilder (optional)",
     "saveNext": "Speichern & nächster",
     "save": "Speichern",
@@ -1475,7 +1465,27 @@
       "done_other": "{{count}} Artikel importiert",
       "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
       "oldExcel": "Dieses Excel-Format kann BazarPro nicht lesen (alte .xls-Datei oder Passwortschutz). Speichere die Datei in Excel als .xlsx oder CSV ohne Passwort."
-    }
+    },
+    "itemAccepted": "„{{title}}“ angenommen",
+    "more": "Beschreibung und Bilder",
+    "moreWithPrice": "Beschreibung, Mindestpreis und Bilder",
+    "accept": "Gleich annehmen",
+    "acceptOn": "Der Artikel liegt schon auf dem Tisch.",
+    "acceptOff": "Der Artikel ist nur angemeldet. Angenommen wird er später.",
+    "acceptNeedsAddress": "Erst wenn die Anschrift eingetragen ist.",
+    "acceptNeedsGroup": "Erst wenn die Gebührengruppe bestätigt ist.",
+    "known": "Gibt es diese Person schon?",
+    "open": "Öffnen",
+    "openKnown": "{{name}} öffnen",
+    "createAnyway": "Trotzdem anlegen",
+    "createNamed": "„{{name}}“ ohne Konto anlegen",
+    "nobody": "Niemand gefunden",
+    "delete": "Verkäufer löschen",
+    "deleteHasItems": "Nicht mehr möglich: Der Basar hat schon Artikel angenommen.",
+    "deleteSellerTitle": "{{name}} löschen?",
+    "deleteSellerText": "Name, Kontaktdaten und noch nicht angenommene Artikel werden endgültig gelöscht.",
+    "sellerDeleted": "{{name}} gelöscht",
+    "invite": "Zu eigenem Konto einladen"
   },
   "volunteerPlan": {
     "times": {
@@ -2425,7 +2435,9 @@
     "alreadyIn": "Diese Person ist schon dabei.",
     "send": "Einladung senden",
     "sent": "Einladung an {{email}} verschickt",
-    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist"
+    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist",
+    "walkInTitle": "{{name}} zu einem eigenen Konto einladen",
+    "walkInText": "Mit dem Link aus der E-Mail legt die Person ein Konto an. Artikel, Nummer und Abrechnung gehen dabei auf das Konto über."
   },
   "promo": {
     "title": "Werbung",
@@ -2579,7 +2591,9 @@
         "title": "Fragen?"
       }
     },
-    "footer": "Alle Infos auf {{site}}"
+    "footer": "Alle Infos auf {{site}}",
+    "qr": "Nur den QR-Code herunterladen",
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
   },
   "participation": {
     "reason": "Begründung (optional)",
@@ -3012,7 +3026,8 @@
       "places_one": "noch {{count}} Platz frei",
       "places_other": "noch {{count}} Plätze frei",
       "renumbered_one": "{{count}} mit neuer Nummer",
-      "renumbered_other": "{{count}} mit neuer Nummer"
+      "renumbered_other": "{{count}} mit neuer Nummer",
+      "withoutAccount": "Ohne E-Mail: kommt als Verkäufer ohne Konto mit"
     },
     "numbers": {
       "title": "Reservierte Nummern",
@@ -3072,9 +3087,9 @@
       "text": "Mit Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
       "event": "Basar",
       "notYours": "Verkäufer kann nur der Veranstalter dieses Basars übernehmen.",
-      "nobody": "Bei diesem Basar gab es keine Verkäufer mit E-Mail-Adresse.",
-      "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
-      "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
+      "nobody": "Bei diesem Basar gab es keine Verkäufer, die mitkommen können.",
+      "withoutEmail_one": "{{count}} Verkäufer hat weder E-Mail-Adresse noch vollen Namen und kann nicht mitkommen.",
+      "withoutEmail_other": "{{count}} Verkäufer haben weder E-Mail-Adresse noch vollen Namen und können nicht mitkommen.",
       "submit_one": "{{count}} Person übernehmen",
       "submit_other": "{{count}} Personen übernehmen",
       "textNumbered": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei."

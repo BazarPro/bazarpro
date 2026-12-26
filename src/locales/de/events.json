@@ -491,7 +491,8 @@
     "numberUntil": "Reserviert bis {{date}}.",
     "feeGroup": "Du bist in der Gruppe „{{group}}“.",
     "decline": "Diesmal nicht",
-    "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen."
+    "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen.",
+    "asWalkIn": "Der Veranstalter hat dich hier schon als Verkäufer erfasst. Mit einem eigenen Konto siehst du deine Artikel, deine Verkäufe und deine Auszahlung selbst."
   },
   "registration": {
     "closed": "Anmeldung geschlossen",

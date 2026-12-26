@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMutation, useQuery } from '../../lib/api/react';
 import { type FunctionReference } from '../../lib/api/types';
 import { getFunctionName } from '../../lib/api/functions';
-import type { Doc, Id } from '../../lib/api/types';
+import type { Doc, Id, VendorWithCalculations } from '../../lib/api/types';
 import { WalkInProductDialog } from './WalkInProductDialog';
 
 vi.mock('../../lib/api/react', () => ({
@@ -12,7 +12,15 @@ vi.mock('../../lib/api/react', () => ({
   useMutation: vi.fn(),
   useApiClient: () => ({}),
 }));
+vi.mock('../sellers/SellerIdCheck', () => ({ SellerIdCheck: () => <p>Ausweis prüfen</p> }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+
+// Radix switches measure themselves; jsdom has no ResizeObserver
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
 
 const save = vi.fn();
 // Stable like query results, so effects depending on them do not loop
@@ -89,5 +97,69 @@ describe('WalkInProductDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Preis ist erforderlich')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('taking a new item in at once', () => {
+  const HOUR = 60 * 60 * 1000;
+  const seller = (rest: object = {}) =>
+    ({
+      _id: 'erika',
+      name: 'Erika',
+      managedByEventId: 'evt',
+      detailsRecorded: true,
+      ...rest,
+    }) as unknown as VendorWithCalculations;
+  const show = (person: VendorWithCalculations, startsIn = -HOUR) => {
+    const event = { _id: 'evt', startDate: Date.now() + startsIn, endDate: Date.now() + 9 * HOUR };
+    vi.mocked(useQuery).mockImplementation(
+      ((query: unknown) =>
+        ({ 'categories.getAllCategories': CATEGORIES, 'events.getEvent': event })[
+          getFunctionName(query as FunctionReference<'query'>)
+        ]) as typeof useQuery
+    );
+    render(
+      <WalkInProductDialog
+        eventId={'evt' as Id<'events'>}
+        sellerId={'erika' as Id<'users'>}
+        sellerName="Erika"
+        seller={person}
+        open
+        onOpenChange={vi.fn()}
+      />
+    );
+    return screen.getByRole('checkbox', { name: /Gleich annehmen/ });
+  };
+
+  beforeEach(() => {
+    vi.mocked(useMutation).mockReturnValue(save as unknown as ReturnType<typeof useMutation>);
+  });
+
+  it('is on while the bazaar takes items, and can be turned off', () => {
+    const accept = show(seller());
+    expect(accept).toBeChecked();
+    expect(screen.queryByText('Ausweis prüfen')).toBeNull();
+    fireEvent.click(accept);
+    expect(accept).not.toBeChecked();
+    expect(screen.getByText(/nur angemeldet/)).toBeInTheDocument();
+  });
+
+  it('is off long before the bazaar', () => {
+    expect(show(seller(), 14 * 24 * HOUR)).not.toBeChecked();
+  });
+
+  it('waits for the address the bazaar needs', () => {
+    const accept = show(seller({ detailsRecorded: false }));
+    expect(accept).toBeDisabled();
+    expect(accept).not.toBeChecked();
+    expect(screen.getByText('Erst wenn die Anschrift eingetragen ist.')).toBeInTheDocument();
+    expect(screen.getByText('Ausweis prüfen')).toBeInTheDocument();
+  });
+
+  it('keeps what is rarely needed folded away', () => {
+    show(seller());
+    expect(screen.getByText('Beschreibung und Bilder').closest('details')).not.toHaveAttribute(
+      'open'
+    );
   });
 });

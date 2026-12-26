@@ -1,7 +1,6 @@
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { OverviewFigures } from './dashboard/components/OverviewFigures';
-import { OverviewShortcuts } from './dashboard/components/OverviewShortcuts';
 import { type NextStep } from '../../../components/ui/next-steps';
 import { intakeStart } from '../../../lib/intakeTime';
 import {
@@ -378,13 +377,6 @@ export function EventManagementDashboard() {
               to={`${base}/volunteers`}
             />
           )}
-          <OverviewShortcuts
-            eventId={eventId}
-            phase={phase}
-            features={event.features}
-            canLead={canLead}
-            can={can}
-          />
         </div>
       </div>
     </div>

@@ -491,7 +491,8 @@
     "numberUntil": "Reserved until {{date}}.",
     "feeGroup": "You are in the group “{{group}}”.",
     "decline": "Not this time",
-    "declined": "You declined. If you change your mind, you can still accept here."
+    "declined": "You declined. If you change your mind, you can still accept here.",
+    "asWalkIn": "The organizer already recorded you here as a seller. With your own account you can see your items, sales and payout yourself."
   },
   "registration": {
     "closed": "Registration closed",

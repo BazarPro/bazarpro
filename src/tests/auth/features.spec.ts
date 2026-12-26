@@ -72,7 +72,7 @@ test.describe('event settings', () => {
     await page.goto(`/events/view/${showcase.eventId}/sellers`);
     await expect(page.getByText('Demo Seller').first()).toBeVisible();
     await expect(page.getByText('Erika Muster').first()).toBeVisible();
-    await expect(page.getByText('Vor Ort angelegt').first()).toBeVisible();
+    await expect(page.getByText('Ohne Konto', { exact: true }).first()).toBeVisible();
   });
 });
 
@@ -269,7 +269,7 @@ test.describe('discounts and editing rules', () => {
 });
 
 test.describe('organizer tools', () => {
-  test('walk-in seller: create, record an item with category fields, accept with note', async ({
+  test('walk-in seller: create, record items, accept with note or at once', async ({
     page,
   }, testInfo) => {
     const showcase = createShowcase(testInfo, 'Walkin');
@@ -286,16 +286,26 @@ test.describe('organizer tools', () => {
     await expectToast(page, 'Max Vorort wurde angelegt');
     await page.waitForURL('**/products?vendor=*');
 
-    await page.getByRole('button', { name: 'Artikel hinzufügen' }).click();
-    await page.getByRole('menuitem', { name: 'Einzeln erfassen' }).click();
-    const dialog = page.getByRole('dialog');
+    // The form for the first item is open already
+    const dialog = page.getByRole('dialog', { name: 'Artikel für Max Vorort erfassen' });
     await dialog.getByLabel('Titel *').fill(itemTitle);
     await dialog.getByRole('radio', { name: 'Gebraucht', exact: true }).click();
     await pickCategory(page, 'Fahrräder', 'Trekkingräder', dialog);
     await dialog.getByLabel('Rahmennummer').fill('BAT 123');
     await dialog.getByLabel('Preis (€) *').fill('140');
-    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const accept = dialog.getByRole('checkbox', { name: /Gleich annehmen/ });
+    await accept.setChecked(false);
+    await dialog.getByRole('button', { name: 'Speichern & nächster' }).click();
     await expectToast(page, `„${itemTitle}“ erfasst`);
+
+    // The next one goes on in the title and lies on the table: taken in with the same click
+    await expect(dialog.getByLabel('Titel *')).toBeFocused();
+    await expect(dialog.getByLabel('Titel *')).toHaveValue('');
+    await page.keyboard.type('Kinderanhänger');
+    await dialog.getByLabel('Preis (€) *').fill('60');
+    await accept.setChecked(true);
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expectToast(page, '„Kinderanhänger“ angenommen');
 
     // The row's button, not "Alle annehmen" in the seller panel
     // Rows of the product list, not the toasts (also list items)
@@ -309,6 +319,43 @@ test.describe('organizer tools', () => {
     // The note is searchable
     await page.getByPlaceholder('Artikel oder Verkäufer suchen...').fill('Haken 7');
     await expect(page.getByText(itemTitle).first()).toBeVisible();
+  });
+
+  test('walk-in seller: created from the search, noticed when entered twice, deleted', async ({
+    page,
+  }, testInfo) => {
+    const showcase = createShowcase(testInfo, 'Doppelt');
+    await login(page, ORGANIZER);
+    await page.goto(`/events/view/${showcase.eventId}/products`);
+    const search = page.getByPlaceholder('Artikel oder Verkäufer suchen...');
+    await search.fill('Nora Neu');
+    await page.getByRole('button', { name: '„Nora Neu“ ohne Konto anlegen' }).click();
+    await expect(page.getByLabel('Vorname *')).toHaveValue('Nora');
+    await expect(page.getByLabel('Nachname *')).toHaveValue('Neu');
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+    const item = page.getByRole('dialog', { name: 'Artikel für Nora Neu erfassen' });
+    await expect(item).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(item).toBeHidden();
+    const seller = page.url();
+
+    await page.goto(`/events/view/${showcase.eventId}/sellers`);
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
+    await page.getByLabel('Vorname *').fill('nora');
+    await page.getByLabel('Nachname *').fill('neu');
+    await expect(page.getByText('Gibt es diese Person schon?')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Trotzdem anlegen' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+
+    await page.goto(seller);
+    await page.getByRole('button', { name: 'Weitere Aktionen für Nora Neu' }).click();
+    await page.getByRole('menuitem', { name: 'Verkäufer löschen' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Verkäufer löschen' }).click();
+    await expectToast(page, 'Nora Neu gelöscht');
+    await page.goto(`/events/view/${showcase.eventId}/sellers`);
+    await expect(page.getByText('Erika Muster').first()).toBeVisible();
+    await expect(page.getByText('Nora Neu')).toHaveCount(0);
   });
 
   test('organizer sees the seller once with a link, plus the internal note', async ({

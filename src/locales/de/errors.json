@@ -204,7 +204,8 @@
     "noBanAdmin": "Administratoren können nicht gesperrt werden.",
     "noBanSelf": "Du kannst dich nicht selbst sperren.",
     "noDeleteSelf": "Dein eigenes Konto löschst du in deinem Profil.",
-    "reasonRequired": "Bitte gib eine Begründung an. Sie wird der betroffenen Person mitgeteilt."
+    "reasonRequired": "Bitte gib eine Begründung an. Sie wird der betroffenen Person mitgeteilt.",
+    "noBanWalkIn": "Dieser Verkäufer hat kein Konto, das man sperren kann."
   },
   "notFound": {
     "accountByEmail": "Kein Konto mit der E-Mail-Adresse {{email}} gefunden.",
@@ -343,7 +344,8 @@
     "addressMissing": "Dieser Basar führt einen Verkäufernachweis. Trage zuerst Straße, Postleitzahl und Ort des Verkäufers ein.",
     "detailsRecorded": "Name und Anschrift sind schon für den Nachweis festgehalten und lassen sich nicht mehr ändern.",
     "unregisterPast": "Nach dem Basar kann niemand mehr abgemeldet werden.",
-    "unregisterMessageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein."
+    "unregisterMessageTooLong": "Die Nachricht darf höchstens {{max}} Zeichen lang sein.",
+    "walkInHasItems": "Von diesem Verkäufer hat der Basar schon Artikel angenommen. Deshalb lässt er sich nicht mehr löschen."
   },
   "payout": {
     "notOffered": "Dieser Basar zahlt nur bar aus.",
@@ -380,7 +382,9 @@
     "notPublished": "Der Basar ist noch nicht veröffentlicht. Einladungen gehen erst danach raus.",
     "sellsAlready": "Diese Person verkauft schon bei diesem Basar oder hat ihre Einladung angenommen.",
     "noNumbers": "Verkäufernummern werden nur reserviert, wenn sie bei diesem Basar auf den Etiketten stehen.",
-    "numbersUntil": "Bitte wähle einen Zeitpunkt in der Zukunft und vor dem Ende des Basars."
+    "numbersUntil": "Bitte wähle einen Zeitpunkt in der Zukunft und vor dem Ende des Basars.",
+    "walkInOnly": "Diese Einladung geht nur für Verkäufer ohne Konto.",
+    "sellsWithAccount": "Mit diesem Konto verkaufst du schon bei diesem Basar. Bitte das Team vor Ort um Hilfe."
   },
   "bazaarAlert": {
     "unknownPlace": "Diesen Ort kennen wir nicht. Versuch es mit der Postleitzahl.",

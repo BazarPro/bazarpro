@@ -198,7 +198,7 @@
     "sellerEvents": "Participations as seller",
     "reportsAbout": "Reports about the account",
     "administrator": " · Administrator",
-    "walkIn": " · Created on site",
+    "walkIn": "Seller without an account",
     "loadingShort": "Loading…",
     "organizerEvents": "Bazaars as organizer",
     "blocked": "Blocked",
@@ -221,7 +221,18 @@
     "deleteConfirm": "Delete permanently",
     "deleted": "Account deleted.",
     "deleteIsOrganizer": "The account organizes a running or upcoming bazaar.",
-    "deleteHasOpenSales": "A bazaar still holds items of the account, or its payout is open."
+    "deleteHasOpenSales": "A bazaar still holds items of the account, or its payout is open.",
+    "walkIns": "No account",
+    "walkInsHint": "Sellers a bazaar recorded on site. They cannot sign in.",
+    "noWalkIns": "No sellers without an account found.",
+    "walkInMatches_one": "{{count}} seller without an account matches as well.",
+    "walkInMatches_other": "{{count}} sellers without an account match as well.",
+    "walkInMatchesShow": "Show",
+    "seller": "Seller",
+    "bazaar": "Bazaar",
+    "recordedAt": "Recorded on",
+    "walkInDeleted": "Seller deleted.",
+    "deleteWalkInText": "Name, contact details and unsold items are deleted right away. Sales remain without a name for the settlement."
   },
   "content": {
     "title": "Content",

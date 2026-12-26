@@ -1,13 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../i18n';
 import type { EventOverview, Id } from '../../../../../lib/api/types';
 import type { FiguresPhase } from '../../../../../lib/nextSteps';
 import type { HelperPermission } from '../../../../../shared/constants';
-import type { StoredEventFeatures } from '../../../../../shared/eventFeatures';
 import { OverviewFigures } from './OverviewFigures';
-import { OverviewShortcuts } from './OverviewShortcuts';
 
 const connection = vi.hoisted(() => ({ connected: true }));
 vi.mock('../../../../../lib/api/react', () => ({
@@ -143,46 +141,5 @@ describe('the figures of the overview (#431)', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     show('sale');
     expect(screen.getByText('Ohne Verbindung: Stand 5.12.26, 10:12.')).toBeInTheDocument();
-  });
-});
-
-describe('the pages the menu does not have (#431)', () => {
-  const shortcuts = (
-    rights: HelperPermission[],
-    phase: FiguresPhase = 'sale',
-    features?: StoredEventFeatures,
-    canLead = false
-  ) => {
-    render(
-      <MemoryRouter>
-        <OverviewShortcuts
-          eventId={EVENT}
-          phase={phase}
-          features={features}
-          canLead={canLead}
-          can={(permission) => rights.includes(permission)}
-        />
-      </MemoryRouter>
-    );
-    return screen.queryAllByRole('link').map((link) => link.textContent);
-  };
-  it('has only what the viewer may do', () => {
-    expect(shortcuts(['sale'], 'sale', { applications: true })).toEqual(['Einkäufe & Belege']);
-    cleanup();
-    expect(shortcuts(['intake'])).toEqual([]);
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  });
-  it('has the applications once the bazaar takes them', () => {
-    expect(shortcuts([], 'prepare', {}, true)).toEqual(['Stammverkäufer']);
-    cleanup();
-    expect(shortcuts([], 'prepare', { applications: true }, true)).toEqual([
-      'Bewerbungen',
-      'Stammverkäufer',
-    ]);
-  });
-  it('leads to the comparison once there is something to compare', () => {
-    expect(shortcuts(['cashSummary'], 'wrapUp').at(-1)).toBe('Mit früherem Basar vergleichen');
-    cleanup();
-    expect(shortcuts(['cashSummary'], 'prepare')).toEqual(['Einkäufe & Belege']);
   });
 });
