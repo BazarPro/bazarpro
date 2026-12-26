@@ -45,7 +45,7 @@ export default defineConfig({
               name: 'shared',
               // Not what many pages have, but not the first ones of a visitor (#295): form
               // fields, QR codes, the cash desk, and what describes a bazaar
-              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-(?:select|radio-group|checkbox))|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode|radio-group|checkbox)\.)|lib(?!\/(?:qrCode|eventQrImage|checkout|eventTypes|eventDraft)\.)|shared(?!\/(?:postalCodes|berlinTime|categoryTree|eventJsonLd)\.)|hooks|i18n)\//,
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-(?:select|radio-group|checkbox))|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode|radio-group|checkbox|native-select|text-area|search-input|switch)\.)|lib(?!\/(?:qrCode|eventQrImage|checkout|eventTypes|eventDraft)\.)|shared(?!\/(?:postalCodes|berlinTime|categoryTree|eventJsonLd|categoryFields|commission)\.)|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },
