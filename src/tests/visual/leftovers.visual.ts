@@ -125,7 +125,9 @@ test('scanned pickup pass', async ({ page }) => {
         locationLabel: 'Regal 4',
       },
     ],
+    missingTitles: [],
     donationCount: 2,
+    paidOut: false,
   });
   await login(page, USERS.showcaseOrganizer, 'organizer');
   await page.goto(`/events/view/${bazaar}/products`);

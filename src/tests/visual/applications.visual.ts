@@ -38,11 +38,16 @@ test('applications of the team', async ({ page }) => {
 test('welcome text and applications in the settings', async ({ page }) => {
   await login(page, ORGANIZER, 'organizer');
   await page.goto(`${TEAM}/settings?tab=registration`);
-  await expect(page.getByTestId('welcome-text')).toBeVisible();
-  // The bar for saving lies over the page: from the switch down to the preview
+  // The bar for saving lies over the page: from the switch down
   await snap(page, 'applications-settings', {
     viewport: true,
     from: page.getByText('Verkäufer bewerben sich um einen Platz'),
+  });
+  await page.goto(`${TEAM}/settings?tab=logistics`);
+  await expect(page.getByTestId('welcome-text')).toBeVisible();
+  await snap(page, 'applications-welcome-text', {
+    viewport: true,
+    from: page.getByLabel('Text an deine Verkäufer'),
   });
 });
 
