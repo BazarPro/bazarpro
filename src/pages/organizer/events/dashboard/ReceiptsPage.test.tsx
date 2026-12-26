@@ -1,14 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../i18n';
 import { getFunctionName } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
 import type { FunctionReference } from '../../../../lib/api/types';
+import { pushHistory } from '../../../../lib/navigation-history';
 import { ReceiptsPage } from './ReceiptsPage';
 
 const access = vi.hoisted(() => ({ rights: ['sale'] }));
-vi.mock('../../../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../../../lib/api/react', () => ({
+  useQuery: vi.fn(),
+  useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
+}));
+vi.mock('../../../../context/UserRoleContext', () => ({
+  useUserRole: () => ({ role: 'organizer' }),
+}));
 vi.mock('../../../../hooks/useEventAccess', () => ({
   useEventAccess: () => ({
     isLoading: false,
@@ -70,7 +77,8 @@ const lastArgs = (name: string) =>
     .at(-1)?.[1];
 
 function Address() {
-  return <output>{useLocation().search}</output>;
+  const { pathname, search } = useLocation();
+  return <output data-testid="address">{`${pathname}${search}`}</output>;
 }
 const show = (search = '') =>
   render(
@@ -84,6 +92,7 @@ const show = (search = '') =>
 
 describe('ReceiptsPage (#433)', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     access.rights = ['sale'];
     results = { 'receipts.list': LIST, 'receipts.get': RECEIPT };
     vi.mocked(useQuery).mockClear();
@@ -115,7 +124,7 @@ describe('ReceiptsPage (#433)', () => {
       })
     );
     fireEvent.change(field, { target: { value: ITEM } });
-    expect(await screen.findByRole('heading', { name: '7F3A-92C1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Beleg 7F3A-92C1' })).toBeInTheDocument();
     expect(lastArgs('receipts.get')).toEqual({ eventId: 'evt1', productId: ITEM });
   });
 
@@ -129,10 +138,33 @@ describe('ReceiptsPage (#433)', () => {
     expect(paper).not.toHaveTextContent('Lena');
     expect(paper).not.toHaveTextContent('Jacke');
     expect(paper).not.toHaveTextContent('Nr. 12');
-    expect(screen.getByRole('link', { name: 'Alle Einkäufe' })).toHaveAttribute(
-      'href',
-      '/events/view/evt1/receipts?q=rad'
-    );
+  });
+
+  it('leads back to the list with its search, or to the page it was opened from', () => {
+    show('?q=rad&receipt=r1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('/events/view/evt1/receipts?q=rad');
+    cleanup();
+
+    const items = '/events/view/evt1/products?tab=sold';
+    pushHistory(items, 'organizer');
+    pushHistory('/events/view/evt1/receipts?item=p1', 'organizer');
+    show('?item=p1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.getByTestId('address')).toHaveTextContent(items);
+  });
+
+  it('sums up what was taken off the prices on the labels', () => {
+    const [first] = RECEIPT.items;
+    results['receipts.get'] = {
+      ...RECEIPT,
+      items: [{ ...first, amount: 22.5, listPrice: 25, discountPercent: 10 }],
+      total: 22.5,
+    };
+    show('?receipt=r1');
+    const view = screen.getByTestId('receipt');
+    expect(view).toHaveTextContent('Preis laut Etikett25,00 €');
+    expect(view).toHaveTextContent('Nachlass−2,50 €');
   });
 
   it('says so when there is no such receipt here', () => {

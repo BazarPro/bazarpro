@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { useQuery } from '../../lib/api/react';
 import { MessagePage } from './MessagePage';
 
+vi.mock('../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock('../../lib/api/react', () => ({
+  useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
   useQuery: vi.fn(),
   useApiClient: () => ({ documentUrl: (id: string) => `/api/documents/${id}` }),
 }));

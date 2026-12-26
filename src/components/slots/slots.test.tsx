@@ -10,6 +10,7 @@ import { EventSchedule } from './EventSchedule';
 import { SellerSlots } from './SellerSlots';
 import { SlotPlanner } from './SlotPlanner';
 
+vi.mock('../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
   useMutation: vi.fn(),

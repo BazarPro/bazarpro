@@ -548,9 +548,8 @@ async fn money_transferred_stays_in_the_cash_box(db: PgPool) {
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn after_the_bazaar_cash_is_only_changed_by_the_team(db: PgPool) {
     let desk = desk(&db).await;
-    sell(&desk, desk.seller, 50.0).await;
-    let late = seller(&desk, "Spät", 2, 10.0).await;
     choose(&desk, desk.seller, None).await.ok();
+    let late = seller(&desk, "Spät", 2, 10.0).await;
     end(&desk, "1 hour").await;
     // The envelope may be packed already
     let reply = choose(&desk, desk.seller, Some(account("Seller", IBAN))).await;
@@ -565,6 +564,52 @@ async fn after_the_bazaar_cash_is_only_changed_by_the_team(db: PgPool) {
     assert_eq!(code(&reply), "event.settlementClosed");
     let reply = note(&desk, late, "transfer", account("Spät", IBAN)).await;
     assert_eq!(code(&reply), "event.settlementClosed");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_choice_is_fixed_with_the_first_item_taken_in(db: PgPool) {
+    let desk = desk(&db).await;
+    let transfer = || Some(account("Seller", IBAN));
+    // Announced or turned down: nothing of theirs is at the bazaar
+    let (_, item) = desk.item_of(desk.seller, "Ski", 10.0).await;
+    for status in ["announced", "rejected"] {
+        exec!(
+            &db,
+            "UPDATE event_products SET status = $2::text::event_product_status WHERE id = $1",
+            item,
+            status
+        );
+        choose(&desk, desk.seller, transfer()).await.ok();
+        assert_eq!(mine(&desk, desk.seller).await["locked"], Value::Null);
+    }
+
+    for status in ["available", "returned"] {
+        exec!(
+            &db,
+            "UPDATE event_products SET status = $2::text::event_product_status WHERE id = $1",
+            item,
+            status
+        );
+        assert_eq!(mine(&desk, desk.seller).await["locked"], "handedIn");
+        let reply = choose(&desk, desk.seller, None).await;
+        assert_eq!(code(&reply), "payout.handedIn");
+    }
+    // The team helps with a mistyped IBAN
+    note(
+        &desk,
+        desk.seller,
+        "transfer",
+        account("Seller", OTHER_IBAN),
+    )
+    .await
+    .ok();
+
+    // Who has not chosen yet still can, but only once
+    let late = seller(&desk, "Spät", 2, 10.0).await;
+    assert_eq!(mine(&desk, late).await["locked"], Value::Null);
+    choose(&desk, late, Some(account("Spät", IBAN))).await.ok();
+    let reply = choose(&desk, late, None).await;
+    assert_eq!(code(&reply), "payout.handedIn");
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]

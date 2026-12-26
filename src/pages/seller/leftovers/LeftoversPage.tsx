@@ -44,7 +44,7 @@ export function LeftoversPage() {
   if (!event) {
     return (
       <div className="page-narrow space-y-6">
-        <PageHeader title={t('page.title')} />
+        <PageHeader back="/my-products" title={t('page.title')} />
         <EmptyState icon={PackageOpen} title={t('page.none')} text={t('page.noneText')}>
           <Button asChild>
             <Link to="/my-products">{t('page.myItems')}</Link>
@@ -56,7 +56,7 @@ export function LeftoversPage() {
 
   return (
     <div className="page-narrow space-y-6 pb-20">
-      <PageHeader title={t('page.title')} description={t('page.text')} />
+      <PageHeader back="/my-products" title={t('page.title')} description={t('page.text')} />
       {choices.length > 1 ? (
         <div className="space-y-1.5">
           <Label htmlFor="leftovers-event">{t('page.event')}</Label>

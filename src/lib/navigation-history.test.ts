@@ -28,6 +28,15 @@ describe('navigation history', () => {
     expect(popToPrevious('/public-events/e1')).toBe('/browse-events');
   });
 
+  it('keeps only the last address of a search typed letter by letter', () => {
+    browse(['/cash', '/receipts']);
+    pushHistory('/receipts?q=7', null, '/receipts');
+    pushHistory('/receipts?q=7f', null, '/receipts?q=7');
+    browse(['/receipts?q=7f&receipt=r1']);
+    expect(popToPrevious('/receipts?q=7f&receipt=r1')).toBe('/receipts?q=7f');
+    expect(popToPrevious('/receipts?q=7f')).toBe('/cash');
+  });
+
   it('goes back from an item to its event', () => {
     browse(['/browse-events', '/public-events/e1', '/products/view/p1', '/public-events/e1']);
     browse(['/products/view/p2']);

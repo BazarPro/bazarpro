@@ -3,7 +3,8 @@ import { pendingChangesPath } from '../../../../../lib/pendingChanges';
 import { ArrowRight, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { InfoTip } from '../../../../../components/ui/info-tip';
-import { Notice } from '../../../../../components/ui/notice';
+import { DismissButton, Notice } from '../../../../../components/ui/notice';
+import { useDismissed } from '../../../../../hooks/useDismissed';
 import { Button } from '../../../../../components/ui/button';
 import { dateLocale } from '../../../../../i18n/format';
 import type { CheckoutSnapshot } from '../../../../../lib/offlineCheckout';
@@ -37,6 +38,7 @@ export function OfflineCheckoutBanner({
   refresh,
 }: Props) {
   const { t } = useTranslation('organizer');
+  const [dismissed, dismiss] = useDismissed(`desk.${eventId}.offlineReady`);
 
   if (!available) {
     if (!disconnected) return null;
@@ -91,6 +93,10 @@ export function OfflineCheckoutBanner({
     );
   }
 
+  // All is well: can be closed. What waits or went wrong shows again
+  const settled = !!snapshot && pending === 0 && !refreshFailed;
+  if (settled && dismissed) return null;
+
   return (
     <div
       role="status"
@@ -119,6 +125,7 @@ export function OfflineCheckoutBanner({
         <RefreshCw className={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
         <span className="max-sm:hidden">{t('checkout.offline.refresh')}</span>
       </Button>
+      {settled && <DismissButton onClick={dismiss} />}
     </div>
   );
 }

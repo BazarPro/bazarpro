@@ -1058,7 +1058,7 @@ export type OwnPayout = {
   /** The name in the profile, to start with */
   name: string;
   /** Why the choice is final for the seller; the team can still change it */
-  locked?: 'paid' | 'exported' | 'cash' | 'closed' | undefined;
+  locked?: 'paid' | 'exported' | 'cash' | 'handedIn' | 'closed' | undefined;
 };
 
 export type SellerPayoutChoice = {

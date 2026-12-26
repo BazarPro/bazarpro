@@ -357,7 +357,8 @@
     "organizerOnly": "Die Datei für die Bank kann nur der Veranstalter erstellen.",
     "payer": "Gib das Konto an, von dem das Geld überwiesen wird.",
     "nothing": "Es gibt gerade nichts zu überweisen.",
-    "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal."
+    "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal.",
+    "handedIn": "Mit der Abgabe deines ersten Artikels steht fest, wie du dein Geld bekommst. Wende dich an den Veranstalter, wenn sich etwas ändern soll."
   },
   "settings": {
     "domainFormat": "Bitte gib die Domain ohne https:// an, z. B. basar.example.org.",

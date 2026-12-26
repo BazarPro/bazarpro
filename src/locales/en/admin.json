@@ -498,7 +498,7 @@
       },
       "is_photo_suggestions_enabled": {
         "title": "Recognise items in photos",
-        "text": "Suggests name and category from the photo when an item is created. Recognition runs on the seller's device; photos are not sent anywhere for it."
+        "text": "Suggests a name and category from the photo right away when an item is created. Opening the form loads the recognition once, about 40 MB; it then runs on the device of the seller, photos are not sent anywhere for it."
       },
       "is_demo_mode": {
         "title": "Demo mode",

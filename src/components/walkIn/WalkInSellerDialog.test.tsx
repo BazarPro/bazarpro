@@ -73,16 +73,13 @@ describe('WalkInSellerDialog (#473)', () => {
     expect(screen.getByRole('button', { name: 'Anlegen' })).toBeEnabled();
   });
 
-  it('points out a seller from outside the region and private sellers, without stopping', () => {
+  it('leaves who may sell to the team: no notices about the region or private sellers', () => {
     state.features = { allowedPostalCodes: { DE: ['89'] }, privateSellersOnly: true };
     dialog();
     type(/^Vorname/, 'Erika');
     type(/^Nachname/, 'Muster');
-    expect(screen.getByText(/verkaufen nur Privatleute/)).toBeInTheDocument();
-    type('Postleitzahl', '89073');
-    expect(screen.queryByText(/außerhalb der Region/)).toBeNull();
     type('Postleitzahl', '10115');
-    expect(screen.getByText(/außerhalb der Region/)).toBeInTheDocument();
+    expect(screen.queryByRole('note')).toBeNull();
     expect(screen.getByRole('button', { name: 'Anlegen' })).toBeEnabled();
   });
 

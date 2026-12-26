@@ -53,7 +53,7 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
     .click();
   const receipt = page.getByTestId('receipt');
   await expect(receipt.getByRole('listitem')).toHaveCount(2);
-  const number = (await receipt.getByRole('heading').textContent())!;
+  const number = (await receipt.getByRole('heading').textContent())!.replace('Beleg ', '');
 
   // On paper only the receipt, without the seller's number and the cashier
   await page.emulateMedia({ media: 'print' });
@@ -70,8 +70,9 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
   await page.goto(`${base}/products?tab=sold`);
   const row = page.getByRole('listitem').filter({ hasText: 'Faltrad Brompton M6L' });
   await row.getByRole('button', { name: 'Beleg anzeigen' }).click();
-  await expect(receipt.getByRole('heading', { name: number })).toBeVisible();
-  await page.goBack();
+  await expect(receipt.getByRole('heading', { name: `Beleg ${number}` })).toBeVisible();
+  await receipt.getByRole('button', { name: 'Zurück' }).click();
+  await expect(page).toHaveURL(/products\?tab=sold/);
   await row.getByRole('button', { name: 'Verkauf stornieren' }).click();
   await page.getByRole('button', { name: 'Ja, Verkauf stornieren' }).click();
   await expect(row).toHaveCount(0);

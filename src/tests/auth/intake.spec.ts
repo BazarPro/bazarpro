@@ -103,17 +103,23 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await dialog.getByLabel('Ort *').fill('Ulm');
   await shot(page, 'address-dialog');
   await dialog.getByRole('button', { name: 'Speichern' }).click();
-  const complete = page.getByRole('region', { name: 'Ausweis prüfen' });
-  await expect(complete).toContainText('89073 Ulm');
-  await expect(complete).toContainText('ändere die Angaben gleich hier');
-  await shot(page, 'id-check');
+  await expect(check).toBeHidden();
+  // Entered by the team with the card in hand: nobody asks for it again
+  await expect(page.getByRole('region', { name: 'Ausweis prüfen' })).toHaveCount(0);
+
+  // The personal details are at the seller, one tap away and back
+  await page.getByRole('link', { name: 'Verkäufer-Details' }).click();
+  await expect(dialog).toContainText('Münsterplatz 1, 89073 Ulm');
+  await expect(dialog.getByRole('button', { name: 'Angaben ändern' })).toBeVisible();
+  await shot(page, 'seller-details');
+  await dialog.getByRole('link', { name: 'Artikel', exact: true }).click();
+  await page.waitForURL('**/products?vendor=*');
 
   await page.goto(`/events/view/${eventId}/sellers`);
   await page.getByRole('button', { name: 'Hinzufügen' }).click();
   await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
   await page.getByLabel('Vorname *').fill('Mia');
   await page.getByLabel('Nachname *').fill('Vorort');
-  await expect(page.getByText(/verkaufen nur Privatleute/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Anlegen' })).toBeDisabled();
   await shot(page, 'walk-in-needed');
 });

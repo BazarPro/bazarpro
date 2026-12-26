@@ -156,6 +156,12 @@ describe('taking a new item in at once', () => {
     expect(screen.getByText('Ausweis prüfen')).toBeInTheDocument();
   });
 
+  it('does not ask for the ID card again once the address stands', () => {
+    const address = { street: 'Weg 1', zipCode: '89073', city: 'Ulm' };
+    expect(show(seller({ detailsRecorded: false, ...address }))).toBeChecked();
+    expect(screen.queryByText('Ausweis prüfen')).toBeNull();
+  });
+
   it('keeps what is rarely needed folded away', () => {
     show(seller());
     expect(screen.getByText('Beschreibung und Bilder').closest('details')).not.toHaveAttribute(

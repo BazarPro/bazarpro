@@ -1,3 +1,4 @@
+import { BackButton } from '../../../components/navigation/BackButton';
 import { Footer } from '../../../components/layout/Footer';
 import { useMutation } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
@@ -18,6 +19,9 @@ export function ContactPage() {
         description={t('contact.seoDescription', { brand })}
         canonical="/contact"
       />
+      <div className="container mx-auto px-4 pt-4">
+        <BackButton variant="ghost" />
+      </div>
       <ContactContent
         send={sendMessage}
         instance={isSingle ? { brand, contactEmail } : undefined}

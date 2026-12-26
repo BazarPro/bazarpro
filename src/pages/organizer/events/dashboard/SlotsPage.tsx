@@ -23,7 +23,7 @@ export function SlotsPage() {
   if (!event.features?.timeSlots) {
     return (
       <div className="page-wide space-y-6">
-        <PageHeader title={t('events:slots.title')} />
+        <PageHeader back={`/events/view/${eventId}`} title={t('events:slots.title')} />
         <div className="space-y-4 rounded-xl border bg-card p-8 text-center text-sm">
           <p className="mx-auto max-w-lg text-muted-foreground">{t('slots.offText')}</p>
           {canLead && (

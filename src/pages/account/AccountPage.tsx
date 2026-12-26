@@ -21,7 +21,7 @@ export function AccountPage() {
 
   return (
     <div className="page-narrow space-y-6 pb-12">
-      <PageHeader title={t('title')} />
+      <PageHeader back="/" title={t('title')} />
       <DigitalIdCard />
       <ProfileCard user={user} />
       <NotificationsCard />

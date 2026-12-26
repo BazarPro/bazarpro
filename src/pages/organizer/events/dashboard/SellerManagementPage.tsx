@@ -13,7 +13,7 @@ import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBa
 import { FeeGroupBadge } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
 import { useOptionalQuery, useQuery } from '../../../../lib/api/react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { Badge } from '../../../../components/ui/badge';
@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   Crown,
   Megaphone,
+  Package,
   Plus,
   Printer,
   BadgePercent,
@@ -314,6 +315,18 @@ export function SellerManagementPage() {
       />
     );
 
+  const itemsLink = (v: VendorWithCalculations) =>
+    !helpsOnly(v) && (
+      <Link
+        to={`/events/view/${eventId}/products?vendor=${v._id}`}
+        aria-label={t('sellers.itemsOf', { name: v.name })}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Package aria-hidden className="size-4" /> {t('products.title')}
+      </Link>
+    );
+
   const pendingGroups =
     activeFilter === 'helpers' || shownGroupFilter === 'all' || shownGroupFilter === 'none'
       ? 0
@@ -580,7 +593,7 @@ export function SellerManagementPage() {
                 )}
                 <TableHead className="text-center">{t('sellers.status')}</TableHead>
                 {showRoles && <TableHead className="text-center">{t('sellers.role')}</TableHead>}
-                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="w-28"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -678,7 +691,10 @@ export function SellerManagementPage() {
                         </TableCell>
                       )}
                       <TableCell>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                        <div className="flex items-center justify-end gap-3">
+                          {!selecting && itemsLink(v)}
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -743,7 +759,7 @@ export function SellerManagementPage() {
                   </div>
 
                   {!helpsOnly(v) && (
-                    <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-2 border-t">
                       {showAmounts && (
                         <div>
                           <div className="text-xs text-muted-foreground">
@@ -754,10 +770,11 @@ export function SellerManagementPage() {
                           </div>
                         </div>
                       )}
-                      <div className={cn(showAmounts && 'text-right')}>
+                      <div>
                         <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
                         <SettlementBadge vendor={v} />
                       </div>
+                      {!selecting && itemsLink(v)}
                     </div>
                   )}
                 </div>

@@ -96,7 +96,11 @@ export function ApplicationsPage() {
 
   return (
     <div className="page-wide space-y-6 pb-20">
-      <PageHeader title={t('applications.title')} description={t('applications.intro')} />
+      <PageHeader
+        back={`/events/view/${eventId}/sellers`}
+        title={t('applications.title')}
+        description={t('applications.intro')}
+      />
 
       {!active && (
         <Notice

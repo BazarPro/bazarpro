@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Check, Loader2, Sparkles } from 'lucide-react';
 import { api } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
 import { useFeatureFlags } from '../../../../hooks/useFeatureFlags';
 import { isCategoryAllowed } from '../../../../shared/categoryTree';
+import { cn } from '../../../../lib/utils';
 import { categoryName } from '../../../../i18n/categories';
 import { suggestionsFrom, type Suggestion } from '../../../../lib/photoSuggestions/suggest';
 import { VOCABULARY } from '../../../../lib/photoSuggestions/vocabulary';
@@ -29,6 +30,27 @@ function rememberUsed() {
   }
 }
 
+/**
+ * Whoever saves data in the browser is asked before the first download (about 40 MB); everyone
+ * else gets it with the form, so the suggestions are there right after the photo.
+ */
+function savesData(): boolean {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  return !!connection?.saveData;
+}
+
+type Recognition = typeof import('../../../../lib/photoSuggestions/recognize');
+let recognition: Promise<Recognition> | undefined;
+
+/** The code around the model, once for the form and the photo; a failed load is tried again. */
+function loadRecognition(): Promise<Recognition> {
+  recognition ??= import('../../../../lib/photoSuggestions/recognize').catch((error: unknown) => {
+    recognition = undefined;
+    throw error;
+  });
+  return recognition;
+}
+
 const supported = typeof WebAssembly === 'object' && typeof createImageBitmap === 'function';
 
 type State =
@@ -39,8 +61,8 @@ type State =
 
 /**
  * Suggests what the newest photo shows: a name and a category, one tap each. Recognised on
- * the device (see lib/photoSuggestions); the first time only on request, as it loads the
- * model (about 40 MB with the runtime), after that by itself.
+ * the device (see lib/photoSuggestions), by itself: the model loads as soon as the form opens.
+ * Admins switch it off as a whole (is_photo_suggestions_enabled), then nothing is loaded.
  * `bazaars`: the chosen bazaars; only categories all of them take are suggested.
  * `fixed`: title and category cannot change, nothing to suggest.
  * `files`: the new photos, where the form does not keep them as `imageFiles`.
@@ -62,21 +84,25 @@ export function MyProductPhotoSuggestions({
   const formFiles = useWatch({ control, name: 'imageFiles' }) as File[] | undefined;
   const files = givenFiles ?? formFiles;
   const categoryList = useQuery(api.categories.getAllCategories);
-  const { isPhotoSuggestionsEnabled } = useFeatureFlags();
+  const { isPhotoSuggestionsEnabled, isLoading: flagsLoading } = useFeatureFlags();
   const [state, setState] = useState<State>({ status: 'idle' });
-  const [auto, setAuto] = useState(readUsed);
+  const [auto, setAuto] = useState(() => readUsed() || !savesData());
   /** Titles this component put in, so a later suggestion may replace them but not the seller's own */
   const suggestedTitles = useRef(new Set<string>());
   const analysed = useRef<File | null>(null);
+  /** The suggestion tapped last */
+  const [chosen, setChosen] = useState<string>();
+  const categoryId = useWatch({ control, name: 'categoryId' }) as string | undefined;
 
   const enabled = supported && !fixed && isPhotoSuggestionsEnabled;
+  const preload = enabled && auto && !flagsLoading;
   const photo = enabled ? files?.at(-1) : undefined;
 
   const analyse = async (file: File) => {
     analysed.current = file;
     setState({ status: 'working' });
     try {
-      const { recognize } = await import('../../../../lib/photoSuggestions/recognize');
+      const { recognize } = await loadRecognition();
       const probs = await recognize(file);
       if (analysed.current !== file) return;
       rememberUsed();
@@ -88,8 +114,16 @@ export function MyProductPhotoSuggestions({
     }
   };
 
-  // A new photo: recognised by itself once the seller has used it before
   useEffect(() => {
+    if (!preload) return;
+    void loadRecognition()
+      .then((loaded) => loaded.preload())
+      .catch(() => undefined);
+  }, [preload]);
+
+  // A new photo: recognised by itself
+  useEffect(() => {
+    setChosen(undefined);
     if (!photo) {
       analysed.current = null;
       setState({ status: 'idle' });
@@ -125,6 +159,7 @@ export function MyProductPhotoSuggestions({
       setValue('title', title, { shouldDirty: true, shouldValidate: true });
       suggestedTitles.current.add(title);
     }
+    setChosen(suggestion.title);
     if (suggestion.categoryId) {
       setValue('categoryId', suggestion.categoryId, { shouldDirty: true, shouldValidate: true });
     }
@@ -165,14 +200,23 @@ export function MyProductPhotoSuggestions({
             {suggestions.map((suggestion) => {
               const category = categoryList?.find((c) => c._id === suggestion.categoryId);
               const name = english ? suggestion.en : suggestion.title;
+              // Until another one is tapped or another category chosen; the title may be refined
+              const active =
+                chosen === suggestion.title &&
+                (!suggestion.categoryId || suggestion.categoryId === categoryId);
               return (
                 <button
                   key={suggestion.title}
                   type="button"
                   aria-label={category ? `${name} (${categoryName(category)})` : name}
+                  aria-pressed={active}
                   onClick={() => apply(suggestion)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-left hover:border-primary hover:bg-primary/5"
+                  className={cn(
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-left hover:border-primary hover:bg-primary/5',
+                    active && 'border-primary bg-primary/10 ring-1 ring-primary'
+                  )}
                 >
+                  {active && <Check aria-hidden className="size-4 text-primary" />}
                   <span className="font-medium">{name}</span>
                   {category && (
                     <span className="text-xs text-muted-foreground">{categoryName(category)}</span>

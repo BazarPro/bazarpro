@@ -1,14 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { countryName } from '../../i18n/countries';
 import { api } from '../../lib/api/functions';
 import { useMutation, useQuery } from '../../lib/api/react';
 import type { FunctionArgs, Id, VendorWithCalculations } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { useDisconnected } from '../../lib/offlineMode';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
-import { admitsPostalCode, formatRegion, postalRegion } from '../../shared/postalCodes';
 import { TEXT_LIMITS } from '../../shared/textLimits';
 import { sameSellers, splitName } from '../../lib/walkInDetails';
 import { SellerNumberBadge } from '../sellers/SellerNumberBadge';
@@ -85,16 +83,10 @@ export function WalkInSellerDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const features = event ? resolveEventFeatures(event) : undefined;
-  const region = postalRegion(event?.features);
-  const needsAddress = !!features?.fixedSellerData;
+  const needsAddress = !!event && !!resolveEventFeatures(event).fixedSellerData;
   const complete =
     [details.firstName, details.lastName].every((part) => part.trim()) &&
     (!needsAddress || [details.street, details.zipCode, details.city].every((part) => part.trim()));
-  const outsideRegion =
-    !!region &&
-    details.zipCode.trim().length >= 4 &&
-    !admitsPostalCode(region, details.zipCode, details.country);
 
   const known = seller ? [] : sameSellers(vendors, details);
 
@@ -174,16 +166,6 @@ export function WalkInSellerDialog({
             <DialogDescription>{t(seller ? 'walkIn.editText' : 'walkIn.text')}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            {features?.privateSellersOnly && !seller && (
-              <Notice>{t('walkIn.privateSellersOnly')}</Notice>
-            )}
-            {region && (
-              <Notice variant={outsideRegion ? 'warning' : 'default'}>
-                {t(outsideRegion ? 'walkIn.outsideRegion' : 'walkIn.region', {
-                  codes: formatRegion(region, 12, countryName),
-                })}
-              </Notice>
-            )}
             <div className="grid grid-cols-2 gap-3">
               {field('firstName', t('walkIn.firstName'), { maxLength: TEXT_LIMITS.personName })}
               {field('lastName', t('walkIn.lastName'), { maxLength: TEXT_LIMITS.personName })}

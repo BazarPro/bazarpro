@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Receipt, SearchX, X } from 'lucide-react';
+import { ChevronRight, Receipt, SearchX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -38,7 +38,7 @@ export function ReceiptsPage() {
   if (!can('sale') && !can('cashSummary')) {
     return (
       <div className="page-wide space-y-6 pb-10">
-        <PageHeader title={t('receipts.title')} />
+        <PageHeader back={`/events/view/${eventId}`} title={t('receipts.title')} />
         <p className="p-8 text-center text-muted-foreground">{t('receipts.noAccess')}</p>
       </div>
     );
@@ -71,28 +71,23 @@ function OneReceipt({
     eventId,
     ...(receiptId ? { receiptId } : { productId: productId as Id<'products'> }),
   });
-  // Back to the list as it was, with its search and page
-  const back = new URLSearchParams(params);
-  back.delete('receipt');
-  back.delete('item');
-  const search = back.toString();
+  // The arrow leads to where one came from, e.g. the items; after a reload to the list
+  const list = new URLSearchParams(params);
+  list.delete('receipt');
+  list.delete('item');
+  const back = `/events/view/${eventId}/receipts${list.size > 0 ? `?${list}` : ''}`;
+  if (receipt) return <ReceiptView receipt={receipt} back={back} />;
   return (
     <>
-      <Button asChild variant="ghost" className="-ml-3">
-        <Link to={{ search: search && `?${search}` }}>
-          <ArrowLeft className="size-4" /> {t('receipts.back')}
-        </Link>
-      </Button>
+      <PageHeader back={back} title={t('receipts.receipt')} />
       {receipt === undefined ? (
-        <Skeleton className="h-96 w-full max-w-2xl rounded-xl" />
-      ) : receipt === null ? (
+        <Skeleton className="h-96 w-full rounded-xl" />
+      ) : (
         <EmptyState
           icon={SearchX}
           title={t('receipts.notFound')}
           text={t('receipts.notFoundText')}
         />
-      ) : (
-        <ReceiptView receipt={receipt} />
       )}
     </>
   );
@@ -154,6 +149,7 @@ function ReceiptList({ eventId }: { eventId: Id<'events'> }) {
   return (
     <>
       <PageHeader
+        back={`/events/view/${eventId}/cash`}
         title={t('receipts.title')}
         description={
           shown &&

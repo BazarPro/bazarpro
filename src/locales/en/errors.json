@@ -357,7 +357,8 @@
     "organizerOnly": "Only the organizer can create the file for the bank.",
     "payer": "Enter the account the money is transferred from.",
     "nothing": "There is nothing to transfer right now.",
-    "changed": "Something has changed in the meantime. Check the number and total, then create the file again."
+    "changed": "Something has changed in the meantime. Check the number and total, then create the file again.",
+    "handedIn": "How you get your money is fixed once you have handed in your first item. Please contact the organizer if something needs to change."
   },
   "settings": {
     "domainFormat": "Please enter the domain without https://, e.g. bazaar.example.org.",

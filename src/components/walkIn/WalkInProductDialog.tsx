@@ -28,7 +28,7 @@ import { useEarlyIntakeText } from '../scanner/EarlyIntakeDialog';
 import { SellerIdCheck } from '../sellers/SellerIdCheck';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { earlyIntake } from '../../lib/intakeTime';
-import { lacksAddress } from '../../lib/walkInDetails';
+import { lacksAddress, needsIdCheck } from '../../lib/walkInDetails';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { MyProductPhotoSuggestions } from '../../pages/seller/products/components/MyProductPhotoSuggestions';
 import {
@@ -222,8 +222,8 @@ export function WalkInProductDialog({
             {product ? t('walkIn.editItemText') : t('walkIn.itemText')}
           </DialogDescription>
         </DialogHeader>
-        {/* The first accepted item fixes name and address for the proof */}
-        {!product && seller?.detailsRecorded === false && (
+        {/* The proof needs an address before the first item is taken in */}
+        {!product && seller && needsIdCheck(seller) && (
           <SellerIdCheck eventId={eventId} seller={seller} withContact={withContact} />
         )}
         <FormProvider {...methods}>
@@ -258,11 +258,14 @@ export function WalkInProductDialog({
                     </p>
                   )}
                   <ImageUpload key={uploadKey} onFilesChange={setImageFiles} />
-                  <MyProductPhotoSuggestions
-                    key={`suggestions-${uploadKey}`}
-                    files={imageFiles}
-                    bazaars={event ? [event] : []}
-                  />
+                  {/* Not before: it loads the recognition, which most items here do not need */}
+                  {moreOpen && (
+                    <MyProductPhotoSuggestions
+                      key={`suggestions-${uploadKey}`}
+                      files={imageFiles}
+                      bazaars={event ? [event] : []}
+                    />
+                  )}
                 </div>
               </div>
             </details>

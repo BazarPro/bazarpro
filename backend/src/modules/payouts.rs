@@ -247,6 +247,8 @@ enum Locked {
     Exported,
     /// Cash, and the bazaar is over: the envelope may be ready
     Cash,
+    /// Chosen, and the bazaar has taken in an item: agreed at the table
+    HandedIn,
     /// The settlement period is over
     Closed,
 }
@@ -257,6 +259,7 @@ impl Locked {
             Self::Paid => "seller.paidOut",
             Self::Exported => "payout.exported",
             Self::Cash => "payout.cashFixed",
+            Self::HandedIn => "payout.handedIn",
             Self::Closed => "event.settlementClosed",
         })
     }
@@ -272,6 +275,19 @@ struct Mine {
     /// The name in the profile, to start with
     name: String,
     locked: Option<Locked>,
+}
+
+/// Whether the bazaar took in an item of the seller, whatever became of it.
+async fn has_handed_in(conn: &mut PgConnection, event: Uuid, seller: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+           WHERE ep.event_id = $1 AND p.vendor_id = $2
+             AND ep.status NOT IN ('announced', 'rejected'))",
+        event,
+        seller
+    ))
 }
 
 async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Option<Mine>> {
@@ -291,6 +307,12 @@ async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Optio
     let in_file = choice
         .as_ref()
         .is_some_and(|(_, _, changed)| exported.is_some_and(|at| at >= *changed));
+    let account = match choice.and_then(|(_, details, _)| details) {
+        Some(details) => unseal(&stored_key(ctx).await?, event_id, Some(user), &details),
+        None => None,
+    };
+    // Nothing chosen yet or details nobody can read: the seller can still complete them
+    let usable = method == Some(Method::Cash) || account.is_some();
     let locked = if seller.payout_received {
         Some(Locked::Paid)
     } else if event.end_date + Duration::days(SETTLEMENT_DAYS) < Utc::now() {
@@ -299,12 +321,10 @@ async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Optio
         Some(Locked::Exported)
     } else if method == Some(Method::Cash) && event.end_date < Utc::now() {
         Some(Locked::Cash)
+    } else if usable && has_handed_in(ctx.conn(), event_id, user).await? {
+        Some(Locked::HandedIn)
     } else {
         None
-    };
-    let account = match choice.and_then(|(_, details, _)| details) {
-        Some(details) => unseal(&stored_key(ctx).await?, event_id, Some(user), &details),
-        None => None,
     };
     let name = docs::user(ctx.conn(), user)
         .await?

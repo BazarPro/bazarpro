@@ -1,3 +1,4 @@
+import { BackButton } from '../../../components/navigation/BackButton';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CalendarDays, CalendarX, MailCheck, MapPin } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ export function EntryPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6 rounded-xl border bg-card p-5 sm:p-8">
       {seo}
+      <BackButton variant="ghost" className="mb-2" fallbackPath={`/public-events/${eventId}`} />
       {sentTo ? (
         <Sent eventId={eventId} email={sentTo} onOther={() => setSentTo(undefined)} />
       ) : (

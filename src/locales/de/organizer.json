@@ -770,7 +770,8 @@
       "cashSummary": "Kassensturz",
       "sellerData": "Verkäuferdaten"
     },
-    "regulars": "Stammverkäufer einladen"
+    "regulars": "Stammverkäufer einladen",
+    "itemsOf": "Artikel von {{name}}"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -976,7 +977,7 @@
   },
   "payoutChoice": {
     "title": "So bekommst du dein Geld",
-    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht.",
+    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht. Du kannst deine Wahl ändern, bis du den ersten Artikel abgibst.",
     "transfer": "Überweisung",
     "transferText": "Nach dem Basar aufs Konto",
     "cash": "Bar",
@@ -991,7 +992,8 @@
     "failed": "Das konnte nicht gespeichert werden",
     "unreadable": "Deine Bankverbindung ist nicht mehr lesbar. Melde dich beim Veranstalter.",
     "lockedExported": "Die Überweisung ist vorbereitet. Ändern kann das nur noch der Veranstalter.",
-    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter."
+    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter.",
+    "lockedHandedIn": "Seit der Abgabe deines ersten Artikels steht das fest. Ändern kann es nur noch der Veranstalter."
   },
   "cashiers": {
     "title": "Einnahmen je Kassierer",
@@ -1077,7 +1079,6 @@
     "partly_other": "{{count}} storniert",
     "singleBadge": "Einzelner Artikel",
     "show": "Beleg anzeigen",
-    "back": "Alle Einkäufe",
     "notFound": "Diesen Beleg gibt es bei diesem Basar nicht",
     "notFoundText": "Vielleicht wurde der Verkauf storniert oder gehört zu einem anderen Basar.",
     "receipt": "Kaufbeleg",
@@ -1099,7 +1100,10 @@
     "footnote": "Verkauft von Privatpersonen, der Basar vermittelt nur.",
     "single": "Dieser Verkauf ist älter als die Belege. Ob noch andere Artikel dazugehörten, ist nicht gespeichert.",
     "unbooked": "Bezahlt, aber kein gültiger Verkauf. Bitte in der Abrechnung klären:",
-    "file": "Beleg"
+    "file": "Beleg",
+    "pageTitle": "Beleg {{number}}",
+    "listTotal": "Preis laut Etikett",
+    "reduction": "Nachlass"
   },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
@@ -1121,8 +1125,6 @@
     "suggestions": "Teilnehmer-Vorschläge",
     "scan": "QR-Code scannen",
     "seller": "Verkäufer",
-    "hideDetails": "Details verbergen",
-    "showContact": "Kontaktdaten anzeigen",
     "addItems": "Artikel hinzufügen",
     "addItem": "Einzeln erfassen",
     "print": "Drucken",
@@ -1137,11 +1139,8 @@
     "countSold": "{{count}} verkauft",
     "countReturned": "{{count}} zurückgegeben",
     "settledBadge": "Abgerechnet",
-    "contact": "Kontakt",
-    "address": "Adresse",
     "idCheckTitle": "Ausweis prüfen",
     "idCheckText": "Vergleiche Name und Anschrift mit dem Ausweis. Weichen sie ab, ändert der Verkäufer sie zuerst in seinem Profil. Mit dem ersten angenommenen Artikel werden sie für den Nachweis festgehalten.",
-    "idCheckWalkIn": "Vergleiche Name und Anschrift mit dem Ausweis. Stimmt etwas nicht, ändere die Angaben gleich hier. Mit dem ersten angenommenen Artikel werden sie für den Nachweis festgehalten.",
     "idCheckAddressMissing": "Anschrift fehlt noch",
     "idCheckAddressText": "Dieser Basar weist nach, von wem die Artikel sind. Übernimm die Anschrift vom Ausweis, dann kannst du annehmen.",
     "acceptance": "Annahme",
@@ -1202,7 +1201,8 @@
     "leftoversReturned_one": "{{count}} Artikel zurückgegeben",
     "leftoversReturned_other": "{{count}} Artikel zurückgegeben",
     "unsettledRestored_one": "Abrechnung zurückgenommen, {{count}} Artikel ist wieder im Verkauf",
-    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf"
+    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf",
+    "sellerDetails": "Verkäufer-Details"
   },
   "list": {
     "all": "Alle",
@@ -1238,7 +1238,6 @@
     "open": "Aufbau planen",
     "title": "Aufbau planen",
     "text": "So viele Artikel kommen je Kategorie und Größe. Damit planst du Tische und Kleiderstangen.",
-    "list": "Zur Artikelliste",
     "print": "Als PDF drucken",
     "mode": "Was gezählt wird",
     "modes": {
@@ -1385,9 +1384,6 @@
     "created": "{{name}} wurde angelegt",
     "addressNeeded": "Für den Nachweis, von wem die Artikel sind: bitte wie auf dem Ausweis.",
     "addressOptional": "Die Anschrift ist freiwillig.",
-    "region": "Dieser Basar ist für Verkäufer aus PLZ {{codes}}.",
-    "outsideRegion": "Diese Postleitzahl liegt außerhalb der Region des Basars (PLZ {{codes}}). Anlegen kannst du den Verkäufer trotzdem.",
-    "privateSellersOnly": "Bei diesem Basar verkaufen nur Privatleute. Frag nach, ob der Verkäufer privat verkauft.",
     "edit": "Angaben ändern",
     "addAddress": "Anschrift eintragen",
     "editTitle": "Angaben von {{name}} ändern",

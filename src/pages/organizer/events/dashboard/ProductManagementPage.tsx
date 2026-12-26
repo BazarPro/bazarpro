@@ -2,7 +2,6 @@ import { SearchInput } from '../../../../components/ui/search-input';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { Notice } from '../../../../components/ui/notice';
 import { useDeferredValue, useEffect, useMemo, useState, useRef } from 'react';
-import { countryName } from '../../../../i18n/countries';
 import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { helpsOnly } from '../../../../components/helpers/volunteerNames';
@@ -34,7 +33,7 @@ import { WalkInSellerDialog } from '../../../../components/walkIn/WalkInSellerDi
 import { IntakeOfflineNotice } from '../../../../components/scanner/IntakeOfflineNotice';
 import { useEarlyIntakeText } from '../../../../components/scanner/EarlyIntakeDialog';
 import { earlyIntake } from '../../../../lib/intakeTime';
-import { lacksAddress } from '../../../../lib/walkInDetails';
+import { lacksAddress, needsIdCheck } from '../../../../lib/walkInDetails';
 import { toast } from 'sonner';
 import {
   Boxes,
@@ -42,12 +41,10 @@ import {
   UserCircle,
   QrCode,
   Mail,
-  Phone,
   CheckCircle2,
   DollarSign,
   ChevronDown,
-  ChevronUp,
-  MapPin,
+  ArrowRight,
   Package,
   FileUp,
   Gift,
@@ -73,6 +70,7 @@ import {
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
 import { getUserFacingErrorMessage } from '../../../../lib/errors';
+import { SELLER_PARAM } from '../../../../lib/overlayParams';
 import { SellerPayoutChoice } from '../../../../components/payouts/SellerPayoutChoice';
 import { awaitsDonation } from '../../../../lib/donations';
 import { VendorSettlement } from './components/VendorSettlement';
@@ -153,7 +151,6 @@ export function ProductManagementPage() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [sellerMode, setSellerMode] = useState<'acceptance' | 'payout'>('acceptance');
   const { run: runBulk, busy: isBulkSubmitting } = useChange();
-  const [isContactExpanded, setIsContactExpanded] = useState(false);
   const [walkInProductOpen, setWalkInProductOpen] = useState(false);
   const [walkInImportOpen, setWalkInImportOpen] = useState(false);
   const [walkInDetailsOpen, setWalkInDetailsOpen] = useState(false);
@@ -282,16 +279,7 @@ export function ProductManagementPage() {
   // Turning down is for the time before the bazaar ends; after the drop-off it is the moment
   const { dropoffEnd, pickupEnd } = sellerTimes(event ?? {});
   const now = useNowPassing([event?.startDate, event?.endDate, dropoffEnd, pickupEnd]);
-  // Without the right to the sellers' data the backend sends none
-  const hasContact =
-    !!selectedVendor &&
-    [
-      selectedVendor.email,
-      selectedVendor.contactEmail,
-      selectedVendor.phone,
-      selectedVendor.street,
-      selectedVendor.city,
-    ].some(Boolean);
+  const sellerPath = `/events/view/${eventId}/sellers?${SELLER_PARAM}=${selectedVendorId}`;
   const canReject = can('intake') && !!event && event.endDate >= now;
   const dropoffOver = dropoffEnd !== undefined && dropoffEnd < now;
   const canRejectAll = !selectedVendor && canReject && notHandedIn.length > 0;
@@ -927,26 +915,23 @@ export function ProductManagementPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl md:text-2xl font-bold leading-tight truncate">
-                    {selectedVendor.name}
+                    <Link to={sellerPath} className="hover:text-primary hover:underline">
+                      {selectedVendor.name}
+                    </Link>
                   </h2>
                   <SellerNumberBadge number={selectedVendor.sellerNumber} />
                   {selectedVendor.managedByEventId && <WalkInBadge />}
                   {selectedVendor.excluded && <ExcludedBadge exclusion={selectedVendor.excluded} />}
                   <FeeGroupBadge group={selectedVendor.feeGroup} />
                 </div>
-                {hasContact && (
-                  <button
-                    onClick={() => setIsContactExpanded(!isContactExpanded)}
-                    className="flex items-center gap-1 text-xs text-primary font-medium mt-1 hover:underline"
-                  >
-                    {isContactExpanded ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    )}
-                    {isContactExpanded ? t('products.hideDetails') : t('products.showContact')}
-                  </button>
-                )}
+                {/* Phone, mail and address are in the details of the seller */}
+                <Link
+                  to={sellerPath}
+                  className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                >
+                  {t('products.sellerDetails')}
+                  <ArrowRight aria-hidden className="size-3.5" />
+                </Link>
               </div>
             </div>
 
@@ -1102,65 +1087,6 @@ export function ProductManagementPage() {
 
           <SellerNoteLines eventId={eventId} sellerId={selectedVendor._id} className="mb-4" />
 
-          {/* Collapsible Contact Info */}
-          {isContactExpanded && hasContact && (
-            <div className="mb-6 p-4 bg-muted/40 rounded-lg space-y-4 animate-in slide-in-from-top-2">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <div className="text-xs uppercase font-bold text-muted-foreground tracking-wider">
-                    {t('products.contact')}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {(selectedVendor.email ?? selectedVendor.contactEmail) && (
-                      <a
-                        href={`mailto:${selectedVendor.email ?? selectedVendor.contactEmail}`}
-                        className="flex items-center gap-2 text-sm text-primary hover:underline transition-colors w-fit"
-                      >
-                        <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate">
-                          {selectedVendor.email ?? selectedVendor.contactEmail}
-                        </span>
-                      </a>
-                    )}
-                    {selectedVendor.phone && (
-                      <a
-                        href={`tel:${selectedVendor.phone}`}
-                        className="flex items-center gap-2 text-sm text-primary hover:underline transition-colors w-fit"
-                      >
-                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span>{selectedVendor.phone}</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-
-                {(selectedVendor.street || selectedVendor.city) && (
-                  <div className="space-y-2 border-t md:border-t-0 md:border-l md:pl-4 pt-4 md:pt-0 border-muted-foreground/20">
-                    <div className="text-xs uppercase font-bold text-muted-foreground tracking-wider">
-                      {t('products.address')}
-                    </div>
-                    <div className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                      <div className="flex flex-col">
-                        {selectedVendor.street && <span>{selectedVendor.street}</span>}
-                        {(selectedVendor.zipCode || selectedVendor.city) && (
-                          <span>
-                            {selectedVendor.zipCode} {selectedVendor.city}
-                          </span>
-                        )}
-                        {selectedVendor.country && (
-                          <span className="text-xs uppercase">
-                            {countryName(selectedVendor.country)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* After the bazaar: what the seller at the table gets back, in both tabs (#468) */}
           {sellerLeftovers.length > 0 && (
             <Notice
@@ -1203,7 +1129,7 @@ export function ProductManagementPage() {
             {(sellerMode === 'acceptance' || !can('payout')) && (
               <div className="space-y-4">
                 {/* Fixed seller data: compare with the ID card before the first intake */}
-                {selectedVendor.detailsRecorded === false && (
+                {needsIdCheck(selectedVendor) && (
                   <SellerIdCheck
                     eventId={eventId}
                     seller={selectedVendor}
@@ -1607,7 +1533,7 @@ export function ProductManagementPage() {
         locationCategories={locationCategories}
         initialNote={activeProduct?.internalNote}
         idCheck={
-          activeProduct && vendorById.get(activeProduct.vendorId)?.detailsRecorded === false
+          activeProduct && needsIdCheck(vendorById.get(activeProduct.vendorId))
             ? {
                 eventId,
                 seller: vendorById.get(activeProduct.vendorId)!,

@@ -10,8 +10,9 @@ import { WalkInSellerDialog } from '../walkIn/WalkInSellerDialog';
 
 /**
  * Bazaars with fixedSellerData: name and address as they will be recorded with the first
- * accepted item, to compare with the ID card before the intake. The details of a seller
- * without an account are corrected right here: they have no profile (#473).
+ * accepted item, to compare with the ID card before the intake. For a seller without an
+ * account it only asks for the missing address, entered right here (#473); who entered them
+ * had the card in hand. Shown where `needsIdCheck` says so.
  */
 export function SellerIdCheck({
   eventId,
@@ -27,7 +28,6 @@ export function SellerIdCheck({
   const [editing, setEditing] = useState(false);
   const name = [seller.firstName, seller.lastName].filter(Boolean).join(' ') || seller.name;
   const place = [seller.zipCode, seller.city].filter(Boolean).join(' ');
-  const walkIn = !!seller.managedByEventId;
   const missing = lacksAddress(seller);
   const title = t(missing ? 'products.idCheckAddressMissing' : 'products.idCheckTitle');
   return (
@@ -43,30 +43,16 @@ export function SellerIdCheck({
           )}
         </address>
         <div className="space-y-2">
-          <p>
-            {t(
-              missing
-                ? 'products.idCheckAddressText'
-                : walkIn
-                  ? 'products.idCheckWalkIn'
-                  : 'products.idCheckText'
-            )}
-          </p>
-          {walkIn && (
-            <Button
-              type="button"
-              variant={missing ? 'default' : 'outline'}
-              size="sm"
-              className={missing ? undefined : 'text-foreground'}
-              onClick={() => setEditing(true)}
-            >
+          <p>{t(missing ? 'products.idCheckAddressText' : 'products.idCheckText')}</p>
+          {missing && (
+            <Button type="button" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4" />
-              {t(missing ? 'walkIn.addAddress' : 'walkIn.edit')}
+              {t('walkIn.addAddress')}
             </Button>
           )}
         </div>
       </div>
-      {walkIn && (
+      {!!seller.managedByEventId && (
         <WalkInSellerDialog
           eventId={eventId}
           seller={seller}

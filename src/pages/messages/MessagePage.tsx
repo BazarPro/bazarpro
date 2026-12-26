@@ -34,7 +34,7 @@ export function MessagePage() {
 
   return (
     <div className="page-narrow space-y-6">
-      <PageHeader title={t('message.title')} description={message.eventTitle} />
+      <PageHeader back="/" title={t('message.title')} description={message.eventTitle} />
       <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
         <BroadcastMessage {...message}>
           {new Date(message.createdAt).toLocaleString(dateLocale(), {

@@ -64,6 +64,9 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   await choice.getByLabel('IBAN').fill(IBAN);
   await choice.getByRole('button', { name: 'Speichern' }).click();
   await expect(choice).toContainText(IBAN);
+  // Something of theirs is at the bazaar already: from now on only the team changes it
+  await expect(choice).toContainText('Seit der Abgabe deines ersten Artikels');
+  await expect(choice.getByRole('button', { name: 'Ändern' })).toHaveCount(0);
   await shot(seller, 'own-chosen');
 
   // After the bazaar: one seller by transfer, the other one undecided

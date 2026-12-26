@@ -129,7 +129,8 @@ export function Sidebar({
         </div>
       )}
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2">
+      {/* The padding keeps the red dot of the switcher inside: what scrolls is cut off at the edge */}
+      <nav className="-mt-2 min-h-0 flex-1 overflow-y-auto px-2 pt-2">
         {/* Organizers: their bazaar as a switcher, its pages right below it */}
         {switcher ? (
           <BazaarSwitcher eventId={eventId!} badge={mainItems[0]?.badge} onNavigate={close} />

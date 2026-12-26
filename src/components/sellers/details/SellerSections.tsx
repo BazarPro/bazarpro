@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronRight, CircleCheck, CircleDot, Lock } from 'lucide-react';
+import { ArrowRight, ChevronRight, CircleCheck, CircleDot, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { sharedLocale } from '../../../i18n/format';
@@ -96,7 +96,7 @@ function StepRow({ to, children }: { to: string; children: ReactNode }) {
 }
 
 /** How many items there are, the way they stand on the items page */
-export function ItemsSection({ items }: { items: ItemCounts }) {
+export function ItemsSection({ items, path }: { items: ItemCounts; path: string }) {
   const { t } = useTranslation('organizer');
   const figures = [
     [t('sellerDetails.registered'), items.registered],
@@ -114,7 +114,10 @@ export function ItemsSection({ items }: { items: ItemCounts }) {
     <DetailSection
       title={
         <>
-          {t('sellerDetails.items')}
+          <Link to={path} className="inline-flex items-center gap-1 text-primary hover:underline">
+            {t('sellerDetails.items')}
+            <ArrowRight aria-hidden className="size-3.5" />
+          </Link>
           <InfoTip>{t('sellerDetails.itemsInfo')}</InfoTip>
         </>
       }

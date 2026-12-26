@@ -313,5 +313,6 @@
     "synced_other": "{{count}} offline sales booked",
     "conflicts_one": "{{count}} item could not be booked – see settlement.",
     "conflicts_other": "{{count}} items could not be booked – see settlement."
-  }
+  },
+  "dismissNotice": "Close notice"
 }

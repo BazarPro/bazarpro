@@ -30,7 +30,7 @@ import { formatItemPrice } from '../../lib/productDisplay';
 import type { HelperPermission } from '../../shared/constants';
 import { awaitsDonation, isStillThere } from '../../lib/donations';
 import { settlementEndsAt } from '../../lib/settlementTime';
-import { lacksAddress } from '../../lib/walkInDetails';
+import { lacksAddress, needsIdCheck } from '../../lib/walkInDetails';
 import { discountedPrice, resolveEventFeatures } from '../../shared/eventFeatures';
 import { FeeGroupCheck } from '../sellers/FeeGroupCheck';
 import { SellerIdCheck } from '../sellers/SellerIdCheck';
@@ -112,7 +112,7 @@ export function ScannedItemCard({
   const paid = !!vendor?.paid;
   const announced = status === 'announced' && !paid && can('intake');
   // The intake compares the details with the ID card and checks a self-declared group first
-  const idCheck = announced && vendor?.detailsRecorded === false;
+  const idCheck = announced && !!vendor && needsIdCheck(vendor);
   const groupCheck = announced && !!vendor?.feeGroup?.pending;
   // Everything but the queue of the app needs the backend (#492)
   const disconnected = intake.offline || intake.blocked;

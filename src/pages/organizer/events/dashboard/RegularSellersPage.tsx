@@ -148,6 +148,7 @@ export function RegularSellersPage() {
   return (
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
+        back={`/events/view/${eventId}/sellers`}
         title={t('regulars.title')}
         description={t(
           together

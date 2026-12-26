@@ -770,7 +770,8 @@
       "cashSummary": "Cash summary",
       "sellerData": "Seller data"
     },
-    "regulars": "Invite regular sellers"
+    "regulars": "Invite regular sellers",
+    "itemsOf": "Items of {{name}}"
   },
   "settle": {
     "seller": "Seller",
@@ -976,7 +977,7 @@
   },
   "payoutChoice": {
     "title": "How you get your money",
-    "privacy": "Your bank details are stored encrypted. The team only sees the last 4 digits of the IBAN; in full it is only in the file for the bank. It is deleted 90 days after the bazaar.",
+    "privacy": "Your bank details are stored encrypted. The team only sees the last 4 digits of the IBAN; in full it is only in the file for the bank. It is deleted 90 days after the bazaar. You can change your choice until you hand in the first item.",
     "transfer": "Bank transfer",
     "transferText": "To the bank account after the bazaar",
     "cash": "Cash",
@@ -991,7 +992,8 @@
     "failed": "This could not be saved",
     "unreadable": "Your bank details can no longer be read. Please contact the organizer.",
     "lockedExported": "The transfer is prepared. Only the organizer can still change this.",
-    "lockedCash": "Your cash is being prepared. Only the organizer can still change this."
+    "lockedCash": "Your cash is being prepared. Only the organizer can still change this.",
+    "lockedHandedIn": "This is fixed since you handed in your first item. Only the organizer can still change it."
   },
   "cashiers": {
     "title": "Takings per cashier",
@@ -1077,7 +1079,6 @@
     "partly_other": "{{count}} cancelled",
     "singleBadge": "Single item",
     "show": "Show receipt",
-    "back": "All purchases",
     "notFound": "This receipt does not exist at this bazaar",
     "notFoundText": "Perhaps the sale was cancelled or belongs to another bazaar.",
     "receipt": "Receipt",
@@ -1099,7 +1100,10 @@
     "footnote": "Sold by private persons, the bazaar only acts as an intermediary.",
     "single": "This sale is older than the receipts. Whether other items belonged to it is not stored.",
     "unbooked": "Paid, but not a valid sale. Please clear it up in the settlement:",
-    "file": "Receipt"
+    "file": "Receipt",
+    "pageTitle": "Receipt {{number}}",
+    "listTotal": "Price on the label",
+    "reduction": "Reduction"
   },
   "products": {
     "sellerFound": "Participant {{name}} found",
@@ -1121,8 +1125,6 @@
     "suggestions": "Suggested participants",
     "scan": "Scan QR code",
     "seller": "Seller",
-    "hideDetails": "Hide details",
-    "showContact": "Show contact details",
     "addItems": "Add items",
     "addItem": "Record one by one",
     "print": "Print",
@@ -1137,11 +1139,8 @@
     "countSold": "{{count}} sold",
     "countReturned": "{{count}} returned",
     "settledBadge": "Settled",
-    "contact": "Contact",
-    "address": "Address",
     "idCheckTitle": "Check the ID card",
     "idCheckText": "Compare name and address with the ID card. If they differ, the seller changes them in their profile first. With the first accepted item they are recorded for the proof.",
-    "idCheckWalkIn": "Compare name and address with the ID card. If something is wrong, correct it right here. With the first accepted item they are recorded for the proof.",
     "idCheckAddressMissing": "Address still missing",
     "idCheckAddressText": "This bazaar keeps a proof of who the items are from. Copy the address from the ID card, then you can accept.",
     "acceptance": "Intake",
@@ -1202,7 +1201,8 @@
     "leftoversReturned_one": "{{count}} item returned",
     "leftoversReturned_other": "{{count}} items returned",
     "unsettledRestored_one": "Settlement taken back, {{count}} item is on sale again",
-    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again"
+    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again",
+    "sellerDetails": "Seller details"
   },
   "list": {
     "all": "All",
@@ -1238,7 +1238,6 @@
     "open": "Plan the set-up",
     "title": "Plan the set-up",
     "text": "This many items come per category and size. Use it to plan tables and clothes rails.",
-    "list": "To the item list",
     "print": "Print as PDF",
     "mode": "What is counted",
     "modes": {
@@ -1385,9 +1384,6 @@
     "created": "{{name}} was created",
     "addressNeeded": "For the proof of who the items are from: please as on the ID card.",
     "addressOptional": "The address is optional.",
-    "region": "This bazaar is for sellers from postal codes {{codes}}.",
-    "outsideRegion": "This postal code is outside the region of the bazaar ({{codes}}). You can add the seller anyway.",
-    "privateSellersOnly": "Only private individuals sell at this bazaar. Ask whether the seller sells privately.",
     "edit": "Change details",
     "addAddress": "Add address",
     "editTitle": "Change the details of {{name}}",

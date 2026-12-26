@@ -1,11 +1,11 @@
 import { Capacitor } from '@capacitor/core';
-import { FileDown, Printer } from 'lucide-react';
+import { Banknote, CalendarDays, CreditCard, FileDown, Printer, UserRound } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../../../../components/ui/button';
-import { Card, CardContent } from '../../../../../components/ui/card';
 import { Notice } from '../../../../../components/ui/notice';
+import { PageHeader } from '../../../../../components/ui/page-header';
 import type { PurchaseReceipt } from '../../../../../lib/api/types';
 import {
   boughtItems,
@@ -16,97 +16,40 @@ import {
 } from '../../../../../lib/receiptPdf';
 import { cn, formatPrice } from '../../../../../lib/utils';
 
+/** What the labels said in total, where the buyer paid less for something */
+function labelTotal(receipt: PurchaseReceipt): number | undefined {
+  const bought = boughtItems(receipt);
+  if (!bought.some((item) => item.listPrice !== undefined)) return undefined;
+  return bought.reduce((sum, item) => sum + (item.listPrice ?? item.amount), 0);
+}
+
 /** One purchase for the team, with the receipt for the buyer to print or save (#433). */
-export function ReceiptView({ receipt }: { receipt: PurchaseReceipt }) {
+export function ReceiptView({ receipt, back }: { receipt: PurchaseReceipt; back: string }) {
   const { t } = useTranslation('organizer');
   const bought = boughtItems(receipt);
+  const before = labelTotal(receipt);
   const details = [
-    [t('receipts.date'), receiptDate(receipt.soldAt)],
-    [t('receipts.payment'), paymentText(receipt)],
-    ...(receipt.cashier ? [[t('receipts.soldBy'), receipt.cashier]] : []),
+    { icon: CalendarDays, label: t('receipts.date'), value: receiptDate(receipt.soldAt) },
+    {
+      icon: receipt.paymentMethod === 'card' ? CreditCard : Banknote,
+      label: t('receipts.payment'),
+      value: paymentText(receipt),
+    },
+    ...(receipt.cashier
+      ? [{ icon: UserRound, label: t('receipts.soldBy'), value: receipt.cashier }]
+      : []),
   ];
 
   return (
-    <div className="max-w-2xl space-y-4" data-testid="receipt">
-      {receipt.unbooked.length > 0 && (
-        <Notice variant="warning">
-          {t('receipts.unbooked')}{' '}
-          {receipt.unbooked
-            .map((item) => `${item.title} (${formatPrice(item.amount)}\u00a0€)`)
-            .join(', ')}
-        </Notice>
-      )}
-      {receipt.single && <Notice>{t('receipts.single')}</Notice>}
-      <Card>
-        <CardContent className="space-y-5 pt-6">
-          <div>
-            <p className="text-sm text-muted-foreground">{t('receipts.number')}</p>
-            <h1 className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
-              {receipt.number}
-            </h1>
-          </div>
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-            {details.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 sm:block">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="text-right font-medium wrap-anywhere sm:text-left">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div>
-            <ul className="divide-y border-y">
-              {receipt.items.map((item, index) => {
-                const cancelled = item.cancelledAt !== undefined;
-                return (
-                  <li key={index} className="flex items-baseline justify-between gap-4 py-3">
-                    <span className="min-w-0">
-                      <span
-                        className={cn(
-                          'wrap-anywhere',
-                          cancelled ? 'text-muted-foreground line-through' : 'font-medium'
-                        )}
-                      >
-                        {item.title}
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {[
-                          priceNote(item),
-                          item.sellerNumber !== undefined &&
-                            t('receipts.sellerNumber', { number: item.sellerNumber }),
-                          item.directSale && t('receipts.direct'),
-                          cancelled &&
-                            t('receipts.cancelled', { time: receiptDate(item.cancelledAt!) }),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        'shrink-0 whitespace-nowrap tabular-nums',
-                        cancelled && 'text-muted-foreground line-through'
-                      )}
-                    >
-                      {formatPrice(item.amount)} €
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="flex justify-between gap-4 pt-3 text-lg font-semibold">
-              <span>{t('receipts.total')}</span>
-              <span className="whitespace-nowrap tabular-nums">{formatPrice(receipt.total)} €</span>
-            </p>
-          </div>
-          {/* Nothing left to give a receipt for once everything was undone */}
-          {bought.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {/* The app's web view cannot print; the PDF goes through its share sheet */}
-              {!Capacitor.isNativePlatform() && (
-                <Button className="flex-1 sm:flex-none" onClick={() => window.print()}>
-                  <Printer className="size-4" /> {t('receipts.print')}
-                </Button>
-              )}
+    <div className="space-y-6" data-testid="receipt">
+      <PageHeader
+        back={back}
+        title={t('receipts.pageTitle', { number: receipt.number })}
+        description={t('receipts.items', { count: bought.length || receipt.items.length })}
+        actions={
+          // Nothing left to give a receipt for once everything was undone
+          bought.length > 0 && (
+            <div className="flex shrink-0 gap-2">
               <Button
                 variant="outline"
                 className="flex-1 sm:flex-none"
@@ -116,12 +59,105 @@ export function ReceiptView({ receipt }: { receipt: PurchaseReceipt }) {
               >
                 <FileDown className="size-4" /> {t('receipts.pdf')}
               </Button>
+              {/* The app's web view cannot print; the PDF goes through its share sheet */}
+              {!Capacitor.isNativePlatform() && (
+                <Button className="flex-1 sm:flex-none" onClick={() => window.print()}>
+                  <Printer className="size-4" /> {t('receipts.print')}
+                </Button>
+              )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          )
+        }
+      />
+      {receipt.unbooked.length > 0 && (
+        <Notice variant="warning">
+          {t('receipts.unbooked')}{' '}
+          {receipt.unbooked
+            .map((item) => `${item.title} (${formatPrice(item.amount)}\u00a0€)`)
+            .join(', ')}
+        </Notice>
+      )}
+      {receipt.single && <Notice>{t('receipts.single')}</Notice>}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <ul className="divide-y rounded-xl border bg-card shadow-xs">
+          {receipt.items.map((item, index) => (
+            <ReceiptItem key={index} item={item} />
+          ))}
+        </ul>
+        <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <div className="space-y-1 bg-primary/[0.06] p-5 dark:bg-primary/10">
+            {before !== undefined && before > receipt.total && (
+              <dl className="space-y-1 pb-2 text-sm text-muted-foreground tabular-nums">
+                <div className="flex justify-between gap-4">
+                  <dt>{t('receipts.listTotal')}</dt>
+                  <dd>{formatPrice(before)} €</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>{t('receipts.reduction')}</dt>
+                  <dd>−{formatPrice(before - receipt.total)} €</dd>
+                </div>
+              </dl>
+            )}
+            <p className="flex items-baseline justify-between gap-4">
+              <span className="font-semibold">{t('receipts.total')}</span>
+              <span className="whitespace-nowrap font-display text-3xl font-extrabold tabular-nums">
+                {formatPrice(receipt.total)} €
+              </span>
+            </p>
+          </div>
+          <dl className="space-y-4 border-t p-5 text-sm">
+            {details.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="flex items-start gap-3">
+                <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="font-medium wrap-anywhere">{value}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
       {bought.length > 0 && createPortal(<ReceiptPrint receipt={receipt} />, document.body)}
     </div>
+  );
+}
+
+function ReceiptItem({ item }: { item: PurchaseReceipt['items'][number] }) {
+  const { t } = useTranslation('organizer');
+  const cancelled = item.cancelledAt !== undefined;
+  return (
+    <li className="flex items-start justify-between gap-4 px-5 py-4">
+      <span className="min-w-0 space-y-1">
+        <span
+          className={cn(
+            'block wrap-anywhere',
+            cancelled ? 'text-muted-foreground line-through' : 'font-medium'
+          )}
+        >
+          {item.title}
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          {[
+            item.sellerNumber !== undefined &&
+              t('receipts.sellerNumber', { number: item.sellerNumber }),
+            priceNote(item),
+            item.directSale && t('receipts.direct'),
+            cancelled && t('receipts.cancelled', { time: receiptDate(item.cancelledAt!) }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </span>
+      <span
+        className={cn(
+          'shrink-0 whitespace-nowrap font-semibold tabular-nums',
+          cancelled && 'font-normal text-muted-foreground line-through'
+        )}
+      >
+        {formatPrice(item.amount)} €
+      </span>
+    </li>
   );
 }
 
@@ -131,34 +167,43 @@ export function ReceiptView({ receipt }: { receipt: PurchaseReceipt }) {
  */
 function ReceiptPrint({ receipt }: { receipt: PurchaseReceipt }) {
   const { t } = useTranslation('organizer');
+  const row = 'flex justify-between gap-4';
   return (
-    <div className="print-only max-w-lg text-sm text-black" aria-hidden data-testid="receipt-print">
-      <p className="text-xl font-bold">{t('receipts.receipt')}</p>
-      <p className="mt-2 font-semibold">{receipt.eventTitle}</p>
-      <p>{receipt.eventPlace}</p>
-      <p className="mt-3">
-        {t('receipts.number')}: {receipt.number}
-        <br />
-        {t('receipts.date')}: {receiptDate(receipt.soldAt)}
-        <br />
-        {t('receipts.payment')}: {paymentText(receipt)}
-      </p>
-      <ul className="my-3 border-y border-black py-1">
+    <div
+      className="print-only mx-auto max-w-sm text-sm text-black"
+      aria-hidden
+      data-testid="receipt-print"
+    >
+      <div className="text-center">
+        <p className="text-lg font-bold leading-tight">{receipt.eventTitle}</p>
+        <p>{receipt.eventPlace}</p>
+      </div>
+      <div className="mt-4 border-y border-dashed border-black py-2">
+        <p className={row}>
+          <span className="font-bold">{t('receipts.receipt')}</span>
+          <span className="font-bold">{receipt.number}</span>
+        </p>
+        <p className={row}>
+          <span>{receiptDate(receipt.soldAt)}</span>
+          <span>{paymentText(receipt)}</span>
+        </p>
+      </div>
+      <ul className="py-2">
         {boughtItems(receipt).map((item, index) => (
-          <li key={index} className="flex justify-between gap-4 break-inside-avoid py-1">
+          <li key={index} className={cn(row, 'break-inside-avoid py-1')}>
             <span className="min-w-0 wrap-anywhere">
               {item.title}
               {priceNote(item) && <span className="block text-xs">{priceNote(item)}</span>}
             </span>
-            <span className="whitespace-nowrap">{formatPrice(item.amount)} €</span>
+            <span className="whitespace-nowrap tabular-nums">{formatPrice(item.amount)} €</span>
           </li>
         ))}
       </ul>
-      <p className="flex justify-between gap-4 text-base font-bold">
+      <p className={cn(row, 'border-t-2 border-black pt-2 text-lg font-bold')}>
         <span>{t('receipts.total')}</span>
-        <span className="whitespace-nowrap">{formatPrice(receipt.total)} €</span>
+        <span className="whitespace-nowrap tabular-nums">{formatPrice(receipt.total)} €</span>
       </p>
-      <p className="mt-4 text-xs">{t('receipts.footnote')}</p>
+      <p className="mt-6 text-center text-xs">{t('receipts.footnote')}</p>
     </div>
   );
 }

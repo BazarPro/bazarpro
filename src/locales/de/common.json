@@ -313,5 +313,6 @@
     "synced_other": "{{count}} Offline-Verkäufe nachgebucht",
     "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
     "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
-  }
+  },
+  "dismissNotice": "Hinweis schließen"
 }

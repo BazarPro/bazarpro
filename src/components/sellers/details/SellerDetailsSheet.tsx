@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { Crown, Mail, Phone, ShieldCheck, X } from 'lucide-react';
+import { Crown, Mail, MapPin, Pencil, Phone, ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useNowPassing } from '../../../hooks/useNowPassing';
+import { countryName } from '../../../i18n/countries';
 import { api } from '../../../lib/api/functions';
 import { useOptionalQuery, useQuery, useQueryResult } from '../../../lib/api/react';
+import { useDisconnected } from '../../../lib/offlineMode';
 import type { Doc, Id, VendorWithCalculations } from '../../../lib/api/types';
 import type { HelperPermission } from '../../../shared/constants';
 import { resolveEventFeatures } from '../../../shared/eventFeatures';
@@ -18,6 +20,7 @@ import { Notice } from '../../ui/notice';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '../../ui/sheet';
 import { Skeleton } from '../../ui/skeleton';
 import { WalkInBadge } from '../../walkIn/WalkInBadge';
+import { WalkInSellerDialog } from '../../walkIn/WalkInSellerDialog';
 import { SellerInitials } from '../SellerInitials';
 import { SellerNumberBadge } from '../SellerNumberBadge';
 import { SellerPrintMenu } from '../SellerPrintMenu';
@@ -126,6 +129,7 @@ export function SellerDetailsSheet({
               {vendor?.excluded && <ExcludedBadge exclusion={vendor.excluded} />}
             </div>
             {vendor && can('sellerData') && <Contact vendor={vendor} />}
+            {vendor && event && <EditWalkIn event={event} vendor={vendor} can={can} />}
           </div>
           <SheetClose asChild>
             <Button
@@ -184,7 +188,11 @@ export function SellerDetailsSheet({
 
 function Contact({ vendor }: { vendor: VendorWithCalculations }) {
   const mail = vendor.email ?? vendor.contactEmail;
-  if (!mail && !vendor.phone) return null;
+  const place = [vendor.zipCode, vendor.city].filter(Boolean).join(' ');
+  const address = [vendor.street, place, place && vendor.country && countryName(vendor.country)]
+    .filter(Boolean)
+    .join(', ');
+  if (!mail && !vendor.phone && !address) return null;
   const link = 'inline-flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline';
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -199,7 +207,52 @@ function Contact({ vendor }: { vendor: VendorWithCalculations }) {
           <span className="min-w-0 break-all">{mail}</span>
         </a>
       )}
+      {address && (
+        <address className="flex w-full items-start gap-1.5 not-italic">
+          <MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{address}</span>
+        </address>
+      )}
     </div>
+  );
+}
+
+/** A seller without an account has no profile: the team corrects the details (#473). */
+function EditWalkIn({
+  event,
+  vendor,
+  can,
+}: {
+  event: Doc<'events'>;
+  vendor: VendorWithCalculations;
+  can: (permission: HelperPermission) => boolean;
+}) {
+  const { t } = useTranslation('organizer');
+  const [open, setOpen] = useState(false);
+  const disconnected = useDisconnected();
+  const now = useNowPassing([event.endDate]);
+  if (
+    !can('intake') ||
+    !can('sellerData') ||
+    vendor.managedByEventId !== event._id ||
+    vendor.paid ||
+    event.endDate < now
+  ) {
+    return null;
+  }
+  return (
+    <>
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto p-0 has-[>svg]:px-0"
+        disabled={disconnected}
+        onClick={() => setOpen(true)}
+      >
+        <Pencil className="size-3.5" /> {t('walkIn.edit')}
+      </Button>
+      <WalkInSellerDialog eventId={event._id} seller={vendor} open={open} onOpenChange={setOpen} />
+    </>
   );
 }
 
@@ -267,7 +320,7 @@ function Details({
               can={can}
               paths={paths}
             />
-            {!onlyHelps && <ItemsSection items={items} />}
+            {!onlyHelps && <ItemsSection items={items} path={paths.items} />}
           </>
         ) : (
           <div className="p-5">

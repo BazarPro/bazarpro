@@ -10,7 +10,15 @@ export const lacksAddress = (seller: VendorWithCalculations | null | undefined):
   seller.detailsRecorded === false &&
   ![seller.street, seller.zipCode, seller.city].every((part) => part?.trim());
 
-/** "Müller " and "muller" are the same, however it was typed at the desk */
+/**
+ * Whether to compare name and address with the ID card before the first item is taken in.
+ * Not for a seller the team entered itself: it had the card in front of it. Only their
+ * address may still be missing.
+ */
+export const needsIdCheck = (seller: VendorWithCalculations | null | undefined): boolean =>
+  seller?.detailsRecorded === false && (!seller.managedByEventId || lacksAddress(seller));
+
+/** "Müller  and "muller" are the same, however it was typed at the desk */
 const plain = (text: string | null | undefined) =>
   (text ?? '')
     .normalize('NFD')
