@@ -143,7 +143,10 @@ function ReceiptList({ eventId }: { eventId: Id<'events'> }) {
   useEffect(() => {
     const value = typed.trim();
     if (value === search) return;
+    const here = window.location.href;
     const timer = setTimeout(() => {
+      // A receipt opened meanwhile, its page still on the way: do not go back to the list
+      if (window.location.href !== here) return;
       // The label of a bought item, from a hand scanner: straight to its receipt
       const item = productIdFromCode(value);
       if (item) change({ item, q: null, page: null }, false);
@@ -151,7 +154,7 @@ function ReceiptList({ eventId }: { eventId: Id<'events'> }) {
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `change` is new on every render
-  }, [typed, search]);
+  }, [typed, search, params]);
 
   const filtered = !!cashierId || !!sellerId || unassigned;
   const people = useOptionalQuery(api.receipts.getPeople, { eventId });

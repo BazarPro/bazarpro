@@ -173,7 +173,10 @@ export function ProductManagementPage() {
   // Write the search to the URL once typing pauses, not on every key
   useEffect(() => {
     if (localSearchTerm === writtenSearchTerm.current) return;
+    const { pathname } = window.location;
     const timer = setTimeout(() => {
+      // Another page opened meanwhile, still on the way: do not go back to the items
+      if (window.location.pathname !== pathname) return;
       writtenSearchTerm.current = localSearchTerm;
       setSearchTerm(localSearchTerm);
     }, URL_SEARCH_DELAY_MS);

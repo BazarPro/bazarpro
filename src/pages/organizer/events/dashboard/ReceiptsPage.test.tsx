@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../i18n';
@@ -128,6 +128,22 @@ describe('ReceiptsPage (#433)', () => {
     fireEvent.change(field, { target: { value: ITEM } });
     expect(await screen.findByRole('heading', { name: 'Beleg 7F3A-92C1' })).toBeInTheDocument();
     expect(lastArgs('receipts.get')).toEqual({ eventId: 'evt1', productId: ITEM });
+  });
+
+  it('does not go back to the list when a receipt was opened right after typing', () => {
+    vi.useFakeTimers();
+    const address = window.location.href;
+    try {
+      show();
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: '7f3a' } });
+      // The address is the receipt's already, its page still on the way
+      window.history.pushState(null, '', '/events/view/evt1/receipts?receipt=r1');
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.getByTestId('address')).toHaveTextContent(/receipts$/);
+    } finally {
+      window.history.replaceState(null, '', address);
+      vi.useRealTimers();
+    }
   });
 
   describe('whose purchases', () => {

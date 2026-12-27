@@ -372,6 +372,8 @@ test('purchases and receipts', async ({ page }) => {
   await page.getByRole('link', { name: /Kinderfahrrad 16 Zoll/ }).click();
   await expect(page.getByTestId('receipt')).toBeVisible();
   await snap(page, 'organizer-receipt');
+  // The search cleared just before must not lead back to the list
+  await expect(page.getByTestId('receipt')).toBeVisible();
 });
 
 test('promotion', async ({ page }) => {
