@@ -149,11 +149,14 @@ test('sellers', async ({ page, isPhone }) => {
     ['open', /^Abrechnung offen/],
     ['paid', /^Fertig/],
     ['helpers', /^Helfer/],
-    ['no-items', /^Ohne Artikel/],
   ] as const) {
     await selectTab(page, tab);
     await snap(page, `organizer-sellers-${name}`);
   }
+  // Only offered while there is somebody, but a link leads to it
+  await page.goto(`${bazaar}/sellers?filter=withoutItems`);
+  await expect(page.getByRole('tab', { name: /^Ohne Artikel/ })).toBeVisible();
+  await snap(page, 'organizer-sellers-no-items');
 
   for (const [name, button] of [
     ['message', 'Nachricht an Verkäufer'],

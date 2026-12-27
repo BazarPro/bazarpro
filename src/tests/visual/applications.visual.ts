@@ -82,7 +82,7 @@ test('applying', async ({ page }) => {
 
 test('the seller with a place', async ({ page }) => {
   await login(page, 'emil.fuchs@example.org');
-  await page.goto(PAGE);
-  await expect(page.getByTestId('welcome-text')).toBeVisible();
+  await page.goto(`/my-bazaars/${BAZAAR}`);
+  await expect(page.getByRole('heading', { name: 'Willkommen' })).toBeVisible();
   await snap(page, 'applications-welcome');
 });

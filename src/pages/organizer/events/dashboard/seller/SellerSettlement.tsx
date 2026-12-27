@@ -46,8 +46,8 @@ export function SellerSettlement({
 
   return (
     <div className="space-y-4">
-      {/* Without items there is nothing to pay out, so nothing to ask either */}
-      {choice && !vendor.paid && (choice.method || items.length > 0) && (
+      {/* Nothing handed in, nothing to pay out: nothing to ask either */}
+      {choice && !vendor.paid && (choice.method || vendor.settlement !== 'nothingHandedIn') && (
         <SellerPayoutChoice
           eventId={eventId}
           sellerId={vendor._id}
