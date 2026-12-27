@@ -23,7 +23,7 @@ import { BazaarInbox } from './BazaarInbox';
  * there. On a phone the list and the bazaar are two pages.
  */
 export function MyBazaarsPage() {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation(['events', 'seller']);
   const { eventId } = useParams();
   const wide = useMediaQuery('(min-width: 1024px)');
   const { isSingle } = useInstanceConfig();
@@ -48,8 +48,8 @@ export function MyBazaarsPage() {
     <div className="page-wide space-y-6 pb-20">
       {!alone && (
         <PageHeader
-          title={t('inbox.title')}
-          description={t('inbox.text')}
+          title={t('seller:inbox.title')}
+          description={t('seller:inbox.text')}
           actions={
             !isSingle && (
               <Button asChild variant="outline">
@@ -64,7 +64,7 @@ export function MyBazaarsPage() {
       )}
 
       {bazaars.length === 0 && !missing ? (
-        <EmptyState icon={Inbox} title={t('inbox.none')} text={t('inbox.noneText')}>
+        <EmptyState icon={Inbox} title={t('seller:inbox.none')} text={t('seller:inbox.noneText')}>
           <Button asChild>
             <Link to="/browse-events">{t('search.findNew')}</Link>
           </Button>
@@ -72,7 +72,7 @@ export function MyBazaarsPage() {
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
           {!alone && bazaars.length > 0 && (
-            <nav aria-label={t('inbox.title')} className="lg:sticky lg:top-24">
+            <nav aria-label={t('seller:inbox.title')} className="lg:sticky lg:top-24">
               <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
                 {bazaars.map((bazaar) => (
                   <BazaarRow
@@ -88,12 +88,16 @@ export function MyBazaarsPage() {
             <BazaarInbox key={chosen.event._id} bazaar={chosen} />
           ) : (
             missing && (
-              <EmptyState icon={Inbox} title={t('inbox.missing')} text={t('inbox.missingText')}>
+              <EmptyState
+                icon={Inbox}
+                title={t('seller:inbox.missing')}
+                text={t('seller:inbox.missingText')}
+              >
                 <Button asChild variant="outline">
-                  <Link to="/my-bazaars">{t('inbox.toList')}</Link>
+                  <Link to="/my-bazaars">{t('seller:inbox.toList')}</Link>
                 </Button>
                 <Button asChild>
-                  <Link to={`/public-events/${eventId}`}>{t('inbox.publicPage')}</Link>
+                  <Link to={`/public-events/${eventId}`}>{t('seller:inbox.publicPage')}</Link>
                 </Button>
               </EmptyState>
             )
@@ -108,15 +112,15 @@ export function MyBazaarsPage() {
 }
 
 function BazaarRow({ bazaar, active }: { bazaar: MyBazaar; active: boolean }) {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation(['events', 'seller']);
   const { event, seller, exclusion, unread } = bazaar;
   const over = event.endDate < Date.now();
   const state = exclusion
     ? t('search.excluded')
     : !seller
-      ? t('inbox.helping')
+      ? t('seller:inbox.helping')
       : over
-        ? t('inbox.over')
+        ? t('seller:inbox.over')
         : undefined;
   return (
     <li>

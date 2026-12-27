@@ -89,7 +89,6 @@
   },
   "search": {
     "mine": "Meine Basare",
-    "productsAndLabels": "{{products}} · Etiketten",
     "none": "Keine Basare gefunden.",
     "left": "Abmeldung von {{event}} erfolgreich",
     "unknownError": "Ein unbekannter Fehler ist aufgetreten.",
@@ -119,8 +118,6 @@
   "filters": {
     "search": "Basare suchen…",
     "choose": "Bitte auswählen",
-    "dateAsc": "Datum aufsteigend",
-    "dateDesc": "Datum absteigend",
     "name": "Name",
     "showPast": "Vergangene Basare anzeigen",
     "sortBy": "Sortieren nach:"
@@ -522,12 +519,6 @@
     "closedSince": "Artikel-Anmeldung seit {{time}} geschlossen",
     "closed": "Artikel-Anmeldung geschlossen"
   },
-  "rejections": {
-    "title_one": "Ein Artikel nicht abgegeben",
-    "title_other": "{{count}} Artikel nicht abgegeben",
-    "hint_one": "Diesen Artikel hast du nicht rechtzeitig abgegeben. Er wird bei diesem Basar nicht angeboten und kann nicht erneut angemeldet werden.",
-    "hint_other": "Diese Artikel hast du nicht rechtzeitig abgegeben. Sie werden bei diesem Basar nicht angeboten und können nicht erneut angemeldet werden."
-  },
   "phase": {
     "upcoming": "Demnächst",
     "running": "Läuft gerade",
@@ -607,7 +598,6 @@
     "organize": "Basar anlegen",
     "registrationOpen": "Anmeldung offen",
     "applicationOpen": "Bewerbung möglich",
-    "addressMissing": "Ort unbekannt",
     "more": "Mehr Filter",
     "span": {
       "upcoming": "ab heute, nach Datum",
@@ -670,32 +660,9 @@
     "km": "{{km}} km"
   },
   "inbox": {
-    "title": "Meine Basare",
-    "text": "Nachrichten vom Veranstalter und deine Einstellungen für jeden Basar",
-    "none": "Noch kein Basar",
-    "noneText": "Sobald du bei einem Basar mitmachst, findest du hier seine Nachrichten und deine Einstellungen.",
-    "missing": "Hier machst du nicht mit",
-    "missingText": "Nachrichten und Einstellungen gibt es nur für Verkäufer und Helfer dieses Basars.",
-    "toList": "Meine Basare",
-    "publicPage": "Zur Basar-Seite",
-    "helping": "du hilfst mit",
-    "over": "vorbei",
     "new_one": "neue Nachricht",
     "new_other": "neue Nachrichten",
-    "messages": "Nachrichten",
-    "settings": "Einstellungen",
-    "onlyYou": "Nur für dich",
-    "fromTeam": "Vom Veranstalter",
-    "toHelpers": "Vom Veranstalter an die Helfer",
-    "welcome": "Willkommen",
-    "empty": "Noch keine Nachrichten",
-    "emptyText": "Schreibt dir der Veranstalter, steht es hier. Du bekommst dann auch eine E-Mail.",
-    "noSettings": "Hier gibt es nichts einzustellen",
-    "noSettingsText": "Bei diesem Basar musst du nichts weiter angeben.",
     "open": {
-      "label": "Noch offen",
-      "payout": "Bar oder Überweisung wählen",
-      "slots": "Zeitfenster buchen",
       "page": "Nachrichten & Einstellungen"
     }
   }

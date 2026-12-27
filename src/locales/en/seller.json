@@ -321,5 +321,38 @@
     "confirmText": "You are about to increase the discount for <b>{{title}}</b> to <b>{{percent}} %</b>.<br/><br/>The new price is <b>{{price}} €</b>. This change <b>cannot be undone</b> for the rest of the bazaar.",
     "saving": "Saving…",
     "apply": "Yes, apply discount"
+  },
+  "inbox": {
+    "title": "My bazaars",
+    "text": "Messages from the organizer and your settings for each bazaar",
+    "none": "No bazaar yet",
+    "noneText": "As soon as you join a bazaar, you will find its messages and your settings here.",
+    "missing": "You are not taking part here",
+    "missingText": "Messages and settings are only for sellers and helpers of this bazaar.",
+    "toList": "My bazaars",
+    "publicPage": "To the bazaar page",
+    "helping": "you are helping",
+    "over": "over",
+    "messages": "Messages",
+    "settings": "Settings",
+    "onlyYou": "Only for you",
+    "fromTeam": "From the organizer",
+    "toHelpers": "From the organizer to the helpers",
+    "welcome": "Welcome",
+    "empty": "No messages yet",
+    "emptyText": "When the organizer writes to you, it shows here. You also get an email.",
+    "noSettings": "There is nothing to set here",
+    "noSettingsText": "This bazaar does not need anything else from you.",
+    "open": {
+      "label": "Still open",
+      "payout": "Choose cash or transfer",
+      "slots": "Book a time slot"
+    }
+  },
+  "rejections": {
+    "title_one": "One item not handed in",
+    "title_other": "{{count}} items not handed in",
+    "hint_one": "You did not hand in this item on time. It is not offered at this bazaar and cannot be registered again.",
+    "hint_other": "You did not hand in these items on time. They are not offered at this bazaar and cannot be registered again."
   }
 }

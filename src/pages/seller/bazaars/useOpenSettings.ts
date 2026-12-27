@@ -20,13 +20,7 @@ export function useOpenSettings(
   const slots = useOwnSlots(event, seller && !exclusion);
   const open: OpenSetting[] = [];
   // An account that cannot be read any more is as good as none
-  if (
-    itemCount !== 0 &&
-    payout &&
-    !payout.locked &&
-    payout.method !== 'cash' &&
-    !payout.account
-  ) {
+  if (itemCount !== 0 && payout && !payout.locked && payout.method !== 'cash' && !payout.account) {
     open.push('payout');
   }
   if (slots.some(({ booked, open: free }) => !booked && free.some((slot) => slot.free > 0))) {

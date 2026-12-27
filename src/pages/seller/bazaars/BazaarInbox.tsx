@@ -34,7 +34,7 @@ import { useOpenSettings } from './useOpenSettings';
  * and what they set for this bazaar.
  */
 export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
-  const { t } = useTranslation(['events', 'common']);
+  const { t } = useTranslation(['events', 'common', 'seller']);
   const { event, seller, helper, exclusion, unread } = bazaar;
   const { hash } = useLocation();
   const navigate = useNavigate();
@@ -71,7 +71,10 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
   return (
     <article className="min-w-0 space-y-5">
       <div className="lg:hidden">
-        <BackTrail trail={[{ label: t('inbox.title'), to: '/my-bazaars' }]} current={event.title} />
+        <BackTrail
+          trail={[{ label: t('seller:inbox.title'), to: '/my-bazaars' }]}
+          current={event.title}
+        />
       </div>
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -125,14 +128,14 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
           <Button asChild size="sm" variant="outline">
             <Link to={`/public-events/${event._id}`}>
               <ExternalLink />
-              {t('inbox.publicPage')}
+              {t('seller:inbox.publicPage')}
             </Link>
           </Button>
         </div>
       </header>
 
       {open.length > 0 && view === 'messages' && (
-        <ul aria-label={t('inbox.open.label')} className="flex flex-wrap gap-2">
+        <ul aria-label={t('seller:inbox.open.label')} className="flex flex-wrap gap-2">
           {open.map((setting) => (
             <li key={setting} className="max-sm:w-full">
               <Link
@@ -141,7 +144,7 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
                 className="flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm font-medium shadow-xs outline-none hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <CircleDot aria-hidden className="size-4 shrink-0 text-warning-soft-foreground" />
-                <span className="min-w-0 flex-1">{t(`inbox.open.${setting}`)}</span>
+                <span className="min-w-0 flex-1">{t(`seller:inbox.open.${setting}`)}</span>
                 <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               </Link>
             </li>
@@ -153,7 +156,7 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
         <TabsList className="grid h-11 w-full grid-cols-2">
           <TabsTrigger value="messages">
             <Mail aria-hidden className="max-sm:hidden" />
-            {t('inbox.messages')}
+            {t('seller:inbox.messages')}
             {unread > 0 && view !== 'messages' && (
               <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground tabular-nums">
                 {unread}
@@ -162,10 +165,10 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
           </TabsTrigger>
           <TabsTrigger value="settings">
             <Settings2 aria-hidden className="max-sm:hidden" />
-            {t('inbox.settings')}
+            {t('seller:inbox.settings')}
             {open.length > 0 && (
               <span className="size-2 rounded-full bg-warning">
-                <span className="sr-only">{t('inbox.open.label')}</span>
+                <span className="sr-only">{t('seller:inbox.open.label')}</span>
               </span>
             )}
           </TabsTrigger>

@@ -20,7 +20,7 @@ import { PickupPassSection } from '../leftovers/PickupPassSection';
  * happens to unsold items, and helping. Each block shows only where the bazaar offers it.
  */
 export function BazaarSettings({ bazaar }: { bazaar: MyBazaar }) {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation(['events', 'seller']);
   const { event, seller, helper, exclusion } = bazaar;
   const features = resolveEventFeatures(event);
   const now = Date.now();
@@ -53,8 +53,8 @@ export function BazaarSettings({ bazaar }: { bazaar: MyBazaar }) {
       <EmptyState
         className="hidden peer-empty:block"
         icon={Settings2}
-        title={t('inbox.noSettings')}
-        text={t('inbox.noSettingsText')}
+        title={t('seller:inbox.noSettings')}
+        text={t('seller:inbox.noSettingsText')}
       />
     </>
   );

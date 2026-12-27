@@ -136,7 +136,10 @@
   "price": {
     "free": "Zu verschenken",
     "payout": "Auszahlung an dich: {{amount}} €",
-    "receivedDirectly": "Direkt erhalten, abzüglich Provision: {{amount}} €"
+    "receivedDirectly": "Direkt erhalten, abzüglich Provision: {{amount}} €",
+    "offer": "Preisvorschlag",
+    "negotiated": "VB verhandelt",
+    "discount": "−{{percent}} % Rabatt"
   },
   "discount": {
     "button": "Rabatt",

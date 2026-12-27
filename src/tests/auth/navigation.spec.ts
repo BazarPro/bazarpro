@@ -99,6 +99,8 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await login(page, SELLER);
+    // On a phone the greeting lies over the menu, and stays as long as the mouse rests on it
+    await expect(page.getByText('Erfolgreich angemeldet.')).toBeHidden({ timeout: 10_000 });
     await page.getByTestId('header-user-menu').click();
     await page.getByRole('menuitem', { name: 'App-Rundgang starten' }).click();
     await page.getByRole('button', { name: /Als Verkäufer teilnehmen/ }).click();

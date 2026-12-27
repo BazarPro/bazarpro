@@ -28,11 +28,6 @@
     "confirmWithdraw": "Your shared details will be deleted. You cannot share them again using this link.",
     "loadFailed": "Could not load the proof of purchase. Check your connection and try again."
   },
-  "price": {
-    "offer": "Price offer",
-    "negotiated": "Negotiated",
-    "discount": "−{{percent}} % discount"
-  },
   "mySales": {
     "title": "My sales",
     "empty": "Nothing sold yet. As soon as an item is sold at the cash desk, it shows up here.",

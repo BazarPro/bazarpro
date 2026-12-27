@@ -89,7 +89,6 @@
   },
   "search": {
     "mine": "My bazaars",
-    "productsAndLabels": "{{products}} · Labels",
     "none": "No bazaars found.",
     "left": "You withdrew from {{event}}",
     "unknownError": "An unknown error occurred.",
@@ -119,8 +118,6 @@
   "filters": {
     "search": "Search bazaars…",
     "choose": "Please choose",
-    "dateAsc": "Date ascending",
-    "dateDesc": "Date descending",
     "name": "Name",
     "showPast": "Show past bazaars",
     "sortBy": "Sort by:"
@@ -522,12 +519,6 @@
     "closedSince": "Item registration closed since {{time}}",
     "closed": "Item registration closed"
   },
-  "rejections": {
-    "title_one": "One item not handed in",
-    "title_other": "{{count}} items not handed in",
-    "hint_one": "You did not hand in this item on time. It is not offered at this bazaar and cannot be registered again.",
-    "hint_other": "You did not hand in these items on time. They are not offered at this bazaar and cannot be registered again."
-  },
   "phase": {
     "upcoming": "Upcoming",
     "running": "Happening now",
@@ -607,7 +598,6 @@
     "organize": "Create a bazaar",
     "registrationOpen": "Registration open",
     "applicationOpen": "Open for applications",
-    "addressMissing": "Place unknown",
     "more": "More filters",
     "span": {
       "upcoming": "from today, by date",
@@ -670,32 +660,9 @@
     "km": "{{km}} km"
   },
   "inbox": {
-    "title": "My bazaars",
-    "text": "Messages from the organizer and your settings for each bazaar",
-    "none": "No bazaar yet",
-    "noneText": "As soon as you join a bazaar, you will find its messages and your settings here.",
-    "missing": "You are not taking part here",
-    "missingText": "Messages and settings are only for sellers and helpers of this bazaar.",
-    "toList": "My bazaars",
-    "publicPage": "To the bazaar page",
-    "helping": "you are helping",
-    "over": "over",
     "new_one": "new message",
     "new_other": "new messages",
-    "messages": "Messages",
-    "settings": "Settings",
-    "onlyYou": "Only for you",
-    "fromTeam": "From the organizer",
-    "toHelpers": "From the organizer to the helpers",
-    "welcome": "Welcome",
-    "empty": "No messages yet",
-    "emptyText": "When the organizer writes to you, it shows here. You also get an email.",
-    "noSettings": "There is nothing to set here",
-    "noSettingsText": "This bazaar does not need anything else from you.",
     "open": {
-      "label": "Still open",
-      "payout": "Choose cash or transfer",
-      "slots": "Book a time slot",
       "page": "Messages & settings"
     }
   }

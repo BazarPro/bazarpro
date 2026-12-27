@@ -28,11 +28,6 @@
     "confirmWithdraw": "Deine freigegebenen Daten werden gelöscht. Du kannst sie über diesen Link nicht erneut freigeben.",
     "loadFailed": "Nachweis konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
   },
-  "price": {
-    "offer": "Preisvorschlag",
-    "negotiated": "VB verhandelt",
-    "discount": "−{{percent}} % Rabatt"
-  },
   "mySales": {
     "title": "Meine Verkäufe",
     "empty": "Noch nichts verkauft. Sobald ein Artikel an der Kasse verkauft ist, steht er hier.",

@@ -13,7 +13,7 @@ export function sellerKeeps(
 
 /** Short label for how the paid price came about. */
 export function priceSourceLabel(sale: SaleInfo): string | null {
-  const t = i18n.getFixedT(null, 'sales');
+  const t = i18n.getFixedT(null, 'product');
   if (sale.priceSource === 'offer') return t('price.offer');
   if (sale.priceSource === 'negotiated') return t('price.negotiated');
   if (sale.discountPercent) return t('price.discount', { percent: sale.discountPercent });

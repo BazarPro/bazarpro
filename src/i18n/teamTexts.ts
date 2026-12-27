@@ -9,6 +9,7 @@ export const TEAM_TEXTS = [
   'onboarding',
   'dashboard',
   'seller',
+  'sales',
   'leftovers',
   'volunteers',
 ] as const;

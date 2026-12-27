@@ -43,7 +43,7 @@ type Entry = {
  * marked as new while the page is open.
  */
 export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
-  const { t } = useTranslation(['events', 'common']);
+  const { t } = useTranslation(['events', 'common', 'seller']);
   const { event, seller, exclusion } = bazaar;
   const eventId = event._id;
   const broadcasts = useQuery(api.broadcasts.listEventBroadcasts, { eventId });
@@ -72,8 +72,8 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
       title: message.subject,
       from:
         message.audience === 'helpers' || message.audience === 'volunteers'
-          ? t('inbox.toHelpers')
-          : t('inbox.fromTeam'),
+          ? t('seller:inbox.toHelpers')
+          : t('seller:inbox.fromTeam'),
       at: message.createdAt,
       important: message.important,
       body: (
@@ -90,8 +90,8 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
           {
             key: 'rejections',
             icon: PackageX,
-            title: t('rejections.title', { count: rejections.length }),
-            from: t('inbox.fromTeam'),
+            title: t('seller:rejections.title', { count: rejections.length }),
+            from: t('seller:inbox.fromTeam'),
             personal: true,
             at: Math.max(...rejections.map((rejection) => rejection.rejectedAt)),
             body: <Rejections rejections={rejections} />,
@@ -104,7 +104,7 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
             key: 'note',
             icon: MessageSquareText,
             title: t('noteFromTeam.title'),
-            from: t('inbox.fromTeam'),
+            from: t('seller:inbox.fromTeam'),
             personal: true,
             at: note.updatedAt,
             body: text(note.text),
@@ -120,7 +120,7 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
             key: 'excluded',
             icon: Ban,
             title: t('join.excluded'),
-            from: t('inbox.fromTeam'),
+            from: t('seller:inbox.fromTeam'),
             personal: true,
             danger: true,
             at: exclusion.excludedAt,
@@ -142,8 +142,8 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
           {
             key: 'welcome',
             icon: Hand,
-            title: t('inbox.welcome'),
-            from: t('inbox.fromTeam'),
+            title: t('seller:inbox.welcome'),
+            from: t('seller:inbox.fromTeam'),
             body: text(welcome),
           },
         ]
@@ -151,7 +151,9 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
   ];
 
   if (entries.length === 0) {
-    return <EmptyState icon={Mail} title={t('inbox.empty')} text={t('inbox.emptyText')} />;
+    return (
+      <EmptyState icon={Mail} title={t('seller:inbox.empty')} text={t('seller:inbox.emptyText')} />
+    );
   }
   return (
     <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -167,7 +169,7 @@ export function BazaarMessages({ bazaar }: { bazaar: MyBazaar }) {
 }
 
 function MessageRow({ entry, isNew }: { entry: Entry; isNew: boolean }) {
-  const { t } = useTranslation(['events', 'common']);
+  const { t } = useTranslation(['events', 'common', 'seller']);
   const { icon: Icon } = entry;
   return (
     <li className={cn('flex gap-3 p-4 sm:gap-4 sm:p-5', isNew && 'bg-primary/[0.04]')}>
@@ -189,7 +191,7 @@ function MessageRow({ entry, isNew }: { entry: Entry; isNew: boolean }) {
           <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{entry.title}</h3>
           {isNew && <Badge variant="danger">{t('common:broadcasts.new')}</Badge>}
           {entry.important && <Badge variant="warning">{t('common:broadcasts.important')}</Badge>}
-          {entry.personal && <Badge variant="outline">{t('inbox.onlyYou')}</Badge>}
+          {entry.personal && <Badge variant="outline">{t('seller:inbox.onlyYou')}</Badge>}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {[entry.from, entry.at !== undefined && formatDateTimeDE(entry.at)]
@@ -204,10 +206,10 @@ function MessageRow({ entry, isNew }: { entry: Entry; isNew: boolean }) {
 
 /** The seller's items that were not handed in on time and so turned down */
 function Rejections({ rejections }: { rejections: MyRejection[] }) {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation(['events', 'seller']);
   return (
     <>
-      <p>{t('rejections.hint', { count: rejections.length })}</p>
+      <p>{t('seller:rejections.hint', { count: rejections.length })}</p>
       <ul className="flex flex-wrap gap-2 pt-1">
         {rejections.map((rejection) => (
           <li
