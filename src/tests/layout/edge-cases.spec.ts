@@ -383,6 +383,8 @@ test('organizer: a long name does not widen the window of a shift', async ({ pag
   await signIn(page, ORGANIZER, 'organizer');
   await page.goto(`${await openBazaar(page, WORD_TITLE)}/volunteers`);
   await page.getByRole('button', { name: 'Helferplan erstellen' }).click();
+  // Until it is saved, the preview of the plan has an "Aufbau" of its own
+  await expect(page.getByRole('region', { name: 'Belegung' })).toBeVisible();
   await page.getByRole('button', { name: /Aufbau/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('barth');

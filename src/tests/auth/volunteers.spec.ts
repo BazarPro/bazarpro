@@ -13,6 +13,8 @@ test.describe.configure({ timeout: 60_000 });
 test('volunteer shifts: plan, sign up, get the rights of the shift and pay less once confirmed', async ({
   page,
 }, info) => {
+  // Two people and many steps: nearly a minute on the machine of the CI
+  test.setTimeout(120_000);
   const { eventId } = createShowcase(info, 'VolunteerShifts');
   // Only an admin may change the fees of a running showcase.
   await login(page, 'admin@bazarpro.de');
