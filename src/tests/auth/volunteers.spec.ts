@@ -86,12 +86,14 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await expect(leave).toBeVisible();
 
   // The same page appoints the volunteer for the checkout
+  const helpers = organizer.getByRole('tab', { name: 'Helfer' });
   await expect(async () => {
-    // The first one may still go to the closing menu
+    // The first one may still go to the closing menu, which hides the window from the
+    // accessibility tree: only the page behind it tells that the window is closed
     await organizer.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+    await expect(helpers).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await organizer.getByRole('tab', { name: 'Helfer' }).click();
+  await helpers.click();
   const team = organizer.getByRole('region', { name: 'Helfer' });
   const volunteer = team.getByRole('listitem').filter({ hasText: 'Abbau' }).first();
   await expect(volunteer).toContainText('Kasse (Schicht)');

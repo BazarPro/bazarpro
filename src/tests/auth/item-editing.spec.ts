@@ -99,6 +99,7 @@ test('a changed bazaar alone can be saved and is not lost by leaving', async ({
 test('an accepted item keeps description and offers open, the rest is fixed', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(120_000);
   const showcase = createShowcase(testInfo, 'Handed');
   await login(page, SELLER);
   await page.goto(`/products/view/${showcase.products.trekking}`);
@@ -125,7 +126,8 @@ test('an accepted item keeps description and offers open, the rest is fixed', as
   // Where the item stands at a glance
   await page.goto('/');
   const card = page.getByRole('article').filter({ hasText: showcase.title });
-  await expect(card.getByText('2 von 3 Artikeln angenommen')).toBeVisible();
+  // The seller of the tests is at dozens of bazaars by now, each card asks for its own numbers
+  await expect(card.getByText('2 von 3 Artikeln angenommen')).toBeVisible({ timeout: 45_000 });
   await card.scrollIntoViewIfNeeded();
   await shot(page, 'overview');
 
