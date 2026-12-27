@@ -358,7 +358,7 @@
       "whenTeardown": "Abbau: {{pickup}}, {{location}}.",
       "where": "Ort: {{location}}.",
       "sold": "Verkauft",
-      "feeDue": "Annahmegebühr zu zahlen",
+      "feeDue": "Artikelgebühr zu zahlen",
       "payout": "Auszahlung",
       "payoutTransfer": "Überweisung",
       "unsold": "Abzuholen",
@@ -379,7 +379,7 @@
       "subject": "Erinnerung: Du hilfst bei „{{event}}“ mit",
       "heading": "Danke, dass du mithilfst!",
       "text": "Bald ist es so weit. Das hast du für „{{event}}“ zugesagt:",
-      "cannot": "Dir ist etwas dazwischengekommen? Trag dich bis zum Beginn auf der Basar-Seite aus, dann kann jemand anderes einspringen.",
+      "cannot": "Dir ist etwas dazwischengekommen? Trag dich bis zum Beginn unter „Meine Basare“ aus, dann kann jemand anderes einspringen.",
       "cannotGuest": "Dir ist etwas dazwischengekommen? Sag bis zum Beginn über den Link in der E-Mail ab, mit der du deine Zusage bestätigt hast. Dann kann jemand anderes einspringen.",
       "link": "Meine Zusagen ansehen"
     },
@@ -388,7 +388,7 @@
       "subject": "Noch keine Artikel für „{{event}}“",
       "heading": "Melde jetzt deine Artikel an",
       "text": "Du bist als Verkäufer bei „{{event}}“ dabei, hast aber noch keine Artikel angemeldet. Bald geht das nicht mehr.",
-      "leave": "Du möchtest doch nichts verkaufen? Dann melde dich auf der Seite des Basars wieder ab, so wird der Platz frei."
+      "leave": "Du möchtest doch nichts verkaufen? Dann melde dich unter „Meine Basare“ wieder ab, so wird der Platz frei."
     }
   },
   "slot": {
@@ -464,7 +464,8 @@
     "helper": "{{name}} lädt dich ein, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab.",
     "nameless": {
       "seller": "Du bist eingeladen, bei „{{event}}“ als Verkäufer mitzumachen.",
-      "helper": "Du bist eingeladen, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab."
+      "helper": "Du bist eingeladen, bei „{{event}}“ als Helfer mitzumachen. Als Helfer nimmst du Artikel an, verkaufst an der Kasse und rechnest mit den Verkäufern ab.",
+      "walkIn": "Du kannst bei „{{event}}“ mit einem eigenen Konto weitermachen. Deine Artikel sind schon erfasst. Mit dem Konto siehst du selbst, was verkauft ist und was du ausgezahlt bekommst."
     },
     "helping": {
       "subject": "Du hilfst mit: {{event}}",
@@ -476,7 +477,8 @@
     "next": "Über den Link siehst du alle Infos zum Basar. Mit einem kostenlosen Konto nimmst du die Einladung an.",
     "when": "Wann",
     "link": "Einladung ansehen",
-    "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach."
+    "footnote": "Der Veranstalter hat deine Adresse für diese Einladung angegeben. Wenn du nicht mitmachen möchtest, ignoriere diese E-Mail einfach.",
+    "walkIn": "{{name}} lädt dich ein, bei „{{event}}“ mit einem eigenen Konto weiterzumachen. Deine Artikel sind schon erfasst. Mit dem Konto siehst du selbst, was verkauft ist und was du ausgezahlt bekommst."
   },
   "volunteerGuest": {
     "subject": "Bitte bestätige: Du hilfst bei „{{event}}“ mit",
@@ -617,7 +619,7 @@
     "sold_one": "{{count}} Artikel verkauft",
     "sold_other": "{{count}} Artikel verkauft",
     "direct": "Direkt vom Käufer erhalten",
-    "intakeFee": "Annahmegebühr",
+    "intakeFee": "Artikelgebühr",
     "feeCap": "Zurück durch den Gebühren-Deckel",
     "paidOut": "Ausgezahlt",
     "transferred": "Überwiesen",
@@ -633,7 +635,9 @@
       "text": "Der Veranstalter hat deine Abrechnung für „{{event}}“ zurückgenommen. Die letzte Mail dazu gilt nicht mehr, du bekommst eine neue, sobald wieder abgerechnet ist.",
       "restored_one": "{{count}} Artikel ist wieder im Verkauf.",
       "restored_other": "{{count}} Artikel sind wieder im Verkauf."
-    }
+    },
+    "prepaid": "Gebühr schon bezahlt",
+    "rounding": "Rundung"
   },
   "pickedUp": {
     "subject": "Deine Restware wurde abgeholt: {{event}}",

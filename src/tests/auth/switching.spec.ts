@@ -110,6 +110,8 @@ test('the next bazaar takes over settings, team and sellers', async ({ page }, t
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}`);
   await page.getByRole('link', { name: 'Nächsten Basar anlegen' }).click();
+  // Resting on the message below, the pointer would keep it open over "Weiter"
+  await page.mouse.move(0, 0);
   await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
   await expect(page.getByLabel(/^Titel des Basars/)).toHaveValue(showcase.title);
   const nextYear = new Date().getFullYear() + 1;

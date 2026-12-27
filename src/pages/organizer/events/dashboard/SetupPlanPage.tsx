@@ -65,13 +65,13 @@ export function SetupPlanPage() {
   return (
     <div className="page-wide space-y-6">
       <PageHeader
+        trail={[
+          { label: t('menu.products', { ns: 'common' }), to: `/events/view/${eventId}/products` },
+        ]}
         title={t('setupPlan.title')}
         description={t('setupPlan.text')}
         actions={
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link to={`/events/view/${eventId}/products`}>{t('setupPlan.list')}</Link>
-            </Button>
             <Button disabled={plan.total === 0} onClick={() => void print()}>
               <Printer className="size-4" aria-hidden />
               {t('setupPlan.print')}

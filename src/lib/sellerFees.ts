@@ -5,6 +5,7 @@ import { compareFees, eventFees, groupFees, isStepName, type FeeGroup } from '..
 import {
   resolveEventFeatures,
   sellerDates,
+  type IntakeFeeMode,
   type SellerTimes,
   type StoredEventFeatures,
 } from '../shared/eventFeatures';
@@ -65,12 +66,14 @@ export interface FeeExample {
 /** What one seller pays for the example: the fees together and what the cap gives back. */
 function exampleFees(
   { commission, minCommission, intakeFee = 0, maxFeesPerSeller }: SellerFees,
-  { handedIn, sold, price }: FeeExampleCase
+  { handedIn, sold, price }: FeeExampleCase,
+  onlySold = false
 ) {
   const revenue = sold * price;
   const commissionFee =
     Math.round(sold * commissionOf(price, commission, minCommission) * 100) / 100;
-  const intake = intakeFee > 0 ? Math.round(handedIn * intakeFee * 100) / 100 : 0;
+  const intake =
+    intakeFee > 0 ? Math.round((onlySold ? sold : handedIn) * intakeFee * 100) / 100 : 0;
   const full = commissionFee + intake;
   const fees = full - feeCapCredit(full, maxFeesPerSeller);
   return {
@@ -118,6 +121,8 @@ export function describeSellerFees(event: SellerConditionsEvent): {
 } {
   const fees = eventFees(event);
   const { commission, minCommission, intakeFee = 0, maxFeesPerSeller } = fees;
+  const mode = event.features?.intakeFeeMode ?? 'accepted';
+  const onlySold = mode === 'sold';
   const lines: string[] = [];
   if (commission > 0 && !minCommission) {
     lines.push(text('commissionLine', { percent: formatPercent(commission) }));
@@ -130,7 +135,7 @@ export function describeSellerFees(event: SellerConditionsEvent): {
     );
   }
   if (intakeFee > 0) {
-    lines.push(text('intakeFeeLine', { fee: formatPrice(intakeFee) }));
+    lines.push(text(INTAKE_FEE_LINES[mode], { fee: formatPrice(intakeFee) }));
   }
   if (lines.length === 0) return { lines, example: null };
   if (maxFeesPerSeller !== undefined) {
@@ -138,11 +143,11 @@ export function describeSellerFees(event: SellerConditionsEvent): {
   }
 
   const kind = feeExampleFor(event.features?.eventType);
-  const { revenue, commissionFee, intake, fees: paid, total } = exampleFees(fees, kind);
+  const { revenue, commissionFee, intake, fees: paid, total } = exampleFees(fees, kind, onlySold);
   const items = text(`exampleItems.${kind.noun}`, { count: kind.sold, price: euro(kind.price) });
   // Without an intake fee, what is handed in but not sold costs nothing: leave it out
   const sale =
-    intake > 0
+    intake > 0 && !onlySold
       ? text('exampleHandIn', {
           handedIn: text(`exampleHandedIn.${kind.noun}`, { count: kind.handedIn }),
           items,
@@ -161,7 +166,7 @@ export function describeSellerFees(event: SellerConditionsEvent): {
     parts: [euro(revenue), ...parts].join(' − '),
   });
   const groups = (event.features?.feeGroups ?? []).flatMap((group) => {
-    const own = exampleFees(groupFees(event, group), kind).total;
+    const own = exampleFees(groupFees(event, group), kind, onlySold).total;
     // A group dearer than the bazaar pays the bazaar's fees (appliedGroup)
     const dearer = compareFees(eventFees(event), groupFees(event, group)) < 0;
     return own === total || dearer || !feeGroupLabel(group)
@@ -171,9 +176,21 @@ export function describeSellerFees(event: SellerConditionsEvent): {
   return { lines, example: { text: exampleText, total, least: leastExample(fees), groups } };
 }
 
+const INTAKE_FEE_LINES = {
+  accepted: 'intakeFeeLine',
+  sold: 'intakeFeeLineSold',
+  prepaid: 'intakeFeeLinePrepaid',
+} as const;
+
+const ROUNDING_LINES = {
+  nearest: 'roundingNearest',
+  down: 'roundingDown',
+  up: 'roundingUp',
+} as const;
+
 export interface FeeGroupTerms {
   group: FeeGroup;
-  /** The group's fees in short, e.g. "5 % Provision statt 10 % · keine Annahmegebühr" */
+  /** The group's fees in short, e.g. "5 % Provision statt 10 % · keine Artikelgebühr" */
   fees: string;
   /** How one gets in: the proof to bring, or "for helpers" */
   how: string;
@@ -244,6 +261,7 @@ interface FormFeeValues {
   features?: {
     minCommission?: number;
     intakeFee?: number;
+    intakeFeeMode?: IntakeFeeMode;
     maxFeesPerSeller?: number;
     maxItemsPerSeller?: number;
     feeGroups?: FeeGroup[];
@@ -271,6 +289,7 @@ export function feesFromForm(values: FormFeeValues): SellerConditionsEvent {
     features: {
       minCommission: Math.max(givenNumber(features.minCommission) ?? 0, 0) || undefined,
       intakeFee: Math.max(givenNumber(features.intakeFee) ?? 0, 0) || undefined,
+      intakeFeeMode: features.intakeFeeMode,
       maxFeesPerSeller: givenNumber(features.maxFeesPerSeller),
       maxItemsPerSeller: givenNumber(features.maxItemsPerSeller),
       feeGroups: (features.feeGroups ?? []).map(formGroup),
@@ -374,6 +393,11 @@ export function describeSellerRules(
   }
 
   const options: SellerRule[] = [];
+  // What is paid out at a direct sale is nothing
+  if (features.payoutRounding && !features.directSale) {
+    const { mode, step } = features.payoutRounding;
+    duties.push(rule(ROUNDING_LINES[mode], { step: euro(step) }));
+  }
   if (features.bankTransfer) options.push(rule('bankTransfer'));
   if (features.discounts) {
     options.push(

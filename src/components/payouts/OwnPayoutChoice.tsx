@@ -14,7 +14,8 @@ import { PayoutChoiceForm, type PayoutChoice } from './PayoutChoiceForm';
 
 /**
  * The seller chooses how to get the money of a bazaar (#421), with the own IBAN in full.
- * Renders nothing where the bazaar pays in cash only, and once the money is paid.
+ * Renders nothing where the bazaar pays in cash only, and once the money is paid. Fixed with
+ * the first item handed in; whoever has not chosen by then still can, once.
  */
 export function OwnPayoutChoice({
   eventId,
@@ -75,7 +76,13 @@ export function OwnPayoutChoice({
               )}
               {locked && (
                 <p className="mt-1 text-muted-foreground">
-                  {t(locked === 'cash' ? 'payoutChoice.lockedCash' : 'payoutChoice.lockedExported')}
+                  {t(
+                    locked === 'cash'
+                      ? 'payoutChoice.lockedCash'
+                      : locked === 'exported'
+                        ? 'payoutChoice.lockedExported'
+                        : 'payoutChoice.lockedHandedIn'
+                  )}
                 </p>
               )}
             </div>

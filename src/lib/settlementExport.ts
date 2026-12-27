@@ -26,25 +26,47 @@ function formatDate(timestamp: number, withTime = false): string {
 const number = (value: number | undefined) => (value !== undefined ? String(value) : '–');
 const sum = <T>(rows: T[], get: (row: T) => number) => rows.reduce((a, row) => a + get(row), 0);
 
-/**
- * The column of the fee cap at every event with a cap (#301), so its layout does not
- * change once the first seller gets fees back; a credit without a cap still shows.
- */
-const capCredit = (seller: SettlementSeller) => seller.feeCapCredit ?? 0;
-export const hasCapColumn = ({ event, sellers }: Pick<SettlementExport, 'event' | 'sellers'>) =>
-  event.maxFeesPerSeller !== undefined || sellers.some((seller) => capCredit(seller) > 0);
-/** Index of the fee cap column, right after the intake fee */
-const CAP_COLUMN = 6;
-function withCap(row: string[], cap: boolean, value: string): string[] {
-  return cap ? [...row.slice(0, CAP_COLUMN), value, ...row.slice(CAP_COLUMN)] : row;
-}
+type Settled = Pick<SettlementExport, 'event' | 'sellers'>;
+
+/** Columns only some bazaars need, after the item fee; with them the payout adds up */
+export const EXTRA_COLUMNS = {
+  /** At every event with a cap (#301), so the layout does not change with the first credit */
+  feeCap: {
+    value: (seller: SettlementSeller) => seller.feeCapCredit ?? 0,
+    always: ({ event }: Settled) => event.maxFeesPerSeller !== undefined,
+  },
+  prepaidFee: {
+    value: (seller: SettlementSeller) => seller.prepaidFee ?? 0,
+    always: () => false,
+  },
+  payoutRounding: {
+    value: (seller: SettlementSeller) => seller.payoutRounding ?? 0,
+    always: () => false,
+  },
+};
+export type ExtraColumn = keyof typeof EXTRA_COLUMNS;
+
+export const extraColumns = (settlement: Settled): ExtraColumn[] =>
+  (Object.keys(EXTRA_COLUMNS) as ExtraColumn[]).filter(
+    (key) =>
+      EXTRA_COLUMNS[key].always(settlement) ||
+      settlement.sellers.some((seller) => Math.abs(EXTRA_COLUMNS[key].value(seller)) > 0.005)
+  );
+
+/** Index of the extra columns, right after the item fee */
+const EXTRA_AT = 6;
+const withExtras = (row: string[], extras: string[]) => [
+  ...row.slice(0, EXTRA_AT),
+  ...extras,
+  ...row.slice(EXTRA_AT),
+];
 
 /** The bazaar has fee groups (#302): the CSV gets a column, the PDF names it with the seller */
 export const hasGroupColumn = ({ event, sellers }: Pick<SettlementExport, 'event' | 'sellers'>) =>
   !!event.feeGroups || sellers.some((seller) => seller.feeGroup);
 
-export function sellerHeaders(cap = false, group = false): string[] {
-  const headers = withCap(
+export function sellerHeaders(extras: ExtraColumn[] = [], group = false): string[] {
+  const headers = withExtras(
     [
       text('number'),
       text('seller'),
@@ -55,8 +77,7 @@ export function sellerHeaders(cap = false, group = false): string[] {
       text('payout'),
       text('paid'),
     ],
-    cap,
-    text('feeCap')
+    extras.map((key) => text(key))
   );
   return group ? [...headers, text('feeGroup')] : headers;
 }
@@ -67,12 +88,12 @@ export function sellerHeaders(cap = false, group = false): string[] {
  */
 export function sellerRows(
   sellers: SettlementSeller[],
-  cap = false,
+  extras: ExtraColumn[] = [],
   group: 'column' | 'name' | false = false
 ): string[][] {
   return sellers.map((seller) => {
     const name = sellerName(seller);
-    const row = withCap(
+    const row = withExtras(
       [
         number(seller.sellerNumber),
         group === 'name' && seller.feeGroup ? `${name} (${seller.feeGroup})` : name,
@@ -81,17 +102,16 @@ export function sellerRows(
         formatPrice(seller.commission),
         formatPrice(seller.intakeFee),
         formatPrice(seller.payout),
-        seller.paid ? text('yes') : text('no'),
+        text(seller.paid ? (seller.paidByTransfer ? 'transferred' : 'yes') : 'no'),
       ],
-      cap,
-      formatPrice(capCredit(seller))
+      extras.map((key) => formatPrice(EXTRA_COLUMNS[key].value(seller)))
     );
     return group === 'column' ? [...row, seller.feeGroup ?? ''] : row;
   });
 }
 
-function sellerTotals(sellers: SettlementSeller[], cap: boolean): string[] {
-  return withCap(
+function sellerTotals(sellers: SettlementSeller[], extras: ExtraColumn[]): string[] {
+  return withExtras(
     [
       '',
       text('total'),
@@ -102,8 +122,7 @@ function sellerTotals(sellers: SettlementSeller[], cap: boolean): string[] {
       formatPrice(sum(sellers, (s) => s.payout)),
       '',
     ],
-    cap,
-    formatPrice(sum(sellers, capCredit))
+    extras.map((key) => formatPrice(sum(sellers, EXTRA_COLUMNS[key].value)))
   );
 }
 
@@ -160,9 +179,16 @@ function saleTotals(sales: SettlementSale[]): string[] {
 }
 
 /** Column widths in mm on A4 landscape (297 mm minus margins). */
-export const SELLER_COLUMNS = [12, 50, 90, 25, 25, 28, 25, 22];
-/** With the fee cap column the address makes room */
-export const SELLER_COLUMNS_CAP = [12, 50, 65, 25, 25, 28, 25, 25, 22];
+export function sellerColumns(extras = 0): number[] {
+  const seller = extras > 2 ? 40 : 50;
+  // The address makes room for the extra columns
+  return withExtraWidths([12, seller, 140 - seller - 23 * extras, 25, 25, 28, 25, 22], extras);
+}
+const withExtraWidths = (row: number[], extras: number) => [
+  ...row.slice(0, EXTRA_AT),
+  ...Array<number>(extras).fill(23),
+  ...row.slice(EXTRA_AT),
+];
 export const SALE_COLUMNS = [32, 12, 70, 45, 22, 24, 24, 22, 26];
 const MARGIN = 10;
 
@@ -198,13 +224,13 @@ export function buildSettlementPdf(settlement: SettlementExport): jsPDF {
   };
 
   let y = section(text('sellers', { count: sellers.length }), 26);
-  const cap = hasCapColumn(settlement);
+  const extras = extraColumns(settlement);
   y = drawTable(doc, {
-    columns: cap ? SELLER_COLUMNS_CAP : SELLER_COLUMNS,
-    headers: sellerHeaders(cap),
+    columns: sellerColumns(extras.length),
+    headers: sellerHeaders(extras),
     rows: [
-      ...sellerRows(sellers, cap, hasGroupColumn(settlement) && 'name'),
-      sellerTotals(sellers, cap),
+      ...sellerRows(sellers, extras, hasGroupColumn(settlement) && 'name'),
+      sellerTotals(sellers, extras),
     ],
     y,
     margin: MARGIN,
@@ -225,11 +251,11 @@ export function downloadSettlementPdf(settlement: SettlementExport) {
 }
 
 export function sellersCsv(settlement: SettlementExport): string {
-  const cap = hasCapColumn(settlement);
+  const extras = extraColumns(settlement);
   const group = hasGroupColumn(settlement);
   return toCsv([
-    sellerHeaders(cap, group),
-    ...sellerRows(settlement.sellers, cap, group && 'column'),
+    sellerHeaders(extras, group),
+    ...sellerRows(settlement.sellers, extras, group && 'column'),
   ]);
 }
 

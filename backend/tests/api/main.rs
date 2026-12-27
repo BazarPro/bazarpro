@@ -24,6 +24,7 @@ mod event_seller;
 mod events;
 mod feature_flags;
 mod fee_groups;
+mod fee_payments;
 mod helper_permissions;
 mod helpers_only;
 mod import;

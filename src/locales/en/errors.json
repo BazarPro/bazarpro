@@ -122,8 +122,8 @@
     "extraDatesTooMany": "A bazaar can have at most {{max}} further dates.",
     "extraDateText": "Every further date needs a name. Name and place can have at most {{max}} characters.",
     "extraDateEnd": "“{{label}}”: The end must be after the start.",
-    "feesOnlyLower": "Since sellers have registered, commission, minimum commission, intake fee and fee cap can only be lowered.",
-    "intakeFeeRange": "The intake fee must be between 0 and 100 €.",
+    "feesOnlyLower": "Since sellers have registered, commission, minimum commission, item fee and fee cap can only be lowered.",
+    "intakeFeeRange": "The item fee must be between 0 and 100 €.",
     "minCommissionRange": "The minimum commission must be between 0 and 100 €.",
     "invalidLocationCategory": "Invalid location category for this bazaar.",
     "itemLimitInvalid": "The item limit must be a whole number from 1.",
@@ -139,7 +139,7 @@
     "pastNoEdit": "Past bazaars can no longer be edited.",
     "rejectionReasonRequired": "Please give a reason for the rejection.",
     "runningNoDate": "The date cannot be changed during the bazaar.",
-    "runningNoFees": "Commission, intake fee and fee cap cannot be changed during the bazaar.",
+    "runningNoFees": "Commission, item fee and fee cap cannot be changed during the bazaar.",
     "directSaleLocked": "Sales are already booked. Direct sale can no longer be switched on or off.",
     "runningNoVisibility": "The visibility cannot be changed during the bazaar.",
     "accessCodeRequired": "This visibility needs an access code.",
@@ -204,7 +204,8 @@
     "noBanAdmin": "Administrators cannot be suspended.",
     "noBanSelf": "You cannot suspend yourself.",
     "noDeleteSelf": "Delete your own account in your profile.",
-    "reasonRequired": "Please give a reason. It will be sent to the person concerned."
+    "reasonRequired": "Please give a reason. It will be sent to the person concerned.",
+    "noBanWalkIn": "This seller has no account to block."
   },
   "notFound": {
     "accountByEmail": "No account found with the email address {{email}}.",
@@ -343,7 +344,8 @@
     "addressMissing": "This bazaar keeps a record of its sellers. Enter the seller’s street, postal code and town first.",
     "detailsRecorded": "Name and address are already recorded for the proof and can no longer be changed.",
     "unregisterPast": "Nobody can be unregistered after the bazaar.",
-    "unregisterMessageTooLong": "The message may be at most {{max}} characters long."
+    "unregisterMessageTooLong": "The message may be at most {{max}} characters long.",
+    "walkInHasItems": "The bazaar has already accepted items from this seller, so they can no longer be deleted."
   },
   "payout": {
     "notOffered": "This bazaar only pays out in cash.",
@@ -355,7 +357,11 @@
     "organizerOnly": "Only the organizer can create the file for the bank.",
     "payer": "Enter the account the money is transferred from.",
     "nothing": "There is nothing to transfer right now.",
-    "changed": "Something has changed in the meantime. Check the number and total, then create the file again."
+    "changed": "Something has changed in the meantime. Check the number and total, then create the file again.",
+    "handedIn": "How you get your money is fixed once you have handed in your first item. Please contact the organizer if something needs to change.",
+    "inFile": "This money is already in a file for the bank. First confirm that the transfer will not be carried out, otherwise the seller gets it twice.",
+    "bookOrganizerOnly": "Only the organizer can book transfers.",
+    "fileGone": "This file no longer exists."
   },
   "settings": {
     "domainFormat": "Please enter the domain without https://, e.g. bazaar.example.org.",
@@ -380,7 +386,9 @@
     "notPublished": "The bazaar is not published yet. Invitations go out after that.",
     "sellsAlready": "This person already sells at this bazaar or has accepted their invitation.",
     "noNumbers": "Seller numbers are only reserved if this bazaar prints them on its labels.",
-    "numbersUntil": "Please choose a time in the future and before the bazaar ends."
+    "numbersUntil": "Please choose a time in the future and before the bazaar ends.",
+    "walkInOnly": "This invitation only works for sellers without an account.",
+    "sellsWithAccount": "You already sell at this bazaar with this account. Please ask the team on site for help."
   },
   "bazaarAlert": {
     "unknownPlace": "We don’t know this place. Try the postal code.",
@@ -503,5 +511,11 @@
   "demoTools": {
     "unavailable": "This demo tool is not available here.",
     "tooFar": "A bazaar cannot be moved further than {{days}} days from today."
+  },
+  "feePayment": {
+    "notPrepaid": "At this bazaar the fee is not paid in advance.",
+    "nothingDue": "No fee is due.",
+    "changed": "The fee has changed in the meantime. Check the amount and confirm again.",
+    "staffOnly": "The organizer has not given you the right to collect fees. Ask them if you are supposed to do it."
   }
 }

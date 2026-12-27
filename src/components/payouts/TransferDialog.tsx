@@ -102,7 +102,6 @@ export function TransferDialog({
   const [changePayer, setChangePayer] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const now = useNowPassing([overview.endDate]);
 
   const over = overview.endDate <= now;
@@ -134,10 +133,14 @@ export function TransferDialog({
         new Blob([file.xml], { type: 'application/xml' }),
         `${fileSlug(t('payouts.transfer.fileName'), overview.title)}-${file.messageId}.xml`
       );
-      setDone(true);
       setAgain(false);
       setChangePayer(false);
       setPayer({ holder: '', iban: '' });
+      onOpenChange(false);
+      toast.success(t('payouts.transfer.done'), {
+        description: t('payouts.transfer.doneText'),
+        duration: 12_000,
+      });
     } catch (error) {
       toast.error(t('payouts.transfer.failed'), {
         description: getUserFacingErrorMessage(error),
@@ -148,24 +151,13 @@ export function TransferDialog({
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setDone(false);
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('payouts.transfer.title')}</DialogTitle>
           <DialogDescription>{t('payouts.transfer.text')}</DialogDescription>
         </DialogHeader>
 
-        {done && (
-          <Notice variant="success" role="status" title={t('payouts.transfer.done')}>
-            {t('payouts.transfer.doneText')}
-          </Notice>
-        )}
         {!over && (
           <Notice>
             {t('payouts.transfer.notOver', { time: formatDateTimeDE(overview.endDate) })}
@@ -269,31 +261,6 @@ export function TransferDialog({
                   t(payout.paidByTransfer ? 'payouts.byTransfer' : 'payouts.inCash')
                 }
               />
-            </Fold>
-          )}
-          {overview.exports.length > 0 && (
-            <Fold title={t('payouts.transfer.files', { count: overview.exports.length })}>
-              <ul className="space-y-2 text-sm" data-testid="payout-exports">
-                {overview.exports.map((file) => (
-                  <li key={file._id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0">
-                      {formatDateTimeDE(file.createdAt)}
-                      <span className="block text-xs text-muted-foreground">
-                        {[
-                          file.createdBy,
-                          t('payouts.transfer.count', { count: file.payments }),
-                          file.messageId,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap tabular-nums">
-                      {formatPrice(file.total)} €
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </Fold>
           )}
         </div>

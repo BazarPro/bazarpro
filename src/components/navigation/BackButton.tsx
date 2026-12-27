@@ -13,12 +13,15 @@ interface BackButtonProps extends Omit<React.ComponentProps<typeof Button>, 'onC
   fallbackPath?: string;
   onBack?: () => void;
   title?: string;
+  /** Just the arrow, in front of the title of a page */
+  arrowOnly?: boolean;
 }
 
 export function BackButton({
   fallbackPath = '/',
   onBack,
   title,
+  arrowOnly = false,
   className,
   ...buttonProps
 }: BackButtonProps) {
@@ -46,6 +49,22 @@ export function BackButton({
   };
 
   const ariaLabel = buttonProps['aria-label'] ?? t('actions.back');
+
+  if (arrowOnly) {
+    return (
+      <Button
+        variant="ghost"
+        size="icon"
+        {...buttonProps}
+        className={cn('-ml-2 shrink-0', className)}
+        aria-label={ariaLabel}
+        title={ariaLabel}
+        onClick={handleBack}
+      >
+        <ArrowLeft className="size-5" />
+      </Button>
+    );
+  }
 
   return (
     <Button

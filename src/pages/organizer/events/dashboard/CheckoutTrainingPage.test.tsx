@@ -18,7 +18,9 @@ const out = vi.hoisted(() => ({
   solo: vi.fn(),
   labels: vi.fn(async () => {}),
 }));
+vi.mock('../../../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock('../../../../lib/api/react', () => ({
+  useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
   useQuery: vi.fn(),
   useIsFromDevice: vi.fn(() => false),
   useConnected: () => true,

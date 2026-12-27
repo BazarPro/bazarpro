@@ -23,7 +23,7 @@ export function VolunteerPage() {
   if (!event.features?.volunteerPlan) {
     return (
       <div className="page-wide space-y-6">
-        <PageHeader title={t('features.volunteerPlan')} />
+        <PageHeader back={`/events/view/${eventId}`} title={t('features.volunteerPlan')} />
         <div className="space-y-4 rounded-xl border bg-card p-8 text-center text-sm">
           <p className="mx-auto max-w-lg text-muted-foreground">{t('features.volunteerPlanOff')}</p>
           <Button asChild>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { sellerPath } from '../../../../lib/sellerPath';
 import { BellRing, FileSpreadsheet, History, Plus, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -148,6 +149,7 @@ export function RegularSellersPage() {
   return (
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
+        trail={[{ label: t('sellers.title'), to: `/events/view/${eventId}/sellers` }]}
         title={t('regulars.title')}
         description={t(
           together
@@ -259,7 +261,7 @@ export function RegularSellersPage() {
                       <span className="min-w-0 flex-1">
                         {entry.userId ? (
                           <Link
-                            to={`/events/view/${eventId}/products?vendor=${entry.userId}`}
+                            to={sellerPath(eventId, entry.userId)}
                             className="block truncate font-medium hover:underline"
                           >
                             {name || entry.email}

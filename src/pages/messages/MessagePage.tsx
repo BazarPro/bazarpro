@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/page-header';
 import { dateLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
+import { myBazaarPath } from '../../lib/myBazaarPath';
 import type { Id } from '../../lib/api/types';
 
 /** A message with files: the mail leads here, after the login if need be. */
@@ -34,7 +35,14 @@ export function MessagePage() {
 
   return (
     <div className="page-narrow space-y-6">
-      <PageHeader title={t('message.title')} description={message.eventTitle} />
+      <PageHeader
+        trail={[
+          { label: t('menu.myBazaars'), to: '/my-bazaars' },
+          { label: message.eventTitle, to: myBazaarPath(message.eventId) },
+        ]}
+        title={t('message.title')}
+        description={message.eventTitle}
+      />
       <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
         <BroadcastMessage {...message}>
           {new Date(message.createdAt).toLocaleString(dateLocale(), {
@@ -44,7 +52,7 @@ export function MessagePage() {
         </BroadcastMessage>
       </section>
       <Button asChild variant="outline">
-        <Link to={`/public-events/${message.eventId}`}>{t('message.toEvent')}</Link>
+        <Link to={myBazaarPath(message.eventId)}>{t('message.toEvent')}</Link>
       </Button>
     </div>
   );

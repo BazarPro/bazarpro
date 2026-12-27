@@ -70,6 +70,7 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "eventProducts.updateProductStatus" => update_product_status);
     register!(registry, Mutation "eventProducts.markAllVendorProductsAvailable" => mark_all_vendor_products_available);
     register!(registry, Mutation "eventProducts.returnLeftovers" => return_leftovers);
+    register!(registry, Mutation "eventProducts.returnToSeller" => return_to_seller);
     register!(registry, Mutation "eventProducts.undoReturn" => undo_return);
     register!(registry, Mutation "eventProducts.rejectNotHandedIn" => reject_not_handed_in);
     register!(registry, Mutation "eventProducts.undoRejection" => undo_rejection);
@@ -1166,7 +1167,10 @@ async fn update_product_status(ctx: &mut Ctx, args: StatusArgs) -> AppResult<Uui
     sales::assert_settlement_open(&event)?;
     let product = docs::product(ctx.conn(), relation.product_id).await?;
     if let Some(product) = &product {
-        assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
+        // Handing over has rules of its own: `give_back`
+        if args.status != Status::Returned {
+            assert_vendor_not_paid_out(ctx.conn(), relation.event_id, product.vendor_id).await?;
+        }
         // The intake checks a self-declared fee group first (#302)
         if args.status == Status::Available && relation.status == "announced" {
             fee_groups::assert_group_decided(ctx.conn(), &event, product.vendor_id).await?;
@@ -1312,31 +1316,37 @@ async fn mark_all_vendor_products_available(
     ctx: &mut Ctx,
     args: AcceptAllArgs,
 ) -> AppResult<Updated> {
-    let (event, vendor) = (args.event_id.0, args.vendor_id.0);
-    require_permission(ctx, event, Permission::Intake).await?;
-    assert_vendor_not_paid_out(ctx.conn(), event, vendor).await?;
-    {
-        let event = docs::require_event(ctx, event).await?;
-        fee_groups::assert_group_decided(ctx.conn(), &event, vendor).await?;
-        assert_address_known(ctx.conn(), &event, vendor).await?;
-    }
-    let seen: Option<Vec<Uuid>> = args
+    require_permission(ctx, args.event_id.0, Permission::Intake).await?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
+    let seen = args
         .seen_product_ids
         .map(|ids| ids.into_iter().map(|id| id.0).collect());
+    let updated_count = accept_announced(ctx, &event, args.vendor_id.0, seen).await?;
+    Ok(Updated { updated_count })
+}
+
+/// The intake of the seller's announced items, all of them or only `seen`; the right to it is
+/// the caller's to check. Returns how many it took in.
+pub async fn accept_announced(
+    ctx: &mut Ctx,
+    event: &Event,
+    vendor: Uuid,
+    seen: Option<Vec<Uuid>>,
+) -> AppResult<i64> {
+    assert_vendor_not_paid_out(ctx.conn(), event.id, vendor).await?;
+    fee_groups::assert_group_decided(ctx.conn(), event, vendor).await?;
+    assert_address_known(ctx.conn(), event, vendor).await?;
     let products: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "UPDATE event_products ep SET status = 'available' FROM products p
          WHERE ep.product_id = p.id AND ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'announced'
            AND ($3::uuid[] IS NULL OR p.id = ANY($3))
-         RETURNING p.id", event, vendor, seen);
+         RETURNING p.id", event.id, vendor, seen);
     if !products.is_empty() {
-        let event = docs::require_event(ctx, event).await?;
-        record_offers(ctx.conn(), &event, vendor, &products).await?;
+        record_offers(ctx.conn(), event, vendor, &products).await?;
     }
     for product in &products {
-        touch_listing(ctx, event, *product, vendor);
+        touch_listing(ctx, event.id, *product, vendor);
     }
-    Ok(Updated {
-        updated_count: products.len() as i64,
-    })
+    Ok(products.len() as i64)
 }
 
 #[derive(Deserialize)]
@@ -1375,6 +1385,54 @@ async fn return_leftovers(ctx: &mut Ctx, args: LeftoverArgs) -> AppResult<Leftov
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReturnToSellerArgs {
+    event_id: Id,
+    seller_id: Id,
+    /// Of the items those the team keeps as a donation (#423)
+    #[serde(default)]
+    donated_product_ids: Vec<Id>,
+}
+
+/// The seller is here and takes everything along that did not sell, also what the cron had
+/// marked as returned. Only the items: the money is settled on its own, e.g. by transfer.
+async fn return_to_seller(ctx: &mut Ctx, args: ReturnToSellerArgs) -> AppResult<Returned> {
+    let (event_id, seller) = (args.event_id.0, args.seller_id.0);
+    let by = require_permission(ctx, event_id, Permission::Return).await?;
+    let event = docs::require_event(ctx, event_id).await?;
+    sales::assert_settlement_open(&event)?;
+    let donated: Vec<Uuid> = args
+        .donated_product_ids
+        .into_iter()
+        .map(|id| id.0)
+        .collect();
+    donations::donate(ctx, &event, &donated, by, None).await?;
+    let items: Vec<Uuid> = sql_scalar!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT ep.id FROM event_products ep JOIN products p ON p.id = ep.product_id
+         WHERE ep.event_id = $1 AND p.vendor_id = $2
+           AND (ep.status = 'available'
+                OR (ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL
+                    AND ep.missing_at IS NULL))",
+        event_id,
+        seller
+    );
+    let by = GivesBack::Team {
+        seller,
+        items: &items,
+    };
+    Ok(Returned {
+        returned: give_back(ctx, event_id, by).await?.len(),
+    })
+}
+
+#[derive(Serialize)]
+struct Returned {
+    returned: usize,
+}
+
 /// Who gives items back to their sellers. It decides which items may go and how they are
 /// marked; everything else about a return is the same, see `give_back`.
 pub enum GivesBack<'a> {
@@ -1399,8 +1457,8 @@ pub struct GivenBack {
     pub title: String,
 }
 
-/// The one way items go back to their sellers. Not those of sellers already paid out, whose
-/// settlement is final: the team is told when it hands some over, the rest skips them. What
+/// The one way items go back to their sellers. Not those of sellers already paid out in cash,
+/// whose settlement is final (money on the account says nothing about the items): the team is told when it hands some over, the rest skips them. What
 /// only the cron returned can still be handed over (`event_roles::is_handover_closed`). Open
 /// offers and reservations of the items end. The caller checks the rights.
 pub async fn give_back(ctx: &mut Ctx, event: Uuid, by: GivesBack<'_>) -> AppResult<Vec<GivenBack>> {
@@ -1453,7 +1511,8 @@ pub async fn give_back(ctx: &mut Ctx, event: Uuid, by: GivesBack<'_>) -> AppResu
                AND ($3::uuid IS NULL OR p.vendor_id = $3)
                AND ($4 OR ($5 AND ep.auto_returned_at IS NOT NULL)
                  OR NOT EXISTS (SELECT 1 FROM event_sellers s
-                 WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received))
+                 WHERE s.event_id = ep.event_id AND s.user_id = p.vendor_id AND s.payout_received
+                   AND NOT s.paid_by_transfer))
              RETURNING ep.id, p.id AS product_id, p.vendor_id AS seller_id, p.title"
         )),
         event,
@@ -1606,7 +1665,10 @@ async fn notify_rejected(
     titles: &[String],
 ) -> AppResult<()> {
     let count = titles.len() as i64;
-    let (event_title, path) = (event.title.clone(), format!("/public-events/{}", event.id));
+    let (event_title, path) = (
+        event.title.clone(),
+        notifications::own_bazaar_path(event.id),
+    );
     notifications::notify_user_at_event(
         ctx,
         vendor,
@@ -1711,7 +1773,7 @@ async fn notify_rejection_undone(ctx: &mut Ctx, event: &Event, product: &Product
     let (event_title, title, path) = (
         event.title.clone(),
         product.title.clone(),
-        format!("/public-events/{}", event.id),
+        notifications::own_bazaar_path(event.id),
     );
     notifications::notify_user(
         ctx,

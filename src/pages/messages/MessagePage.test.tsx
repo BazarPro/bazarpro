@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { useQuery } from '../../lib/api/react';
 import { MessagePage } from './MessagePage';
 
+vi.mock('../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
 vi.mock('../../lib/api/react', () => ({
+  useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
   useQuery: vi.fn(),
   useApiClient: () => ({ documentUrl: (id: string) => `/api/documents/${id}` }),
 }));
@@ -32,14 +34,14 @@ describe('MessagePage', () => {
       createdAt: 0,
       attachments: [{ _id: 'd1', title: 'Plan', contentType: 'application/pdf', size: 2048 }],
     });
-    expect(screen.getByText('Kinderbasar')).toBeInTheDocument();
+    expect(screen.getAllByText('Kinderbasar')).not.toHaveLength(0);
     expect(await screen.findByRole('link', { name: /^Plan/ })).toHaveAttribute(
       'href',
       '/api/documents/d1'
     );
     expect(screen.getByRole('link', { name: 'Zum Basar' })).toHaveAttribute(
       'href',
-      '/public-events/e1'
+      '/my-bazaars/e1'
     );
   });
 

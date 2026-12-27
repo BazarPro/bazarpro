@@ -16,6 +16,7 @@ import { Notice } from '../ui/notice';
 export function DiscountPhase({
   event,
   forSeller = false,
+  onDismiss,
   className,
 }: {
   event: {
@@ -27,6 +28,8 @@ export function DiscountPhase({
   };
   /** The one who can lower the prices, with the way to the items */
   forSeller?: boolean;
+  /** For the team: closes the notice */
+  onDismiss?: () => void;
   className?: string;
 }) {
   const { t } = useTranslation('events');
@@ -59,7 +62,7 @@ export function DiscountPhase({
       {t('discountPhase.seller')}
     </Notice>
   ) : (
-    <Notice icon={Percent} className={className} data-testid="discount-phase">
+    <Notice icon={Percent} className={className} onDismiss={onDismiss} data-testid="discount-phase">
       <span className="font-medium">{title}</span>{' '}
       <InfoTip className="text-current">{t('discountPhase.info')}</InfoTip>
     </Notice>

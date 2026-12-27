@@ -38,10 +38,8 @@ test('settlement with a least commission', async ({ page }) => {
   await snap(page, 'fees-settings-locked');
 
   await page.goto(`${bazaar}/sellers`);
-  await page.getByText('Hanna Händler').filter({ visible: true }).first().click();
-  await page.getByRole('link', { name: 'Abrechnung öffnen' }).click();
-  await expect(page).toHaveURL(/vendor=/);
-  await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
+  await page.getByRole('link', { name: 'Hanna Händler' }).filter({ visible: true }).click();
+  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
   await expect(page.getByText(/^Provision \(/)).toBeVisible();
   await snap(page, 'fees-settlement');
 });

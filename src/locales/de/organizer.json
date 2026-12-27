@@ -215,7 +215,7 @@
     "questionsText": "Käufer stellen öffentlich Fragen zu einem Artikel, der Verkäufer antwortet. Die Antworten sehen alle, das spart doppelte Fragen.",
     "photosOptional": "Artikel ohne Foto erlauben",
     "volunteerPlan": "Helferplan",
-    "volunteerPlanText": "Plane Schichten und Mitbringlisten. Verkäufer tragen sich auf der Basarseite selbst ein. Der Helferplan steht danach im Menü des Basars. Ausschalten geht nur, solange niemand eingetragen ist.",
+    "volunteerPlanText": "Plane Schichten und Mitbringlisten. Verkäufer tragen sich unter „Meine Basare“ selbst ein. Der Helferplan steht danach im Menü des Basars. Ausschalten geht nur, solange niemand eingetragen ist.",
     "volunteerPlanOff": "Der Helferplan ist für diesen Basar ausgeschaltet. Mit ihm planst du Schichten und Mitbringlisten, für die sich Verkäufer selbst eintragen.",
     "volunteerPlanOpen": "In den Einstellungen einschalten",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
@@ -231,9 +231,9 @@
     "maxItems": "Artikel pro Verkäufer (optional)",
     "unlimited": "unbegrenzt",
     "maxItemsHint": "Begrenzt, wie viele Artikel ein Verkäufer anmelden kann – damit Annahme und Platz reichen.",
-    "intakeFee": "Annahmegebühr pro Artikel in € (optional)",
+    "intakeFee": "Artikelgebühr in € (optional)",
     "none": "keine",
-    "intakeFeeHint": "Feste Gebühr für jeden angenommenen Artikel, auch wenn er nicht verkauft wird – zum Beispiel 3 € pro Rad. Sie wird bei der Abrechnung von der Auszahlung abgezogen, zusätzlich zur Provision. Sobald sich der erste Verkäufer angemeldet hat, kannst du sie nur noch senken.",
+    "intakeFeeHint": "Ein fester Betrag pro Artikel, zusätzlich zur Provision oder statt ihr, zum Beispiel 3 € pro Rad. Sobald sich der erste Verkäufer angemeldet hat, kannst du ihn nur noch senken.",
     "minCommission": "Mindestprovision in € (optional)",
     "minCommissionHint": "Lohnt sich bei vielen Kleinteilen: Mit 10 % und mindestens 0,50 € behältst du bis 5 € pauschal 0,50 € pro verkauftem Artikel, darüber 10 %. Nie mehr als der Verkaufspreis; für unverkaufte Artikel fällt nichts an.",
     "minCommissionLater": "Sobald sich der erste Verkäufer angemeldet hat, kannst du sie nur noch senken.",
@@ -298,7 +298,7 @@
     "maxItemsTotalHint": "Begrenzt die Artikel aller Verkäufer zusammen, z. B. auf das, was in die Halle passt. Verkäufer sehen, wie viele Plätze noch frei sind. Senkst du die Grenze, bleiben angemeldete Artikel dabei.",
     "maxFees": "Gebühren-Deckel pro Verkäufer in € (optional)",
     "noCap": "kein Deckel",
-    "maxFeesHint": "Ein Verkäufer zahlt insgesamt höchstens so viel Provision und Annahmegebühr, z. B. 20 € bei teuren Rädern. Was darüber liegt, geht bei der Abrechnung an ihn zurück. Beim Direktverkauf nimmt die Kasse dann keine Provision mehr.",
+    "maxFeesHint": "Ein Verkäufer zahlt insgesamt höchstens so viel Provision und Artikelgebühr, z. B. 20 € bei teuren Rädern. Was darüber liegt, geht bei der Abrechnung an ihn zurück. Beim Direktverkauf nimmt die Kasse dann keine Provision mehr.",
     "maxFeesLater": "Sobald sich der erste Verkäufer angemeldet hat, kannst du ihn nur noch senken.",
     "feeExample": "Rechenbeispiel für Verkäufer",
     "feeExampleHint": "Die Bedingungen rechnen ein Beispiel, das zur Art des Basars passt, z. B. ein Rad für 150 € statt sechs Teile für je 5 €.",
@@ -324,7 +324,19 @@
     },
     "labelMarkSellerNumber": "Verkäufernummer dieses Basars",
     "labelMarkSellerNumberHint": "Helfer sortieren nach der Nummer zurück. Stammverkäufer behalten ihre Nummer, auch beim Import aus einem anderen Programm.",
-    "labelMarkSellerNumberWarning": "Diese Etiketten gelten nur bei diesem Basar. Für jeden anderen müssen Verkäufer neue drucken. Mit Universal-Etiketten entfällt das."
+    "labelMarkSellerNumberWarning": "Diese Etiketten gelten nur bei diesem Basar. Für jeden anderen müssen Verkäufer neue drucken. Mit Universal-Etiketten entfällt das.",
+    "intakeFeeMode": "Artikelgebühr fällt an",
+    "intakeFeeModeAccepted": "für jeden abgegebenen Artikel",
+    "intakeFeeModeSold": "nur für verkaufte Artikel",
+    "intakeFeeModePrepaid": "vorab bei der Abgabe",
+    "intakeFeeModeHint": "Für jeden abgegebenen Artikel: Die Gebühr wird vom Erlös abgezogen. Wer zu wenig verkauft, zahlt bei der Abrechnung nach. Nur für verkaufte Artikel: Wer nichts verkauft, zahlt nichts. Vorab bei der Abgabe: Das Team kassiert die Gebühr bei der Annahme. Wer dann nichts verkauft, muss nicht mehr abgerechnet werden.",
+    "rounding": "Barauszahlungen runden",
+    "roundingText": "Damit niemand Centbeträge auszahlen muss. Gerundet wird nur, was bar an Verkäufer geht. Überweisungen und offene Gebühren bleiben genau. Der Unterschied steht in jeder Abrechnung.",
+    "roundingMode": "Richtung",
+    "roundingNearest": "kaufmännisch",
+    "roundingDown": "ab, zugunsten des Basars",
+    "roundingUp": "auf, zugunsten der Verkäufer",
+    "roundingStep": "Auf volle"
   },
   "categoryLimits": {
     "title": "Grenzen für einzelne Kategorien (optional)",
@@ -383,8 +395,8 @@
     "intro": "Hier siehst du, wie voll es wird, und hakst ab, wer da ist.",
     "about": {
       "entry": "Besucher reservieren mit Name und E-Mail über einen Link, ohne Konto.",
-      "dropoff": "Angemeldete Verkäufer buchen eine Zeit auf der Seite des Basars.",
-      "pickup": "Angemeldete Verkäufer buchen eine Zeit auf der Seite des Basars."
+      "dropoff": "Angemeldete Verkäufer buchen eine Zeit unter „Meine Basare“.",
+      "pickup": "Angemeldete Verkäufer buchen eine Zeit unter „Meine Basare“."
     },
     "emptyTeam": "Der Veranstalter hat noch keine Zeitfenster angelegt.",
     "nobodyBooks": "Noch keine Zeitfenster. Ohne sie kann hier niemand etwas buchen.",
@@ -532,9 +544,6 @@
       "now": "Jetzt dran",
       "position": "Schritt {{position}} von {{total}}"
     },
-    "qrDownload": "QR-Code der Basarseite herunterladen (PNG)",
-    "qrShort": "QR-Code",
-    "qrFailed": "Der QR-Code ließ sich nicht erstellen.",
     "volunteersTile": "Helferplan",
     "again": {
       "title": "Bereit für den nächsten?",
@@ -580,14 +589,9 @@
     "unassigned_other": "+ {{count}} einzelne Artikel",
     "toDonate_one": "{{count}} als Spende freigegeben",
     "toDonate_other": "{{count}} als Spende freigegeben",
-    "toReturn": "Rückgabe offen",
-    "toSettle": "Abrechnung offen",
-    "shortcuts": "Weitere Seiten",
-    "links": {
-      "regulars": "Stammverkäufer",
-      "receipts": "Einkäufe & Belege",
-      "compare": "Mit früherem Basar vergleichen"
-    }
+    "toReturn": "Artikel zur Rückgabe",
+    "toSettle": "Offene Verkäufer",
+    "toTransfer": "+ {{count}} per Überweisung"
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -641,7 +645,7 @@
     "donations": "Restware spenden",
     "publicCatalog": "Artikel online sichtbar",
     "maxItems": "Höchstens {{count}} Artikel pro Verkäufer",
-    "intakeFee": "Annahmegebühr {{amount}} € pro Artikel",
+    "intakeFee": "Artikelgebühr {{amount}} €",
     "minCommission": "Mindestens {{amount}} € Provision pro verkauftem Artikel",
     "labelsSmall": "Kleine Etiketten (40 pro Seite)",
     "labelsLarge": "Große Etiketten (12 pro Seite)",
@@ -664,7 +668,10 @@
     "feeGroups_other": "Gebührengruppen: {{groups}}",
     "cardPayments": "Kartenzahlung an der Kasse",
     "bankTransfer": "Auszahlung per Überweisung",
-    "labelMarkSellerNumber": "Etikett mit Verkäufernummer, nur für diesen Basar"
+    "labelMarkSellerNumber": "Etikett mit Verkäufernummer, nur für diesen Basar",
+    "intakeFeeSold": "Artikelgebühr {{amount}} €, nur bei Verkauf",
+    "intakeFeePrepaid": "Artikelgebühr {{amount}} €, bei der Abgabe",
+    "payoutRounding": "Barauszahlung auf {{step}} € gerundet"
   },
   "sellers": {
     "sortSheets": "Sortierblätter",
@@ -678,19 +685,14 @@
     "walkIn": "Verkäufer ohne Konto",
     "search": "Name, E-Mail oder Nummer",
     "searchName": "Name oder Nummer",
-    "all": "Alle",
-    "open": "Offen",
-    "paid": "Bezahlt",
     "nothingOpen": "Nichts offen",
-    "itemsLeft": "Nur Rückgabe",
     "nothingHandedIn": "Nichts abgegeben",
     "helpers": "Helfer",
     "participant": "Teilnehmer",
     "details": "Details",
-    "status": "Abrechnung",
+    "status": "Noch offen",
     "role": "Rolle",
     "noneForFilter": "Keine Einträge für diesen Filter gefunden",
-    "walkInCreated": "Vor Ort angelegt",
     "owner": "Inhaber",
     "removeHelper": "Helfer-Rechte entziehen",
     "none": "Keine Teilnehmer gefunden",
@@ -747,7 +749,6 @@
     "readmitText": "Die Person ist danach wieder Verkäufer mit ihrer bisherigen Nummer und bekommt eine E-Mail.",
     "readmitted": "{{name}} ist wieder dabei",
     "moreFor": "Weitere Aktionen für {{name}}",
-    "withoutItems": "Ohne Artikel",
     "withoutItemsBadge": "Ohne Artikel",
     "withoutItemsCount_one": "{{count}} Verkäufer hat noch keinen Artikel angemeldet.",
     "withoutItemsCount_other": "{{count}} Verkäufer haben noch keine Artikel angemeldet.",
@@ -780,17 +781,40 @@
       "cashSummary": "Kassensturz",
       "sellerData": "Verkäuferdaten"
     },
-    "regulars": "Stammverkäufer einladen"
+    "regulars": "Stammverkäufer einladen",
+    "work": {
+      "intake": "Annahme: {{count}}",
+      "fee": "Gebühr: {{amount}} €",
+      "return": "Rückgabe: {{count}}",
+      "payOut": "Bar: {{amount}} €",
+      "collect": "Zahlt noch: {{amount}} €",
+      "settle": "Abrechnung offen",
+      "transfer": "Überweisung: {{amount}} €",
+      "onTheWay": "Überweisung läuft: {{amount}} €"
+    },
+    "filter": {
+      "label": "Nach offenen Aufgaben filtern",
+      "all": "Alle",
+      "intake": "Annahme offen",
+      "fee": "Gebühr offen",
+      "return": "Rückgabe offen",
+      "payout": "Abrechnung offen",
+      "transfer": "Überweisungen",
+      "done": "Fertig",
+      "helpers": "Helfer",
+      "withoutItems": "Ohne Artikel",
+      "transferHint": "Dieses Geld kommt per Überweisung. Zahle hier nichts bar aus."
+    },
+    "settled": "Abgerechnet",
+    "onSale": "Im Verkauf"
   },
   "settle": {
     "seller": "Verkäufer",
     "paidOut": "{{amount}} € ausgezahlt",
     "transferred": "{{amount}} € überwiesen",
-    "transferTitle": "Geld überweisen",
-    "transferFirst": "Rechne erst ab, wenn die Überweisung raus ist.",
     "undoTransfer": " Das geht nur, wenn die {{amount}} € nicht überwiesen wurden oder zurückgekommen sind.",
     "transferBack": "Die {{amount}} € wurden nicht überwiesen oder sind zurück",
-    "feeReceived": "{{amount}} € Annahmegebühr von {{name}} erhalten",
+    "feeReceived": "{{amount}} € Artikelgebühr von {{name}} erhalten",
     "nothing": "Nichts auszuzahlen",
     "settled": "Abgerechnet",
     "clear": "Nichts abzurechnen",
@@ -812,12 +836,12 @@
     "goBack_one": "<b>{{count}}</b> Artikel geht an {{name}} zurück:",
     "goBack_other": "<b>{{count}}</b> Artikel gehen an {{name}} zurück:",
     "more": "… und {{count}} weitere (siehe Liste unten)",
-    "collectFee": "Annahmegebühr kassieren",
+    "collectFee": "Artikelgebühr kassieren",
     "payOut": "Geld auszahlen",
     "sold": "Verkauft ({{count}} Artikel)",
     "commission": "Provision ({{percent}} %)",
     "commissionLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel)",
-    "intakeFee": "Annahmegebühr ({{items}} × {{perItem}} €)",
+    "intakeFee": "Artikelgebühr ({{items}} × {{perItem}} €)",
     "receivedDirectly": "Direkt vom Käufer erhalten",
     "pays": "{{name}} zahlt",
     "payout": "Auszahlung",
@@ -837,7 +861,23 @@
     "stillOnSale_other": "{{count}} Artikel sind noch im Verkauf und gelten danach als zurückgegeben.",
     "undoAgain": "Danach kannst du Verkäufe und Rückgaben wieder korrigieren und rechnest am Ende erneut ab.",
     "restoreItems_one": "Auch den {{count}} Artikel wieder in den Verkauf nehmen",
-    "restoreItems_other": "Auch die {{count}} Artikel wieder in den Verkauf nehmen"
+    "restoreItems_other": "Auch die {{count}} Artikel wieder in den Verkauf nehmen",
+    "prepaid": "Artikelgebühr schon bezahlt",
+    "payoutRounding": "Gerundet",
+    "payoutRoundingInfo": "Damit ihr keine Centmünzen braucht. Überweisungen werden nicht gerundet.",
+    "goesToAccount": "Geht per Überweisung raus",
+    "onTheWay": "Überweisung ist unterwegs",
+    "notInCash": "Nicht bar auszahlen",
+    "notInFile": "Der Betrag kommt in die nächste Datei für die Bank.",
+    "inFile": "{{amount}} € stehen in der Datei für die Bank vom {{time}}. Sobald du die Datei als verbucht markierst, ist das hier erledigt.",
+    "openTransfers": "Zu den Überweisungen",
+    "bookFile": "Datei verbuchen",
+    "transferredMyself": "Schon selbst überwiesen?",
+    "transferredTitle": "{{amount}} € an {{name}} überwiesen?",
+    "transferredText": "Bestätige das nur, wenn das Geld schon von deinem Konto abgegangen ist. Danach steht {{name}} nicht mehr in der nächsten Datei für die Bank.",
+    "transferredConfirm": "Ja, ist überwiesen",
+    "returnNow_one": "{{count}} Artikel zurückgegeben",
+    "returnNow_other": "Alle {{count}} Artikel zurückgegeben"
   },
   "cash": {
     "title": "Abrechnung",
@@ -845,7 +885,7 @@
     "pending": "An Verkäufer auszuzahlen",
     "commissionAndFees": "Provision & Gebühren",
     "commission": "Provision",
-    "split": "{{commission}} € Provision + {{fees}} € Annahmegebühren",
+    "split": "{{commission}} € Provision + {{fees}} € Artikelgebühren",
     "howTitle": "So kommt der Betrag zustande",
     "income_one": "Einnahmen aus {{count}} Verkauf",
     "income_other": "Einnahmen aus {{count}} Verkäufen",
@@ -860,25 +900,24 @@
     "cardNote": "Kartenzahlungen landen auf deinem Konto, nicht in der Kasse. Vergleiche die {{amount}} € mit der Abrechnung deines Kartengeräts; dessen Gebühren sind hier nicht abgezogen.",
     "cashShort": "Die Kasse reicht für die Auszahlungen nicht aus, weil mehr mit Karte bezahlt wurde. Es fehlen {{amount}} € Bargeld.",
     "discounts": "Gegenüber den Etikettenpreisen ({{gross}} €) wurden {{discounts}} € an Rabatten und Preisnachlässen gewährt.",
-    "settlements": "Abrechnungen",
     "settlementsInfo": "Hier zählen nur Verkäufer mit Umsatz oder Gebühren. Wer nichts verkauft hat und keine Gebühr zahlt, muss nicht abgerechnet werden.",
-    "noneToSettle": "Noch niemand abzurechnen: Es gibt weder Verkäufe noch Gebühren.",
+    "noneToSettle": "Noch niemand abzurechnen.",
     "progress": "{{paid}} von {{total}} Verkäufern abgerechnet",
     "paid": "Ausgezahlt",
     "open": "Noch offen",
     "allPaid": "Alle Verkäufer sind abgerechnet. In der Kasse bleibt die Provision.",
-    "allPaidWithFees": "Alle Verkäufer sind abgerechnet. In der Kasse bleibt die Provision mit den Annahmegebühren.",
+    "allPaidWithFees": "Alle Verkäufer sind abgerechnet. In der Kasse bleibt die Provision mit den Artikelgebühren.",
     "allPaidTransferred": "Alle Verkäufer sind abgerechnet. Das überwiesene Geld ist noch in der Kasse.",
     "directNoPayout": "Direktverkauf: Die Verkäufer haben ihr Geld schon vom Käufer erhalten, es ist nichts auszuzahlen.",
-    "feesToCollect": "Noch offene Annahmegebühren",
-    "feesCollectedIncome": "Annahmegebühren von Verkäufern bezahlt",
+    "feesToCollect": "Noch offene Artikelgebühren",
+    "feesCollectedIncome": "Artikelgebühren von Verkäufern bezahlt",
     "sellersToCollect": "Müssen noch zahlen",
     "sellerNumber": "Nr. {{number}}",
     "capSplit": "− {{amount}} € zurück durch den Gebühren-Deckel",
     "settleNow": "Verkäufer abrechnen",
     "openCount": "{{count}} offen",
-    "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Annahmegebühr kostet, und zahlen die Differenz bei der Abrechnung.",
-    "keepsInfo": "Provision und Annahmegebühren bleiben beim Veranstalter.",
+    "sellersToCollectInfo": "Diese Verkäufer haben weniger verkauft, als die Artikelgebühr kostet, und zahlen die Differenz bei der Abrechnung.",
+    "keepsInfo": "Provision und Artikelgebühren bleiben beim Veranstalter.",
     "breakdown": "So setzt sich das zusammen",
     "waiting_one": "+ {{amount}} € bar aus {{count}} Verkauf, der noch nicht übertragen ist.",
     "waiting_other": "+ {{amount}} € bar aus {{count}} Verkäufen, die noch nicht übertragen sind.",
@@ -886,11 +925,14 @@
     "withWaiting": "Zusammen {{amount}} € in der Kasse",
     "waitingFirst": "Abrechnen und Export gehen erst, wenn die Verkäufe dieses Geräts übertragen sind. Das passiert von selbst, sobald Internet da ist.",
     "showWaiting": "Verkäufe ansehen",
-    "allDesksOnline": "Offline-Verkäufe anderer Geräte fehlen hier. Öffne vor dem Abrechnen alle Kassen einmal online."
+    "allDesksOnline": "Offline-Verkäufe anderer Geräte fehlen hier. Öffne vor dem Abrechnen alle Kassen einmal online.",
+    "pendingTransfer": "davon {{amount}} € per Überweisung, nicht bar",
+    "rounding": "Auszahlungen gerundet",
+    "prepaidToAccount": "Artikelgebühren auf deinem Konto",
+    "prepaidCash": "Artikelgebühren bei der Abgabe kassiert"
   },
   "payouts": {
-    "title": "Auszahlungen vorbereiten",
-    "info": "Hier bereitest du das Geld für die Verkäufer vor. Ausgezahlt ist erst, wen du unter „Verkäufer abrechnen“ abrechnest.",
+    "title": "Verkäufer abrechnen",
     "open_one": "{{count}} Verkäufer, {{amount}} €",
     "open_other": "{{count}} Verkäufer, {{amount}} €",
     "none": "Nichts offen",
@@ -912,7 +954,7 @@
     },
     "transfer": {
       "title": "Datei für die Bank",
-      "text": "Eine Datei mit allen Überweisungen für dein Online-Banking. BazarPro überweist nichts und rechnet niemanden ab.",
+      "text": "Eine Datei mit allen Überweisungen für dein Online-Banking. BazarPro selbst überweist nichts.",
       "notOver": "Herunterladen kannst du die Datei nach dem Basar, ab {{time}}.",
       "organizerOnly": "Die Datei für die Bank kann nur der Veranstalter erstellen, weil sie alle Bankverbindungen enthält.",
       "count_one": "{{count}} Überweisung",
@@ -932,12 +974,10 @@
       "cash_other": "Nicht in der Datei: {{count}} bar ({{amount}})",
       "paid_one": "Nicht in der Datei: {{count}} schon abgerechnet ({{amount}})",
       "paid_other": "Nicht in der Datei: {{count}} schon abgerechnet ({{amount}})",
-      "files_one": "{{count}} Datei bisher",
-      "files_other": "{{count}} Dateien bisher",
       "download": "Datei herunterladen",
       "creating": "Datei wird erstellt…",
       "done": "Datei erstellt",
-      "doneText": "Lade sie in deinem Online-Banking als SEPA-Sammelüberweisung hoch und gib sie dort frei. Rechne die Verkäufer danach hier ab.",
+      "doneText": "Lade sie in deinem Online-Banking als SEPA-Sammelüberweisung hoch und gib sie dort frei. Ist das Geld abgebucht, markierst du die Datei hier als verbucht.",
       "failed": "Die Datei konnte nicht erstellt werden",
       "fileName": "Ueberweisungen"
     },
@@ -981,12 +1021,18 @@
       "exported": "Steht mit {{amount}} € in der Datei für die Bank vom {{time}}.",
       "exportedCash": "Stand schon mit {{amount}} € in der Datei für die Bank vom {{time}}. Prüfe, ob das Geld schon überwiesen ist.",
       "dialogTitle": "Auszahlung an {{name}}",
-      "dialogText": "Aus Datenschutzgründen siehst du die IBAN danach nur gekürzt."
-    }
+      "dialogText": "Aus Datenschutzgründen siehst du die IBAN danach nur gekürzt.",
+      "pendingTitle": "Das Geld ist schon unterwegs",
+      "pendingText": "{{amount}} € stehen in der Datei für die Bank vom {{time}}. Änderst du die Auszahlung jetzt, bekommt die Person ihr Geld sonst doppelt.",
+      "notTransferred": "Die Bank führt diese Überweisung nicht aus"
+    },
+    "onTheWay_one": "{{count}} davon unterwegs, {{amount}} €",
+    "onTheWay_other": "{{count}} davon unterwegs, {{amount}} €",
+    "toTransfers": "Zu den Überweisungen"
   },
   "payoutChoice": {
     "title": "So bekommst du dein Geld",
-    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht.",
+    "privacy": "Deine Bankverbindung wird verschlüsselt gespeichert. Das Team sieht nur die letzten 4 Stellen der IBAN, vollständig steht sie nur in der Datei für die Bank. 90 Tage nach dem Basar wird sie gelöscht. Du kannst deine Wahl ändern, bis du den ersten Artikel abgibst.",
     "transfer": "Überweisung",
     "transferText": "Nach dem Basar aufs Konto",
     "cash": "Bar",
@@ -1001,7 +1047,8 @@
     "failed": "Das konnte nicht gespeichert werden",
     "unreadable": "Deine Bankverbindung ist nicht mehr lesbar. Melde dich beim Veranstalter.",
     "lockedExported": "Die Überweisung ist vorbereitet. Ändern kann das nur noch der Veranstalter.",
-    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter."
+    "lockedCash": "Das Geld wird bar vorbereitet. Ändern kann das nur noch der Veranstalter.",
+    "lockedHandedIn": "Seit der Abgabe deines ersten Artikels steht das fest. Ändern kann es nur noch der Veranstalter."
   },
   "cashiers": {
     "title": "Einnahmen je Kassierer",
@@ -1062,7 +1109,7 @@
   "receipts": {
     "title": "Einkäufe & Belege",
     "noAccess": "Einkäufe und Belege sehen nur Helfer mit Rechten für Kasse oder Kassenstand.",
-    "search": "Belegnummer oder Artikel suchen",
+    "search": "Artikel, Belegnummer, Verkäufer oder Kasse",
     "searchHint": "Die Belegnummer steht auf dem Beleg. Du kannst auch das Etikett eines gekauften Artikels scannen und dort „Beleg anzeigen“ wählen.",
     "count_one": "{{count}} Einkauf",
     "count_other": "{{count}} Einkäufe",
@@ -1078,7 +1125,7 @@
     "clearFilter": "Filter entfernen",
     "empty": "Noch keine Einkäufe",
     "emptySearch": "Kein Beleg gefunden",
-    "emptySearchText": "Prüfe die Nummer oder suche nach dem Titel eines gekauften Artikels.",
+    "emptySearchText": "Suche nach der Nummer, einem gekauften Artikel, dem Verkäufer oder der Kasse.",
     "items_one": "{{count}} Artikel",
     "items_other": "{{count}} Artikel",
     "more": "{{titles}} und {{count}} weitere",
@@ -1087,7 +1134,6 @@
     "partly_other": "{{count}} storniert",
     "singleBadge": "Einzelner Artikel",
     "show": "Beleg anzeigen",
-    "back": "Alle Einkäufe",
     "notFound": "Diesen Beleg gibt es bei diesem Basar nicht",
     "notFoundText": "Vielleicht wurde der Verkauf storniert oder gehört zu einem anderen Basar.",
     "receipt": "Kaufbeleg",
@@ -1109,7 +1155,15 @@
     "footnote": "Verkauft von Privatpersonen, der Basar vermittelt nur.",
     "single": "Dieser Verkauf ist älter als die Belege. Ob noch andere Artikel dazugehörten, ist nicht gespeichert.",
     "unbooked": "Bezahlt, aber kein gültiger Verkauf. Bitte in der Abrechnung klären:",
-    "file": "Beleg"
+    "file": "Beleg",
+    "pageTitle": "Beleg {{number}}",
+    "listTotal": "Preis laut Etikett",
+    "reduction": "Nachlass",
+    "seller": "Verkäufer: {{name}}",
+    "people": "Vorschläge",
+    "asCashier": "Alle Einkäufe an dieser Kasse",
+    "asSeller": "Alle Einkäufe mit Artikeln dieses Verkäufers",
+    "onlyCashier": "Nur Einkäufe an der Kasse von {{name}}"
   },
   "products": {
     "sellerFound": "Teilnehmer {{name}} gefunden",
@@ -1131,8 +1185,6 @@
     "suggestions": "Teilnehmer-Vorschläge",
     "scan": "QR-Code scannen",
     "seller": "Verkäufer",
-    "hideDetails": "Details verbergen",
-    "showContact": "Kontaktdaten anzeigen",
     "addItems": "Artikel hinzufügen",
     "addItem": "Einzeln erfassen",
     "print": "Drucken",
@@ -1147,11 +1199,8 @@
     "countSold": "{{count}} verkauft",
     "countReturned": "{{count}} zurückgegeben",
     "settledBadge": "Abgerechnet",
-    "contact": "Kontakt",
-    "address": "Adresse",
     "idCheckTitle": "Ausweis prüfen",
     "idCheckText": "Vergleiche Name und Anschrift mit dem Ausweis. Weichen sie ab, ändert der Verkäufer sie zuerst in seinem Profil. Mit dem ersten angenommenen Artikel werden sie für den Nachweis festgehalten.",
-    "idCheckWalkIn": "Vergleiche Name und Anschrift mit dem Ausweis. Stimmt etwas nicht, ändere die Angaben gleich hier. Mit dem ersten angenommenen Artikel werden sie für den Nachweis festgehalten.",
     "idCheckAddressMissing": "Anschrift fehlt noch",
     "idCheckAddressText": "Dieser Basar weist nach, von wem die Artikel sind. Übernimm die Anschrift vom Ausweis, dann kannst du annehmen.",
     "acceptance": "Annahme",
@@ -1212,7 +1261,8 @@
     "leftoversReturned_one": "{{count}} Artikel zurückgegeben",
     "leftoversReturned_other": "{{count}} Artikel zurückgegeben",
     "unsettledRestored_one": "Abrechnung zurückgenommen, {{count}} Artikel ist wieder im Verkauf",
-    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf"
+    "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf",
+    "sellerDetails": "Verkäufer-Details"
   },
   "list": {
     "all": "Alle",
@@ -1248,25 +1298,24 @@
     "open": "Aufbau planen",
     "title": "Aufbau planen",
     "text": "So viele Artikel kommen je Kategorie und Größe. Damit planst du Tische und Kleiderstangen.",
-    "list": "Zur Artikelliste",
     "print": "Als PDF drucken",
     "mode": "Was gezählt wird",
     "modes": {
       "registered": "Angemeldet",
-      "accepted": "Angenommen"
+      "accepted": "Insgesamt abgegeben"
     },
     "counted": {
       "registered": "Angemeldete Artikel",
-      "accepted": "Angenommene Artikel"
+      "accepted": "Insgesamt abgegebene Artikel"
     },
-    "modeHint": "„Angemeldet“ zählt alle Artikel des Basars. „Angenommen“ zählt nur, was wirklich abgegeben wurde, auch wenn es schon verkauft oder zurückgegeben ist. Abgelehnte und abgemeldete Artikel zählen nie mit.",
+    "modeHint": "„Angemeldet“ zählt alle Artikel des Basars. „Insgesamt abgegeben“ zählt, was wirklich gebracht wurde, auch wenn es schon verkauft oder zurückgegeben ist. Abgelehnte und abgemeldete Artikel zählen nie mit.",
     "asOf": "Stand: {{time}}",
     "total_one": "{{count}} Artikel insgesamt",
     "total_other": "{{count}} Artikel insgesamt",
     "items_one": "{{count}} Artikel",
     "items_other": "{{count}} Artikel",
     "none": "Noch keine Artikel angemeldet",
-    "noneAccepted": "Noch keine Artikel angenommen",
+    "noneAccepted": "Noch keine Artikel abgegeben",
     "withoutSize": "Ohne Größe",
     "size": "Größe {{size}}",
     "direct": "Ohne Unterkategorie",
@@ -1297,7 +1346,7 @@
     "acceptText": "Liegt dir „{{title}}“ vor? Danach steht der Artikel zum Verkauf.",
     "acceptAction": "Annehmen",
     "undoAcceptanceTitle": "Annahme zurücknehmen?",
-    "undoAcceptanceText": "„{{title}}“ gilt dann wieder als angemeldet: nicht mehr zu kaufen und ohne Annahmegebühr.",
+    "undoAcceptanceText": "„{{title}}“ gilt dann wieder als angemeldet: nicht mehr zu kaufen und ohne Artikelgebühr.",
     "defaultTitle": "Aktion bestätigen",
     "defaultText": "Bist du sicher, dass du diese Aktion ausführen möchtest?",
     "defaultAction": "Bestätigen",
@@ -1384,7 +1433,7 @@
     "badge": "Ohne Konto",
     "badgeTitle": "Vor Ort angelegt: kein eigenes Konto, der Veranstalter handelt für diesen Verkäufer",
     "itemTitle": "Artikel für {{name}} erfassen",
-    "itemText": "Der Artikel wird als „angemeldet“ angelegt. Danach wie gewohnt annehmen und den QR-Code drucken.",
+    "itemText": "Name, Preis, Kategorie und Zustand reichen. Etiketten druckst du danach auf der Seite des Verkäufers.",
     "images": "Bilder (optional)",
     "saveNext": "Speichern & nächster",
     "save": "Speichern",
@@ -1395,9 +1444,6 @@
     "created": "{{name}} wurde angelegt",
     "addressNeeded": "Für den Nachweis, von wem die Artikel sind: bitte wie auf dem Ausweis.",
     "addressOptional": "Die Anschrift ist freiwillig.",
-    "region": "Dieser Basar ist für Verkäufer aus PLZ {{codes}}.",
-    "outsideRegion": "Diese Postleitzahl liegt außerhalb der Region des Basars (PLZ {{codes}}). Anlegen kannst du den Verkäufer trotzdem.",
-    "privateSellersOnly": "Bei diesem Basar verkaufen nur Privatleute. Frag nach, ob der Verkäufer privat verkauft.",
     "edit": "Angaben ändern",
     "addAddress": "Anschrift eintragen",
     "editTitle": "Angaben von {{name}} ändern",
@@ -1475,7 +1521,27 @@
       "done_other": "{{count}} Artikel importiert",
       "failed": "Import fehlgeschlagen, es wurde nichts angelegt",
       "oldExcel": "Dieses Excel-Format kann BazarPro nicht lesen (alte .xls-Datei oder Passwortschutz). Speichere die Datei in Excel als .xlsx oder CSV ohne Passwort."
-    }
+    },
+    "itemAccepted": "„{{title}}“ angenommen",
+    "more": "Beschreibung und Bilder",
+    "moreWithPrice": "Beschreibung, Mindestpreis und Bilder",
+    "accept": "Gleich annehmen",
+    "acceptOn": "Der Artikel liegt schon auf dem Tisch.",
+    "acceptOff": "Der Artikel ist nur angemeldet. Angenommen wird er später.",
+    "acceptNeedsAddress": "Erst wenn die Anschrift eingetragen ist.",
+    "acceptNeedsGroup": "Erst wenn die Gebührengruppe bestätigt ist.",
+    "known": "Gibt es diese Person schon?",
+    "open": "Öffnen",
+    "openKnown": "{{name}} öffnen",
+    "createAnyway": "Trotzdem anlegen",
+    "createNamed": "„{{name}}“ ohne Konto anlegen",
+    "nobody": "Niemand gefunden",
+    "delete": "Verkäufer löschen",
+    "deleteHasItems": "Nicht mehr möglich: Der Basar hat schon Artikel angenommen.",
+    "deleteSellerTitle": "{{name}} löschen?",
+    "deleteSellerText": "Name, Kontaktdaten und noch nicht angenommene Artikel werden endgültig gelöscht.",
+    "sellerDeleted": "{{name}} gelöscht",
+    "invite": "Zu eigenem Konto einladen"
   },
   "volunteerPlan": {
     "times": {
@@ -1500,7 +1566,7 @@
     "releaseHint": "Hat sich selbst eingetragen und bekommt die App-Rechte der Schicht erst mit deiner Freigabe",
     "whoSigns": "Wer kann sich selbst eintragen?",
     "whoSellers": "Verkäufer des Basars",
-    "whoSellersInfo": "Sie sehen die Aufgabe auf der Basar-Seite. Ausgeschaltet sieht sie nur, wen du dafür einträgst.",
+    "whoSellersInfo": "Sie sehen die Aufgabe unter „Meine Basare“. Ausgeschaltet sieht sie nur, wen du dafür einträgst.",
     "whoExternal": "Alle mit dem Link, ohne Konto",
     "whoExternalInfo": "Zum Beispiel Eltern oder Vereinsmitglieder, die nicht verkaufen. Den Link findest du im Helferplan unter „Link für Helfer ohne Konto“. App-Rechte und Helferbonus bekommen sie nicht.",
     "isExternal": "Auch über den Link ohne Konto",
@@ -1537,7 +1603,7 @@
     "accepted": "Nur Verkäufer mit abgegebenen Artikeln",
     "sent": "Nachricht an {{count}} Verkäufer verschickt",
     "title": "Nachricht an Verkäufer",
-    "text": "Geht per Mail raus und steht auf der Basar-Seite der Verkäufer. Links bleiben als sichtbare Adresse im Text.",
+    "text": "Geht per Mail raus und steht bei den Verkäufern unter „Meine Basare“. Links bleiben als sichtbare Adresse im Text.",
     "audience": "Empfänger",
     "recipients": "{{count}} Verkäufer bekommen die Nachricht.",
     "subject": "Betreff",
@@ -1565,7 +1631,7 @@
     "helpers": "Einzelne Schichten oder das Kassenteam",
     "helper": {
       "title": "Nachricht an Helfer",
-      "text": "Geht per E-Mail raus. Wer ein Konto hat, findet sie auch auf der Basar-Seite. Links bleiben als sichtbare Adresse im Text.",
+      "text": "Geht per E-Mail raus. Wer ein Konto hat, findet sie auch unter „Meine Basare“. Links bleiben als sichtbare Adresse im Text.",
       "choose": "Wer soll sie bekommen?",
       "checkoutTeam": "Kassenteam",
       "checkoutTeamHint": "Alle Helfer, die an der Kasse kassieren dürfen",
@@ -2009,7 +2075,7 @@
     "address": "Anschrift",
     "revenue": "Umsatz (€)",
     "commission": "Provision (€)",
-    "intakeFee": "Annahmegebühr (€)",
+    "intakeFee": "Artikelgebühr (€)",
     "payout": "Auszahlung (€)",
     "paid": "Ausgezahlt",
     "yes": "ja",
@@ -2035,7 +2101,10 @@
     "discount": "{{percent}} % Rabatt",
     "feeGroup": "Gebührengruppe",
     "cardShort": "Aufbewahrungspflicht: 8 Jahre (§ 147 AO).",
-    "incomplete": "Geht erst, wenn alle Verkäufe dieses Geräts übertragen sind."
+    "incomplete": "Geht erst, wenn alle Verkäufe dieses Geräts übertragen sind.",
+    "prepaidFee": "Vorab bezahlt (€)",
+    "payoutRounding": "Gerundet (€)",
+    "transferred": "überwiesen"
   },
   "wizard": {
     "back": "Zurück",
@@ -2057,7 +2126,7 @@
       },
       "fees": {
         "title": "Was kostet es die Verkäufer?",
-        "text": "Provision und, wenn du willst, eine Annahmegebühr."
+        "text": "Provision und, wenn du willst, eine Artikelgebühr."
       },
       "registration": {
         "title": "Wer darf mitmachen?",
@@ -2174,7 +2243,7 @@
       "sellerGets": "Verkäufer bekommt",
       "bazaarKeeps": "Basar behält",
       "free": "Keine Gebühren: Verkäufer bekommen den vollen Preis.",
-      "intakePerItem": "+ {{fee}} Annahmegebühr pro abgegebenem Artikel, auch wenn er nicht verkauft wird",
+      "intakePerItem": "+ {{fee}} Artikelgebühr pro abgegebenem Artikel, auch wenn er nicht verkauft wird",
       "leastCommission": "Mindestens {{fee}} Provision pro verkauftem Artikel",
       "public": "Öffentlich auf bazarpro.de",
       "logged-in": "Angebote nach Login",
@@ -2210,7 +2279,9 @@
       "feeCapExample": "Gebühren-Deckel {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
       "example": "Rechenbeispiel",
-      "labelNumbered": "Mit Verkäufernummer: Das Etikett gilt nur bei diesem Basar."
+      "labelNumbered": "Mit Verkäufernummer: Das Etikett gilt nur bei diesem Basar.",
+      "intakePerItemSold": "+ {{fee}} Artikelgebühr pro verkauftem Artikel",
+      "intakePerItemPrepaid": "+ {{fee}} Artikelgebühr pro Artikel, bei der Abgabe zu bezahlen"
     },
     "short": {
       "type": "Art",
@@ -2425,7 +2496,9 @@
     "alreadyIn": "Diese Person ist schon dabei.",
     "send": "Einladung senden",
     "sent": "Einladung an {{email}} verschickt",
-    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist"
+    "waits": "{{email}} bekommt die Einladung, sobald der Basar veröffentlicht ist",
+    "walkInTitle": "{{name}} zu einem eigenen Konto einladen",
+    "walkInText": "Mit dem Link aus der E-Mail legt die Person ein Konto an. Artikel, Nummer und Abrechnung gehen dabei auf das Konto über."
   },
   "promo": {
     "title": "Werbung",
@@ -2556,7 +2629,7 @@
         "teardownAt": "Abbau und Abrechnung: {{time}}",
         "terms": "{{commission}} % vom Erlös gehen an den Veranstalter.",
         "termsLeast": "Pro verkauftem Artikel sind es mindestens {{least}} €.",
-        "termsWithFee": "{{commission}} % vom Erlös und {{fee}} € Annahmegebühr pro Artikel gehen an den Veranstalter.",
+        "termsWithFee": "{{commission}} % vom Erlös und {{fee}} € Artikelgebühr gehen an den Veranstalter.",
         "andAt": " und "
       },
       "labels": {
@@ -2579,7 +2652,9 @@
         "title": "Fragen?"
       }
     },
-    "footer": "Alle Infos auf {{site}}"
+    "footer": "Alle Infos auf {{site}}",
+    "qr": "Nur den QR-Code herunterladen",
+    "qrFailed": "Der QR-Code ließ sich nicht erstellen."
   },
   "participation": {
     "reason": "Begründung (optional)",
@@ -2627,7 +2702,7 @@
   },
   "welcomeText": {
     "label": "Text an deine Verkäufer (optional)",
-    "info": "Verkäufer lesen ihn, sobald sie dabei sind: direkt nach der Anmeldung, in der Bestätigungs-E-Mail und auf der Seite des Basars. Besucher und Bewerber sehen ihn nicht. Regeln, denen man vorher zustimmen soll, gehören in die Beschreibung.",
+    "info": "Verkäufer lesen ihn, sobald sie dabei sind: direkt nach der Anmeldung, in der Bestätigungs-E-Mail und unter „Meine Basare“. Besucher und Bewerber sehen ihn nicht. Regeln, denen man vorher zustimmen soll, gehören in die Beschreibung.",
     "placeholder": "z. B. „Schön, dass du dabei bist! Der Eingang ist über den Hof.“",
     "preview": "So sehen es die Verkäufer",
     "inReminders": "Auch in den Erinnerungen",
@@ -2677,7 +2752,7 @@
   },
   "feeGroups": {
     "title": "Weitere Gebührengruppen (optional)",
-    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 %. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu {{max}} Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Annahmegebühr. Eine hohe Annahmegebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
+    "hint": "Eigene Gebühren für eine Gruppe von Verkäufern, z. B. Vereinsmitglieder 5 % statt 10 %. Verkäufer sehen alle Gruppen in den Bedingungen. Bis zu {{max}} Gruppen, jeder Verkäufer ist in höchstens einer. Wer zu zwei Gruppen gehört (z. B. Helfer und Mitglied), bekommt die mit der niedrigeren Provision, bei gleicher Provision die mit der niedrigeren Mindestprovision, dann die mit der niedrigeren Artikelgebühr. Eine hohe Artikelgebühr macht eine Gruppe also nicht teurer als eine mit mehr Provision.",
     "empty": "Alle Verkäufer zahlen dieselben Gebühren. Mit einer Gruppe zahlen z. B. Vereinsmitglieder weniger.",
     "unnamed": "Neue Gruppe",
     "hasError": "Bitte prüfen",
@@ -2697,7 +2772,7 @@
     "commission": "Provision",
     "minCommission": "Mindestprovision",
     "minCommissionHint": "Pro verkauftem Artikel. Leer: Für die Gruppe gilt keine, auch wenn der Basar eine hat.",
-    "intakeFee": "Annahmegebühr",
+    "intakeFee": "Artikelgebühr",
     "cap": "Deckel",
     "capHint": "Leer: Es gilt der Deckel des Basars.",
     "items": "Max. Artikel",
@@ -2725,8 +2800,6 @@
     "removed": "{{group}} entfernt, es gelten die normalen Gebühren"
   },
   "sellerDetails": {
-    "close": "Details schließen",
-    "open": "Details zu {{name}}",
     "loading": "Verkäufer wird geladen…",
     "unknown": "Diese Person gehört nicht zu diesem Basar",
     "unknownText": "Vielleicht wurde sie inzwischen abgemeldet.",
@@ -2739,25 +2812,19 @@
       "accept_other": "{{count}} Artikel annehmen",
       "return_one": "{{count}} Artikel zurückgeben",
       "return_other": "{{count}} Artikel zurückgeben",
-      "payOut": "{{amount}} € auszahlen",
+      "payOut": "{{amount}} € bar auszahlen",
       "collect": "{{amount}} € kassieren",
       "settle": "Abrechnung abschließen",
-      "release": "Schicht „{{task}}“ freigeben"
+      "release": "Schicht „{{task}}“ freigeben",
+      "transfer": "{{amount}} € überweisen",
+      "onTheWay": "Überweisung über {{amount}} € ist unterwegs",
+      "fee": "{{amount}} € Artikelgebühr kassieren"
     },
     "items": "Artikel",
     "registered": "Angemeldet",
     "accepted": "Angenommen",
     "sold": "Verkauft",
     "toReturn": "Rückgabe offen",
-    "itemsInfo": "Abgelehnte Artikel zählen nicht mit. Rückgabe offen heißt: angenommen, nicht verkauft und noch beim Basar.",
-    "alsoToDonate_one": "{{count}} bleibt als Spende",
-    "alsoToDonate_other": "{{count}} bleiben als Spende",
-    "alsoDonated_one": "{{count}} gespendet",
-    "alsoDonated_other": "{{count}} gespendet",
-    "alsoReturned_one": "{{count}} zurückgegeben",
-    "alsoReturned_other": "{{count}} zurückgegeben",
-    "alsoRejected_one": "{{count}} abgelehnt",
-    "alsoRejected_other": "{{count}} abgelehnt",
     "participation": "Teilnahme",
     "status": "Status",
     "statusSeller": "Angemeldet",
@@ -2769,7 +2836,6 @@
     "settlement": "Abrechnung",
     "nothingHandedIn": "Noch nichts abgegeben, also gibt es nichts abzurechnen.",
     "amountsHidden": "Beträge sehen nur Helfer mit dem Recht „Verkäuferdaten“ oder „Auszahlung“.",
-    "openSettlement": "Abrechnung öffnen",
     "help": "Mithilfe",
     "noHelp": "Keine Schicht und keine Mitbringliste zugesagt.",
     "openPlan": "Helferplan öffnen",
@@ -2777,7 +2843,7 @@
     "confirmed": "Bestätigt",
     "signed": "Zugesagt",
     "toRelease": "Freigabe offen",
-    "manageItems": "Artikel verwalten"
+    "info": "Infos & Notizen"
   },
   "sellerNote": {
     "has": "Notiz vorhanden",
@@ -2789,7 +2855,7 @@
     "seller": "Hinweis für {{name}}",
     "sellerAudience": "{{name}} sieht das",
     "sellerHint": "z. B. Bitte bei der Abholung die blaue Box mitnehmen",
-    "sellerInfo": "Steht auf der Basar-Seite von {{name}}, solange der Hinweis hier steht. Es geht keine E-Mail raus.",
+    "sellerInfo": "Steht bei {{name}} unter „Meine Basare“, solange der Hinweis hier steht. Es geht keine E-Mail raus.",
     "add": "Hinzufügen",
     "edit": "Bearbeiten",
     "delete": "Löschen",
@@ -3012,7 +3078,8 @@
       "places_one": "noch {{count}} Platz frei",
       "places_other": "noch {{count}} Plätze frei",
       "renumbered_one": "{{count}} mit neuer Nummer",
-      "renumbered_other": "{{count}} mit neuer Nummer"
+      "renumbered_other": "{{count}} mit neuer Nummer",
+      "withoutAccount": "Ohne E-Mail: kommt als Verkäufer ohne Konto mit"
     },
     "numbers": {
       "title": "Reservierte Nummern",
@@ -3072,9 +3139,9 @@
       "text": "Mit Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei.",
       "event": "Basar",
       "notYours": "Verkäufer kann nur der Veranstalter dieses Basars übernehmen.",
-      "nobody": "Bei diesem Basar gab es keine Verkäufer mit E-Mail-Adresse.",
-      "withoutEmail_one": "{{count}} Verkäufer ohne E-Mail-Adresse kann nicht eingeladen werden.",
-      "withoutEmail_other": "{{count}} Verkäufer ohne E-Mail-Adresse können nicht eingeladen werden.",
+      "nobody": "Bei diesem Basar gab es keine Verkäufer, die mitkommen können.",
+      "withoutEmail_one": "{{count}} Verkäufer hat weder E-Mail-Adresse noch vollen Namen und kann nicht mitkommen.",
+      "withoutEmail_other": "{{count}} Verkäufer haben weder E-Mail-Adresse noch vollen Namen und können nicht mitkommen.",
       "submit_one": "{{count}} Person übernehmen",
       "submit_other": "{{count}} Personen übernehmen",
       "textNumbered": "Mit Nummer und Gebührengruppe. Helfer und ausgeschlossene Personen sind nicht dabei."
@@ -3236,5 +3303,67 @@
     "done": "Basar veröffentlicht",
     "doneApproval": "Der Basar wird nach der Freigabe veröffentlicht",
     "incomplete": "Bitte wähle Tag und Uhrzeit."
+  },
+  "prepaid": {
+    "title": "{{amount}} € Artikelgebühr kassieren",
+    "text": "Bei diesem Basar wird die Gebühr bei der Abgabe bezahlt.",
+    "cash": "Bar kassiert",
+    "transfer": "Ist überwiesen",
+    "done": "{{amount}} € Artikelgebühr bezahlt",
+    "undo": "Zurücknehmen",
+    "undoTitle": "Zahlung zurücknehmen?",
+    "undoText": "Gib die {{amount}} € zurück, falls du sie schon bekommen hast. Danach ist die Gebühr wieder offen.",
+    "saved": "Gebühr als bezahlt vermerkt",
+    "undone": "Zahlung zurückgenommen",
+    "stillOpen": "Die Artikelgebühr wurde bei der Abgabe nicht kassiert und wird jetzt abgezogen."
+  },
+  "transfers": {
+    "title": "Überweisungen",
+    "text": "Dateien für dein Online-Banking und was daraus geworden ist",
+    "toDo": "Noch in keiner Datei",
+    "nothingToDo": "Nichts zu überweisen",
+    "files": "Heruntergeladene Dateien",
+    "noFiles": "Noch keine Datei",
+    "noFilesText": "Nach dem Basar lädst du hier eine Datei für dein Online-Banking herunter. Ist das Geld abgebucht, markierst du sie als verbucht.",
+    "organizerOnly": "Verbuchen kann die Dateien nur der Veranstalter.",
+    "fileOf": "Datei vom {{time}}",
+    "more": "Mehr zu dieser Datei",
+    "book": "Als verbucht markieren",
+    "bookTitle": "Datei vom {{time}} verbuchen",
+    "bookText": "Mach das, sobald das Geld von deinem Konto abgebucht ist. Danach gelten alle als abgerechnet und bekommen ihre Abrechnung per E-Mail.",
+    "bookWho": "Wer hat sein Geld bekommen? Nimm den Haken weg, wenn eine Überweisung zurückkam.",
+    "bookConfirm_one": "{{count}} Überweisung verbuchen",
+    "bookConfirm_other": "{{count}} Überweisungen verbuchen",
+    "booked_one": "{{count}} Verkäufer abgerechnet",
+    "booked_other": "{{count}} Verkäufer abgerechnet",
+    "bookedChanged_one": "Bei {{count}} Verkäufer hat sich der Betrag geändert. Prüfe ihn einzeln.",
+    "bookedChanged_other": "Bei {{count}} Verkäufern hat sich der Betrag geändert. Prüfe sie einzeln.",
+    "discard": "Nicht bei der Bank eingereicht",
+    "discardTitle": "Datei verwerfen?",
+    "discardText": "Nur wenn die Bank diese Datei nicht ausführt. Die Beträge sind danach wieder offen und kommen in die nächste Datei.",
+    "discardConfirm": "Verwerfen",
+    "discarded": "Datei verworfen, die Beträge sind wieder offen",
+    "reopen": "Verbuchung zurücknehmen",
+    "reopenTitle": "Verbuchung zurücknehmen?",
+    "reopenText_one": "{{count}} Verkäufer gilt danach wieder als nicht abgerechnet, die Überweisung als unterwegs.",
+    "reopenText_other": "{{count}} Verkäufer gelten danach wieder als nicht abgerechnet, die Überweisungen als unterwegs.",
+    "reopenConfirm": "Zurücknehmen",
+    "reopened": "Verbuchung zurückgenommen",
+    "sellers": "Empfänger ansehen",
+    "changed_one": "Bei {{count}} Verkäufer passt der Betrag nicht mehr",
+    "changed_other": "Bei {{count}} Verkäufern passt der Betrag nicht mehr",
+    "changedText": "Seit der Datei gab es noch einen Verkauf oder eine Korrektur. Kläre das auf der Seite des Verkäufers.",
+    "payoutNow": "jetzt {{amount}} €",
+    "status": {
+      "open": "Wartet auf die Bank",
+      "partly": "Teilweise verbucht",
+      "booked": "Verbucht",
+      "discarded": "Verworfen"
+    },
+    "payment": {
+      "open": "Unterwegs",
+      "booked": "Überwiesen und abgerechnet",
+      "released": "Nicht ausgeführt"
+    }
   }
 }

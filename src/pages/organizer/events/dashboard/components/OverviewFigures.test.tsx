@@ -5,9 +5,7 @@ import '../../../../../i18n';
 import type { EventOverview, Id } from '../../../../../lib/api/types';
 import type { FiguresPhase } from '../../../../../lib/nextSteps';
 import type { HelperPermission } from '../../../../../shared/constants';
-import type { StoredEventFeatures } from '../../../../../shared/eventFeatures';
 import { OverviewFigures } from './OverviewFigures';
-import { OverviewShortcuts } from './OverviewShortcuts';
 
 const connection = vi.hoisted(() => ({ connected: true }));
 vi.mock('../../../../../lib/api/react', () => ({
@@ -126,9 +124,17 @@ describe('the figures of the overview (#431)', () => {
   });
   it('shows what is left to return and to settle at the end', () => {
     expect(show('wrapUp').slice(0, 2)).toEqual([
-      ['45Rückgabe offen', '/products?tab=available'],
-      ['5Abrechnung offen', '/sellers?filter=open'],
+      ['45Artikel zur Rückgabe', '/sellers?filter=return'],
+      ['5Offene Verkäufer', '/sellers?filter=payout'],
     ]);
+  });
+  it('counts who gets a transfer apart: nobody pays them at the table', () => {
+    expect(show('wrapUp', { toTransfer: 2 })[1]).toEqual([
+      '3Offene Verkäufer+ 2 per Überweisung',
+      '/sellers?filter=payout',
+    ]);
+    cleanup();
+    expect(show('wrapUp', { toTransfer: 5 })[1][1]).toBe('/sellers?filter=transfer');
   });
   it('marks figures as provisional while bookings are missing', () => {
     show('sale', { openConflicts: 2 });
@@ -143,46 +149,5 @@ describe('the figures of the overview (#431)', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     show('sale');
     expect(screen.getByText('Ohne Verbindung: Stand 5.12.26, 10:12.')).toBeInTheDocument();
-  });
-});
-
-describe('the pages the menu does not have (#431)', () => {
-  const shortcuts = (
-    rights: HelperPermission[],
-    phase: FiguresPhase = 'sale',
-    features?: StoredEventFeatures,
-    canLead = false
-  ) => {
-    render(
-      <MemoryRouter>
-        <OverviewShortcuts
-          eventId={EVENT}
-          phase={phase}
-          features={features}
-          canLead={canLead}
-          can={(permission) => rights.includes(permission)}
-        />
-      </MemoryRouter>
-    );
-    return screen.queryAllByRole('link').map((link) => link.textContent);
-  };
-  it('has only what the viewer may do', () => {
-    expect(shortcuts(['sale'], 'sale', { applications: true })).toEqual(['Einkäufe & Belege']);
-    cleanup();
-    expect(shortcuts(['intake'])).toEqual([]);
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  });
-  it('has the applications once the bazaar takes them', () => {
-    expect(shortcuts([], 'prepare', {}, true)).toEqual(['Stammverkäufer']);
-    cleanup();
-    expect(shortcuts([], 'prepare', { applications: true }, true)).toEqual([
-      'Bewerbungen',
-      'Stammverkäufer',
-    ]);
-  });
-  it('leads to the comparison once there is something to compare', () => {
-    expect(shortcuts(['cashSummary'], 'wrapUp').at(-1)).toBe('Mit früherem Basar vergleichen');
-    cleanup();
-    expect(shortcuts(['cashSummary'], 'prepare')).toEqual(['Einkäufe & Belege']);
   });
 });

@@ -52,6 +52,8 @@ export interface SellerPrintout {
     | 'receivedDirectly'
     | 'intakeFee'
     | 'feeCapCredit'
+    | 'prepaidFee'
+    | 'payoutRounding'
     | 'payout'
     | 'paid'
   >;
@@ -153,6 +155,16 @@ export function settlementRows({ seller, items }: SellerPrintout): string[][] {
   // Fees above the cap go back to the seller
   if (seller.feeCapCredit > 0) {
     rows.push([settleText('feeCap'), `+${formatPrice(seller.feeCapCredit)} €`]);
+  }
+  if (seller.prepaidFee && seller.prepaidFee > 0.005) {
+    rows.push([settleText('prepaid'), `+${formatPrice(seller.prepaidFee)} €`]);
+  }
+  const rounding = seller.payoutRounding ?? 0;
+  if (Math.abs(rounding) > 0.005) {
+    rows.push([
+      settleText('payoutRounding'),
+      `${rounding > 0 ? '+' : '-'}${formatPrice(Math.abs(rounding))} €`,
+    ]);
   }
   return rows;
 }

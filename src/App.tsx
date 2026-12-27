@@ -32,7 +32,6 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import { useOnboarding } from './context/OnboardingContext';
 import { api } from './lib/api/functions';
 import { loginPath } from './lib/loginRedirect';
-import { searchOfPage } from './lib/overlayParams';
 import { runtimeConfig } from './lib/runtimeConfig';
 import { useLocaleFromRoute, useSyncAccountLocale } from './i18n/useLocale';
 import { PREFIXED_LOCALES, localizedPath } from './shared/localizedRoutes';
@@ -117,6 +116,10 @@ const MyProductsPage = lazyPage(
 const TakeAlongPage = lazyPage(
   () => import('./pages/seller/products/TakeAlongPage'),
   'TakeAlongPage'
+);
+const MyBazaarsPage = lazyPage(
+  () => import('./pages/seller/bazaars/MyBazaarsPage'),
+  'MyBazaarsPage'
 );
 const LeftoversPage = lazyPage(
   () => import('./pages/seller/leftovers/LeftoversPage'),
@@ -232,6 +235,14 @@ const RegularSellersPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/RegularSellersPage'),
   'RegularSellersPage'
 );
+const SellerPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/seller/SellerPage'),
+  'SellerPage'
+);
+const TransfersPage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/TransfersPage'),
+  'TransfersPage'
+);
 const SellerManagementPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/SellerManagementPage'),
   'SellerManagementPage'
@@ -335,8 +346,6 @@ function useIsPhone() {
 
 function ScrollToTop() {
   const location = useLocation();
-  // Details over a list open and close by the address: the list stays where it is
-  const search = searchOfPage(location.search);
 
   useEffect(() => {
     // A link to a section lands on it, not at the top.
@@ -345,7 +354,7 @@ function ScrollToTop() {
     if ((location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the state comes with the address
-  }, [location.pathname, search, location.hash]);
+  }, [location.pathname, location.search, location.hash]);
 
   return null;
 }
@@ -540,6 +549,8 @@ function App() {
                             <Route path="/my-products" element={<MyProductsPage />} />
                             <Route path="/my-products/take-along" element={<TakeAlongPage />} />
                             <Route path="/my-products/leftovers" element={<LeftoversPage />} />
+                            <Route path="/my-bazaars" element={<MyBazaarsPage />} />
+                            <Route path="/my-bazaars/:eventId" element={<MyBazaarsPage />} />
                             <Route path="/my-sales" element={<MySalesPage />} />
                             <Route path="/my-reservations" element={<MyReservationsPage />} />
                             <Route
@@ -581,6 +592,10 @@ function App() {
                               element={<SellerManagementPage />}
                             />
                             <Route
+                              path="/events/view/:eventId/sellers/:sellerId"
+                              element={<SellerPage />}
+                            />
+                            <Route
                               path="/events/view/:eventId/products"
                               element={<ProductManagementPage />}
                             />
@@ -607,6 +622,10 @@ function App() {
                             <Route
                               path="/events/view/:eventId/receipts"
                               element={<ReceiptsPage />}
+                            />
+                            <Route
+                              path="/events/view/:eventId/transfers"
+                              element={<TransfersPage />}
                             />
                             <Route path="/events/view/:eventId/promo" element={<PromoPage />} />
                             <Route

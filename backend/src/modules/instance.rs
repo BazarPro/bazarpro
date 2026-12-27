@@ -331,7 +331,13 @@ async fn get_current_event(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<Current
 struct Access {
     can_organize: bool,
     can_create_events: bool,
+    /// Has a bazaar of their own to work on: that is where the login leads. Helpers mostly
+    /// sell themselves, so they start there
+    organizes: bool,
 }
+
+/// Payouts and thank-you mails keep the organizer busy for a while after a bazaar
+const WRAP_UP_DAYS: i32 = 60;
 
 /// Whether the organizer area is offered: on the platform to anybody signed in; in a
 /// self-hosted instance to admins and the event teams (who may not create events).
@@ -340,15 +346,26 @@ async fn get_my_access(ctx: &mut Ctx, _: NoArgs) -> AppResult<Access> {
         return Ok(Access {
             can_organize: false,
             can_create_events: false,
+            organizes: false,
         });
     };
     ctx.read(Topic::User(user));
+    let organizes: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT EXISTS (SELECT 1 FROM event_roles r JOIN events e ON e.id = r.event_id
+                        WHERE r.user_id = $1 AND r.role = 'organizer'
+                          AND e.end_date > now() - make_interval(days => $2))",
+        user,
+        WRAP_UP_DAYS
+    );
     if ctx.state.config.mode == InstanceMode::Platform
         || is_platform_admin(ctx.conn(), Some(user)).await?
     {
         return Ok(Access {
             can_organize: true,
             can_create_events: true,
+            organizes,
         });
     }
     let in_team: bool = sql_scalar!(
@@ -360,6 +377,7 @@ async fn get_my_access(ctx: &mut Ctx, _: NoArgs) -> AppResult<Access> {
     Ok(Access {
         can_organize: in_team,
         can_create_events: false,
+        organizes,
     })
 }
 

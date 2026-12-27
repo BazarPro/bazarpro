@@ -1,6 +1,8 @@
 import type { VendorWithCalculations } from '../../../lib/api/types';
 import type { HelperPermission } from '../../../shared/constants';
 import type { VolunteerPlan } from '../../../shared/volunteers';
+import { sellerWork, type OpenMoney, type WorkTimes } from '../../../lib/sellerWork';
+import { needsIdCheck } from '../../../lib/walkInDetails';
 
 /** How the seller's items stand at the bazaar */
 export type ItemCounts = {
@@ -44,7 +46,7 @@ export function countItems(items: { status: string; donationReleased?: boolean }
 }
 
 export type SellerStep = {
-  kind: 'feeGroup' | 'idCheck' | 'accept' | 'return' | 'payOut' | 'collect' | 'settle';
+  kind: 'feeGroup' | 'idCheck' | 'accept' | 'fee' | 'return' | OpenMoney['kind'];
   count?: number;
   /** In €, only for a viewer who may see it */
   amount?: number;
@@ -60,30 +62,25 @@ export type SellerStep = {
 export function sellerSteps(
   vendor: VendorWithCalculations,
   items: ItemCounts,
-  over: boolean
+  times: WorkTimes
 ): SellerStep[] {
   const steps: SellerStep[] = [];
+  const { fee, money } = sellerWork(vendor, times);
   if (vendor.feeGroup?.pending) steps.push({ kind: 'feeGroup', needs: 'intake' });
-  if (!over && !vendor.paid && items.announced > 0) {
-    if (vendor.detailsRecorded === false) steps.push({ kind: 'idCheck', needs: 'intake' });
+  if (!times.over && !vendor.paid && items.announced > 0) {
+    if (needsIdCheck(vendor)) steps.push({ kind: 'idCheck', needs: 'intake' });
     steps.push({ kind: 'accept', count: items.announced, needs: 'intake' });
   }
-  if (over && items.toReturn > 0) {
-    steps.push({ kind: 'return', count: items.toReturn, needs: 'return' });
+  if (fee > 0) {
+    steps.push({ kind: 'fee', needs: 'intake', amount: fee });
+  }
+  const giveBack = items.toReturn + (vendor.itemsUnconfirmed ?? 0);
+  if (times.over && !times.closed && giveBack > 0) {
+    steps.push({ kind: 'return', count: giveBack, needs: 'return' });
   }
   const nothingLeft = items.announced + items.toReturn + items.toDonate === 0;
-  // The backend says whether money is due (#330)
-  if (vendor.settlement === 'due' && (over || nothingLeft)) {
-    const owed = vendor.payout;
-    if (vendor.amountsHidden || Math.abs(owed) <= 0.005) {
-      steps.push({ kind: 'settle', needs: 'payout' });
-    } else {
-      steps.push({
-        kind: owed > 0 ? 'payOut' : 'collect',
-        amount: Math.abs(owed),
-        needs: 'payout',
-      });
-    }
+  if (money && (times.over || nothingLeft || money.kind === 'onTheWay')) {
+    steps.push({ ...money, needs: 'payout' });
   }
   return steps;
 }

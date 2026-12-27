@@ -67,6 +67,23 @@ export function SettlementSums({
           <dd className="whitespace-nowrap">+{formatPrice(vendor.feeCapCredit)} €</dd>
         </div>
       )}
+      {!!vendor.prepaidFee && vendor.prepaidFee > 0.005 && (
+        <div className="flex justify-between gap-3 text-success-soft-foreground">
+          <dt>{t('settle.prepaid')}</dt>
+          <dd className="whitespace-nowrap">+{formatPrice(vendor.prepaidFee)} €</dd>
+        </div>
+      )}
+      {!!vendor.payoutRounding && Math.abs(vendor.payoutRounding) > 0.005 && (
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">
+            {t('settle.payoutRounding')} <InfoTip>{t('settle.payoutRoundingInfo')}</InfoTip>
+          </dt>
+          <dd className="whitespace-nowrap">
+            {vendor.payoutRounding > 0 ? '+' : '−'}
+            {formatPrice(Math.abs(vendor.payoutRounding))} €
+          </dd>
+        </div>
+      )}
       <div className="flex justify-between gap-3 border-t pt-2 text-base font-bold">
         <dt>
           {owes

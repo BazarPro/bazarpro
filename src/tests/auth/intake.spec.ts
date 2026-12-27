@@ -43,7 +43,7 @@ test('accepting everything asks first, and one acceptance is taken back (#469)',
   const item = row(page, 'Jugendrad Cube Acid 240');
   // The seller of an item that is not taken in yet
   await item.getByRole('button', { name: /Demo|\d+ · / }).click();
-  await page.getByRole('tab', { name: 'Annahme' }).click();
+  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
   await page.getByRole('button', { name: 'Alle annehmen' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(/\d+ Artikel von .+ annehmen\?/);
@@ -59,7 +59,7 @@ test('accepting everything asks first, and one acceptance is taken back (#469)',
   await item.getByRole('button', { name: /^Mehr zu/ }).click();
   await shot(page, 'item-menu');
   await page.getByRole('menuitem', { name: 'Annahme zurücknehmen' }).click();
-  await expect(page.getByRole('alertdialog')).toContainText('ohne Annahmegebühr');
+  await expect(page.getByRole('alertdialog')).toContainText('ohne Artikelgebühr');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Annahme zurücknehmen' }).click();
   await expect(item.getByText('Angemeldet', { exact: true })).toBeVisible();
   await shot(page, 'seller');
@@ -78,7 +78,7 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await page.getByLabel('Nachname *').fill('Vorort');
   await shot(page, 'walk-in-optional');
   await page.getByRole('button', { name: 'Anlegen' }).click();
-  await page.waitForURL('**/products?vendor=*');
+  await page.waitForURL('**/sellers/*');
   const sellerPage = page.url();
 
   await page.goto(`/events/edit/${eventId}`);
@@ -94,7 +94,6 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await page.goto(sellerPage);
   const check = page.getByRole('region', { name: 'Anschrift fehlt noch' });
   await expect(check).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Alle annehmen' })).toBeDisabled();
   await shot(page, 'address-missing');
   await check.getByRole('button', { name: 'Anschrift eintragen' }).click();
   const dialog = page.getByRole('dialog');
@@ -103,17 +102,22 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await dialog.getByLabel('Ort *').fill('Ulm');
   await shot(page, 'address-dialog');
   await dialog.getByRole('button', { name: 'Speichern' }).click();
-  const complete = page.getByRole('region', { name: 'Ausweis prüfen' });
-  await expect(complete).toContainText('89073 Ulm');
-  await expect(complete).toContainText('ändere die Angaben gleich hier');
-  await shot(page, 'id-check');
+  await expect(check).toBeHidden();
+  // Entered by the team with the card in hand: nobody asks for it again
+  await expect(page.getByRole('region', { name: 'Ausweis prüfen' })).toHaveCount(0);
+
+  // The personal details are at the top, and can still be corrected
+  await expect(page.getByText('Münsterplatz 1, 89073 Ulm')).toBeVisible();
+  await page.getByRole('button', { name: 'Weitere Aktionen für Max Vorort' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Angaben ändern' })).toBeVisible();
+  await shot(page, 'seller-details');
+  await page.keyboard.press('Escape');
 
   await page.goto(`/events/view/${eventId}/sellers`);
   await page.getByRole('button', { name: 'Hinzufügen' }).click();
   await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
   await page.getByLabel('Vorname *').fill('Mia');
   await page.getByLabel('Nachname *').fill('Vorort');
-  await expect(page.getByText(/verkaufen nur Privatleute/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Anlegen' })).toBeDisabled();
   await shot(page, 'walk-in-needed');
 });
@@ -152,6 +156,8 @@ test('after the bazaar the seller at the table gets everything back (#468, #495)
   await page.getByRole('dialog').getByRole('button', { name: 'Nicht auffindbar' }).click();
   await expect(item.getByText('Nicht auffindbar')).toBeVisible();
   await item.getByRole('button', { name: /\d+ · / }).click();
+  await page.waitForURL('**/sellers/*');
+  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
   const left = page.getByTestId('seller-leftovers');
   await expect(left).toContainText('1 davon ist als nicht auffindbar vermerkt.');
   await shot(page, 'seller-leftovers');

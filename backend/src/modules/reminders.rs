@@ -453,7 +453,7 @@ pub fn joined_info(
         } else {
             t.link(
                 "participation.openEvent",
-                format!("/public-events/{}", event.id),
+                notifications::own_bazaar_path(event.id),
             )
         },
         category: (!accepted).then_some(Category::Reminders),
@@ -660,7 +660,7 @@ pub fn shift_reminder(event: &Event, shifts: &[Shift], guest: bool, t: T) -> Con
         link: t
             .link(
                 "reminder.shift.link",
-                format!("/public-events/{}#mithelfen", event.id),
+                format!("{}#mithelfen", notifications::own_bazaar_path(event.id)),
             )
             .filter(|_| !guest),
         category: (!guest).then_some(Category::Reminders),

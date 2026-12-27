@@ -7,13 +7,22 @@ import { PageSkeleton } from '../../../../components/ui/loading';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { SearchInput } from '../../../../components/ui/search-input';
 import { NativeSelect } from '../../../../components/ui/native-select';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNowPassing } from '../../../../hooks/useNowPassing';
+import { sellerPath } from '../../../../lib/sellerPath';
+import {
+  matchesWork,
+  sellerWork,
+  WORK_FILTERS,
+  workTimes,
+  type WorkFilter,
+} from '../../../../lib/sellerWork';
 import { WalkInBadge } from '../../../../components/walkIn/WalkInBadge';
 import { SellerNumberBadge } from '../../../../components/sellers/SellerNumberBadge';
 import { FeeGroupBadge } from '../../../../components/sellers/FeeGroupBadge';
 import { useAssignMissingSellerNumbers } from '../../../../hooks/useAssignMissingSellerNumbers';
 import { useOptionalQuery, useQuery } from '../../../../lib/api/react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { Badge } from '../../../../components/ui/badge';
@@ -35,6 +44,7 @@ import {
   ShieldCheck,
   Crown,
   Megaphone,
+  Landmark,
   Plus,
   Printer,
   BadgePercent,
@@ -74,11 +84,9 @@ import { ApplicationsBar } from '../../../../components/applications/Application
 import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import { SellerInitials } from '../../../../components/sellers/SellerInitials';
-import { SettlementBadge } from '../../../../components/sellers/SettlementBadge';
+import { SellerWorkBadges } from '../../../../components/sellers/SellerWorkBadges';
 import { SellerSelectionBar } from '../../../../components/sellers/SellerSelectionBar';
 import { FeeGroupAssignDialog } from '../../../../components/sellers/FeeGroupAssignDialog';
-import { SellerDetailsSheet } from '../../../../components/sellers/details/SellerDetailsSheet';
-import { useSellerParam } from '../../../../components/sellers/details/useSellerParam';
 import { TeamScanner } from '../../../../components/scanner/LazyTeamScanner';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import {
@@ -89,8 +97,20 @@ import {
 
 const NO_LABELS: Id<'products'>[] = [];
 
-const SELLER_FILTERS = ['all', 'open', 'paid', 'helpers', 'withoutItems'] as const;
+const SELLER_FILTERS = ['all', ...WORK_FILTERS, 'helpers', 'withoutItems'] as const;
 type SellerFilter = (typeof SELLER_FILTERS)[number];
+
+/** Filters that only show while somebody is in them: not every bazaar has these */
+const RARE: readonly SellerFilter[] = ['fee', 'transfer', 'withoutItems'];
+
+/** Names from before the filters said what is open; links in mails and bookmarks have them */
+const OLD_FILTERS: Record<string, SellerFilter> = { open: 'payout', paid: 'done' };
+
+const isFilter = (value: string | null): value is SellerFilter =>
+  (SELLER_FILTERS as readonly (string | null)[]).includes(value);
+
+/** The seller opened last: coming back, the list stands where it was */
+const LAST_SELLER = 'sellers.last';
 
 /** All sellers, those without a group, or the id of one fee group */
 type GroupFilter = 'all' | 'none' | (string & {});
@@ -102,14 +122,25 @@ export function SellerManagementPage() {
   const { t } = useTranslation('organizer');
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  // The settlement and the overview open this page on the sellers still to be paid
-  const location = useLocation();
-  const [activeFilter, setActiveFilter] = useState<SellerFilter>(() => {
-    const linked = new URLSearchParams(location.search).get('filter') as SellerFilter | null;
-    if (linked && SELLER_FILTERS.includes(linked)) return linked;
-    return (location.state as { filter?: SellerFilter } | null)?.filter ?? 'all';
-  });
+  // In the address: the way back from a seller leads to the same list
+  const [params, setParams] = useSearchParams();
+  const update = (key: string, value: string | null) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true, state: { keepScroll: true } }
+    );
+  const linked = params.get('filter');
+  const wanted = OLD_FILTERS[linked ?? ''] ?? linked;
+  const activeFilter: SellerFilter = isFilter(wanted) ? wanted : 'all';
+  const setActiveFilter = (filter: SellerFilter) =>
+    update('filter', filter === 'all' ? null : filter);
+  const searchTerm = params.get('q') ?? '';
+  const setSearchTerm = (term: string) => update('q', term || null);
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [walkInDialogOpen, setWalkInDialogOpen] = useState(false);
@@ -124,7 +155,6 @@ export function SellerManagementPage() {
   );
 
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
-  const details = useSellerParam();
   const [scannerOpen, setScannerOpen] = useState(false);
   // Several sellers for one fee group; outlives a change of the filter
   const [selectMode, setSelectMode] = useState(false);
@@ -142,6 +172,7 @@ export function SellerManagementPage() {
   } = useEventAccess(eventId as Id<'events'>);
   const canManageHelpers = canBroadcast;
 
+  const now = useNowPassing([event?.endDate]);
   const vendors = useQuery(api.eventRoles.getVendorsForEvent, {
     eventId: eventId as Id<'events'>,
   }) as VendorWithCalculations[] | undefined;
@@ -196,6 +227,25 @@ export function SellerManagementPage() {
       ? 'all'
       : roleFilter;
 
+  // What is still open, for each seller once: the filters, their numbers and the marks agree
+  const works = useMemo(() => {
+    const times = workTimes(event?.endDate, now);
+    return new Map(vendors?.map((v) => [v._id, sellerWork(v, times)]));
+  }, [vendors, event?.endDate, now]);
+  const counts = useMemo(() => {
+    const own = (vendors ?? []).filter((v) => !helpsOnly(v));
+    const work = WORK_FILTERS.map((filter) => [
+      filter,
+      own.filter((v) => matchesWork(v, works.get(v._id)!, filter)).length,
+    ]);
+    return {
+      ...(Object.fromEntries(work) as Record<WorkFilter, number>),
+      all: vendors?.length ?? 0,
+      helpers: (vendors ?? []).filter((v) => v.isHelper || tasksBySeller.has(v._id)).length,
+      withoutItems: (vendors ?? []).filter((v) => v.withoutItems).length,
+    } satisfies Record<SellerFilter, number>;
+  }, [vendors, works, tasksBySeller]);
+
   const filteredVendors = useMemo(() => {
     if (!vendors) return [];
 
@@ -204,10 +254,9 @@ export function SellerManagementPage() {
       (a, b) => (a.sellerNumber ?? Infinity) - (b.sellerNumber ?? Infinity) || 0
     );
 
-    if (activeFilter === 'open') result = result.filter((v) => v.settlement === 'due');
-    // With nothing left to do, whether marked as settled or not
-    if (activeFilter === 'paid') {
-      result = result.filter((v) => v.settlement === 'settled' || v.settlement === 'clear');
+    const work = WORK_FILTERS.find((filter) => filter === activeFilter);
+    if (work) {
+      result = result.filter((v) => !helpsOnly(v) && matchesWork(v, works.get(v._id)!, work));
     }
     if (activeFilter === 'helpers') {
       result = result.filter((v) => {
@@ -245,11 +294,9 @@ export function SellerManagementPage() {
     }
 
     return result;
-  }, [vendors, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
+  }, [vendors, works, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
-  const withoutItems = (vendors ?? []).filter((v) => v.withoutItems).length;
   const sellerCount = (vendors ?? []).filter((v) => v.sells).length;
-  const helperCount = (vendors ?? []).filter((v) => v.isHelper).length;
   const openBroadcast = (audience: BroadcastAudience) => {
     setBroadcastAudience(audience);
     setBroadcastOpen(true);
@@ -273,27 +320,55 @@ export function SellerManagementPage() {
     setSelectedIds(new Set());
   };
 
+  const openSeller = (vendorId: Id<'users'>) => {
+    sessionStorage.setItem(LAST_SELLER, vendorId);
+    navigate(sellerPath(eventId!, vendorId));
+  };
+  // Phones: the filter a link chose may be outside the row; only the row moves, not the page
+  const filterRow = useRef<HTMLDivElement>(null);
+  const counted = !!vendors;
+  useEffect(() => {
+    const row = filterRow.current;
+    const chosen = row?.querySelector<HTMLElement>('[data-state=active]');
+    if (!row || !chosen) return;
+    row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
+  }, [activeFilter, counted]);
+  // Back from a seller: the row they were opened from, not the top of a long list
+  const listed = filteredVendors.length > 0;
+  useEffect(() => {
+    if (!listed) return;
+    const last = sessionStorage.getItem(LAST_SELLER);
+    sessionStorage.removeItem(LAST_SELLER);
+    if (!last) return;
+    const rows = document.querySelectorAll<HTMLElement>(
+      `[data-seller-trigger="${CSS.escape(last)}"]`
+    );
+    // The table and the cards of phones both have one
+    const row = [...rows].find((candidate) => candidate.getClientRects().length > 0);
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [listed]);
+
   const handleSelectVendor = (vendorId: Id<'users'>) => {
-    if (!selecting) details.open(vendorId);
+    if (!selecting) openSeller(vendorId);
     else if (selectable.some((v) => v._id === vendorId)) toggle(vendorId);
   };
-  // The name is the row's button, so the keyboard gets there, too
+  // The name is the row's link, so the keyboard gets there, too
   const nameButton = (v: VendorWithCalculations) =>
     selecting ? (
       <span className="break-words font-medium">{v.name}</span>
     ) : (
-      <button
-        type="button"
+      <Link
+        to={sellerPath(eventId!, v._id)}
         data-seller-trigger={v._id}
-        aria-haspopup="dialog"
-        className="break-words rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="break-words rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={(e) => {
           e.stopPropagation();
-          handleSelectVendor(v._id);
+          sessionStorage.setItem(LAST_SELLER, v._id);
         }}
       >
         {v.name}
-      </button>
+      </Link>
     );
   const selectBox = (v: VendorWithCalculations) =>
     !helpsOnly(v) && (
@@ -323,6 +398,9 @@ export function SellerManagementPage() {
       ? t('sellers.noHelpers')
       : undefined;
 
+  // The details used to open over the list
+  const linkedSeller = params.get('seller');
+  if (linkedSeller) return <Navigate to={sellerPath(eventId!, linkedSeller)} replace />;
   if (rolesLoading) return <PageSkeleton />;
   if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
 
@@ -338,7 +416,7 @@ export function SellerManagementPage() {
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
         title={t('sellers.title')}
-        description={vendors && headcount(t, sellerCount, helperCount)}
+        description={vendors && headcount(t, sellerCount, vendors.filter((v) => v.isHelper).length)}
         actions={
           // Phones: one line, the main action wide, the others as icons
           <div className="flex gap-2 sm:flex-wrap">
@@ -446,26 +524,27 @@ export function SellerManagementPage() {
         <Notice variant="warning">{t('sellers.sortClash', { count: clashingCodes.size })}</Notice>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-4">
-        <Tabs
-          value={activeFilter}
-          onValueChange={(v) => setActiveFilter(v as SellerFilter)}
-          className="w-full sm:w-auto sm:shrink-0"
-        >
+      {/* Nobody there yet: nothing to filter or search */}
+      <div className="space-y-4" hidden={vendors?.length === 0}>
+        <Tabs value={activeFilter} onValueChange={(v) => setActiveFilter(v as SellerFilter)}>
           {/* Phones: one row to swipe, a fade at the edge says so */}
-          <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 *:sm:px-3">
-            <TabsTrigger value="all">{t('sellers.all')}</TabsTrigger>
-            <TabsTrigger value="open">{t('sellers.open')}</TabsTrigger>
-            <TabsTrigger value="paid">{t('sellers.paid')}</TabsTrigger>
-            <TabsTrigger value="helpers">{t('sellers.helpers')}</TabsTrigger>
-            <TabsTrigger value="withoutItems" className="gap-1.5">
-              {t('sellers.withoutItems')}
-              {withoutItems > 0 && (
-                <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold tabular-nums text-warning-soft-foreground">
-                  {withoutItems}
-                </span>
-              )}
-            </TabsTrigger>
+          <TabsList
+            ref={filterRow}
+            aria-label={t('sellers.filter.label')}
+            className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 *:grow-0 *:sm:px-3"
+          >
+            {SELLER_FILTERS.filter(
+              (filter) => !RARE.includes(filter) || activeFilter === filter || counts[filter] > 0
+            ).map((filter) => (
+              <TabsTrigger key={filter} value={filter} className="gap-1.5">
+                {t(`sellers.filter.${filter}`)}
+                {vendors && (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {counts[filter]}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
 
@@ -553,11 +632,26 @@ export function SellerManagementPage() {
       {activeFilter === 'withoutItems' && vendors && (
         <SellersWithoutItems
           eventId={eventId as Id<'events'>}
-          count={withoutItems}
+          count={counts.withoutItems}
           canAct={canBroadcast}
           over={!!event && event.endDate < Date.now()}
           onRemind={() => openBroadcast('withoutItems')}
         />
+      )}
+
+      {activeFilter === 'transfer' && (
+        <Notice
+          icon={Landmark}
+          action={
+            can('payout') && (
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/events/view/${eventId}/transfers`}>{t('settle.openTransfers')}</Link>
+              </Button>
+            )
+          }
+        >
+          {t('sellers.filter.transferHint')}
+        </Notice>
       )}
 
       {pendingGroups > 0 && (
@@ -578,9 +672,9 @@ export function SellerManagementPage() {
                 {showAmounts && (
                   <TableHead className="text-right">{t('sellers.revenue')}</TableHead>
                 )}
-                <TableHead className="text-center">{t('sellers.status')}</TableHead>
+                <TableHead>{t('sellers.status')}</TableHead>
                 {showRoles && <TableHead className="text-center">{t('sellers.role')}</TableHead>}
-                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="w-10"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -628,12 +722,6 @@ export function SellerManagementPage() {
                               <FeeGroupBadge group={v.feeGroup} />
                               {noteMark(v)}
                             </div>
-                            {/* Mail and phone follow in the next column */}
-                            {v.managedByEventId && (
-                              <span className="text-xs text-muted-foreground truncate">
-                                {t('sellers.walkInCreated')}
-                              </span>
-                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -660,11 +748,16 @@ export function SellerManagementPage() {
                           </div>
                         </TableCell>
                       )}
-                      <TableCell className="text-center">
-                        {!helpsOnly(v) && <SettlementBadge vendor={v} />}
+                      <TableCell className="whitespace-normal">
+                        {!helpsOnly(v) && <SellerWorkBadges vendor={v} work={works.get(v._id)!} />}
                       </TableCell>
                       {showRoles && (
-                        <TableCell className="min-w-40 whitespace-normal text-center">
+                        <TableCell
+                          className={cn(
+                            'whitespace-normal text-center',
+                            activeFilter === 'helpers' && 'min-w-40'
+                          )}
+                        >
                           {isOwner ? (
                             <Badge variant="default" className="bg-primary hover:bg-primary gap-1">
                               <Crown className="h-3 w-3" /> {t('sellers.owner')}
@@ -684,7 +777,7 @@ export function SellerManagementPage() {
                         </TableCell>
                       )}
                       <TableCell>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
                       </TableCell>
                     </TableRow>
                   );
@@ -730,7 +823,7 @@ export function SellerManagementPage() {
                           )}
                         </div>
                         <div className="break-all text-xs text-muted-foreground">
-                          {v.managedByEventId ? t('sellers.walkInCreated') : v.email}
+                          {v.email ?? v.contactEmail}
                         </div>
                         {activeFilter === 'helpers' && (
                           <HelperRoles
@@ -749,7 +842,7 @@ export function SellerManagementPage() {
                   </div>
 
                   {!helpsOnly(v) && (
-                    <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-2 border-t">
                       {showAmounts && (
                         <div>
                           <div className="text-xs text-muted-foreground">
@@ -760,9 +853,9 @@ export function SellerManagementPage() {
                           </div>
                         </div>
                       )}
-                      <div className={cn(showAmounts && 'text-right')}>
+                      <div>
                         <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                        <SettlementBadge vendor={v} />
+                        <SellerWorkBadges vendor={v} work={works.get(v._id)!} className="mt-1" />
                       </div>
                     </div>
                   )}
@@ -789,27 +882,15 @@ export function SellerManagementPage() {
 
       {canManageHelpers && <OpenInvitations eventId={eventId as Id<'events'>} />}
 
-      <BroadcastList eventId={eventId as Id<'events'>} title={t('sellers.sentMessages')} />
+      {activeFilter === 'all' && !searchTerm && (
+        <BroadcastList eventId={eventId as Id<'events'>} title={t('sellers.sentMessages')} />
+      )}
 
-      <SellerDetailsSheet
-        eventId={eventId as Id<'events'>}
-        event={event}
-        sellerId={details.sellerId}
-        onClose={details.close}
-        vendors={vendors}
-        plan={plan}
-        can={can}
-        onEditRights={
-          canManageHelpers
-            ? (vendor) => setHelperAction({ mode: vendor.ownPermissions ? 'edit' : 'add', vendor })
-            : undefined
-        }
-      />
       <TeamScanner
         eventId={eventId as Id<'events'>}
         open={scannerOpen}
         onOpenChange={setScannerOpen}
-        onSeller={details.open}
+        onSeller={openSeller}
       />
       {canAssign && event && (
         <FeeGroupAssignDialog
@@ -853,7 +934,12 @@ export function SellerManagementPage() {
         eventId={eventId as Id<'events'>}
         open={walkInDialogOpen}
         onOpenChange={setWalkInDialogOpen}
-        onCreated={(sellerId) => navigate(`/events/view/${eventId}/products?vendor=${sellerId}`)}
+        vendors={vendors}
+        // They stand at the table with their items: straight to the first one
+        onCreated={(vendorId) =>
+          navigate(sellerPath(eventId!, vendorId), { state: { addItem: true } })
+        }
+        onOpenSeller={openSeller}
       />
 
       <LabelPrintDialog

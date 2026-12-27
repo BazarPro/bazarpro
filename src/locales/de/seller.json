@@ -321,5 +321,38 @@
     "confirmText": "Du bist dabei, den Rabatt für <b>{{title}}</b> auf <b>{{percent}} %</b> zu erhöhen.<br/><br/>Der neue Verkaufspreis beträgt <b>{{price}} €</b>. Diese Änderung kann für die Dauer des Basars <b>nicht mehr rückgängig gemacht werden</b>.",
     "saving": "Wird gespeichert…",
     "apply": "Ja, Rabatt anwenden"
+  },
+  "inbox": {
+    "title": "Meine Basare",
+    "text": "Nachrichten vom Veranstalter und deine Einstellungen für jeden Basar",
+    "none": "Noch kein Basar",
+    "noneText": "Sobald du bei einem Basar mitmachst, findest du hier seine Nachrichten und deine Einstellungen.",
+    "missing": "Hier machst du nicht mit",
+    "missingText": "Nachrichten und Einstellungen gibt es nur für Verkäufer und Helfer dieses Basars.",
+    "toList": "Meine Basare",
+    "publicPage": "Zur Basar-Seite",
+    "helping": "du hilfst mit",
+    "over": "vorbei",
+    "messages": "Nachrichten",
+    "settings": "Einstellungen",
+    "onlyYou": "Nur für dich",
+    "fromTeam": "Vom Veranstalter",
+    "toHelpers": "Vom Veranstalter an die Helfer",
+    "welcome": "Willkommen",
+    "empty": "Noch keine Nachrichten",
+    "emptyText": "Schreibt dir der Veranstalter, steht es hier. Du bekommst dann auch eine E-Mail.",
+    "noSettings": "Hier gibt es nichts einzustellen",
+    "noSettingsText": "Bei diesem Basar musst du nichts weiter angeben.",
+    "open": {
+      "label": "Noch offen",
+      "payout": "Bar oder Überweisung wählen",
+      "slots": "Zeitfenster buchen"
+    }
+  },
+  "rejections": {
+    "title_one": "Ein Artikel nicht abgegeben",
+    "title_other": "{{count}} Artikel nicht abgegeben",
+    "hint_one": "Diesen Artikel hast du nicht rechtzeitig abgegeben. Er wird bei diesem Basar nicht angeboten und kann nicht erneut angemeldet werden.",
+    "hint_other": "Diese Artikel hast du nicht rechtzeitig abgegeben. Sie werden bei diesem Basar nicht angeboten und können nicht erneut angemeldet werden."
   }
 }

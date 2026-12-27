@@ -7,6 +7,7 @@ import { useMutation } from '../../lib/api/react';
 import type { Id, PayoutOverview } from '../../lib/api/types';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import { undecidedPayouts } from '../../lib/payouts';
+import { sellerPath } from '../../lib/sellerPath';
 import { formatPrice } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Notice } from '../ui/notice';
@@ -58,7 +59,7 @@ export function UndecidedNotice({
           <li key={payout.sellerId} className="flex justify-between gap-3">
             <span className="min-w-0">
               <Link
-                to={`/events/view/${eventId}/products?vendor=${payout.sellerId}`}
+                to={sellerPath(eventId, payout.sellerId, 'settlement')}
                 className="font-medium underline underline-offset-2"
               >
                 {payout.sellerNumber !== undefined &&

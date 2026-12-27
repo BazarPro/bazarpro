@@ -264,3 +264,65 @@ async fn an_older_discount_is_no_agreed_price(db: PgPool) {
     );
     assert!(item.get("agreed").is_none() && item.get("discountPercent").is_none());
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn purchases_are_found_by_seller_and_link_to_the_item(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    fixtures::event_seller(&db, desk.event, desk.seller, 1, false).await;
+    let other = fixtures::user(&db, "Andere").await;
+    fixtures::role(&db, desk.event, other, "seller").await;
+    fixtures::event_seller(&db, desk.event, other, 2, false).await;
+    let (ball, ball_relation) = desk.item("Ball", 5.0).await;
+    let (rad, rad_relation) = desk.item_of(other, "Rad", 50.0).await;
+    let (_, helm) = desk.item("Helm", 7.0).await;
+    let both = json!([{ "eventProductId": ball_relation }, { "eventProductId": rad_relation }]);
+    desk.cart(both, None).await.ok();
+    desk.sell(json!({ "eventProductId": helm })).await.ok();
+
+    let people = desk
+        .app
+        .query(
+            "receipts.getPeople",
+            json!({ "eventId": desk.event }),
+            Some(&desk.team),
+        )
+        .await
+        .ok()
+        .body["value"]
+        .clone();
+    assert_eq!(people["cashiers"][0]["name"], "Orga");
+    assert_eq!(people["cashiers"].as_array().unwrap().len(), 1);
+    assert_eq!(people["sellers"][1]["name"], "Andere");
+    assert_eq!(people["sellers"][1]["number"], 2);
+
+    assert_eq!(
+        list(&desk, json!({ "sellerId": desk.seller })).await["total"],
+        2
+    );
+    let found = list(&desk, json!({ "sellerId": other })).await;
+    assert_eq!(found["total"], 1);
+    assert_eq!(
+        found["receipts"][0]["cashierId"],
+        people["cashiers"][0]["_id"]
+    );
+
+    let receipt = get(&desk, json!({ "productId": rad })).await.ok().body["value"].clone();
+    assert_eq!(receipt["cashierId"], people["cashiers"][0]["_id"]);
+    assert_eq!(receipt["items"][0]["productId"], json!(ball));
+    assert_eq!(receipt["items"][1]["sellerId"], json!(other));
+    // A deleted item leaves its line, without a link
+    exec!(
+        &db,
+        "UPDATE purchases SET product_id = NULL WHERE product_id = $1",
+        ball
+    );
+    exec!(
+        &db,
+        "DELETE FROM event_products WHERE product_id = $1",
+        ball
+    );
+    exec!(&db, "DELETE FROM products WHERE id = $1", ball);
+    let receipt = get(&desk, json!({ "productId": rad })).await.ok().body["value"].clone();
+    assert_eq!(receipt["items"][0]["title"], "Ball");
+    assert_eq!(receipt["items"][0].get("productId"), None);
+}

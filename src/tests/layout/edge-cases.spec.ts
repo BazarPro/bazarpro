@@ -312,6 +312,16 @@ test('seller: overview, search, items, sales', async ({ page }, testInfo) => {
   await page.goto('/my-sales');
   await check(page, testInfo, 'seller-sales');
 
+  await page.goto('/my-bazaars');
+  const bazaar = page.getByRole('main').getByRole('link', { name: WORD_TITLE }).first();
+  await expect(bazaar).toBeVisible();
+  await check(page, testInfo, 'seller-bazaars');
+  await bazaar.click();
+  await page.waitForURL(/\/my-bazaars\/./);
+  await check(page, testInfo, 'seller-mailbox');
+  await page.goto(`${page.url()}?view=settings`);
+  await check(page, testInfo, 'seller-bazaar-settings');
+
   await page.goto('/account');
   await check(page, testInfo, 'seller-account');
 });
@@ -341,10 +351,30 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
     ['running', WORD_TITLE],
   ] as const) {
     const bazaar = await openBazaar(page, title);
-    for (const tab of ['', '/sellers', '/products', '/checkout', '/cash', '/promo', '/settings']) {
+    for (const tab of [
+      '',
+      '/sellers',
+      '/products',
+      '/checkout',
+      '/cash',
+      '/transfers',
+      '/receipts',
+      '/promo',
+      '/settings',
+    ]) {
       await page.goto(`${bazaar}${tab}`);
       await page.waitForLoadState('networkidle');
       await check(page, testInfo, `organizer-${name}${tab.replace('/', '-') || '-overview'}`);
+    }
+    // Every seller has a page of their own; nobody sells at the coming one yet
+    if (name === 'upcoming') continue;
+    await page.goto(`${bazaar}/sellers`);
+    await page.locator('[data-seller-trigger]').filter({ visible: true }).last().click();
+    await expect(page.getByRole('navigation', { name: 'Du bist hier' })).toBeVisible();
+    for (const view of ['intake', 'settlement', 'info']) {
+      await page.goto(`${page.url().split('?')[0]}?view=${view}`);
+      await page.waitForLoadState('networkidle');
+      await check(page, testInfo, `organizer-${name}-seller-${view}`);
     }
   }
 });
@@ -353,6 +383,8 @@ test('organizer: a long name does not widen the window of a shift', async ({ pag
   await signIn(page, ORGANIZER, 'organizer');
   await page.goto(`${await openBazaar(page, WORD_TITLE)}/volunteers`);
   await page.getByRole('button', { name: 'Helferplan erstellen' }).click();
+  // Until it is saved, the preview of the plan has an "Aufbau" of its own
+  await expect(page.getByRole('region', { name: 'Belegung' })).toBeVisible();
   await page.getByRole('button', { name: /Aufbau/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('barth');

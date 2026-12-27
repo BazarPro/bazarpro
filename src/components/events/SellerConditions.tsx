@@ -26,6 +26,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
+import { myBazaarPath } from '../../lib/myBazaarPath';
 import { FeeGroupList, MyFeeGroup } from './FeeGroups';
 import { RegionMapLink } from './RegionMap';
 
@@ -181,7 +182,7 @@ export function SellerConditions({
                   </ul>
                   {key === 'options' && eventId && !event.features?.directSale && (
                     <Link
-                      to={`/my-products/leftovers?event=${eventId}`}
+                      to={myBazaarPath(eventId, 'leftovers')}
                       className="mt-3 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline"
                     >
                       {t('conditions.leftovers')}

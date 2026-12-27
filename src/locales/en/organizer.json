@@ -215,7 +215,7 @@
     "questionsText": "Buyers ask public questions about an item and the seller answers. Everyone sees the answers, which avoids duplicate questions.",
     "photosOptional": "Allow items without photo",
     "volunteerPlan": "Volunteer plan",
-    "volunteerPlanText": "Plan shifts and supply lists. Sellers sign up on the bazaar page. The volunteer plan then appears in the menu of the bazaar. It can only be switched off while nobody is signed up.",
+    "volunteerPlanText": "Plan shifts and supply lists. Sellers sign up under “My bazaars”. The volunteer plan then appears in the menu of the bazaar. It can only be switched off while nobody is signed up.",
     "volunteerPlanOff": "The volunteer plan is switched off for this bazaar. Use it to plan shifts and supply lists sellers sign up for.",
     "volunteerPlanOpen": "Switch it on in the settings",
     "photosOptionalText": "Sellers do not have to photograph every item – useful for many small items as at a children's bazaar. Items without photo show a placeholder.",
@@ -231,9 +231,9 @@
     "maxItems": "Items per seller (optional)",
     "unlimited": "unlimited",
     "maxItemsHint": "Limits how many items a seller can register – so that intake and space are sufficient.",
-    "intakeFee": "Intake fee per item in € (optional)",
+    "intakeFee": "Item fee in € (optional)",
     "none": "none",
-    "intakeFeeHint": "Fixed fee for every accepted item, even if it does not sell – for example 3 € per bike. It is deducted from the payout at settlement, in addition to the commission. Once the first seller has registered, you can only lower it.",
+    "intakeFeeHint": "A fixed amount per item, on top of the commission or instead of it, for example 3 € per bike. Once the first seller has registered, you can only lower it.",
     "minCommission": "Minimum commission in € (optional)",
     "minCommissionHint": "Worth it with many small items: with 10 % and at least 0.50 € you keep a flat 0.50 € per sold item up to 5 €, above that 10 %. Never more than the sale price; unsold items cost nothing.",
     "minCommissionLater": "Once the first seller has registered, you can only lower it.",
@@ -298,7 +298,7 @@
     "maxItemsTotalHint": "Limits the items of all sellers together, e.g. to what fits into the hall. Sellers see how many places are left. If you lower the limit, registered items stay.",
     "maxFees": "Fee cap per seller in € (optional)",
     "noCap": "no cap",
-    "maxFeesHint": "A seller pays at most this much commission and intake fee in total, e.g. 20 € for expensive bikes. Whatever is above it goes back to them with the settlement. At a direct sale the cash desk then takes no more commission.",
+    "maxFeesHint": "A seller pays at most this much commission and item fee in total, e.g. 20 € for expensive bikes. Whatever is above it goes back to them with the settlement. At a direct sale the cash desk then takes no more commission.",
     "maxFeesLater": "Once the first seller has registered, you can only lower it.",
     "feeExample": "Worked example for sellers",
     "feeExampleHint": "The conditions work out an example that fits the kind of bazaar, e.g. one bike for 150 € instead of six items for 5 € each.",
@@ -324,7 +324,19 @@
     },
     "labelMarkSellerNumber": "Seller number of this bazaar",
     "labelMarkSellerNumberHint": "Helpers sort items back by the number. Regular sellers keep theirs, also when you import them from another program.",
-    "labelMarkSellerNumberWarning": "These labels only work at this bazaar. Sellers have to print new ones for any other. Universal labels avoid that."
+    "labelMarkSellerNumberWarning": "These labels only work at this bazaar. Sellers have to print new ones for any other. Universal labels avoid that.",
+    "intakeFeeMode": "Item fee is due",
+    "intakeFeeModeAccepted": "for every item handed in",
+    "intakeFeeModeSold": "only for sold items",
+    "intakeFeeModePrepaid": "in advance, when handing in",
+    "intakeFeeModeHint": "For every item handed in: the fee is kept from the proceeds. Who sells too little pays the rest at the settlement. Only for sold items: who sells nothing pays nothing. In advance: the team collects the fee at the intake. Who then sells nothing needs no settlement.",
+    "rounding": "Round payouts in cash",
+    "roundingText": "So nobody has to pay out cents. Only what goes to sellers in cash is rounded. Transfers and open fees stay exact. The difference shows in every settlement.",
+    "roundingMode": "Direction",
+    "roundingNearest": "to the nearest",
+    "roundingDown": "down, for the bazaar",
+    "roundingUp": "up, for the sellers",
+    "roundingStep": "To multiples of"
   },
   "categoryLimits": {
     "title": "Limits for single categories (optional)",
@@ -383,8 +395,8 @@
     "intro": "See how full it will be and tick off who is here.",
     "about": {
       "entry": "Visitors reserve with name and email through a link, without an account.",
-      "dropoff": "Registered sellers book a time on the bazaar page.",
-      "pickup": "Registered sellers book a time on the bazaar page."
+      "dropoff": "Registered sellers book a time under “My bazaars”.",
+      "pickup": "Registered sellers book a time under “My bazaars”."
     },
     "emptyTeam": "The organizer has not added any time slots yet.",
     "nobodyBooks": "No time slots yet. Without them nobody can book anything here.",
@@ -532,9 +544,6 @@
       "now": "Due now",
       "position": "Step {{position}} of {{total}}"
     },
-    "qrDownload": "Download the QR code of the bazaar page (PNG)",
-    "qrShort": "QR code",
-    "qrFailed": "The QR code could not be created.",
     "volunteersTile": "Volunteer plan",
     "again": {
       "title": "Ready for the next one?",
@@ -580,14 +589,9 @@
     "unassigned_other": "+ {{count}} single items",
     "toDonate_one": "{{count}} released as a donation",
     "toDonate_other": "{{count}} released as a donation",
-    "toReturn": "Returns open",
-    "toSettle": "Settlements open",
-    "shortcuts": "More pages",
-    "links": {
-      "regulars": "Regular sellers",
-      "receipts": "Purchases & receipts",
-      "compare": "Compare with an earlier bazaar"
-    }
+    "toReturn": "Items to give back",
+    "toSettle": "Open sellers",
+    "toTransfer": "+ {{count}} by bank transfer"
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -641,7 +645,7 @@
     "donations": "Donate unsold items",
     "publicCatalog": "Items visible online",
     "maxItems": "At most {{count}} items per seller",
-    "intakeFee": "Intake fee {{amount}} € per item",
+    "intakeFee": "Item fee {{amount}} €",
     "minCommission": "At least {{amount}} € commission per item sold",
     "labelsSmall": "Small labels (40 per page)",
     "labelsLarge": "Large labels (12 per page)",
@@ -664,7 +668,10 @@
     "feeGroups_other": "Fee groups: {{groups}}",
     "cardPayments": "Card payments at the cash desk",
     "bankTransfer": "Payout by bank transfer",
-    "labelMarkSellerNumber": "Label with seller number, for this bazaar only"
+    "labelMarkSellerNumber": "Label with seller number, for this bazaar only",
+    "intakeFeeSold": "Item fee {{amount}} €, only when sold",
+    "intakeFeePrepaid": "Item fee {{amount}} €, when handing in",
+    "payoutRounding": "Cash payouts rounded to {{step}} €"
   },
   "sellers": {
     "sortSheets": "Sorting sheets",
@@ -678,19 +685,14 @@
     "walkIn": "Seller without account",
     "search": "Name, email or number",
     "searchName": "Name or number",
-    "all": "All",
-    "open": "Open",
-    "paid": "Paid",
     "nothingOpen": "Nothing open",
-    "itemsLeft": "Return only",
     "nothingHandedIn": "Nothing handed in",
     "helpers": "Helpers",
     "participant": "Participant",
     "details": "Details",
-    "status": "Settlement",
+    "status": "Still open",
     "role": "Role",
     "noneForFilter": "No entries found for this filter",
-    "walkInCreated": "Created on site",
     "owner": "Owner",
     "removeHelper": "Remove helper rights",
     "none": "No participants found",
@@ -747,7 +749,6 @@
     "readmitText": "The person is a seller again with their previous number and gets an email.",
     "readmitted": "{{name}} is back in",
     "moreFor": "More actions for {{name}}",
-    "withoutItems": "No items",
     "withoutItemsBadge": "No items",
     "withoutItemsCount_one": "{{count}} seller has not registered any item yet.",
     "withoutItemsCount_other": "{{count}} sellers have not registered any items yet.",
@@ -780,17 +781,40 @@
       "cashSummary": "Cash summary",
       "sellerData": "Seller data"
     },
-    "regulars": "Invite regular sellers"
+    "regulars": "Invite regular sellers",
+    "work": {
+      "intake": "Intake: {{count}}",
+      "fee": "Fee: {{amount}} €",
+      "return": "Return: {{count}}",
+      "payOut": "Cash: {{amount}} €",
+      "collect": "Still pays: {{amount}} €",
+      "settle": "Settlement open",
+      "transfer": "Transfer: {{amount}} €",
+      "onTheWay": "Transfer sent: {{amount}} €"
+    },
+    "filter": {
+      "label": "Filter by what is open",
+      "all": "All",
+      "intake": "Intake open",
+      "fee": "Fee open",
+      "return": "Return open",
+      "payout": "Settlement open",
+      "transfer": "Transfers",
+      "done": "Done",
+      "helpers": "Helpers",
+      "withoutItems": "Without items",
+      "transferHint": "This money comes by bank transfer. Do not pay anything in cash here."
+    },
+    "settled": "Settled",
+    "onSale": "On sale"
   },
   "settle": {
     "seller": "Seller",
     "paidOut": "{{amount}} € paid out",
     "transferred": "{{amount}} € transferred",
-    "transferTitle": "Transfer money",
-    "transferFirst": "Only settle once the transfer has been sent.",
     "undoTransfer": " This only works if the {{amount}} € were not transferred or have come back.",
     "transferBack": "The {{amount}} € were not transferred or have come back",
-    "feeReceived": "{{amount}} € intake fee received from {{name}}",
+    "feeReceived": "{{amount}} € item fee received from {{name}}",
     "nothing": "Nothing to pay out",
     "settled": "Settled",
     "clear": "Nothing to settle",
@@ -812,12 +836,12 @@
     "goBack_one": "<b>{{count}}</b> item goes back to {{name}}:",
     "goBack_other": "<b>{{count}}</b> items go back to {{name}}:",
     "more": "… and {{count}} more (see list below)",
-    "collectFee": "Collect intake fee",
+    "collectFee": "Collect item fee",
     "payOut": "Pay out money",
     "sold": "Sold ({{count}} items)",
     "commission": "Commission ({{percent}} %)",
     "commissionLeast": "Commission ({{percent}} %, min. {{least}} € per item)",
-    "intakeFee": "Intake fee ({{items}} × {{perItem}} €)",
+    "intakeFee": "Item fee ({{items}} × {{perItem}} €)",
     "receivedDirectly": "Received directly from the buyer",
     "pays": "{{name}} pays",
     "payout": "Payout",
@@ -837,7 +861,23 @@
     "stillOnSale_other": "{{count}} items are still on sale and count as returned afterwards.",
     "undoAgain": "After that you can correct sales and returns again and settle once more at the end.",
     "restoreItems_one": "Put the {{count}} item back on sale too",
-    "restoreItems_other": "Put the {{count}} items back on sale too"
+    "restoreItems_other": "Put the {{count}} items back on sale too",
+    "prepaid": "Item fee already paid",
+    "payoutRounding": "Rounded",
+    "payoutRoundingInfo": "So nobody needs small coins. Bank transfers are not rounded.",
+    "goesToAccount": "Goes out by bank transfer",
+    "onTheWay": "Transfer is on its way",
+    "notInCash": "Do not pay in cash",
+    "notInFile": "The amount goes into the next file for the bank.",
+    "inFile": "{{amount}} € are in the file for the bank from {{time}}. Once you mark the file as booked, this is done.",
+    "openTransfers": "Go to the transfers",
+    "bookFile": "Book the file",
+    "transferredMyself": "Already transferred it yourself?",
+    "transferredTitle": "{{amount}} € transferred to {{name}}?",
+    "transferredText": "Only confirm this if the money has already left your account. {{name}} is then no longer in the next file for the bank.",
+    "transferredConfirm": "Yes, it is transferred",
+    "returnNow_one": "{{count}} item handed back",
+    "returnNow_other": "All {{count}} items handed back"
   },
   "cash": {
     "title": "Settlement",
@@ -845,7 +885,7 @@
     "pending": "To pay out to sellers",
     "commissionAndFees": "Commission & fees",
     "commission": "Commission",
-    "split": "{{commission}} € commission + {{fees}} € intake fees",
+    "split": "{{commission}} € commission + {{fees}} € item fees",
     "howTitle": "How the amount comes about",
     "income_one": "Income from {{count}} sale",
     "income_other": "Income from {{count}} sales",
@@ -860,25 +900,24 @@
     "cardNote": "Card payments go to your account, not into the till. Compare the {{amount}} € with the report of your card terminal; its fees are not deducted here.",
     "cashShort": "The till does not cover the payouts, because more was paid by card. {{amount}} € in cash are missing.",
     "discounts": "Compared with the label prices ({{gross}} €), {{discounts}} € in discounts and reductions were granted.",
-    "settlements": "Settlements",
     "settlementsInfo": "Only sellers with sales or fees count here. Sellers who sold nothing and owe no fee do not need to be settled.",
-    "noneToSettle": "Nobody to settle yet: there are no sales and no fees.",
+    "noneToSettle": "Nobody to settle yet.",
     "progress": "{{paid}} of {{total}} sellers settled",
     "paid": "Paid out",
     "open": "Still open",
     "allPaid": "All sellers are settled. The commission stays in the till.",
-    "allPaidWithFees": "All sellers are settled. The commission and the intake fees stay in the till.",
+    "allPaidWithFees": "All sellers are settled. The commission and the item fees stay in the till.",
     "allPaidTransferred": "All sellers are settled. The transferred money is still in the till.",
     "directNoPayout": "Direct sale: the sellers already have their money from the buyers, nothing is to be paid out.",
-    "feesToCollect": "Intake fees still open",
-    "feesCollectedIncome": "Intake fees paid by sellers",
+    "feesToCollect": "Item fees still open",
+    "feesCollectedIncome": "Item fees paid by sellers",
     "sellersToCollect": "Still have to pay",
     "sellerNumber": "No. {{number}}",
     "capSplit": "− {{amount}} € back through the fee cap",
     "settleNow": "Settle sellers",
     "openCount": "{{count}} open",
-    "sellersToCollectInfo": "These sellers sold less than their intake fee costs and pay the difference at settlement.",
-    "keepsInfo": "Commission and intake fees stay with the organizer.",
+    "sellersToCollectInfo": "These sellers sold less than their item fee costs and pay the difference at settlement.",
+    "keepsInfo": "Commission and item fees stay with the organizer.",
     "breakdown": "How it adds up",
     "waiting_one": "+ {{amount}} € in cash from {{count}} sale not transferred yet.",
     "waiting_other": "+ {{amount}} € in cash from {{count}} sales not transferred yet.",
@@ -886,11 +925,14 @@
     "withWaiting": "{{amount}} € in the cash box in total",
     "waitingFirst": "Settling and exporting work once the sales of this device are transferred. That happens on its own as soon as there is internet.",
     "showWaiting": "View sales",
-    "allDesksOnline": "Offline sales of other devices are missing here. Before settling, open every cash desk once while online."
+    "allDesksOnline": "Offline sales of other devices are missing here. Before settling, open every cash desk once while online.",
+    "pendingTransfer": "{{amount}} € of it by bank transfer, not in cash",
+    "rounding": "Payouts rounded",
+    "prepaidToAccount": "Item fees on your account",
+    "prepaidCash": "Item fees collected at the drop-off"
   },
   "payouts": {
-    "title": "Prepare payouts",
-    "info": "Here you prepare the money for the sellers. A seller only counts as paid once you settle them under “Settle sellers”.",
+    "title": "Settle the sellers",
     "open_one": "{{count}} seller, {{amount}} €",
     "open_other": "{{count}} sellers, {{amount}} €",
     "none": "Nothing open",
@@ -912,7 +954,7 @@
     },
     "transfer": {
       "title": "File for the bank",
-      "text": "One file with all transfers for your online banking. BazarPro transfers nothing and settles nobody.",
+      "text": "One file with all transfers for your online banking. BazarPro itself transfers nothing.",
       "notOver": "You can download the file after the bazaar, from {{time}}.",
       "organizerOnly": "Only the organizer can create the file for the bank, because it contains all bank details.",
       "count_one": "{{count}} transfer",
@@ -932,12 +974,10 @@
       "cash_other": "Not in the file: {{count}} in cash ({{amount}})",
       "paid_one": "Not in the file: {{count}} already settled ({{amount}})",
       "paid_other": "Not in the file: {{count}} already settled ({{amount}})",
-      "files_one": "{{count}} file so far",
-      "files_other": "{{count}} files so far",
       "download": "Download file",
       "creating": "Creating file…",
       "done": "File created",
-      "doneText": "Upload it in your online banking as a SEPA batch transfer and approve it there. Then settle the sellers here.",
+      "doneText": "Upload it in your online banking as a SEPA bulk transfer and approve it there. Once the money has left your account, mark the file here as booked.",
       "failed": "The file could not be created",
       "fileName": "Transfers"
     },
@@ -981,12 +1021,18 @@
       "exported": "Is in the file for the bank from {{time}} with {{amount}} €.",
       "exportedCash": "Was already in the file for the bank from {{time}} with {{amount}} €. Check whether the money has already been transferred.",
       "dialogTitle": "Payout to {{name}}",
-      "dialogText": "For privacy you will only see the IBAN shortened afterwards."
-    }
+      "dialogText": "For privacy you will only see the IBAN shortened afterwards.",
+      "pendingTitle": "The money is already on its way",
+      "pendingText": "{{amount}} € are in the file for the bank from {{time}}. If you change the payout now, the person might get the money twice.",
+      "notTransferred": "The bank does not carry out this transfer"
+    },
+    "onTheWay_one": "{{count}} of them on its way, {{amount}} €",
+    "onTheWay_other": "{{count}} of them on their way, {{amount}} €",
+    "toTransfers": "Go to the transfers"
   },
   "payoutChoice": {
     "title": "How you get your money",
-    "privacy": "Your bank details are stored encrypted. The team only sees the last 4 digits of the IBAN; in full it is only in the file for the bank. It is deleted 90 days after the bazaar.",
+    "privacy": "Your bank details are stored encrypted. The team only sees the last 4 digits of the IBAN; in full it is only in the file for the bank. It is deleted 90 days after the bazaar. You can change your choice until you hand in the first item.",
     "transfer": "Bank transfer",
     "transferText": "To the bank account after the bazaar",
     "cash": "Cash",
@@ -1001,7 +1047,8 @@
     "failed": "This could not be saved",
     "unreadable": "Your bank details can no longer be read. Please contact the organizer.",
     "lockedExported": "The transfer is prepared. Only the organizer can still change this.",
-    "lockedCash": "Your cash is being prepared. Only the organizer can still change this."
+    "lockedCash": "Your cash is being prepared. Only the organizer can still change this.",
+    "lockedHandedIn": "This is fixed since you handed in your first item. Only the organizer can still change it."
   },
   "cashiers": {
     "title": "Takings per cashier",
@@ -1062,7 +1109,7 @@
   "receipts": {
     "title": "Purchases & receipts",
     "noAccess": "Only helpers with rights for the cash desk or the cash summary see purchases and receipts.",
-    "search": "Search receipt number or item",
+    "search": "Item, receipt number, seller or cash desk",
     "searchHint": "The receipt number is on the receipt. You can also scan the label of a bought item and choose “Show receipt” there.",
     "count_one": "{{count}} purchase",
     "count_other": "{{count}} purchases",
@@ -1078,7 +1125,7 @@
     "clearFilter": "Remove filter",
     "empty": "No purchases yet",
     "emptySearch": "No receipt found",
-    "emptySearchText": "Check the number or search for the title of a bought item.",
+    "emptySearchText": "Search for the number, a bought item, the seller or the cash desk.",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
     "more": "{{titles}} and {{count}} more",
@@ -1087,7 +1134,6 @@
     "partly_other": "{{count}} cancelled",
     "singleBadge": "Single item",
     "show": "Show receipt",
-    "back": "All purchases",
     "notFound": "This receipt does not exist at this bazaar",
     "notFoundText": "Perhaps the sale was cancelled or belongs to another bazaar.",
     "receipt": "Receipt",
@@ -1109,7 +1155,15 @@
     "footnote": "Sold by private persons, the bazaar only acts as an intermediary.",
     "single": "This sale is older than the receipts. Whether other items belonged to it is not stored.",
     "unbooked": "Paid, but not a valid sale. Please clear it up in the settlement:",
-    "file": "Receipt"
+    "file": "Receipt",
+    "pageTitle": "Receipt {{number}}",
+    "listTotal": "Price on the label",
+    "reduction": "Reduction",
+    "seller": "Seller: {{name}}",
+    "people": "Suggestions",
+    "asCashier": "All purchases at this cash desk",
+    "asSeller": "All purchases with items of this seller",
+    "onlyCashier": "Only purchases at the cash desk of {{name}}"
   },
   "products": {
     "sellerFound": "Participant {{name}} found",
@@ -1131,8 +1185,6 @@
     "suggestions": "Suggested participants",
     "scan": "Scan QR code",
     "seller": "Seller",
-    "hideDetails": "Hide details",
-    "showContact": "Show contact details",
     "addItems": "Add items",
     "addItem": "Record one by one",
     "print": "Print",
@@ -1147,11 +1199,8 @@
     "countSold": "{{count}} sold",
     "countReturned": "{{count}} returned",
     "settledBadge": "Settled",
-    "contact": "Contact",
-    "address": "Address",
     "idCheckTitle": "Check the ID card",
     "idCheckText": "Compare name and address with the ID card. If they differ, the seller changes them in their profile first. With the first accepted item they are recorded for the proof.",
-    "idCheckWalkIn": "Compare name and address with the ID card. If something is wrong, correct it right here. With the first accepted item they are recorded for the proof.",
     "idCheckAddressMissing": "Address still missing",
     "idCheckAddressText": "This bazaar keeps a proof of who the items are from. Copy the address from the ID card, then you can accept.",
     "acceptance": "Intake",
@@ -1212,7 +1261,8 @@
     "leftoversReturned_one": "{{count}} item returned",
     "leftoversReturned_other": "{{count}} items returned",
     "unsettledRestored_one": "Settlement taken back, {{count}} item is on sale again",
-    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again"
+    "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again",
+    "sellerDetails": "Seller details"
   },
   "list": {
     "all": "All",
@@ -1248,18 +1298,17 @@
     "open": "Plan the set-up",
     "title": "Plan the set-up",
     "text": "This many items come per category and size. Use it to plan tables and clothes rails.",
-    "list": "To the item list",
     "print": "Print as PDF",
     "mode": "What is counted",
     "modes": {
       "registered": "Registered",
-      "accepted": "Handed in"
+      "accepted": "Handed in overall"
     },
     "counted": {
       "registered": "Registered items",
-      "accepted": "Handed-in items"
+      "accepted": "Items handed in overall"
     },
-    "modeHint": "“Registered” counts all items of the bazaar. “Handed in” only counts what was really brought, even if it is already sold or returned. Rejected and withdrawn items never count.",
+    "modeHint": "“Registered” counts all items of the bazaar. “Handed in overall” counts what was really brought, even if it is already sold or returned. Rejected and withdrawn items never count.",
     "asOf": "As of {{time}}",
     "total_one": "{{count}} item in total",
     "total_other": "{{count}} items in total",
@@ -1297,7 +1346,7 @@
     "acceptText": "Is “{{title}}” in front of you? Then the item goes on sale.",
     "acceptAction": "Accept",
     "undoAcceptanceTitle": "Undo the check-in?",
-    "undoAcceptanceText": "“{{title}}” is then only registered again: no longer on sale and without an intake fee.",
+    "undoAcceptanceText": "“{{title}}” is then only registered again: no longer on sale and without an item fee.",
     "defaultTitle": "Confirm action",
     "defaultText": "Are you sure you want to do this?",
     "defaultAction": "Confirm",
@@ -1384,7 +1433,7 @@
     "badge": "No account",
     "badgeTitle": "Created on site: no own account, the organizer acts for this seller",
     "itemTitle": "Add item for {{name}}",
-    "itemText": "The item is created as “registered”. Then accept it as usual and print the QR code.",
+    "itemText": "Name, price, category and condition are enough. You print the labels afterwards on the seller's page.",
     "images": "Photos (optional)",
     "saveNext": "Save & next",
     "save": "Save",
@@ -1395,9 +1444,6 @@
     "created": "{{name}} was created",
     "addressNeeded": "For the proof of who the items are from: please as on the ID card.",
     "addressOptional": "The address is optional.",
-    "region": "This bazaar is for sellers from postal codes {{codes}}.",
-    "outsideRegion": "This postal code is outside the region of the bazaar ({{codes}}). You can add the seller anyway.",
-    "privateSellersOnly": "Only private individuals sell at this bazaar. Ask whether the seller sells privately.",
     "edit": "Change details",
     "addAddress": "Add address",
     "editTitle": "Change the details of {{name}}",
@@ -1475,7 +1521,27 @@
       "done_other": "{{count}} items imported",
       "failed": "Import failed, nothing was created",
       "oldExcel": "BazarPro cannot read this Excel format (old .xls file or password protected). Save the file in Excel as .xlsx or CSV without a password."
-    }
+    },
+    "itemAccepted": "“{{title}}” accepted",
+    "more": "Description and pictures",
+    "moreWithPrice": "Description, minimum price and pictures",
+    "accept": "Accept right away",
+    "acceptOn": "The item is already on the table.",
+    "acceptOff": "The item is only registered. It is accepted later.",
+    "acceptNeedsAddress": "Only once the address has been entered.",
+    "acceptNeedsGroup": "Only once the fee group has been confirmed.",
+    "known": "Is this person already here?",
+    "open": "Open",
+    "openKnown": "Open {{name}}",
+    "createAnyway": "Create anyway",
+    "createNamed": "Create “{{name}}” without an account",
+    "nobody": "Nobody found",
+    "delete": "Delete seller",
+    "deleteHasItems": "No longer possible: the bazaar has already accepted items.",
+    "deleteSellerTitle": "Delete {{name}}?",
+    "deleteSellerText": "Name, contact details and items not yet accepted are deleted for good.",
+    "sellerDeleted": "{{name}} deleted",
+    "invite": "Invite to their own account"
   },
   "volunteerPlan": {
     "times": {
@@ -1500,7 +1566,7 @@
     "releaseHint": "Signed up on their own and gets the app rights of the shift only once you release them",
     "whoSigns": "Who can sign up on their own?",
     "whoSellers": "Sellers of the bazaar",
-    "whoSellersInfo": "They see the task on the bazaar page. Switched off, only those you put down see it.",
+    "whoSellersInfo": "They see the task under “My bazaars”. Switched off, only those you put down see it.",
     "whoExternal": "Everyone with the link, no account",
     "whoExternalInfo": "For example parents or club members who do not sell. You find the link in the volunteer plan under “Link for helpers without an account”. They get no app rights and no volunteer reward.",
     "isExternal": "Also through the link without an account",
@@ -1537,7 +1603,7 @@
     "accepted": "Only sellers with handed-in items",
     "sent": "Message sent to {{count}} sellers",
     "title": "Message to sellers",
-    "text": "Sent by email and shown on the sellers' bazaar page. Links stay visible as plain addresses in the text.",
+    "text": "Sent by email and shown to the sellers under “My bazaars”. Links stay visible as plain addresses in the text.",
     "audience": "Recipients",
     "recipients": "{{count}} sellers receive the message.",
     "subject": "Subject",
@@ -1565,7 +1631,7 @@
     "helpers": "Single shifts or the cash desk team",
     "helper": {
       "title": "Message to helpers",
-      "text": "Sent by email. Those with an account also find it on the bazaar page. Links stay visible as plain addresses in the text.",
+      "text": "Sent by email. Those with an account also find it under “My bazaars”. Links stay visible as plain addresses in the text.",
       "choose": "Who should get it?",
       "checkoutTeam": "Cash desk team",
       "checkoutTeamHint": "All helpers who may use the checkout",
@@ -2009,7 +2075,7 @@
     "address": "Address",
     "revenue": "Revenue (€)",
     "commission": "Commission (€)",
-    "intakeFee": "Intake fee (€)",
+    "intakeFee": "Item fee (€)",
     "payout": "Payout (€)",
     "paid": "Paid out",
     "yes": "yes",
@@ -2035,7 +2101,10 @@
     "discount": "{{percent}} % discount",
     "feeGroup": "Fee group",
     "cardShort": "Keep for 8 years (German tax law, § 147 AO).",
-    "incomplete": "Available once all sales of this device are transferred."
+    "incomplete": "Available once all sales of this device are transferred.",
+    "prepaidFee": "Paid beforehand (€)",
+    "payoutRounding": "Rounded (€)",
+    "transferred": "by transfer"
   },
   "wizard": {
     "back": "Back",
@@ -2057,7 +2126,7 @@
       },
       "fees": {
         "title": "What do sellers pay?",
-        "text": "A commission and, if you like, an intake fee."
+        "text": "A commission and, if you like, an item fee."
       },
       "registration": {
         "title": "Who can take part?",
@@ -2174,7 +2243,7 @@
       "sellerGets": "Seller gets",
       "bazaarKeeps": "Bazaar keeps",
       "free": "No fees: sellers get the full price.",
-      "intakePerItem": "+ {{fee}} intake fee per item handed in, even if it does not sell",
+      "intakePerItem": "+ {{fee}} item fee per item handed in, even if it does not sell",
       "leastCommission": "At least {{fee}} commission per item sold",
       "public": "Public on bazarpro.de",
       "logged-in": "Offers after login",
@@ -2210,7 +2279,9 @@
       "feeCapExample": "Fee cap {{fee}}",
       "feeGroup": "{{label}}: {{advantages}}",
       "example": "Worked example",
-      "labelNumbered": "With seller number: the label only works at this bazaar."
+      "labelNumbered": "With seller number: the label only works at this bazaar.",
+      "intakePerItemSold": "+ {{fee}} item fee per sold item",
+      "intakePerItemPrepaid": "+ {{fee}} item fee per item, paid when handing in"
     },
     "short": {
       "type": "Kind",
@@ -2429,7 +2500,9 @@
     "alreadyIn": "This person is already taking part.",
     "send": "Send invitation",
     "sent": "Invitation sent to {{email}}",
-    "waits": "{{email}} gets the invitation once the bazaar is published"
+    "waits": "{{email}} gets the invitation once the bazaar is published",
+    "walkInTitle": "Invite {{name}} to an account of their own",
+    "walkInText": "With the link in the email the person creates an account. Items, number and settlement move to that account."
   },
   "promo": {
     "title": "Promotion",
@@ -2583,7 +2656,9 @@
         "title": "Questions?"
       }
     },
-    "footer": "All details on {{site}}"
+    "footer": "All details on {{site}}",
+    "qr": "Download only the QR code",
+    "qrFailed": "The QR code could not be created."
   },
   "participation": {
     "reason": "Reason (optional)",
@@ -2631,7 +2706,7 @@
   },
   "welcomeText": {
     "label": "Text to your sellers (optional)",
-    "info": "Sellers read it once they are in: right after registering, in the confirmation email and on the bazaar's page. Visitors and applicants do not see it. Rules to agree to beforehand belong in the description.",
+    "info": "Sellers read it once they are in: right after registering, in the confirmation email and under “My bazaars”. Visitors and applicants do not see it. Rules to agree to beforehand belong in the description.",
     "placeholder": "e.g. “Great that you are joining! The entrance is via the yard.”",
     "preview": "What sellers will see",
     "inReminders": "Also in the reminders",
@@ -2681,7 +2756,7 @@
   },
   "feeGroups": {
     "title": "More fee groups (optional)",
-    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 %. Sellers see all groups in the conditions. Up to {{max}} groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower minimum commission, then the one with the lower intake fee. So a high intake fee does not make a group count as dearer than one with more commission.",
+    "hint": "Own fees for a group of sellers, e.g. club members 5 % instead of 10 %. Sellers see all groups in the conditions. Up to {{max}} groups, each seller is in one at most. Who belongs to two groups (e.g. helper and member) gets the one with the lower commission, at equal commission the one with the lower minimum commission, then the one with the lower item fee. So a high item fee does not make a group count as dearer than one with more commission.",
     "empty": "All sellers pay the same fees. With a group, e.g. club members pay less.",
     "unnamed": "New group",
     "hasError": "Please check",
@@ -2701,7 +2776,7 @@
     "commission": "Commission",
     "minCommission": "Min. commission",
     "minCommissionHint": "Per sold item. Empty: none for the group, even if the bazaar has one.",
-    "intakeFee": "Intake fee",
+    "intakeFee": "Item fee",
     "cap": "Fee cap",
     "capHint": "Empty: the bazaar's cap applies.",
     "items": "Max. items",
@@ -2729,8 +2804,6 @@
     "removed": "{{group}} removed, the regular fees apply"
   },
   "sellerDetails": {
-    "close": "Close details",
-    "open": "Details of {{name}}",
     "loading": "Loading seller…",
     "unknown": "This person does not belong to this bazaar",
     "unknownText": "They may have been unregistered in the meantime.",
@@ -2743,25 +2816,19 @@
       "accept_other": "Accept {{count}} items",
       "return_one": "Give back {{count}} item",
       "return_other": "Give back {{count}} items",
-      "payOut": "Pay out €{{amount}}",
+      "payOut": "Pay out {{amount}} € in cash",
       "collect": "Collect €{{amount}}",
       "settle": "Finish the settlement",
-      "release": "Release the shift “{{task}}”"
+      "release": "Release the shift “{{task}}”",
+      "transfer": "Transfer {{amount}} €",
+      "onTheWay": "Transfer of {{amount}} € is on its way",
+      "fee": "Collect {{amount}} € item fee"
     },
     "items": "Items",
     "registered": "Registered",
     "accepted": "Accepted",
     "sold": "Sold",
     "toReturn": "To give back",
-    "itemsInfo": "Rejected items do not count. To give back is what was accepted but not sold and is still at the bazaar.",
-    "alsoToDonate_one": "{{count}} stays as a donation",
-    "alsoToDonate_other": "{{count}} stay as a donation",
-    "alsoDonated_one": "{{count}} donated",
-    "alsoDonated_other": "{{count}} donated",
-    "alsoReturned_one": "{{count}} given back",
-    "alsoReturned_other": "{{count}} given back",
-    "alsoRejected_one": "{{count}} rejected",
-    "alsoRejected_other": "{{count}} rejected",
     "participation": "Taking part",
     "status": "Status",
     "statusSeller": "Registered",
@@ -2773,7 +2840,6 @@
     "settlement": "Settlement",
     "nothingHandedIn": "Nothing handed in yet, so there is nothing to settle.",
     "amountsHidden": "Only helpers with the right “Seller data” or “Payout” see the amounts.",
-    "openSettlement": "Open settlement",
     "help": "Helping",
     "noHelp": "No shift and no supply list promised.",
     "openPlan": "Open volunteer plan",
@@ -2781,7 +2847,7 @@
     "confirmed": "Confirmed",
     "signed": "Promised",
     "toRelease": "To be released",
-    "manageItems": "Manage items"
+    "info": "Info & notes"
   },
   "sellerNote": {
     "has": "Has a note",
@@ -2793,7 +2859,7 @@
     "seller": "Hint for {{name}}",
     "sellerAudience": "{{name}} sees this",
     "sellerHint": "e.g. Please take the blue box along when you pick up",
-    "sellerInfo": "Shown to {{name}} on the page of the bazaar as long as it is here. No email is sent.",
+    "sellerInfo": "Shown to {{name}} under “My bazaars” as long as it is here. No email is sent.",
     "add": "Add",
     "edit": "Edit",
     "delete": "Delete",
@@ -3016,7 +3082,8 @@
       "places_one": "{{count}} place left",
       "places_other": "{{count}} places left",
       "renumbered_one": "{{count}} with a new number",
-      "renumbered_other": "{{count}} with a new number"
+      "renumbered_other": "{{count}} with a new number",
+      "withoutAccount": "No email: comes along as a seller without an account"
     },
     "numbers": {
       "title": "Reserved numbers",
@@ -3076,9 +3143,9 @@
       "text": "With fee group. Helpers and excluded people are left out.",
       "event": "Bazaar",
       "notYours": "Only the organizer of that bazaar can copy its sellers.",
-      "nobody": "This bazaar had no sellers with an email address.",
-      "withoutEmail_one": "{{count}} seller without an email address cannot be invited.",
-      "withoutEmail_other": "{{count}} sellers without an email address cannot be invited.",
+      "nobody": "This bazaar had no sellers who can come along.",
+      "withoutEmail_one": "{{count}} seller has neither an email address nor a full name and cannot come along.",
+      "withoutEmail_other": "{{count}} sellers have neither an email address nor a full name and cannot come along.",
       "submit_one": "Copy {{count}} person",
       "submit_other": "Copy {{count}} people",
       "textNumbered": "With number and fee group. Helpers and excluded people are left out."
@@ -3240,5 +3307,67 @@
     "done": "Bazaar published",
     "doneApproval": "The bazaar will be published once approved",
     "incomplete": "Please choose a day and time."
+  },
+  "prepaid": {
+    "title": "Collect {{amount}} € item fee",
+    "text": "At this bazaar the fee is paid when handing in.",
+    "cash": "Paid in cash",
+    "transfer": "Was transferred",
+    "done": "{{amount}} € item fee paid",
+    "undo": "Undo",
+    "undoTitle": "Undo the payment?",
+    "undoText": "Give back the {{amount}} € if you already received them. The fee is then open again.",
+    "saved": "Fee marked as paid",
+    "undone": "Payment undone",
+    "stillOpen": "The item fee was not collected when handing in and is taken off now."
+  },
+  "transfers": {
+    "title": "Bank transfers",
+    "text": "Files for your online banking and what became of them",
+    "toDo": "Not in a file yet",
+    "nothingToDo": "Nothing to transfer",
+    "files": "Downloaded files",
+    "noFiles": "No file yet",
+    "noFilesText": "After the bazaar you download a file for your online banking here. Once the money has left your account, you mark it as booked.",
+    "organizerOnly": "Only the organizer can book the files.",
+    "fileOf": "File from {{time}}",
+    "more": "More for this file",
+    "book": "Mark as booked",
+    "bookTitle": "Book the file from {{time}}",
+    "bookText": "Do this once the money has left your account. Everyone then counts as settled and gets the settlement by email.",
+    "bookWho": "Who got the money? Untick a transfer that came back.",
+    "bookConfirm_one": "Book {{count}} transfer",
+    "bookConfirm_other": "Book {{count}} transfers",
+    "booked_one": "{{count}} seller settled",
+    "booked_other": "{{count}} sellers settled",
+    "bookedChanged_one": "The amount changed for {{count}} seller. Check them on their own.",
+    "bookedChanged_other": "The amount changed for {{count}} sellers. Check them on their own.",
+    "discard": "Not handed in at the bank",
+    "discardTitle": "Discard the file?",
+    "discardText": "Only if the bank does not carry out this file. The amounts are then open again and go into the next file.",
+    "discardConfirm": "Discard",
+    "discarded": "File discarded, the amounts are open again",
+    "reopen": "Undo the booking",
+    "reopenTitle": "Undo the booking?",
+    "reopenText_one": "{{count}} seller then counts as not settled again, the transfer as on its way.",
+    "reopenText_other": "{{count}} sellers then count as not settled again, the transfers as on their way.",
+    "reopenConfirm": "Undo",
+    "reopened": "Booking undone",
+    "sellers": "Show the recipients",
+    "changed_one": "The amount no longer fits for {{count}} seller",
+    "changed_other": "The amount no longer fits for {{count}} sellers",
+    "changedText": "There was another sale or a correction since the file. Sort it out on the seller's page.",
+    "payoutNow": "now {{amount}} €",
+    "status": {
+      "open": "Waiting for the bank",
+      "partly": "Partly booked",
+      "booked": "Booked",
+      "discarded": "Discarded"
+    },
+    "payment": {
+      "open": "On its way",
+      "booked": "Transferred and settled",
+      "released": "Not carried out"
+    }
   }
 }

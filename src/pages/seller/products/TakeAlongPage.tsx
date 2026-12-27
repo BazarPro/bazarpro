@@ -101,7 +101,10 @@ export function TakeAlongPage() {
   if (!target) {
     return (
       <div className="page-narrow space-y-6">
-        <PageHeader title={t('takeAlong.title')} />
+        <PageHeader
+          trail={[{ label: t('menu.myProducts', { ns: 'common' }), to: '/my-products' }]}
+          title={t('takeAlong.title')}
+        />
         <EmptyState
           icon={PackageOpen}
           title={t('takeAlong.noEvent')}
@@ -187,6 +190,7 @@ export function TakeAlongPage() {
   return (
     <div className="page-narrow space-y-6 pb-20">
       <PageHeader
+        trail={[{ label: t('menu.myProducts', { ns: 'common' }), to: '/my-products' }]}
         title={t('takeAlong.title')}
         description={t('takeAlong.text')}
         actions={

@@ -5,10 +5,13 @@ import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
 import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
-import { Textarea } from '../../../../components/ui/text-area';
 import { api } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
-import { MyProductCategoryFields, MyProductNegotiation } from './MyProductExtras';
+import {
+  MyProductCategoryFields,
+  MyProductDescription,
+  MyProductNegotiation,
+} from './MyProductExtras';
 import { CategoryPicker } from '../../../../components/products/CategoryPicker';
 import { ConditionPicker } from '../../../../components/products/ConditionPicker';
 import { isCategoryAllowed } from '../../../../shared/categoryTree';
@@ -25,6 +28,7 @@ import type { ReactNode } from 'react';
  * record of the item; title, category, price and these fields cannot change then.
  * `handedIn`: at a bazaar right now, only description and negotiation can still change.
  * `negotiation`: the negotiation box, or what to show instead (e.g. a button to open it).
+ * `description`: the same for the description.
  * `bazaars`: the chosen bazaars; only categories all of them take can be picked.
  */
 export function MyProductBasicInfo({
@@ -33,6 +37,7 @@ export function MyProductBasicInfo({
   fixedFields,
   handedIn = false,
   negotiation,
+  description,
   bazaars = [],
 }: {
   allowOffers?: boolean;
@@ -40,6 +45,7 @@ export function MyProductBasicInfo({
   fixedFields?: string[];
   handedIn?: boolean;
   negotiation?: ReactNode;
+  description?: ReactNode;
   bazaars?: { title: string; categories?: string[] }[];
 }) {
   const fixed = handedIn || fixedFields !== undefined;
@@ -177,22 +183,7 @@ export function MyProductBasicInfo({
         allFixed={handedIn}
       />
 
-      <div className="space-y-2">
-        <Label htmlFor="description">{t('form.description')}</Label>
-        <Textarea
-          id="description"
-          aria-invalid={!!errors.description}
-          aria-describedby={errors.description ? 'description-error' : undefined}
-          {...register('description')}
-          maxLength={TEXT_LIMITS.itemDescription}
-          placeholder={t('form.descriptionPlaceholder')}
-          rows={3}
-        />
-        <TextLength value={watch('description')} limit="itemDescription" />
-        {errors.description && (
-          <FieldError id="description-error">{errors.description.message as string}</FieldError>
-        )}
-      </div>
+      {description === undefined ? <MyProductDescription /> : description}
 
       {negotiation === undefined ? <MyProductNegotiation allowOffers={allowOffers} /> : negotiation}
     </div>

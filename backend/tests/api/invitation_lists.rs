@@ -1005,3 +1005,90 @@ async fn a_new_bazaar_takes_only_the_chosen_sellers_until_a_deadline(db: PgPool)
     let new: Uuid = created.body["value"].as_str().unwrap().parse().unwrap();
     assert_eq!(kept(new).await, (vec![(bea, None)], None));
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn sellers_without_an_address_come_along_without_an_account(db: PgPool) {
+    let s = setup(db).await;
+    exec!(
+        &s.db,
+        "UPDATE events SET features = features || '{\"feeGroups\": [{\"id\": \"club\", \"label\": \"Verein\", \"commission\": 5, \"assignment\": \"manual\"}]}'"
+    );
+    s.call(
+        "invitationLists.importPeople",
+        json!({ "createWithoutEmail": true, "people": [
+            { "firstName": "Erika", "lastName": "Muster", "phone": "0731 555", "number": 17, "feeGroupId": "club" },
+            { "firstName": "Hans", "lastName": "Beispiel", "number": 18 },
+        ] }),
+    )
+    .await
+    .ok();
+    let mut spec = EventSpec::new("Neuer", s.organizer_id);
+    spec.features = json!({ "labelMark": "sellerNumber",
+        "feeGroups": [{ "id": "club", "label": "Verein", "commission": 5, "assignment": "manual" }] });
+    let new = fixtures::event(&s.db, spec).await;
+    let source = s
+        .app
+        .query(
+            "invitationLists.getSource",
+            json!({ "eventId": s.event }),
+            Some(&s.organizer),
+        )
+        .await
+        .ok();
+    assert_eq!(
+        source.body["value"],
+        json!({ "sellers": 2, "active": 0, "withoutEmail": 0, "helpers": 0 })
+    );
+    let preview = async || {
+        s.app
+            .query(
+                "invitationLists.previewSource",
+                json!({ "fromEventId": s.event, "eventId": new }),
+                Some(&s.organizer),
+            )
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    };
+    let people = preview().await;
+    assert_eq!(people[0]["name"], "Erika Muster");
+    assert_eq!(people[0]["withoutAccount"], true);
+    assert_eq!(people[0]["conflict"], Value::Null);
+    let take = async || {
+        s.app
+            .mutation(
+                "invitationLists.addFromEvent",
+                json!({ "eventId": new, "fromEventId": s.event, "sellerIds": [people[0]["userId"]] }),
+                Some(&s.organizer),
+            )
+            .await
+            .ok()
+            .body["value"]
+            .clone()
+    };
+    assert_eq!(take().await["withoutAccount"], 1);
+    type Seller = (String, Option<i32>, Option<String>, Option<String>);
+    let sellers: Vec<Seller> = sqlx::query_as(
+        "SELECT u.name, s.number, s.fee_group_id, u.phone
+         FROM event_sellers s JOIN users u ON u.id = s.user_id
+         WHERE s.event_id = $1 AND u.managed_by_event_id = $1",
+    )
+    .bind(new)
+    .fetch_all(&s.db)
+    .await
+    .unwrap();
+    // What they gave for the earlier bazaar stays there
+    assert_eq!(
+        sellers,
+        [(
+            "Erika Muster".to_owned(),
+            Some(17),
+            Some("club".to_owned()),
+            None
+        )]
+    );
+    // Once is enough
+    assert_eq!(preview().await[0]["conflict"], "known");
+    assert_eq!(take().await["known"], 1);
+}

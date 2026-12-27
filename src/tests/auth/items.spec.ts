@@ -123,15 +123,19 @@ test('the team follows the numbers of the set-up plan to the items', async ({ pa
   await page.getByRole('menuitem', { name: 'Aufbau planen' }).click();
   await expect(page.getByRole('heading', { name: 'Aufbau planen' })).toBeVisible();
   await shot(page, 'setup');
-  await page.getByRole('tab', { name: /^Angenommen/ }).click();
+  await page.getByRole('tab', { name: /^Insgesamt abgegeben/ }).click();
   await expect(page).toHaveURL(/count=accepted/);
-  await expect(page.getByRole('tab', { name: /^Angenommen/, selected: true })).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /^Insgesamt abgegeben/, selected: true })
+  ).toBeVisible();
   const link = page.getByRole('link', { name: /Artikel ansehen/ }).first();
   const count = Number(/: (\d+) Artikel/.exec((await link.getAttribute('aria-label'))!)![1]);
   await link.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Angenommene Artikel' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Insgesamt abgegebene Artikel' })
+  ).toBeVisible();
   await expect(page.getByRole('tab', { name: `Alle ${count}` })).toBeVisible();
   await shot(page, 'setup-filtered');
   await page.getByRole('button', { name: 'Filter löschen' }).click();
-  await expect(page.getByText('Angenommene Artikel')).toBeHidden();
+  await expect(page.getByText('Insgesamt abgegebene Artikel')).toBeHidden();
 });

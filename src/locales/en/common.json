@@ -86,7 +86,8 @@
     "findBazaars": "Find bazaars",
     "find": "Find",
     "now": "Due now",
-    "volunteers": "Volunteer plan"
+    "volunteers": "Volunteer plan",
+    "myBazaars": "My bazaars"
   },
   "footer": {
     "tagline": "Second-hand bazaars without the paperwork.",
@@ -183,8 +184,7 @@
     "toHelpers_other": " · to {{count}} people ({{audience}})",
     "recipients": " · to {{count}} sellers ({{audience}})",
     "important": "Important",
-    "new": "New",
-    "fromOrganizer": "Messages from the organizer"
+    "new": "New"
   },
   "time": {
     "range": "{{start}} – {{end}}"
@@ -313,5 +313,7 @@
     "synced_other": "{{count}} offline sales booked",
     "conflicts_one": "{{count}} item could not be booked – see settlement.",
     "conflicts_other": "{{count}} items could not be booked – see settlement."
-  }
+  },
+  "dismissNotice": "Close notice",
+  "breadcrumbs": "You are here"
 }

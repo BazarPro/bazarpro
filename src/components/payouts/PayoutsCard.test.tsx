@@ -5,7 +5,6 @@ import { getFunctionName } from '../../lib/api/functions';
 import { useApiClient, useMutation, useOptionalQuery } from '../../lib/api/react';
 import type { Id, Payout, PayoutOverview } from '../../lib/api/types';
 import { downloadPayoutPdf } from '../../lib/payoutPrintsPdf';
-import { saveFile } from '../../lib/saveFile';
 import { PayoutsCard } from './PayoutsCard';
 
 vi.mock('../../lib/api/react', () => ({
@@ -59,7 +58,6 @@ function show(rest: Partial<PayoutOverview> = {}, incomplete = false) {
     </MemoryRouter>
   );
 }
-const openFile = () => fireEvent.click(screen.getByRole('button', { name: 'Datei für die Bank' }));
 const openPrints = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Umschläge & Unterschriften' }));
 const dialog = () => within(screen.getByRole('dialog'));
@@ -72,81 +70,6 @@ beforeEach(() => {
     const name = getFunctionName(fn);
     return (calls[name] ??= vi.fn());
   }) as never);
-});
-
-describe('file for the bank (#421)', () => {
-  it('previews who is in it and keeps the others apart', () => {
-    show();
-    openFile();
-    expect(figures()).toContain('1 Überweisung');
-    expect(figures()).toContain('40,50 €');
-    expect(dialog().getByText('1 Verkäufer fehlt hier (10,00 €)')).toBeTruthy();
-    expect(screen.getByText('Nicht in der Datei: 1 bar (10,00 €)')).toBeTruthy();
-    expect(screen.getByText('Nicht in der Datei: 1 schon abgerechnet (10,00 €)')).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox', { name: /aus einer früheren Datei/ }));
-    expect(figures()).toContain('2 Überweisungen');
-    expect(figures()).toContain('50,50 €');
-  });
-
-  it('asks for the own account, then makes the file with what was previewed', async () => {
-    show();
-    openFile();
-    const make = calls['payouts.exportTransfers'];
-    make.mockResolvedValue({ messageId: 'BP1', xml: '<Document/>', payments: 1, total: 40.5 });
-    const button = screen.getByRole('button', { name: 'Datei herunterladen' });
-    fireEvent.click(button);
-    expect(screen.getByText('Gib die IBAN an.')).toBeTruthy();
-    expect(make).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText('Kontoinhaber'), { target: { value: 'Elternkreis' } });
-    fireEvent.change(screen.getByLabelText('IBAN'), {
-      target: { value: 'DE02 1203 0000 0000 2020 51' },
-    });
-    fireEvent.click(button);
-    await waitFor(() =>
-      expect(make).toHaveBeenCalledWith({
-        eventId: EVENT,
-        payer: { holder: 'Elternkreis', iban: 'DE02120300000000202051' },
-        again: false,
-        payments: 1,
-        total: 40.5,
-      })
-    );
-    expect(await screen.findByText('Datei erstellt')).toBeTruthy();
-    expect(vi.mocked(saveFile).mock.calls[0][1]).toBe('Ueberweisungen-Kinderbasar-BP1.xml');
-  });
-
-  it('takes the stored account and lists the files so far', () => {
-    show({
-      payer: { holder: 'Elternkreis', iban: 'DE•• •••• 2051' },
-      exports: [
-        { _id: 'x', createdAt: 0, createdBy: 'Olga', messageId: 'BP0', payments: 3, total: 9 },
-      ],
-    });
-    openFile();
-    expect(screen.queryByLabelText('IBAN')).toBeNull();
-    expect(screen.getByText('DE•• •••• 2051')).toBeTruthy();
-    expect(screen.getByTestId('payout-exports').textContent).toContain(
-      'Olga · 3 Überweisungen · BP0'
-    );
-  });
-
-  it('says when a payout is no longer what the file says', () => {
-    show({
-      payouts: [payout(2, { group: 'transfer', inFile: true, amount: 54, exportedAmount: 45 })],
-    });
-    openFile();
-    expect(screen.getByText('Nr. 2: 45,00 € in der Datei, jetzt 54,00 €')).toBeTruthy();
-  });
-
-  it('is there only after the bazaar', () => {
-    show({ endDate: Date.now() + DAY });
-    openFile();
-    expect(screen.getByRole('button', { name: 'Datei herunterladen' })).toHaveProperty(
-      'disabled',
-      true
-    );
-  });
 });
 
 describe('prints for cash (#429)', () => {
@@ -189,6 +112,16 @@ describe('prints for cash (#429)', () => {
   });
 });
 
+it('leads to the transfers and says what the bank has already (#421)', () => {
+  show();
+  expect(screen.getByText('2 Verkäufer, 50,50 €')).toBeTruthy();
+  expect(screen.getByText(/^1 davon unterwegs, 10,00 €/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Zu den Überweisungen' })).toHaveProperty(
+    'pathname',
+    '/events/view/evt1/transfers'
+  );
+});
+
 it('names in the card who has not chosen; nothing is not the word for their money', () => {
   show({ payouts: [payout(4, { group: 'missing' })] });
   expect(screen.getByText('1 Verkäufer fehlt hier (10,00 €)')).toBeTruthy();
@@ -198,7 +131,7 @@ it('names in the card who has not chosen; nothing is not the word for their mone
 
 it('offers no transfers where the bazaar has none, and waits for sales of the device', () => {
   show({ bankTransfer: false }, true);
-  expect(screen.queryByRole('button', { name: 'Datei für die Bank' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Zu den Überweisungen' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Umschläge & Unterschriften' })).toHaveProperty(
     'disabled',
     true

@@ -21,7 +21,6 @@ export function LeftoversDialog({
   action,
   items: current,
   undoEnabled,
-  sellerName,
   purpose,
   onClose,
 }: {
@@ -31,8 +30,6 @@ export function LeftoversDialog({
   items: ProductWithStatus[];
   /** Single returns can be taken back (flag allow_undo_inventory_actions) */
   undoEnabled: boolean;
-  /** Only this seller's items, who stands at the table (#468) */
-  sellerName?: string;
   /** What the bazaar gives donations to */
   purpose?: string;
   onClose: () => void;
@@ -66,9 +63,9 @@ export function LeftoversDialog({
   };
 
   const missing = items.filter((item) => item.missing).length;
-  const sellers =
-    sellerName ??
-    t('products.leftoverSellers', { count: new Set(items.map((item) => item.vendorId)).size });
+  const sellers = t('products.leftoverSellers', {
+    count: new Set(items.map((item) => item.vendorId)).size,
+  });
   const texts: { title: string; description: string; confirmLabel: string; more: ReactNode } =
     shown === 'donate'
       ? {
@@ -99,7 +96,7 @@ export function LeftoversDialog({
           confirmLabel: t('products.returnLeftoversConfirm'),
           more: (
             <p className="text-sm text-muted-foreground">
-              {!sellerName && `${t('products.returnLeftoversPickup')} `}
+              {t('products.returnLeftoversPickup')}{' '}
               {undoEnabled && t('products.returnLeftoversUndo')}
               {missing > 0 && ` ${t('missing.stillMarked', { count: missing })}`}
             </p>

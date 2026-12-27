@@ -19,6 +19,7 @@ export function PayoutChoiceForm({
   onSave,
   onCancel,
   label,
+  blocked = false,
 }: {
   method?: PayoutMethod;
   account: BankAccount;
@@ -27,6 +28,8 @@ export function PayoutChoiceForm({
   onCancel?: () => void;
   /** For the team; without it the form speaks to the seller */
   label?: string;
+  /** Something has to be confirmed first */
+  blocked?: boolean;
 }) {
   const { t } = useTranslation(['organizer', 'common']);
   const id = useId();
@@ -98,7 +101,7 @@ export function PayoutChoiceForm({
             {t('actions.cancel', { ns: 'common' })}
           </Button>
         )}
-        <Button type="submit" disabled={!method || saving}>
+        <Button type="submit" disabled={!method || saving || blocked}>
           {t(saving ? 'actions.saving' : 'actions.save', { ns: 'common' })}
         </Button>
       </div>

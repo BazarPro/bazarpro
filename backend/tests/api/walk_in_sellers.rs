@@ -608,3 +608,256 @@ async fn an_address_missing_on_the_list_is_added_before_the_first_item(db: PgPoo
         .await;
     assert_eq!(reply.body["code"], "product.walkInOnly");
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn an_item_on_the_table_is_taken_in_at_once(db: PgPool) {
+    let desk = Desk::new(db.clone()).await;
+    let seller = desk.walk_in().await;
+    let reply = desk
+        .save(seller, json!({ "accept": true }), &desk.team)
+        .await
+        .ok();
+    let product: Uuid = serde_json::from_value(reply.body["value"].clone()).unwrap();
+    let (status, records, recorded): (String, i64, bool) = row!(
+        &db,
+        "SELECT ep.status::text, (SELECT count(*) FROM offer_records WHERE product_id = $1),
+                (SELECT seller_snapshot IS NOT NULL FROM event_sellers WHERE user_id = p.vendor_id)
+         FROM event_products ep JOIN products p ON p.id = ep.product_id WHERE p.id = $1",
+        product
+    );
+    assert_eq!((status.as_str(), records, recorded), ("available", 1, true));
+    // Only the new one: what was announced before is still to be looked at
+    let announced = desk.save(seller, json!({}), &desk.team).await.ok();
+    desk.save(seller, json!({ "accept": true }), &desk.team)
+        .await
+        .ok();
+    let status: String = scalar!(
+        &db,
+        "SELECT status::text FROM event_products WHERE product_id = $1",
+        serde_json::from_value::<Uuid>(announced.body["value"].clone()).unwrap()
+    );
+    assert_eq!(status, "announced");
+
+    // The intake's own checks still hold, and nothing stays behind
+    exec!(
+        &db,
+        "UPDATE events SET features = features || '{\"fixedSellerData\": true}'"
+    );
+    let refused = desk
+        .save(seller, json!({ "accept": true }), &desk.team)
+        .await;
+    assert_eq!(refused.body["code"], "seller.addressMissing");
+    let items: i64 = scalar!(&db, "SELECT count(*) FROM products");
+    assert_eq!(items, 3);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_seller_created_twice_is_deleted_until_something_was_taken_in(db: PgPool) {
+    let desk = Desk::new(db.clone()).await;
+    let (first, twice) = (desk.walk_in().await, desk.walk_in().await);
+    desk.save(twice, json!({}), &desk.team).await.ok();
+    desk.save(first, json!({ "accept": true }), &desk.team)
+        .await
+        .ok();
+    let delete = async |seller: Uuid, session: &str| {
+        desk.app
+            .mutation(
+                "walkInSellers.deleteWalkInSeller",
+                json!({ "eventId": desk.event, "sellerId": seller }),
+                Some(session),
+            )
+            .await
+    };
+    let account = fixtures::user(&db, "Mit Konto").await;
+    let stranger = fixtures::session(&db, account).await;
+    assert_eq!(delete(twice, &stranger).await.status, StatusCode::FORBIDDEN);
+    fixtures::role(&db, desk.event, account, "seller").await;
+    fixtures::event_seller(&db, desk.event, account, 9, false).await;
+    assert_eq!(
+        delete(account, &desk.team).await.body["code"],
+        "product.walkInOnly"
+    );
+    assert_eq!(
+        delete(first, &desk.team).await.body["code"],
+        "seller.walkInHasItems"
+    );
+
+    delete(twice, &desk.team).await.ok();
+    let left: (i64, i64, i64, Option<String>) = row!(
+        &db,
+        "SELECT (SELECT count(*) FROM products WHERE vendor_id = $1),
+                (SELECT count(*) FROM event_sellers WHERE user_id = $1),
+                (SELECT count(*) FROM event_roles WHERE user_id = $1),
+                (SELECT name FROM users WHERE id = $1)",
+        twice
+    );
+    assert_eq!(left, (0, 0, 0, None));
+    assert_eq!(
+        delete(twice, &desk.team).await.body["code"],
+        "product.walkInOnly"
+    );
+}
+
+impl Desk {
+    /// Invites the walk-in seller to an account of their own; the token of the link.
+    async fn invite(&self, seller: Uuid, email: &str) -> String {
+        self.app
+            .mutation(
+                "eventInvitations.send",
+                json!({ "eventId": self.event, "email": email, "helper": false, "walkInId": seller }),
+                Some(&self.team),
+            )
+            .await
+            .ok();
+        self.app.run_jobs().await;
+        let sent = self.app.sent.lock().unwrap();
+        let mail = sent.iter().rfind(|mail| mail.to == email).expect("no mail");
+        assert!(mail.html.contains("schon erfasst"), "{}", mail.html);
+        let rest = &mail.html[mail.html.find("/invite/").expect("no link") + 8..];
+        rest[..rest.find('"').unwrap()].to_owned()
+    }
+
+    async fn join(&self, user: Uuid, token: &str) -> common::Reply {
+        self.app
+            .mutation(
+                "eventSeller.joinEvent",
+                json!({ "eventId": self.event, "invitation": token }),
+                Some(&fixtures::session(&self.app.state.db, user).await),
+            )
+            .await
+    }
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_walk_in_goes_on_with_an_account_and_keeps_everything(db: PgPool) {
+    let desk = Desk::new(db.clone()).await;
+    let seller = desk.walk_in().await;
+    let accepted = desk
+        .save(seller, json!({ "accept": true }), &desk.team)
+        .await
+        .ok();
+    let sold: Uuid = serde_json::from_value(accepted.body["value"].clone()).unwrap();
+    desk.save(seller, json!({ "title": "Helm" }), &desk.team)
+        .await
+        .ok();
+    let relation: Uuid = scalar!(
+        &db,
+        "SELECT id FROM event_products WHERE product_id = $1",
+        sold
+    );
+    desk.app
+        .mutation(
+            "purchases.sellProducts",
+            json!({ "items": [{ "eventProductId": relation }] }),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    exec!(
+        &db,
+        "INSERT INTO seller_notes (event_id, user_id, audience, text) VALUES ($1, $2, 'team', 'Nett')",
+        desk.event,
+        seller
+    );
+    let code: Option<i32> = scalar!(&db, "SELECT sort_code FROM users WHERE id = $1", seller);
+    assert!(code.is_some());
+
+    let token = desk.invite(seller, "anna@test.example").await;
+    let view = desk
+        .app
+        .query(
+            "eventInvitations.getByToken",
+            json!({ "token": token }),
+            None,
+        )
+        .await;
+    assert_eq!(view.body["value"]["walkIn"], true);
+    // A forwarded link gives nobody else the items
+    let other = fixtures::user(&db, "Fremd").await;
+    assert_eq!(
+        desk.join(other, &token).await.body["code"],
+        "invitation.otherAccount"
+    );
+    let anna = fixtures::user(&db, "Anna").await;
+    desk.join(anna, &token).await.ok();
+
+    type Kept = (i64, i64, i64, i64, Option<i32>, Option<i32>, Vec<String>);
+    let kept: Kept = row!(
+        &db,
+        "SELECT (SELECT count(*) FROM products WHERE vendor_id = $1),
+                (SELECT count(*) FROM purchases WHERE seller_id = $1),
+                (SELECT count(*) FROM offer_records WHERE seller_id = $1),
+                (SELECT count(*) FROM seller_notes WHERE user_id = $1),
+                (SELECT number FROM event_sellers WHERE user_id = $1),
+                (SELECT sort_code FROM users WHERE id = $1),
+                (SELECT array_agg(role::text) FROM event_roles WHERE user_id = $1)",
+        anna
+    );
+    assert_eq!(kept, (2, 1, 1, 1, Some(1), code, vec!["seller".to_owned()]));
+    let gone: (bool, i64) = row!(
+        &db,
+        "SELECT anonymized_at IS NOT NULL,
+                (SELECT count(*) FROM event_sellers WHERE user_id = $1)
+         FROM users WHERE id = $1",
+        seller
+    );
+    assert_eq!(gone, (true, 0));
+    // Used up
+    assert_eq!(
+        desk.join(anna, &token).await.body["code"],
+        "invitation.invalid"
+    );
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn two_sellers_do_not_become_one(db: PgPool) {
+    let desk = Desk::new(db.clone()).await;
+    let seller = desk.walk_in().await;
+    let anna = fixtures::user(&db, "Anna").await;
+    let send = async |whom: Uuid, helper: bool, email: &str| {
+        desk.app
+            .mutation(
+                "eventInvitations.send",
+                json!({ "eventId": desk.event, "email": email, "helper": helper, "walkInId": whom }),
+                Some(&desk.team),
+            )
+            .await
+            .body["code"]
+            .clone()
+    };
+    assert_eq!(
+        send(anna, false, "x@test.example").await,
+        "invitation.walkInOnly"
+    );
+    assert_eq!(
+        send(seller, true, "x@test.example").await,
+        "invitation.walkInOnly"
+    );
+    let token = desk.invite(seller, "anna@test.example").await;
+    // Registered on their own meanwhile
+    fixtures::role(&db, desk.event, anna, "seller").await;
+    fixtures::event_seller(&db, desk.event, anna, 7, false).await;
+    assert_eq!(
+        desk.join(anna, &token).await.body["code"],
+        "invitation.sellsWithAccount"
+    );
+    assert_eq!(
+        send(seller, false, "anna@test.example").await,
+        "invitation.sellsAlready"
+    );
+    // Deleted at the desk: the link is void
+    let ben = fixtures::user(&db, "Ben").await;
+    let token = desk.invite(seller, "ben@test.example").await;
+    desk.app
+        .mutation(
+            "walkInSellers.deleteWalkInSeller",
+            json!({ "eventId": desk.event, "sellerId": seller }),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    assert_eq!(
+        desk.join(ben, &token).await.body["code"],
+        "invitation.invalid"
+    );
+}

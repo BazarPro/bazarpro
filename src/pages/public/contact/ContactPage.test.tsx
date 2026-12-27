@@ -6,7 +6,11 @@ import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { ApiError } from '../../../lib/api/apiError';
 import { ContactPage } from './ContactPage';
 
-vi.mock('../../../lib/api/react', () => ({ useMutation: vi.fn() }));
+vi.mock('../../../context/UserRoleContext', () => ({ useUserRole: () => ({ role: null }) }));
+vi.mock('../../../lib/api/react', () => ({
+  useMutation: vi.fn(),
+  useAuthState: () => ({ isLoading: false, isAuthenticated: false }),
+}));
 vi.mock('../../../hooks/useInstanceConfig', () => ({ useInstanceConfig: vi.fn() }));
 vi.mock('../../../components/seo/Seo', () => ({ Seo: () => null }));
 vi.mock('../../../components/layout/Footer', () => ({ Footer: () => null }));

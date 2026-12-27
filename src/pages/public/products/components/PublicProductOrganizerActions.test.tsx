@@ -73,7 +73,7 @@ describe('PublicProductOrganizerActions', () => {
     renderActions();
     fireEvent.click(screen.getByRole('button', { name: /Erika Muster/ }));
     expect(screen.getByTestId('location')).toHaveTextContent(
-      `/events/view/${EVENT_ID}/products?vendor=vendor1`
+      `/events/view/${EVENT_ID}/sellers/vendor1`
     );
   });
 

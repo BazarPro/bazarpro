@@ -28,11 +28,6 @@
     "confirmWithdraw": "Deine freigegebenen Daten werden gelöscht. Du kannst sie über diesen Link nicht erneut freigeben.",
     "loadFailed": "Nachweis konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
   },
-  "price": {
-    "offer": "Preisvorschlag",
-    "negotiated": "VB verhandelt",
-    "discount": "−{{percent}} % Rabatt"
-  },
   "mySales": {
     "title": "Meine Verkäufe",
     "empty": "Noch nichts verkauft. Sobald ein Artikel an der Kasse verkauft ist, steht er hier.",
@@ -52,10 +47,10 @@
     "bazaarFee": "Provision ({{percent}} %)",
     "bazaarFeeLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel)",
     "keptDirectly": "Direkt erhalten",
-    "intakeFee": "Annahmegebühr ({{items}} × {{perItem}} €)",
+    "intakeFee": "Artikelgebühr ({{items}} × {{perItem}} €)",
     "youGet": "Du bekommst",
     "paidFee": "Bezahlt",
-    "payFee": "Annahmegebühr beim Veranstalter bezahlen",
+    "payFee": "Artikelgebühr beim Veranstalter bezahlen",
     "nothingSold": "Nichts verkauft.",
     "backWithYou": "Zurück an dich",
     "donated": "Gespendet",
@@ -64,7 +59,17 @@
     "bazaarFeeGroup": "Provision ({{percent}} %, {{group}})",
     "bazaarFeeGroupLeast": "Provision ({{percent}} %, mind. {{least}} € pro Artikel, {{group}})",
     "even": "Nichts mehr offen",
-    "nothingSoldInfo": "Die Annahmegebühr fällt für jeden angenommenen Artikel an, auch wenn er nicht verkauft wurde.",
-    "keptDirectlyInfo": "Der Käufer hat dich direkt bezahlt; die Provision ging an den Veranstalter."
+    "nothingSoldInfo": "Die Artikelgebühr fällt für jeden angenommenen Artikel an, auch wenn er nicht verkauft wurde.",
+    "keptDirectlyInfo": "Der Käufer hat dich direkt bezahlt; die Provision ging an den Veranstalter.",
+    "prepaid": "Artikelgebühr schon bezahlt",
+    "payoutRounding": "Gerundet",
+    "payoutRoundingInfo": "Der Veranstalter rundet Auszahlungen in bar, damit keine Centmünzen nötig sind."
+  },
+  "soFar": {
+    "sold_one": "{{count}} Artikel verkauft",
+    "sold_other": "{{count}} Artikel verkauft",
+    "soldOf": "{{sold}} von {{total}} Artikeln verkauft",
+    "nothingYet": "Noch nichts verkauft",
+    "short": "{{sold}} verkauft · {{amount}} €"
   }
 }

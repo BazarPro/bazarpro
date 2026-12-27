@@ -24,7 +24,7 @@ use super::event_products::{
 };
 use super::event_roles::find_organizer_event;
 use super::events::{admitted_by_visibility, is_live};
-use super::features::discount_unavailable;
+use super::features::{IntakeFeeMode, discount_unavailable};
 use super::reservations::reserved_among;
 use super::sales::{self, SaleInfo};
 use super::seller_records::{ItemChange, assert_item_data_unchanged};
@@ -904,6 +904,9 @@ fn features_json(event: &Event) -> Value {
     }
     if let Some(fee) = f.intake_fee {
         map.insert("intakeFee".into(), serde_json::json!(fee));
+    }
+    if f.intake_fee_mode != IntakeFeeMode::Accepted {
+        map.insert("intakeFeeMode".into(), serde_json::json!(f.intake_fee_mode));
     }
     if let Some(cap) = f.max_fees_per_seller {
         map.insert("maxFeesPerSeller".into(), serde_json::json!(cap));

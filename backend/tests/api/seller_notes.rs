@@ -125,6 +125,55 @@ async fn the_two_notes_are_written_and_removed_on_their_own(db: PgPool) {
     assert_eq!(long.body["code"], "sellerNote.tooLong");
 }
 
+/// A note to the seller is news in their mailbox (one marker, however often it is written),
+/// the internal one never is.
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn a_note_to_the_seller_is_marked_as_unread(db: PgPool) {
+    let b = Bazaar::new(db.clone()).await;
+    let unread = async || {
+        let reply = b
+            .app
+            .query(
+                "broadcasts.getMyUnreadMessages",
+                json!({}),
+                Some(&b.session),
+            )
+            .await
+            .ok();
+        reply.body["value"][b.event.to_string()]["count"].clone()
+    };
+    b.save("team", SECRET, Value::Null, &b.organizer).await.ok();
+    assert_eq!(unread().await, Value::Null);
+
+    b.save("seller", HINT, Value::Null, &b.organizer).await.ok();
+    assert_eq!(unread().await, 1);
+    let version = b.notes().await["seller"]["version"].clone();
+    b.save("seller", "Doch die rote", version, &b.organizer)
+        .await
+        .ok();
+    assert_eq!(unread().await, 1);
+
+    // Taken back before it was read
+    let version = b.notes().await["seller"]["version"].clone();
+    b.save("seller", "", version, &b.organizer).await.ok();
+    assert_eq!(unread().await, Value::Null);
+
+    // Who cannot sign in gets no marker nobody would ever clear
+    sqlx::query("UPDATE users SET managed_by_event_id = $1 WHERE id = $2")
+        .bind(b.event)
+        .bind(b.seller)
+        .execute(&db)
+        .await
+        .unwrap();
+    b.save("seller", HINT, Value::Null, &b.organizer).await.ok();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM unread_notices WHERE user_id = $1")
+        .bind(b.seller)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn a_seller_never_receives_the_internal_note(db: PgPool) {
     let b = Bazaar::new(db.clone()).await;

@@ -5,10 +5,13 @@ import {
   openAndSnap,
   login,
   productId,
+  eventId,
+  answerWith,
   USERS,
   KIDS_BAZAAR,
   FULL_BAZAAR,
 } from './fixtures';
+import { VISUAL_NOW } from './clock';
 
 /**
  * The seller's side: overview, items in every state with their dialogs, the item form,
@@ -37,6 +40,44 @@ test('a new account without anything', async ({ page }) => {
   await snap(page, 'seller-fresh-items');
   await page.goto('/my-sales');
   await snap(page, 'seller-fresh-sales');
+});
+
+test('the mailbox of the bazaars', async ({ page }) => {
+  const messages = [
+    {
+      _id: 'm2',
+      subject: 'Abholung bis 16 Uhr',
+      body: 'Bitte holt eure übrigen Sachen pünktlich ab, danach wird die Halle geputzt.',
+      important: false,
+      createdAt: VISUAL_NOW,
+    },
+    {
+      _id: 'm1',
+      subject: 'Parkplatz gesperrt',
+      body: 'Der Parkplatz an der Kita ist heute gesperrt. Parkt bitte am Bahnhof.',
+      important: true,
+      createdAt: VISUAL_NOW - 86_400_000,
+    },
+  ];
+  await page.route('**/api/query/broadcasts.listEventBroadcasts', (route) =>
+    route.fulfill({ json: { value: messages, topics: [] } })
+  );
+  await answerWith(page, 'sellerNotes.getMine', {
+    text: 'Bitte die blaue Box mitnehmen.',
+    updatedAt: VISUAL_NOW - 3_600_000,
+  });
+  await login(page, USERS.seller);
+  await page.goto('/my-bazaars');
+  await expect(page.getByRole('link', { name: new RegExp(KIDS_BAZAAR) }).first()).toBeVisible();
+  await snap(page, 'seller-bazaars');
+  await page.getByRole('link', { name: /Hofflohmarkt.*5 verkauft/ }).click();
+  await expect(page.getByRole('link', { name: /Artikel(n)? verkauft/ })).toBeVisible();
+  await snap(page, 'seller-mailbox-sold');
+  await page.goto(`/my-bazaars/${eventId(KIDS_BAZAAR)}`);
+  await expect(page.getByText('Parkplatz gesperrt')).toBeVisible();
+  await snap(page, 'seller-mailbox');
+  await page.getByRole('tab', { name: /Einstellungen/ }).click();
+  await snap(page, 'seller-mailbox-settings');
 });
 
 test('my items', async ({ page }) => {

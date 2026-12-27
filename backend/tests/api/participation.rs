@@ -1204,11 +1204,8 @@ async fn the_seller_sees_the_rejection_and_cannot_announce_it_again(db: PgPool) 
     assert_eq!(to, "sina@test.example");
     assert!(subject.contains("Kinderbasar"), "{subject}");
     assert!(html.contains("Roller"), "{html}");
-    assert!(
-        html.contains(&format!("/public-events/{}", b.event)),
-        "{html}"
-    );
-    // The marker belongs to the bazaar's page, not to "My items"
+    assert!(html.contains(&format!("/my-bazaars/{}", b.event)), "{html}");
+    // The marker belongs to the mailbox of the bazaar, not to "My items"
     let marker: (String, Option<Uuid>) = row!(
         &b.db,
         "SELECT area::text, event_id FROM unread_notices WHERE user_id = $1",

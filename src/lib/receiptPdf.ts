@@ -2,13 +2,20 @@ import { jsPDF } from 'jspdf';
 import i18n from '../i18n';
 import { dateLocale } from '../i18n/format';
 import type { BuyerReceipt } from './api/types';
-import { drawTable, fileSlug } from './pdfTable';
+import { fileSlug } from './pdfTable';
 import { savePdf } from './saveFile';
 import { formatPrice } from './utils';
 
 const MARGIN = 15;
 const WIDTH = 180;
-const COLUMNS = [140, 40];
+const PRICE_WIDTH = 35;
+
+// The colours of the app on paper
+const ACCENT = '#1d4ed8';
+const INK = '#0f172a';
+const MUTED = '#52606d';
+const TINT = '#f0f4fe';
+const LINE = '#dde3ea';
 
 const text = (key: string, values?: Record<string, unknown>) =>
   i18n.t(`receipts.${key}` as never, { ns: 'organizer', ...values }) as string;
@@ -44,44 +51,81 @@ export const receiptDate = (timestamp: number) =>
  */
 export function buildReceiptPdf(receipt: BuyerReceipt): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  let y = 20;
-  const line = (value: string, size: number, bold = false, gap = 6) => {
+  const bottom = doc.internal.pageSize.getHeight() - MARGIN;
+  let y = 24;
+  const font = (size: number, bold = false, color = INK) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
-    const lines = doc.splitTextToSize(value, WIDTH) as string[];
-    doc.text(lines, MARGIN, y);
-    y += (lines.length - 1) * size * 0.45 + gap;
+    doc.setTextColor(color);
   };
-  line(text('receipt'), 18, true, 8);
-  line(receipt.eventTitle, 12, true);
-  line(receipt.eventPlace, 10, false, 9);
-  line(`${text('number')}: ${receipt.number}`, 10);
-  line(`${text('date')}: ${receiptDate(receipt.soldAt)}`, 10);
-  line(`${text('payment')}: ${paymentText(receipt)}`, 10, false, 5);
-
-  doc.setFontSize(10);
-  y = drawTable(doc, {
-    columns: COLUMNS,
-    headers: [text('item'), text('price')],
-    rows: boughtItems(receipt).map((item) => [
-      // The fonts of a PDF have no minus sign, only the dash of the same width
-      [item.title, priceNote(item)?.replace('−', '–')].filter(Boolean).join('\n'),
-      `${formatPrice(item.amount)} €`,
-    ]),
-    y,
-    margin: MARGIN,
-  });
-  // The total and the note stay together
-  if (y + 20 > doc.internal.pageSize.getHeight() - MARGIN) {
+  const wrap = (value: string, width: number) => doc.splitTextToSize(value, width) as string[];
+  /** Goes on with a new page where the next part does not fit any more */
+  const room = (height: number) => {
+    if (y + height <= bottom) return;
     doc.addPage();
     y = MARGIN;
+  };
+
+  font(20, true);
+  const title = wrap(receipt.eventTitle, WIDTH);
+  doc.text(title, MARGIN, y);
+  y += title.length * 8 - 1;
+  font(10, false, MUTED);
+  const place = wrap(receipt.eventPlace, WIDTH);
+  doc.text(place, MARGIN, y);
+  y += place.length * 5 + 4;
+
+  // What the receipt is, side by side on a tinted ground
+  const facts = [
+    [text('receipt'), receipt.number],
+    [text('date'), receiptDate(receipt.soldAt)],
+    [text('payment'), paymentText(receipt)],
+  ].map(([label, value]) => {
+    font(11, true);
+    return { label, lines: wrap(value, WIDTH / 3 - 8) };
+  });
+  const factsHeight = 13 + Math.max(...facts.map(({ lines }) => lines.length)) * 5;
+  doc.setFillColor(TINT);
+  doc.roundedRect(MARGIN, y, WIDTH, factsHeight, 3, 3, 'F');
+  facts.forEach(({ label, lines }, index) => {
+    const x = MARGIN + 5 + (index * WIDTH) / 3;
+    font(9, false, MUTED);
+    doc.text(label, x, y + 7);
+    font(11, true);
+    doc.text(lines, x, y + 13);
+  });
+  y += factsHeight + 4;
+
+  doc.setLineWidth(0.2);
+  for (const item of boughtItems(receipt)) {
+    // The fonts of a PDF have no minus sign, only the dash of the same width
+    const note = priceNote(item)?.replace('−', '–');
+    font(11);
+    const lines = wrap(item.title, WIDTH - PRICE_WIDTH);
+    const height = lines.length * 5 + (note ? 4.5 : 0) + 5;
+    room(height);
+    doc.text(lines, MARGIN, y + 6);
+    doc.text(`${formatPrice(item.amount)} €`, MARGIN + WIDTH, y + 6, { align: 'right' });
+    if (note) {
+      font(9, false, MUTED);
+      doc.text(note, MARGIN, y + 6 + lines.length * 5 - 0.5);
+    }
+    y += height;
+    doc.setDrawColor(LINE);
+    doc.line(MARGIN, y, MARGIN + WIDTH, y);
   }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text(text('total'), MARGIN + 1, y + 7);
-  doc.text(`${formatPrice(receipt.total)} €`, MARGIN + COLUMNS[0] + 1, y + 7);
-  y += 16;
-  line(text('footnote'), 9);
+
+  // The total and the note stay together
+  room(28);
+  doc.setDrawColor(ACCENT);
+  doc.setLineWidth(0.8);
+  doc.line(MARGIN, y, MARGIN + WIDTH, y);
+  font(16, true);
+  doc.text(text('total'), MARGIN, y + 10);
+  font(16, true, ACCENT);
+  doc.text(`${formatPrice(receipt.total)} €`, MARGIN + WIDTH, y + 10, { align: 'right' });
+  font(9, false, MUTED);
+  doc.text(wrap(text('footnote'), WIDTH), MARGIN, y + 22);
   return doc;
 }
 

@@ -107,6 +107,8 @@ struct Overview {
     /// Sellers with money to settle, and of them those settled (#330)
     to_settle: usize,
     settled: usize,
+    /// Of those still open: paid by bank transfer, so not at the table
+    to_transfer: usize,
     purchases: i64,
     items_sold: i64,
     unassigned_items: i64,
@@ -158,7 +160,10 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
         places: event.vendor_limit.filter(|limit| *limit > 0),
         items,
         to_settle: with_money.clone().count(),
-        settled: with_money.filter(|vendor| vendor.paid).count(),
+        settled: with_money.clone().filter(|vendor| vendor.paid).count(),
+        to_transfer: with_money
+            .filter(|vendor| vendor.goes_by_transfer())
+            .count(),
         purchases: sales.purchases,
         items_sold: sales.items,
         unassigned_items: sales.unassigned_items,

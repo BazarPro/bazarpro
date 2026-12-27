@@ -28,5 +28,6 @@ it('offers transfers, but not at a direct sale, where nothing is paid out', () =
   fireEvent.click(screen.getByRole('checkbox', { name: /^Direktverkauf/ }));
   expect(transfer).toBeDisabled();
   expect(transfer).not.toBeChecked();
-  expect(screen.getByText('Beim Direktverkauf gibt es nichts auszuzahlen.')).toBeInTheDocument();
+  // The same goes for rounding the payouts
+  expect(screen.getAllByText('Beim Direktverkauf gibt es nichts auszuzahlen.')).toHaveLength(2);
 });

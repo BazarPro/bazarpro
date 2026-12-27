@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
 import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
-import { useApiClient, useQuery } from '../../../../lib/api/react';
+import { useApiClient, useOptionalQuery, useQuery } from '../../../../lib/api/react';
+import { openTransfers } from '../../../../lib/payouts';
+import { sellerPath, sellersPath } from '../../../../lib/sellerPath';
 import { pendingChangesPath, usePendingChanges } from '../../../../lib/pendingChanges';
 import { useDisconnected } from '../../../../lib/offlineMode';
 import { dateLocale } from '../../../../i18n/format';
@@ -23,11 +26,31 @@ import { PageSkeleton } from '../../../../components/ui/loading';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { InfoTip } from '../../../../components/ui/info-tip';
 
+function ToSeller({
+  eventId,
+  sellerId,
+  children,
+}: {
+  eventId: string;
+  sellerId?: string;
+  children: ReactNode;
+}) {
+  if (!sellerId) return <span className="min-w-0 truncate">{children}</span>;
+  return (
+    <Link
+      to={sellerPath(eventId, sellerId, 'settlement')}
+      className="min-w-0 truncate font-medium underline underline-offset-2"
+    >
+      {children}
+    </Link>
+  );
+}
+
 /**
  * What should be in the cash box right now, and whose money it is:
- * cash = sales − card payments − payouts so far + intake fees paid in
- *      = payouts still due − intake fees still to collect + commission + intake fees
- *        − card payments.
+ * cash = sales − card payments − payouts so far + item fees paid in
+ *      = payouts still due − item fees still to collect + commission + item fees
+ *        − card payments − what payouts were rounded up − item fees paid to the account.
  * Card payments are on the organizer's account, while payouts are made in cash.
  */
 export function CashReconciliationPage() {
@@ -39,6 +62,10 @@ export function CashReconciliationPage() {
     can('cashSummary') ? { eventId: eventId as Id<'events'> } : 'skip'
   );
   const event = useQuery(api.events.getEvent, { id: eventId as Id<'events'> });
+  const payouts = useOptionalQuery(
+    api.payouts.getOverview,
+    can('payout') ? { eventId: eventId as Id<'events'> } : 'skip'
+  );
   // Sold on this device and not booked yet: in the box, but not in the backend's sum
   const { sales: waiting, takings } = usePendingChanges(eventId);
   const disconnected = useDisconnected();
@@ -50,11 +77,19 @@ export function CashReconciliationPage() {
     : undefined;
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
+  const receipts = (can('sale') || can('cashSummary')) && (
+    <Button asChild variant="outline">
+      <Link to={`/events/view/${eventId}/receipts`}>
+        <Receipt className="h-4 w-4" />
+        {t('receipts.title')}
+      </Link>
+    </Button>
+  );
   // Helpers without the cash summary still see the offline sales the desk could not book
   if (!can('cashSummary')) {
     return (
       <div className="page-wide space-y-6 pb-10">
-        <PageHeader title={t('cash.title')} />
+        <PageHeader title={t('cash.title')} actions={receipts} />
         {(can('sale') || can('payout')) && (
           <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
         )}
@@ -85,24 +120,85 @@ export function CashReconciliationPage() {
   // Direct sale: the sellers have their money, so there may be nobody to settle
   const nothingToSettle = summary.vendorsTotalCount === 0 && summary.totalDirectSales > 0.005;
   const openCount = summary.vendorsTotalCount - summary.vendorsPaidCount;
+  // Whose money goes to the account is not served at the table
+  const byTransfer = payouts ? openTransfers(payouts, true).count : 0;
+  const atTheTable = Math.max(0, openCount - byTransfer);
+  const rounding = summary.totalPayoutRounding ?? 0;
+  const prepaidToAccount = (summary.totalPrepaidFees ?? 0) - (summary.totalPrepaidCash ?? 0);
   const payoutProgress =
     summary.vendorsTotalCount > 0
       ? (summary.vendorsPaidCount / summary.vendorsTotalCount) * 100
       : 0;
 
+  const progress = nothingToSettle ? (
+    <Notice variant="success">{t('cash.directNoPayout')}</Notice>
+  ) : summary.vendorsTotalCount === 0 ? (
+    <p className="text-sm text-muted-foreground">{t('cash.noneToSettle')}</p>
+  ) : (
+    <div className="space-y-2">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm tabular-nums">
+        <span className="font-medium">
+          {t('cash.progress', {
+            paid: summary.vendorsPaidCount,
+            total: summary.vendorsTotalCount,
+          })}
+        </span>
+        <span className="text-muted-foreground">
+          {t('cash.paid')} {formatPrice(summary.totalPaidOut)} € · {t('cash.open')}{' '}
+          {formatPrice(summary.totalPendingPayout)} €
+        </span>
+      </div>
+      <Progress value={payoutProgress} className="h-2" />
+    </div>
+  );
+  const openEnds = (collecting || allPaid) && (
+    <>
+      {collecting && (
+        <Notice
+          variant="warning"
+          title={
+            <span className="flex items-center gap-1">
+              {t('cash.sellersToCollect')}
+              <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
+            </span>
+          }
+        >
+          <ul className="grid grid-cols-1 gap-x-8 gap-y-1 tabular-nums sm:grid-cols-2">
+            {summary.sellersToCollect.map((seller, index) => (
+              <li key={index} className="flex justify-between gap-3">
+                <ToSeller eventId={eventId!} sellerId={seller.sellerId}>
+                  {seller.sellerNumber
+                    ? `${t('cash.sellerNumber', { number: seller.sellerNumber })} · `
+                    : ''}
+                  {seller.name}
+                </ToSeller>
+                <span className="whitespace-nowrap font-medium">
+                  {formatPrice(seller.amount)} €
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {allPaid && (
+        <Notice variant="success">
+          {t(
+            transferred > 0.005
+              ? 'cash.allPaidTransferred'
+              : summary.totalIntakeFees > 0
+                ? 'cash.allPaidWithFees'
+                : 'cash.allPaid'
+          )}
+        </Notice>
+      )}
+    </>
+  );
+  const toSettlePath =
+    atTheTable > 0 ? sellersPath(eventId!, 'payout') : `/events/view/${eventId}/transfers`;
+
   return (
     <div className="page-wide space-y-6 pb-10">
-      <PageHeader
-        title={t('cash.title')}
-        actions={
-          <Button asChild variant="outline">
-            <Link to={`/events/view/${eventId}/receipts`}>
-              <Receipt className="h-4 w-4" />
-              {t('receipts.title')}
-            </Link>
-          </Button>
-        }
-      />
+      <PageHeader title={t('cash.title')} actions={receipts} />
 
       {(can('sale') || can('payout')) && (
         <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
@@ -144,6 +240,8 @@ export function CashReconciliationPage() {
                       ` (${t('cash.transferredInfo', { amount: formatPrice(transferred) })})`}
                     {summary.totalFeesCollected > 0.005 &&
                       ` · ${t('cash.feesCollectedIncome')}: +${formatPrice(summary.totalFeesCollected)} €`}
+                    {(summary.totalPrepaidCash ?? 0) > 0.005 &&
+                      ` · ${t('cash.prepaidCash')}: +${formatPrice(summary.totalPrepaidCash!)} €`}
                   </span>
                   {summary.totalDiscounts > 0.005 && (
                     <span className="mt-1 block">
@@ -219,16 +317,18 @@ export function CashReconciliationPage() {
                   size="lg"
                   className="h-auto min-h-11 whitespace-normal max-sm:w-full max-sm:rounded-2xl"
                 >
-                  <Link to={`/events/view/${eventId}/sellers`} state={{ filter: 'open' }}>
+                  <Link to={toSettlePath}>
                     {/* Phones: room for the words and the count on one line */}
                     <Users className="h-5 w-5 max-sm:hidden" />
-                    {t('cash.settleNow')}
+                    {t(atTheTable > 0 ? 'cash.settleNow' : 'transfers.title')}
                     <span
                       className="min-w-6 shrink-0 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
-                      title={t('cash.openCount', { count: openCount })}
+                      title={t('cash.openCount', { count: atTheTable || byTransfer })}
                     >
-                      <span aria-hidden="true">{openCount}</span>
-                      <span className="sr-only">{t('cash.openCount', { count: openCount })}</span>
+                      <span aria-hidden="true">{atTheTable || byTransfer}</span>
+                      <span className="sr-only">
+                        {t('cash.openCount', { count: atTheTable || byTransfer })}
+                      </span>
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -243,7 +343,16 @@ export function CashReconciliationPage() {
               {t('cash.breakdown')}
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
-              <dt>{t('cash.pending')}</dt>
+              <dt>
+                {t('cash.pending')}
+                {(summary.totalPendingTransfer ?? 0) > 0.005 && (
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {t('cash.pendingTransfer', {
+                      amount: formatPrice(summary.totalPendingTransfer!),
+                    })}
+                  </span>
+                )}
+              </dt>
               <dd className="ml-auto whitespace-nowrap text-base font-semibold">
                 {formatPrice(summary.totalPendingPayout)} €
               </dd>
@@ -314,6 +423,12 @@ export function CashReconciliationPage() {
                 </dd>
               </div>
             )}
+            {Math.abs(rounding) > 0.005 && (
+              <Line sign={rounding > 0 ? '−' : '+'} label={t('cash.rounding')} amount={rounding} />
+            )}
+            {prepaidToAccount > 0.005 && (
+              <Line sign="−" label={t('cash.prepaidToAccount')} amount={prepaidToAccount} />
+            )}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-semibold">
               <dt>
                 <span aria-hidden="true" className="mr-1 text-muted-foreground">
@@ -329,79 +444,28 @@ export function CashReconciliationPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Users className="h-5 w-5 text-muted-foreground" />
-            {t('cash.settlements')}
-            <InfoTip>{t('cash.settlementsInfo')}</InfoTip>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {nothingToSettle ? (
-            <Notice variant="success">{t('cash.directNoPayout')}</Notice>
-          ) : summary.vendorsTotalCount === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('cash.noneToSettle')}</p>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm tabular-nums">
-                <span className="font-medium">
-                  {t('cash.progress', {
-                    paid: summary.vendorsPaidCount,
-                    total: summary.vendorsTotalCount,
-                  })}
-                </span>
-                <span className="text-muted-foreground">
-                  {t('cash.paid')} {formatPrice(summary.totalPaidOut)} € · {t('cash.open')}{' '}
-                  {formatPrice(summary.totalPendingPayout)} €
-                </span>
-              </div>
-              <Progress value={payoutProgress} className="h-2" />
-            </div>
-          )}
-          {collecting && (
-            <Notice
-              variant="warning"
-              title={
-                <span className="flex items-center gap-1">
-                  {t('cash.sellersToCollect')}
-                  <InfoTip>{t('cash.sellersToCollectInfo')}</InfoTip>
-                </span>
-              }
-            >
-              <ul className="grid grid-cols-1 gap-x-8 gap-y-1 tabular-nums sm:grid-cols-2">
-                {summary.sellersToCollect.map((seller, index) => (
-                  <li key={index} className="flex justify-between gap-3">
-                    <span className="min-w-0 truncate">
-                      {seller.sellerNumber
-                        ? `${t('cash.sellerNumber', { number: seller.sellerNumber })} · `
-                        : ''}
-                      {seller.name}
-                    </span>
-                    <span className="whitespace-nowrap font-medium">
-                      {formatPrice(seller.amount)} €
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-          {allPaid && (
-            <Notice variant="success">
-              {t(
-                transferred > 0.005
-                  ? 'cash.allPaidTransferred'
-                  : summary.totalIntakeFees > 0
-                    ? 'cash.allPaidWithFees'
-                    : 'cash.allPaid'
-              )}
-            </Notice>
-          )}
-        </CardContent>
-      </Card>
-
-      {can('payout') && (
-        <PayoutsCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
+      {can('payout') ? (
+        <PayoutsCard
+          eventId={eventId as Id<'events'>}
+          incomplete={waiting.length > 0}
+          footer={openEnds}
+        >
+          {progress}
+        </PayoutsCard>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Users className="h-5 w-5 text-muted-foreground" />
+              {t('payouts.title')}
+              <InfoTip>{t('cash.settlementsInfo')}</InfoTip>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {progress}
+            {openEnds}
+          </CardContent>
+        </Card>
       )}
       <CashiersCard eventId={eventId as Id<'events'>} />
       {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
@@ -413,6 +477,23 @@ export function CashReconciliationPage() {
           <ProofOfOffersCard eventId={eventId as Id<'events'>} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** One more line of what the sum is made of */
+function Line({ sign, label, amount }: { sign: '+' | '−'; label: string; amount: number }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+      <dt>
+        <span aria-hidden="true" className="mr-1 text-muted-foreground">
+          {sign}
+        </span>
+        {label}
+      </dt>
+      <dd className="ml-auto whitespace-nowrap text-base font-semibold">
+        {formatPrice(Math.abs(amount))} €
+      </dd>
     </div>
   );
 }

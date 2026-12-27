@@ -19,7 +19,7 @@ import {
   toAbsoluteUrl,
 } from '../../../lib/seo';
 import { eventJsonLd, eventTown, formatEventPlace } from '../../../shared/eventJsonLd';
-import { BackButton } from '../../../components/navigation/BackButton';
+import { BackTrail } from '../../../components/navigation/BackTrail';
 import { EventLoginHint } from '../../../components/events/EventLoginHint';
 import { useAuthState } from '../../../lib/api/react';
 import { ShareButtons } from '../../../components/ui/shareButtons';
@@ -282,7 +282,10 @@ export function PublicEventProductsPage() {
         noIndex={event.visibility !== 'public'}
       />
       <div className="flex items-center justify-between mb-6 max-w-5xl mx-auto">
-        <BackButton variant="ghost" />
+        <BackTrail
+          trail={[{ label: event.title, to: `/public-events/${event._id}` }]}
+          current={t('offers.title')}
+        />
         <ShareButtons url={currentPath} title={event.title} variant="ghost" />
       </div>
       <div className="max-w-5xl mx-auto">

@@ -61,8 +61,17 @@ export function InvitePage() {
     );
   }
 
-  const { event, email, helper, firstName, sellerNumber, sellerNumberUntil, feeGroup, declined } =
-    invitation;
+  const {
+    event,
+    email,
+    helper,
+    walkIn,
+    firstName,
+    sellerNumber,
+    sellerNumberUntil,
+    feeGroup,
+    declined,
+  } = invitation;
   const here = `/invite/${encodeURIComponent(token)}`;
   const place = formatEventPlace(event);
   const wrongAccount =
@@ -75,7 +84,11 @@ export function InvitePage() {
           {firstName ? t('invitation.headingName', { name: firstName }) : t('invitation.heading')}
         </p>
         <h1 className="break-words text-2xl font-semibold">{event.title}</h1>
-        <p>{helper ? t('invitation.asHelper') : t('invitation.asSeller')}</p>
+        <p>
+          {t(
+            helper ? 'invitation.asHelper' : walkIn ? 'invitation.asWalkIn' : 'invitation.asSeller'
+          )}
+        </p>
       </div>
       <ul className="space-y-2 text-sm">
         <li className="flex items-start gap-2">
@@ -178,7 +191,8 @@ export function InvitePage() {
           eventTitle={event.title}
           hasAccessCode={false}
           invitation={token}
-          assignedFeeGroup={!!feeGroup}
+          // The bazaar decided on their group when it recorded them
+          assignedFeeGroup={!!feeGroup || walkIn}
           conditions={event}
           // The page of the bazaar goes on with what the organizer says and the next step
           onSuccess={() => navigate(`/public-events/${event._id}`, { state: { justJoined: true } })}

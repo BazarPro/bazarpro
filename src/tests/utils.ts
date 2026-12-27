@@ -26,7 +26,9 @@ export function seedBackend(...flags: string[]) {
 }
 
 /** Where the login page leads: the overview (`/`, src/pages/dashboard) */
-export const isOverview = (url: URL) => url.pathname === '/';
+export const isOverview = ({ pathname }: URL) =>
+  // Organizers start at their bazaar
+  pathname === '/' || /^\/events\/view\/[^/]+$/.test(pathname);
 
 /**
  * Picks the category of an item: opens the picker, then the main category, then the

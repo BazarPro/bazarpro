@@ -5,6 +5,9 @@ import { api } from '../../../../lib/api/functions';
 import { fieldMaxLength, getCategoryFields } from '../../../../shared/categoryFields';
 import { AmountInput } from '../../../../components/ui/amount-input';
 import { Input } from '../../../../components/ui/input';
+import { Textarea } from '../../../../components/ui/text-area';
+import { TextLength } from '../../../../components/ui/text-length';
+import { TEXT_LIMITS } from '../../../../shared/textLimits';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Button } from '../../../../components/ui/button';
@@ -84,6 +87,33 @@ export function MyProductCategoryFields({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export function MyProductDescription() {
+  const { t } = useTranslation('seller');
+  const {
+    register,
+    watch,
+    formState: { errors },
+  } = useFormContext();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="description">{t('form.description')}</Label>
+      <Textarea
+        id="description"
+        aria-invalid={!!errors.description}
+        aria-describedby={errors.description ? 'description-error' : undefined}
+        {...register('description')}
+        maxLength={TEXT_LIMITS.itemDescription}
+        placeholder={t('form.descriptionPlaceholder')}
+        rows={3}
+      />
+      <TextLength value={watch('description')} limit="itemDescription" />
+      {errors.description && (
+        <FieldError id="description-error">{errors.description.message as string}</FieldError>
+      )}
     </div>
   );
 }

@@ -37,7 +37,6 @@ import { setParticipantOnboardingPending } from '../../../lib/onboardingTrigger'
 import { Copy, Lock, Plus, Trash2 } from 'lucide-react';
 import { MyProductNegotiation } from './components/MyProductExtras';
 import { zodMessage } from '../../../i18n/zodMessage';
-import { BackButton } from '../../../components/navigation/BackButton';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
@@ -477,10 +476,8 @@ export function ProductForm() {
     <div>
       <div>
         <div className="page-narrow">
-          <div className="flex items-center justify-between mb-6">
-            <BackButton variant="ghost" title={t('actions.cancel', { ns: 'common' })} />
-          </div>
           <PageHeader
+            trail={[{ label: t('menu.myProducts', { ns: 'common' }), to: '/my-products' }]}
             title={isEditing ? t('form.editTitle') : t('form.newTitle')}
             className="mb-8"
           />

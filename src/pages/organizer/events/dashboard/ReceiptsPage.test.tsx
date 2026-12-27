@@ -1,14 +1,22 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../i18n';
 import { getFunctionName } from '../../../../lib/api/functions';
-import { useQuery } from '../../../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import type { FunctionReference } from '../../../../lib/api/types';
+import { pushHistory } from '../../../../lib/navigation-history';
 import { ReceiptsPage } from './ReceiptsPage';
 
 const access = vi.hoisted(() => ({ rights: ['sale'] }));
-vi.mock('../../../../lib/api/react', () => ({ useQuery: vi.fn() }));
+vi.mock('../../../../lib/api/react', () => ({
+  useQuery: vi.fn(),
+  useOptionalQuery: vi.fn(),
+  useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
+}));
+vi.mock('../../../../context/UserRoleContext', () => ({
+  useUserRole: () => ({ role: 'organizer' }),
+}));
 vi.mock('../../../../hooks/useEventAccess', () => ({
   useEventAccess: () => ({
     isLoading: false,
@@ -28,6 +36,7 @@ const LIST = {
       single: false,
       soldAt: 0,
       cashier: 'Lena',
+      cashierId: 'k1',
       items: 5,
       cancelled: 1,
       titles: ['Ball', 'Laufrad', 'Puzzle'],
@@ -70,7 +79,8 @@ const lastArgs = (name: string) =>
     .at(-1)?.[1];
 
 function Address() {
-  return <output>{useLocation().search}</output>;
+  const { pathname, search } = useLocation();
+  return <output data-testid="address">{`${pathname}${search}`}</output>;
 }
 const show = (search = '') =>
   render(
@@ -84,6 +94,7 @@ const show = (search = '') =>
 
 describe('ReceiptsPage (#433)', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     access.rights = ['sale'];
     results = { 'receipts.list': LIST, 'receipts.get': RECEIPT };
     vi.mocked(useQuery).mockClear();
@@ -95,11 +106,11 @@ describe('ReceiptsPage (#433)', () => {
   it('lists the purchases with what was undone in them', () => {
     show();
     expect(screen.getByText('1 Einkauf · 1 storniert')).toBeInTheDocument();
-    const [first, second] = screen.getAllByRole('link');
+    const [first, second] = within(screen.getByTestId('receipts')).getAllByRole('link');
     expect(first).toHaveTextContent('Ball, Laufrad, Puzzle und 3 weitere');
-    expect(first).toHaveTextContent('1 storniert');
+    expect(first.closest('li')).toHaveTextContent('1 storniert');
     expect(first).toHaveAttribute('href', '/events/view/evt1/receipts?receipt=r1');
-    expect(second).toHaveTextContent('Storniert');
+    expect(second.closest('li')).toHaveTextContent('Storniert');
   });
 
   it('searches by number, and a scanned label opens the receipt of its item', async () => {
@@ -115,8 +126,88 @@ describe('ReceiptsPage (#433)', () => {
       })
     );
     fireEvent.change(field, { target: { value: ITEM } });
-    expect(await screen.findByRole('heading', { name: '7F3A-92C1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Beleg 7F3A-92C1' })).toBeInTheDocument();
     expect(lastArgs('receipts.get')).toEqual({ eventId: 'evt1', productId: ITEM });
+  });
+
+  it('does not go back to the list when a receipt was opened right after typing', () => {
+    vi.useFakeTimers();
+    const address = window.location.href;
+    try {
+      show();
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: '7f3a' } });
+      // The address is the receipt's already, its page still on the way
+      window.history.pushState(null, '', '/events/view/evt1/receipts?receipt=r1');
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.getByTestId('address')).toHaveTextContent(/receipts$/);
+    } finally {
+      window.history.replaceState(null, '', address);
+      vi.useRealTimers();
+    }
+  });
+
+  describe('whose purchases', () => {
+    beforeEach(() => {
+      vi.mocked(useOptionalQuery).mockReturnValue({
+        cashiers: [{ _id: 'k1', name: 'Lena' }],
+        sellers: [
+          { _id: 's1', name: 'Marlene Vogt', number: 4 },
+          { _id: 's2', name: 'Ben Fischer', number: 14 },
+        ],
+      } as never);
+    });
+
+    it('offers cash desks and sellers while typing and filters by the chosen one', () => {
+      show();
+      const field = screen.getByRole('searchbox');
+      fireEvent.change(field, { target: { value: 'len' } });
+      const people = within(screen.getByRole('list', { name: 'Vorschläge' }));
+      expect(people.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        'LenaAlle Einkäufe an dieser Kasse',
+        'Nr. 4 · Marlene VogtAlle Einkäufe mit Artikeln dieses Verkäufers',
+      ]);
+      fireEvent.click(people.getByRole('button', { name: /^Lena/ }));
+      expect(screen.getByTestId('address')).toHaveTextContent('/receipts?cashier=k1');
+      expect(screen.getByRole('button', { name: /Lena.*Filter entfernen/ })).toBeInTheDocument();
+      expect(field).toHaveValue('');
+    });
+
+    it('takes a number for the number of a seller', () => {
+      show();
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: '4' } });
+      expect(screen.queryByRole('button', { name: /^Nr\. 14/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^Nr\. 4/ }));
+      expect(lastArgs('receipts.list')).toEqual({ eventId: 'evt1', page: 1, sellerId: 's1' });
+    });
+
+    it('filters by the name of the cash desk in the list', () => {
+      show();
+      fireEvent.click(screen.getByRole('button', { name: 'Lena' }));
+      expect(lastArgs('receipts.list')).toEqual({ eventId: 'evt1', page: 1, cashierId: 'k1' });
+    });
+
+    it('leads from a receipt to its cash desk and to the items still there', () => {
+      results['receipts.get'] = {
+        ...RECEIPT,
+        cashierId: 'k1',
+        items: [
+          { ...RECEIPT.items[0], productId: 'p1', sellerId: 's1' },
+          // Gone from the bazaar since
+          RECEIPT.items[1],
+        ],
+      };
+      show('?receipt=r1');
+      const view = within(screen.getByTestId('receipt'));
+      expect(view.getByRole('link', { name: 'Lena' })).toHaveAttribute(
+        'href',
+        '/events/view/evt1/receipts?cashier=k1'
+      );
+      expect(view.getByRole('link', { name: 'Laufrad' })).toHaveAttribute(
+        'href',
+        '/products/view/p1'
+      );
+      expect(view.queryByRole('link', { name: 'Jacke' })).toBeNull();
+    });
   });
 
   it('shows a purchase to the team and prints it without what is internal', () => {
@@ -129,10 +220,33 @@ describe('ReceiptsPage (#433)', () => {
     expect(paper).not.toHaveTextContent('Lena');
     expect(paper).not.toHaveTextContent('Jacke');
     expect(paper).not.toHaveTextContent('Nr. 12');
-    expect(screen.getByRole('link', { name: 'Alle Einkäufe' })).toHaveAttribute(
-      'href',
-      '/events/view/evt1/receipts?q=rad'
-    );
+  });
+
+  it('leads back to the list with its search, or to the page it was opened from', () => {
+    show('?q=rad&receipt=r1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('/events/view/evt1/receipts?q=rad');
+    cleanup();
+
+    const items = '/events/view/evt1/products?tab=sold';
+    pushHistory(items, 'organizer');
+    pushHistory('/events/view/evt1/receipts?item=p1', 'organizer');
+    show('?item=p1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.getByTestId('address')).toHaveTextContent(items);
+  });
+
+  it('sums up what was taken off the prices on the labels', () => {
+    const [first] = RECEIPT.items;
+    results['receipts.get'] = {
+      ...RECEIPT,
+      items: [{ ...first, amount: 22.5, listPrice: 25, discountPercent: 10 }],
+      total: 22.5,
+    };
+    show('?receipt=r1');
+    const view = screen.getByTestId('receipt');
+    expect(view).toHaveTextContent('Preis laut Etikett25,00 €');
+    expect(view).toHaveTextContent('Nachlass−2,50 €');
   });
 
   it('says so when there is no such receipt here', () => {

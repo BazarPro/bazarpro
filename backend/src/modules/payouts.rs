@@ -1,7 +1,10 @@
 //! Preparing the payouts: sellers of a bazaar with `bankTransfer` choose between cash and a
 //! transfer, and the team gets one overview of what is still to be paid, a file for the
 //! organizer's online banking (#421) and the data for the envelopes and the signature list
-//! (#429). Nothing here pays anybody: a seller is settled in modules::event_seller.
+//! (#429). A file pays nobody: until the organizer books it, its sellers are neither settled
+//! nor may they be paid another way (`PendingTransfer`). Booking says the bank carried it out
+//! and settles them all at once, except those it did not reach. Everyone else is settled in
+//! modules::event_seller.
 //!
 //! Account holder and IBAN are stored encrypted with a key derived from IDENTITY_HMAC_KEY
 //! (without it from the instance's own key in the database). In full they are only shown to
@@ -22,6 +25,7 @@ use super::docs::{self, Event};
 use super::event_roles::{
     self, Permission, Role, load_vendors_with_calculations, require_permission,
 };
+use super::event_seller::{self, Settles};
 use super::notifications::{self, Content, T};
 use super::sales::{SETTLEMENT_DAYS, assert_settlement_open};
 use super::sepa::{Account, CreditTransfer, MAX_NAME, Payment, mask_iban, parse_iban, sepa_text};
@@ -43,6 +47,10 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Mutation "payouts.setForSeller" => set_for_seller);
     register!(registry, Mutation "payouts.payMissingInCash" => pay_missing_in_cash);
     register!(registry, Mutation "payouts.exportTransfers" => export_transfers);
+    register!(registry, Query "payouts.getFiles" => get_files);
+    register!(registry, Mutation "payouts.bookFile" => book_file);
+    register!(registry, Mutation "payouts.discardFile" => discard_file);
+    register!(registry, Mutation "payouts.reopenFile" => reopen_file);
 }
 
 /// How many files the overview lists
@@ -103,9 +111,10 @@ async fn stored_key(ctx: &mut Ctx) -> AppResult<Vec<u8>> {
 
 // --- choices
 
+/// How a seller wants the money.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Method {
+pub enum Method {
     Cash,
     Transfer,
 }
@@ -176,26 +185,99 @@ pub async fn paid_by_transfer(
         .is_some_and(|(method, ..)| method == "transfer"))
 }
 
-/// When each seller, or just this one, was last in a file for the bank, and with how much.
-async fn last_exports(
+/// What the sellers of the event chose, without their accounts
+pub async fn chosen_methods(
+    conn: &mut PgConnection,
+    event: Uuid,
+) -> sqlx::Result<HashMap<Uuid, Method>> {
+    let rows: Vec<(Uuid, String)> = sql_as!(
+        fetch_all,
+        conn,
+        "SELECT user_id, method FROM payout_choices WHERE event_id = $1",
+        event
+    );
+    Ok(rows
+        .into_iter()
+        .map(|(seller, method)| (seller, Method::stored(&method)))
+        .collect())
+}
+
+/// A seller's money in a file for the bank that nobody booked yet
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingTransfer {
+    /// When the file was made
+    #[serde(with = "ms")]
+    pub exported_at: DateTime<Utc>,
+    /// What the file says; the payout may have changed since
+    pub amount: Decimal,
+}
+
+/// The money on its way of each seller, or of just this one: at most one file per seller.
+pub async fn pending_transfers(
     conn: &mut PgConnection,
     event: Uuid,
     seller: Option<Uuid>,
-) -> sqlx::Result<HashMap<Uuid, (DateTime<Utc>, Decimal)>> {
+) -> sqlx::Result<HashMap<Uuid, PendingTransfer>> {
     let rows: Vec<(Uuid, DateTime<Utc>, Decimal)> = sql_as!(
         fetch_all,
         conn,
         "SELECT DISTINCT ON (i.user_id) i.user_id, x.created_at, i.amount
          FROM payout_exports x JOIN payout_export_items i ON i.export_id = x.id
          WHERE x.event_id = $1 AND ($2::uuid IS NULL OR i.user_id = $2)
+           AND i.booked_at IS NULL AND i.released_at IS NULL
          ORDER BY i.user_id, x.created_at DESC",
         event,
         seller
     );
     Ok(rows
         .into_iter()
-        .map(|(seller, at, amount)| (seller, (at, amount)))
+        .map(|(seller, exported_at, amount)| {
+            let transfer = PendingTransfer {
+                exported_at,
+                amount,
+            };
+            (seller, transfer)
+        })
         .collect())
+}
+
+/// The seller is settled: the money on its way arrived (`booked`), or it never went out.
+pub async fn close_transfers(
+    conn: &mut PgConnection,
+    event: Uuid,
+    seller: Uuid,
+    booked: bool,
+) -> sqlx::Result<()> {
+    sql_exec!(
+        conn,
+        "UPDATE payout_export_items i
+         SET booked_at = CASE WHEN $3 THEN now() END, released_at = CASE WHEN NOT $3 THEN now() END
+         FROM payout_exports x
+         WHERE x.id = i.export_id AND x.event_id = $1 AND i.user_id = $2
+           AND i.booked_at IS NULL AND i.released_at IS NULL",
+        event,
+        seller,
+        booked
+    );
+    Ok(())
+}
+
+/// The settlement by transfer was undone: the file waits for its booking again.
+pub async fn reopen_transfer(
+    conn: &mut PgConnection,
+    event: Uuid,
+    seller: Uuid,
+) -> sqlx::Result<()> {
+    sql_exec!(
+        conn,
+        "UPDATE payout_export_items i SET booked_at = NULL FROM payout_exports x
+         WHERE x.id = i.export_id AND x.event_id = $1 AND i.user_id = $2
+           AND i.booked_at IS NOT NULL",
+        event,
+        seller
+    );
+    Ok(())
 }
 
 async fn store_choice(
@@ -247,6 +329,8 @@ enum Locked {
     Exported,
     /// Cash, and the bazaar is over: the envelope may be ready
     Cash,
+    /// Chosen, and the bazaar has taken in an item: agreed at the table
+    HandedIn,
     /// The settlement period is over
     Closed,
 }
@@ -257,6 +341,7 @@ impl Locked {
             Self::Paid => "seller.paidOut",
             Self::Exported => "payout.exported",
             Self::Cash => "payout.cashFixed",
+            Self::HandedIn => "payout.handedIn",
             Self::Closed => "event.settlementClosed",
         })
     }
@@ -274,6 +359,19 @@ struct Mine {
     locked: Option<Locked>,
 }
 
+/// Whether the bazaar took in an item of the seller, whatever became of it.
+async fn has_handed_in(conn: &mut PgConnection, event: Uuid, seller: Uuid) -> sqlx::Result<bool> {
+    Ok(sql_scalar!(
+        fetch_one,
+        conn,
+        "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+           WHERE ep.event_id = $1 AND p.vendor_id = $2
+             AND ep.status NOT IN ('announced', 'rejected'))",
+        event,
+        seller
+    ))
+}
+
 async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Option<Mine>> {
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(None);
@@ -285,26 +383,28 @@ async fn load_mine(ctx: &mut Ctx, event_id: Uuid, user: Uuid) -> AppResult<Optio
         return Ok(None);
     };
     let choice = choice_of(ctx.conn(), event_id, user).await?;
-    let exported = last_exports(ctx.conn(), event_id, Some(user)).await?;
-    let exported = exported.get(&user).map(|(at, _)| *at);
+    let in_file = !pending_transfers(ctx.conn(), event_id, Some(user))
+        .await?
+        .is_empty();
     let method = choice.as_ref().map(|(method, ..)| Method::stored(method));
-    let in_file = choice
-        .as_ref()
-        .is_some_and(|(_, _, changed)| exported.is_some_and(|at| at >= *changed));
+    let account = match choice.and_then(|(_, details, _)| details) {
+        Some(details) => unseal(&stored_key(ctx).await?, event_id, Some(user), &details),
+        None => None,
+    };
+    // Nothing chosen yet or details nobody can read: the seller can still complete them
+    let usable = method == Some(Method::Cash) || account.is_some();
     let locked = if seller.payout_received {
         Some(Locked::Paid)
     } else if event.end_date + Duration::days(SETTLEMENT_DAYS) < Utc::now() {
         Some(Locked::Closed)
-    } else if method == Some(Method::Transfer) && in_file {
+    } else if in_file {
         Some(Locked::Exported)
     } else if method == Some(Method::Cash) && event.end_date < Utc::now() {
         Some(Locked::Cash)
+    } else if usable && has_handed_in(ctx.conn(), event_id, user).await? {
+        Some(Locked::HandedIn)
     } else {
         None
-    };
-    let account = match choice.and_then(|(_, details, _)| details) {
-        Some(details) => unseal(&stored_key(ctx).await?, event_id, Some(user), &details),
-        None => None,
     };
     let name = docs::user(ctx.conn(), user)
         .await?
@@ -373,11 +473,8 @@ struct Payout {
     group: Group,
     account: Option<Account>,
     by_transfer: bool,
-    exported_at: Option<DateTime<Utc>>,
-    /// The amount in that file; the payout may have changed since
-    exported_amount: Option<Decimal>,
-    /// In a file since the details were last changed
-    in_file: bool,
+    /// In a file nobody booked yet
+    pending: Option<PendingTransfer>,
 }
 
 /// The seller in front of a [`ChoiceRow`]
@@ -403,7 +500,6 @@ async fn load_payouts(ctx: &mut Ctx, event: &Event) -> AppResult<Vec<Payout>> {
         .into_iter()
         .map(|(seller, method, details, changed)| (seller, (method, details, changed)))
         .collect();
-    let exported = last_exports(ctx.conn(), event.id, None).await?;
     let key = stored_key(ctx).await?;
     let mut payouts: Vec<Payout> = vendors
         .into_iter()
@@ -423,7 +519,6 @@ async fn load_payouts(ctx: &mut Ctx, event: &Event) -> AppResult<Vec<Payout>> {
                 Some(_) if account.is_some() => Group::Transfer,
                 Some(_) => Group::Invalid,
             };
-            let (exported_at, exported_amount) = exported.get(&seller).copied().unzip();
             Payout {
                 seller,
                 number: vendor.seller_number,
@@ -432,10 +527,7 @@ async fn load_payouts(ctx: &mut Ctx, event: &Event) -> AppResult<Vec<Payout>> {
                 group,
                 account,
                 by_transfer: vendor.paid_by_transfer,
-                exported_at,
-                exported_amount,
-                in_file: choice
-                    .is_some_and(|(_, _, changed)| exported_at.is_some_and(|at| at >= changed)),
+                pending: vendor.pending_transfer,
             }
         })
         .collect();
@@ -467,7 +559,7 @@ struct PayoutView {
     exported_at: Option<DateTime<Utc>>,
     /// The amount in that file; the payout may have changed since
     exported_amount: Option<Decimal>,
-    /// In a file with the current details: the next one leaves them out unless asked
+    /// In a file nobody booked yet: the next one leaves them out unless asked
     in_file: bool,
 }
 
@@ -568,9 +660,9 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
                     holder,
                     iban,
                     paid_by_transfer: payout.by_transfer,
-                    exported_at: payout.exported_at,
-                    exported_amount: payout.exported_amount,
-                    in_file: payout.in_file,
+                    exported_at: payout.pending.map(|transfer| transfer.exported_at),
+                    exported_amount: payout.pending.map(|transfer| transfer.amount),
+                    in_file: payout.pending.is_some(),
                 }
             })
             .collect(),
@@ -658,8 +750,11 @@ async fn get_for_seller(ctx: &mut Ctx, args: SellerArgs) -> AppResult<Option<Sel
     let (holder, iban) = account
         .map(|account| (account.holder, mask_iban(&account.iban)))
         .unzip();
-    let exported = last_exports(ctx.conn(), event_id, Some(seller)).await?;
-    let (exported_at, exported_amount) = exported.get(&seller).copied().unzip();
+    let pending = pending_transfers(ctx.conn(), event_id, Some(seller)).await?;
+    let (exported_at, exported_amount) = pending
+        .get(&seller)
+        .map(|transfer| (transfer.exported_at, transfer.amount))
+        .unzip();
     let noted_by: Option<String> = sql_scalar!(
         fetch_optional,
         ctx.conn(),
@@ -686,6 +781,10 @@ struct SetForSellerArgs {
     seller_id: Id,
     method: Method,
     account: Option<AccountArgs>,
+    /// The seller's money is in a file for the bank, and the team knows that this file does
+    /// not pay them. Without it the change is refused, as they would get the money twice.
+    #[serde(default)]
+    not_transferred: bool,
 }
 
 /// The team notes the choice, e.g. for sellers without an account or who changed their mind.
@@ -703,6 +802,13 @@ async fn set_for_seller(ctx: &mut Ctx, args: SetForSellerArgs) -> AppResult<()> 
     if args.method == Method::Transfer {
         // The cron would delete the details the same night
         assert_settlement_open(&event)?;
+    }
+    let pending = pending_transfers(ctx.conn(), event.id, Some(seller)).await?;
+    if !pending.is_empty() {
+        if !args.not_transferred {
+            return Err(AppError::bad_request("payout.inFile"));
+        }
+        close_transfers(ctx.conn(), event.id, seller, false).await?;
     }
     let before = account_of(ctx, event.id, seller).await?;
     store_choice(ctx, event.id, seller, args.method, args.account).await?;
@@ -767,7 +873,10 @@ fn changed_mail(event: &Event, account: Option<&Account>, t: T) -> Content {
             t.t("payoutChanged.wrong", &[]),
         ],
         details,
-        link: t.link("payoutChanged.link", format!("/public-events/{}", event.id)),
+        link: t.link(
+            "payoutChanged.link",
+            notifications::own_bazaar_path(event.id),
+        ),
         category: None,
         ..Content::default()
     }
@@ -836,7 +945,9 @@ async fn pay_missing_in_cash(ctx: &mut Ctx, args: MissingArgs) -> AppResult<Chan
     let missing: Vec<Uuid> = load_payouts(ctx, &event)
         .await?
         .into_iter()
-        .filter(|payout| matches!(payout.group, Group::Missing | Group::Invalid))
+        .filter(|payout| {
+            matches!(payout.group, Group::Missing | Group::Invalid) && payout.pending.is_none()
+        })
         .map(|payout| payout.seller)
         .filter(|seller| asked.contains(seller))
         .collect();
@@ -922,7 +1033,7 @@ async fn export_transfers(ctx: &mut Ctx, args: ExportArgs) -> AppResult<Exported
     let mut sellers = Vec::new();
     let mut payments = Vec::new();
     for payout in load_payouts(ctx, &event).await? {
-        if payout.group != Group::Transfer || (payout.in_file && !args.again) {
+        if payout.group != Group::Transfer || (payout.pending.is_some() && !args.again) {
             continue;
         }
         let Some(to) = payout.account else { continue };
@@ -961,6 +1072,10 @@ async fn export_transfers(ctx: &mut Ctx, args: ExportArgs) -> AppResult<Exported
         ));
     }
 
+    // This file takes the place of the earlier ones they were in
+    for seller in &sellers {
+        close_transfers(ctx.conn(), event.id, *seller, false).await?;
+    }
     let export: Uuid = sql_scalar!(
         fetch_one,
         ctx.conn(),
@@ -990,4 +1105,260 @@ async fn export_transfers(ctx: &mut Ctx, args: ExportArgs) -> AppResult<Exported
         message_id: file.message_id,
         total,
     })
+}
+
+// --- the files afterwards
+
+/// What became of one payment in a file
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum PaymentState {
+    /// Nobody knows yet
+    Open,
+    /// The bank carried it out and the seller is settled
+    Booked,
+    /// Not carried out, or another file took its place
+    Released,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FilePayment {
+    seller_id: Uuid,
+    seller_number: Option<i32>,
+    name: String,
+    amount: Decimal,
+    state: PaymentState,
+    /// The payout as it is now, where an open payment no longer fits it: it is not booked with
+    /// the file, the team looks at the seller first
+    payout_now: Option<Decimal>,
+}
+
+#[skip_serializing_none]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileView {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    #[serde(with = "ms")]
+    created_at: DateTime<Utc>,
+    /// Missing when the account is gone
+    created_by: Option<String>,
+    message_id: String,
+    total: Decimal,
+    /// By seller number
+    payments: Vec<FilePayment>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Files {
+    /// Newest first
+    files: Vec<FileView>,
+    /// The viewer may book them
+    may_book: bool,
+}
+
+/// File, who, how much, what became of it
+type PaymentRow = (Uuid, Uuid, Decimal, String);
+
+const PAYMENT_STATE: &str = "CASE WHEN i.booked_at IS NOT NULL THEN 'booked'
+     WHEN i.released_at IS NOT NULL THEN 'released' ELSE 'open' END";
+
+/// Id, when, by whom, message id and total
+type FileRow = (Uuid, DateTime<Utc>, Option<String>, String, Decimal);
+
+/// Every file made for the bank with everyone in it. Whoever may settle the sellers.
+async fn get_files(ctx: &mut Ctx, args: EventArgs) -> AppResult<Files> {
+    let event = args.event_id.0;
+    require_permission(ctx, event, Permission::Payout).await?;
+    let may_book = may_export(ctx, event).await?;
+    let sellers: HashMap<Uuid, _> = load_vendors_with_calculations(ctx, event)
+        .await?
+        .into_iter()
+        .map(|vendor| {
+            let name = vendor.user.person_name();
+            (
+                vendor.user.id,
+                (vendor.seller_number, name, vendor.payout.cents()),
+            )
+        })
+        .collect();
+    let rows: Vec<PaymentRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT i.export_id, i.user_id, i.amount, {PAYMENT_STATE}
+             FROM payout_export_items i JOIN payout_exports x ON x.id = i.export_id
+             WHERE x.event_id = $1"
+        )),
+        event
+    );
+    let mut payments: HashMap<Uuid, Vec<FilePayment>> = HashMap::new();
+    for (file, seller_id, amount, state) in rows {
+        let (seller_number, name, payout) =
+            sellers
+                .get(&seller_id)
+                .cloned()
+                .unwrap_or((None, String::new(), amount));
+        let state = match state.as_str() {
+            "booked" => PaymentState::Booked,
+            "released" => PaymentState::Released,
+            _ => PaymentState::Open,
+        };
+        payments.entry(file).or_default().push(FilePayment {
+            seller_id,
+            seller_number,
+            name,
+            amount,
+            state,
+            payout_now: (state == PaymentState::Open && payout != amount).then_some(payout),
+        });
+    }
+    let files: Vec<FileRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT x.id, x.created_at, u.name, x.message_id, x.total
+         FROM payout_exports x LEFT JOIN users u ON u.id = x.created_by
+         WHERE x.event_id = $1 ORDER BY x.created_at DESC, x.id",
+        event
+    );
+    Ok(Files {
+        files: files
+            .into_iter()
+            .map(|(id, created_at, created_by, message_id, total)| {
+                let mut payments = payments.remove(&id).unwrap_or_default();
+                payments.sort_by(|a, b| {
+                    let order = |payment: &FilePayment| payment.seller_number.unwrap_or(i32::MAX);
+                    order(a).cmp(&order(b)).then_with(|| a.name.cmp(&b.name))
+                });
+                FileView {
+                    id,
+                    created_at,
+                    created_by,
+                    message_id,
+                    total,
+                    payments,
+                }
+            })
+            .collect(),
+        may_book,
+    })
+}
+
+/// The event of a file, for whoever may book it, and the payments of it in this state.
+async fn require_file(
+    ctx: &mut Ctx,
+    event: Uuid,
+    file: Uuid,
+    state: PaymentState,
+) -> AppResult<(Event, Vec<(Uuid, Decimal)>)> {
+    require_permission(ctx, event, Permission::Payout).await?;
+    if !may_export(ctx, event).await? {
+        return Err(AppError::forbidden("payout.bookOrganizerOnly"));
+    }
+    let event = docs::require_event(ctx, event).await?;
+    let rows: Vec<PaymentRow> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        sqlx::AssertSqlSafe(format!(
+            "SELECT i.export_id, i.user_id, i.amount, {PAYMENT_STATE}
+             FROM payout_export_items i JOIN payout_exports x ON x.id = i.export_id
+             WHERE x.event_id = $1 AND x.id = $2 ORDER BY i.user_id FOR UPDATE OF i"
+        )),
+        event.id,
+        file
+    );
+    if rows.is_empty() {
+        return Err(AppError::not_found("payout.fileGone"));
+    }
+    let wanted = match state {
+        PaymentState::Open => "open",
+        PaymentState::Booked => "booked",
+        PaymentState::Released => "released",
+    };
+    Ok((
+        event,
+        rows.into_iter()
+            .filter(|(.., state)| state == wanted)
+            .map(|(_, seller, amount, _)| (seller, amount))
+            .collect(),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BookArgs {
+    event_id: Id,
+    file_id: Id,
+    /// Whom the bank did not pay, e.g. because of a wrong IBAN: they stay open and go into
+    /// the next file
+    #[serde(default)]
+    not_transferred: Vec<Id>,
+}
+
+#[derive(Serialize)]
+struct Booked {
+    /// Settled with it
+    booked: usize,
+    /// Still open because their payout is no longer what the file says
+    changed: usize,
+}
+
+/// The bank carried the file out: everyone in it is settled by transfer. Their unsold items
+/// stay as they are; money on the account says nothing about them.
+async fn book_file(ctx: &mut Ctx, args: BookArgs) -> AppResult<Booked> {
+    let (event, open) =
+        require_file(ctx, args.event_id.0, args.file_id.0, PaymentState::Open).await?;
+    let not_transferred: Vec<Uuid> = args.not_transferred.into_iter().map(|id| id.0).collect();
+    let mut result = Booked {
+        booked: 0,
+        changed: 0,
+    };
+    for (seller, amount) in open {
+        if not_transferred.contains(&seller) {
+            close_transfers(ctx.conn(), event.id, seller, false).await?;
+            ctx.touch(Topic::User(seller));
+        } else if event_seller::write_payout(ctx, &event, seller, Settles::Transferred(amount))
+            .await?
+        {
+            event_seller::notify_settled(ctx, &event, seller).await?;
+            result.booked += 1;
+        } else {
+            result.changed += 1;
+        }
+    }
+    ctx.touch(Topic::Event(event.id));
+    Ok(result)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FileArgs {
+    event_id: Id,
+    file_id: Id,
+}
+
+/// The file never went to the bank: everyone in it who is not settled is open again.
+async fn discard_file(ctx: &mut Ctx, args: FileArgs) -> AppResult<()> {
+    let (event, open) =
+        require_file(ctx, args.event_id.0, args.file_id.0, PaymentState::Open).await?;
+    for (seller, _) in open {
+        close_transfers(ctx.conn(), event.id, seller, false).await?;
+        ctx.touch(Topic::User(seller));
+    }
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
+}
+
+/// Booked by mistake: the settlements of the file are taken back and it is open again.
+async fn reopen_file(ctx: &mut Ctx, args: FileArgs) -> AppResult<()> {
+    let (event, booked) =
+        require_file(ctx, args.event_id.0, args.file_id.0, PaymentState::Booked).await?;
+    for (seller, _) in booked {
+        event_seller::unsettle(ctx, &event, seller, false).await?;
+    }
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
 }

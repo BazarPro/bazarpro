@@ -26,6 +26,12 @@ import { toAbsoluteUrl } from '../../../../../lib/seo';
 import { DocumentList } from '../../../../../components/documents/DocumentList';
 import { SETTINGS_TABS, type SettingsTab } from '../../settingsTabs';
 
+const INTAKE_FEE_TEXT = {
+  accepted: 'summary.intakeFee',
+  sold: 'summary.intakeFeeSold',
+  prepaid: 'summary.intakeFeePrepaid',
+} as const;
+
 type EventWithLabels = Doc<'events'> & { categoryLabels: string[]; documents?: DocumentView[] };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -221,7 +227,17 @@ export function EventSettingsSummary({
             t('summary.minCommission', { amount: formatPrice(features.minCommission) })
           )}
         {features.intakeFee !== undefined &&
-          feature(true, t('summary.intakeFee', { amount: formatPrice(features.intakeFee) }))}
+          feature(
+            true,
+            t(INTAKE_FEE_TEXT[features.intakeFeeMode ?? 'accepted'], {
+              amount: formatPrice(features.intakeFee),
+            })
+          )}
+        {features.payoutRounding &&
+          feature(
+            true,
+            t('summary.payoutRounding', { step: formatPrice(features.payoutRounding.step) })
+          )}
         {features.maxFeesPerSeller !== undefined &&
           feature(true, t('summary.maxFees', { amount: formatPrice(features.maxFeesPerSeller) }))}
         {(features.feeGroups?.length ?? 0) > 0 &&

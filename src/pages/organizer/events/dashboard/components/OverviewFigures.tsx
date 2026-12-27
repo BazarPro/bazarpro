@@ -68,6 +68,8 @@ export function OverviewFigures({
           },
         ];
 
+  const toTransfer = overview.toTransfer ?? 0;
+  const atTheTable = overview.toSettle - overview.settled - toTransfer;
   const figures: Record<FiguresPhase, () => StatItem[]> = {
     prepare: () => [
       overview.places === undefined
@@ -150,14 +152,16 @@ export function OverviewFigures({
         value: count(items.available - items.released),
         hint: items.released > 0 ? t('overview.toDonate', { count: items.released }) : undefined,
         urgent: items.available > 0,
-        to: `${base}/products?tab=available`,
+        to: `${base}/sellers?filter=return`,
       },
       {
         icon: Users,
         label: t('overview.toSettle'),
-        value: count(overview.toSettle - overview.settled),
-        urgent: overview.settled < overview.toSettle,
-        to: `${base}/sellers?filter=open`,
+        // Those at the table; transfers wait for the bank
+        value: count(atTheTable),
+        hint: toTransfer > 0 ? t('overview.toTransfer', { count: toTransfer }) : undefined,
+        urgent: atTheTable > 0,
+        to: `${base}/sellers?filter=${atTheTable === 0 && toTransfer > 0 ? 'transfer' : 'payout'}`,
       },
       ...revenue,
     ],

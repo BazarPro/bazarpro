@@ -136,7 +136,10 @@
   "price": {
     "free": "Free",
     "payout": "Payout to you: {{amount}} €",
-    "receivedDirectly": "Received directly, less commission: {{amount}} €"
+    "receivedDirectly": "Received directly, less commission: {{amount}} €",
+    "offer": "Price offer",
+    "negotiated": "Negotiated",
+    "discount": "−{{percent}} % discount"
   },
   "discount": {
     "button": "Discount",

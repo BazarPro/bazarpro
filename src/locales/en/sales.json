@@ -28,11 +28,6 @@
     "confirmWithdraw": "Your shared details will be deleted. You cannot share them again using this link.",
     "loadFailed": "Could not load the proof of purchase. Check your connection and try again."
   },
-  "price": {
-    "offer": "Price offer",
-    "negotiated": "Negotiated",
-    "discount": "−{{percent}} % discount"
-  },
   "mySales": {
     "title": "My sales",
     "empty": "Nothing sold yet. As soon as an item is sold at the cash desk, it shows up here.",
@@ -52,10 +47,10 @@
     "bazaarFee": "Commission ({{percent}} %)",
     "bazaarFeeLeast": "Commission ({{percent}} %, min. {{least}} € per item)",
     "keptDirectly": "Received directly",
-    "intakeFee": "Intake fee ({{items}} × {{perItem}} €)",
+    "intakeFee": "Item fee ({{items}} × {{perItem}} €)",
     "youGet": "You get",
     "paidFee": "Paid",
-    "payFee": "Pay the intake fee to the organizer",
+    "payFee": "Pay the item fee to the organizer",
     "nothingSold": "Nothing sold.",
     "backWithYou": "Back with you",
     "donated": "Donated",
@@ -64,7 +59,17 @@
     "bazaarFeeGroup": "Commission ({{percent}} %, {{group}})",
     "bazaarFeeGroupLeast": "Commission ({{percent}} %, min. {{least}} € per item, {{group}})",
     "even": "Nothing left to settle",
-    "nothingSoldInfo": "The intake fee is due for every accepted item, even if it was not sold.",
-    "keptDirectlyInfo": "The buyer paid you directly; the commission went to the organizer."
+    "nothingSoldInfo": "The item fee is due for every accepted item, even if it was not sold.",
+    "keptDirectlyInfo": "The buyer paid you directly; the commission went to the organizer.",
+    "prepaid": "Item fee already paid",
+    "payoutRounding": "Rounded",
+    "payoutRoundingInfo": "The organizer rounds cash payouts, so no small coins are needed."
+  },
+  "soFar": {
+    "sold_one": "{{count}} item sold",
+    "sold_other": "{{count}} items sold",
+    "soldOf": "{{sold}} of {{total}} items sold",
+    "nothingYet": "Nothing sold yet",
+    "short": "{{sold}} sold · {{amount}} €"
   }
 }

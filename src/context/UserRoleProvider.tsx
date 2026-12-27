@@ -16,6 +16,7 @@ const MENU_PAGES: Record<UserRole, RegExp[]> = {
   participant: [
     /^\/$/,
     /^\/my-products$/,
+    /^\/my-bazaars$/,
     /^\/my-sales$/,
     /^\/my-reservations$/,
     /^\/browse-events$/,
@@ -58,6 +59,7 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
 
     if (
       pathname.startsWith('/my-products') ||
+      pathname.startsWith('/my-bazaars') ||
       pathname.startsWith('/my-sales') ||
       pathname.startsWith('/my-reservations') ||
       pathname.startsWith('/browse-events') ||

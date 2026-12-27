@@ -45,6 +45,8 @@ export interface BazaarCardParts {
     event: Doc<'events'>;
     /** Where the way back from the bazaar leads */
     from: string;
+    /** Another page of the bazaar than the public one */
+    to?: string;
     className: string;
     'data-card-link': true;
     children: ReactNode;
@@ -57,6 +59,8 @@ export interface BazaarCardProps {
   categories?: readonly Category[];
   /** Where the way back from the bazaar leads */
   from: string;
+  /** Another page of the bazaar than the public one, e.g. the own one of a seller */
+  to?: string;
   /** On the picture, e.g. "Angemeldet" */
   badge?: ReactNode;
   /** Instead of registration and fees: the seller's own state at a bazaar they joined */
@@ -74,6 +78,7 @@ const CARD_LINK = "outline-none after:absolute after:inset-0 after:content-['']"
 export function BazaarCard({
   found: { event, distance },
   from,
+  to,
   categories,
   badge,
   status,
@@ -155,7 +160,7 @@ export function BazaarCard({
             </div>
           )}
           <h3 className="line-clamp-2 text-lg font-bold leading-snug" title={event.title}>
-            <Link event={event} from={from} data-card-link className={CARD_LINK}>
+            <Link event={event} from={from} to={to} data-card-link className={CARD_LINK}>
               {event.title}
             </Link>
           </h3>

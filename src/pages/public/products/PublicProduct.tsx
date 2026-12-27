@@ -27,6 +27,7 @@ import { PageSkeleton } from '../../../components/ui/loading';
 import { useDisconnected } from '../../../lib/offlineMode';
 import { usePendingChanges } from '../../../lib/pendingChanges';
 import { BackButton } from '../../../components/navigation/BackButton';
+import { BackTrail } from '../../../components/navigation/BackTrail';
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { Seo } from '../../../components/seo/Seo';
@@ -270,6 +271,18 @@ export function PublicProduct() {
   // The team reads about its own bazaar, everybody else about the one it is on sale at
   const shownEventId = mode.panel === 'organizer' ? product.organizerEventId : listing?.eventId;
   const shownEvent = events?.find((event) => event._id === shownEventId) ?? closestEvent;
+  // Where the item belongs for who looks at it: the team's list, the own items, the bazaar
+  const itemsLabel = t('menu.products', { ns: 'common' });
+  const managedEventId = eventId ?? product.organizerEventId;
+  const trail =
+    mode.panel === 'organizer' && managedEventId
+      ? [{ label: itemsLabel, to: `/events/view/${managedEventId}/products` }]
+      : isOwner
+        ? [{ label: t('menu.myProducts', { ns: 'common' }), to: '/my-products' }]
+        : shownEvent && [
+            { label: shownEvent.title, to: `/public-events/${shownEvent._id}` },
+            { label: itemsLabel, to: `/public-events/${shownEvent._id}/products` },
+          ];
   const eventList = shownEvent ? [shownEvent] : [];
   const currentPrice = discountedPrice(product.price, product.discountPercent);
 
@@ -289,7 +302,11 @@ export function PublicProduct() {
       <div className="pb-12">
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="flex items-center justify-between">
-            <BackButton variant="ghost" fallbackPath={fallbackPath} />
+            {trail ? (
+              <BackTrail trail={trail} current={product.title} />
+            ) : (
+              <BackButton variant="ghost" fallbackPath={fallbackPath} />
+            )}
             {pendingSale && (
               <span className="text-sm text-warning-soft-foreground">
                 {t('offlineChanges.local', { ns: 'common' })}

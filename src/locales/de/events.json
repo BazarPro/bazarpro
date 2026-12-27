@@ -1,6 +1,6 @@
 {
   "discountPhase": {
-    "since": "Rabattphase seit {{time}} Uhr, bis zu {{percent}} %",
+    "since": "Rabattphase seit {{time}} Uhr, bis zu {{percent}} %",
     "info": "Die Verkäufer senken ihre Preise selbst, jeder für seine Artikel. Die Kasse rechnet mit dem gesenkten Preis.",
     "seller": "Du kannst die Preise deiner Artikel jetzt senken. Die Kasse rechnet sofort mit dem neuen Preis.",
     "toItems": "Zu meinen Artikeln"
@@ -89,7 +89,6 @@
   },
   "search": {
     "mine": "Meine Basare",
-    "productsAndLabels": "{{products}} · Etiketten",
     "none": "Keine Basare gefunden.",
     "left": "Abmeldung von {{event}} erfolgreich",
     "unknownError": "Ein unbekannter Fehler ist aufgetreten.",
@@ -119,8 +118,6 @@
   "filters": {
     "search": "Basare suchen…",
     "choose": "Bitte auswählen",
-    "dateAsc": "Datum aufsteigend",
-    "dateDesc": "Datum absteigend",
     "name": "Name",
     "showPast": "Vergangene Basare anzeigen",
     "sortBy": "Sortieren nach:"
@@ -251,9 +248,9 @@
     "commissionLine": "{{percent}} % Provision auf jeden verkauften Artikel",
     "commissionLineLeast": "{{percent}} % Provision auf jeden verkauften Artikel, mindestens {{least}} €",
     "commissionLineFlat": "{{least}} € Provision pro verkauftem Artikel",
-    "intakeFeeLine": "{{fee}} € Annahmegebühr pro angenommenem Artikel, verkauft oder nicht",
+    "intakeFeeLine": "{{fee}} € Artikelgebühr pro angenommenem Artikel, verkauft oder nicht",
     "exampleCommission": "{{amount}} Provision",
-    "exampleIntakeFee": "{{amount}} Annahmegebühr",
+    "exampleIntakeFee": "{{amount}} Artikelgebühr",
     "maxItems": "Bis zu {{max}} Artikel pro Verkäufer",
     "maxItemsCategory": "Höchstens pro Verkäufer: {{limits}}",
     "photosRequired": "Mindestens ein Foto pro Artikel",
@@ -287,7 +284,7 @@
     "groupLeastInstead": "mindestens {{least}} € statt {{base}} € pro verkauftem Artikel",
     "groupNoLeast": "keine Mindestprovision",
     "groupIntakeFee": "{{fee}} € pro Artikel",
-    "groupNoIntakeFee": "keine Annahmegebühr",
+    "groupNoIntakeFee": "keine Artikelgebühr",
     "groupCap": "höchstens {{fee}} € Gebühren",
     "groupItems": "bis zu {{count}} Artikel",
     "groupHelpers": "Gilt für Helfer des Basars",
@@ -346,7 +343,12 @@
     "directSaleDetails": "Ihr einigt euch auf den Preis, danach bucht die Kasse den Verkauf zum vereinbarten Preis. Dort zahlst du nur die Provision.",
     "region": "Nur für Verkäufer aus PLZ {{codes}}",
     "regionShort": "Nur für Verkäufer aus der Region",
-    "showAll": "Alle Bedingungen anzeigen ({{count}})"
+    "showAll": "Alle Bedingungen anzeigen ({{count}})",
+    "intakeFeeLineSold": "{{fee}} € Artikelgebühr pro verkauftem Artikel",
+    "intakeFeeLinePrepaid": "{{fee}} € Artikelgebühr pro Artikel, bei der Abgabe zu bezahlen",
+    "roundingDown": "Barauszahlungen werden auf volle {{step}} abgerundet.",
+    "roundingUp": "Barauszahlungen werden auf volle {{step}} aufgerundet.",
+    "roundingNearest": "Barauszahlungen werden auf volle {{step}} gerundet."
   },
   "sidebar": {
     "details": "Basar-Details",
@@ -491,7 +493,8 @@
     "numberUntil": "Reserviert bis {{date}}.",
     "feeGroup": "Du bist in der Gruppe „{{group}}“.",
     "decline": "Diesmal nicht",
-    "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen."
+    "declined": "Du hast abgesagt. Falls du es dir anders überlegst, kannst du hier trotzdem noch zusagen.",
+    "asWalkIn": "Der Veranstalter hat dich hier schon als Verkäufer erfasst. Mit einem eigenen Konto siehst du deine Artikel, deine Verkäufe und deine Auszahlung selbst."
   },
   "registration": {
     "closed": "Anmeldung geschlossen",
@@ -515,12 +518,6 @@
     "until": "Artikel anmelden bis {{time}}",
     "closedSince": "Artikel-Anmeldung seit {{time}} geschlossen",
     "closed": "Artikel-Anmeldung geschlossen"
-  },
-  "rejections": {
-    "title_one": "Ein Artikel nicht abgegeben",
-    "title_other": "{{count}} Artikel nicht abgegeben",
-    "hint_one": "Diesen Artikel hast du nicht rechtzeitig abgegeben. Er wird bei diesem Basar nicht angeboten und kann nicht erneut angemeldet werden.",
-    "hint_other": "Diese Artikel hast du nicht rechtzeitig abgegeben. Sie werden bei diesem Basar nicht angeboten und können nicht erneut angemeldet werden."
   },
   "phase": {
     "upcoming": "Demnächst",
@@ -601,7 +598,6 @@
     "organize": "Basar anlegen",
     "registrationOpen": "Anmeldung offen",
     "applicationOpen": "Bewerbung möglich",
-    "addressMissing": "Ort unbekannt",
     "more": "Mehr Filter",
     "span": {
       "upcoming": "ab heute, nach Datum",
@@ -662,5 +658,12 @@
     "zoomOut": "Verkleinern",
     "wholeMap": "Ganze Karte zeigen",
     "km": "{{km}} km"
+  },
+  "inbox": {
+    "new_one": "neue Nachricht",
+    "new_other": "neue Nachrichten",
+    "open": {
+      "page": "Nachrichten & Einstellungen"
+    }
   }
 }

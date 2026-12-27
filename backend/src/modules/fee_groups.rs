@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::docs::{self, Event};
 use super::event_roles::{self, Permission, Role, require_permission};
-use super::features::{FeeGroup, FeeGroupAssignment};
+use super::features::{FeeGroup, FeeGroupAssignment, IntakeFeeMode};
 use super::sales::{self, ACCEPTED_STATUSES};
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -43,8 +43,10 @@ pub struct SellerFees {
     pub commission: Decimal,
     /// Least commission in € per sold item (#362)
     pub min_commission: Option<Decimal>,
-    /// € per accepted item
+    /// € per item, see `intake_fee_mode`
     pub intake_fee: Option<Decimal>,
+    /// The bazaar's, also for groups: one way to charge the fee per bazaar
+    pub intake_fee_mode: IntakeFeeMode,
     /// All fees of the seller together at most
     pub max_fees_per_seller: Option<Decimal>,
     pub max_items_per_seller: Option<u32>,
@@ -59,6 +61,7 @@ impl SellerFees {
             commission: event.commission,
             min_commission: features.min_commission,
             intake_fee: features.intake_fee.filter(|fee| *fee > Decimal::ZERO),
+            intake_fee_mode: features.intake_fee_mode,
             max_fees_per_seller: features.max_fees_per_seller,
             max_items_per_seller: features.max_items_per_seller,
         }
@@ -72,6 +75,7 @@ impl SellerFees {
             commission: group.commission,
             min_commission: group.min_commission,
             intake_fee: group.intake_fee.filter(|fee| *fee > Decimal::ZERO),
+            intake_fee_mode: base.intake_fee_mode,
             max_fees_per_seller: group.max_fees_per_seller.or(base.max_fees_per_seller),
             max_items_per_seller: group.max_items_per_seller.or(base.max_items_per_seller),
         }

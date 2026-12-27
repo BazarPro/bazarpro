@@ -20,6 +20,7 @@ import {
   type VolunteerEntry,
   type VolunteerTask,
 } from '../../shared/volunteers';
+import { BAZAAR_SETTINGS } from '../../lib/myBazaarPath';
 import { compareFees, eventFees, groupFees } from '../../shared/feeGroups';
 import { feeGroupAdvantages } from '../../lib/sellerFees';
 import { cn } from '../../lib/utils';
@@ -27,7 +28,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
 
-const HASH = '#mithelfen';
+const HASH = BAZAAR_SETTINGS.helping;
 /** So many open tasks are shown at once; the rest behind a button */
 const SHOWN = 6;
 
@@ -50,7 +51,7 @@ function useMyVolunteering(eventId: Id<'events'>) {
 }
 
 /**
- * Sellers sign up to help on the page of the bazaar: one tap per shift. Folded up, as most
+ * Sellers sign up to help among their settings at the bazaar: one tap per shift. Folded up, as most
  * come for the bazaar itself; links to it open it.
  */
 export function VolunteerSignup({ event }: { event: PlanningEvent }) {

@@ -385,6 +385,9 @@ struct ExportParticipation {
     payout_received: bool,
     payout_amount: Decimal,
     intake_fee: Option<Decimal>,
+    payout_rounding: Option<Decimal>,
+    /// Fees paid when handing in
+    prepaid_fee: Decimal,
     #[serde(with = "ms_opt")]
     private_seller_confirmed_at: Option<DateTime<Utc>>,
     /// Name, address and contact as the bazaar keeps them
@@ -585,7 +588,10 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         fetch_all,
         ctx.conn(),
         "SELECT e.title AS event, s.number AS seller_number, s.payout_received, s.payout_amount,
-                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
+                s.intake_fee, s.payout_rounding,
+                (SELECT COALESCE(sum(f.amount), 0) FROM fee_payments f
+                 WHERE f.event_id = s.event_id AND f.user_id = s.user_id) AS prepaid_fee,
+                s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
                 n.text AS note_from_team
          FROM event_sellers s JOIN events e ON e.id = s.event_id
          LEFT JOIN seller_notes n
@@ -827,6 +833,8 @@ struct AdminUser {
     #[serde(with = "ms_opt")]
     last_login_at: Option<DateTime<Utc>>,
     is_walk_in: bool,
+    /// The bazaar whose team created this seller without an account
+    event_title: Option<String>,
 }
 
 async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUser>> {
@@ -835,10 +843,11 @@ async fn list_users_for_admin(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<AdminUs
     Ok(sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT id, created_at, name, email, phone, status::text AS status,
-                system_role::text AS system_role, last_login_at,
-                managed_by_event_id IS NOT NULL AS is_walk_in
-         FROM users WHERE anonymized_at IS NULL ORDER BY created_at, id"
+        "SELECT u.id, u.created_at, u.name, COALESCE(u.email, u.contact_email) AS email, u.phone,
+                u.status::text AS status, u.system_role::text AS system_role, u.last_login_at,
+                u.managed_by_event_id IS NOT NULL AS is_walk_in, e.title AS event_title
+         FROM users u LEFT JOIN events e ON e.id = u.managed_by_event_id
+         WHERE u.anonymized_at IS NULL ORDER BY u.created_at, u.id"
     ))
 }
 

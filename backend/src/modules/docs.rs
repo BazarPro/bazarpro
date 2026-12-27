@@ -643,6 +643,8 @@ pub struct EventSeller {
     pub commission_percent: Option<Decimal>,
     /// The least commission per sold item applied at the payout (#362)
     pub min_commission: Option<Decimal>,
+    /// Added to the payout in cash (or taken off) to avoid small coins
+    pub payout_rounding: Option<Decimal>,
     #[serde(with = "ms_opt")]
     pub private_seller_confirmed_at: Option<DateTime<Utc>>,
     pub seller_snapshot: Option<Value>,
@@ -654,7 +656,8 @@ pub const EVENT_SELLER_COLUMNS: &str =
     intake_fee_items, fee_cap_credit, fee_group_id,
     COALESCE((SELECT b.groups FROM volunteer_bonuses b WHERE b.event_id=event_sellers.event_id
       AND b.user_id=event_sellers.user_id), '{}') AS bonuses, fee_group_decided_at, fee_group_label,
-    commission_percent, min_commission, private_seller_confirmed_at, seller_snapshot";
+    commission_percent, min_commission, payout_rounding, private_seller_confirmed_at,
+    seller_snapshot";
 
 pub async fn event_seller(
     conn: &mut PgConnection,

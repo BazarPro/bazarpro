@@ -73,11 +73,27 @@ describe('the settings summary, one tab at a time', () => {
   it('shows only the part of the open tab', () => {
     render(<EventSettingsSummary event={everything} section="fees" />);
     expect(within(rowOf('Provision')).getByText('10 %')).toBeInTheDocument();
-    expect(screen.getByText('Annahmegebühr 0,50 € pro Artikel')).toBeInTheDocument();
+    expect(screen.getByText('Artikelgebühr 0,50 €')).toBeInTheDocument();
     expect(screen.getByText('Höchstens 15,00 € Gebühren pro Verkäufer')).toBeInTheDocument();
     expect(screen.getByText(/Vereinsmitglieder/)).toBeInTheDocument();
     expect(screen.queryByText('Termin')).not.toBeInTheDocument();
     expect(screen.queryByText('Zugangscode')).not.toBeInTheDocument();
+  });
+
+  it('says when the fee per item is due and how payouts are rounded', () => {
+    const features = {
+      intakeFee: 0.5,
+      intakeFeeMode: 'prepaid',
+      payoutRounding: { step: 0.5, mode: 'up' },
+    };
+    render(
+      <EventSettingsSummary
+        event={{ ...plain, features } as unknown as SummaryEvent}
+        section="fees"
+      />
+    );
+    expect(screen.getByText('Artikelgebühr 0,50 €, bei der Abgabe')).toBeInTheDocument();
+    expect(screen.getByText('Barauszahlung auf 0,50 € gerundet')).toBeInTheDocument();
   });
 
   it('names how the bazaar sells, with the times of the discounts and questions', () => {

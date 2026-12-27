@@ -130,7 +130,11 @@ function TrainingStart({
 
   return (
     <div className="page-narrow space-y-6">
-      <PageHeader title={t('training.title')} description={t('training.intro')} />
+      <PageHeader
+        trail={[{ label: t('menu.checkout', { ns: 'common' }), to: checkout }]}
+        title={t('training.title')}
+        description={t('training.intro')}
+      />
       <Card>
         <CardContent className="space-y-4 pt-6">
           <h2 className="text-lg font-bold">{t('training.labels')}</h2>

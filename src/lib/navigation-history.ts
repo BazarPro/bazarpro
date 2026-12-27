@@ -35,19 +35,24 @@ export function writeHistory(storageKey: string, entries: string[]) {
 /**
  * A page seen before cuts the history back to it instead of adding it again: going back
  * and forth between an event and its items must not make "back" retrace every step.
+ * `replaced`: the address this one took the place of, e.g. with a longer search.
  */
-export function visit(history: string[], path: string): string[] {
+export function visit(history: string[], path: string, replaced?: string): string[] {
+  if (replaced !== undefined && history.at(-1) === replaced) {
+    return visit(history.slice(0, -1), path);
+  }
   const seen = history.lastIndexOf(path);
   return seen >= 0 ? history.slice(0, seen + 1) : [...history, path];
 }
 
 export function pushHistory(
   path: string,
-  role?: 'organizer' | 'participant' | 'administrator' | null
+  role?: 'organizer' | 'participant' | 'administrator' | null,
+  replaced?: string
 ) {
-  writeHistory(STORAGE_KEY_GLOBAL, visit(readHistory(STORAGE_KEY_GLOBAL), path));
+  writeHistory(STORAGE_KEY_GLOBAL, visit(readHistory(STORAGE_KEY_GLOBAL), path, replaced));
   if (!role) return;
-  writeHistory(STORAGE_KEY_ROLE[role], visit(readHistory(STORAGE_KEY_ROLE[role]), path));
+  writeHistory(STORAGE_KEY_ROLE[role], visit(readHistory(STORAGE_KEY_ROLE[role]), path, replaced));
 }
 
 export function popToPrevious(

@@ -1,7 +1,6 @@
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
 import { OverviewFigures } from './dashboard/components/OverviewFigures';
-import { OverviewShortcuts } from './dashboard/components/OverviewShortcuts';
 import { type NextStep } from '../../../components/ui/next-steps';
 import { intakeStart } from '../../../lib/intakeTime';
 import {
@@ -152,7 +151,7 @@ export function EventManagementDashboard() {
       icon: PackageCheck,
       title: t('dashboard.steps.intake'),
       text:
-        waiting > 0
+        waiting > 0 && event.endDate > now
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
           : t('dashboard.steps.intakeText', { count: products }),
       to: allowed.intake ? `${base}/products?tab=announced` : undefined,
@@ -378,13 +377,6 @@ export function EventManagementDashboard() {
               to={`${base}/volunteers`}
             />
           )}
-          <OverviewShortcuts
-            eventId={eventId}
-            phase={phase}
-            features={event.features}
-            canLead={canLead}
-            can={can}
-          />
         </div>
       </div>
     </div>

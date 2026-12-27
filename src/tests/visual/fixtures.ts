@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { isOverview } from '../utils';
 import { VISUAL_BROWSER_NOW } from './clock';
 
 /** The demo accounts (backend/src/demo), all with the password 123456. */
@@ -89,7 +90,7 @@ export async function login(page: Page, email: string, role: Role = 'participant
   await page.locator('#email').fill(email);
   await page.locator('#password').fill('123456');
   await page.getByTestId('button-login-submit').click();
-  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForURL(isOverview);
   await expect(page.getByTestId('header-user-menu')).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(async () => {

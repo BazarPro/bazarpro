@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -959,6 +959,17 @@ describe('CheckoutPage', () => {
       expect(screen.getByTestId('discount-phase')).toHaveTextContent(
         /Rabattphase seit \d+:\d\d Uhr, bis zu 40 %/
       );
+    });
+
+    it('can be closed and stays away, also after a reload', () => {
+      const over = { startDate: Date.now() - 54 * HOUR, endDate: Date.now() - 48 * HOUR };
+      at(over);
+      fireEvent.click(screen.getByRole('button', { name: 'Hinweis schließen' }));
+      expect(screen.queryByText(/zu Ende\./)).toBeNull();
+      cleanup();
+      at(over);
+      expect(screen.queryByText(/zu Ende\./)).toBeNull();
+      sessionStorage.clear();
     });
   });
 

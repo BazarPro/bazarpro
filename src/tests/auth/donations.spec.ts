@@ -85,7 +85,7 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   await expect(labels).toBeHidden();
 
   // The seller releases one item and makes a pass for the others
-  await seller.goto(`/my-products/leftovers?event=${eventId}`);
+  await seller.goto(`/my-bazaars/${eventId}#unverkauft`);
   await expect(seller.getByText('Kleiderkammer der Gemeinde')).toBeVisible();
   const trekking = seller.getByRole('checkbox', { name: /Trekking.* zur Spende freigeben/ });
   await trekking.click();
@@ -124,9 +124,7 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   runBackend('seed.endEvent', { eventId, hoursAgo: 2, pickupHours: 3 });
   await page.goto(`/events/view/${eventId}/sellers`);
   await page.getByText('Demo Seller').filter({ visible: true }).first().click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Abrechnung öffnen' }).click();
-  await expect(page).toHaveURL(/vendor=/);
-  await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
+  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
   await expect(page.getByTestId('settle-donations')).toContainText('Trekking');
   await shot(page, 'settlement');
   await page.goto(`/events/view/${eventId}/products`);
@@ -152,7 +150,7 @@ test('released items stay as a donation, the rest goes to somebody else', async 
 
   // Used once, everywhere
   await expect(visitor.getByText('Schon abgeholt')).toBeVisible();
-  await seller.goto(`/my-products/leftovers?event=${eventId}`);
+  await seller.goto(`/my-bazaars/${eventId}#unverkauft`);
   await expect(seller.getByText(/^Abgeholt am/)).toBeVisible();
   await expect(seller.getByRole('checkbox', { name: /Trekking/ })).toHaveCount(0);
 });

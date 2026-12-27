@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 use super::berlin_time::{format_date, format_range, format_time};
 use super::docs::{self, Event, FULL_NAME_SQL};
-use super::event_invitations;
+use super::event_invitations::{self, Invitee};
 use super::event_roles::{self, Role};
 use super::event_seller::SELLS;
 use super::events::{is_live, is_published, name_or_contact};
@@ -315,6 +315,17 @@ fn known_walk_ins(people: &[Person], mut walk_ins: Vec<WalkIn>) -> HashSet<usize
     known
 }
 
+async fn walk_ins_of(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<Vec<WalkIn>> {
+    sqlx::query_as(
+        "SELECT u.first_name, u.last_name, u.phone, s.number
+         FROM event_sellers s JOIN users u ON u.id = s.user_id
+         WHERE s.event_id = $1 AND u.managed_by_event_id = $1 ORDER BY s.number",
+    )
+    .bind(event)
+    .fetch_all(ctx.conn())
+    .await
+}
+
 /// Addresses on the list and of those who sell there already.
 async fn known_addresses(ctx: &mut Ctx, event: Uuid) -> sqlx::Result<HashSet<String>> {
     Ok(sql_scalar!(
@@ -379,15 +390,7 @@ async fn add_people(
         .map(|group| group.id)
         .collect();
 
-    let sellers: Vec<WalkIn> = sqlx::query_as(
-        "SELECT u.first_name, u.last_name, u.phone, s.number
-         FROM event_sellers s JOIN users u ON u.id = s.user_id
-         WHERE s.event_id = $1 AND u.managed_by_event_id = $1 ORDER BY s.number",
-    )
-    .bind(event.id)
-    .fetch_all(ctx.conn())
-    .await?;
-    let known_walk_ins = known_walk_ins(&people, sellers);
+    let known_walk_ins = known_walk_ins(&people, walk_ins_of(ctx, event.id).await?);
 
     let mut listed: Vec<Person> = Vec::new();
     let mut walk_ins: Vec<Person> = Vec::new();
@@ -526,7 +529,7 @@ async fn add_people(
     );
     keep_numbers_up_to(ctx, event.id, highest).await?;
     for person in walk_ins {
-        walk_in_sellers::insert_seller(
+        let seller = walk_in_sellers::insert_seller(
             ctx,
             event,
             &WalkInDetails {
@@ -538,6 +541,18 @@ async fn add_people(
             person.number,
         )
         .await?;
+        if person.fee_group.is_some() {
+            sql_exec!(
+                ctx.conn(),
+                "UPDATE event_sellers SET fee_group_id = $3, fee_group_decided_at = now(),
+                   fee_group_decided_by = $4
+                 WHERE event_id = $1 AND user_id = $2",
+                event.id,
+                seller,
+                person.fee_group,
+                viewer
+            );
+        }
     }
     ctx.touch(Topic::Event(event.id));
     Ok(added)
@@ -605,8 +620,8 @@ async fn import_people(ctx: &mut Ctx, args: ImportArgs) -> AppResult<Added> {
     add_people(ctx, &event, viewer, people, args.create_without_email).await
 }
 
-/// Sellers of an earlier bazaar (`$1`) who can be asked again: with an address, not excluded
-/// there, and not the organizer `$2` themselves.
+/// Sellers of an earlier bazaar (`$1`) who can be asked again: not excluded there, and not the
+/// organizer `$2` themselves. Whoever has no address comes along without an account (`COMES`).
 const SOURCE_SQL: &str = "FROM event_sellers s JOIN users u ON u.id = s.user_id
      WHERE s.event_id = $1 AND s.user_id <> $2
        AND u.status IS DISTINCT FROM 'deleted' AND u.status IS DISTINCT FROM 'banned'
@@ -617,6 +632,10 @@ const HANDED_IN: &str = "EXISTS (SELECT 1 FROM event_products ep JOIN products p
          WHERE ep.event_id = s.event_id AND p.vendor_id = s.user_id
            AND ep.status NOT IN ('announced', 'rejected'))
      OR EXISTS (SELECT 1 FROM purchases pu WHERE pu.event_id = s.event_id AND pu.seller_id = s.user_id)";
+/// They can come along: invited to their address, else created anew by their name. What a seller
+/// without an account gave for that bazaar, phone and address, stays there.
+const COMES: &str = "COALESCE(u.email, u.contact_email) IS NOT NULL
+     OR (btrim(u.first_name) <> '' AND btrim(u.last_name) <> '')";
 const HELPS: &str = "EXISTS (SELECT 1 FROM event_roles r WHERE r.event_id = s.event_id
          AND r.user_id = s.user_id AND r.role = 'coorganizer')";
 
@@ -631,10 +650,11 @@ const TEAM_SQL: &str = "FROM event_roles r JOIN users u ON u.id = r.user_id
 #[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 struct Source {
-    /// Sellers with an address, without the helpers
+    /// Sellers who can come along, without the helpers
     sellers: i64,
     /// Of them those who handed something in
     active: i64,
+    /// Neither an address nor a full name
     without_email: i64,
     helpers: i64,
 }
@@ -650,12 +670,12 @@ async fn get_source(ctx: &mut Ctx, args: EventArgs) -> AppResult<Option<Source>>
     }
     Ok(Some(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT count(*) FILTER (WHERE NOT helps AND address) AS sellers,
-                count(*) FILTER (WHERE NOT helps AND address AND active) AS active,
-                count(*) FILTER (WHERE NOT helps AND NOT address) AS without_email,
+            "SELECT count(*) FILTER (WHERE NOT helps AND comes) AS sellers,
+                count(*) FILTER (WHERE NOT helps AND comes AND active) AS active,
+                count(*) FILTER (WHERE NOT helps AND NOT comes) AS without_email,
                 (SELECT count(*) {TEAM_SQL}) AS helpers
          FROM (SELECT ({HELPS}) AS helps, ({HANDED_IN}) AS active,
-                      COALESCE(u.email, u.contact_email) IS NOT NULL AS address {SOURCE_SQL}) t"
+                      COALESCE({COMES}, false) AS comes {SOURCE_SQL}) t"
         )))
         .bind(event)
         .bind(viewer)
@@ -770,7 +790,7 @@ pub async fn take_sellers(
             }
         })
         .collect();
-    let added = add_people(ctx, event, viewer, people, false).await?;
+    let added = add_people(ctx, event, viewer, people, true).await?;
     if keeps_seller_numbers(event) {
         keep_numbers_up_to(ctx, event.id, last.unwrap_or(0)).await?;
     }
@@ -806,6 +826,8 @@ struct SourceSeller {
     number: Option<i32>,
     /// Handed something in there
     active: bool,
+    /// No address: created without an account instead of invited
+    without_account: bool,
     conflict: Option<Conflict>,
 }
 
@@ -825,16 +847,18 @@ async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<Sourc
     struct Row {
         user_id: Uuid,
         name: Option<String>,
-        email: String,
+        first_name: Option<String>,
+        last_name: Option<String>,
+        email: Option<String>,
         number: Option<i32>,
         active: bool,
     }
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT s.user_id,
-                COALESCE({FULL_NAME_SQL}, u.name) AS name,
+                COALESCE({FULL_NAME_SQL}, u.name) AS name, u.first_name, u.last_name,
                 lower(btrim(COALESCE(u.email, u.contact_email))) AS email, s.number,
                 ({HANDED_IN}) AS active
-         {SOURCE_SQL} AND NOT ({HELPS}) AND COALESCE(u.email, u.contact_email) IS NOT NULL
+         {SOURCE_SQL} AND NOT ({HELPS}) AND ({COMES})
          ORDER BY s.number NULLS LAST, s.created_at LIMIT $3"
     )))
     .bind(from.id)
@@ -842,6 +866,21 @@ async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<Sourc
     .bind(MAX_LIST)
     .fetch_all(ctx.conn())
     .await?;
+    let people: Vec<Person> = rows
+        .iter()
+        .map(|row| Person {
+            first_name: text(row.first_name.clone()),
+            last_name: text(row.last_name.clone()),
+            email: row.email.clone(),
+            phone: None,
+            number: row.number,
+            fee_group: None,
+        })
+        .collect();
+    let known_walk_ins = match &target {
+        Some(event) => known_walk_ins(&people, walk_ins_of(ctx, event.id).await?),
+        None => HashSet::new(),
+    };
     let (known, excluded, numbers) = match &target {
         Some(event) => (
             known_addresses(ctx, event.id).await?,
@@ -856,20 +895,24 @@ async fn preview_source(ctx: &mut Ctx, args: PreviewArgs) -> AppResult<Vec<Sourc
     };
     Ok(rows
         .into_iter()
-        .map(|row| SourceSeller {
-            conflict: match () {
-                () if excluded.contains(&row.email) => Some(Conflict::Excluded),
-                () if known.contains(&row.email) => Some(Conflict::Known),
-                () if row.number.is_some_and(|n| numbers.contains(&n)) => {
+        .enumerate()
+        .map(|(index, row)| SourceSeller {
+            without_account: row.email.is_none(),
+            conflict: match &row.email {
+                Some(email) if excluded.contains(email) => Some(Conflict::Excluded),
+                Some(email) if known.contains(email) => Some(Conflict::Known),
+                None if known_walk_ins.contains(&index) => Some(Conflict::Known),
+                _ if row.number.is_some_and(|n| numbers.contains(&n)) => {
                     Some(Conflict::NumberTaken)
                 }
-                () => None,
+                _ => None,
             },
             user_id: row.user_id,
             name: row
                 .name
                 .filter(|name| !name.trim().is_empty())
-                .unwrap_or(row.email),
+                .or(row.email)
+                .unwrap_or_default(),
             number: row.number,
             active: row.active,
         })
@@ -1086,6 +1129,7 @@ struct Recipient {
     first_name: Option<String>,
     seller_number: Option<i32>,
     invited_by: Option<Uuid>,
+    walk_in_id: Option<Uuid>,
 }
 
 /// Sends the next invitations of one bazaar. The rows are marked and the mails queued in this
@@ -1098,7 +1142,8 @@ async fn send_batch(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
         return Ok(Count { count: 0 });
     }
     let recipients: Vec<Recipient> = sqlx::query_as(
-        "SELECT id, email, from_list, first_name, seller_number, invited_by FROM event_invitations
+        "SELECT id, email, from_list, first_name, seller_number, invited_by, walk_in_id
+         FROM event_invitations
          WHERE event_id = $1 AND closed_at IS NULL AND sent_at IS NULL
            AND declined_at IS NULL AND send_at <= now()
          ORDER BY seller_number NULLS LAST, id LIMIT $2 FOR UPDATE",
@@ -1123,7 +1168,8 @@ async fn remind(ctx: &mut Ctx, args: EventArgs) -> AppResult<Count> {
         }));
     }
     let recipients: Vec<Recipient> = sqlx::query_as(
-        "SELECT id, email, from_list, first_name, seller_number, invited_by FROM event_invitations
+        "SELECT id, email, from_list, first_name, seller_number, invited_by, walk_in_id
+         FROM event_invitations
          WHERE event_id = $1 AND from_list AND closed_at IS NULL AND declined_at IS NULL
            AND reminded_at IS NULL AND sent_at < now() - make_interval(days => $2)
          ORDER BY seller_number NULLS LAST, id FOR UPDATE",
@@ -1175,7 +1221,11 @@ async fn send(
             let inviter = inviter.as_deref().unwrap_or(&event.title);
             invitation_mail(event, &recipient, inviter, &token, reminder, T(*locale))
         } else {
-            event_invitations::mail(event, false, inviter.as_deref(), &token, T(*locale))
+            let whom = match recipient.walk_in_id {
+                Some(_) => Invitee::WalkIn,
+                None => Invitee::Seller,
+            };
+            event_invitations::mail(event, whom, inviter.as_deref(), &token, T(*locale))
         };
         if let Some(inviter) = recipient.invited_by.filter(|_| recipient.from_list) {
             *causes.entry(inviter).or_default() += 1;

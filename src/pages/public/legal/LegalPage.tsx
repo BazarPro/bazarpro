@@ -1,3 +1,4 @@
+import { BackButton } from '../../../components/navigation/BackButton';
 import { Link } from 'react-router-dom';
 import { useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
@@ -39,6 +40,7 @@ export function LegalPage({ slug }: { slug: SitePageSlug }) {
       <main className="flex-grow">
         <section className="py-20">
           <div className="container mx-auto px-4 max-w-4xl">
+            <BackButton variant="ghost" className="mb-4" />
             <h1 className="mb-8 text-2xl font-semibold break-words hyphens-auto sm:text-3xl">
               {title}
             </h1>

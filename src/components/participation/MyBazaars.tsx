@@ -8,6 +8,7 @@ import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import { MyApplications } from '../applications/MyApplications';
 import type { Doc, Id } from '../../lib/api/types';
+import { soldSoFar } from '../../lib/soldSoFar';
 import { LabelPrintDialog } from '../products/LabelPrintDialog';
 import { Button } from '../ui/button';
 import { CardGridSkeleton, Loading } from '../ui/loading';
@@ -26,6 +27,7 @@ export function MyBazaars() {
     | undefined;
   const excluded = useQuery(api.eventExclusions.getMyExcludedEvents, { includePast: false });
   const unreadMessages = useQuery(api.broadcasts.getMyUnreadMessages, {}) ?? {};
+  const sales = useQuery(api.purchases.getMySales, {});
   const categories = useQuery(api.categories.getAllCategories, {});
   const myProducts = useQuery(api.products.getMyProducts);
   const [labelsFor, setLabelsFor] = useState<Id<'events'>>();
@@ -77,6 +79,7 @@ export function MyBazaars() {
               event={event}
               exclusion={exclusions.get(event._id)}
               unreadMessages={unreadMessages[event._id]?.count}
+              soFar={soldSoFar(sales, event._id)}
               onPrintLabels={(bazaar) => setLabelsFor(bazaar._id)}
               categories={categories}
               from="/"

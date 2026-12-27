@@ -72,6 +72,12 @@ describe('OwnPayoutChoice', () => {
     expect(screen.queryByRole('button', { name: 'Ändern' })).toBeNull();
   });
 
+  it('is fixed with the first item handed in', () => {
+    show({ name: 'Anna Rad', method: 'transfer', account, locked: 'handedIn' });
+    expect(screen.getByText(/Seit der Abgabe deines ersten Artikels/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ändern' })).toBeNull();
+  });
+
   it.each([null, { name: 'A', method: 'cash', locked: 'paid' } as const])(
     'shows nothing without transfers or once paid',
     (mine) => {

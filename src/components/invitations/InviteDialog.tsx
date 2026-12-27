@@ -12,23 +12,28 @@ import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { useChange } from '../../hooks/useChange';
 
-/** The organizer invites someone by mail, as seller or helper; the account follows later. */
+/**
+ * The organizer invites someone by mail, as seller or helper; the account follows later.
+ * `walkIn`: a seller who has none yet gets their own, with everything recorded for them.
+ */
 export function InviteDialog({
   eventId,
   vendors,
   initialRole = 'seller',
+  walkIn,
   open,
   onOpenChange,
 }: {
   eventId: Id<'events'>;
   vendors: VendorWithCalculations[];
   initialRole?: 'seller' | 'helper';
+  walkIn?: VendorWithCalculations;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation('organizer');
   const send = useMutation(api.eventInvitations.send);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(walkIn?.contactEmail ?? '');
   const [role, setRole] = useState(initialRole);
   const { run, busy: isSending } = useChange();
 
@@ -43,9 +48,14 @@ export function InviteDialog({
     event.preventDefault();
     if (!EMAIL_PATTERN.test(address) || alreadyIn) return;
     await run(async () => {
-      const { waits } = await send({ eventId, email: address, helper: role === 'helper' });
+      const { waits } = await send({
+        eventId,
+        email: address,
+        helper: role === 'helper',
+        ...(walkIn && { walkInId: walkIn._id }),
+      });
       toast.success(t(waits ? 'inviteDialog.waits' : 'inviteDialog.sent', { email: address }));
-      setEmail('');
+      if (!walkIn) setEmail('');
       onOpenChange(false);
     });
   };
@@ -54,8 +64,14 @@ export function InviteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('inviteDialog.title')}</DialogTitle>
-          <DialogDescription>{t('inviteDialog.text')}</DialogDescription>
+          <DialogTitle>
+            {walkIn
+              ? t('inviteDialog.walkInTitle', { name: walkIn.name })
+              : t('inviteDialog.title')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(walkIn ? 'inviteDialog.walkInText' : 'inviteDialog.text')}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           <div className="space-y-1.5">
@@ -69,29 +85,31 @@ export function InviteDialog({
             />
             {alreadyIn && <p className="text-xs text-destructive">{t('inviteDialog.alreadyIn')}</p>}
           </div>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t('inviteDialog.role')}</legend>
-            <RadioGroup
-              value={role}
-              onValueChange={(value) => setRole(value as 'seller' | 'helper')}
-            >
-              {(['seller', 'helper'] as const).map((option) => (
-                <Label
-                  key={option}
-                  htmlFor={`invite-${option}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
-                >
-                  <RadioGroupItem id={`invite-${option}`} value={option} className="mt-0.5" />
-                  <span>
-                    <span className="block font-medium">{t(`inviteDialog.${option}`)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t(`inviteDialog.${option}Hint`)}
+          {!walkIn && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">{t('inviteDialog.role')}</legend>
+              <RadioGroup
+                value={role}
+                onValueChange={(value) => setRole(value as 'seller' | 'helper')}
+              >
+                {(['seller', 'helper'] as const).map((option) => (
+                  <Label
+                    key={option}
+                    htmlFor={`invite-${option}`}
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
+                  >
+                    <RadioGroupItem id={`invite-${option}`} value={option} className="mt-0.5" />
+                    <span>
+                      <span className="block font-medium">{t(`inviteDialog.${option}`)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t(`inviteDialog.${option}Hint`)}
+                      </span>
                     </span>
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-          </fieldset>
+                  </Label>
+                ))}
+              </RadioGroup>
+            </fieldset>
+          )}
           <p className="text-xs text-muted-foreground">{t('inviteDialog.consent')}</p>
           <Button
             type="submit"

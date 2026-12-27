@@ -999,7 +999,7 @@ export function CashDesk({
         }}
       />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
-      {!desk.training && <DeskTimes event={event} />}
+      {!desk.training && <DeskTimes eventId={desk.eventId} event={event} />}
       {!desk.training && <DeskConflicts eventId={desk.eventId as Id<'events'>} />}
       {offline.refusedWith && offline.pending > 0 && (
         <OfflineQueueRefused

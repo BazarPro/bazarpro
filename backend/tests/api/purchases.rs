@@ -444,7 +444,7 @@ async fn my_sales_per_event_with_the_intake_fee(db: PgPool) {
     assert_eq!(group["items"][0]["sale"]["totalAmount"], 30.0);
     assert_eq!(
         group["totals"],
-        json!({ "revenue": 30.0, "commission": 3.0, "intakeFee": { "perItem": 0.5, "items": 2, "total": 1.0 }, "feeCapCredit": 0.0, "payout": 26.0 })
+        json!({ "revenue": 30.0, "commission": 3.0, "intakeFee": { "perItem": 0.5, "items": 2, "total": 1.0 }, "feeCapCredit": 0.0, "prepaidFee": 0.0, "payoutRounding": 0.0, "payout": 26.0 })
     );
     assert_eq!(group["paid"], false);
     // What came back is named, also at a bazaar without any sale (#472)

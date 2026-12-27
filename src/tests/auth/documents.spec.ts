@@ -94,11 +94,11 @@ test('a message with a file: previewed, sent, opened by its recipients only', as
   await dialog.getByRole('button', { name: /^An \d+ Verkäufer senden$/ }).click();
   await expectToast(page, /^Nachricht an \d+ Verkäufer verschickt/);
 
-  // On the page of the bazaar, for the seller
+  // In the mailbox of the seller
   const seller = await (await browser.newContext()).newPage();
   await login(seller, SELLER);
   const messages = seller.waitForResponse('**/api/query/broadcasts.listEventBroadcasts');
-  await seller.goto(`/public-events/${showcase.eventId}`);
+  await seller.goto(`/my-bazaars/${showcase.eventId}`);
   const [message] = (await (await messages).json()).value as { _id: string }[];
   const file = seller.getByRole('link', { name: /^Aufbauplan/ });
   await expect(file).toBeVisible();

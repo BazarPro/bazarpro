@@ -399,7 +399,7 @@ async fn send_seller_broadcast(ctx: &mut Ctx, args: SendArgs) -> AppResult<usize
         .collect();
     let (title, path, important) = (
         event.title.clone(),
-        format!("/public-events/{}", event.id),
+        notifications::own_bazaar_path(event.id),
         args.important,
     );
     let mail = |t: T, can_open: bool| {

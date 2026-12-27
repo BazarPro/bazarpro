@@ -130,8 +130,10 @@ export function organizerStepStates({
       current: !hasStarted && promoted && sellers === 0,
     },
     intake: {
-      done: allTakenIn,
+      // What was never handed in is no task any more once the bazaar is over
+      done: allTakenIn || (hasEnded && products > waiting),
       current: !hasStarted && sellers > 0 && !allTakenIn,
+      lapsed: hasEnded,
     },
     // Everything is there: the sale comes next, also before it starts
     sale: { done: hasEnded, current: !hasEnded && (hasStarted || allTakenIn) },
