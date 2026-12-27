@@ -141,7 +141,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
 
   // The team changes the second seller to a transfer and settles them as transferred
   await page.goto(settleHanna);
-  await page.getByRole('tab', { name: 'Abrechnung' }).click();
+  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
   await expect(page.getByText('Bekommt das Geld bar')).toBeVisible();
   await page.getByRole('button', { name: 'Ändern', exact: true }).click();
   await dialog.getByRole('radio', { name: /Überweisung/ }).click();

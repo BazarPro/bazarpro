@@ -43,7 +43,7 @@ test('accepting everything asks first, and one acceptance is taken back (#469)',
   const item = row(page, 'Jugendrad Cube Acid 240');
   // The seller of an item that is not taken in yet
   await item.getByRole('button', { name: /Demo|\d+ · / }).click();
-  await page.getByRole('tab', { name: 'Annahme' }).click();
+  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
   await page.getByRole('button', { name: 'Alle annehmen' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(/\d+ Artikel von .+ annehmen\?/);
@@ -157,7 +157,7 @@ test('after the bazaar the seller at the table gets everything back (#468, #495)
   await expect(item.getByText('Nicht auffindbar')).toBeVisible();
   await item.getByRole('button', { name: /\d+ · / }).click();
   await page.waitForURL('**/sellers/*');
-  await page.getByRole('tab', { name: 'Annahme' }).click();
+  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
   const left = page.getByTestId('seller-leftovers');
   await expect(left).toContainText('1 davon ist als nicht auffindbar vermerkt.');
   await shot(page, 'seller-leftovers');
