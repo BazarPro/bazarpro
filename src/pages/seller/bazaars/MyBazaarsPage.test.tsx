@@ -62,6 +62,10 @@ beforeEach(() => {
       { eventId: 'help', roles: ['coorganizer'] },
       { eventId: 'own', roles: ['organizer'] },
     ],
+    'purchases.getMySales': [
+      { event: { _id: 'old' }, items: [{}, {}, {}], totals: { revenue: 45 } },
+    ],
+    'events.getMyProductCountForEvent': 12,
     'broadcasts.getMyUnreadMessages': { late: { count: 2, since: 1 } },
   };
   vi.mocked(useQuery).mockImplementation(((fn: never, args: unknown) =>
@@ -106,5 +110,23 @@ describe('the mailbox', () => {
       'href',
       '/public-events/other'
     );
+  });
+
+  it('shows how much is sold, in the list and at the bazaar, with a link to the sales', () => {
+    show();
+    expect(list().getByRole('link', { name: /Frühjahrsbasar/ })).toHaveTextContent(
+      '3 verkauft · 45,00 €'
+    );
+    expect(list().getByRole('link', { name: /Herbstbasar/ })).not.toHaveTextContent('verkauft');
+    fireEvent.click(list().getByRole('link', { name: /Frühjahrsbasar/ }));
+    const sales = screen.getByRole('link', { name: /3 von 12 Artikeln verkauft/ });
+    expect(sales).toHaveTextContent('45,00 €');
+    expect(sales).toHaveAttribute('href', '/my-sales#old');
+  });
+
+  it('says nothing of sales before the bazaar', () => {
+    show('/my-bazaars/next');
+    expect(screen.queryByText(/verkauft/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Meine Verkäufe' })).toBeInTheDocument();
   });
 });

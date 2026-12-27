@@ -64,5 +64,12 @@
     "prepaid": "Item fee already paid",
     "payoutRounding": "Rounded",
     "payoutRoundingInfo": "The organizer rounds cash payouts, so no small coins are needed."
+  },
+  "soFar": {
+    "sold_one": "{{count}} item sold",
+    "sold_other": "{{count}} items sold",
+    "soldOf": "{{sold}} of {{total}} items sold",
+    "nothingYet": "Nothing sold yet",
+    "short": "{{sold}} sold · {{amount}} €"
   }
 }

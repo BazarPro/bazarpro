@@ -85,7 +85,6 @@ import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import { SellerInitials } from '../../../../components/sellers/SellerInitials';
 import { SellerWorkBadges } from '../../../../components/sellers/SellerWorkBadges';
-import { SortMarkBadge } from '../../../../components/sellers/SortMarkBadge';
 import { SellerSelectionBar } from '../../../../components/sellers/SellerSelectionBar';
 import { FeeGroupAssignDialog } from '../../../../components/sellers/FeeGroupAssignDialog';
 import { TeamScanner } from '../../../../components/scanner/LazyTeamScanner';
@@ -389,9 +388,6 @@ export function SellerManagementPage() {
         className="size-3.5 shrink-0 text-muted-foreground"
       />
     );
-
-  const sortMark = (v: VendorWithCalculations) =>
-    v.sortCode !== undefined && <SortMarkBadge code={v.sortCode} className="h-7" />;
 
   const pendingGroups =
     activeFilter === 'helpers' || shownGroupFilter === 'all' || shownGroupFilter === 'none'
@@ -721,7 +717,6 @@ export function SellerManagementPage() {
                             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                               {nameButton(v)}
                               <SellerNumberBadge number={v.sellerNumber} />
-                              {sortMark(v)}
                               {v.managedByEventId && <WalkInBadge />}
                               {v.excluded && <ExcludedBadge exclusion={v.excluded} />}
                               <FeeGroupBadge group={v.feeGroup} />
@@ -818,7 +813,6 @@ export function SellerManagementPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {nameButton(v)}
                           <SellerNumberBadge number={v.sellerNumber} />
-                          {sortMark(v)}
                           {v.managedByEventId && <WalkInBadge />}
                           {v.excluded && <ExcludedBadge exclusion={v.excluded} />}
                           <FeeGroupBadge group={v.feeGroup} />

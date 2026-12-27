@@ -11,6 +11,7 @@ import {
   PackageOpen,
   PackagePlus,
   Printer,
+  Receipt,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -19,7 +20,8 @@ import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Doc, Exclusion } from '../../lib/api/types';
 import { myBazaarPath } from '../../lib/myBazaarPath';
 import { describeSellerSchedule } from '../../lib/sellerFees';
-import { cn, formatDateDE } from '../../lib/utils';
+import type { SoldSoFar } from '../../lib/soldSoFar';
+import { cn, formatDateDE, formatPrice } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { itemRegistrationClosesAt, resolveEventFeatures } from '../../shared/eventFeatures';
 import { isEventOver } from '../../shared/eventPhase';
@@ -40,6 +42,7 @@ export function OwnBazaarCard({
   event,
   exclusion,
   unreadMessages = 0,
+  soFar,
   onPrintLabels,
   onboardingId,
   categories,
@@ -51,12 +54,13 @@ export function OwnBazaarCard({
   exclusion?: Exclusion;
   /** New messages of the organizer; they are in the mailbox of the bazaar */
   unreadMessages?: number;
+  soFar?: SoldSoFar;
   onPrintLabels: (event: Doc<'events'>) => void;
   onboardingId?: string;
   /** Where the bazaar page leads back to */
   from?: string;
 }) {
-  const { t } = useTranslation('events');
+  const { t } = useTranslation(['events', 'sales']);
   const productCount = useQuery(api.events.getMyProductCountForEvent, { eventId: event._id });
   const statuses = useOptionalQuery(api.eventProducts.getMyEventProductStatuses, {
     eventId: event._id,
@@ -109,6 +113,7 @@ export function OwnBazaarCard({
             unreadMessages > 0 ||
             schedule.length > 0 ||
             accepted > 0 ||
+            !!soFar?.sold ||
             !over) && (
             <ul className="space-y-1.5 text-sm">
               {exclusion && (
@@ -134,6 +139,17 @@ export function OwnBazaarCard({
                     className={cn(link, 'line-clamp-2 [overflow-wrap:anywhere]')}
                   >
                     {t('noteFromTeam.card', { text: teamNote.text })}
+                  </Link>
+                </li>
+              )}
+              {!!soFar?.sold && (
+                <li className={line}>
+                  <Receipt className="mt-0.5 size-4 shrink-0 text-success-soft-foreground" />
+                  <Link to={`/my-sales#${event._id}`} className={link}>
+                    {t('sales:soFar.short', {
+                      sold: soFar.sold,
+                      amount: formatPrice(soFar.revenue),
+                    })}
                   </Link>
                 </li>
               )}

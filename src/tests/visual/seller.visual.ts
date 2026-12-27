@@ -70,6 +70,9 @@ test('the mailbox of the bazaars', async ({ page }) => {
   await page.goto('/my-bazaars');
   await expect(page.getByRole('link', { name: new RegExp(KIDS_BAZAAR) }).first()).toBeVisible();
   await snap(page, 'seller-bazaars');
+  await page.getByRole('link', { name: /Hofflohmarkt.*5 verkauft/ }).click();
+  await expect(page.getByRole('link', { name: /Artikel(n)? verkauft/ })).toBeVisible();
+  await snap(page, 'seller-mailbox-sold');
   await page.goto(`/my-bazaars/${eventId(KIDS_BAZAAR)}`);
   await expect(page.getByText('Parkplatz gesperrt')).toBeVisible();
   await snap(page, 'seller-mailbox');

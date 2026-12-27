@@ -64,5 +64,12 @@
     "prepaid": "Artikelgebühr schon bezahlt",
     "payoutRounding": "Gerundet",
     "payoutRoundingInfo": "Der Veranstalter rundet Auszahlungen in bar, damit keine Centmünzen nötig sind."
+  },
+  "soFar": {
+    "sold_one": "{{count}} Artikel verkauft",
+    "sold_other": "{{count}} Artikel verkauft",
+    "soldOf": "{{sold}} von {{total}} Artikeln verkauft",
+    "nothingYet": "Noch nichts verkauft",
+    "short": "{{sold}} verkauft · {{amount}} €"
   }
 }

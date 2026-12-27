@@ -23,9 +23,11 @@ import type { MyBazaar } from '../../../hooks/useMyBazaars';
 import { api } from '../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../lib/api/react';
 import { BAZAAR_SETTINGS, settingOfHash, type BazaarView } from '../../../lib/myBazaarPath';
+import type { SoldSoFar } from '../../../lib/soldSoFar';
 import { formatDateRangeDE } from '../../../lib/utils';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
 import { BazaarMessages } from './BazaarMessages';
+import { BazaarSales } from './BazaarSales';
 import { BazaarSettings } from './BazaarSettings';
 import { useOpenSettings } from './useOpenSettings';
 
@@ -33,7 +35,7 @@ import { useOpenSettings } from './useOpenSettings';
  * One bazaar for somebody who sells or helps there: what is still open for them, the messages
  * and what they set for this bazaar.
  */
-export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
+export function BazaarInbox({ bazaar, soFar }: { bazaar: MyBazaar; soFar?: SoldSoFar }) {
   const { t } = useTranslation(['events', 'common', 'seller']);
   const { event, seller, helper, exclusion, unread } = bazaar;
   const { hash } = useLocation();
@@ -49,6 +51,9 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
   );
   const open = useOpenSettings(bazaar, itemCount);
   const over = event.endDate < Date.now();
+  // Before the bazaar there is nothing to sell yet
+  const showsSales =
+    !!soFar && (soFar.sold > 0 || (seller && !!itemCount && event.startDate <= Date.now()));
 
   // A link to one of the settings, e.g. from a mail
   const linked = settingOfHash(hash);
@@ -117,12 +122,14 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
                   {itemCount ? t('search.myItemsCount', { count: itemCount }) : t('search.myItems')}
                 </Link>
               </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/my-sales">
-                  <Receipt />
-                  {t('common:menu.mySales')}
-                </Link>
-              </Button>
+              {!showsSales && (
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/my-sales">
+                    <Receipt />
+                    {t('common:menu.mySales')}
+                  </Link>
+                </Button>
+              )}
             </>
           )}
           <Button asChild size="sm" variant="outline">
@@ -133,6 +140,8 @@ export function BazaarInbox({ bazaar }: { bazaar: MyBazaar }) {
           </Button>
         </div>
       </header>
+
+      {showsSales && <BazaarSales eventId={event._id} soFar={soFar} itemCount={itemCount} />}
 
       {open.length > 0 && view === 'messages' && (
         <ul aria-label={t('seller:inbox.open.label')} className="flex flex-wrap gap-2">

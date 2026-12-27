@@ -13,7 +13,8 @@ import { useMyBazaars, type MyBazaar } from '../../../hooks/useMyBazaars';
 import { api } from '../../../lib/api/functions';
 import { useQuery } from '../../../lib/api/react';
 import { myBazaarPath } from '../../../lib/myBazaarPath';
-import { cn, formatDateDE } from '../../../lib/utils';
+import { soldSoFar, type SoldSoFar } from '../../../lib/soldSoFar';
+import { cn, formatDateDE, formatPrice } from '../../../lib/utils';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { BazaarInbox } from './BazaarInbox';
 
@@ -30,6 +31,7 @@ export function MyBazaarsPage() {
   const bazaars = useMyBazaars();
   /** Shown beside the list before one is picked: the one with news, else the next */
   const [first, setFirst] = useState<string>();
+  const sales = useQuery(api.purchases.getMySales, {});
   const categories = useQuery(api.categories.getAllCategories, {});
 
   if (!bazaars) return <PageSkeleton variant="list" />;
@@ -78,6 +80,7 @@ export function MyBazaarsPage() {
                   <BazaarRow
                     key={bazaar.event._id}
                     bazaar={bazaar}
+                    soFar={soldSoFar(sales, bazaar.event._id)}
                     active={wide && bazaar === chosen}
                   />
                 ))}
@@ -85,7 +88,11 @@ export function MyBazaarsPage() {
             </nav>
           )}
           {chosen ? (
-            <BazaarInbox key={chosen.event._id} bazaar={chosen} />
+            <BazaarInbox
+              key={chosen.event._id}
+              bazaar={chosen}
+              soFar={soldSoFar(sales, chosen.event._id)}
+            />
           ) : (
             missing && (
               <EmptyState
@@ -111,8 +118,16 @@ export function MyBazaarsPage() {
   );
 }
 
-function BazaarRow({ bazaar, active }: { bazaar: MyBazaar; active: boolean }) {
-  const { t } = useTranslation(['events', 'seller']);
+function BazaarRow({
+  bazaar,
+  soFar,
+  active,
+}: {
+  bazaar: MyBazaar;
+  soFar?: SoldSoFar;
+  active: boolean;
+}) {
+  const { t } = useTranslation(['events', 'seller', 'sales']);
   const { event, seller, exclusion, unread } = bazaar;
   const over = event.endDate < Date.now();
   const state = exclusion
@@ -152,6 +167,11 @@ function BazaarRow({ bazaar, active }: { bazaar: MyBazaar; active: boolean }) {
           <span className="block text-xs text-muted-foreground">
             {[formatDateDE(event.startDate), state].filter(Boolean).join(' · ')}
           </span>
+          {!!soFar?.sold && (
+            <span className="block text-xs font-medium text-success-soft-foreground tabular-nums">
+              {t('sales:soFar.short', { sold: soFar.sold, amount: formatPrice(soFar.revenue) })}
+            </span>
+          )}
         </span>
         {unread > 0 && (
           <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground tabular-nums">
