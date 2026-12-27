@@ -6,7 +6,6 @@ import { getFunctionName } from '../../lib/api/functions';
 import type { Id } from '../../lib/api/types';
 import { BroadcastDialog } from './BroadcastDialog';
 import { BroadcastList } from './BroadcastList';
-import { SellerBroadcasts } from './SellerBroadcasts';
 
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
@@ -167,52 +166,5 @@ describe('BroadcastList', () => {
       'href',
       '/api/documents/d1'
     );
-  });
-});
-
-const MESSAGES = [
-  {
-    _id: 'b2',
-    subject: 'Abholung bis 16 Uhr',
-    body: 'Bitte pünktlich.',
-    important: false,
-    createdAt: 2,
-  },
-  {
-    _id: 'b1',
-    subject: 'Parkplatz gesperrt',
-    body: 'Am Bahnhof parken.',
-    important: true,
-    createdAt: 1,
-  },
-];
-
-function mockQueries(results: Record<string, unknown>) {
-  vi.mocked(useQuery).mockImplementation(
-    ((query: unknown) =>
-      results[getFunctionName(query as FunctionReference<'query'>)]) as typeof useQuery
-  );
-}
-
-describe('SellerBroadcasts', () => {
-  it('clears the marker of this bazaar and marks the unread messages as new', async () => {
-    const markSeen = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(useMutation).mockReturnValue(markSeen as unknown as ReturnType<typeof useMutation>);
-    mockQueries({
-      'broadcasts.getMyUnreadMessages': { [EVENT]: { count: 1, since: 2 } },
-      'broadcasts.listEventBroadcasts': MESSAGES,
-    });
-    const { rerender } = render(<SellerBroadcasts eventId={EVENT} />);
-    await waitFor(() =>
-      expect(markSeen).toHaveBeenCalledWith({ area: 'messages', eventId: EVENT })
-    );
-    // Once seen the count drops to 0, the message stays marked as new
-    mockQueries({
-      'broadcasts.getMyUnreadMessages': {},
-      'broadcasts.listEventBroadcasts': MESSAGES,
-    });
-    rerender(<SellerBroadcasts eventId={EVENT} />);
-    expect(screen.getAllByText('Neu')).toHaveLength(1);
-    expect(screen.getByText('Abholung bis 16 Uhr').parentElement).toHaveTextContent('Neu');
   });
 });

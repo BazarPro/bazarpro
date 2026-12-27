@@ -12,6 +12,7 @@ import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
 import { pickupTokenFromCode } from '../../lib/pickupPass';
 import { usePendingChanges } from '../../lib/pendingChanges';
+import { sellerPath } from '../../lib/sellerPath';
 import { trainingItemOf } from '../../lib/trainingLabels';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { slotCodeOf } from '../../shared/timeSlots';
@@ -74,6 +75,8 @@ export function TeamScanner({
   const places = useQuery(api.eventLocationCategories.listForEvent, args);
   const changes = usePendingChanges(eventId);
   const scanned = scannedId ? products?.find((product) => product._id === scannedId) : undefined;
+  // Scanned on the page of the item's seller: the desk leads back there
+  const openSellerId = location.pathname.split('/sellers/')[1];
   const busy = useRef(false);
   const lastScan = useRef<{ code: string; at: number } | null>(null);
 
@@ -118,7 +121,7 @@ export function TeamScanner({
       return;
     }
     finish(
-      `${productsPath}?vendor=${encodeURIComponent(id)}`,
+      sellerPath(eventId, id),
       t('products.sellerFound', {
         name: name ?? vendors?.find((vendor) => vendor._id === id)?.name ?? '',
       })
@@ -294,7 +297,7 @@ export function TeamScanner({
                 finish(`/events/view/${eventId}/checkout`, undefined, {
                   // An open cash desk has its cart already
                   addProductId: scanned._id,
-                  ...(location.pathname === productsPath
+                  ...(location.pathname === productsPath || scanned.vendorId === openSellerId
                     ? { fromProducts: location.pathname + location.search }
                     : {}),
                 });

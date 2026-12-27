@@ -14,11 +14,10 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { api } from '../../lib/api/functions';
-import { useMutation, useOptionalQuery, useQuery } from '../../lib/api/react';
+import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Doc, Exclusion } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
+import { myBazaarPath } from '../../lib/myBazaarPath';
 import { describeSellerSchedule } from '../../lib/sellerFees';
 import { cn, formatDateDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
@@ -27,7 +26,7 @@ import { isEventOver } from '../../shared/eventPhase';
 import { BazaarResultCard } from '../events/BazaarSearch';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { ConfirmDialog } from '../ui/confirm-dialog';
+import { LeaveBazaar } from './LeaveBazaar';
 import { itemRegistrationText } from './itemRegistrationText';
 
 const LEFTOVERS_BEFORE = 7 * 24 * 60 * 60 * 1000;
@@ -50,7 +49,7 @@ export function OwnBazaarCard({
   categories?: readonly Doc<'categories'>[];
   /** The organizer took the seller out: no leaving, the notice is on the bazaar page */
   exclusion?: Exclusion;
-  /** New messages of the organizer; they are shown on the bazaar page */
+  /** New messages of the organizer; they are in the mailbox of the bazaar */
   unreadMessages?: number;
   onPrintLabels: (event: Doc<'events'>) => void;
   onboardingId?: string;
@@ -69,7 +68,6 @@ export function OwnBazaarCard({
     exclusion ? 'skip' : { eventId: event._id }
   );
   const teamNote = useOptionalQuery(api.sellerNotes.getMine, { eventId: event._id });
-  const leaveEvent = useMutation(api.events.leaveEvent);
   // Donating, or somebody else picking up (#491): time to think of it shortly before
   const leftoversFrom = event.startDate - LEFTOVERS_BEFORE;
   const now = useNowPassing([leftoversFrom, itemRegistrationClosesAt(event), event.endDate]);
@@ -77,22 +75,9 @@ export function OwnBazaarCard({
   const asksForLeftovers =
     !!productCount && !exclusion && now >= leftoversFrom && !resolveEventFeatures(event).directSale;
 
-  const handleLeave = async () => {
-    try {
-      await leaveEvent({ eventId: event._id });
-      toast.success(t('search.left', { event: event.title }));
-    } catch (error) {
-      console.error(error);
-      const description = getUserFacingErrorMessage(error, {
-        fallback: t('search.unknownError'),
-      });
-      toast.error(t('search.leaveFailed'), { description });
-    }
-  };
-
   // Only what is still to come: a hand-in already over is no news on the card
   const schedule = describeSellerSchedule(event).rows.filter((row) => row.until >= Date.now());
-  const page = `/public-events/${event._id}`;
+  const page = myBazaarPath(event._id);
   const products = { filterEvent: event._id };
   const line = 'flex items-start gap-2';
   // Links in the card lie above its link to the bazaar page
@@ -102,6 +87,7 @@ export function OwnBazaarCard({
     <div data-onboarding-id={onboardingId} className="h-full">
       <BazaarResultCard
         found={{ event }}
+        to={page}
         categories={categories}
         from={from}
         badge={
@@ -175,7 +161,7 @@ export function OwnBazaarCard({
                 <li className={line}>
                   <PackageOpen className="mt-0.5 size-4 shrink-0 text-primary" />
                   <Link
-                    to={`/my-products/leftovers?event=${event._id}`}
+                    to={myBazaarPath(event._id, 'leftovers')}
                     className={cn(link, 'text-primary')}
                   >
                     {t('search.leftovers')}
@@ -208,7 +194,8 @@ export function OwnBazaarCard({
                 >
                   <Printer className="size-4" />
                 </Button>
-                <ConfirmDialog
+                <LeaveBazaar
+                  event={event}
                   trigger={
                     <Button
                       variant="ghost"
@@ -220,11 +207,6 @@ export function OwnBazaarCard({
                       <LogOut className="size-4" />
                     </Button>
                   }
-                  title={t('search.leaveTitle')}
-                  description={t('search.leaveConfirm', { event: event.title })}
-                  confirmLabel={t('search.leave')}
-                  onConfirm={handleLeave}
-                  destructive
                 />
               </>
             )}

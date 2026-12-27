@@ -65,7 +65,9 @@ export function SetupPlanPage() {
   return (
     <div className="page-wide space-y-6">
       <PageHeader
-        back={`/events/view/${eventId}/products`}
+        trail={[
+          { label: t('menu.products', { ns: 'common' }), to: `/events/view/${eventId}/products` },
+        ]}
         title={t('setupPlan.title')}
         description={t('setupPlan.text')}
         actions={

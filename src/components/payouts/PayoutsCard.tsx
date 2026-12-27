@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Banknote, HandCoins, Landmark, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ArrowRight, Banknote, HandCoins, Landmark, Printer, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { api } from '../../lib/api/functions';
 import { useOptionalQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
@@ -9,119 +10,126 @@ import { formatPrice } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { InfoTip } from '../ui/info-tip';
 import { CashPrintDialog } from './CashPrintDialog';
-import { TransferDialog } from './TransferDialog';
 import { UndecidedNotice } from './UndecidedNotice';
 
 function Way({
   icon: Icon,
   title,
   text,
-  button,
-  disabled,
-  onClick,
+  more,
+  children,
 }: {
   icon: LucideIcon;
   title: string;
   text: string;
-  button: string;
-  disabled?: boolean;
-  onClick: () => void;
+  more?: string | false;
+  children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4">
       <div className="flex items-start gap-3">
         <Icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <h3 className="font-semibold">{title}</h3>
-          <p className="text-sm text-muted-foreground tabular-nums">{text}</p>
+        <div className="min-w-0 text-sm tabular-nums">
+          <h3 className="text-base font-semibold">{title}</h3>
+          <p className="text-muted-foreground">{text}</p>
+          {more && <p className="text-muted-foreground">{more}</p>}
         </div>
       </div>
-      <Button
-        variant="outline"
-        className="mt-auto h-auto min-h-10 whitespace-normal"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        {button}
-      </Button>
+      <div className="mt-auto flex flex-wrap gap-2 *:h-auto *:min-h-10 *:flex-1 *:whitespace-normal">
+        {children}
+      </div>
     </div>
   );
 }
 
 /**
- * Preparing the open payouts on the settlement page: prints for cash, and the file for the
- * bank where the bazaar offers transfers. Not shown while nobody gets money.
+ * The money of the sellers on the settlement page, by the way they get it: in cash at the
+ * table with its prints, or by bank transfer with the files for it.
  */
 export function PayoutsCard({
   eventId,
   incomplete,
+  children,
+  footer,
 }: {
   eventId: Id<'events'>;
   /** Sales of this device are not booked yet and would be missing */
   incomplete?: boolean;
+  /** Above the two ways, e.g. how many are settled; keeps the card when nobody gets money */
+  children?: ReactNode;
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation('organizer');
   const overview = useOptionalQuery(api.payouts.getOverview, { eventId });
-  const [dialog, setDialog] = useState<'cash' | 'transfer' | null>(null);
-  if (!overview || overview.payouts.length === 0) return null;
+  const [printing, setPrinting] = useState(false);
+  const anyone = !!overview && overview.payouts.length > 0;
+  if (!anyone && !children) return null;
 
-  const cash = openCashPayouts(overview);
-  const transfers = openTransfers(overview, true);
-  const undecided = undecidedPayouts(overview).count;
+  const cash = overview && openCashPayouts(overview);
+  const fresh = overview && openTransfers(overview, false);
+  const all = overview && openTransfers(overview, true);
+  const undecided = overview ? undecidedPayouts(overview).count : 0;
   // "Nothing open" would be wrong while money waits for somebody's answer
   const summary = ({ count, total }: { count: number; total: number }) =>
     count > 0
       ? t('payouts.open', { count, amount: formatPrice(total) })
       : t(undecided > 0 ? 'payouts.nobodyYet' : 'payouts.none');
+  const onTheWay = all && fresh ? all.count - fresh.count : 0;
 
   return (
     <section
-      className="rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+      className="space-y-4 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
       aria-labelledby="payouts-title"
     >
-      <h2 id="payouts-title" className="mb-1 flex items-start gap-2 text-lg font-semibold">
+      <h2 id="payouts-title" className="flex items-start gap-2 text-lg font-semibold">
         <HandCoins aria-hidden className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" />
         {t('payouts.title')}
-        <InfoTip className="mt-1">{t('payouts.info')}</InfoTip>
+        <InfoTip className="mt-1">{t('cash.settlementsInfo')}</InfoTip>
       </h2>
-      {incomplete && <p className="text-sm text-muted-foreground">{t('export.incomplete')}</p>}
-      {!incomplete && undecided > 0 && (
-        <div className="mt-3">
-          <UndecidedNotice eventId={eventId} overview={overview} />
+      {children}
+      {incomplete && anyone && (
+        <p className="text-sm text-muted-foreground">{t('export.incomplete')}</p>
+      )}
+      {!incomplete && undecided > 0 && <UndecidedNotice eventId={eventId} overview={overview!} />}
+      {anyone && cash && fresh && all && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Way icon={Banknote} title={t('payouts.inCash')} text={summary(cash)}>
+            {/* A plain button while it is off: a link cannot be disabled */}
+            <Button variant="outline" disabled={incomplete} onClick={() => setPrinting(true)}>
+              <Printer /> {t('payouts.printButton')}
+            </Button>
+          </Way>
+          {overview.bankTransfer && (
+            <Way
+              icon={Landmark}
+              title={t('payouts.byTransfer')}
+              text={summary(all)}
+              more={
+                onTheWay > 0 &&
+                t('payouts.onTheWay', {
+                  count: onTheWay,
+                  amount: formatPrice(
+                    (Math.round(all.total * 100) - Math.round(fresh.total * 100)) / 100
+                  ),
+                })
+              }
+            >
+              <Button asChild variant="outline">
+                <Link to={`/events/view/${eventId}/transfers`}>
+                  {t('payouts.toTransfers')} <ArrowRight />
+                </Link>
+              </Button>
+            </Way>
+          )}
         </div>
       )}
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Way
-          icon={Banknote}
-          title={t('payouts.inCash')}
-          text={summary(cash)}
-          button={t('payouts.printButton')}
-          disabled={incomplete}
-          onClick={() => setDialog('cash')}
-        />
-        {overview.bankTransfer && (
-          <Way
-            icon={Landmark}
-            title={t('payouts.byTransfer')}
-            text={summary(transfers)}
-            button={t('payouts.transferButton')}
-            disabled={incomplete}
-            onClick={() => setDialog('transfer')}
-          />
-        )}
-      </div>
-      <CashPrintDialog
-        eventId={eventId}
-        overview={overview}
-        open={dialog === 'cash'}
-        onOpenChange={(open) => setDialog(open ? 'cash' : null)}
-      />
-      {overview.bankTransfer && (
-        <TransferDialog
+      {footer}
+      {anyone && (
+        <CashPrintDialog
           eventId={eventId}
           overview={overview}
-          open={dialog === 'transfer'}
-          onOpenChange={(open) => setDialog(open ? 'transfer' : null)}
+          open={printing}
+          onOpenChange={setPrinting}
         />
       )}
     </section>

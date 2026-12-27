@@ -40,6 +40,21 @@ export interface ExtraDate {
 export const MAX_EXTRA_DATES = 20;
 export const MAX_EXTRA_DATE_TEXT = 100;
 
+/**
+ * When the fee per item (`intakeFee`) is due: for every item taken in, only for sold ones, or
+ * for every one, but paid when handing in, so who sells nothing owes nothing in the end.
+ */
+export const INTAKE_FEE_MODES = ['accepted', 'sold', 'prepaid'] as const;
+export type IntakeFeeMode = (typeof INTAKE_FEE_MODES)[number];
+
+export const ROUNDING_MODES = ['nearest', 'down', 'up'] as const;
+/** What payouts in cash can be rounded to, in € (`ROUNDING_STEPS` in the backend) */
+export const ROUNDING_STEPS = [0.05, 0.1, 0.5, 1] as const;
+export interface PayoutRounding {
+  step: number;
+  mode: (typeof ROUNDING_MODES)[number];
+}
+
 export interface EventFeatures {
   purchaseProofs?: ProofSettings;
   /** Sellers may discount their own items during the event. */
@@ -102,8 +117,12 @@ export interface EventFeatures {
    * least 0,50 €; unset means only the percentage.
    */
   minCommission?: number;
-  /** Fixed fee in € per accepted item (sold or not), kept from the payout; unset means none. */
+  /** Fixed fee in € per item, see `intakeFeeMode`; unset means none. */
   intakeFee?: number;
+  /** Unset: for every item taken in, kept from the payout. Also applies to the fee groups. */
+  intakeFeeMode?: IntakeFeeMode;
+  /** Payouts in cash without small coins; transfers stay exact. Unset: to the cent. */
+  payoutRounding?: PayoutRounding | null;
   /**
    * Upper bound in € of all fees a seller pays at this event, commission and intake fee
    * together (src/shared/feeCap.ts); unset means no cap.

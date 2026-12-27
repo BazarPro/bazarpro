@@ -18,6 +18,7 @@ use super::event_roles::{self, Permission, Role};
 use super::events;
 use super::features::{postal_code_refused, registration_unavailable};
 use super::fee_groups;
+use super::fee_payments;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::reopen_closed_offers;
 use super::payouts;
@@ -30,6 +31,7 @@ use crate::auth::rate_limit;
 use crate::error::{AppError, AppResult};
 use crate::flags;
 use crate::mail::{Detail, DetailStyle};
+use crate::money::Cents;
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
@@ -683,6 +685,10 @@ struct SettleArgs {
     /// Of the unsold items those the team keeps as a donation (#423)
     #[serde(default)]
     donated_product_ids: Vec<Id>,
+    /// Only the money: the unsold items stay as they are, e.g. when a transfer went out while
+    /// the seller still has to come for the items
+    #[serde(default)]
+    keep_items: bool,
 }
 
 #[derive(Serialize)]
@@ -696,14 +702,15 @@ struct Settled {
 /// unsold items left also the return right.
 async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
     let (event, vendor) = (args.event_id.0, args.vendor_user_id.0);
-    let has_unsold: bool = sql_scalar!(
-        fetch_one,
-        ctx.conn(),
-        "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+    let has_unsold: bool = !args.keep_items
+        && sql_scalar!(
+            fetch_one,
+            ctx.conn(),
+            "SELECT EXISTS (SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
                         WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status = 'available')",
-        event,
-        vendor
-    );
+            event,
+            vendor
+        );
     if has_unsold || !args.donated_product_ids.is_empty() {
         event_roles::require_permission_or(
             ctx,
@@ -720,7 +727,11 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
         let donated: Vec<Uuid> = args.donated_product_ids.iter().map(|id| id.0).collect();
         donations::donate(ctx, &event, &donated, by, Some(vendor)).await?;
     }
-    let unsold = give_back(ctx, event, GivesBack::Settlement(vendor)).await?;
+    let unsold = if args.keep_items {
+        Vec::new()
+    } else {
+        give_back(ctx, event, GivesBack::Settlement(vendor)).await?
+    };
     // Also when the payout was recorded before and record_payout touched nothing
     if !unsold.is_empty() {
         ctx.touch(Topic::Event(event));
@@ -735,7 +746,7 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
 
 /// The seller's receipt of the settlement: what was sold, what was taken off, the money
 /// handed over and which items went back.
-async fn notify_settled(ctx: &mut Ctx, event: &docs::Event, vendor: Uuid) -> AppResult<()> {
+pub async fn notify_settled(ctx: &mut Ctx, event: &docs::Event, vendor: Uuid) -> AppResult<()> {
     let Some(row) = docs::event_seller(ctx.conn(), event.id, vendor).await? else {
         return Ok(());
     };
@@ -768,6 +779,7 @@ async fn notify_settled(ctx: &mut Ctx, event: &docs::Event, vendor: Uuid) -> App
             .collect()
     };
     let (returned, donated) = (with_status("returned"), with_status("donated"));
+    let prepaid = fee_payments::paid_by(ctx.conn(), event.id, vendor).await?;
     let title = event.title.clone();
     let payout = row.payout_amount;
     notifications::notify_user(
@@ -785,11 +797,16 @@ async fn notify_settled(ctx: &mut Ctx, event: &docs::Event, vendor: Uuid) -> App
                     details.push(line(t.t(key, &[]), format_deduction(amount)));
                 }
             }
-            if let Some(credit) = row.fee_cap_credit.filter(|credit| !credit.is_zero()) {
-                details.push(line(
-                    t.t("settled.feeCap", &[]),
-                    format!("+{}", format_euro(credit)),
-                ));
+            for (key, amount) in [
+                ("settled.feeCap", row.fee_cap_credit.unwrap_or_default()),
+                ("settled.prepaid", prepaid),
+                ("settled.rounding", row.payout_rounding.unwrap_or_default()),
+            ] {
+                if amount > Decimal::ZERO {
+                    details.push(line(t.t(key, &[]), format!("+{}", format_euro(amount))));
+                } else if amount < Decimal::ZERO {
+                    details.push(line(t.t(key, &[]), format_deduction(-amount)));
+                }
             }
             details.push(line(
                 t.t(
@@ -883,7 +900,7 @@ async fn record_payout(
     if !paid && !handed_anything_in(ctx, event.id, vendor).await? {
         return Err(AppError::bad_request("seller.nothingHandedIn"));
     }
-    let written = write_payout(ctx, &event, vendor, false).await?;
+    let written = write_payout(ctx, &event, vendor, Settles::Asked).await?;
     Ok(written.then_some(event))
 }
 
@@ -900,7 +917,7 @@ const WITHOUT_MONEY_CANDIDATES: &str = "SELECT p.vendor_id FROM event_products e
      ORDER BY p.vendor_id";
 
 /// Settles the sellers of a bazaar without money either way (#305): what they handed in
-/// went back, nothing was sold and no intake fee is due, so the payout is 0 €. Everyone
+/// went back, nothing was sold and no intake fee is due any more, so the payout is 0 €. Everyone
 /// else stays open: settled means the money changed hands, which only the team knows.
 /// Gives how many were settled.
 pub async fn settle_sellers_without_money(ctx: &mut Ctx, event: &docs::Event) -> AppResult<usize> {
@@ -908,20 +925,32 @@ pub async fn settle_sellers_without_money(ctx: &mut Ctx, event: &docs::Event) ->
         sql_scalar!(fetch_all, ctx.conn(), WITHOUT_MONEY_CANDIDATES, event.id);
     let mut settled = 0;
     for vendor in candidates {
-        if write_payout(ctx, event, vendor, true).await? {
+        if write_payout(ctx, event, vendor, Settles::WithoutMoney).await? {
             settled += 1;
         }
     }
     Ok(settled)
 }
 
-/// Writes the settlement of a seller as it stands; `only_without_money`: only when nothing
-/// is paid either way (no commission, no intake fee, payout 0 €). Gives whether it wrote.
-async fn write_payout(
+/// Why a seller is settled
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Settles {
+    /// The team did it, in cash or by transfer as the seller wants the money
+    Asked,
+    /// The bank carried out a transfer of exactly this amount: written only if the payout is
+    /// still the same (modules::payouts)
+    Transferred(Decimal),
+    /// The cron, only when nothing is paid either way: no commission, no fee left to pay,
+    /// payout 0 €
+    WithoutMoney,
+}
+
+/// Writes the settlement of a seller as it stands. Gives whether it wrote.
+pub async fn write_payout(
     ctx: &mut Ctx,
     event: &docs::Event,
     vendor: Uuid,
-    only_without_money: bool,
+    why: Settles,
 ) -> AppResult<bool> {
     let row = docs::event_seller(ctx.conn(), event.id, vendor).await?;
     if row.as_ref().is_some_and(|row| row.payout_received) {
@@ -941,13 +970,35 @@ async fn write_payout(
     let credit = sales::fee_cap_credit_of(&fees, row.as_ref(), commission, &fee);
     // The group applied, kept with the settlement (#302)
     let group = fees.group.as_ref().map(|group| group.label.clone());
-    let payout = payout - fee.total + credit;
-    if only_without_money && !(commission.is_zero() && fee.total.is_zero() && payout.is_zero()) {
-        return Ok(false);
+    let prepaid = fee_payments::paid_by(ctx.conn(), event.id, vendor).await?;
+    let wants_transfer = matches!(why, Settles::Transferred(_))
+        || payouts::paid_by_transfer(ctx.conn(), event, vendor).await?;
+    let sales::Payout {
+        amount: payout,
+        rounding,
+    } = sales::payout_of(
+        event.resolved_features().payout_rounding,
+        row.as_ref(),
+        payout,
+        &fee,
+        credit,
+        prepaid,
+        wants_transfer,
+    );
+    match why {
+        Settles::Asked => {}
+        Settles::Transferred(amount) if payout.cents() != amount => return Ok(false),
+        Settles::Transferred(_) => {}
+        Settles::WithoutMoney => {
+            let fee_settled = fee.total.is_zero() || !prepaid.is_zero();
+            if !(commission.is_zero() && fee_settled && payout.is_zero()) {
+                return Ok(false);
+            }
+        }
     }
     let credit = (!credit.is_zero()).then_some(credit);
-    let by_transfer =
-        payout > Decimal::ZERO && payouts::paid_by_transfer(ctx.conn(), event, vendor).await?;
+    let rounding = (!rounding.is_zero()).then_some(rounding);
+    let by_transfer = payout > Decimal::ZERO && wants_transfer;
     match row {
         Some(row) => {
             sql_exec!(
@@ -955,7 +1006,7 @@ async fn write_payout(
                 "UPDATE event_sellers SET commission_fee = $2, payout_amount = $3, intake_fee = $4,
                    intake_fee_items = $5, fee_cap_credit = $6, fee_group_label = $7,
                    commission_percent = $8, min_commission = $9, payout_received = true,
-                   paid_by_transfer = $10
+                   paid_by_transfer = $10, payout_rounding = $11
                  WHERE id = $1",
                 row.id,
                 commission,
@@ -966,17 +1017,19 @@ async fn write_payout(
                 &group,
                 fees.commission,
                 fees.min_commission,
-                by_transfer
+                by_transfer,
+                rounding
             );
         }
         None => {
             let number = next_seller_number(ctx, event.id).await?;
             sql_exec!(ctx.conn(), "INSERT INTO event_sellers (event_id, user_id, total_fee, commission_fee, payout_amount,
                    intake_fee, intake_fee_items, fee_cap_credit, fee_group_label, commission_percent,
-                   min_commission, payout_received, number)
-                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)", event.id, vendor, commission, payout, fee.total, fee.items as i32, credit, &group, fees.commission, fees.min_commission, number);
+                   min_commission, payout_received, number, payout_rounding)
+                 VALUES ($1, $2, 0, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $12)", event.id, vendor, commission, payout, fee.total, fee.items as i32, credit, &group, fees.commission, fees.min_commission, number, rounding);
         }
     }
+    payouts::close_transfers(ctx.conn(), event.id, vendor, by_transfer).await?;
     // Who was paid out, as they are now
     snapshot_seller(ctx.conn(), event, vendor, true).await?;
     ctx.touch(Topic::Event(event.id));
@@ -1014,20 +1067,33 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> App
         .await?;
         sales::assert_settlement_open(&event)?;
     }
+    let restored = unsettle(ctx, &event, vendor, args.restore_items).await?;
+    Ok(Unsettled { restored })
+}
+
+/// Takes the settlement of a seller back, with `restore_items` also the items it returned.
+/// Gives how many are on sale again. The caller checks the rights.
+pub async fn unsettle(
+    ctx: &mut Ctx,
+    event: &docs::Event,
+    vendor: Uuid,
+    restore_items: bool,
+) -> AppResult<i64> {
     let undone: Option<Uuid> = sql_scalar!(
         fetch_optional,
         ctx.conn(),
         "UPDATE event_sellers SET payout_received = false, paid_by_transfer = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
-           fee_group_label = NULL, commission_percent = NULL, min_commission = NULL
+           fee_group_label = NULL, commission_percent = NULL, min_commission = NULL, payout_rounding = NULL
          WHERE event_id = $1 AND user_id = $2 AND payout_received
          RETURNING id",
         event.id,
         vendor
     );
     if undone.is_none() {
-        return Ok(Unsettled { restored: 0 });
+        return Ok(0);
     }
+    payouts::reopen_transfer(ctx.conn(), event.id, vendor).await?;
     // Without `restore_items` they stay returned or donated, and this settlement is forgotten
     let items: Vec<(Uuid, Uuid, String)> = sql_as!(
         fetch_all,
@@ -1042,10 +1108,10 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> App
          RETURNING ep.id, p.id, p.title",
         event.id,
         vendor,
-        args.restore_items
+        restore_items
     );
     let mut restored = 0;
-    if args.restore_items {
+    if restore_items {
         for (relation, product, title) in &items {
             reopen_closed_offers(ctx, *relation, title, "return").await?;
             ctx.touch(Topic::Product(*product));
@@ -1077,5 +1143,5 @@ async fn unmark_vendor_payout_received(ctx: &mut Ctx, args: UnsettleArgs) -> App
     .await?;
     ctx.touch(Topic::Event(event.id));
     ctx.touch(Topic::User(vendor));
-    Ok(Unsettled { restored })
+    Ok(restored)
 }

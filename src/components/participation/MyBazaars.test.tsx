@@ -146,16 +146,14 @@ describe('my bazaars on the overview', () => {
     fireEvent.click(
       screen.getByRole('link', { name: 'Hinweis vom Team: Bitte die blaue Box mitnehmen' })
     );
-    expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
+    expect(screen.getByTestId('location').textContent).toBe('/my-bazaars/e1');
   });
 
   it('asks what happens to unsold items in the last days before the bazaar (#491)', () => {
     mockQueries([MINE, OTHER]);
     renderPage();
     const links = screen.getAllByRole('link', { name: 'Was passiert mit Unverkauftem?' });
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/my-products/leftovers?event=e1',
-    ]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/my-bazaars/e1#unverkauft']);
   });
 
   it('leaves out a hand-in that is already over', () => {
@@ -212,11 +210,11 @@ describe('my bazaars on the overview', () => {
     );
   });
 
-  it('leads to the bazaar page for new messages', () => {
+  it('leads to the mailbox for new messages', () => {
     mockQueries([MINE], { e1: { count: 2 } });
     renderPage();
     fireEvent.click(screen.getByRole('link', { name: /2 neue Nachrichten vom Veranstalter/ }));
-    expect(screen.getByTestId('location').textContent).toBe('/public-events/e1');
+    expect(screen.getByTestId('location').textContent).toBe('/my-bazaars/e1');
   });
 
   it('leads to the items of an own bazaar', () => {

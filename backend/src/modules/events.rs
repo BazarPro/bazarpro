@@ -30,13 +30,13 @@ use super::event_roles::{
     load_vendors_with_calculations, require_permission,
 };
 use super::features::{
-    self, COUNTRIES, FeeGroupAssignment, MAX_DISCOUNT_PERCENT, default_item_deadline,
-    item_registration_closes_at, keeps_seller_numbers,
+    self, COUNTRIES, FeeGroupAssignment, IntakeFeeMode, MAX_DISCOUNT_PERCENT, StoredRounding,
+    default_item_deadline, item_registration_closes_at, keeps_seller_numbers,
 };
 use super::invitation_lists::Chosen;
 use super::moderation::{LogEntry, log_action};
 use super::notifications::{self, Area, Content, T};
-use super::{invitation_lists, retention, sales, seller_numbers};
+use super::{fee_payments, invitation_lists, payouts, retention, sales, seller_numbers};
 use crate::config::{Config, InstanceMode};
 use crate::error::{AppError, AppResult};
 use crate::i18n::{Locale, mail_text};
@@ -946,6 +946,11 @@ struct FeaturesArgs {
     #[serde(default, with = "serde_with::rust::double_option")]
     min_commission: Option<Option<f64>>,
     intake_fee: Option<f64>,
+    /// Absent (older apps): stays as stored
+    intake_fee_mode: Option<IntakeFeeMode>,
+    /// Some(None) (null) clears it; left out, the stored value stays (older apps)
+    #[serde(default, with = "serde_with::rust::double_option")]
+    payout_rounding: Option<Option<StoredRounding>>,
     /// Some(None) (null) clears it; left out, the stored value stays (older apps)
     #[serde(default, with = "serde_with::rust::double_option")]
     max_fees_per_seller: Option<Option<f64>>,
@@ -1468,6 +1473,30 @@ fn sanitize_features(
     put(
         "intakeFee",
         json!(sanitize_intake_fee(features.intake_fee)?),
+    );
+    let previous_mode = || {
+        let stored = previous?.get("intakeFeeMode")?;
+        serde_json::from_value::<IntakeFeeMode>(stored.clone()).ok()
+    };
+    let intake_fee_mode = features
+        .intake_fee_mode
+        .or_else(previous_mode)
+        .unwrap_or_default();
+    if intake_fee_mode != IntakeFeeMode::Accepted {
+        put("intakeFeeMode", json!(intake_fee_mode));
+    }
+    put(
+        "payoutRounding",
+        match features.payout_rounding {
+            Some(Some(rounding)) if rounding.checked().is_none() => {
+                return Err(invalid("payoutRounding"));
+            }
+            Some(rounding) => json!(rounding),
+            None => previous
+                .and_then(|p| p.get("payoutRounding"))
+                .cloned()
+                .unwrap_or(Value::Null),
+        },
     );
     put(
         "maxFeesPerSeller",
@@ -2370,6 +2399,24 @@ async fn edit_event(ctx: &mut Ctx, args: EditArgs) -> AppResult<()> {
         {
             return Err(AppError::bad_request("event.feesOnlyLower"));
         }
+        // From when on and for which items the fee is due is part of it: never more, never
+        // earlier than sellers registered for
+        let has_fee = |f: &features::EventFeatures| {
+            f.intake_fee.is_some() || f.fee_groups.iter().any(|group| group.intake_fee.is_some())
+        };
+        let before = event.resolved_features();
+        if (has_fee(&before) || has_fee(&resolved))
+            && before.intake_fee_mode != resolved.intake_fee_mode
+        {
+            if running {
+                return Err(AppError::bad_request("event.runningNoFees"));
+            }
+            if before.intake_fee_mode == IntakeFeeMode::Sold
+                || resolved.intake_fee_mode == IntakeFeeMode::Prepaid
+            {
+                return Err(AppError::bad_request("event.feesOnlyLower"));
+            }
+        }
         let limit = |features: Option<&Value>| {
             features
                 .and_then(|f| f.get("maxItemsPerSeller"))
@@ -2753,6 +2800,7 @@ async fn get_my_product_count_for_event(ctx: &mut Ctx, args: EventArgs) -> AppRe
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SellerToCollect {
+    seller_id: Uuid,
     name: String,
     seller_number: Option<i32>,
     amount: Decimal,
@@ -2774,9 +2822,16 @@ struct FinancialSummary {
     /// Of it by bank transfer: from the organizer's account, not out of the cash box
     total_transferred: Decimal,
     total_pending_payout: Decimal,
+    /// Of it to be paid by bank transfer: not needed in the cash box
+    total_pending_transfer: Decimal,
     total_intake_fees: Decimal,
     /// Fees above the cap given back to sellers
     total_fee_cap_credits: Decimal,
+    /// Fees paid when handing in, and of them those paid in cash
+    total_prepaid_fees: Decimal,
+    total_prepaid_cash: Decimal,
+    /// Added to the payouts in cash (or taken off) to avoid small coins
+    total_payout_rounding: Decimal,
     total_fees_collected: Decimal,
     total_fees_to_collect: Decimal,
     sellers_to_collect: Vec<SellerToCollect>,
@@ -2844,10 +2899,19 @@ async fn get_event_financial_summary(
         .sum();
     let fees_collected = -sum(true, true);
     let pending = sum(false, false);
+    let pending_transfer: Decimal = vendors
+        .iter()
+        .filter(|v| {
+            !v.paid && !owes(v.payout) && v.payout_method == Some(payouts::Method::Transfer)
+        })
+        .map(|v| v.payout)
+        .sum();
+    let prepaid_cash = fee_payments::paid_in_cash(ctx.conn(), event).await?;
     let mut to_collect: Vec<SellerToCollect> = vendors
         .iter()
         .filter(|v| !v.paid && owes(v.payout))
         .map(|v| SellerToCollect {
+            seller_id: v.user.id,
             name: v
                 .user
                 .name
@@ -2869,13 +2933,17 @@ async fn get_event_financial_summary(
         total_paid_out: paid_out,
         total_transferred: transferred,
         total_pending_payout: pending,
+        total_pending_transfer: pending_transfer,
         total_intake_fees: vendors.iter().map(|v| v.intake_fee.total).sum(),
         total_fee_cap_credits: vendors.iter().map(|v| v.fee_cap_credit).sum(),
+        total_prepaid_fees: vendors.iter().map(|v| v.prepaid_fee).sum(),
+        total_prepaid_cash: prepaid_cash,
+        total_payout_rounding: vendors.iter().map(|v| v.payout_rounding).sum(),
         total_fees_collected: fees_collected,
         total_fees_to_collect: to_collect.iter().map(|s| s.amount).sum(),
         sellers_to_collect: to_collect,
         // Payouts are mostly made in cash, so with many card payments this can be negative
-        cash_in_hand_soll: taken - card - (paid_out - transferred) + fees_collected,
+        cash_in_hand_soll: taken - card - (paid_out - transferred) + fees_collected + prepaid_cash,
         total_card_revenue: card,
         card_sales_count: card_sales,
         sales_count: purchases.len(),

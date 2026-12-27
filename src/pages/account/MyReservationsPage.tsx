@@ -1,7 +1,6 @@
 import { ChevronRight, Search, ShoppingBag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { BackButton } from '../../components/navigation/BackButton';
 import { ReservationCard } from '../../components/reservations/ReservationCard';
 import { Seo } from '../../components/seo/Seo';
 import { Badge } from '../../components/ui/badge';
@@ -102,8 +101,10 @@ export function MyReservationPage() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <Seo title={t('page.title')} noIndex />
-      <BackButton variant="ghost" fallbackPath="/my-reservations" />
-      <h1 className="text-2xl font-bold tracking-tight">{t('page.title')}</h1>
+      <PageHeader
+        trail={[{ label: t('menu.myReservations', { ns: 'common' }), to: '/my-reservations' }]}
+        title={t('page.title')}
+      />
       {reservation === undefined ? (
         <PageSkeleton variant="detail" />
       ) : reservation === null ? (

@@ -1226,7 +1226,7 @@ async fn the_cash_summary(db: PgPool) {
     assert_eq!(summary["totalIntakeFees"], 8.0);
     assert_eq!(
         summary["sellersToCollect"],
-        json!([{ "name": "Poor", "sellerNumber": 2, "amount": 4.0 }])
+        json!([{ "sellerId": poor, "name": "Poor", "sellerNumber": 2, "amount": 4.0 }])
     );
     assert_eq!(summary["totalFeesToCollect"], 4.0);
     assert_eq!(summary["cashInHandSoll"], 54.0);

@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::docs::{Event, EventSeller, Purchase};
-use super::features::discounted_price;
+use super::features::{IntakeFeeMode, PayoutRounding, discounted_price};
 use super::fee_groups::{self, SellerFees};
 use crate::error::{AppError, AppResult};
 use crate::money::Cents;
@@ -91,7 +91,8 @@ pub fn applied_discount(sale: &SaleInfo) -> Option<Decimal> {
     })
 }
 
-/// Items the bazaar took in at intake; they pay the fee whether they sell or not.
+/// Items the bazaar took in at intake; they pay the fee whether they sell or not, unless it
+/// is only for sold ones (`IntakeFeeMode::Sold`).
 pub const ACCEPTED_STATUSES: &str = "('available', 'sold', 'returned', 'donated')";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -134,13 +135,17 @@ fn stored_fee(seller: Option<&EventSeller>) -> Option<IntakeFee> {
     })
 }
 
-/// What a seller handed in at the event.
+/// What a seller announced and handed in at the event.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HandedIn {
+    /// Still to be handed in
+    pub announced: i64,
     /// Accepted items, whatever became of them
     pub accepted: i64,
     /// Of those still at the bazaar, unsold
     pub left: i64,
+    /// Marked as returned by the night's cron: nobody has handed them over yet
+    pub unconfirmed: i64,
 }
 
 /// Items handed in per seller of the event, for the event-wide views.
@@ -148,35 +153,54 @@ pub async fn handed_in_by_seller(
     conn: &mut PgConnection,
     event_id: Uuid,
 ) -> sqlx::Result<HashMap<Uuid, HandedIn>> {
-    let rows: Vec<(Uuid, i64, i64)> = sql_as!(
+    let rows: Vec<(Uuid, i64, i64, i64, i64)> = sql_as!(
         fetch_all,
         conn,
         sqlx::AssertSqlSafe(format!(
-            "SELECT p.vendor_id, count(*), count(*) FILTER (WHERE ep.status = 'available')
+            "SELECT p.vendor_id, count(*) FILTER (WHERE ep.status = 'announced'),
+           count(*) FILTER (WHERE ep.status IN {ACCEPTED_STATUSES}),
+           count(*) FILTER (WHERE ep.status = 'available'),
+           count(*) FILTER (WHERE ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL
+                              AND ep.missing_at IS NULL)
          FROM event_products ep JOIN products p ON p.id = ep.product_id
-         WHERE ep.event_id = $1 AND ep.status IN {ACCEPTED_STATUSES}
+         WHERE ep.event_id = $1
          GROUP BY p.vendor_id"
         )),
         event_id
     );
     Ok(rows
         .into_iter()
-        .map(|(seller, accepted, left)| (seller, HandedIn { accepted, left }))
+        .map(|(seller, announced, accepted, left, unconfirmed)| {
+            let items = HandedIn {
+                announced,
+                accepted,
+                left,
+                unconfirmed,
+            };
+            (seller, items)
+        })
         .collect())
 }
 
-/// Intake fee of one seller, given the accepted items (see handed_in_by_seller) and
-/// the fees that apply to them (their group's or the bazaar's).
+/// Intake fee of one seller, given the accepted items (see handed_in_by_seller), those sold
+/// and the fees that apply to them (their group's or the bazaar's).
 pub fn intake_fee_of(
     fees: &SellerFees,
     seller: Option<&EventSeller>,
     accepted_items: i64,
+    sold_items: i64,
 ) -> IntakeFee {
     if let Some(stored) = stored_fee(seller) {
         return stored;
     }
     match fees.intake_fee {
-        Some(per_item) if per_item > Decimal::ZERO => fee_for(per_item, accepted_items),
+        Some(per_item) if per_item > Decimal::ZERO => fee_for(
+            per_item,
+            match fees.intake_fee_mode {
+                IntakeFeeMode::Sold => sold_items,
+                IntakeFeeMode::Accepted | IntakeFeeMode::Prepaid => accepted_items,
+            },
+        ),
         _ => NO_FEE,
     }
 }
@@ -198,10 +222,15 @@ pub async fn intake_fee_for_seller(
     let items: i64 = sql_scalar!(
         fetch_one,
         conn,
-        sqlx::AssertSqlSafe(format!(
-            "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
+        sqlx::AssertSqlSafe(match fees.intake_fee_mode {
+            // A sold item may be deleted since, its purchase stays
+            IntakeFeeMode::Sold =>
+                "SELECT count(*) FROM purchases WHERE event_id = $1 AND seller_id = $2".to_owned(),
+            IntakeFeeMode::Accepted | IntakeFeeMode::Prepaid => format!(
+                "SELECT count(*) FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1 AND p.vendor_id = $2 AND ep.status IN {ACCEPTED_STATUSES}"
-        )),
+            ),
+        }),
         event.id,
         seller_id
     );
@@ -233,6 +262,51 @@ pub fn fee_cap_credit_of(
         return seller.fee_cap_credit.unwrap_or(Decimal::ZERO);
     }
     fee_cap_credit(commission + intake_fee.total, fees.max_fees_per_seller)
+}
+
+/// What a seller gets in the end, and what of it is rounding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Payout {
+    /// Negative when the seller owes the bazaar
+    pub amount: Decimal,
+    /// Added to it (or taken off) so no small coins are needed; 0 for a bank transfer
+    pub rounding: Decimal,
+}
+
+/// The one calculation of a payout: sales minus commission (`sales`), minus the intake fee,
+/// plus what the cap gives back and what was paid before (`prepaid`), rounded for cash. A
+/// settled seller keeps the rounding of the settlement.
+pub fn payout_of(
+    rounding: Option<PayoutRounding>,
+    seller: Option<&EventSeller>,
+    sales: Decimal,
+    intake_fee: &IntakeFee,
+    fee_cap_credit: Decimal,
+    prepaid: Decimal,
+    by_transfer: bool,
+) -> Payout {
+    let exact = sales - intake_fee.total + fee_cap_credit + prepaid;
+    let rounding = match seller.filter(|seller| seller.payout_received) {
+        Some(seller) => seller.payout_rounding.unwrap_or_default(),
+        None if by_transfer => Decimal::ZERO,
+        None => rounding.map_or(Decimal::ZERO, |rule| rule.apply(exact) - exact),
+    };
+    Payout {
+        amount: exact + rounding,
+        rounding,
+    }
+}
+
+/// What a seller still has to pay when handing in, at a bazaar with prepaid fees: the fee for
+/// the items taken in, at most the cap, minus what was paid.
+pub fn prepaid_fee_due(fees: &SellerFees, intake_fee: &IntakeFee, prepaid: Decimal) -> Decimal {
+    if fees.intake_fee_mode != IntakeFeeMode::Prepaid {
+        return Decimal::ZERO;
+    }
+    let fee = fees
+        .max_fees_per_seller
+        .map_or(intake_fee.total, |cap| intake_fee.total.min(cap));
+    (fee - prepaid).max(Decimal::ZERO)
 }
 
 /// Commissions the seller paid at the desk for direct sales of the event so far.

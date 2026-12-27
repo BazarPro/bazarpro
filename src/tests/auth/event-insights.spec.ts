@@ -52,7 +52,7 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
     .first()
     .click();
   const receipt = page.getByTestId('receipt');
-  await expect(receipt.getByRole('listitem')).toHaveCount(2);
+  await expect(receipt.locator('ul').getByRole('listitem')).toHaveCount(2);
   const number = (await receipt.getByRole('heading').textContent())!.replace('Beleg ', '');
 
   // On paper only the receipt, without the seller's number and the cashier
@@ -81,7 +81,7 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
   await page.goto(`${base}/receipts`);
   await page.getByRole('searchbox').fill(number.toLowerCase());
   await expect(page.getByText('1 Beleg', { exact: true })).toBeVisible();
-  await expect(list.getByRole('link')).toContainText('1 storniert');
+  await expect(list).toContainText('1 storniert');
   await list.getByRole('link').click();
   await expect(receipt.getByText(/storniert am/)).toBeVisible();
 

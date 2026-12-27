@@ -2,46 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck, CalendarPlus, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { useNowPassing } from '../../hooks/useNowPassing';
 import { useChange } from '../../hooks/useChange';
 import { sharedLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
-import { useMutation, useQuery } from '../../lib/api/react';
-import type { Id } from '../../lib/api/types';
+import { useMutation } from '../../lib/api/react';
 import { downloadIcsEvent } from '../../lib/calendar';
 import { formatBerlinRange } from '../../shared/berlinTime';
-import { resolveEventFeatures } from '../../shared/eventFeatures';
-import {
-  bookable,
-  slotLabel,
-  type OpenSlot,
-  type OwnSlotBooking,
-  type ScheduledEvent,
-} from '../../shared/timeSlots';
+import { type OpenSlot, type OwnSlotBooking } from '../../shared/timeSlots';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { SlotGrid } from './SlotGrid';
+import { myBazaarPath } from '../../lib/myBazaarPath';
 import { SLOTS_HASH } from './slotsHash';
+import { useOwnSlots, type BookedEvent } from './useOwnSlots';
 
-type BookedEvent = ScheduledEvent & { _id: Id<'events'>; title: string; location: string };
-
-/** For the drop-off and the pickup: what the seller booked and what is open to them. */
-function useOwnSlots(event: BookedEvent) {
-  const { timeSlots, directSale } = resolveEventFeatures(event);
-  const data = useQuery(api.slots.forEvent, timeSlots ? { eventId: event._id } : 'skip');
-  const now = useNowPassing(data?.slots.map((slot) => slot.end) ?? []);
-  return (['dropoff', 'pickup'] as const).flatMap((purpose) => {
-    const slots = (data?.slots ?? []).filter((slot) => slot.purpose === purpose);
-    const booking = data?.mine.find((own) => own.purpose === purpose);
-    const booked = booking && slots.find((slot) => slot._id === booking.slotId);
-    const open = bookable(slots, now);
-    if (!open.length && !booked) return [];
-    return [{ purpose, label: slotLabel(purpose, directSale), booking, booked, open, now }];
-  });
-}
-
-/** Sellers book their time for the drop-off and the pickup on the page of the bazaar. */
+/** Sellers book their time for the drop-off and the pickup among their settings there. */
 export function SellerSlots({ event, excluded }: { event: BookedEvent; excluded: boolean }) {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const own = useOwnSlots(event).filter(({ booked }) => booked || !excluded);
@@ -126,7 +102,7 @@ function OwnSlot({
           </div>
           {label === 'pickup' && !booking?.arrived && (
             <Link
-              to={`/my-products/leftovers?event=${event._id}`}
+              to={myBazaarPath(event._id, 'leftovers')}
               className="mt-1 inline-block font-medium text-primary underline-offset-2 hover:underline"
             >
               {t('someoneElse')}

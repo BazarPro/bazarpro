@@ -47,13 +47,16 @@ test('time slots and further dates: create, book, reserve, check in', async ({ p
   await create('Abgabe', '1');
   await create('Einlass', '5');
 
-  // The seller books, changes and sees the booking on the page of the bazaar
+  // The dates are on the page of the bazaar; the seller books and changes in the mailbox
   const seller = await loginAs(page, SELLER);
   await seller.setViewportSize({ width: 390, height: 844 });
-  await seller.goto(`/public-events/${eventId}#zeitfenster`);
+  await seller.goto(`/public-events/${eventId}`);
   const dates = seller.getByRole('region', { name: 'Termine' });
   await expect(dates).toContainText('Kuchenannahme');
   await expect(dates).toContainText('Foyer');
+  // An old link to the slots leads on
+  await seller.goto(`/public-events/${eventId}#zeitfenster`);
+  await seller.waitForURL(`**/my-bazaars/${eventId}#zeitfenster`);
   const own = seller.getByRole('region', { name: 'Deine Zeitfenster' });
   await own.getByRole('button', { name: 'Abgabe: Zeit wählen' }).click();
   await own.getByRole('button', { name: /^14:00–14:30/ }).click();

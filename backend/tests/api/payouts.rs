@@ -362,14 +362,256 @@ async fn the_file_matches_the_settlement_and_pays_nobody(db: PgPool) {
     assert_ne!(reply.ok().body["value"]["messageId"], file["messageId"]);
 
     // In a file: the seller cannot switch to cash and be paid twice; the team corrects
-    // details, and then the seller is in the next file
+    // details when it knows that the file does not pay them, and then the seller is in the
+    // next file
     let reply = choose(&desk, second, None).await;
     assert_eq!(code(&reply), "payout.exported");
     assert_eq!(mine(&desk, second).await["locked"], "exported");
-    note(&desk, second, "transfer", account("Zwei", IBAN))
+    let reply = note(&desk, second, "transfer", account("Zwei", IBAN)).await;
+    assert_eq!(code(&reply), "payout.inFile");
+    desk.app
+        .mutation(
+            "payouts.setForSeller",
+            json!({
+                "eventId": desk.event, "sellerId": second, "method": "transfer",
+                "account": account("Zwei", IBAN), "notTransferred": true,
+            }),
+            Some(&desk.team),
+        )
         .await
         .ok();
     export(&desk, 1, 11.11, json!({})).await.ok();
+}
+
+async fn files(desk: &Desk) -> Value {
+    let args = json!({ "eventId": desk.event });
+    let reply = desk
+        .app
+        .query("payouts.getFiles", args, Some(&desk.team))
+        .await;
+    reply.ok().body["value"]["files"].clone()
+}
+
+/// "1 open 45, 2 booked 9" for everyone in the file
+fn payments(file: &Value) -> String {
+    file["payments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            format!(
+                "{} {} {}",
+                p["sellerNumber"],
+                p["state"].as_str().unwrap(),
+                p["amount"]
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+async fn on_file(desk: &Desk, action: &str, file: &Value, more: Value) -> Reply {
+    let mut args = json!({ "eventId": desk.event, "fileId": file["_id"] });
+    for (key, value) in more.as_object().unwrap() {
+        args[key] = value.clone();
+    }
+    desk.app
+        .mutation(&format!("payouts.{action}"), args, Some(&desk.team))
+        .await
+}
+
+async fn vendor(desk: &Desk, seller: Uuid) -> Value {
+    let args = json!({ "eventId": desk.event });
+    let name = "eventRoles.getVendorsForEvent";
+    let reply = desk.app.query(name, args, Some(&desk.team)).await.ok();
+    let vendors = reply.body["value"].as_array().unwrap().clone();
+    vendors
+        .into_iter()
+        .find(|vendor| vendor["_id"] == json!(seller))
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn booking_a_file_settles_everyone_the_bank_paid(db: PgPool) {
+    let desk = desk(&db).await;
+    sell(&desk, desk.seller, 50.0).await;
+    let failed = seller(&desk, "Falsche IBAN", 2, 10.0).await;
+    let later = seller(&desk, "Nachgebucht", 3, 20.0).await;
+    let cash = seller(&desk, "Bar", 4, 30.0).await;
+    for who in [desk.seller, failed, later] {
+        choose(&desk, who, Some(account("Wer", IBAN))).await.ok();
+    }
+    choose(&desk, cash, None).await.ok();
+    desk.item_of(desk.seller, "Rest", 5.0).await;
+    let (_, late) = desk.item_of(later, "Spät", 10.0).await;
+    let (_, item) = desk.item_of(later, "Weg", 10.0).await;
+    end(&desk, "1 hour").await;
+    export(&desk, 3, 72.0, json!({})).await.ok();
+
+    // On its way: open for the team, but not to be paid again
+    let row = vendor(&desk, desk.seller).await;
+    assert_eq!(row["paid"], false);
+    assert_eq!(row["payoutMethod"], "transfer");
+    assert_eq!(row["pendingTransfer"]["amount"], 45.0);
+    assert_eq!(row["itemsLeft"], 1);
+    assert!(vendor(&desk, cash).await["pendingTransfer"].is_null());
+
+    // An offline sale arrived after the file was made
+    exec!(
+        &db,
+        "UPDATE events SET end_date = now() + interval '1 hour'"
+    );
+    desk.sell(json!({ "eventProductId": late })).await.ok();
+    end(&desk, "1 hour").await;
+    let file = files(&desk).await[0].clone();
+    assert_eq!(payments(&file), "1 open 45.0, 2 open 9.0, 3 open 18.0");
+    assert_eq!(file["payments"][2]["payoutNow"], 27.0);
+
+    let reply = on_file(
+        &desk,
+        "bookFile",
+        &file,
+        json!({ "notTransferred": [failed] }),
+    )
+    .await;
+    assert_eq!(
+        reply.ok().body["value"],
+        json!({ "booked": 1, "changed": 1 })
+    );
+    let booked = files(&desk).await[0].clone();
+    assert_eq!(
+        payments(&booked),
+        "1 booked 45.0, 2 released 9.0, 3 open 18.0"
+    );
+    let row = vendor(&desk, desk.seller).await;
+    assert_eq!(
+        (&row["paid"], &row["paidByTransfer"]),
+        (&json!(true), &json!(true))
+    );
+    // The money says nothing about the items: they can still be handed over
+    assert_eq!(row["itemsLeft"], 1);
+    desk.app
+        .mutation(
+            "eventProducts.returnToSeller",
+            json!({ "eventId": desk.event, "sellerId": desk.seller }),
+            Some(&desk.team),
+        )
+        .await
+        .ok();
+    assert_eq!(vendor(&desk, desk.seller).await["itemsLeft"], 0);
+    let subjects: Vec<String> = desk.mails().await.into_iter().map(|(_, s)| s).collect();
+    assert!(
+        subjects.contains(&"Deine Abrechnung: Basar".to_owned()),
+        "{subjects:?}"
+    );
+    // Whom the bank did not pay goes into the next file, whose payout changed not yet
+    assert!(vendor(&desk, failed).await["pendingTransfer"].is_null());
+    export(&desk, 1, 9.0, json!({})).await.ok();
+    // Settling by hand closes it as well
+    let args = json!({ "eventId": desk.event, "vendorUserId": later, "keepItems": true });
+    desk.app
+        .mutation("eventSeller.settleVendor", args, Some(&desk.team))
+        .await
+        .ok();
+    assert_eq!(
+        payments(&files(&desk).await[1]),
+        "1 booked 45.0, 2 released 9.0, 3 booked 18.0"
+    );
+    let kept: String = scalar!(
+        &db,
+        "SELECT status::text FROM event_products WHERE id = $1",
+        item
+    );
+    assert_eq!(kept, "available");
+
+    // Booked by mistake
+    on_file(&desk, "reopenFile", &booked, json!({})).await.ok();
+    assert_eq!(
+        payments(&files(&desk).await[1]),
+        "1 open 45.0, 2 released 9.0, 3 open 18.0"
+    );
+    let row = vendor(&desk, desk.seller).await;
+    assert_eq!(row["paid"], false);
+    assert_eq!(row["pendingTransfer"]["amount"], 45.0);
+    // ... or never handed in at the bank
+    on_file(&desk, "discardFile", &booked, json!({})).await.ok();
+    assert!(vendor(&desk, desk.seller).await["pendingTransfer"].is_null());
+    assert_eq!(
+        payments(&files(&desk).await[1]),
+        "1 released 45.0, 2 released 9.0, 3 released 18.0"
+    );
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn only_the_organizer_books_and_only_own_files(db: PgPool) {
+    let desk = desk(&db).await;
+    sell(&desk, desk.seller, 50.0).await;
+    choose(&desk, desk.seller, Some(account("Wer", IBAN)))
+        .await
+        .ok();
+    end(&desk, "1 hour").await;
+    export(&desk, 1, 45.0, json!({})).await.ok();
+    let file = files(&desk).await[0]["_id"].clone();
+    let helper = fixtures::user(&db, "Hilfe").await;
+    fixtures::role(&db, desk.event, helper, "coorganizer").await;
+    let args = json!({ "eventId": desk.event, "fileId": file });
+    let session = fixtures::session(&db, helper).await;
+    let reply = desk
+        .app
+        .mutation("payouts.bookFile", args, Some(&session))
+        .await;
+    assert_eq!(code(&reply), "payout.bookOrganizerOnly");
+    let gone = json!({ "eventId": desk.event, "fileId": Uuid::new_v4() });
+    let reply = desk
+        .app
+        .mutation("payouts.bookFile", gone, Some(&desk.team))
+        .await;
+    assert_eq!(code(&reply), "payout.fileGone");
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn cash_is_rounded_and_transfers_are_exact(db: PgPool) {
+    let desk = desk(&db).await;
+    exec!(
+        &db,
+        "UPDATE events SET features = features || '{\"payoutRounding\": {\"step\": 0.5, \"mode\": \"down\"}}'"
+    );
+    sell(&desk, desk.seller, 10.99).await;
+    let cash = seller(&desk, "Bar", 2, 10.99).await;
+    choose(&desk, desk.seller, Some(account("Wer", IBAN)))
+        .await
+        .ok();
+    choose(&desk, cash, None).await.ok();
+    // 10.99 € less 10 %: 9.89 €
+    assert_eq!(vendor(&desk, desk.seller).await["payout"], 9.89);
+    let row = vendor(&desk, cash).await;
+    assert_eq!(
+        (&row["payout"], &row["payoutRounding"]),
+        (&json!(9.5), &json!(-0.39))
+    );
+    let args = json!({ "eventId": desk.event, "vendorUserId": cash });
+    desk.app
+        .mutation("eventSeller.settleVendor", args, Some(&desk.team))
+        .await
+        .ok();
+    // Kept as settled, whatever the setting says later
+    exec!(
+        &db,
+        "UPDATE events SET features = features - 'payoutRounding'"
+    );
+    let row = vendor(&desk, cash).await;
+    assert_eq!(
+        (&row["payout"], &row["payoutRounding"]),
+        (&json!(9.5), &json!(-0.39))
+    );
+    let args = json!({ "eventId": desk.event });
+    let name = "events.getEventFinancialSummary";
+    let summary = desk.app.query(name, args, Some(&desk.team)).await.ok();
+    let summary = &summary.body["value"];
+    // 21.98 € taken, 9.50 € handed out
+    assert_eq!(summary["cashInHandSoll"], 12.48);
+    assert_eq!(summary["totalPayoutRounding"], -0.39);
+    assert_eq!(summary["totalPendingTransfer"], 9.89);
 }
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
@@ -647,7 +889,16 @@ async fn bank_details_are_deleted_in_time(db: PgPool) {
 
     // Switched off by the organizer: gone the same night
     end(&desk, "1 day").await;
-    note(&desk, desk.seller, "transfer", account("Seller", IBAN))
+    // The money is in a file already: only with the word that the bank did not carry it out
+    desk.app
+        .mutation(
+            "payouts.setForSeller",
+            json!({
+                "eventId": desk.event, "sellerId": desk.seller, "method": "transfer",
+                "account": account("Seller", IBAN), "notTransferred": true
+            }),
+            Some(&desk.team),
+        )
         .await
         .ok();
     exec!(

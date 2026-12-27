@@ -1,18 +1,19 @@
 import { Notice } from '../../../../../components/ui/notice';
 import { ConfirmDialog } from '../../../../../components/ui/confirm-dialog';
 import { useState } from 'react';
-import { Banknote, Gift, Info, Landmark, PackageOpen, SearchX } from 'lucide-react';
+import { ArrowRight, Banknote, Gift, HandHelping, Info, Landmark, PackageOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../../../components/ui/button';
 import { Checkbox } from '../../../../../components/ui/checkbox';
 import { Label } from '../../../../../components/ui/label';
 import { Switch } from '../../../../../components/ui/switch';
 import { SettlementSums } from '../../../../../components/sellers/SettlementSums';
 import { dateLocale } from '../../../../../i18n/format';
-import { formatPrice } from '../../../../../lib/utils';
-import type { PayoutMethod, VendorWithCalculations } from '../../../../../lib/api/types';
-import { Trans, useTranslation } from 'react-i18next';
-
-const MAX_LISTED_ITEMS = 6;
+import { formatDateTimeDE, formatPrice } from '../../../../../lib/utils';
+import { goesByTransfer } from '../../../../../lib/sellerWork';
+import type { VendorWithCalculations } from '../../../../../lib/api/types';
+import { useTranslation } from 'react-i18next';
+import { ItemsBack, type ItemBack } from './ItemsBack';
 
 /** "17:00" today, with the day when the bazaar goes on longer */
 function endTime(end: number) {
@@ -29,7 +30,7 @@ interface VendorSettlementProps {
   vendor: VendorWithCalculations;
   commissionPercent: number;
   /** Unsold items still at the bazaar: back to the seller, or a donation they released (#423) */
-  itemsToReturn: { _id: string; title: string; donationReleased?: boolean; missing?: boolean }[];
+  itemsToReturn: ItemBack[];
   soldCount: number;
   returnedCount: number;
   donatedCount?: number;
@@ -46,13 +47,18 @@ interface VendorSettlementProps {
   runningUntil?: number;
   /** Items this settlement returned, which taking it back can put on sale again */
   restorableCount?: number;
-  /** How the seller gets the money, where the bazaar offers transfers */
-  payoutMethod?: PayoutMethod;
+  /** Items without money: for who gets it by transfer and picks up the rest in person */
+  onReturn?: (donatedProductIds: string[]) => Promise<void>;
+  /** The money went out from the bazaar's account; the items stay as they are */
+  onTransferred?: () => Promise<void>;
+  /** The files for the bank, for whoever may see them */
+  transfersPath?: string;
 }
 
 /**
- * Settling a seller at the end of the bazaar: hand back the unsold items, pay out the
- * sales minus commission and intake fee, done. One confirmation for both.
+ * Settling a seller at the end of the bazaar. In cash both happen at once: hand back the unsold
+ * items, pay out the sales minus the fees, one confirmation. By transfer the money comes days
+ * later: the items go back on their own, and the page says loudly not to pay in cash.
  */
 export function VendorSettlement({
   vendor,
@@ -68,7 +74,9 @@ export function VendorSettlement({
   onUndo,
   runningUntil,
   restorableCount = 0,
-  payoutMethod,
+  onReturn,
+  onTransferred,
+  transfersPath,
 }: VendorSettlementProps) {
   const { t } = useTranslation('organizer');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -81,8 +89,8 @@ export function VendorSettlement({
   // With an intake fee and few sales the seller pays the bazaar instead
   const owes = vendor.payout < -0.005;
   const amount = formatPrice(Math.abs(vendor.payout));
-  const byTransfer =
-    vendor.payout > 0.005 && (vendor.paid ? !!vendor.paidByTransfer : payoutMethod === 'transfer');
+  const viaBank = goesByTransfer(vendor);
+  const byTransfer = viaBank || (vendor.paid && vendor.payout > 0.005 && !!vendor.paidByTransfer);
   const PayoutIcon = byTransfer ? Landmark : Banknote;
   const settledText =
     vendor.payout > 0.005
@@ -91,6 +99,17 @@ export function VendorSettlement({
         ? t('settle.feeReceived', { amount, name })
         : t('settle.nothing');
   const hasMoney = Math.abs(vendor.payout) > 0.005;
+
+  const returnButton = onReturn && (
+    <Button
+      variant="soft"
+      className="mt-4 h-auto min-h-10 whitespace-normal"
+      disabled={isSubmitting || disconnected}
+      onClick={() => void onReturn(donations.map((item) => item._id))}
+    >
+      <HandHelping className="h-4 w-4" /> {t('settle.returnNow', { count: unsoldItems.length })}
+    </Button>
+  );
 
   if (vendor.paid) {
     return (
@@ -102,6 +121,13 @@ export function VendorSettlement({
             `, ${t('team.settleDonated', { ns: 'leftovers', count: donatedCount })}`}
           .
         </Notice>
+        {onReturn && unsoldItems.length > 0 && (
+          <section className="rounded-xl border bg-background p-4">
+            <h3 className="mb-2 font-semibold">{t('settle.returnTitle')}</h3>
+            <ItemsBack name={name} itemsToReturn={itemsToReturn} donations={donations} />
+            {returnButton}
+          </section>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -192,12 +218,85 @@ export function VendorSettlement({
     );
   }
 
+  if (viaBank) {
+    const pending = vendor.pendingTransfer;
+    return (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section
+          className="rounded-xl border-2 border-primary/30 bg-background p-4"
+          data-testid="by-transfer"
+        >
+          <h3 className="mb-2 flex items-center gap-2 font-semibold">
+            <Landmark aria-hidden className="h-5 w-5 text-primary" />
+            {t(pending ? 'settle.onTheWay' : 'settle.goesToAccount')}
+          </h3>
+          <Notice variant="warning" title={t('settle.notInCash')} className="mb-3">
+            {pending
+              ? t('settle.inFile', {
+                  time: formatDateTimeDE(pending.exportedAt),
+                  amount: formatPrice(pending.amount),
+                })
+              : t('settle.notInFile')}
+          </Notice>
+          <SettlementSums vendor={vendor} soldCount={soldCount} percent={commissionPercent} />
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {transfersPath && (
+              <Button asChild variant={pending ? 'default' : 'outline'} size="sm">
+                <Link to={transfersPath}>
+                  {t(pending ? 'settle.bookFile' : 'settle.openTransfers')}
+                  <ArrowRight aria-hidden className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+            {!pending && onTransferred && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isSubmitting || disconnected}
+                onClick={() => setConfirmOpen(true)}
+              >
+                {t('settle.transferredMyself')}
+              </Button>
+            )}
+          </div>
+        </section>
+        <section className="rounded-xl border bg-background p-4">
+          <h3 className="mb-2 flex items-center gap-2 font-semibold">
+            <PackageOpen aria-hidden className="h-5 w-5 text-primary" />
+            {t('settle.returnTitle')}
+          </h3>
+          <ItemsBack name={name} itemsToReturn={itemsToReturn} donations={donations} />
+          {unsoldItems.length > 0 && runningUntil !== undefined && (
+            <p className="mt-3 text-sm text-warning-soft-foreground">
+              {t('settle.running', { time: endTime(runningUntil) })}
+            </p>
+          )}
+          {unsoldItems.length > 0 && returnButton}
+        </section>
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title={t('settle.transferredTitle', { amount, name })}
+          description={t('settle.transferredText', { name })}
+          confirmLabel={t('settle.transferredConfirm')}
+          loading={isSubmitting}
+          disabled={disconnected}
+          onConfirm={async (e) => {
+            e.preventDefault();
+            await onTransferred?.();
+            setConfirmOpen(false);
+          }}
+        />
+      </div>
+    );
+  }
+
   const returnCount = itemsToReturn.length;
   const stillOnSale = runningUntil !== undefined && unsoldItems.length > 0;
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Step 1: hand back */}
         <section className="rounded-xl border bg-background p-4">
           <h3 className="mb-2 flex items-center gap-2 font-semibold">
@@ -206,65 +305,7 @@ export function VendorSettlement({
             </span>
             {t('settle.returnTitle')}
           </h3>
-          {returnCount === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('settle.nothingToReturn')}</p>
-          ) : (
-            <>
-              <p className="text-sm">
-                <Trans
-                  i18nKey="settle.goBack"
-                  ns="organizer"
-                  count={returnCount}
-                  values={{ count: returnCount, name }}
-                  components={{ b: <b /> }}
-                />
-              </p>
-              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                {itemsToReturn.slice(0, MAX_LISTED_ITEMS).map((item) => (
-                  <li key={item._id} className="flex items-center gap-2">
-                    {item.missing ? (
-                      <SearchX className="h-3.5 w-3.5 shrink-0 text-warning-soft-foreground" />
-                    ) : (
-                      <PackageOpen className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">{item.title}</span>
-                    {item.missing && (
-                      <span className="shrink-0 text-warning-soft-foreground">
-                        {t('missing.short')}
-                      </span>
-                    )}
-                  </li>
-                ))}
-                {returnCount > MAX_LISTED_ITEMS && (
-                  <li>{t('settle.more', { count: returnCount - MAX_LISTED_ITEMS })}</li>
-                )}
-              </ul>
-            </>
-          )}
-          {donations.length > 0 && (
-            <div className="mt-3 border-t pt-3" data-testid="settle-donations">
-              <p className="text-sm">
-                <Trans
-                  i18nKey="team.settleStay"
-                  ns="leftovers"
-                  count={donations.length}
-                  values={{ count: donations.length }}
-                  components={{ b: <b /> }}
-                />
-              </p>
-              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                {donations.slice(0, MAX_LISTED_ITEMS).map((item) => (
-                  <li key={item._id} className="flex items-center gap-2">
-                    <Gift className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.title}</span>
-                  </li>
-                ))}
-                {donations.length > MAX_LISTED_ITEMS && (
-                  <li>{t('settle.more', { count: donations.length - MAX_LISTED_ITEMS })}</li>
-                )}
-              </ul>
-            </div>
-          )}
+          <ItemsBack name={name} itemsToReturn={itemsToReturn} donations={donations} />
         </section>
 
         {/* Step 2: pay out */}
@@ -273,9 +314,7 @@ export function VendorSettlement({
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">
               2
             </span>
-            {owes
-              ? t('settle.collectFee')
-              : t(byTransfer ? 'settle.transferTitle' : 'settle.payOut')}
+            {t(owes ? 'settle.collectFee' : 'settle.payOut')}
           </h3>
           <SettlementSums vendor={vendor} soldCount={soldCount} percent={commissionPercent} />
         </section>
@@ -321,7 +360,6 @@ export function VendorSettlement({
                 {settledText}
               </li>
             </ul>
-            {byTransfer && <Notice>{t('settle.transferFirst')}</Notice>}
             {stillOnSale && (
               <Notice
                 variant="warning"

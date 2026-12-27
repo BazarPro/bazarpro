@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::docs;
 use super::event_roles::{Permission, require_any_permission, require_team};
+use super::notifications::{self, Area};
 use super::sales;
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
@@ -238,7 +239,43 @@ async fn save(ctx: &mut Ctx, args: SaveArgs) -> AppResult<()> {
     }
     ctx.touch(Topic::Event(event_id));
     if args.audience == Audience::Seller {
+        mark_unread(ctx, event_id, seller, !text.is_empty()).await?;
         ctx.touch(Topic::User(seller));
+    }
+    Ok(())
+}
+
+/// Tags the marker of a note among those of the messages
+const NOTE_NOTICE: &str = "sellerNote";
+
+/// One marker for the note at the seller's bazaar, however often it is rewritten; a note taken
+/// back takes it along. Walk-in sellers cannot sign in and get none.
+async fn mark_unread(ctx: &mut Ctx, event: Uuid, seller: Uuid, written: bool) -> AppResult<()> {
+    sql_exec!(
+        ctx.conn(),
+        "DELETE FROM unread_notices
+         WHERE user_id = $1 AND area = 'messages' AND event_id = $2 AND reason = $3",
+        seller,
+        event,
+        NOTE_NOTICE
+    );
+    let has_account: bool = sql_scalar!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT managed_by_event_id IS NULL AND status IS DISTINCT FROM 'deleted'
+                AND status IS DISTINCT FROM 'banned'
+         FROM users WHERE id = $1",
+        seller
+    );
+    if written && has_account {
+        notifications::add_tagged_notice(
+            ctx,
+            seller,
+            Area::Messages,
+            Some(event),
+            Some(NOTE_NOTICE),
+        )
+        .await?;
     }
     Ok(())
 }

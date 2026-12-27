@@ -163,6 +163,25 @@ impl T {
     }
 }
 
+const OWN_BAZAARS: &str = "/my-bazaars/";
+
+/// The page of a bazaar for those who take part in it: messages, notes and own settings. In
+/// a mail to somebody without account it turns into the public page (`prepare`).
+pub fn own_bazaar_path(event: Uuid) -> String {
+    format!("{OWN_BAZAARS}{event}")
+}
+
+/// Walk-in sellers cannot sign in, so their mails lead to the public page of the bazaar.
+fn without_login(link: Link) -> Link {
+    match link.path.strip_prefix(OWN_BAZAARS) {
+        Some(rest) => Link {
+            path: format!("/public-events/{}", rest.split('#').next().unwrap_or(rest)),
+            ..link
+        },
+        None => link,
+    }
+}
+
 /// "12,50 €"
 pub fn format_euro(amount: Decimal) -> String {
     format!("{:.2} €", amount.cents()).replace('.', ",")
@@ -355,7 +374,11 @@ fn prepare(
 ) -> Option<NotificationMail> {
     let locale = recipient.locale.unwrap_or_default();
     let t = T(locale);
-    let mail = content(t);
+    let mut mail = content(t);
+    if recipient.managed_by_event_id.is_some() {
+        mail.link = mail.link.map(without_login);
+        mail.more = mail.more.map(without_login);
+    }
     let to = address(recipient, mail.moderation)?;
     if !wants_email(&recipient.notification_prefs, mail.category) {
         return None;

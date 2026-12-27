@@ -15,7 +15,9 @@ use super::docs::{self, User};
 use super::event_exclusions::{Exclusion, exclusions_of_event};
 use super::features::label_mark;
 use super::fee_groups::{self, Membership};
+use super::fee_payments;
 use super::labels::seller_sort_codes;
+use super::payouts::{self, PendingTransfer};
 use super::sales::{self, IntakeFee};
 use super::seller_records::{keeps_seller_record, with_snapshot};
 use crate::error::{AppError, AppResult};
@@ -611,7 +613,8 @@ pub async fn is_paid_out(conn: &mut PgConnection, event: Uuid, vendor: Uuid) -> 
 /// Like `is_paid_out`, for handing items over. The night after the bazaar the cron returns what
 /// is left and settles sellers without money (`settle_sellers_without_money`), but nobody has
 /// handed them anything yet: with such items still there, a settlement without sales, fees and
-/// payout is not final, as giving the items back changes nothing in it.
+/// payout is not final, as giving the items back changes nothing in it. The same goes for money
+/// that went to the seller's account: nobody met them for it.
 pub async fn is_handover_closed(
     conn: &mut PgConnection,
     event: Uuid,
@@ -623,6 +626,7 @@ pub async fn is_handover_closed(
         "SELECT EXISTS (
            SELECT 1 FROM event_sellers s
            WHERE s.event_id = $1 AND s.user_id = $2 AND s.payout_received
+             AND NOT s.paid_by_transfer
              AND NOT (s.commission_fee = 0 AND s.payout_amount = 0
                AND COALESCE(s.intake_fee, 0) = 0
                AND NOT EXISTS (SELECT 1 FROM purchases pu
@@ -691,15 +695,31 @@ pub struct VendorWithCalculations {
     pub intake_fee: IntakeFee,
     /// Fees above the cap (maxFeesPerSeller) the seller gets back
     pub fee_cap_credit: Decimal,
-    /// Sales minus commission and intake fee, plus the cap credit; negative when the seller
-    /// owes the bazaar
+    /// Fees paid when handing in (`fee_payments`); part of the payout
+    pub prepaid_fee: Decimal,
+    /// What is still to be paid of them, at a bazaar with prepaid fees
+    pub prepaid_fee_due: Decimal,
+    /// Sales minus commission and intake fee, plus the cap credit and the prepaid fee, with
+    /// `payout_rounding`; negative when the seller owes the bazaar
     pub payout: Decimal,
+    /// Added to the payout in cash (or taken off), so it needs no small coins
+    pub payout_rounding: Decimal,
     /// Direct sales: what the seller got from the buyers and keeps, so it is not in the payout
     pub received_directly: Decimal,
     pub paid: bool,
     /// Paid out by bank transfer instead of cash
     pub paid_by_transfer: bool,
+    /// How the seller wants the money, where the bazaar offers transfers; missing: not chosen
+    pub payout_method: Option<payouts::Method>,
+    /// In a file for the bank that nobody booked yet: must not be paid another way
+    pub pending_transfer: Option<PendingTransfer>,
     pub settlement: Settlement,
+    /// Items still to be handed in
+    pub items_announced: i64,
+    /// Unsold items still at the bazaar
+    pub items_left: i64,
+    /// Items only the night's cron marked as returned, while they may still be there
+    pub items_unconfirmed: i64,
     /// Sales to pay out or fees to collect, settled already or not: these sellers count in
     /// the progress of the settlement
     pub has_money: bool,
@@ -737,6 +757,14 @@ pub struct VendorWithCalculations {
 }
 
 impl VendorWithCalculations {
+    /// The money is or will be in a file for the bank: nobody pays it out at the table
+    pub fn goes_by_transfer(&self) -> bool {
+        !self.paid
+            && (self.pending_transfer.is_some()
+                || (self.payout_method == Some(payouts::Method::Transfer)
+                    && self.payout > Decimal::ZERO))
+    }
+
     fn seen_with(self, view: SellerView) -> Self {
         let seller = Self {
             user: view.user(self.user),
@@ -755,6 +783,9 @@ impl VendorWithCalculations {
             },
             fee_cap_credit: Decimal::ZERO,
             payout: Decimal::ZERO,
+            payout_rounding: Decimal::ZERO,
+            payout_method: None,
+            pending_transfer: None,
             received_directly: Decimal::ZERO,
             gross_revenue: Decimal::ZERO,
             total_discount: Decimal::ZERO,
@@ -815,6 +846,13 @@ pub async fn load_vendors_with_calculations(
         event_id
     );
 
+    let mut prepaid = fee_payments::paid_by_seller(ctx.conn(), event_id, None).await?;
+    let mut methods = if features.bank_transfer {
+        payouts::chosen_methods(ctx.conn(), event_id).await?
+    } else {
+        HashMap::new()
+    };
+    let mut transfers = payouts::pending_transfers(ctx.conn(), event_id, None).await?;
     let sells = super::event_seller::sellers_of_event(ctx.conn(), event_id).await?;
 
     let mut exclusions = exclusions_of_event(ctx.conn(), event_id).await?;
@@ -922,19 +960,43 @@ pub async fn load_vendors_with_calculations(
             (None, _) => None,
         };
         let items = handed_in.get(&vendor).copied().unwrap_or_default();
-        let intake_fee = sales::intake_fee_of(&fees, seller.as_ref(), items.accepted);
+        let intake_fee = sales::intake_fee_of(
+            &fees,
+            seller.as_ref(),
+            items.accepted,
+            purchases.len() as i64,
+        );
         let fee_cap_credit =
             sales::fee_cap_credit_of(&fees, seller.as_ref(), commission, &intake_fee);
-        let payout = sales_payout - intake_fee.total + fee_cap_credit;
+        let prepaid_fee = prepaid.remove(&vendor).unwrap_or_default();
+        let payout_method = methods.remove(&vendor);
+        let sales::Payout {
+            amount: payout,
+            rounding: payout_rounding,
+        } = sales::payout_of(
+            features.payout_rounding,
+            seller.as_ref(),
+            sales_payout,
+            &intake_fee,
+            fee_cap_credit,
+            prepaid_fee,
+            payout_method == Some(payouts::Method::Transfer),
+        );
         // Direct sales were paid to the seller at the item: no money of the bazaar's
         let has_money = payout.abs() >= Decimal::new(5, 3)
-            || !intake_fee.total.is_zero()
+            // Paid when handing in: settled then
+            || (!intake_fee.total.is_zero() && prepaid_fee.is_zero())
             || purchases.iter().any(|p| !p.direct_sale);
+        let paid_by_transfer = seller
+            .as_ref()
+            .is_some_and(|seller| paid && seller.paid_by_transfer);
+        // Who was settled in person took the items along; see `is_handover_closed`
+        let handed_over = paid && !paid_by_transfer && (has_money || !commission.is_zero());
         let settlement = if paid {
             Settlement::Settled
         } else if has_money {
             Settlement::Due
-        } else if items.left > 0 {
+        } else if items.left > 0 || items.unconfirmed > 0 {
             Settlement::ItemsLeft
         } else if items.accepted > 0 || !purchases.is_empty() {
             Settlement::Clear
@@ -947,13 +1009,23 @@ pub async fn load_vendors_with_calculations(
             commission,
             intake_fee,
             fee_cap_credit,
+            prepaid_fee,
+            prepaid_fee_due: if paid {
+                Decimal::ZERO
+            } else {
+                sales::prepaid_fee_due(&fees, &intake_fee, prepaid_fee)
+            },
             payout,
+            payout_rounding,
             received_directly,
             paid,
-            paid_by_transfer: seller
-                .as_ref()
-                .is_some_and(|seller| paid && seller.paid_by_transfer),
+            paid_by_transfer,
+            payout_method,
+            pending_transfer: transfers.remove(&vendor),
             settlement,
+            items_announced: items.announced,
+            items_left: items.left,
+            items_unconfirmed: if handed_over { 0 } else { items.unconfirmed },
             has_money,
             gross_revenue,
             total_discount: gross_revenue - total_revenue,

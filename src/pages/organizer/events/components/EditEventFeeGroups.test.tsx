@@ -96,7 +96,7 @@ describe('EditEventFeeGroups', () => {
     // The same fields as every other group, and what it takes to get there
     fireEvent.change(screen.getByLabelText('Ab'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Was zählt'), { target: { value: 'true' } });
-    fireEvent.change(screen.getByLabelText('Annahmegebühr'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Artikelgebühr'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Max. Artikel'), { target: { value: '40' } });
     expect(current[2]).toMatchObject({
       minimum: 3,

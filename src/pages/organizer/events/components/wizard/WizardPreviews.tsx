@@ -56,12 +56,19 @@ import {
 } from '../../../../../lib/sellerFees';
 import { commissionOf } from '../../../../../shared/commission';
 import type { FeeGroup } from '../../../../../shared/feeGroups';
+import type { IntakeFeeMode } from '../../../../../shared/eventFeatures';
 import { cn, formatDateRangeDE, formatPrice } from '../../../../../lib/utils';
 import { categoryFieldText } from '../../../../../i18n/categoryFields';
 import { useRequirableFields } from '../../../../../hooks/useCategoryFields';
 import { formatEventPlace } from '../../../../../shared/eventJsonLd';
 import { MAX_DISCOUNT_PERCENT } from '../../../../../shared/eventFeatures';
 import { eventCategoryNames } from '../../../../../i18n/categories';
+
+const INTAKE_FEE_TEXT = {
+  accepted: 'wizard.preview.intakePerItem',
+  sold: 'wizard.preview.intakePerItemSold',
+  prepaid: 'wizard.preview.intakePerItemPrepaid',
+} as const;
 
 /*
  * Previews of the creation wizard: next to each step they show what buyers and sellers
@@ -106,6 +113,7 @@ interface WizardValues {
     labelMark?: LabelMark;
     minCommission?: number;
     intakeFee?: number;
+    intakeFeeMode?: IntakeFeeMode;
     maxFeesPerSeller?: number;
     feeGroups?: FeeGroup[];
     privateSellersOnly?: boolean;
@@ -584,7 +592,9 @@ export function FeesPreview({ type }: { type?: EventType }) {
         )}
         {intakeFee > 0 && (
           <p className="text-xs text-muted-foreground animate-in fade-in duration-300">
-            {t('wizard.preview.intakePerItem', { fee: `${formatPrice(intakeFee)} €` })}
+            {t(INTAKE_FEE_TEXT[values.features?.intakeFeeMode ?? 'accepted'], {
+              fee: `${formatPrice(intakeFee)} €`,
+            })}
           </p>
         )}
         {cap !== undefined && (

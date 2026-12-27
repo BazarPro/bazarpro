@@ -36,7 +36,11 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await expect(organizer.getByRole('dialog')).toHaveCount(0);
 
   const seller = await loginAs(page, SELLER);
-  await seller.goto(`/public-events/${eventId}`);
+  await seller.goto(`/my-bazaars/${eventId}?view=settings`);
+  // The fees stay on the page of the bazaar
+  const terms = await seller.context().newPage();
+  await terms.goto(`/public-events/${eventId}`);
+  const group = terms.getByTestId('my-fee-group');
   const mine = seller.getByRole('region', { name: 'Mithelfen' });
   await mine.getByRole('button', { name: /^Mithelfen/ }).click();
   // The bazaar runs for days with shifts on each: the last ones are folded away
@@ -54,7 +58,7 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await expect(release).toHaveCount(0);
   await join.click();
   await expect(mine.getByText('Zugesagt')).toBeVisible();
-  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Helferbonus');
+  await expect(group).not.toContainText('Helferbonus');
   // Signed up alone: no rights until the organizer releases them
   const management = `/events/view/${eventId}/products?tab=sold`;
   await expect(seller.getByText('Zugesagt')).toBeVisible();
@@ -72,13 +76,11 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await helper.close();
   await confirm.click();
   await expect(dialog.getByText('Bestätigt', { exact: true })).toBeVisible();
-  await expect(seller.getByTestId('my-fee-group')).toContainText(
-    'Deine Gruppe: Helferbonus ab 1 Schicht'
-  );
+  await expect(group).toContainText('Deine Gruppe: Helferbonus ab 1 Schicht');
   await expect(leave).toHaveCount(0);
   await dialog.getByRole('button', { name: /Weitere Aktionen/ }).click();
   await organizer.getByRole('menuitem', { name: 'Bestätigung aufheben' }).click();
-  await expect(seller.getByTestId('my-fee-group')).not.toContainText('Helferbonus');
+  await expect(group).not.toContainText('Helferbonus');
   await expect(leave).toBeVisible();
 
   // The same page appoints the volunteer for the checkout
@@ -148,7 +150,7 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
 
   const seller = await loginAs(page, SELLER);
   await seller.setViewportSize({ width: 375, height: 812 });
-  await seller.goto(`/public-events/${eventId}`);
+  await seller.goto(`/my-bazaars/${eventId}?view=settings`);
   const mine = seller.getByRole('region', { name: 'Mithelfen' });
   await mine.getByRole('button', { name: /^Mithelfen/ }).click();
   await expect(mine.getByText('Kuchenspende')).toBeVisible();

@@ -33,6 +33,28 @@ describe('figuresPhase (#431)', () => {
   });
 });
 
+describe('the intake step', () => {
+  const intake = (over: boolean, waiting: number) =>
+    organizerStepStates({
+      now: 10 * HOUR,
+      startDate: HOUR,
+      endDate: over ? 9 * HOUR : 11 * HOUR,
+      intakeStarts: 0,
+      promoted: true,
+      sellers: 5,
+      toSettle: 2,
+      settled: 0,
+      products: 8,
+      waiting,
+    }).intake;
+  it('has nothing open after the bazaar: what was never handed in does not come any more', () => {
+    expect(intake(false, 3).done).toBe(false);
+    expect(intake(true, 3)).toMatchObject({ done: true, lapsed: true });
+    // Nobody handed anything in: not done, and no reproach either
+    expect(intake(true, 8)).toMatchObject({ done: false, lapsed: true });
+  });
+});
+
 describe('the settlement step', () => {
   it('is due after the bazaar while a seller with money is open', () => {
     expect(step(true, 2, 1)).toEqual({ done: false, current: true });

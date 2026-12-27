@@ -87,6 +87,11 @@ export function useNavigation({
     api.reservations.getMine,
     role === 'participant' ? {} : 'skip'
   );
+  // On a phone the mailbox takes the place of the search once there is a bazaar
+  const ownBazaars = useQuery(
+    api.events.getMyRegisteredEvents,
+    role === 'participant' ? {} : 'skip'
+  );
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -106,12 +111,16 @@ export function useNavigation({
   const overview: NavItem = { icon: Home, label: t('menu.overview'), page: '/' };
 
   const participantItems: NavItem[] = [
+    { ...overview, tab: true },
     {
-      ...overview,
-      // The own bazaars are on the overview: messages of organizers and being excluded
+      icon: Inbox,
+      label: t('menu.myBazaars'),
+      tabLabel: t('menu.events'),
+      page: '/my-bazaars',
+      // Messages of the organizers, and being excluded or the answer to an application
       badge: (notices?.messages ?? 0) + (notices?.participation ?? 0),
       badgeLabel: 'notifications',
-      tab: true,
+      tab: !!ownBazaars?.length,
     },
     {
       icon: Package,
@@ -139,7 +148,7 @@ export function useNavigation({
       label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),
       tabLabel: isSingle ? t('menu.events') : t('menu.find'),
       page: '/browse-events',
-      tab: true,
+      tab: !ownBazaars?.length,
       onboardingId: 'sidebar-events-search',
     },
   ];
@@ -272,7 +281,10 @@ export function useNavigation({
                 icon: Banknote,
                 label: t('menu.cash'),
                 page: `/events/view/${eventId}/cash`,
-                alsoActiveOn: [`/events/view/${eventId}/receipts`],
+                alsoActiveOn: [
+                  `/events/view/${eventId}/receipts`,
+                  `/events/view/${eventId}/transfers`,
+                ],
                 tab: ended || !allows('sale'),
                 current: at('settle'),
               },

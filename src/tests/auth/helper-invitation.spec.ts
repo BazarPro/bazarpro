@@ -60,11 +60,12 @@ test('an invited helper joins without selling and sees only what they may do', a
   await expect(row).toContainText('Helfer');
   await expect(row).not.toContainText(/Nr\.|€/);
   await row.click();
-  await expect(details(page).getByText('Hilft mit, verkauft nicht')).toBeVisible();
-  await expect(details(page).getByRole('heading', { name: 'Abrechnung' })).toHaveCount(0);
+  await expect(page.getByText('Hilft mit, verkauft nicht')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Abrechnung' })).toHaveCount(0);
 
   // Only the cash desk from now on
-  await details(page).getByRole('button', { name: 'Helfer-Rechte ändern' }).click();
+  await page.getByRole('button', { name: /^Weitere Aktionen für/ }).click();
+  await page.getByRole('menuitem', { name: 'Helfer-Rechte ändern' }).click();
   const rights = page.getByRole('alertdialog').or(page.getByRole('dialog')).last();
   for (const right of ['Warenannahme', 'Rückgabe', 'Abrechnung', 'Kassensturz', 'Verkäuferdaten']) {
     await rights.getByRole('checkbox', { name: new RegExp(`^${right}`) }).click();
@@ -100,7 +101,7 @@ test('an invited helper joins without selling and sees only what they may do', a
 test('a seller without an account goes on with their own', async ({ page }, testInfo) => {
   const { eventId, walkInId, title } = createShowcase(testInfo, 'EigenesKonto');
   await login(page, ORGANIZER);
-  await page.goto(`/events/view/${eventId}/products?vendor=${walkInId}`);
+  await page.goto(`/events/view/${eventId}/sellers/${walkInId}`);
   await page.getByRole('button', { name: 'Weitere Aktionen für Erika Muster' }).click();
   await page.getByRole('menuitem', { name: 'Zu eigenem Konto einladen' }).click();
   await details(page).getByLabel('E-Mail-Adresse').fill(OTHER_BUYER);

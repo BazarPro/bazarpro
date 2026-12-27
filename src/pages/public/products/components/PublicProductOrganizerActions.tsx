@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { sellerPath } from '../../../../lib/sellerPath';
 import { usePendingChanges } from '../../../../lib/pendingChanges';
 import { useQuery } from '../../../../lib/api/react';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
@@ -59,7 +60,7 @@ export function PublicProductOrganizerActions({
         <div className="rounded-xl bg-muted/60 p-3 text-sm space-y-1.5">
           <button
             type="button"
-            onClick={() => navigate(`/events/view/${eventId}/products?vendor=${ep.vendor!._id}`)}
+            onClick={() => navigate(sellerPath(eventId, ep.vendor!._id))}
             className="flex items-start gap-2 text-left group"
           >
             <User className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />

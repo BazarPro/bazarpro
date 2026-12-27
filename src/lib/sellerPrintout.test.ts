@@ -81,7 +81,7 @@ describe('seller printouts', () => {
     expect(settlementRows(printout())).toEqual([
       ['Verkauft (1 Artikel)', '20,00 €'],
       ['Provision (10 %)', '-2,00 €'],
-      ['Annahmegebühr (3 × 0,50 €)', '-1,50 €'],
+      ['Artikelgebühr (3 × 0,50 €)', '-1,50 €'],
     ]);
     expect(settlementTotal(printout())).toEqual(['Auszahlung', '16,50 €']);
   });

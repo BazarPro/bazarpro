@@ -12,7 +12,8 @@ import {
 
 /**
  * Payouts by bank transfer (#421) and the prints for cash (#429): a seller gives an IBAN, the
- * team gets one file for the bank, labels and a signature list. Only settling pays anybody.
+ * team gets one file for the bank, labels and a signature list. Who is in the file counts as
+ * settled once it is booked.
  */
 
 test.beforeAll(() => {
@@ -52,7 +53,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
 
   // The seller sees the own IBAN in full
   const seller = await loginAs(page, RETURN_SELLER);
-  await seller.goto(`/public-events/${eventId}`);
+  await seller.goto(`/my-bazaars/${eventId}#auszahlung`);
   const choice = seller.getByTestId('own-payout-choice');
   await choice.getByRole('radio', { name: /Überweisung/ }).click();
   await choice.getByLabel('Kontoinhaber').fill('Söhne & Müller');
@@ -72,11 +73,12 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   // After the bazaar: one seller by transfer, the other one undecided
   runBackend('seed.endEvent', { eventId, hoursAgo: 2 });
   await page.goto(`/events/view/${eventId}/cash`);
-  const card = page.getByRole('region', { name: 'Auszahlungen vorbereiten' });
+  const card = page.getByRole('region', { name: 'Verkäufer abrechnen' });
   await expect(card).toContainText('1 Verkäufer fehlt hier');
   await card.scrollIntoViewIfNeeded();
   await shot(page, 'card');
-  await card.getByRole('button', { name: 'Datei für die Bank' }).click();
+  await card.getByRole('link', { name: 'Zu den Überweisungen' }).click();
+  await page.getByRole('button', { name: 'Datei für die Bank' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByTestId('payout-figures')).toContainText('1 Überweisung');
   await expect(dialog).toContainText('1 Verkäufer fehlt hier');
@@ -104,13 +106,21 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   expect(xml).toContain('<Nm>Soehne + Mueller</Nm>');
   expect(xml).toContain(`<IBAN>${IBAN.replace(/ /g, '')}</IBAN>`);
   expect(xml).toContain(`<CtrlSum>${total}</CtrlSum>`);
-  await expect(dialog).toContainText('Datei erstellt');
-  await expect(dialog).toContainText('Alle offenen Überweisungen stehen schon in einer Datei');
-  await expect(dialog.getByRole('button', { name: 'Datei herunterladen' })).toBeDisabled();
+  await expect(dialog).toBeHidden();
+  await expectToast(page, 'Datei erstellt');
+  const files = page.getByTestId('transfer-files');
+  await expect(files).toContainText('Wartet auf die Bank');
   await shot(page, 'transfer-done');
-  await page.keyboard.press('Escape');
+
+  // Marked everywhere, so nobody pays the same money in cash
+  await page.goto(`/events/view/${eventId}/sellers?filter=payout`);
+  await expect(page.getByRole('row', { name: /Rita|Rückgabe|Nr\. 2/ })).toHaveCount(0);
+  await page.goto(`/events/view/${eventId}/sellers?filter=transfer`);
+  await expect(page.getByRole('row').filter({ hasText: /Überweisung läuft/ })).toHaveCount(1);
+  await shot(page, 'sellers-transfer');
 
   // Nobody is paid by it, and the seller can no longer change the choice
+  await page.goto(`/events/view/${eventId}/cash`);
   await expect(page.getByText(/^0 von \d+ Verkäufern abgerechnet/)).toBeVisible();
   await expect(choice).toContainText('Die Überweisung ist vorbereitet');
 
@@ -131,7 +141,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
 
   // The team changes the second seller to a transfer and settles them as transferred
   await page.goto(settleHanna);
-  await page.getByRole('tab', { name: /Abrechn|Auszahl/ }).click();
+  await page.getByRole('tab', { name: 'Abrechnung' }).click();
   await expect(page.getByText('Bekommt das Geld bar')).toBeVisible();
   await page.getByRole('button', { name: 'Ändern', exact: true }).click();
   await dialog.getByRole('radio', { name: /Überweisung/ }).click();
@@ -140,14 +150,24 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Hanna Händler · AT•• •••• 3201')).toBeVisible();
   await shot(page, 'settle');
-  await page.getByRole('button', { name: 'Abrechnung abschließen' }).click();
+  await expect(page.getByText('Nicht bar auszahlen')).toBeVisible();
+  await page.getByRole('button', { name: 'Schon selbst überwiesen?' }).click();
   const confirm = page.getByRole('alertdialog');
-  await expect(confirm).toContainText(/€ überwiesen/);
+  await expect(confirm).toContainText(/an Hanna Händler überwiesen/);
   await shot(page, 'settle-confirm');
   await confirm.getByRole('button').last().click();
   await expect(page.getByText('Abgerechnet', { exact: true }).first()).toBeVisible();
 
+  // Days later the bank has carried the file out: everyone in it is settled at once
+  await page.goto(`/events/view/${eventId}/transfers`);
+  await files.getByRole('button', { name: 'Als verbucht markieren' }).click();
+  await dialog.getByRole('button', { name: '1 Überweisung verbuchen' }).click();
+  await expect(files).toContainText('Verbucht');
+  await shot(page, 'transfers-booked');
+  await expect(choice).toBeHidden();
+
   await page.goto(`/events/view/${eventId}/cash`);
+  await expect(page.getByText(/^[1-9]\d* von \d+ Verkäufern abgerechnet/)).toBeVisible();
   await expect(page.getByText('Überwiesen (von deinem Konto)')).toBeVisible();
   await seller.context().close();
 });

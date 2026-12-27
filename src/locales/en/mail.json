@@ -358,7 +358,7 @@
       "whenTeardown": "Teardown: {{pickup}}, {{location}}.",
       "where": "Location: {{location}}.",
       "sold": "Sold",
-      "feeDue": "Intake fee to pay",
+      "feeDue": "Item fee to pay",
       "payout": "Payout",
       "payoutTransfer": "Bank transfer",
       "unsold": "To pick up",
@@ -379,7 +379,7 @@
       "subject": "Reminder: you are helping at “{{event}}”",
       "heading": "Thank you for helping!",
       "text": "It is almost time. This is what you signed up for at “{{event}}”:",
-      "cannot": "Something came up? Withdraw on the bazaar page before it starts, so someone else can step in.",
+      "cannot": "Something came up? Withdraw under “My bazaars” before it starts, so someone else can step in.",
       "cannotGuest": "Something came up? Withdraw before it starts, through the link in the email you confirmed your sign-up with. Then someone else can step in.",
       "link": "View my sign-ups"
     },
@@ -388,7 +388,7 @@
       "subject": "No items yet for “{{event}}”",
       "heading": "Register your items now",
       "text": "You signed up as a seller for “{{event}}” but have not registered any items yet. Soon it will be too late.",
-      "leave": "Changed your mind? Leave on the bazaar page, so somebody else can have the place."
+      "leave": "Changed your mind? Leave under “My bazaars”, so somebody else can have the place."
     }
   },
   "slot": {
@@ -619,7 +619,7 @@
     "sold_one": "{{count}} item sold",
     "sold_other": "{{count}} items sold",
     "direct": "Received directly from buyers",
-    "intakeFee": "Intake fee",
+    "intakeFee": "Item fee",
     "feeCap": "Back through the fee cap",
     "paidOut": "Paid out",
     "transferred": "Transferred",
@@ -635,7 +635,9 @@
       "text": "The organizer took back your settlement for “{{event}}”. The last mail about it no longer applies; you get a new one after the next settlement.",
       "restored_one": "{{count}} item is on sale again.",
       "restored_other": "{{count}} items are on sale again."
-    }
+    },
+    "prepaid": "Fee already paid",
+    "rounding": "Rounding"
   },
   "pickedUp": {
     "subject": "Your unsold items were picked up: {{event}}",

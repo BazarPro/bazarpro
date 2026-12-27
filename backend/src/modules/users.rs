@@ -385,6 +385,9 @@ struct ExportParticipation {
     payout_received: bool,
     payout_amount: Decimal,
     intake_fee: Option<Decimal>,
+    payout_rounding: Option<Decimal>,
+    /// Fees paid when handing in
+    prepaid_fee: Decimal,
     #[serde(with = "ms_opt")]
     private_seller_confirmed_at: Option<DateTime<Utc>>,
     /// Name, address and contact as the bazaar keeps them
@@ -585,7 +588,10 @@ async fn get_export_data(ctx: &mut Ctx, _: NoArgs) -> AppResult<Export> {
         fetch_all,
         ctx.conn(),
         "SELECT e.title AS event, s.number AS seller_number, s.payout_received, s.payout_amount,
-                s.intake_fee, s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
+                s.intake_fee, s.payout_rounding,
+                (SELECT COALESCE(sum(f.amount), 0) FROM fee_payments f
+                 WHERE f.event_id = s.event_id AND f.user_id = s.user_id) AS prepaid_fee,
+                s.private_seller_confirmed_at, s.seller_snapshot AS recorded_details,
                 n.text AS note_from_team
          FROM event_sellers s JOIN events e ON e.id = s.event_id
          LEFT JOIN seller_notes n

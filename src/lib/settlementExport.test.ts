@@ -7,8 +7,7 @@ import {
   downloadSettlementCsv,
   downloadSettlementPdf,
   SALE_COLUMNS,
-  SELLER_COLUMNS,
-  SELLER_COLUMNS_CAP,
+  sellerColumns,
   saleHeaders,
   saleRows,
   salesCsv,
@@ -110,7 +109,7 @@ describe('settlement export', () => {
   });
 
   it('calls only what a seller gets the payout, and the cap column what it is (#495)', () => {
-    expect(sellerHeaders(true)).toEqual(
+    expect(sellerHeaders(['feeCap'])).toEqual(
       expect.arrayContaining(['Vom Deckel erstattet (€)', 'Auszahlung (€)'])
     );
     expect(saleHeaders().at(-1)).toBe('Nach Provision (€)');
@@ -122,8 +121,9 @@ describe('settlement export', () => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     for (const [headers, columns] of [
-      [sellerHeaders(), SELLER_COLUMNS],
-      [sellerHeaders(true), SELLER_COLUMNS_CAP],
+      [sellerHeaders(), sellerColumns()],
+      [sellerHeaders(['feeCap']), sellerColumns(1)],
+      [sellerHeaders(['feeCap', 'prepaidFee', 'payoutRounding']), sellerColumns(3)],
       [saleHeaders(), SALE_COLUMNS],
     ] as const) {
       headers.forEach((header, index) => {
@@ -145,6 +145,17 @@ describe('settlement export', () => {
     expect(columns(capped([seller({ feeCapCredit: 3 })]))).toBe(9);
   });
 
+  it('shows fees paid beforehand and the rounding, so the payout adds up', () => {
+    const data = settlement(
+      [seller({ prepaidFee: 3, payoutRounding: -0.4, paid: true, paidByTransfer: true })],
+      []
+    );
+    const [header, row] = sellersCsv(data).split('\r\n');
+    expect(header.split(';').slice(6, 8)).toEqual(['Vorab bezahlt (€)', 'Gerundet (€)']);
+    expect(row.split(';').slice(6, 8)).toEqual(['3,00', '-0,40']);
+    expect(row.split(';').at(-1)).toBe('überwiesen');
+  });
+
   it('names the fee group of each seller', () => {
     const data = {
       ...settlement([seller({ feeGroup: 'Vereinsmitglieder' }), seller({ sellerNumber: 8 })], []),
@@ -154,7 +165,7 @@ describe('settlement export', () => {
     expect(header.split(';').at(-1)).toBe('Gebührengruppe');
     expect(first.split(';').at(-1)).toBe('Vereinsmitglieder');
     expect(second.split(';').at(-1)).toBe('');
-    expect(sellerRows(data.sellers, false, 'name')[0][1]).toBe('Anna Rad (Vereinsmitglieder)');
+    expect(sellerRows(data.sellers, [], 'name')[0][1]).toBe('Anna Rad (Vereinsmitglieder)');
   });
 
   it('writes two CSV tables that spreadsheets open', () => {

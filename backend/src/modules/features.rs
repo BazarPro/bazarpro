@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -41,6 +41,8 @@ struct Stored {
     label_mark: Option<String>,
     min_commission: Option<f64>,
     intake_fee: Option<f64>,
+    intake_fee_mode: Option<IntakeFeeMode>,
+    payout_rounding: Option<StoredRounding>,
     max_fees_per_seller: Option<f64>,
     private_sellers_only: Option<bool>,
     fixed_seller_data: Option<bool>,
@@ -64,6 +66,80 @@ struct Stored {
     donations: Option<bool>,
     /// `{"DE": ["89"], "AT": ["6"]}`
     allowed_postal_codes: Option<BTreeMap<String, Vec<String>>>,
+}
+
+/// When the fee per item (`intakeFee`) is due.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IntakeFeeMode {
+    /// For every item taken in, sold or not; kept from the payout
+    #[default]
+    Accepted,
+    /// Only for sold items; who sells nothing pays nothing
+    Sold,
+    /// For every item taken in, and paid when handing in (modules::fee_payments): who sells
+    /// nothing owes nothing in the end
+    Prepaid,
+}
+
+/// Which way a payout in cash is rounded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RoundingMode {
+    Nearest,
+    /// In favour of the seller
+    Up,
+    /// In favour of the bazaar
+    Down,
+}
+
+/// What payouts can be rounded to, in cents
+pub const ROUNDING_STEPS: [i64; 4] = [5, 10, 50, 100];
+
+/// `features.payoutRounding` as stored
+#[derive(Debug, Clone, Copy, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoredRounding {
+    /// In €
+    pub step: f64,
+    pub mode: RoundingMode,
+}
+
+/// Payouts in cash without small coins: to a multiple of `step`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PayoutRounding {
+    pub step: Decimal,
+    pub mode: RoundingMode,
+}
+
+impl StoredRounding {
+    /// None for a step nobody offers
+    pub fn checked(self) -> Option<PayoutRounding> {
+        let step = Decimal::from_f64_retain(self.step)?.cents();
+        ROUNDING_STEPS
+            .iter()
+            .any(|cents| Decimal::new(*cents, 2) == step)
+            .then_some(PayoutRounding {
+                step,
+                mode: self.mode,
+            })
+    }
+}
+
+impl PayoutRounding {
+    /// The payout as it is handed over. Only money to the seller is rounded: what a seller
+    /// owes stays as announced.
+    pub fn apply(self, payout: Decimal) -> Decimal {
+        if payout <= Decimal::ZERO {
+            return payout;
+        }
+        let strategy = match self.mode {
+            RoundingMode::Nearest => RoundingStrategy::MidpointAwayFromZero,
+            RoundingMode::Up => RoundingStrategy::AwayFromZero,
+            RoundingMode::Down => RoundingStrategy::ToZero,
+        };
+        (payout.cents() / self.step).round_dp_with_strategy(0, strategy) * self.step
+    }
 }
 
 /// A fee group as stored in `features.feeGroups` (#302).
@@ -152,6 +228,10 @@ pub struct EventFeatures {
     pub min_commission: Option<Decimal>,
     /// Fixed fee in € per accepted item, kept from the payout
     pub intake_fee: Option<Decimal>,
+    /// Whether that fee is for every item taken in or only for sold ones, and when it is paid
+    pub intake_fee_mode: IntakeFeeMode,
+    /// Payouts in cash are rounded to amounts without small coins
+    pub payout_rounding: Option<PayoutRounding>,
     /// Upper bound in € of all fees one seller pays (commission and intake fee)
     pub max_fees_per_seller: Option<Decimal>,
     pub private_sellers_only: bool,
@@ -317,6 +397,8 @@ pub fn resolve(features: Option<&Value>) -> EventFeatures {
             .intake_fee
             .and_then(Decimal::from_f64_retain)
             .map(|fee| fee.cents()),
+        intake_fee_mode: stored.intake_fee_mode.unwrap_or_default(),
+        payout_rounding: stored.payout_rounding.and_then(StoredRounding::checked),
         max_fees_per_seller: stored
             .max_fees_per_seller
             .and_then(Decimal::from_f64_retain)

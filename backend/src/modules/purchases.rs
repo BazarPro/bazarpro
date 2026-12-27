@@ -19,13 +19,15 @@ use super::event_products::{fields_of, relation, relation_by_id, relations_of_pr
 use super::event_roles::{
     Permission, assert_vendor_not_paid_out, check_sale_permission, require_permission, require_team,
 };
-use super::features::discounted_price;
+use super::features::{IntakeFeeMode, discounted_price};
 use super::fee_groups::{self, FeeBook};
+use super::fee_payments;
 use super::instance::EMAIL_PATTERN;
 use super::notifications::{self, Area, Category, Content, T, format_deduction, format_euro};
 use super::offers::{
     OfferView, accepted_offers_of_event, close_offers_for_event_product, reopen_closed_offers,
 };
+use super::payouts;
 use super::receipts::receipt_number;
 use super::reservations::{self, Hold};
 use super::sales::{self, IntakeFee, SaleInfo, intake_fee_for_seller};
@@ -1660,6 +1662,9 @@ struct SalesEvent {
     fee_group: Option<String>,
     /// The seller chooses between cash and a bank transfer (modules::payouts)
     bank_transfer: bool,
+    /// Whether the fee per item is for every one taken in, only for sold ones or was paid when
+    /// handing in
+    intake_fee_mode: IntakeFeeMode,
 }
 
 #[derive(Serialize)]
@@ -1670,6 +1675,10 @@ struct Totals {
     intake_fee: IntakeFee,
     /// Fees above the cap given back
     fee_cap_credit: Decimal,
+    /// Fees paid when handing in; part of the payout
+    prepaid_fee: Decimal,
+    /// Added to the payout in cash (or taken off) to avoid small coins; part of it
+    payout_rounding: Decimal,
     payout: Decimal,
 }
 
@@ -1681,6 +1690,8 @@ struct SalesGroup {
     paid: bool,
     /// Paid out by bank transfer instead of cash
     paid_by_transfer: bool,
+    /// Not settled yet, but in a file for the bank: the money is on its way
+    transfer_pending: bool,
     seller_number: Option<i32>,
     items: Vec<SaleItem>,
     /// What did not sell and is back with the seller or was donated
@@ -1813,9 +1824,23 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 fees.min_commission,
             )
         };
-        let payout: Decimal = items.iter().map(|i| i.sale.payout).sum::<Decimal>()
-            - intake_fee.total
-            + fee_cap_credit;
+        let prepaid_fee = fee_payments::paid_by(ctx.conn(), event_id, user).await?;
+        let by_transfer = payouts::paid_by_transfer(ctx.conn(), &event, user).await?;
+        let sales::Payout {
+            amount: payout,
+            rounding: payout_rounding,
+        } = sales::payout_of(
+            event.resolved_features().payout_rounding,
+            seller.as_ref(),
+            items.iter().map(|i| i.sale.payout).sum(),
+            &intake_fee,
+            fee_cap_credit,
+            prepaid_fee,
+            by_transfer,
+        );
+        let transfer_pending = !payouts::pending_transfers(ctx.conn(), event_id, Some(user))
+            .await?
+            .is_empty();
         groups.push(SalesGroup {
             event: SalesEvent {
                 id: event.id,
@@ -1826,7 +1851,9 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 min_commission,
                 fee_group,
                 bank_transfer: event.resolved_features().bank_transfer,
+                intake_fee_mode: fees.intake_fee_mode,
             },
+            transfer_pending,
             paid_by_transfer: seller
                 .as_ref()
                 .is_some_and(|s| s.payout_received && s.paid_by_transfer),
@@ -1839,6 +1866,8 @@ async fn get_my_sales(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<SalesGroup>> {
                 commission,
                 intake_fee,
                 fee_cap_credit,
+                prepaid_fee,
+                payout_rounding,
                 payout,
             },
         });

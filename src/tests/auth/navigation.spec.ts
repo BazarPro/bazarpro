@@ -70,17 +70,21 @@ test('the bazaar menu follows the roadmap (#332)', async ({ page }) => {
   );
 });
 
-test('"Meine Artikel" on a bazaar page filters the items without editing them', async ({
+test('"Meine Artikel" in the mailbox of a bazaar filters the items without editing them', async ({
   page,
 }) => {
   await login(page, SELLER);
   await page.goto('/');
-  // The bazaar page of the first own bazaar, from its card on the overview
+  // The mailbox of the first own bazaar, from its card on the overview
   const mine = page.getByRole('region', { name: /Meine Basare/ });
   await mine.locator('article').first().getByRole('heading').getByRole('link').click();
-  await page.waitForURL(/\/public-events\/[^/]+/);
-  // The button on the page, not the menu entry of the same name
-  await page.getByRole('main').getByRole('button', { name: 'Meine Artikel' }).click();
+  await page.waitForURL(/\/my-bazaars\/[^/]+/);
+  await expect(page.getByRole('tab', { name: /^Nachrichten/ })).toBeVisible();
+  // The link on the page, not the menu entry of the same name
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^Meine Artikel/ })
+    .click();
   await page.waitForURL('**/my-products');
   await expect(page.getByRole('button', { name: 'Artikel bei Basar bearbeiten' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bearbeitung abbrechen' })).toHaveCount(0);

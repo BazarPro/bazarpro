@@ -122,8 +122,8 @@
     "extraDatesTooMany": "Ein Basar kann höchstens {{max}} weitere Termine haben.",
     "extraDateText": "Jeder weitere Termin braucht eine Bezeichnung. Bezeichnung und Ort dürfen höchstens {{max}} Zeichen haben.",
     "extraDateEnd": "„{{label}}“: Das Ende muss nach dem Beginn liegen.",
-    "feesOnlyLower": "Seit sich Verkäufer angemeldet haben, können Provision, Mindestprovision, Annahmegebühr und Gebühren-Deckel nur noch gesenkt werden.",
-    "intakeFeeRange": "Die Annahmegebühr muss zwischen 0 und 100 € liegen.",
+    "feesOnlyLower": "Seit sich Verkäufer angemeldet haben, können Provision, Mindestprovision, Artikelgebühr und Gebühren-Deckel nur noch gesenkt werden.",
+    "intakeFeeRange": "Die Artikelgebühr muss zwischen 0 und 100 € liegen.",
     "minCommissionRange": "Die Mindestprovision muss zwischen 0 und 100 € liegen.",
     "invalidLocationCategory": "Ungültige Standortkategorie für diesen Basar.",
     "itemLimitInvalid": "Die Artikelgrenze muss eine ganze Zahl ab 1 sein.",
@@ -139,7 +139,7 @@
     "pastNoEdit": "Vergangene Basare können nicht mehr bearbeitet werden.",
     "rejectionReasonRequired": "Bitte gib einen Grund für die Ablehnung an.",
     "runningNoDate": "Während des Basars kann das Datum nicht geändert werden.",
-    "runningNoFees": "Während des Basars können Provision, Mindestprovision, Annahmegebühr und Gebühren-Deckel nicht geändert werden.",
+    "runningNoFees": "Während des Basars können Provision, Mindestprovision, Artikelgebühr und Gebühren-Deckel nicht geändert werden.",
     "directSaleLocked": "Es sind schon Verkäufe gebucht. Der Direktverkauf lässt sich jetzt nicht mehr ein- oder ausschalten.",
     "runningNoVisibility": "Während des Basars kann die Sichtbarkeit nicht geändert werden.",
     "accessCodeRequired": "Für diese Sichtbarkeit brauchst du einen Zugangscode.",
@@ -358,7 +358,10 @@
     "payer": "Gib das Konto an, von dem das Geld überwiesen wird.",
     "nothing": "Es gibt gerade nichts zu überweisen.",
     "changed": "In der Zwischenzeit hat sich etwas geändert. Prüfe Anzahl und Summe und erstelle die Datei noch einmal.",
-    "handedIn": "Mit der Abgabe deines ersten Artikels steht fest, wie du dein Geld bekommst. Wende dich an den Veranstalter, wenn sich etwas ändern soll."
+    "handedIn": "Mit der Abgabe deines ersten Artikels steht fest, wie du dein Geld bekommst. Wende dich an den Veranstalter, wenn sich etwas ändern soll.",
+    "inFile": "Dieses Geld steht schon in einer Datei für die Bank. Bestätige zuerst, dass die Überweisung nicht ausgeführt wird, sonst bekommt der Verkäufer es doppelt.",
+    "bookOrganizerOnly": "Überweisungen kann nur der Veranstalter verbuchen.",
+    "fileGone": "Diese Datei gibt es nicht mehr."
   },
   "settings": {
     "domainFormat": "Bitte gib die Domain ohne https:// an, z. B. basar.example.org.",
@@ -508,5 +511,11 @@
   "demoTools": {
     "unavailable": "Dieses Demo-Werkzeug steht hier nicht zur Verfügung.",
     "tooFar": "Weiter als {{days}} Tage von heute lässt sich ein Basar nicht verschieben."
+  },
+  "feePayment": {
+    "notPrepaid": "Bei diesem Basar wird die Gebühr nicht vorab bezahlt.",
+    "nothingDue": "Es ist keine Gebühr offen.",
+    "changed": "Die Gebühr hat sich in der Zwischenzeit geändert. Prüfe den Betrag und bestätige noch einmal.",
+    "staffOnly": "Gebühren kassieren hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst."
   }
 }

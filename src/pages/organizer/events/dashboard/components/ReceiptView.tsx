@@ -2,6 +2,9 @@ import { Capacitor } from '@capacitor/core';
 import { Banknote, CalendarDays, CreditCard, FileDown, Printer, UserRound } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import type { Crumb } from '../../../../../components/navigation/Breadcrumbs';
+import { sellerPath } from '../../../../../lib/sellerPath';
 import { toast } from 'sonner';
 import { Button } from '../../../../../components/ui/button';
 import { Notice } from '../../../../../components/ui/notice';
@@ -24,7 +27,15 @@ function labelTotal(receipt: PurchaseReceipt): number | undefined {
 }
 
 /** One purchase for the team, with the receipt for the buyer to print or save (#433). */
-export function ReceiptView({ receipt, back }: { receipt: PurchaseReceipt; back: string }) {
+export function ReceiptView({
+  eventId,
+  receipt,
+  trail,
+}: {
+  eventId: string;
+  receipt: PurchaseReceipt;
+  trail: Crumb[];
+}) {
   const { t } = useTranslation('organizer');
   const bought = boughtItems(receipt);
   const before = labelTotal(receipt);
@@ -36,14 +47,31 @@ export function ReceiptView({ receipt, back }: { receipt: PurchaseReceipt; back:
       value: paymentText(receipt),
     },
     ...(receipt.cashier
-      ? [{ icon: UserRound, label: t('receipts.soldBy'), value: receipt.cashier }]
+      ? [
+          {
+            icon: UserRound,
+            label: t('receipts.soldBy'),
+            value: receipt.cashierId ? (
+              // Everything this cash desk sold
+              <Link
+                to={`/events/view/${eventId}/receipts?cashier=${receipt.cashierId}`}
+                title={t('receipts.onlyCashier', { name: receipt.cashier })}
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                {receipt.cashier}
+              </Link>
+            ) : (
+              receipt.cashier
+            ),
+          },
+        ]
       : []),
   ];
 
   return (
     <div className="space-y-6" data-testid="receipt">
       <PageHeader
-        back={back}
+        trail={trail}
         title={t('receipts.pageTitle', { number: receipt.number })}
         description={t('receipts.items', { count: bought.length || receipt.items.length })}
         actions={
@@ -81,7 +109,7 @@ export function ReceiptView({ receipt, back }: { receipt: PurchaseReceipt; back:
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <ul className="divide-y rounded-xl border bg-card shadow-xs">
           {receipt.items.map((item, index) => (
-            <ReceiptItem key={index} item={item} />
+            <ReceiptItem key={index} eventId={eventId} item={item} />
           ))}
         </ul>
         <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -123,7 +151,13 @@ export function ReceiptView({ receipt, back }: { receipt: PurchaseReceipt; back:
   );
 }
 
-function ReceiptItem({ item }: { item: PurchaseReceipt['items'][number] }) {
+function ReceiptItem({
+  eventId,
+  item,
+}: {
+  eventId: string;
+  item: PurchaseReceipt['items'][number];
+}) {
   const { t } = useTranslation('organizer');
   const cancelled = item.cancelledAt !== undefined;
   return (
@@ -135,17 +169,42 @@ function ReceiptItem({ item }: { item: PurchaseReceipt['items'][number] }) {
             cancelled ? 'text-muted-foreground line-through' : 'font-medium'
           )}
         >
-          {item.title}
+          {/* While the item still exists: its page at this bazaar */}
+          {item.productId ? (
+            <Link
+              to={`/products/view/${item.productId}`}
+              state={{ eventId }}
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {item.title}
+            </Link>
+          ) : (
+            item.title
+          )}
         </span>
         <span className="block text-sm text-muted-foreground">
+          {item.sellerNumber !== undefined && (
+            <>
+              {item.sellerId ? (
+                <Link
+                  to={sellerPath(eventId, item.sellerId)}
+                  className="underline decoration-dotted underline-offset-4 hover:text-primary"
+                >
+                  {t('receipts.sellerNumber', { number: item.sellerNumber })}
+                </Link>
+              ) : (
+                t('receipts.sellerNumber', { number: item.sellerNumber })
+              )}
+            </>
+          )}
           {[
-            item.sellerNumber !== undefined &&
-              t('receipts.sellerNumber', { number: item.sellerNumber }),
+            // A separator after the number, only when something follows
+            item.sellerNumber !== undefined && '',
             priceNote(item),
             item.directSale && t('receipts.direct'),
             cancelled && t('receipts.cancelled', { time: receiptDate(item.cancelledAt!) }),
           ]
-            .filter(Boolean)
+            .filter((part) => part !== false && part !== undefined)
             .join(' · ')}
         </span>
       </span>

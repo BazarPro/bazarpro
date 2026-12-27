@@ -76,7 +76,7 @@ test('donations and pickup pass of a seller', async ({ page }) => {
   });
 
   await login(page, USERS.seller);
-  await page.goto(`/my-products/leftovers?event=${bazaar}`);
+  await page.goto(`/my-bazaars/${bazaar}#unverkauft`);
   await expect(page.getByRole('checkbox', { name: /Holzpuzzle/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abholschein erstellen' })).toBeEnabled();
   await snap(page, 'leftovers-seller');

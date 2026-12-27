@@ -248,6 +248,24 @@ export function MySalesPage() {
                       <dd>+{formatPrice(group.totals.feeCapCredit)} €</dd>
                     </div>
                   )}
+                  {(group.totals.prepaidFee ?? 0) > 0.005 && (
+                    <div className="flex justify-between text-success-soft-foreground">
+                      <dt>{t('mySales.prepaid')}</dt>
+                      <dd>+{formatPrice(group.totals.prepaidFee!)} €</dd>
+                    </div>
+                  )}
+                  {Math.abs(group.totals.payoutRounding ?? 0) > 0.005 && (
+                    <div className="flex justify-between">
+                      <dt className="text-muted-foreground">
+                        {t('mySales.payoutRounding')}{' '}
+                        <InfoTip>{t('mySales.payoutRoundingInfo')}</InfoTip>
+                      </dt>
+                      <dd>
+                        {group.totals.payoutRounding! > 0 ? '+' : '−'}
+                        {formatPrice(Math.abs(group.totals.payoutRounding!))} €
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t pt-2 text-base font-bold">
                     <dt>
                       {even && !group.paid

@@ -1,4 +1,4 @@
-import type { Payout, PayoutOverview } from './api/types';
+import type { FilePayment, Payout, PayoutOverview, TransferFile } from './api/types';
 
 /** Payouts with their number and sum, added up in cents. */
 export interface PayoutSelection {
@@ -50,4 +50,21 @@ export function changedSinceFile(overview: Overview): Payout[] {
       exportedAmount !== undefined &&
       Math.abs(amount - exportedAmount) > 0.005
   );
+}
+
+/** The payments of a file for the bank in one state, with their sum. */
+export function paymentsOf(file: TransferFile, state: FilePayment['state']) {
+  const payments = file.payments.filter((payment) => payment.state === state);
+  const cents = payments.reduce((sum, payment) => sum + Math.round(payment.amount * 100), 0);
+  return { payments, count: payments.length, total: cents / 100 };
+}
+
+export type FileStatus = 'open' | 'partly' | 'booked' | 'discarded';
+
+/** What became of a file: the bank has it, it was booked (all or some), or it never went out. */
+export function fileStatus(file: TransferFile): FileStatus {
+  const states = new Set(file.payments.map((payment) => payment.state));
+  if (states.has('open')) return 'open';
+  if (!states.has('booked')) return 'discarded';
+  return states.has('released') ? 'partly' : 'booked';
 }

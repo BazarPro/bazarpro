@@ -1,4 +1,4 @@
-import type { ExtraDate } from '../../shared/eventFeatures';
+import type { ExtraDate, IntakeFeeMode, PayoutRounding } from '../../shared/eventFeatures';
 import type {
   Attendee,
   OpenSlot,
@@ -180,6 +180,8 @@ export interface Docs {
           priceOnLabel?: boolean | undefined;
           labelMark?: LabelMark | undefined;
           intakeFee?: number | undefined;
+          intakeFeeMode?: IntakeFeeMode | undefined;
+          payoutRounding?: PayoutRounding | null | undefined;
           minCommission?: number | undefined;
           maxFeesPerSeller?: number | undefined;
           feeGroups?: FeeGroup[] | undefined;
@@ -579,6 +581,8 @@ export type EventOverview = {
   };
   toSettle: number;
   settled: number;
+  /** Of those still open: paid by bank transfer. Missing from older backends */
+  toTransfer?: number;
   purchases: number;
   itemsSold: number;
   unassignedItems: number;
@@ -625,12 +629,14 @@ export type ReceiptRow = {
   single: boolean;
   soldAt: number;
   cashier?: string;
+  cashierId?: Id<'users'>;
   items: number;
   cancelled: number;
   /** The first few */
   titles: string[];
   total: number;
 };
+export type ReceiptPerson = { _id: Id<'users'>; name: string; number?: number };
 export type PurchaseReceipt = {
   _id: string;
   number: string;
@@ -639,11 +645,15 @@ export type PurchaseReceipt = {
   soldAt: number;
   paymentMethod: PaymentMethod;
   cashier?: string;
+  cashierId?: Id<'users'>;
   single: boolean;
   items: {
     title: string;
+    /** The item, while it still exists */
+    productId?: Id<'products'>;
     /** For the team; not on the buyer's print */
     sellerNumber?: number;
+    sellerId?: Id<'users'>;
     amount: number;
     /** The price on the label, where the buyer paid less */
     listPrice?: number;
@@ -695,6 +705,8 @@ export type EventFeatures = {
   priceOnLabel: boolean;
   labelMark: LabelMark;
   intakeFee?: number | undefined;
+  intakeFeeMode?: IntakeFeeMode | undefined;
+  payoutRounding?: PayoutRounding | null | undefined;
   minCommission?: number | undefined;
   maxFeesPerSeller?: number | undefined;
   feeGroups?: FeeGroup[] | undefined;
@@ -919,9 +931,14 @@ export type SettlementSeller = {
   intakeFee: number;
   /** Fees above the cap given back; missing from older backends */
   feeCapCredit?: number;
+  /** Fees paid when handing in, and the rounding: part of the payout; missing like above */
+  prepaidFee?: number;
+  payoutRounding?: number;
   /** Negative when the seller owes the bazaar */
   payout: number;
   paid: boolean;
+  /** ... by bank transfer */
+  paidByTransfer?: boolean;
   /** The fee group applied (#302) */
   feeGroup?: string | undefined;
 };
@@ -998,8 +1015,14 @@ export type VendorWithCalculations = {
   intakeFee: IntakeFee;
   /** Fees above the cap (maxFeesPerSeller) the seller gets back */
   feeCapCredit: number;
-  /** Sales less commission and intake fee, plus feeCapCredit */
+  /** Fees paid when handing in; part of the payout. Missing from older backends, like the rest */
+  prepaidFee?: number | undefined;
+  /** What is still to be paid of them, at a bazaar with prepaid fees */
+  prepaidFeeDue?: number | undefined;
+  /** Sales less commission and intake fee, plus feeCapCredit and prepaidFee, with payoutRounding */
   payout: number;
+  /** Added to a payout in cash (or taken off), so it needs no small coins */
+  payoutRounding?: number | undefined;
   /** Direct sales: what the seller got from the buyers and keeps; not in the payout */
   receivedDirectly: number;
   paid: boolean;
@@ -1009,6 +1032,16 @@ export type VendorWithCalculations = {
    * Where the seller stands in the settlement (#330): settled, money still due, only unsold
    * items to give back, nothing open any more, or never handed anything in
    */
+  /** How the seller wants the money, where the bazaar offers transfers; missing: not chosen */
+  payoutMethod?: PayoutMethod | undefined;
+  /** In a file for the bank nobody booked yet: must not be paid another way */
+  pendingTransfer?: { exportedAt: number; amount: number } | undefined;
+  /** Items still to be handed in */
+  itemsAnnounced?: number | undefined;
+  /** Unsold items still at the bazaar */
+  itemsLeft?: number | undefined;
+  /** Items only the nightly cron marked as returned: nobody has handed them over */
+  itemsUnconfirmed?: number | undefined;
   settlement: 'settled' | 'due' | 'itemsLeft' | 'clear' | 'nothingHandedIn';
   /** Sales to pay out or fees to collect, settled or not: counts in the progress */
   hasMoney: boolean;
@@ -1093,8 +1126,32 @@ export type Payout = {
   exportedAt?: number | undefined;
   /** The amount in that file; the payout may have changed since */
   exportedAmount?: number | undefined;
-  /** In a file with the current details: the next one leaves them out */
+  /** In a file nobody booked yet: the next one leaves them out */
   inFile: boolean;
+};
+
+/** One payment in a file for the bank */
+export type FilePayment = {
+  sellerId: Id<'users'>;
+  sellerNumber?: number | undefined;
+  name: string;
+  amount: number;
+  /** Nobody knows yet, carried out and the seller settled, or not carried out */
+  state: 'open' | 'booked' | 'released';
+  /** The payout as it is now, where an open payment no longer fits it: not booked with the file */
+  payoutNow?: number | undefined;
+};
+
+/** A file made for the bank and what became of it */
+export type TransferFile = {
+  _id: string;
+  createdAt: number;
+  /** Missing when the account is gone */
+  createdBy?: string | undefined;
+  messageId: string;
+  total: number;
+  /** By seller number */
+  payments: FilePayment[];
 };
 
 export type PayoutOverview = {
@@ -1754,6 +1811,17 @@ export interface Api {
       { eventId: Id<'events'>; productIds: Id<'products'>[] },
       { returnedCount: number; sellerCount: number }
     >;
+    /** Everything unsold goes back to a seller who is here; the money is settled on its own */
+    returnToSeller: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        /** Items the team keeps as a donation (#423) */
+        donatedProductIds?: Id<'products'>[] | undefined;
+      },
+      { returned: number }
+    >;
     undoReturn: FunctionReference<
       'mutation',
       { eventProductId: Id<'eventProducts'> },
@@ -2043,6 +2111,8 @@ export interface Api {
         vendorUserId: Id<'users'>;
         /** Unsold items the team keeps as a donation (#423); the others go back */
         donatedProductIds?: Id<'products'>[] | undefined;
+        /** Only the money: the unsold items stay as they are */
+        keepItems?: boolean | undefined;
       },
       { returned: number }
     >;
@@ -2056,6 +2126,16 @@ export interface Api {
       },
       { restored: number }
     >;
+  };
+  feePayments: {
+    /** The seller paid what is due (`prepaidFeeDue`) when handing in */
+    collect: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; sellerId: Id<'users'>; amount: number; method: PayoutMethod },
+      { amount: number }
+    >;
+    /** It was not paid after all, or went back */
+    undo: FunctionReference<'mutation', { eventId: Id<'events'>; sellerId: Id<'users'> }, null>;
   };
   feeGroups: {
     getMyFeeGroup: FunctionReference<'query', { eventId: Id<'events'> }, MyFeeGroup | null>;
@@ -2158,6 +2238,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2252,6 +2334,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2348,6 +2432,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2459,6 +2545,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2560,6 +2648,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2654,6 +2744,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2753,6 +2845,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2836,6 +2930,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | null | undefined;
               maxFeesPerSeller?: number | null | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -2959,6 +3055,8 @@ export interface Api {
               priceOnLabel?: boolean | undefined;
               labelMark?: LabelMark | undefined;
               intakeFee?: number | undefined;
+              intakeFeeMode?: IntakeFeeMode | undefined;
+              payoutRounding?: PayoutRounding | null | undefined;
               minCommission?: number | undefined;
               maxFeesPerSeller?: number | undefined;
               feeGroups?: FeeGroup[] | undefined;
@@ -3016,12 +3114,25 @@ export interface Api {
         totalPayoutSoll: number;
         totalPaidOut: number;
         totalPendingPayout: number;
+        /** Of it by bank transfer: not needed in the cash box */
+        totalPendingTransfer?: number;
         totalIntakeFees: number;
         /** Fees above the cap given back to sellers; missing from older backends */
         totalFeeCapCredits?: number;
+        /** Fees paid when handing in, and of them those paid in cash */
+        totalPrepaidFees?: number;
+        totalPrepaidCash?: number;
+        /** Added to payouts in cash (or taken off) to avoid small coins */
+        totalPayoutRounding?: number;
         totalFeesCollected: number;
         totalFeesToCollect: number;
-        sellersToCollect: { name: string; sellerNumber: number | undefined; amount: number }[];
+        sellersToCollect: {
+          /** Missing from older backends */
+          sellerId?: Id<'users'>;
+          name: string;
+          sellerNumber: number | undefined;
+          amount: number;
+        }[];
         cashInHandSoll: number;
         /** Paid by card: on the organizer's account, not in the cash box */
         totalCardRevenue: number;
@@ -4066,9 +4177,27 @@ export interface Api {
         sellerId: Id<'users'>;
         method: PayoutMethod;
         account?: BankAccount | undefined;
+        /** The money is in a file for the bank, and the team knows it is not carried out */
+        notTransferred?: boolean | undefined;
       },
       null
     >;
+    /** Every file made for the bank, newest first; for whoever settles the sellers */
+    getFiles: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { files: TransferFile[]; mayBook: boolean }
+    >;
+    /** The bank carried it out: settles everyone in it but `notTransferred` */
+    bookFile: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; fileId: string; notTransferred?: Id<'users'>[] | undefined },
+      { booked: number; changed: number }
+    >;
+    /** It never went to the bank: everyone in it is open again */
+    discardFile: FunctionReference<'mutation', { eventId: Id<'events'>; fileId: string }, null>;
+    /** Booked by mistake: takes the settlements back */
+    reopenFile: FunctionReference<'mutation', { eventId: Id<'events'>; fileId: string }, null>;
     /** Cash for everyone of these who has not chosen or whose details are unusable */
     payMissingInCash: FunctionReference<
       'mutation',
@@ -4268,10 +4397,13 @@ export interface Api {
           feeGroup?: string | undefined;
           /** Sellers choose between cash and a transfer (#421) */
           bankTransfer?: boolean | undefined;
+          intakeFeeMode?: IntakeFeeMode | undefined;
         };
         paid: boolean;
         /** Settled by bank transfer, not in cash */
         paidByTransfer?: boolean | undefined;
+        /** Not settled yet, but the money is on its way to the bank */
+        transferPending?: boolean | undefined;
         sellerNumber: number | undefined;
         items: {
           hasProof?: boolean;
@@ -4294,6 +4426,9 @@ export interface Api {
           intakeFee: IntakeFee;
           /** Fees above the cap given back */
           feeCapCredit: number;
+          /** Fees paid when handing in; part of the payout. Missing from older backends */
+          prepaidFee?: number;
+          payoutRounding?: number;
           payout: number;
         };
       }[]
@@ -4307,6 +4442,8 @@ export interface Api {
         search?: string | undefined;
         cashierId?: Id<'users'> | undefined;
         unassigned?: boolean | undefined;
+        /** Only purchases with an item of this seller */
+        sellerId?: Id<'users'> | undefined;
         page?: number | undefined;
       },
       { total: number; purchases: number; pageSize: number; receipts: ReceiptRow[] }
@@ -4320,6 +4457,12 @@ export interface Api {
         productId?: Id<'products'> | undefined;
       },
       PurchaseReceipt | null
+    >;
+    /** Whom the search can find: who sold at the desk, and whose items were sold */
+    getPeople: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { cashiers: ReceiptPerson[]; sellers: ReceiptPerson[] }
     >;
   };
   sellerNotes: {

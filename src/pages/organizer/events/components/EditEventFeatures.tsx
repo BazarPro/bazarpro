@@ -11,10 +11,17 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
-import { MAX_DISCOUNT_PERCENT, MAX_DONATION_PURPOSE } from '../../../../shared/eventFeatures';
+import {
+  INTAKE_FEE_MODES,
+  MAX_DISCOUNT_PERCENT,
+  MAX_DONATION_PURPOSE,
+  ROUNDING_STEPS,
+  type IntakeFeeMode,
+  type ProofSettings,
+} from '../../../../shared/eventFeatures';
+import { formatPrice } from '../../../../lib/utils';
 import { getCategoryFields } from '../../../../shared/categoryFields';
 import { chosenTree, expandCategories } from '../../../../shared/categoryTree';
-import type { ProofSettings } from '../../../../shared/eventFeatures';
 import { CategoryLimits } from './CategoryLimits';
 import { CategoryTreePicker } from './CategoryTreePicker';
 import { ReservationTimesNotice } from './ReservationTimesNotice';
@@ -28,6 +35,7 @@ import { SumUpConnectionSettings } from './SumUpConnectionSettings';
 import {
   BadgeEuro,
   CalendarCheck,
+  Coins,
   CreditCard,
   Globe,
   FileCheck,
@@ -72,7 +80,8 @@ type FeatureKey =
   | 'applications'
   | 'itemRegistrationOpen'
   | 'cardPayments'
-  | 'bankTransfer';
+  | 'bankTransfer'
+  | 'roundsPayouts';
 
 const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   discounts: Percent,
@@ -94,6 +103,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   itemRegistrationOpen: PackagePlus,
   cardPayments: CreditCard,
   bankTransfer: Landmark,
+  roundsPayouts: Coins,
 };
 
 /**
@@ -450,6 +460,82 @@ function EuroField({
   );
 }
 
+/** To which amounts and which way payouts in cash are rounded. */
+function RoundingFields() {
+  const { t } = useTranslation('organizer');
+  const { register } = useFormContext();
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="space-y-2">
+        <Label htmlFor="roundingMode">{t('features.roundingMode')}</Label>
+        <NativeSelect id="roundingMode" {...register('features.roundingMode')}>
+          <option value="nearest">{t('features.roundingNearest')}</option>
+          <option value="down">{t('features.roundingDown')}</option>
+          <option value="up">{t('features.roundingUp')}</option>
+        </NativeSelect>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="roundingStep">{t('features.roundingStep')}</Label>
+        <NativeSelect id="roundingStep" {...register('features.roundingStep')}>
+          {ROUNDING_STEPS.map((step) => (
+            <option key={step} value={String(step)}>
+              {formatPrice(step)} €
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+    </div>
+  );
+}
+
+const MODE_LABELS = {
+  accepted: 'features.intakeFeeModeAccepted',
+  sold: 'features.intakeFeeModeSold',
+  prepaid: 'features.intakeFeeModePrepaid',
+} as const;
+/** Who registered may only get it cheaper or later: the backend checks the same */
+const MODE_BURDEN: Record<IntakeFeeMode, number> = { sold: 0, accepted: 1, prepaid: 2 };
+
+/** For which items the fee per item is due and when; only once there is such a fee. */
+function IntakeFeeModeField({ feeLock }: { feeLock: FeeLock }) {
+  const { t } = useTranslation('organizer');
+  const {
+    register,
+    watch,
+    formState: { defaultValues },
+  } = useFormContext();
+  const groups = (watch('features.feeGroups') as { intakeFee?: number }[] | undefined) ?? [];
+  const has = (fee: unknown) => typeof fee === 'number' && fee > 0;
+  if (!has(watch('features.intakeFee')) && !groups.some((group) => has(group.intakeFee))) {
+    return null;
+  }
+  const stored = (defaultValues?.features as { intakeFeeMode?: IntakeFeeMode } | undefined)
+    ?.intakeFeeMode;
+  return (
+    <div className="space-y-2">
+      <LabelWithInfo htmlFor="intakeFeeMode" info={t('features.intakeFeeModeHint')}>
+        {t('features.intakeFeeMode')}
+      </LabelWithInfo>
+      <NativeSelect id="intakeFeeMode" className="max-w-sm" {...register('features.intakeFeeMode')}>
+        {INTAKE_FEE_MODES.map((mode) => (
+          <option
+            key={mode}
+            value={mode}
+            disabled={
+              !!feeLock &&
+              !!stored &&
+              mode !== stored &&
+              (feeLock === 'running' || MODE_BURDEN[mode] > MODE_BURDEN[stored])
+            }
+          >
+            {t(MODE_LABELS[mode])}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
+
 /** Groups of switches; the creation wizard shows one group per step. */
 export type FeaturePart = 'sale' | 'items' | 'registration' | 'fees';
 const ALL_PARTS: FeaturePart[] = ['sale', 'items', 'registration', 'fees'];
@@ -710,6 +796,16 @@ export function EditEventFeatures({
               disabledHint={directSale ? t('features.bankTransferDirect') : undefined}
             />
           )}
+          {expert && (
+            <FeatureToggle
+              name="roundsPayouts"
+              title={t('features.rounding')}
+              description={t('features.roundingText')}
+              disabledHint={directSale ? t('features.bankTransferDirect') : undefined}
+            >
+              <RoundingFields />
+            </FeatureToggle>
+          )}
         </>
       )}
 
@@ -949,6 +1045,7 @@ export function EditEventFeatures({
               error={featureErrors?.intakeFee?.message}
             />
           )}
+          {basic && <IntakeFeeModeField feeLock={feeLock} />}
           {expert && (
             <EuroField
               name="maxFeesPerSeller"

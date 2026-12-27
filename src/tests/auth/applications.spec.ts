@@ -73,8 +73,10 @@ test('sellers apply, the team decides, and only who is in reads the welcome', as
   await page.getByRole('alertdialog').getByRole('button', { name: 'Warteliste' }).click();
   await expectToast(page, '1 Person auf die Warteliste gesetzt');
 
-  // Both learn of it on the open page
-  await expect(first.getByTestId('welcome-text')).toContainText(WELCOME);
+  // Both learn of it on the open page; the welcome is the first message in the mailbox
+  await first.getByRole('link', { name: 'Nachrichten & Einstellungen' }).first().click();
+  await first.waitForURL(`**/my-bazaars/${showcase.eventId}`);
+  await expect(first.getByText(WELCOME)).toBeVisible();
   await expect(second.getByTestId('my-application')).toContainText('Du stehst auf der Warteliste');
   await expect(second.getByText(WELCOME)).toHaveCount(0);
 

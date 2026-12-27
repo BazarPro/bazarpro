@@ -86,7 +86,8 @@
     "findBazaars": "Basare finden",
     "find": "Finden",
     "now": "Jetzt dran",
-    "volunteers": "Helferplan"
+    "volunteers": "Helferplan",
+    "myBazaars": "Meine Basare"
   },
   "footer": {
     "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",
@@ -183,8 +184,7 @@
     "toHelpers_other": " · an {{count}} Personen ({{audience}})",
     "recipients": " · an {{count}} Verkäufer ({{audience}})",
     "important": "Wichtig",
-    "new": "Neu",
-    "fromOrganizer": "Nachrichten vom Veranstalter"
+    "new": "Neu"
   },
   "time": {
     "range": "{{start}} – {{end}} Uhr"
@@ -258,7 +258,7 @@
         },
         "payout": {
           "title": "Abrechnung automatisch",
-          "text": "Provision, Annahmegebühr und Auszahlung werden berechnet, unverkaufte Ware geht geordnet zurück."
+          "text": "Provision, Artikelgebühr und Auszahlung werden berechnet, unverkaufte Ware geht geordnet zurück."
         },
         "selfHost": {
           "title": "Auch für euren Verein",
@@ -314,5 +314,6 @@
     "conflicts_one": "{{count}} Artikel konnte nicht gebucht werden – siehe Abrechnung.",
     "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
   },
-  "dismissNotice": "Hinweis schließen"
+  "dismissNotice": "Hinweis schließen",
+  "breadcrumbs": "Du bist hier"
 }

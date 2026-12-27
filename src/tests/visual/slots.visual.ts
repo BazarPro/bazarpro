@@ -93,7 +93,7 @@ test('booking as a seller', async ({ page }) => {
     mine: [{ _id: 'mine', slotId: 'dropoff-1', purpose: 'dropoff', arrived: false }],
   });
   await login(page, 'aylin.demir@example.org');
-  await page.goto(`/public-events/${eventId(SKI_BAZAAR)}`);
+  await page.goto(`/my-bazaars/${eventId(SKI_BAZAAR)}#zeitfenster`);
   await page.getByRole('button', { name: 'Abgabe: Zeit ändern' }).click();
   await snap(page, 'slots-seller');
 });

@@ -7,7 +7,7 @@ export const APP_CARD_PARTS: BazaarCardParts = {
   Picture: ({ event, className, sizes }) => (
     <ImageWithFallback storageId={event.coverImage} sizes={sizes} alt="" className={className} />
   ),
-  Link: ({ event, from, ...props }) => (
-    <Link to={`/public-events/${event._id}`} state={{ from }} {...props} />
+  Link: ({ event, from, to, ...props }) => (
+    <Link to={to ?? `/public-events/${event._id}`} state={{ from }} {...props} />
   ),
 };

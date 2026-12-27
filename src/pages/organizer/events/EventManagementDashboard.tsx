@@ -151,7 +151,7 @@ export function EventManagementDashboard() {
       icon: PackageCheck,
       title: t('dashboard.steps.intake'),
       text:
-        waiting > 0
+        waiting > 0 && event.endDate > now
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
           : t('dashboard.steps.intakeText', { count: products }),
       to: allowed.intake ? `${base}/products?tab=announced` : undefined,

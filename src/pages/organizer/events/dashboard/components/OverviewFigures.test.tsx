@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../i18n';
@@ -124,9 +124,17 @@ describe('the figures of the overview (#431)', () => {
   });
   it('shows what is left to return and to settle at the end', () => {
     expect(show('wrapUp').slice(0, 2)).toEqual([
-      ['45Rückgabe offen', '/products?tab=available'],
-      ['5Abrechnung offen', '/sellers?filter=open'],
+      ['45Artikel zur Rückgabe', '/sellers?filter=return'],
+      ['5Offene Verkäufer', '/sellers?filter=payout'],
     ]);
+  });
+  it('counts who gets a transfer apart: nobody pays them at the table', () => {
+    expect(show('wrapUp', { toTransfer: 2 })[1]).toEqual([
+      '3Offene Verkäufer+ 2 per Überweisung',
+      '/sellers?filter=payout',
+    ]);
+    cleanup();
+    expect(show('wrapUp', { toTransfer: 5 })[1][1]).toBe('/sellers?filter=transfer');
   });
   it('marks figures as provisional while bookings are missing', () => {
     show('sale', { openConflicts: 2 });

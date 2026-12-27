@@ -140,15 +140,16 @@ test('volunteer plan with helpers who have no account', async ({ page }) => {
 test('sellers', async ({ page, isPhone }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
-  await expect(page.getByRole('tab', { name: 'Alle' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Alle/ })).toBeVisible();
   await expect(page.getByTestId('registration-panel')).toContainText('Anmeldung offen');
   await snap(page, 'organizer-sellers');
 
   for (const [name, tab] of [
-    ['paid', 'Bezahlt'],
-    ['open', 'Offen'],
-    ['helpers', 'Helfer'],
-    ['no-items', 'Ohne Artikel'],
+    ['intake', /^Annahme offen/],
+    ['open', /^Abrechnung offen/],
+    ['paid', /^Fertig/],
+    ['helpers', /^Helfer/],
+    ['no-items', /^Ohne Artikel/],
   ] as const) {
     await selectTab(page, tab);
     await snap(page, `organizer-sellers-${name}`);
@@ -177,18 +178,20 @@ test('sellers', async ({ page, isPhone }) => {
 test('seller details', async ({ page }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/sellers`);
-  await page.getByRole('button', { name: 'Clara Wagner' }).filter({ visible: true }).click();
-  const details = page.getByRole('dialog');
-  await expect(details.getByText('Notizen')).toBeVisible();
-  await snap(page, 'organizer-seller-details', { viewport: true });
+  await page.getByRole('link', { name: 'Clara Wagner' }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { name: 'Clara Wagner' })).toBeVisible();
+  await selectTab(page, 'Annahme');
+  await snap(page, 'organizer-seller-intake');
+  await selectTab(page, 'Abrechnung');
+  await snap(page, 'organizer-seller-settlement');
+  await selectTab(page, 'Infos & Notizen');
+  await expect(page.getByRole('heading', { name: 'Notizen' })).toBeVisible();
+  await snap(page, 'organizer-seller-details');
 
   // Written, not saved: the other tests share the bazaar
-  await details.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
-  await details.getByRole('textbox').fill('Bitte bei der Abholung die blaue Box mitnehmen.');
-  await snap(page, 'organizer-seller-details-note', { viewport: true });
-  await details.getByRole('button', { name: 'Abbrechen' }).click();
-  await page.keyboard.press('Escape');
-  await expect(details).toBeHidden();
+  await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
+  await page.getByRole('textbox').fill('Bitte bei der Abholung die blaue Box mitnehmen.');
+  await snap(page, 'organizer-seller-details-note');
 });
 
 test('a fee group for several sellers', async ({ page }) => {
@@ -358,6 +361,10 @@ test('purchases and receipts', async ({ page }) => {
   await page.goto(`${bazaar}/receipts`);
   await expect(page.getByText(/^7 Einkäufe /)).toBeVisible();
   await snap(page, 'organizer-receipts');
+  await page.getByRole('searchbox').fill('a');
+  await expect(page.getByRole('list', { name: 'Vorschläge' })).toBeVisible();
+  await snap(page, 'organizer-receipts-people', { viewport: true });
+  await page.getByRole('searchbox').fill('');
 
   await page.getByRole('link', { name: /Kinderfahrrad 16 Zoll/ }).click();
   await expect(page.getByTestId('receipt')).toBeVisible();

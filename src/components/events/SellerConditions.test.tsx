@@ -32,12 +32,12 @@ describe('SellerConditions', () => {
       />
     );
     expect(screen.getByText(/10 % Provision auf jeden verkauften Artikel/)).toBeInTheDocument();
-    expect(screen.getByText(/2,00 € Annahmegebühr pro angenommenem Artikel/)).toBeInTheDocument();
+    expect(screen.getByText(/2,00 € Artikelgebühr pro angenommenem Artikel/)).toBeInTheDocument();
     expect(screen.getByText('Rechenbeispiel')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Gibst du 2 Räder ab und verkaufst davon ein Rad für 150,00 €, bekommst du 131,00 € ' +
-          '(150,00 € − 15,00 € Provision − 4,00 € Annahmegebühr).'
+          '(150,00 € − 15,00 € Provision − 4,00 € Artikelgebühr).'
       )
     ).toBeInTheDocument();
     expect(screen.getByText('Bis zu 25 Artikel pro Verkäufer')).toBeInTheDocument();

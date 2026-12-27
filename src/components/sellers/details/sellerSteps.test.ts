@@ -41,10 +41,13 @@ describe('countItems with donations', () => {
   });
 });
 
+const RUNNING = { over: false, closed: false };
+const OVER = { over: true, closed: false };
+
 describe('sellerSteps', () => {
   it('has nothing to do for a seller without items', () => {
-    expect(kinds(vendor(), items(), false)).toEqual([]);
-    expect(kinds(vendor(), items(), true)).toEqual([]);
+    expect(kinds(vendor(), items(), RUNNING)).toEqual([]);
+    expect(kinds(vendor(), items(), OVER)).toEqual([]);
   });
 
   it('checks the proof and the ID card before the items are accepted', () => {
@@ -52,39 +55,55 @@ describe('sellerSteps', () => {
       detailsRecorded: false,
       feeGroup: { id: 'g', label: 'Verein', pending: true, byRole: false },
     });
-    expect(kinds(open, items('announced', 'announced'), false)).toEqual([
+    expect(kinds(open, items('announced', 'announced'), RUNNING)).toEqual([
       'feeGroup',
       'idCheck',
       'accept',
     ]);
     // Too late to accept
-    expect(kinds(open, items('announced'), true)).toEqual(['feeGroup']);
+    expect(kinds(open, items('announced'), OVER)).toEqual(['feeGroup']);
   });
 
   it('does not pay out while items are still on sale, then gives back and pays', () => {
     const sold = vendor({ settlement: 'due', payout: 12.5 });
-    expect(kinds(sold, items('available', 'sold'), false)).toEqual([]);
-    expect(sellerSteps(sold, items('available', 'sold'), true)).toEqual([
+    expect(kinds(sold, items('available', 'sold'), RUNNING)).toEqual([]);
+    expect(sellerSteps(sold, items('available', 'sold'), OVER)).toEqual([
       { kind: 'return', count: 1, needs: 'return' },
       { kind: 'payOut', amount: 12.5, needs: 'payout' },
     ]);
     // All sold: nothing to wait for
-    expect(kinds(sold, items('sold'), false)).toEqual(['payOut']);
+    expect(kinds(sold, items('sold'), RUNNING)).toEqual(['payOut']);
   });
 
   it('collects what the seller owes, and names no amount that is hidden', () => {
     const owes = vendor({ settlement: 'due', payout: -3 });
-    expect(sellerSteps(owes, items('returned'), true)[0]).toMatchObject({
+    expect(sellerSteps(owes, items('returned'), OVER)[0]).toMatchObject({
       kind: 'collect',
       amount: 3,
     });
     const hidden = vendor({ settlement: 'due', payout: 0, amountsHidden: true });
-    expect(sellerSteps(hidden, items('sold'), true)).toEqual([{ kind: 'settle', needs: 'payout' }]);
+    expect(sellerSteps(hidden, items('sold'), OVER)).toEqual([{ kind: 'settle', needs: 'payout' }]);
+  });
+
+  it('collects a fee that is paid before the sale, and pays by transfer without cash', () => {
+    const seller = vendor({ prepaidFeeDue: 4, settlement: 'due', payout: 20 });
+    expect(sellerSteps(seller, items('available'), RUNNING)).toEqual([
+      { kind: 'fee', amount: 4, needs: 'intake' },
+    ]);
+    expect(kinds({ ...seller, payoutMethod: 'transfer' }, items('sold'), OVER)).toEqual([
+      'fee',
+      'transfer',
+    ]);
+  });
+
+  it('asks nobody to give items back long after the bazaar', () => {
+    const closed = { over: true, closed: true };
+    expect(kinds(vendor(), items('available'), closed)).toEqual([]);
   });
 
   it('is done once settled', () => {
     const paid = vendor({ settlement: 'settled', paid: true, payout: 12 });
-    expect(kinds(paid, items('sold', 'returned'), true)).toEqual([]);
+    expect(kinds(paid, items('sold', 'returned'), OVER)).toEqual([]);
   });
 });
 

@@ -780,7 +780,7 @@ async fn a_settlement_by_mistake_is_taken_back_with_its_items(db: PgPool) {
         assert_eq!(sent[0].subject, "Deine Abrechnung: Basar");
         assert!(
             sent[0].text.contains(
-                "1 Artikel verkauft: 100,00 €\nProvision: −10,00 €\nAnnahmegebühr: −1,50 €\nAusgezahlt: 88,50 €"
+                "1 Artikel verkauft: 100,00 €\nProvision: −10,00 €\nArtikelgebühr: −1,50 €\nAusgezahlt: 88,50 €"
             ),
             "{}",
             sent[0].text

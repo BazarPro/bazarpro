@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sellerPath } from '../../../../lib/sellerPath';
 import { Check, EllipsisVertical, Hourglass, Inbox, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -97,7 +98,7 @@ export function ApplicationsPage() {
   return (
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
-        back={`/events/view/${eventId}/sellers`}
+        trail={[{ label: t('sellers.title'), to: `/events/view/${eventId}/sellers` }]}
         title={t('applications.title')}
         description={t('applications.intro')}
       />
@@ -244,7 +245,7 @@ export function ApplicationsPage() {
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           {tab === 'accepted' ? (
                             <Link
-                              to={`/events/view/${eventId}/products?vendor=${application.userId}`}
+                              to={sellerPath(eventId, application.userId)}
                               className="break-words font-medium hover:underline"
                             >
                               {name}

@@ -63,6 +63,12 @@ interface ProductManagementListProps {
   isWalkInVendor: (vendorId: Id<'users'>) => boolean;
   /** Paid-out sellers are settled: their items can no longer be sold, returned or undone */
   isVendorPaid: (vendorId: Id<'users'>) => boolean;
+  /** Settled by bank transfer: what was not sold still waits for them */
+  stillPicksUp: (vendorId: Id<'users'>) => boolean;
+  /** Selling is over: giving back is what comes next, not selling */
+  over: boolean;
+  /** On the seller's own page the name would stand in every row */
+  showSeller?: boolean;
   isSubmitting: boolean;
   /** Offline in the browser: not even the intake is kept (#492) */
   intakeBlocked: boolean;
@@ -147,6 +153,9 @@ export function ProductManagementList({
   resolveVendorName,
   isWalkInVendor,
   isVendorPaid,
+  stillPicksUp,
+  over,
+  showSeller = true,
   isSubmitting,
   intakeBlocked,
   disconnected,
@@ -291,6 +300,9 @@ export function ProductManagementList({
                     vendorName={resolveVendorName(product.vendorId)}
                     isWalkInVendor={isWalkInVendor(product.vendorId)}
                     isVendorPaid={isVendorPaid(product.vendorId)}
+                    stillPicksUp={stillPicksUp(product.vendorId)}
+                    over={over}
+                    showSeller={showSeller}
                     isSubmitting={isSubmitting}
                     intakeBlocked={intakeBlocked}
                     disconnected={disconnected}
@@ -330,6 +342,9 @@ function ProductRow({
   vendorName,
   isWalkInVendor,
   isVendorPaid,
+  stillPicksUp,
+  over,
+  showSeller,
   isSubmitting,
   intakeBlocked,
   disconnected,
@@ -351,6 +366,9 @@ function ProductRow({
   vendorName: string;
   isWalkInVendor: boolean;
   isVendorPaid: boolean;
+  stillPicksUp: boolean;
+  over: boolean;
+  showSeller: boolean;
   isSubmitting: boolean;
   intakeBlocked: boolean;
   disconnected: boolean;
@@ -380,6 +398,7 @@ function ProductRow({
     product.status === 'available' && product.reserved ? 'reserved' : product.status;
   const canUndoAcceptance = isStillThere(product) && !isVendorPaid && can('intake');
   const canMarkMissing = can('return') && (product.missing || shouldBeHere(product));
+  const canReturn = product.status === 'available' && (!isVendorPaid || stillPicksUp);
   const trigger = (type: InventoryActionType) =>
     onTriggerConfirm(
       type,
@@ -455,16 +474,18 @@ function ProductRow({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <button
-              type="button"
-              onClick={() => onSelectVendor(product.vendorId)}
-              // Long names wrap left-aligned, the icon stays at the first line
-              className="flex min-w-0 items-start gap-1 text-left hover:text-primary hover:underline"
-            >
-              <UserCircle className="mt-0.5 h-3 w-3 shrink-0" />
-              {vendorName}
-            </button>
-            {isWalkInVendor && <WalkInBadge className="px-1.5 py-0" />}
+            {showSeller && (
+              <button
+                type="button"
+                onClick={() => onSelectVendor(product.vendorId)}
+                // Long names wrap left-aligned, the icon stays at the first line
+                className="flex min-w-0 items-start gap-1 text-left hover:text-primary hover:underline"
+              >
+                <UserCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                {vendorName}
+              </button>
+            )}
+            {showSeller && isWalkInVendor && <WalkInBadge className="px-1.5 py-0" />}
             {canChangeForSeller && (
               <>
                 <button
@@ -551,9 +572,12 @@ function ProductRow({
         {/* Phones: the rest of the row; below the price where a high one or large text
             leaves too little room */}
         <div className="flex justify-end gap-2 max-sm:flex-1 sm:w-56 sm:shrink-0">
-          {isVendorPaid && product.status !== 'sold' && !(awaitsDonation && can('return')) && (
-            <span className="self-center text-xs text-muted-foreground">{t('list.settled')}</span>
-          )}
+          {isVendorPaid &&
+            !canReturn &&
+            product.status !== 'sold' &&
+            !(awaitsDonation && can('return')) && (
+              <span className="self-center text-xs text-muted-foreground">{t('list.settled')}</span>
+            )}
 
           {product.status === 'announced' && !isVendorPaid && can('intake') && (
             <Button
@@ -589,33 +613,55 @@ function ProductRow({
             </Button>
           )}
 
-          {product.status === 'available' && !isVendorPaid && (
-            <>
-              {can('sale') && !(awaitsDonation && can('return')) && (
-                <Button
-                  // One per row: quiet, the item stays what the eye reads first
-                  variant="ghost"
-                  className="flex-1 gap-2 text-primary hover:text-primary"
-                  onClick={() => onAddToCheckout(product)}
-                  disabled={isSubmitting}
-                >
-                  <ShoppingCart className="h-4 w-4" /> {t('list.sell')}
-                </Button>
-              )}
-              {can('return') && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => trigger('return')}
-                  disabled={isSubmitting || intakeBlocked}
-                  title={t('list.return')}
-                  aria-label={t('list.return')}
-                >
-                  {/* A hand giving it back, not an arrow: the arrow is "cancel the sale" */}
-                  <HandHelping className="h-4 w-4" />
-                </Button>
-              )}
-            </>
+          {canReturn && over && can('return') && !awaitsDonation && (
+            <Button
+              variant="soft"
+              className="flex-1 gap-2"
+              onClick={() => trigger('return')}
+              disabled={isSubmitting || intakeBlocked}
+            >
+              <HandHelping className="h-4 w-4" /> {t('list.return')}
+            </Button>
+          )}
+          {product.status === 'available' &&
+            !isVendorPaid &&
+            can('sale') &&
+            !(awaitsDonation && can('return')) &&
+            (over && can('return') ? (
+              // A late sale is the exception
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => onAddToCheckout(product)}
+                disabled={isSubmitting}
+                title={t('list.sell')}
+                aria-label={t('list.sell')}
+              >
+                <ShoppingCart className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                // One per row: quiet, the item stays what the eye reads first
+                variant="ghost"
+                className="flex-1 gap-2 text-primary hover:text-primary"
+                onClick={() => onAddToCheckout(product)}
+                disabled={isSubmitting}
+              >
+                <ShoppingCart className="h-4 w-4" /> {t('list.sell')}
+              </Button>
+            ))}
+          {canReturn && can('return') && (!over || awaitsDonation) && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => trigger('return')}
+              disabled={isSubmitting || intakeBlocked}
+              title={t('list.return')}
+              aria-label={t('list.return')}
+            >
+              {/* A hand giving it back, not an arrow: the arrow is "cancel the sale" */}
+              <HandHelping className="h-4 w-4" />
+            </Button>
           )}
 
           {product.status === 'sold' && product.pendingPaid === undefined && (

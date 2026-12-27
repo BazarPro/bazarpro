@@ -363,7 +363,7 @@ fn pickup_text_with_a_fee_to_pay_and_a_long_item_list() {
         content
             .details
             .iter()
-            .any(|d| d.label == "Annahmegebühr zu zahlen" && d.value == "6,00 €")
+            .any(|d| d.label == "Artikelgebühr zu zahlen" && d.value == "6,00 €")
     );
     assert!(content.paragraphs.contains(&"Abzuholen: Teil 1, Teil 2, Teil 3, Teil 4, Teil 5, Teil 6, Teil 7, Teil 8, Teil 9, Teil 10 und 2 weitere.".to_owned()));
     assert!(

@@ -32,6 +32,8 @@ import { feeGroupLabel, type FeeLock } from '../../../lib/sellerFees';
 import {
   MAX_DISCOUNT_PERCENT,
   DATE_KINDS,
+  INTAKE_FEE_MODES,
+  ROUNDING_MODES,
   MAX_EXTRA_DATES,
   MAX_EXTRA_DATE_TEXT,
   MAX_DONATION_PURPOSE,
@@ -345,6 +347,12 @@ const buildEventSchema = (
           .max(100, zodMessage('form.feeMax', 'organizer'))
           .optional()
           .or(z.nan()),
+        intakeFeeMode: z.enum(INTAKE_FEE_MODES),
+        /** Payouts in cash without small coins; the choice stays while it is off */
+        roundsPayouts: z.boolean(),
+        roundingMode: z.enum(ROUNDING_MODES),
+        /** In €, as the select holds it */
+        roundingStep: z.string(),
         maxFeesPerSeller: z
           .number()
           .min(0, zodMessage('form.feeNegative', 'organizer'))
@@ -717,6 +725,10 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     labelMark: features.labelMark,
     minCommission: features.minCommission,
     intakeFee: features.intakeFee,
+    intakeFeeMode: features.intakeFeeMode ?? 'accepted',
+    roundsPayouts: !!features.payoutRounding,
+    roundingMode: features.payoutRounding?.mode ?? 'nearest',
+    roundingStep: String(features.payoutRounding?.step ?? 0.5),
     maxFeesPerSeller: features.maxFeesPerSeller,
     feeGroups: (stored?.feeGroups ?? []).map((group) => ({
       ...group,
@@ -831,6 +843,11 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
       typeof features.intakeFee === 'number' && !isNaN(features.intakeFee) && features.intakeFee > 0
         ? features.intakeFee
         : undefined,
+    intakeFeeMode: features.intakeFeeMode,
+    payoutRounding:
+      features.roundsPayouts && !features.directSale
+        ? { mode: features.roundingMode, step: Number(features.roundingStep) }
+        : null,
     minCommission: givenNumber(features.minCommission) || null,
     // 0 is a cap as well: no fees at all
     maxFeesPerSeller: givenNumber(features.maxFeesPerSeller) ?? null,
@@ -1281,7 +1298,14 @@ function AdvancedDisclosure({
 
 /** Settings of the wizard step "items and sale" that few bazaars need, by their group */
 const RARE_SETTINGS = {
-  sale: ['priceOffers', 'minimumPrice', 'questions', 'reservations', 'bankTransfer'],
+  sale: [
+    'priceOffers',
+    'minimumPrice',
+    'questions',
+    'reservations',
+    'bankTransfer',
+    'roundsPayouts',
+  ],
   items: [
     'donations',
     'requiredFields',
@@ -2260,6 +2284,8 @@ export function EditEventForm({
         // edit must still send false to turn card payments off again.
         if (!features.cardPayments) delete features.cardPayments;
         if (!features.bankTransfer) delete features.bankTransfer;
+        if (!features.payoutRounding) delete features.payoutRounding;
+        if (features.intakeFeeMode === 'accepted') delete features.intakeFeeMode;
         if (!features.donations) {
           delete features.donations;
           delete features.donationPurpose;

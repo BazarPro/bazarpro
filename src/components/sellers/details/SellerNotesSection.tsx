@@ -26,6 +26,7 @@ export function SellerNotesSection({
   drafts,
   onDraft,
   canWrite,
+  className,
 }: {
   eventId: Id<'events'>;
   vendor: VendorWithCalculations;
@@ -34,12 +35,13 @@ export function SellerNotesSection({
   onDraft: (audience: SellerNoteAudience, draft: NoteDraft | undefined) => void;
   /** Everybody in the team reads them */
   canWrite: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation('organizer');
   const name = vendor.firstName ?? vendor.name ?? t('settle.seller');
   if (!canWrite && !notes?.team && !notes?.seller) return null;
   return (
-    <DetailSection title={t('sellerNote.title')}>
+    <DetailSection className={className} title={t('sellerNote.title')}>
       {(canWrite || notes?.team) && (
         <NoteField
           readOnly={!canWrite}
@@ -49,7 +51,7 @@ export function SellerNotesSection({
           title={t('sellerNote.team')}
           readers={
             <>
-              <Lock aria-hidden className="size-3" /> {t('sellerNote.teamAudience')}
+              <Lock aria-hidden className="size-3 shrink-0" /> {t('sellerNote.teamAudience')}
             </>
           }
           placeholder={t('sellerNote.teamHint')}
@@ -68,7 +70,10 @@ export function SellerNotesSection({
           title={t('sellerNote.seller', { name })}
           readers={
             <>
-              <Eye aria-hidden className="size-3" /> {t('sellerNote.sellerAudience', { name })}
+              <Eye aria-hidden className="size-3 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">
+                {t('sellerNote.sellerAudience', { name })}
+              </span>
               <InfoTip>{t('sellerNote.sellerInfo', { name })}</InfoTip>
             </>
           }

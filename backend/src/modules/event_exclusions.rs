@@ -194,7 +194,7 @@ async fn exclude(ctx: &mut Ctx, args: ExcludeArgs) -> AppResult<Success> {
     let (title, contact, path) = (
         event.title.clone(),
         event.contact_info.clone(),
-        format!("/public-events/{}", event.id),
+        notifications::own_bazaar_path(event.id),
     );
     // "Basare" shows the marker and the bazaar among the seller's own
     notifications::notify_user_at_event(
@@ -332,7 +332,12 @@ async fn readmit(ctx: &mut Ctx, args: ReadmitArgs) -> AppResult<Success> {
         } else {
             "participation.readmitted.join"
         };
-        let (title, path) = (event.title.clone(), format!("/public-events/{}", event.id));
+        let path = if seller_row.is_some() {
+            notifications::own_bazaar_path(event.id)
+        } else {
+            format!("/public-events/{}", event.id)
+        };
+        let title = event.title.clone();
         notifications::notify_user(
             ctx,
             user,

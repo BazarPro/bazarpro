@@ -10,13 +10,14 @@ import {
   Check,
   Clock,
   EyeOff,
+  Inbox,
   MapPin,
   Plus,
   Tag,
   Users,
 } from 'lucide-react';
 import { eventApproval } from '../../../lib/eventApproval';
-import { useMutation, useOptionalQuery, useQuery, useAuthState } from '../../../lib/api/react';
+import { useMutation, useQuery, useAuthState } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 
 import { Button } from '../../../components/ui/button';
@@ -39,7 +40,7 @@ import { BackButton } from '../../../components/navigation/BackButton';
 import { EventLoginHint } from '../../../components/events/EventLoginHint';
 import { ShareButtons } from '../../../components/ui/shareButtons';
 import { PageSkeleton } from '../../../components/ui/loading';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminModerationBox } from '../../../components/moderation/LazyAdminModerationBox';
 import { ModerationNotice } from '../../../components/moderation/ModerationNotice';
 import { ReportButton } from '../../../components/moderation/ReportDialog';
@@ -61,16 +62,12 @@ import { publication } from '../../../lib/publication';
 import { Notice } from '../../../components/ui/notice';
 import { isPending, STATUS_LOOK } from '../../../components/applications/applicationStatus';
 import { RegionMapLink } from '../../../components/events/RegionMap';
+import { myBazaarPath, settingOfHash } from '../../../lib/myBazaarPath';
 
 // The Markdown parser is a third of the page: it loads at once, but the page does not wait
 const loadMarkdown = () => import('../../../components/markdown/SafeMarkdown');
 const SafeMarkdown = visitorPage(loadMarkdown, 'SafeMarkdown', /./);
 
-// With the profile form and its validation: only for those who register
-const SellerNews = lazyPart(
-  () => import('../../../components/participation/SellerNews'),
-  'SellerNews'
-);
 const EventRegistrationDialog = lazyDialog(
   () => import('../../../components/events/EventRegistrationDialog'),
   'EventRegistrationDialog'
@@ -86,30 +83,53 @@ const PostRegistrationSuccessDialog = lazyDialog(
   'PostRegistrationSuccessDialog'
 );
 
-// Only for sellers of bazaars that offer transfers
-const OwnPayoutChoice = lazyPart(
-  () => import('../../../components/payouts/OwnPayoutChoice'),
-  'OwnPayoutChoice'
-);
-// Only for sellers
-const VolunteerSignup = lazyPart(
-  () => import('../../../components/helpers/VolunteerSignup'),
-  'VolunteerSignup'
-);
 // Only for bazaars with time slots or further dates
 const EventSchedule = visitorPart(
   () => import('../../../components/slots/EventSchedule'),
   'EventSchedule'
-);
-const SellerSlots = visitorPart(
-  () => import('../../../components/slots/SellerSlots'),
-  'SellerSlots'
 );
 // Only for bazaars whose team chooses its sellers
 const MyApplication = lazyPart(
   () => import('../../../components/applications/MyApplication'),
   'MyApplication'
 );
+
+/** For sellers and helpers: to the messages of the team and what they set for this bazaar */
+function MailboxButton({
+  eventId,
+  unread,
+  outline,
+}: {
+  eventId: string;
+  unread: number;
+  /** Beside the button to join, which comes first */
+  outline?: boolean;
+}) {
+  const { t } = useTranslation('events');
+  return (
+    <Button
+      asChild
+      size="lg"
+      variant={outline ? 'outline' : 'default'}
+      className={
+        outline
+          ? 'border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white'
+          : 'bg-white font-semibold text-primary shadow-lg hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90'
+      }
+    >
+      <Link to={myBazaarPath(eventId)}>
+        <Inbox className="h-4 w-4" />
+        {t('inbox.open.page')}
+        {unread > 0 && (
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground tabular-nums">
+            {unread}
+            <span className="sr-only"> {t('inbox.new', { count: unread })}</span>
+          </span>
+        )}
+      </Link>
+    </Button>
+  );
+}
 
 /**
  *  Main Landingpage for a Public Event
@@ -169,10 +189,11 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
       : 'skip'
   );
   const application = !isSeller && isPending(mine?.status) ? mine.status : undefined;
-  const welcome = useOptionalQuery(
-    api.eventSeller.getWelcome,
-    isSeller && eventId ? { eventId: eventId as Id<'events'> } : 'skip'
-  );
+  // What the team wrote and the own settings are on a page of their own
+  const takesPart = !!isSeller || isHelper;
+  const newMessages =
+    useQuery(api.broadcasts.getMyUnreadMessages, takesPart ? {} : 'skip')?.[eventId as Id<'events'>]
+      ?.count ?? 0;
   // Read here, e.g. from the mail: the marker at "Basare" goes
   const markSeen = useMutation(api.notifications.markNoticesSeen);
   const unreadNotices = useQuery(
@@ -187,6 +208,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
   }, [unreadNotice, eventId, markSeen]);
 
   const currentPage = location.pathname;
+
+  // Mails sent before the settings had a page of their own lead here
+  const linkedSetting = settingOfHash(location.hash);
+  useEffect(() => {
+    if (!takesPart || !linkedSetting || !eventId) return;
+    navigate(myBazaarPath(eventId, linkedSetting), { replace: true });
+  }, [takesPart, linkedSetting, eventId, navigate]);
 
   // Joined by an invitation a moment ago: the next step opens here, once
   const justJoined = !!(location.state as { justJoined?: boolean } | null)?.justJoined;
@@ -351,10 +379,10 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           maxHeightClassName="min-h-[340px] md:min-h-[400px]"
         >
           {isSeller ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 md:items-end">
               {exclusion && !isPast ? (
                 // Excluded with items handed in: still here for the return
-                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm sm:self-auto">
+                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm md:self-end">
                   <Ban className="h-4 w-4" />
                   {t('page.excluded')}
                   {sellerNumber
@@ -362,7 +390,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     : ''}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground sm:self-auto">
+                <span className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground md:self-end">
                   <Check className="h-4 w-4" />
                   {isPast ? t('page.soldHere') : t('page.sellingHere')}
                   {sellerNumber
@@ -370,18 +398,21 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     : ''}
                 </span>
               )}
-              {!isPast && (
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
-                  // Only the filter on this bazaar; editing its items is a step of its own there
-                  onClick={() => onNavigate('my-products', { filterEvent: event._id })}
-                >
-                  {t('page.myProducts')}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              )}
+              <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+                <MailboxButton eventId={event._id} unread={newMessages} />
+                {!isPast && (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
+                    // Only the filter on this bazaar; editing its items is a step of its own there
+                    onClick={() => onNavigate('my-products', { filterEvent: event._id })}
+                  >
+                    {t('page.myProducts')}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                )}
+              </div>
             </div>
           ) : isPast ? null : exclusion || (closedText && !application) ? (
             // Who cannot join learns why, instead of a button that only fails
@@ -403,10 +434,13 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           ) : (
             <div className="flex flex-col items-start gap-2 md:items-end">
               {isHelper && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground">
-                  <Check className="h-4 w-4" />
-                  {t('helping.badge')}
-                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-success-soft px-3 py-1.5 text-sm font-medium text-success-soft-foreground">
+                    <Check className="h-4 w-4" />
+                    {t('helping.badge')}
+                  </span>
+                  <MailboxButton eventId={event._id} unread={newMessages} outline />
+                </div>
               )}
               <Button
                 size="lg"
@@ -500,14 +534,6 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           </p>
         )}
 
-        {isSeller && (
-          <div className="mb-6 space-y-6 empty:hidden">
-            <SellerNews eventId={event._id} welcome={isPast ? null : welcome} />
-            {features.timeSlots && <SellerSlots event={event} excluded={!!exclusion} />}
-            {features.bankTransfer && <OwnPayoutChoice eventId={event._id} />}
-          </div>
-        )}
-
         {/* The conditions in a few words; the sidebar has them in full */}
         {!isPast && (
           <div className="mb-6">
@@ -595,8 +621,6 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                 <DocumentList documents={event.documents} />
               </section>
             )}
-
-            {(isSeller || isHelper) && !exclusion && <VolunteerSignup event={event} />}
           </div>
           {/* On phones conditions and contact come before the long description */}
           <div className="group/dates space-y-6 max-md:order-first">

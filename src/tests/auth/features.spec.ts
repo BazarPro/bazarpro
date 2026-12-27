@@ -284,7 +284,7 @@ test.describe('organizer tools', () => {
     await page.getByLabel('Telefon').fill('0170 1234567');
     await page.getByRole('button', { name: 'Anlegen' }).click();
     await expectToast(page, 'Max Vorort wurde angelegt');
-    await page.waitForURL('**/products?vendor=*');
+    await page.waitForURL('**/sellers/*');
 
     // The form for the first item is open already
     const dialog = page.getByRole('dialog', { name: 'Artikel für Max Vorort erfassen' });
@@ -316,7 +316,8 @@ test.describe('organizer tools', () => {
     await expect(page.getByText('Schlüssel an Haken 7').first()).toBeVisible();
     await expect(card).toBeVisible();
 
-    // The note is searchable
+    // The note is searchable in the items
+    await page.goto(`/events/view/${showcase.eventId}/products`);
     await page.getByPlaceholder('Artikel oder Verkäufer suchen...').fill('Haken 7');
     await expect(page.getByText(itemTitle).first()).toBeVisible();
   });
@@ -374,7 +375,7 @@ test.describe('organizer tools', () => {
     await expect(box.getByLabel('Interne Notiz')).toHaveValue('Schlüssel an Haken 12');
     await expect(page.getByText('Verkäufer (Nur für Veranstalter sichtbar)')).toHaveCount(0);
     await box.getByRole('button', { name: /Demo Seller/ }).click();
-    await page.waitForURL(`**/events/view/${showcase.eventId}/products?vendor=*`);
+    await page.waitForURL(`**/events/view/${showcase.eventId}/sellers/*`);
   });
 });
 

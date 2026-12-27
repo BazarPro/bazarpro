@@ -122,8 +122,8 @@
     "extraDatesTooMany": "A bazaar can have at most {{max}} further dates.",
     "extraDateText": "Every further date needs a name. Name and place can have at most {{max}} characters.",
     "extraDateEnd": "“{{label}}”: The end must be after the start.",
-    "feesOnlyLower": "Since sellers have registered, commission, minimum commission, intake fee and fee cap can only be lowered.",
-    "intakeFeeRange": "The intake fee must be between 0 and 100 €.",
+    "feesOnlyLower": "Since sellers have registered, commission, minimum commission, item fee and fee cap can only be lowered.",
+    "intakeFeeRange": "The item fee must be between 0 and 100 €.",
     "minCommissionRange": "The minimum commission must be between 0 and 100 €.",
     "invalidLocationCategory": "Invalid location category for this bazaar.",
     "itemLimitInvalid": "The item limit must be a whole number from 1.",
@@ -139,7 +139,7 @@
     "pastNoEdit": "Past bazaars can no longer be edited.",
     "rejectionReasonRequired": "Please give a reason for the rejection.",
     "runningNoDate": "The date cannot be changed during the bazaar.",
-    "runningNoFees": "Commission, intake fee and fee cap cannot be changed during the bazaar.",
+    "runningNoFees": "Commission, item fee and fee cap cannot be changed during the bazaar.",
     "directSaleLocked": "Sales are already booked. Direct sale can no longer be switched on or off.",
     "runningNoVisibility": "The visibility cannot be changed during the bazaar.",
     "accessCodeRequired": "This visibility needs an access code.",
@@ -358,7 +358,10 @@
     "payer": "Enter the account the money is transferred from.",
     "nothing": "There is nothing to transfer right now.",
     "changed": "Something has changed in the meantime. Check the number and total, then create the file again.",
-    "handedIn": "How you get your money is fixed once you have handed in your first item. Please contact the organizer if something needs to change."
+    "handedIn": "How you get your money is fixed once you have handed in your first item. Please contact the organizer if something needs to change.",
+    "inFile": "This money is already in a file for the bank. First confirm that the transfer will not be carried out, otherwise the seller gets it twice.",
+    "bookOrganizerOnly": "Only the organizer can book transfers.",
+    "fileGone": "This file no longer exists."
   },
   "settings": {
     "domainFormat": "Please enter the domain without https://, e.g. bazaar.example.org.",
@@ -508,5 +511,11 @@
   "demoTools": {
     "unavailable": "This demo tool is not available here.",
     "tooFar": "A bazaar cannot be moved further than {{days}} days from today."
+  },
+  "feePayment": {
+    "notPrepaid": "At this bazaar the fee is not paid in advance.",
+    "nothingDue": "No fee is due.",
+    "changed": "The fee has changed in the meantime. Check the amount and confirm again.",
+    "staffOnly": "The organizer has not given you the right to collect fees. Ask them if you are supposed to do it."
   }
 }

@@ -79,9 +79,15 @@ struct ExportSeller {
     intake_fee: Decimal,
     /// Fees above the cap given back
     fee_cap_credit: Decimal,
+    /// Fees paid when handing in; part of the payout
+    prepaid_fee: Decimal,
+    /// Added to the payout in cash (or taken off); part of it
+    payout_rounding: Decimal,
     /// Negative when the seller owes the bazaar
     payout: Decimal,
     paid: bool,
+    /// ... by bank transfer
+    paid_by_transfer: bool,
     /// The fee group applied (#302)
     fee_group: Option<String>,
 }
@@ -150,8 +156,11 @@ async fn get_export(ctx: &mut Ctx, args: EventArgs) -> AppResult<Export> {
             commission: vendor.commission,
             intake_fee: vendor.intake_fee.total,
             fee_cap_credit: vendor.fee_cap_credit,
+            prepaid_fee: vendor.prepaid_fee,
+            payout_rounding: vendor.payout_rounding,
             payout: vendor.payout,
             paid: vendor.paid,
+            paid_by_transfer: vendor.paid_by_transfer,
             fee_group: vendor.fee_group.map(|group| group.label),
         })
         .collect();

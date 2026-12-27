@@ -22,6 +22,7 @@ use crate::shape::{Id, ms, ms_opt};
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "receipts.list" => list);
     register!(registry, Query "receipts.get" => get);
+    register!(registry, Query "receipts.getPeople" => get_people);
 }
 
 const PAGE_SIZE: i64 = 30;
@@ -68,11 +69,13 @@ const LINES: &str = "SELECT COALESCE(desk_sale_id, id) AS receipt, desk_sale_id 
            product_id, COALESCE(product_title, '') AS title, seller_number,
            total_amount AS amount, direct_sale, payment_method, created_at AS sold_at,
            NULL::timestamptz AS cancelled_at, list_price, discount_percent,
-           price_source::text AS price_source
+           price_source::text AS price_source, seller_id
     FROM purchases WHERE event_id = $1
     UNION ALL
     SELECT COALESCE(desk_sale_id, purchase_id), desk_sale_id IS NULL, NULL, title, seller_number,
-           amount, direct_sale, payment_method, sold_at, cancelled_at, NULL, NULL, NULL
+           amount, direct_sale, payment_method, sold_at, cancelled_at, NULL, NULL, NULL,
+           (SELECT s.user_id FROM event_sellers s
+            WHERE s.event_id = sale_cancellations.event_id AND s.number = seller_number)
     FROM sale_cancellations WHERE event_id = $1";
 
 /// Why the buyer paid less than the label says (#489), of a line with its price as `amount`:
@@ -94,6 +97,8 @@ struct ListArgs {
     cashier_id: Option<Id>,
     /// Only what no cashier is known for (`insights.getCashiers`)
     unassigned: Option<bool>,
+    /// Only purchases with an item of this seller
+    seller_id: Option<Id>,
     page: Option<i64>,
 }
 
@@ -110,6 +115,8 @@ struct ReceiptRow {
     #[serde(with = "ms")]
     sold_at: DateTime<Utc>,
     cashier: Option<String>,
+    /// To show what else they sold
+    cashier_id: Option<Uuid>,
     /// Items that were not undone
     items: i64,
     cancelled: i64,
@@ -153,20 +160,23 @@ async fn list(ctx: &mut Ctx, args: ListArgs) -> AppResult<ReceiptList> {
                   count(*) FILTER (WHERE l.cancelled_at IS NOT NULL) AS cancelled,
                   (array_agg(l.title ORDER BY l.cancelled_at IS NOT NULL, l.title))[1:3] AS titles,
                   COALESCE(sum(l.amount) FILTER (WHERE l.cancelled_at IS NULL), 0) AS total,
-                  bool_or(position(lower($2) IN lower(l.title)) > 0) AS title_found
+                  bool_or(position(lower($2) IN lower(l.title)) > 0) AS title_found,
+                  bool_or(l.seller_id = $6) AS of_seller
            FROM lines l GROUP BY l.receipt),
          found AS (
-           SELECT r.*, u.name AS cashier
+           SELECT r.*, u.name AS cashier, d.user_id AS cashier_id
            FROM receipts r
            LEFT JOIN desk_sales d ON d.id = r.id
            LEFT JOIN users u ON u.id = d.user_id
            WHERE ($2::text IS NULL OR r.title_found
                   OR starts_with(replace(r.id::text, '-', ''), $3))
              AND ($4::uuid IS NULL OR d.user_id = $4)
-             AND (NOT $5 OR d.user_id IS NULL))"
+             AND (NOT $5 OR d.user_id IS NULL)
+             AND ($6::uuid IS NULL OR r.of_seller))"
     );
     let cashier = args.cashier_id.map(|id| id.0);
     let unassigned = args.unassigned.unwrap_or(false);
+    let seller = args.seller_id.map(|id| id.0);
     let counts: ReceiptCounts = sql_as!(
         fetch_one,
         ctx.conn(),
@@ -178,19 +188,21 @@ async fn list(ctx: &mut Ctx, args: ListArgs) -> AppResult<ReceiptList> {
         search.as_deref(),
         digits.as_deref(),
         cashier,
-        unassigned
+        unassigned,
+        seller
     );
     let mut rows: Vec<ReceiptRow> = sql_as!(
         fetch_all,
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
-            "{receipts} SELECT * FROM found ORDER BY sold_at DESC, id LIMIT $6 OFFSET $7"
+            "{receipts} SELECT * FROM found ORDER BY sold_at DESC, id LIMIT $7 OFFSET $8"
         )),
         event,
         search.as_deref(),
         digits.as_deref(),
         cashier,
         unassigned,
+        seller,
         PAGE_SIZE,
         (page - 1) * PAGE_SIZE
     );
@@ -218,8 +230,12 @@ struct GetArgs {
 #[serde(rename_all = "camelCase")]
 struct ReceiptItem {
     title: String,
+    /// The item, while it still exists
+    product_id: Option<Uuid>,
     /// For the team; not on the buyer's print
     seller_number: Option<i32>,
+    /// ... and who that is, while the seller is known
+    seller_id: Option<Uuid>,
     amount: Decimal,
     /// The price on the label, where the buyer paid less
     list_price: Option<Decimal>,
@@ -259,6 +275,7 @@ struct Receipt {
     sold_at: DateTime<Utc>,
     payment_method: String,
     cashier: Option<String>,
+    cashier_id: Option<Uuid>,
     single: bool,
     items: Vec<ReceiptItem>,
     /// Without what was undone
@@ -296,7 +313,8 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
         fetch_all,
         ctx.conn(),
         sqlx::AssertSqlSafe(format!(
-            "SELECT title, seller_number, amount, direct_sale, cancelled_at, single, sold_at,
+            "SELECT title, (SELECT p.id FROM products p WHERE p.id = product_id) AS product_id,
+                    seller_number, seller_id, amount, direct_sale, cancelled_at, single, sold_at,
                     payment_method::text AS payment_method,
                     {WHY_LESS}
              FROM ({LINES}) lines WHERE receipt = $2
@@ -311,12 +329,13 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
     let Some(event) = docs::event(ctx.conn(), event_id).await? else {
         return Ok(None);
     };
-    let cashier: Option<Option<String>> = sql_scalar!(
+    let cashier: Option<(Option<String>, Option<Uuid>)> = sql_as!(
         fetch_optional,
         ctx.conn(),
-        "SELECT u.name FROM desk_sales d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = $1",
+        "SELECT u.name, u.id FROM desk_sales d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = $1",
         id
     );
+    let (cashier, cashier_id) = cashier.unwrap_or_default();
     let unbooked: Vec<Unbooked> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -332,7 +351,8 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
         sold_at: first.sold_at,
         payment_method: first.payment_method.clone(),
         single: first.single,
-        cashier: cashier.flatten(),
+        cashier,
+        cashier_id,
         total: items
             .iter()
             .filter(|item| item.cancelled_at.is_none())
@@ -341,6 +361,57 @@ async fn get(ctx: &mut Ctx, args: GetArgs) -> AppResult<Option<Receipt>> {
         items,
         unbooked,
     }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PeopleArgs {
+    event_id: Id,
+}
+
+/// Somebody to filter the purchases by
+#[skip_serializing_none]
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct Person {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    name: String,
+    /// The seller number; missing for cashiers
+    number: Option<i32>,
+}
+
+#[derive(Serialize)]
+struct People {
+    /// Who sold something at the desk, by name
+    cashiers: Vec<Person>,
+    /// Whose items were sold, by number
+    sellers: Vec<Person>,
+}
+
+/// Whom the search can find: the names are shown to everyone in the team anyway.
+async fn get_people(ctx: &mut Ctx, args: PeopleArgs) -> AppResult<People> {
+    let event = args.event_id.0;
+    require_receipts(ctx, event).await?;
+    let cashiers: Vec<Person> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT DISTINCT u.id, COALESCE(u.name, '') AS name, NULL::int AS number
+         FROM desk_sales d JOIN users u ON u.id = d.user_id
+         WHERE d.event_id = $1
+         ORDER BY name, u.id",
+        event
+    );
+    let sellers: Vec<Person> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT u.id, COALESCE(u.name, '') AS name, s.number
+         FROM users u LEFT JOIN event_sellers s ON s.event_id = $1 AND s.user_id = u.id
+         WHERE u.id IN (SELECT seller_id FROM purchases WHERE event_id = $1)
+         ORDER BY s.number NULLS LAST, name, u.id",
+        event
+    );
+    Ok(People { cashiers, sellers })
 }
 
 /// What the buyer reads of their own purchase: nothing the team alone needs, and no item

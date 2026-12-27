@@ -121,7 +121,7 @@ describe('SellerSlots', () => {
     answers['slots.forEvent'] = { slots: [...slots, slot('c', 'pickup', 15, 2)], mine: [] };
     show();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/my-products/leftovers?event=basar',
+      '/my-bazaars/basar#unverkauft',
     ]);
   });
 

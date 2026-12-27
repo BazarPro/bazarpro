@@ -400,7 +400,7 @@ enum News {
 fn booking_path(event: Uuid, purpose: Purpose) -> String {
     match purpose {
         Purpose::Entry => format!("/public-events/{event}/entry"),
-        _ => format!("/public-events/{event}#zeitfenster"),
+        _ => format!("{}#zeitfenster", notifications::own_bazaar_path(event)),
     }
 }
 

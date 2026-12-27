@@ -19,12 +19,12 @@ describe('describeSellerFees', () => {
     });
     expect(lines).toEqual([
       '10 % Provision auf jeden verkauften Artikel',
-      '0,50 € Annahmegebühr pro angenommenem Artikel, verkauft oder nicht',
+      '0,50 € Artikelgebühr pro angenommenem Artikel, verkauft oder nicht',
     ]);
     expect(example).toEqual({
       text:
         'Gibst du 5 Artikel ab und verkaufst davon 3 Artikel für je 20,00 €, bekommst du ' +
-        '51,50 € (60,00 € − 6,00 € Provision − 2,50 € Annahmegebühr).',
+        '51,50 € (60,00 € − 6,00 € Provision − 2,50 € Artikelgebühr).',
       total: 51.5,
       groups: [],
     });
@@ -40,7 +40,7 @@ describe('describeSellerFees', () => {
     );
     expect(bike({ intakeFee: 3 })).toBe(
       'Gibst du 2 Räder ab und verkaufst davon ein Rad für 150,00 €, bekommst du 129,00 € ' +
-        '(150,00 € − 15,00 € Provision − 6,00 € Annahmegebühr).'
+        '(150,00 € − 15,00 € Provision − 6,00 € Artikelgebühr).'
     );
     expect(
       describeSellerFees({ commission: 15, features: { eventType: 'kidsBazaar' } }).example?.text
@@ -67,7 +67,7 @@ describe('describeSellerFees', () => {
       commission: 10,
       features: { intakeFee: 0.5, maxFeesPerSeller: 20 },
     });
-    expect(below.example?.text).toMatch(/− 6,00 € Provision − 2,50 € Annahmegebühr\)\.$/);
+    expect(below.example?.text).toMatch(/− 6,00 € Provision − 2,50 € Artikelgebühr\)\.$/);
   });
 
   it('says what the seller pays when the fees are higher than the sales', () => {
@@ -76,7 +76,7 @@ describe('describeSellerFees', () => {
       features: { intakeFee: 4, eventType: 'kidsBazaar' },
     });
     expect(example?.total).toBe(-10);
-    expect(example?.text).toMatch(/, zahlst du 10,00 € \(30,00 € − 40,00 € Annahmegebühr\)\.$/);
+    expect(example?.text).toMatch(/, zahlst du 10,00 € \(30,00 € − 40,00 € Artikelgebühr\)\.$/);
   });
 
   it('adds the payout of fee groups that pay less (#302)', () => {
@@ -377,7 +377,7 @@ describe('describeFeeGroups', () => {
     });
     expect(groups.map(({ fees, how }) => ({ fees, how }))).toEqual([
       {
-        fees: '5 % Provision statt 10 % · keine Annahmegebühr',
+        fees: '5 % Provision statt 10 % · keine Artikelgebühr',
         how: 'Nachweis bei der Abgabe: Mitgliedsausweis zeigen',
       },
       {

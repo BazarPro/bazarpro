@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { VendorWithCalculations } from '../../../../../lib/api/types';
 import { VendorSettlement } from './VendorSettlement';
@@ -81,7 +82,7 @@ describe('VendorSettlement: intake fee', () => {
 
   it('is kept from the payout', () => {
     renderOpen(33);
-    expect(screen.getByText('Annahmegebühr (4 × 3,00 €)')).toBeTruthy();
+    expect(screen.getByText('Artikelgebühr (4 × 3,00 €)')).toBeTruthy();
     expect(screen.getByText('−12,00 €')).toBeTruthy();
     expect(screen.getByText('Auszahlung')).toBeTruthy();
     expect(screen.getByText('33,00 €')).toBeTruthy();
@@ -89,10 +90,10 @@ describe('VendorSettlement: intake fee', () => {
 
   it('is paid by the seller when the sales do not cover it', () => {
     renderOpen(-7);
-    expect(screen.getByText('Annahmegebühr kassieren')).toBeTruthy();
+    expect(screen.getByText('Artikelgebühr kassieren')).toBeTruthy();
     expect(screen.getByText('Erika Muster zahlt')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
-    expect(screen.getByText('7,00 € Annahmegebühr von Erika Muster erhalten')).toBeTruthy();
+    expect(screen.getByText('7,00 € Artikelgebühr von Erika Muster erhalten')).toBeTruthy();
   });
 
   it('taking back a settlement where the seller paid returns the money', () => {
@@ -230,11 +231,15 @@ describe('VendorSettlement: while the bazaar runs, and back again (#411)', () =>
 });
 
 describe('VendorSettlement: bank transfer (#421)', () => {
-  const show = (paid: boolean) =>
+  const show = (paid: boolean, more: Partial<VendorWithCalculations> = {}, props = {}) =>
     render(
       <VendorSettlement
-        vendor={{ ...makeVendor(45, paid), paidByTransfer: paid }}
-        payoutMethod="transfer"
+        vendor={{
+          ...makeVendor(45, paid),
+          payoutMethod: 'transfer',
+          paidByTransfer: paid,
+          ...more,
+        }}
         commissionPercent={10}
         itemsToReturn={[]}
         soldCount={1}
@@ -243,15 +248,51 @@ describe('VendorSettlement: bank transfer (#421)', () => {
         isSubmitting={false}
         onSettle={vi.fn()}
         onUndo={vi.fn()}
-      />
+        transfersPath="/transfers"
+        {...props}
+      />,
+      { wrapper: MemoryRouter }
     );
 
-  it('says transferred instead of paid out, and when to settle', () => {
-    show(false);
-    expect(screen.getByText('Geld überweisen')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
-    expect(screen.getByText('45,00 € überwiesen')).toBeTruthy();
-    expect(screen.getByText(/erst ab, wenn die Überweisung raus ist/)).toBeTruthy();
+  it('says not to pay in cash, and settles only what was transferred by hand', async () => {
+    const onTransferred = vi.fn().mockResolvedValue(undefined);
+    show(false, {}, { onTransferred });
+    expect(screen.getByText('Geht per Überweisung raus')).toBeTruthy();
+    expect(screen.getByText('Nicht bar auszahlen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Abrechnung abschließen/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Schon selbst überwiesen?' }));
+    expect(screen.getByText('45,00 € an Erika Muster überwiesen?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, ist überwiesen' }));
+    await waitFor(() => expect(onTransferred).toHaveBeenCalledOnce());
+  });
+
+  it('leads to the file while the money is on its way, whatever was chosen since', () => {
+    const pendingTransfer = { exportedAt: 0, amount: 45, fileId: 'f1' };
+    show(false, { payoutMethod: 'cash', pendingTransfer } as never, { onTransferred: vi.fn() });
+    expect(screen.getByText('Überweisung ist unterwegs')).toBeTruthy();
+    expect(screen.getByText(/45,00 € stehen in der Datei/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Datei verbuchen' })).toHaveProperty(
+      'pathname',
+      '/transfers'
+    );
+    expect(screen.queryByRole('button', { name: 'Schon selbst überwiesen?' })).toBeNull();
+  });
+
+  it('gives the items back without touching the money', async () => {
+    const onReturn = vi.fn().mockResolvedValue(undefined);
+    show(
+      false,
+      {},
+      {
+        onReturn,
+        itemsToReturn: [
+          { _id: 'p1', title: 'Helm' },
+          { _id: 'p2', title: 'Mantel', donationReleased: true },
+        ],
+      }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Alle 2 Artikel zurückgegeben' }));
+    await waitFor(() => expect(onReturn).toHaveBeenCalledWith(['p2']));
   });
 
   it('asks whether the money came back before taking it back', () => {
