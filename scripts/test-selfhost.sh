@@ -20,6 +20,9 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27.8
     ports: ['127.0.0.1:8025:8025']
+  # A proxy of GitHub's runner may hold 127.0.0.2:443, which blocks 443 on all addresses
+  traefik:
+    ports: !override ['127.0.0.1:80:80', '127.0.0.1:443:443']
 YAML
 for variant in proxy caddy external-db; do
   EXTERNAL_DATABASE_URL=postgres://example/db docker compose -f docker-compose.selfhost.yml -f "docker-compose.$variant.yml" config -q
