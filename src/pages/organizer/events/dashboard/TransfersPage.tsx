@@ -237,7 +237,11 @@ function FileCard({
           </span>
           {mayBook && (open.count > 0 || booked.count > 0) && (
             <div className="flex items-center gap-2">
-              {open.count > 0 && <Button onClick={onBook}>{t('transfers.book')}</Button>}
+              {open.count > 0 && (
+                <Button variant="outline" onClick={onBook}>
+                  {t('transfers.book')}
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label={t('transfers.more')}>

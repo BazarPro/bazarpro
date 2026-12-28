@@ -20,13 +20,7 @@ import { Button } from '../ui/button';
  * Every date of the bazaar in one list (#422), with the way to what can be booked (#427).
  * Only when there is more than its own time: that is on top of the page already.
  */
-export function EventSchedule({
-  event,
-  isSeller,
-}: {
-  event: ScheduledEvent & { _id: Id<'events'> };
-  isSeller: boolean;
-}) {
+export function EventSchedule({ event }: { event: ScheduledEvent & { _id: Id<'events'> } }) {
   const { t } = useTranslation('events', { keyPrefix: 'slots' });
   const locale = sharedLocale();
   const { timeSlots, extraDates = [] } = resolveEventFeatures(event);
@@ -67,8 +61,7 @@ export function EventSchedule({
       </ol>
       <div className="mt-5 grid gap-2 empty:hidden">
         {open.some((slot) => slot.purpose === 'entry') && (
-          // Sellers come for their items: their own slots are on top of the page
-          <Button asChild variant={isSeller ? 'outline' : 'default'}>
+          <Button asChild variant="outline">
             <Link to={`/public-events/${event._id}/entry`}>
               <CalendarCheck />
               {t('reserveEntry')}

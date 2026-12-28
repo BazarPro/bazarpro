@@ -487,7 +487,12 @@ export function SellerManagementPage() {
             {(can('intake') || canManageHelpers) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button className="max-sm:flex-1" disabled={ended}>
+                  <Button
+                    // While selecting, the next step is in the bar below
+                    variant={selecting ? 'outline' : 'default'}
+                    className="max-sm:flex-1"
+                    disabled={ended}
+                  >
                     <UserPlus /> {t(canManageHelpers ? 'sellers.inviteMenu' : 'sellers.add')}
                     <ChevronDown className="opacity-60" />
                   </Button>

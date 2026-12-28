@@ -1,6 +1,7 @@
 import { leadText, sectionTitle } from '@app/components/marketing/headings';
 import { BookOpen, Github, Server } from 'lucide-react';
 import { Button } from '@app/components/ui/button';
+import { blueButton } from '../../../lib/siteButton';
 import { docsUrl, GITHUB_URL, selfHostUrl } from '@app/lib/links';
 import { useTranslation } from 'react-i18next';
 
@@ -19,7 +20,7 @@ export function OpenSourceSection() {
             <p className={leadText}>{t('openSource.text')}</p>
           </div>
           <div className="flex flex-col gap-3">
-            <Button asChild size="lg" className="h-12 justify-start text-base">
+            <Button asChild size="lg" className={`h-12 justify-start text-base ${blueButton}`}>
               <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
                 <Github className="mr-3 h-5 w-5" />
                 {t('githubCode')}
