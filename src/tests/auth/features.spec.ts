@@ -277,14 +277,14 @@ test.describe('organizer tools', () => {
     await login(page, ORGANIZER);
 
     await page.goto(`/events/view/${showcase.eventId}/sellers`);
-    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await page.getByRole('button', { name: 'Einladen' }).click();
     await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
     await page.getByLabel('Vorname *').fill('Max');
     await page.getByLabel('Nachname *').fill('Vorort');
     await page.getByLabel('Telefon').fill('0170 1234567');
     await page.getByRole('button', { name: 'Anlegen' }).click();
     await expectToast(page, 'Max Vorort wurde angelegt');
-    await page.waitForURL('**/sellers/*');
+    await page.waitForURL('**/intake/*');
 
     // The form for the first item is open already
     const dialog = page.getByRole('dialog', { name: 'Artikel für Max Vorort erfassen' });
@@ -338,10 +338,10 @@ test.describe('organizer tools', () => {
     await expect(item).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(item).toBeHidden();
-    const seller = page.url();
+    const seller = page.url().replace('/intake/', '/sellers/');
 
     await page.goto(`/events/view/${showcase.eventId}/sellers`);
-    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await page.getByRole('button', { name: 'Einladen' }).click();
     await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
     await page.getByLabel('Vorname *').fill('nora');
     await page.getByLabel('Nachname *').fill('neu');

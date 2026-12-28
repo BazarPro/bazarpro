@@ -3,7 +3,7 @@ import { Notice } from '../../../../components/ui/notice';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useApiClient, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { openTransfers } from '../../../../lib/payouts';
-import { sellerPath, sellersPath } from '../../../../lib/sellerPath';
+import { sellerPath } from '../../../../lib/sellerPath';
 import { pendingChangesPath, usePendingChanges } from '../../../../lib/pendingChanges';
 import { useDisconnected } from '../../../../lib/offlineMode';
 import { dateLocale } from '../../../../i18n/format';
@@ -11,7 +11,15 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import { ArrowRight, Banknote, CloudUpload, CreditCard, Receipt, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Banknote,
+  ChartColumn,
+  CloudUpload,
+  CreditCard,
+  Receipt,
+  Users,
+} from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
@@ -24,6 +32,7 @@ import { PayoutsCard } from '../../../../components/payouts/PayoutsCard';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
+import { RegistersSection } from '../../../../components/registers/RegistersSection';
 import { InfoTip } from '../../../../components/ui/info-tip';
 
 function ToSeller({
@@ -66,6 +75,10 @@ export function CashReconciliationPage() {
     api.payouts.getOverview,
     can('payout') ? { eventId: eventId as Id<'events'> } : 'skip'
   );
+  const registers = useOptionalQuery(
+    api.cashRegisters.getSummary,
+    can('cashSummary') ? { eventId: eventId as Id<'events'> } : 'skip'
+  );
   // Sold on this device and not booked yet: in the box, but not in the backend's sum
   const { sales: waiting, takings } = usePendingChanges(eventId);
   const disconnected = useDisconnected();
@@ -78,12 +91,21 @@ export function CashReconciliationPage() {
 
   if (isLoading) return <PageSkeleton className="pb-10" />;
   const receipts = (can('sale') || can('cashSummary')) && (
-    <Button asChild variant="outline">
-      <Link to={`/events/view/${eventId}/receipts`}>
-        <Receipt className="h-4 w-4" />
-        {t('receipts.title')}
-      </Link>
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      {can('cashSummary') && (
+        <Button asChild variant="outline">
+          <Link to={`/events/view/${eventId}/live`}>
+            <ChartColumn /> {t('live.title')}
+          </Link>
+        </Button>
+      )}
+      <Button asChild variant="outline">
+        <Link to={`/events/view/${eventId}/receipts`}>
+          <Receipt className="h-4 w-4" />
+          {t('receipts.title')}
+        </Link>
+      </Button>
+    </div>
   );
   // Helpers without the cash summary still see the offline sales the desk could not book
   if (!can('cashSummary')) {
@@ -115,8 +137,11 @@ export function CashReconciliationPage() {
   const byCard = cardRevenue > 0.005;
   // Paid from the account, so the box still holds it
   const transferred = summary.totalTransferred ?? 0;
+  // What was in the registers before the first sale
+  const float = registers?.totalFloat ?? 0;
+  const inTheBox = Math.round((summary.cashInHandSoll + float) * 100) / 100;
   // Card payments are on the account, payouts are in cash: the box may run short
-  const cashShort = summary.cashInHandSoll < -0.005;
+  const cashShort = inTheBox < -0.005;
   // Direct sale: the sellers have their money, so there may be nobody to settle
   const nothingToSettle = summary.vendorsTotalCount === 0 && summary.totalDirectSales > 0.005;
   const openCount = summary.vendorsTotalCount - summary.vendorsPaidCount;
@@ -194,7 +219,7 @@ export function CashReconciliationPage() {
     </>
   );
   const toSettlePath =
-    atTheTable > 0 ? sellersPath(eventId!, 'payout') : `/events/view/${eventId}/transfers`;
+    atTheTable > 0 ? `/events/view/${eventId}/settle` : `/events/view/${eventId}/transfers`;
 
   return (
     <div className="page-wide space-y-6 pb-10">
@@ -256,7 +281,7 @@ export function CashReconciliationPage() {
               </p>
               <p className="mt-1 flex items-center gap-3 whitespace-nowrap text-[min(2.25rem,11cqw)] font-extrabold tabular-nums sm:text-5xl">
                 <Banknote className="h-8 w-8 shrink-0 text-primary sm:h-10 sm:w-10" />
-                {formatPrice(summary.cashInHandSoll)} €
+                {formatPrice(inTheBox)} €
               </p>
               {waiting.length > 0 && (
                 <div className="mt-2 space-y-1 text-sm font-medium text-warning-soft-foreground">
@@ -273,9 +298,7 @@ export function CashReconciliationPage() {
                   </p>
                   <p className="pl-6">
                     {t('cash.withWaiting', {
-                      amount: formatPrice(
-                        Math.round((summary.cashInHandSoll + takings.cash) * 100) / 100
-                      ),
+                      amount: formatPrice(Math.round((inTheBox + takings.cash) * 100) / 100),
                     })}
                   </p>
                 </div>
@@ -289,7 +312,7 @@ export function CashReconciliationPage() {
             </div>
             {cashShort && (
               <Notice variant="warning">
-                {t('cash.cashShort', { amount: formatPrice(-summary.cashInHandSoll) })}
+                {t('cash.cashShort', { amount: formatPrice(-inTheBox) })}
               </Notice>
             )}
             {waiting.length > 0 && (
@@ -322,7 +345,7 @@ export function CashReconciliationPage() {
                     <Users className="h-5 w-5 max-sm:hidden" />
                     {t(atTheTable > 0 ? 'cash.settleNow' : 'transfers.title')}
                     <span
-                      className="min-w-6 shrink-0 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
+                      className="min-w-6 shrink-0 rounded-full bg-tag-foreground/15 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
                       title={t('cash.openCount', { count: atTheTable || byTransfer })}
                     >
                       <span aria-hidden="true">{atTheTable || byTransfer}</span>
@@ -429,6 +452,7 @@ export function CashReconciliationPage() {
             {prepaidToAccount > 0.005 && (
               <Line sign="−" label={t('cash.prepaidToAccount')} amount={prepaidToAccount} />
             )}
+            {float > 0.005 && <Line sign="+" label={t('registers.float')} amount={float} />}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-semibold">
               <dt>
                 <span aria-hidden="true" className="mr-1 text-muted-foreground">
@@ -436,9 +460,7 @@ export function CashReconciliationPage() {
                 </span>
                 {t('cash.shouldBe')}
               </dt>
-              <dd className="ml-auto whitespace-nowrap text-base">
-                {formatPrice(summary.cashInHandSoll)} €
-              </dd>
+              <dd className="ml-auto whitespace-nowrap text-base">{formatPrice(inTheBox)} €</dd>
             </div>
           </dl>
         </CardContent>
@@ -467,6 +489,7 @@ export function CashReconciliationPage() {
           </CardContent>
         </Card>
       )}
+      <RegistersSection eventId={eventId as Id<'events'>} />
       <CashiersCard eventId={eventId as Id<'events'>} />
       {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
 

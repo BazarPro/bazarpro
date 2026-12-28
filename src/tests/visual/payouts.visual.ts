@@ -21,7 +21,8 @@ import { VISUAL_NOW } from './clock';
 async function note(page: Page, bazaar: string, seller: string, iban?: string) {
   await page.goto(`${bazaar}/sellers`);
   await page.getByRole('link', { name: seller }).filter({ visible: true }).click();
-  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
+  await page.waitForURL(/\/sellers\/[^/]+$/);
+  await page.goto(page.url().replace('/sellers/', '/settle/'));
   await page.getByRole('button', { name: /^(Eintragen|Ändern)$/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: iban ? /Überweisung/ : /Bar/ }).click();

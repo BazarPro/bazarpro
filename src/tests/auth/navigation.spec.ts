@@ -24,7 +24,7 @@ test('logged-in user can open the menu on contact and legal pages', async ({ pag
 test('logged-in user gets the overview instead of the start page', async ({ page }) => {
   await login(page, BUYER);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /^Hallo/ })).toBeVisible();
+  await expect(page.getByTestId('next-step').getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'So geht es weiter' })).toBeVisible();
   // The app layout, not the full-width start page
   await expect(page.getByRole('button', { name: 'Übersicht' }).first()).toBeVisible();
@@ -39,7 +39,7 @@ test('sellers find bazaars on a search of its own, their bazaars on the overview
   await page.getByRole('button', { name: 'Basare finden' }).click();
   await page.waitForURL('**/browse-events');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Basare in deiner Nähe' })
+    page.getByRole('heading', { level: 1, name: 'Welcher Basar ist in deiner Nähe?' })
   ).toBeVisible();
   await expect(page.getByRole('region', { name: /Meine Basare/ })).toHaveCount(0);
 });
@@ -56,8 +56,9 @@ test('the bazaar menu follows the roadmap (#332)', async ({ page }) => {
     /Übersicht/,
     /Werbung/,
     /Verkäufer/,
-    /Helferplan/,
-    /Artikel/,
+    /Helfer/,
+    /^Artikel/,
+    /Artikel annehmen/,
     /Reservierungen/,
     /Kasse/,
     /Abrechnung/,

@@ -542,3 +542,64 @@ async fn after_the_settlement_donated_items_and_passes_are_gone(db: PgPool) {
     let passes: i64 = scalar!(&db, "SELECT count(*) FROM pickup_passes");
     assert_eq!(passes, 0);
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn what_the_seller_leaves_at_the_settlement_is_donated(db: PgPool) {
+    let desk = desk(db.clone()).await;
+    let (_, coat_rel) = desk.item("Mantel", 20.0).await;
+    let (bike, bike_rel) = desk.item("Rad", 80.0).await;
+    end(&desk).await;
+
+    let vendors = async || {
+        let reply = desk
+            .app
+            .query(
+                "eventRoles.getVendorsForEvent",
+                json!({ "eventId": desk.event }),
+                Some(&desk.team),
+            )
+            .await
+            .ok();
+        let rows = reply.body["value"].as_array().unwrap().clone();
+        rows.into_iter()
+            .find(|row| row["_id"] == json!(desk.seller))
+            .unwrap()
+    };
+    let before = vendors().await;
+    assert_eq!(before["itemsAccepted"], 2);
+    assert!(before["settledAt"].is_null());
+
+    // Nobody released the bike before: said at the table
+    let settle = json!({
+        "eventId": desk.event,
+        "vendorUserId": desk.seller,
+        "leftProductIds": [bike],
+    });
+    let reply = desk
+        .app
+        .mutation("eventSeller.settleVendor", settle, Some(&desk.team))
+        .await;
+    assert_eq!(reply.ok().body["value"]["returned"], 1);
+    assert_eq!(status(&desk, bike_rel).await, "donated");
+    assert_eq!(status(&desk, coat_rel).await, "returned");
+    assert!(vendors().await["settledAt"].is_number());
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn nothing_is_left_where_the_bazaar_takes_no_donations(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    let (bike, bike_rel) = desk.item("Rad", 80.0).await;
+    end(&desk).await;
+    let settle = json!({
+        "eventId": desk.event,
+        "vendorUserId": desk.seller,
+        "leftProductIds": [bike],
+    });
+    let reply = desk
+        .app
+        .mutation("eventSeller.settleVendor", settle, Some(&desk.team))
+        .await;
+    assert_ne!(reply.status, StatusCode::OK, "{}", reply.body);
+    // Neither half of it stays
+    assert_eq!(status(&desk, bike_rel).await, "available");
+}

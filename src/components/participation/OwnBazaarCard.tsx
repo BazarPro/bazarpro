@@ -191,7 +191,7 @@ export function OwnBazaarCard({
         }
         actions={
           <>
-            <Button asChild className="flex-1">
+            <Button asChild variant="outline" className="flex-1">
               <Link to="/my-products" state={products}>
                 {productCount
                   ? t('search.myItemsCount', { count: productCount })

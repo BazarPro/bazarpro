@@ -58,6 +58,7 @@ import { SUMUP_MIN_AMOUNT, type SumUpOutcome } from '../../../../../native/sumup
 import { leastCommissionApplies } from '../../../../../shared/commission';
 import { EMAIL_PATTERN } from '../../../../../shared/constants';
 import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
+import { RegisterBar } from '../../../../../components/registers/RegisterBar';
 import { DeskConflicts } from '../components/DeskConflicts';
 import { OfflineCheckoutBanner } from '../components/OfflineCheckoutBanner';
 import { OfflineQueueRefused } from '../components/OfflineQueueRefused';
@@ -999,6 +1000,7 @@ export function CashDesk({
         }}
       />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
+      {!desk.training && <RegisterBar eventId={desk.eventId as Id<'events'>} />}
       {!desk.training && <DeskTimes eventId={desk.eventId} event={event} />}
       {!desk.training && <DeskConflicts eventId={desk.eventId as Id<'events'>} />}
       {offline.refusedWith && offline.pending > 0 && (
@@ -1132,7 +1134,7 @@ export function CashDesk({
               />
               <Button
                 type="submit"
-                variant={manualCode.trim() ? 'default' : 'secondary'}
+                variant={manualCode.trim() ? 'soft' : 'secondary'}
                 size="icon"
                 className="size-10 rounded-xl"
                 disabled={!manualCode.trim()}

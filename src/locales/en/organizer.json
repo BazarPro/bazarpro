@@ -51,9 +51,8 @@
     "saveFailed": "Could not save the bazaar",
     "notFound": "Bazaar not found",
     "newTitle": "Create a new bazaar",
-    "template": "Same as last time?",
     "templateHint": "Settings, picture, team and regular sellers come along.",
-    "chooseTemplate": "Choose a bazaar…",
+    "chooseTemplate": "Repeat another one",
     "creationDisabled": "Creating new bazaars is currently disabled.",
     "running": "The bazaar is running: date, commission and visibility are locked until it ends.",
     "locked": "Locked",
@@ -73,7 +72,9 @@
     "cityRequired": "Please add the town to the postal code",
     "addressTooLong": "Too long",
     "feeCapMax": "At most 10,000 €",
-    "registeredMaxFeeCap": "Sellers have registered: at most {{fee}} €"
+    "registeredMaxFeeCap": "Sellers have registered: at most {{fee}} €",
+    "repeatLast": "Repeat your last bazaar",
+    "withTemplate": "New from a template"
   },
   "basic": {
     "title": "Basic information",
@@ -216,7 +217,6 @@
     "photosOptional": "Allow items without photo",
     "volunteerPlan": "Volunteer plan",
     "volunteerPlanText": "Plan shifts and supply lists. Sellers sign up under “My bazaars”. The volunteer plan then appears in the menu of the bazaar. It can only be switched off while nobody is signed up.",
-    "volunteerPlanOff": "The volunteer plan is switched off for this bazaar. Use it to plan shifts and supply lists sellers sign up for.",
     "volunteerPlanOpen": "Switch it on in the settings",
     "photosOptionalText": "Sellers do not have to photograph every item – useful for many small items as at a children's bazaar. Items without photo show a placeholder.",
     "donations": "Donate unsold items",
@@ -511,26 +511,29 @@
     "sending": "Sending…",
     "resubmitConfirm": "Yes, submit again",
     "reviewText": "Once we have approved it, it is visible to everyone.",
-    "publicView": "Public view",
     "participants": "Participants",
     "steps": {
       "title": "How your bazaar is going",
-      "sellers": "Get sellers to register",
+      "sellers": "Sellers",
       "sellersText_one": "{{count}} seller registered",
       "sellersText_other": "{{count}} sellers registered",
-      "intake": "Take in items",
+      "intake": "Drop-off",
       "intakeWaiting_one": "{{count}} item waiting for intake",
       "intakeWaiting_other": "{{count}} items waiting for intake",
       "intakeText_one": "{{count}} item registered",
       "intakeText_other": "{{count}} items registered",
-      "sale": "Sell at the cash desk",
+      "sale": "Sale",
       "saleText": "{{sold}} of {{total}} items sold",
-      "settle": "Settle and pay out",
+      "settle": "Settlement",
       "settleText": "{{settled}} of {{total}} sellers settled",
       "settleNothing": "Nobody has sales or fees to settle",
-      "promote": "Promote",
+      "promote": "Promotion",
       "promoteText": "Create posters, flyers and social media pictures",
-      "promoteDone": "Promo material made – adjust and share any time"
+      "promoteDone": "Promo material made – adjust and share any time",
+      "helpers": "Helpers",
+      "helpersMissing_one": "{{count}} missing",
+      "helpersMissing_other": "{{count}} missing",
+      "helpersDone": "Nobody missing"
     },
     "next": {
       "eyebrow": "Your next step",
@@ -540,11 +543,9 @@
       "sale": "Open cash desk",
       "settle": "Open settlement",
       "allDone": "All done – thanks for organizing!",
-      "alsoOpen": "Still open from earlier steps",
       "now": "Due now",
       "position": "Step {{position}} of {{total}}"
     },
-    "volunteersTile": "Volunteer plan",
     "again": {
       "title": "Ready for the next one?",
       "text": "Settings, team and regular sellers come along, you only pick the new date.",
@@ -570,14 +571,12 @@
     "conflictsReadOnly": "The organizer or whoever may pay out can mark this as settled."
   },
   "overview": {
-    "figures": "Bazaar figures",
     "places": "Places taken",
     "sellers": "Sellers",
     "items": "Items registered",
     "helpers": "Helpers missing",
     "accepted": "Accepted",
     "waiting": "Still missing",
-    "including": "including {{parts}}",
     "rejected": "{{count}} rejected",
     "returned": "{{count}} returned",
     "donated": "{{count}} donated",
@@ -588,10 +587,7 @@
     "unassigned_one": "+ {{count}} single item",
     "unassigned_other": "+ {{count}} single items",
     "toDonate_one": "{{count}} released as a donation",
-    "toDonate_other": "{{count}} released as a donation",
-    "toReturn": "Items to give back",
-    "toSettle": "Open sellers",
-    "toTransfer": "+ {{count}} by bank transfer"
+    "toDonate_other": "{{count}} released as a donation"
   },
   "settingsPage": {
     "deleted": "Bazaar deleted",
@@ -608,7 +604,10 @@
     "deleteTitle": "Delete bazaar",
     "deleteText": "This cannot be undone. All bazaar data is deleted permanently.",
     "deleteConfirm": "Delete",
-    "deleteHint": "All data of the bazaar is deleted for good. This cannot be undone."
+    "deleteHint": "All data of the bazaar is deleted for good. This cannot be undone.",
+    "search": "Find a setting",
+    "searchPlaceholder": "Find a setting, e.g. discount",
+    "searchNone": "No setting found for “{{query}}”."
   },
   "summary": {
     "active": "on",
@@ -680,7 +679,7 @@
     "helperAdded": "{{name}} was added as a helper",
     "actionFailed": "Action failed",
     "unknownError": "Unknown error",
-    "title": "Sellers & helpers",
+    "title": "Sellers",
     "broadcast": "Message to sellers",
     "walkIn": "Seller without account",
     "search": "Name, email or number",
@@ -806,7 +805,16 @@
       "transferHint": "This money comes by bank transfer. Do not pay anything in cash here."
     },
     "settled": "Settled",
-    "onSale": "On sale"
+    "onSale": "On sale",
+    "inviteMenu": "Invite",
+    "inviteHint": "Sellers or helpers, one or many at once",
+    "regularsHint": "Who took part in your earlier bazaars",
+    "shareLink": "Share the link",
+    "shareLinkHint": "Open to everyone, for example in a group chat",
+    "addHelperHint": "Rights in the app for somebody who is already in",
+    "walkInHint": "Is at the table without a phone",
+    "printList": "Seller list",
+    "printListHint": "Number, name and item count to tick off"
   },
   "settle": {
     "seller": "Seller",
@@ -847,11 +855,8 @@
     "payout": "Payout",
     "notHandedIn_one": "{{count}} registered item was never handed in and is left out of the settlement.",
     "notHandedIn_other": "{{count}} registered items were never handed in and are left out of the settlement.",
-    "finish": "Finish settlement",
     "confirmTitle": "Settlement for {{name}}",
-    "returnedItems": "{{count}} unsold items returned",
     "saving": "Saving…",
-    "done": "Done, finish",
     "feeCap": "Fee cap",
     "rounding": "The commission is worked out for each item and rounded to the cent. The sum can therefore differ by a few cents from the percentage of the total.",
     "commissionGroup": "Commission ({{percent}} %, {{group}})",
@@ -877,7 +882,17 @@
     "transferredText": "Only confirm this if the money has already left your account. {{name}} is then no longer in the next file for the bank.",
     "transferredConfirm": "Yes, it is transferred",
     "returnNow_one": "{{count}} item handed back",
-    "returnNow_other": "All {{count}} items handed back"
+    "returnNow_other": "All {{count}} items handed back",
+    "finishPayOut": "{{amount}} € paid out",
+    "finishCollect": "{{amount}} € collected",
+    "finishNothing": "Everything handed back",
+    "madeOf_one": "{{count}} item sold for {{amount}} €",
+    "madeOf_other": "{{count}} items sold for {{amount}} €",
+    "whatSold": "What was sold?",
+    "tickText": "Untick what is missing or stays here.",
+    "whyNot": "Why does “{{title}}” not go back?",
+    "staysAsDonation": "Stays as a donation",
+    "notThere": "Not found"
   },
   "cash": {
     "title": "Settlement",
@@ -1073,8 +1088,7 @@
     "conflicts_one": "{{count}} item was sold offline but does not count. Please settle it.",
     "conflicts_other": "{{count}} items were sold offline but do not count. Please settle them.",
     "asOf": "No connection: as of {{time}}.",
-    "noConnection": "Without a connection new sales are missing.",
-    "show": "View"
+    "noConnection": "Without a connection new sales are missing."
   },
   "comparison": {
     "title": "Compare with an earlier bazaar",
@@ -1203,7 +1217,6 @@
     "idCheckText": "Compare name and address with the ID card. If they differ, the seller changes them in their profile first. With the first accepted item they are recorded for the proof.",
     "idCheckAddressMissing": "Address still missing",
     "idCheckAddressText": "This bazaar keeps a proof of who the items are from. Copy the address from the ID card, then you can accept.",
-    "acceptance": "Intake",
     "settlement": "Settlement",
     "open": "Open",
     "accepted": "Accepted",
@@ -1262,7 +1275,9 @@
     "leftoversReturned_other": "{{count}} items returned",
     "unsettledRestored_one": "Settlement taken back, {{count}} item is on sale again",
     "unsettledRestored_other": "Settlement taken back, {{count}} items are on sale again",
-    "sellerDetails": "Seller details"
+    "sellerDetails": "Seller details",
+    "onlySeller": "Only items of <seller>{{name}}</seller>",
+    "showAllSellers": "Show all"
   },
   "list": {
     "all": "All",
@@ -2109,7 +2124,7 @@
   "wizard": {
     "back": "Back",
     "next": "Next",
-    "withoutType": "Continue without a template",
+    "withoutType": "Without a template",
     "progress": "Step {{step}} of {{total}}",
     "steps": {
       "type": {
@@ -2359,7 +2374,8 @@
       "numbersInfo": "Until then invited sellers keep their old number if they accept. After that free numbers go to new sellers. The invitation names the deadline.",
       "numbersAlways": "If left empty, until the bazaar ends",
       "numbersWrong": "Please choose a time in the future and before the bazaar ends."
-    }
+    },
+    "withoutTypeText": "You set everything up yourself, for example for a flea market"
   },
   "eventTypes": {
     "kidsBazaar": {
@@ -2393,7 +2409,8 @@
       "highlights": ["Photos required", "Negotiable price", "Frame number required"],
       "exampleTitle": "Bike sale",
       "exampleItems": ["City bike, 28 inch", "Children's bike 20 inch", "U-lock"]
-    }
+    },
+    "commission": "{{percent}}% commission"
   },
   "conflicts": {
     "title_one": "{{count}} unresolved conflict",
@@ -2847,7 +2864,11 @@
     "confirmed": "Confirmed",
     "signed": "Promised",
     "toRelease": "To be released",
-    "info": "Info & notes"
+    "info": "Info & notes",
+    "attended": "Was there",
+    "noItems": "No items yet.",
+    "allItems_one": "To the item in the item list",
+    "allItems_other": "All {{count}} items"
   },
   "sellerNote": {
     "has": "Has a note",
@@ -3369,5 +3390,211 @@
       "booked": "Transferred and settled",
       "released": "Not carried out"
     }
+  },
+  "band": {
+    "over": "The sale is over",
+    "running": "Runs until {{time}}",
+    "today": "Starts today at {{time}}",
+    "tomorrow": "Starts tomorrow",
+    "days_one": "{{count}} day to go",
+    "days_other": "{{count}} days to go",
+    "scan": "Scan an item or ID",
+    "soldItems_one": "{{count}} item sold",
+    "soldItems_other": "{{count}} items sold",
+    "revenue": "€{{amount}} revenue",
+    "promote": "Spread the word about your bazaar",
+    "promoteText": "Poster, flyer and pictures are already designed.",
+    "sellers": "Invite your sellers",
+    "sellersText": "By link, by email or the regulars from last time.",
+    "helpers_one": "{{count}} helper still missing",
+    "helpers_other": "{{count}} helpers still missing",
+    "helpersText": "Best ask your sellers first.",
+    "askHelpers": "Ask for helpers",
+    "showPlan": "View the volunteer plan",
+    "askSubject": "Who can lend a hand?",
+    "askBody": "Hello,\n\nwe are still looking for helpers for our bazaar “{{event}}”:\n\n{{shifts}}\n\nJust sign up in “My bazaars” under “Lend a hand”. Even one shift helps us a lot.\n\nThank you!",
+    "intakeAhead": "Drop-off starts on {{time}}",
+    "intakeAheadOpen": "Next up: the drop-off",
+    "intakeMissing_one": "{{count}} item still missing",
+    "intakeMissing_other": "{{count}} items still missing",
+    "intakeOpen": "The drop-off is open",
+    "intakeText": "{{count}} of {{total}} have been taken in.",
+    "saleAhead": "Everything has been handed in",
+    "saleAheadText": "The sale starts on {{time}}.",
+    "settle_one": "{{count}} seller left to settle",
+    "settle_other": "{{count}} sellers left to settle",
+    "settleText": "Scan the ID, hand over money and unsold items, done.",
+    "settleNext": "Settle the next seller",
+    "done": "Well done!"
+  },
+  "waiting": {
+    "title": "Waiting for you",
+    "now": "Needs you now",
+    "nothing": "Nothing is waiting for you right now.",
+    "applications_one": "{{count}} new application",
+    "applications_other": "{{count}} new applications",
+    "applicationsText": "Accept, waiting list or decline",
+    "placesFree_one": "{{count}} place is free again",
+    "placesFree_other": "{{count}} places are free again",
+    "waitingList_one": "{{count}} person is on the waiting list",
+    "waitingList_other": "{{count}} people are on the waiting list",
+    "shift": "{{shift}}: shift change at {{time}}",
+    "shiftText": "{{taken}} of {{total}} places filled",
+    "reservations_one": "Pack {{count}} reservation",
+    "reservations_other": "Pack {{count}} reservations",
+    "reservationsText": "Pick-up until {{time}}",
+    "withoutItems_one": "{{count}} seller without items yet",
+    "withoutItems_other": "{{count}} sellers without items yet",
+    "withoutItemsText": "Remind them with a message",
+    "confirm_one": "{{count}} helper has signed up",
+    "confirm_other": "{{count}} helpers have signed up",
+    "confirmText": "Please confirm",
+    "helpers_one": "{{count}} place in the volunteer plan is free",
+    "helpers_other": "{{count}} places in the volunteer plan are free",
+    "attended_one": "Was {{count}} helper there?",
+    "attended_other": "Were {{count}} helpers there?",
+    "attendedText": "Their volunteer reward depends on it",
+    "toReturn_one": "Return {{count}} item",
+    "toReturn_other": "Return {{count}} items",
+    "transfer_one": "{{count}} transfer is open",
+    "transfer_other": "{{count}} transfers are open",
+    "transferText": "Create the file for online banking"
+  },
+  "registrationCard": {
+    "joining": "Sellers can sign up",
+    "applying": "Sellers can apply",
+    "places": "{{taken}} of {{total}} places taken",
+    "page": "Bazaar page",
+    "settings": "Settings"
+  },
+  "registers": {
+    "title": "Cash registers",
+    "info": "Each register has its own change money. Whoever sells picks theirs at the desk. When the shift changes, the next one takes over the same register.",
+    "empty": "Enter how much change money was in the register before the sale. With several registers, add each of them.",
+    "add": "Add a register",
+    "edit": "Edit the register",
+    "editNamed": "Edit {{register}}",
+    "number": "Register {{number}}",
+    "name": "Name",
+    "float": "Change money",
+    "floatInfo": "What is in the register before the first sale.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Register saved",
+    "remove": "Delete",
+    "removed": "Register deleted",
+    "count": "Count",
+    "countTitle": "Count {{register}}",
+    "notes": "Notes",
+    "coins": "Coins",
+    "typeSum": "Or just the sum",
+    "shouldBe": "Should be in it",
+    "counted": "Counted",
+    "short": "Missing",
+    "over": "Too much",
+    "exact": "Exactly right",
+    "overBy": "{{amount}} € too much",
+    "shortBy": "{{amount}} € missing",
+    "saveCount": "Save the count",
+    "countSaved": "Count saved",
+    "countedAt": "Counted {{time}}: {{amount}} €",
+    "shifts": "{{count}} shifts",
+    "since": "since {{time}}",
+    "unassigned": "Booked without a register",
+    "unassignedInfo": "Nobody picked the register this was booked at.",
+    "figure": {
+      "float": "Change money",
+      "cash": "Cash",
+      "card": "Card",
+      "fees": "Fees",
+      "paidOut": "Paid out"
+    },
+    "which": "Which register are you at?",
+    "whichText": "Then each register adds up on its own later.",
+    "free": "Free right now",
+    "you": "You",
+    "heldSince": "{{name}} since {{time}}, take over",
+    "takenOver": "{{name}} has taken over {{register}}. Where are you now?",
+    "taken": "You are at {{register}} now",
+    "leave": "Hand over the register",
+    "left": "{{register}} is free for the next one",
+    "change": "Change to {{register}}",
+    "from": "From which register?",
+    "none": "Not chosen"
+  },
+  "live": {
+    "title": "Live figures",
+    "untilNow": "Revenue so far",
+    "perHalfHour": "Revenue per half hour",
+    "day": "Day",
+    "range": "{{from}} to {{to}}",
+    "best": "the most so far",
+    "bestOver": "the most"
+  },
+  "closing": {
+    "title": "To finish",
+    "thanks": "Say thank you",
+    "thanksText": "To all sellers and helpers",
+    "subject": "Thank you for taking part!",
+    "body": "Hello,\n\nour bazaar “{{event}}” is done. Thank you for taking part and lending a hand!\n\nSee you next time"
+  },
+  "result": {
+    "title": "Result",
+    "provisional": "provisional",
+    "cash": "Taken in cash",
+    "card": "Taken by card",
+    "sellers": "Goes to the sellers",
+    "stays": "Stays with you"
+  },
+  "queue": {
+    "search": "Name or number",
+    "results": "Sellers found",
+    "nobody": "Nobody found for “{{name}}”.",
+    "open": "Open",
+    "done": "Done",
+    "all": "Show all {{count}}"
+  },
+  "intakePage": {
+    "title": "Take in items",
+    "none": "No items registered yet",
+    "partly": "{{count}} of {{total}} taken in",
+    "announced_one": "{{count}} item registered",
+    "announced_other": "{{count}} items registered",
+    "taken_one": "{{count}} item taken in",
+    "taken_other": "{{count}} items taken in",
+    "missing_one": "{{count}} missing",
+    "missing_other": "{{count}} missing",
+    "allDone": "Everybody has handed in.",
+    "nobodyYet": "Nobody has registered items yet.",
+    "allItems": "See all items",
+    "sellerDone_one": "Done: {{count}} item taken in",
+    "sellerDone_other": "Done: all {{count}} items taken in",
+    "next": "Next seller"
+  },
+  "settlePage": {
+    "title": "Settle sellers",
+    "scan": "Scan an ID or label",
+    "early": "The sale is still on. You can settle single sellers already.",
+    "allDone": "All sellers are settled.",
+    "settled": "Settled",
+    "transferred": "Transferred",
+    "pays": "Still pays the fee",
+    "onlyMoney": "All sold or already back",
+    "giveBack_one": "Give back {{count}} item",
+    "giveBack_other": "Give back {{count}} items",
+    "unsold_one": "{{count}} item not sold yet",
+    "unsold_other": "{{count}} items not sold yet",
+    "toCash": "Count the registers, result and export",
+    "toTransfers_one": "{{count}} seller gets the money by transfer",
+    "toTransfers_other": "{{count}} sellers get their money by transfer"
+  },
+  "sellerList": {
+    "title": "Seller list",
+    "number": "No.",
+    "name": "Name",
+    "items": "Items",
+    "accepted": "{{count}} of {{total}} here",
+    "count_one": "{{count}} seller, as of {{time}}",
+    "count_other": "{{count}} sellers, as of {{time}}"
   }
 }

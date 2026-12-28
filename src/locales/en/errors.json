@@ -1,13 +1,14 @@
 {
   "volunteers": {
     "invalid": "Check the volunteer plan details.",
-    "conflict": "This place is taken, the times overlap or the signup is locked.",
+    "conflict": "The place is taken, the times overlap or the promise can no longer be changed.",
     "off": "The volunteer plan is switched off for this bazaar.",
     "linkGone": "This link is no longer valid.",
     "linkClosed": "Signing up through this link is closed right now.",
     "guestTaken": "One of these places has just been taken. Please choose again.",
     "guestLimit": "There have been a lot of sign-ups just now. Please try again tomorrow or ask the organizer.",
-    "inUse": "The volunteer plan cannot be switched off while people are signed up."
+    "inUse": "The volunteer plan cannot be switched off while people are signed up.",
+    "notStarted": "This is possible once it has started."
   },
   "slots": {
     "arrived": "You have been there already. This time slot can no longer be changed.",
@@ -517,5 +518,13 @@
     "nothingDue": "No fee is due.",
     "changed": "The fee has changed in the meantime. Check the amount and confirm again.",
     "staffOnly": "The organizer has not given you the right to collect fees. Ask them if you are supposed to do it."
+  },
+  "register": {
+    "invalidName": "Give the cash register a name of at most 40 characters.",
+    "nameTaken": "There is already a cash register with this name.",
+    "invalidAmount": "Please enter a valid amount.",
+    "tooMany": "No more cash registers are possible.",
+    "used": "This cash register has bookings and can no longer be deleted.",
+    "gone": "This cash register no longer exists."
   }
 }

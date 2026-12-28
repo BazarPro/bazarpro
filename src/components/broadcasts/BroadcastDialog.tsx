@@ -45,12 +45,17 @@ export function BroadcastDialog({
   onOpenChange,
   initialAudience = 'all',
   initialTasks = NO_TASKS,
+  initialSubject = '',
+  initialBody = '',
 }: {
   eventId: Id<'events'>;
   /** Preselected, e.g. sellers without items from the seller list (#304) */
   initialAudience?: BroadcastAudience;
   /** Shifts and supply lists preselected for the audience `helpers` */
   initialTasks?: string[];
+  /** A proposal for the text, e.g. for asking the sellers to help */
+  initialSubject?: string;
+  initialBody?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -74,15 +79,15 @@ export function BroadcastDialog({
 
   useEffect(() => {
     if (open) {
-      setSubject('');
-      setBody('');
+      setSubject(initialSubject);
+      setBody(initialBody);
       setImportant(false);
       setAttachments([]);
       setPreviewing(false);
       setAudience(initialAudience);
       setChosen({ tasks: initialTasks, checkoutTeam: false });
     }
-  }, [open, initialAudience, initialTasks]);
+  }, [open, initialAudience, initialTasks, initialSubject, initialBody]);
 
   const limitReached = preview?.left === 0;
   const isWritten =

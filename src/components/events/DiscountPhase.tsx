@@ -51,7 +51,7 @@ export function DiscountPhase({
       className={className}
       title={`${event.title}: ${title}`}
       action={
-        <Button asChild size="sm">
+        <Button asChild size="sm" variant="outline">
           <Link to="/my-products" state={{ filterEvent: event._id }}>
             {t('discountPhase.toItems')}
           </Link>

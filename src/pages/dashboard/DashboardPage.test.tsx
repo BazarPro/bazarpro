@@ -102,7 +102,9 @@ describe('DashboardPage', () => {
   it('shows the next bazaar on the roadmap and the own bazaars below it', () => {
     seller();
     renderAt(<DashboardPage />);
-    expect(screen.getByRole('heading', { name: 'Hallo Erika!' })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('next-step')).getByRole('heading', { level: 1 })
+    ).toBeInTheDocument();
     expect(screen.getByText('3 Artikel angemeldet')).toBeInTheDocument();
     expect(screen.getByText('Verkäufernummer 17')).toBeInTheDocument();
     expect(
@@ -132,7 +134,7 @@ describe('DashboardPage', () => {
   it('leads to the items of that bazaar', () => {
     seller();
     renderAt(<DashboardPage />);
-    fireEvent.click(screen.getByRole('link', { name: /Artikel anlegen/ }));
+    fireEvent.click(screen.getByRole('link', { name: /^Artikel:/ }));
     expect(screen.getByTestId('where')).toHaveTextContent('/my-products|{"filterEvent":"e1"}');
   });
 
@@ -380,7 +382,6 @@ describe('DashboardPage', () => {
     seller({ 'featureFlags.get': { is_demo_mode: true }, 'users.viewer': { _id: 'u1' } });
     renderAt(<DashboardPage />);
     expect(screen.getByText(/Demo-Modus/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Willkommen zurück!' })).toBeInTheDocument();
   });
 
   it('waits for the account', () => {
@@ -435,7 +436,7 @@ describe('HomePage', () => {
     vi.mocked(useAuthState).mockReturnValue({ isLoading: false, isAuthenticated: true });
     renderAt(<HomePage landing={landing} />);
     // The overview is its own chunk
-    expect(await screen.findByRole('heading', { name: 'Hallo Erika!' })).toBeInTheDocument();
+    expect(await screen.findByTestId('next-step')).toBeInTheDocument();
     expect(localStorage.getItem('bazarpro.signedIn')).toBe('1');
 
     vi.mocked(useAuthState).mockReturnValue({ isLoading: true, isAuthenticated: false });

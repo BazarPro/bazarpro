@@ -14,6 +14,9 @@ use super::donations::RELEASED;
 use super::event_roles::{
     Permission, load_vendors_with_calculations, permissions, require_permission, require_team,
 };
+use super::event_seller::sellers_without_items;
+use super::features::FeeGroupAssignment;
+use super::volunteers::{self, Slot};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
@@ -23,6 +26,7 @@ use crate::shape::{Id, ms, ms_opt};
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "insights.getOverview" => get_overview);
     register!(registry, Query "insights.getCashiers" => get_cashiers);
+    register!(registry, Query "insights.getTimeline" => get_timeline);
     register!(registry, Query "insights.getEarlierEvents" => get_earlier_events);
     register!(registry, Query "insights.compare" => compare);
 }
@@ -115,6 +119,47 @@ struct Overview {
     /// What the buyers paid; missing without the right to the cash summary
     revenue: Option<Decimal>,
     open_conflicts: i64,
+    /// Sellers who have not entered a single item yet
+    sellers_without_items: usize,
+    /// Applications nobody has answered
+    applications: i64,
+    /// Shifts and supply lists still to come with places left, those that miss most first
+    missing_helpers: Vec<MissingHelpers>,
+    /// Who promised to help and waits for the team's yes, for shifts still to come
+    helpers_to_confirm: i64,
+    /// Begun shifts without a word on whether they were there; only where it lowers the fees
+    helpers_to_check: i64,
+}
+
+#[derive(Serialize)]
+struct MissingHelpers {
+    title: String,
+    missing: i64,
+    supplies: bool,
+}
+
+/// What the volunteer plan still needs; tasks of the same name count together
+fn missing_helpers(slots: &[Slot], now: i64) -> Vec<MissingHelpers> {
+    let mut missing: Vec<MissingHelpers> = Vec::new();
+    for slot in slots.iter().filter(|slot| slot.task.starts > now) {
+        let left = slot.left(None);
+        if left == 0 {
+            continue;
+        }
+        let same = |one: &&mut MissingHelpers| {
+            one.title == slot.task.title && one.supplies == slot.task.supplies
+        };
+        match missing.iter_mut().find(same) {
+            Some(one) => one.missing += left,
+            None => missing.push(MissingHelpers {
+                title: slot.task.title.clone(),
+                missing: left,
+                supplies: slot.task.supplies,
+            }),
+        }
+    }
+    missing.sort_by_key(|one| (one.supplies, -one.missing));
+    missing
 }
 
 /// The figures of the organizer's overview and the step that is due. For the whole team;
@@ -151,6 +196,27 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
     );
     let vendors = load_vendors_with_calculations(ctx, id).await?;
     let sales = sales_totals(ctx, id, None).await?;
+    let features = event.resolved_features();
+    let (applications, to_confirm, to_check): (i64, i64, i64) = sql_as!(
+        fetch_one,
+        ctx.conn(),
+        "SELECT (SELECT count(*) FROM event_applications WHERE event_id = $1 AND status = 'open'),
+                count(*) FILTER (WHERE NOT n.confirmed AND t.starts > $2),
+                count(*) FILTER (WHERE NOT n.attended AND n.user_id IS NOT NULL AND t.starts <= $2)
+         FROM volunteer_entries n JOIN volunteer_tasks t ON t.id = n.task_id
+         WHERE n.event_id = $1",
+        id,
+        Utc::now().timestamp_millis()
+    );
+    let sellers_without_items = sellers_without_items(ctx.conn(), id).await?.len();
+    let slots = match features.volunteer_plan {
+        true => volunteers::slots(ctx, id).await?,
+        false => Vec::new(),
+    };
+    let by_shifts = features
+        .fee_groups
+        .iter()
+        .any(|group| group.assignment == FeeGroupAssignment::Shifts);
     let with_money = vendors.iter().filter(|vendor| vendor.has_money);
     Ok(Overview {
         promoted,
@@ -169,7 +235,44 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
         unassigned_items: sales.unassigned_items,
         revenue: sees_revenue.then_some(sales.revenue),
         open_conflicts: open_conflicts(ctx, id).await?,
+        sellers_without_items,
+        applications,
+        missing_helpers: missing_helpers(&slots, Utc::now().timestamp_millis()),
+        helpers_to_confirm: if features.volunteer_plan {
+            to_confirm
+        } else {
+            0
+        },
+        helpers_to_check: if features.volunteer_plan && by_shifts {
+            to_check
+        } else {
+            0
+        },
     })
+}
+
+/// Half an hour of selling
+#[derive(Serialize, sqlx::FromRow)]
+struct TimelineStep {
+    #[serde(with = "ms")]
+    at: DateTime<Utc>,
+    revenue: Decimal,
+    items: i64,
+}
+
+/// What was sold per half hour, only those with sales, the earliest first. An offline sale
+/// counts when the buyer paid.
+async fn get_timeline(ctx: &mut Ctx, args: EventArgs) -> AppResult<Vec<TimelineStep>> {
+    let event = args.event_id.0;
+    require_permission(ctx, event, Permission::CashSummary).await?;
+    Ok(sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT date_bin('30 minutes', created_at, 'epoch') AS at,
+                sum(total_amount) AS revenue, count(*) AS items
+         FROM purchases WHERE event_id = $1 GROUP BY 1 ORDER BY 1",
+        event
+    ))
 }
 
 #[skip_serializing_none]

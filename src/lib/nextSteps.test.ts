@@ -109,6 +109,7 @@ describe('the step that is due before the start (#495)', () => {
       intake: false,
       sale: true,
       settle: false,
+      helpers: false,
     });
     expect(due({ allowed: desk })).toBeUndefined();
     expect(due({ allowed: desk, now: 12 * HOUR })).toBe('sale');

@@ -15,7 +15,14 @@ export function keepFirstCurrent(steps: NextStep[]): NextStep | undefined {
 }
 
 /** The organizer's way through a bazaar, in the order of the roadmap and the menu. */
-export const ORGANIZER_STEPS = ['promote', 'sellers', 'intake', 'sale', 'settle'] as const;
+export const ORGANIZER_STEPS = [
+  'promote',
+  'sellers',
+  'helpers',
+  'intake',
+  'sale',
+  'settle',
+] as const;
 export type OrganizerStep = (typeof ORGANIZER_STEPS)[number];
 
 export interface OrganizerStepState {
@@ -25,8 +32,19 @@ export interface OrganizerStepState {
   lapsed?: boolean;
 }
 
+/** Places left in shifts; a cake missing on a list of supplies holds nothing up */
+export const helpersMissing = (missing: EventOverview['missingHelpers'] = []): number =>
+  missing.filter((one) => !one.supplies).reduce((sum, one) => sum + one.missing, 0);
+
 /** What `organizerStepStates` needs of the overview's figures. */
-export function stepFigures({ promoted, sellers, toSettle, settled, items }: EventOverview) {
+export function stepFigures({
+  promoted,
+  sellers,
+  toSettle,
+  settled,
+  items,
+  missingHelpers,
+}: EventOverview) {
   return {
     promoted,
     sellers,
@@ -35,6 +53,7 @@ export function stepFigures({ promoted, sellers, toSettle, settled, items }: Eve
     products: items.total,
     waiting: items.announced,
     accepted: items.available + items.sold,
+    missingHelpers: helpersMissing(missingHelpers),
   };
 }
 
@@ -49,6 +68,7 @@ export function stepsAllowed(
   return {
     promote: canLead,
     sellers: canLead,
+    helpers: canLead,
     intake: can('intake'),
     sale: can('sale'),
     settle: can('payout'),
@@ -92,6 +112,7 @@ export function organizerStepStates({
   products,
   waiting,
   accepted = 0,
+  missingHelpers = 0,
   allowed,
 }: {
   now: number;
@@ -109,6 +130,8 @@ export function organizerStepStates({
   waiting: number;
   /** Items the team took in */
   accepted?: number;
+  /** Places left in shifts still to come */
+  missingHelpers?: number;
   /** The steps the viewer may take; only one of these is due for them */
   allowed?: Record<OrganizerStep, boolean>;
 }): Record<OrganizerStep, OrganizerStepState> {
@@ -128,6 +151,12 @@ export function organizerStepStates({
     sellers: {
       done: sellers > 0,
       current: !hasStarted && promoted && sellers === 0,
+    },
+    helpers: {
+      done: missingHelpers === 0,
+      // Only in the time before: once items are handed in, the intake is what matters
+      current: !intakeRuns && promoted && sellers > 0 && missingHelpers > 0,
+      lapsed: hasStarted,
     },
     intake: {
       // What was never handed in is no task any more once the bazaar is over

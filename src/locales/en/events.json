@@ -472,7 +472,9 @@
     "nothingTitle": "You are not signed up for anything",
     "nothingText": "If you would like to help after all, sign up again through the organizer's link.",
     "contact": "Questions? {{contact}}",
-    "more": "See more tasks"
+    "more": "See more tasks",
+    "attended": "You were there",
+    "brought": "Handed in"
   },
   "invitation": {
     "heading": "You are invited",
@@ -622,7 +624,11 @@
       "unplaced_other": "{{count}} bazaars without a known place are only in the list.",
       "toList": "Show list",
       "failed": "The map could not be loaded. Here is the list."
-    }
+    },
+    "question": "Which bazaar is near you?",
+    "canSell": "You can sell here",
+    "organizeRow": "Run a bazaar yourself",
+    "organizeRowText": "Set up in a few minutes, even without an account"
   },
   "alert": {
     "button": "Notify me",

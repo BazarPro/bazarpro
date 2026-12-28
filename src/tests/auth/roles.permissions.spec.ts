@@ -44,7 +44,7 @@ test.describe('role permissions', () => {
     await sellerParticipantsButton.click();
 
     await sellerPage.waitForURL('**/sellers');
-    await expect(sellerPage.getByRole('heading', { name: 'Verkäufer & Helfer' })).toBeVisible();
+    await expect(sellerPage.getByRole('heading', { name: 'Verkäufer', exact: true })).toBeVisible();
     await expect(sellerPage.getByRole('button', { name: 'Zum Helfer ernennen' })).toHaveCount(0);
     await expect(sellerPage.getByRole('button', { name: 'Helfer-Rechte entziehen' })).toHaveCount(
       0
@@ -52,20 +52,8 @@ test.describe('role permissions', () => {
 
     // Navigate to Cash page
     await sellerPage.goto(`/events/view/${eventId}`);
-    // The step names what is sold; the revenue has its own tile
-    await expect(sellerPage.getByRole('link', { name: /An der Kasse verkaufen/ })).toContainText(
-      'verkauft'
-    );
-    // Revenue card might lead to products?tab=sold, but there's no direct cash link in cards yet?
-    // Wait, let's check the cards in EventManagementDashboard.tsx
-    // Card 1: products, Card 2: sellers, Card 3: products?tab=sold
-    // It seems there is no card for "Cash Reconciliation" yet on the main dashboard?
-    // Let me check App.tsx again.
-    // <Route path="/events/view/:eventId/cash" element={<CashReconciliationPage />} />
-    // If there's no card, I'll use the direct URL for now, but the user said "so dass mein neues Event Management Dashboard damit funktioniert".
-    // Maybe I should add a card for Cash Reconciliation to the dashboard if it's missing?
-    // No, I should stick to adapting the tests.
-
+    // The step names what is sold
+    await expect(sellerPage.getByRole('link', { name: /Verkauf\b.*:/ })).toContainText('verkauft');
     await sellerPage.goto(`/events/view/${eventId}/cash`);
     await expect(
       sellerPage.getByRole('heading', { name: 'Abrechnung', exact: true })
@@ -139,9 +127,9 @@ async function assignCoOrganizer(page: Page, eventId: string) {
   await participantsButton.click();
 
   await page.waitForURL('**/sellers');
-  await expect(page.getByRole('heading', { name: 'Verkäufer & Helfer' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Verkäufer', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /Demo Seller/i })).toBeVisible();
-  await page.getByRole('button', { name: 'Hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Einladen' }).click();
   await page.getByRole('menuitem', { name: 'Helfer hinzufügen' }).click();
   await page
     .getByRole('dialog')

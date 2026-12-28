@@ -122,7 +122,9 @@ describe('find bazaars', () => {
   it('shows the search like the public page, with one heading', () => {
     mockQueries([]);
     renderPage();
-    expect(screen.getByRole('heading', { level: 1, name: 'Basare in deiner Nähe' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Welcher Basar ist in deiner Nähe?' })
+    ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Meine Basare' })).toBeNull();
     expect(screen.getByText('Herbstbasar')).toBeTruthy();
   });

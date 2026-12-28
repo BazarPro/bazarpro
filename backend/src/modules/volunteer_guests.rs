@@ -389,8 +389,10 @@ struct OwnEntry {
     supplies: bool,
     instructions: String,
     variant: Option<String>,
-    /// The team confirmed it: no more changes
+    /// The team counts on it
     confirmed: bool,
+    /// Was there (or brought it)
+    attended: bool,
 }
 
 #[derive(Serialize)]
@@ -416,7 +418,7 @@ async fn get_mine(ctx: &mut Ctx, args: TokenArgs) -> AppResult<Option<Mine>> {
     let entries: Vec<OwnEntry> = sql_as!(
         fetch_all,
         ctx.conn(),
-        "SELECT e.id, t.title, t.starts, t.ends, t.supplies, t.instructions, e.variant, e.confirmed
+        "SELECT e.id, t.title, t.starts, t.ends, t.supplies, t.instructions, e.variant, e.confirmed, e.attended
          FROM volunteer_entries e
          JOIN volunteer_guests g ON g.id = e.guest_id
          JOIN volunteer_tasks t ON t.id = e.task_id
@@ -522,7 +524,7 @@ async fn withdraw(ctx: &mut Ctx, args: WithdrawArgs) -> AppResult<()> {
         ctx.conn(),
         "DELETE FROM volunteer_entries e USING volunteer_tasks t, volunteer_guests g
          WHERE e.id = $1 AND e.event_id = $2 AND t.id = e.task_id AND g.id = e.guest_id
-           AND g.email = $3 AND NOT e.confirmed AND t.starts > $4",
+           AND g.email = $3 AND NOT e.attended AND t.starts > $4",
         args.entry_id,
         event.id,
         &guest.email,

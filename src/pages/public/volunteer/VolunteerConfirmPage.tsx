@@ -17,7 +17,7 @@ import { api } from '../../../lib/api/functions';
 import { useMutation } from '../../../lib/api/react';
 import { downloadIcsEvent } from '../../../lib/calendar';
 import { formatBerlinRange } from '../../../shared/berlinTime';
-import type { GuestEntry } from '../../../shared/volunteers';
+import { promiseLabel, type GuestEntry } from '../../../shared/volunteers';
 import { GuestEventCard } from './GuestEventCard';
 import { useChange } from '../../../hooks/useChange';
 
@@ -94,7 +94,7 @@ export function VolunteerConfirmPage() {
             {entries.map((entry) => (
               <TaskRow key={entry.id} task={entry} note={entry.instructions}>
                 <Badge variant="success">
-                  <Check /> {t(entry.confirmed ? 'done' : 'signed')}
+                  <Check /> {t(promiseLabel(entry, entry))}
                 </Badge>
                 {entry.starts > now && (
                   <Button
@@ -116,7 +116,7 @@ export function VolunteerConfirmPage() {
                     <CalendarPlus />
                   </Button>
                 )}
-                {!entry.confirmed && entry.starts > now && (
+                {entry.starts > now && (
                   <Button
                     size="sm"
                     variant="outline"

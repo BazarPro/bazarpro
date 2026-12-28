@@ -235,6 +235,23 @@ const RegularSellersPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/RegularSellersPage'),
   'RegularSellersPage'
 );
+const SellerIntakePage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/seller/SellerIntakePage'),
+  'SellerIntakePage'
+);
+const SellerSettlePage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/seller/SellerSettlePage'),
+  'SellerSettlePage'
+);
+const IntakePage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/IntakePage'),
+  'IntakePage'
+);
+const SettlePage = lazyPage(
+  () => import('./pages/organizer/events/dashboard/SettlePage'),
+  'SettlePage'
+);
+const LivePage = lazyPage(() => import('./pages/organizer/events/dashboard/LivePage'), 'LivePage');
 const SellerPage = lazyPage(
   () => import('./pages/organizer/events/dashboard/seller/SellerPage'),
   'SellerPage'
@@ -595,6 +612,17 @@ function App() {
                               path="/events/view/:eventId/sellers/:sellerId"
                               element={<SellerPage />}
                             />
+                            <Route path="/events/view/:eventId/intake" element={<IntakePage />} />
+                            <Route
+                              path="/events/view/:eventId/intake/:sellerId"
+                              element={<SellerIntakePage />}
+                            />
+                            <Route path="/events/view/:eventId/settle" element={<SettlePage />} />
+                            <Route
+                              path="/events/view/:eventId/settle/:sellerId"
+                              element={<SellerSettlePage />}
+                            />
+                            <Route path="/events/view/:eventId/live" element={<LivePage />} />
                             <Route
                               path="/events/view/:eventId/products"
                               element={<ProductManagementPage />}

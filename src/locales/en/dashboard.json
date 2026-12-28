@@ -50,7 +50,6 @@
     "payout": "Sale and payout",
     "payoutDirect": "Sales and settlement",
     "now": "Due now",
-    "position": "Step {{position}} of {{total}}",
     "next": "Your next step",
     "allDone": "All done – thanks for taking part!",
     "action": {
@@ -59,7 +58,14 @@
       "products": "Add your first item",
       "moreProducts": "See your items",
       "labels": "Print labels",
-      "payout": "See your sales"
+      "payout": "See your sales",
+      "anotherProduct": "Add an item"
+    },
+    "short": {
+      "register": "Sign-up",
+      "products": "Items",
+      "labels": "Labels",
+      "payout": "Sale"
     }
   }
 }

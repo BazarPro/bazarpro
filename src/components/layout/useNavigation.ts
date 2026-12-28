@@ -5,12 +5,14 @@ import {
   Calendar,
   FileText,
   Flag,
+  HandHeart,
   Home,
   Inbox,
   LayoutDashboard,
   LayoutGrid,
   Megaphone,
   Package,
+  PackageCheck,
   Receipt,
   Scale,
   ScrollText,
@@ -229,12 +231,13 @@ export function useNavigation({
           ],
           current: at('sellers'),
         },
-        ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
+        ...(isAdmin || roles?.includes('organizer')
           ? [
               {
-                icon: Calendar,
+                icon: HandHeart,
                 label: t('menu.volunteers'),
                 page: `/events/view/${eventId}/volunteers`,
+                current: at('helpers'),
               },
             ]
           : []),
@@ -251,9 +254,21 @@ export function useNavigation({
           icon: Box,
           label: t('menu.products'),
           page: `/events/view/${eventId}/products`,
-          tab: true,
-          current: at('intake'),
+          // While the items come in, taking them in has this place on the phone
+          tab: !(at('intake') && allows('intake')),
         },
+        ...(allows('intake')
+          ? [
+              {
+                icon: PackageCheck,
+                label: t('menu.intake'),
+                tabLabel: t('menu.intakeShort'),
+                tab: at('intake'),
+                page: `/events/view/${eventId}/intake`,
+                current: at('intake'),
+              },
+            ]
+          : []),
         ...(event?.features?.reservations
           ? [
               {
@@ -284,6 +299,8 @@ export function useNavigation({
                 alsoActiveOn: [
                   `/events/view/${eventId}/receipts`,
                   `/events/view/${eventId}/transfers`,
+                  `/events/view/${eventId}/live`,
+                  `/events/view/${eventId}/settle`,
                 ],
                 tab: ended || !allows('sale'),
                 current: at('settle'),
@@ -323,17 +340,16 @@ export function useNavigation({
 
 /** Whether a menu entry belongs to the page shown; sub-pages count, e.g. a new item. */
 export function isActivePage(item: NavItem, currentPage: string, allPages: NavItem[]): boolean {
-  if (item.page === currentPage || item.alsoActiveOn?.includes(currentPage)) return true;
-  if (allPages.some((other) => other.alsoActiveOn?.includes(currentPage))) return false;
-  if (item.page === '/') return false;
   // The most specific entry wins: the bazaar's overview is not active on its sub-pages
-  return (
-    currentPage.startsWith(`${item.page}/`) &&
-    !allPages.some(
-      (other) =>
-        other !== item &&
-        other.page.startsWith(`${item.page}/`) &&
-        currentPage.startsWith(other.page)
-    )
-  );
+  const match = ({ page, alsoActiveOn = [] }: NavItem) =>
+    Math.max(
+      0,
+      ...[page, ...alsoActiveOn]
+        .filter(
+          (path) => currentPage === path || (path !== '/' && currentPage.startsWith(`${path}/`))
+        )
+        .map((path) => path.length)
+    );
+  const own = match(item);
+  return own > 0 && !allPages.some((other) => match(other) > own);
 }

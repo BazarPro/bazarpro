@@ -5,8 +5,14 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
+        /**
+         * The next step: yellow, and only once on a page or in a dialog. Everything else there
+         * is `outline`, `ghost` or a row of a LinkList.
+         */
         default:
-          'bg-primary text-primary-foreground shadow-[0_2px_0_var(--primary-shade)] hover:bg-primary/90 active:translate-y-px active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none',
+          'bg-tag font-semibold text-tag-foreground shadow-[0_2px_0_var(--tag-shade)] hover:bg-tag/85 active:translate-y-px active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none',
+        /** Beside the yellow button on the blue band (PageBand) */
+        band: 'border border-white/50 bg-transparent text-white hover:bg-white/15 focus-visible:border-white focus-visible:ring-white/70',
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [&_svg]:text-destructive-foreground',
         outline:

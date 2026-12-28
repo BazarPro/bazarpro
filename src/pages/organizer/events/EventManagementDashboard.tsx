@@ -1,6 +1,5 @@
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { OfflineReadyCard } from './dashboard/components/OfflineReadyCard';
-import { OverviewFigures } from './dashboard/components/OverviewFigures';
 import { type NextStep } from '../../../components/ui/next-steps';
 import { intakeStart } from '../../../lib/intakeTime';
 import {
@@ -11,19 +10,15 @@ import {
   type OrganizerStep,
 } from '../../../lib/nextSteps';
 import { headcount } from '../../../lib/headcount';
-import { BazaarJourney } from '../../../components/ui/bazaar-roadmap';
-import { StatTile } from '../../../components/ui/stat-tile';
-import { ImageWithFallback } from '../../../components/ui/image-with-fallback';
+import { BazaarRoadmap } from '../../../components/ui/bazaar-roadmap';
+import { OverviewBand } from './dashboard/components/OverviewBand';
+import { OverviewTasks } from './dashboard/components/OverviewTasks';
+import { ClosingCard, RegistersCard, RegistrationCard } from './dashboard/components/OverviewAside';
+import { ResultTable } from './dashboard/components/ResultTable';
 import { DiscountPhase } from '../../../components/events/DiscountPhase';
-import { EventPhaseBadge } from '../../../components/events/EventPhaseBadge';
 import { PublicationNotice } from '../../../components/events/PublicationNotice';
-import { EventShareActions } from '../../../components/events/EventShareActions';
 import {
   Banknote,
-  Calendar,
-  CalendarPlus,
-  ChevronRight,
-  MapPin,
   HandHeart,
   Megaphone,
   PackageCheck,
@@ -31,18 +26,15 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { ApplicationsBar } from '../../../components/applications/ApplicationsBar';
-import { RegularsBar } from '../../../components/regulars/RegularsBar';
 import { Notice } from '../../../components/ui/notice';
 import { Button } from '../../../components/ui/button';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '../../../lib/api/react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useOptionalQuery, useQuery } from '../../../lib/api/react';
 import { useEventAccess } from '../../../hooks/useEventAccess';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { eventApproval } from '../../../lib/eventApproval';
 import { api } from '../../../lib/api/functions';
 import type { Id } from '../../../lib/api/types';
-import { formatDateRangeDE } from '../../../lib/utils';
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert';
 import { toast } from 'sonner';
@@ -52,8 +44,6 @@ import { Trans, useTranslation } from 'react-i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { EventNotFound } from '../../../components/events/EventNotFound';
 import { HELPER_PERMISSIONS, type HelperPermission } from '../../../shared/constants';
-import { staffing } from '../../../shared/volunteers';
-import { formatEventPlace } from '../../../shared/eventJsonLd';
 
 /** What the helper may do here, so nobody has to try it out (#481) */
 function OwnRights({ can }: { can: (permission: HelperPermission) => boolean }) {
@@ -84,7 +74,10 @@ export function EventManagementDashboard() {
 
   const overview = useQuery(api.insights.getOverview, canManage ? { eventId } : 'skip');
   const event = useQuery(api.events.getEvent, { id: eventId });
-  const plan = useQuery(api.volunteers.plan, canLead ? { eventId, roster: false } : 'skip');
+  const summary = useOptionalQuery(
+    api.events.getEventFinancialSummary,
+    event && event.endDate < Date.now() && can('cashSummary') ? { eventId } : 'skip'
+  );
   // The figures and the due step change with these times, without a reload
   const now = useNowPassing([
     event && intakeStart(event),
@@ -116,7 +109,8 @@ export function EventManagementDashboard() {
   // The way through the bazaar: what is done, and what is due now
   const base = `/events/view/${eventId}`;
   const { items } = overview;
-  const { promoted, sellers, toSettle, settled, products, waiting } = stepFigures(overview);
+  const { promoted, sellers, toSettle, settled, products, waiting, missingHelpers } =
+    stepFigures(overview);
   const phase = figuresPhase(event, now);
   // Helpers get the way only to what the organizer allows them (#481)
   const allowed = stepsAllowed(canLead, can);
@@ -146,6 +140,21 @@ export function EventManagementDashboard() {
       to: `${base}/sellers`,
       ...state.sellers,
     },
+    ...(event.features?.volunteerPlan && canLead
+      ? [
+          {
+            id: 'helpers',
+            icon: HandHeart,
+            title: t('dashboard.steps.helpers'),
+            text:
+              missingHelpers > 0
+                ? t('dashboard.steps.helpersMissing', { count: missingHelpers })
+                : t('dashboard.steps.helpersDone'),
+            to: `${base}/volunteers`,
+            ...state.helpers,
+          },
+        ]
+      : []),
     {
       id: 'intake',
       icon: PackageCheck,
@@ -154,7 +163,7 @@ export function EventManagementDashboard() {
         waiting > 0 && event.endDate > now
           ? t('dashboard.steps.intakeWaiting', { count: waiting })
           : t('dashboard.steps.intakeText', { count: products }),
-      to: allowed.intake ? `${base}/products?tab=announced` : undefined,
+      to: allowed.intake ? `${base}/intake` : undefined,
       ...state.intake,
     },
     {
@@ -175,7 +184,7 @@ export function EventManagementDashboard() {
           ? t('dashboard.steps.settleText', { settled, total: toSettle })
           : t('dashboard.steps.settleNothing'),
       progress: toSettle > 0 ? settled / toSettle : undefined,
-      to: allowed.settle ? `${base}/cash` : undefined,
+      to: allowed.settle ? `${base}/settle` : undefined,
       ...state.settle,
     },
   ];
@@ -189,18 +198,6 @@ export function EventManagementDashboard() {
     (step, index) =>
       index < currentIndex && !step.done && allowed[step.id as OrganizerStep] && !step.lapsed
   );
-  const nextAction: Record<string, string> = {
-    promote: t('dashboard.next.promote'),
-    sellers: t('dashboard.next.sellers'),
-    intake: t('dashboard.next.intake'),
-    sale: t('dashboard.next.sale'),
-    settle: t('dashboard.next.settle'),
-  };
-
-  const helpers = staffing(plan?.tasks ?? []);
-  // Free places of shifts that are over are no news
-  const helpWanted = staffing(plan?.tasks.filter((task) => task.ends > now) ?? []).free;
-
   const approval = eventApproval(event);
   const isRejected = approval === 'rejected';
   const canRequestReview = isRejected && canLead;
@@ -266,117 +263,55 @@ export function EventManagementDashboard() {
         )}
         <PublicationNotice event={event} canLead={canLead} reviews={isAdmin} className="mb-6" />
 
-        {/* Which bazaar and where it stands: compact, the next step is what counts here */}
-        <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-          {/* The picture at the top: a long title or address makes the text tall on phones */}
-          <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-            <ImageWithFallback
-              alt=""
-              storageId={event.coverImage}
-              sizes="80px"
-              className="size-14 shrink-0 rounded-xl object-cover sm:size-20"
-            />
-            <div className="min-w-0 space-y-1.5">
-              <EventPhaseBadge event={event} />
-              <h1 className="text-2xl font-extrabold leading-tight text-balance sm:text-3xl">
-                {event.title}
-              </h1>
-              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-                <span className="flex items-start gap-1.5">
-                  <Calendar className="mt-0.5 size-4 shrink-0" />
-                  {formatDateRangeDE(event.startDate, event.endDate)}
-                </span>
-                <span className="flex min-w-0 items-start gap-1.5 sm:items-center">
-                  <MapPin className="mt-0.5 size-4 shrink-0 sm:mt-0" />
-                  {/* Phones wrap the full address; wide screens keep it on one line */}
-                  <span className="sm:truncate">{formatEventPlace(event)}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="md:self-center">
-            <EventShareActions eventId={eventId} title={event.title} />
-          </div>
-        </header>
-
-        <div className="space-y-4">
-          <OverviewFigures
-            eventId={eventId}
+        <div className="space-y-8">
+          <OverviewBand
+            event={event}
+            now={now}
             phase={phase}
             overview={overview}
-            helpers={{ ...helpers, free: helpWanted }}
+            step={current?.id as OrganizerStep | undefined}
+            canLead={canLead}
             can={can}
           />
-          {/* The way through the bazaar and what to do now, in one card */}
-          <BazaarJourney
+          {!canLead && <OwnRights can={can} />}
+          <DiscountPhase event={event} />
+          <BazaarRoadmap
             steps={steps}
             label={t('dashboard.steps.title')}
             nowLabel={t('dashboard.next.now')}
-            positionLabel={(position, total) => t('dashboard.next.position', { position, total })}
-            action={current ? nextAction[current.id] : null}
-            doneText={canLead ? t('dashboard.next.allDone') : t('team.nothingNow')}
-          >
-            {leftBehind.length > 0 && (
-              <div className="border-t border-tag/50 pt-4">
-                <h3 className="mb-1 font-sans text-sm font-semibold text-muted-foreground">
-                  {t('dashboard.next.alsoOpen')}
-                </h3>
-                <ul>
-                  {leftBehind.map((step) => (
-                    <li key={step.id}>
-                      <Link
-                        to={step.to!}
-                        className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-tag/20"
-                      >
-                        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-tag" />
-                        <span className="min-w-0 flex-1">
-                          <span className="font-medium">{step.title}</span>
-                          {step.text && (
-                            <span className="block text-sm text-muted-foreground">{step.text}</span>
-                          )}
-                        </span>
-                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </BazaarJourney>
-          {!canLead && <OwnRights can={can} />}
-          <DiscountPhase event={event} />
-          {canLead && event.endDate >= now && <ApplicationsBar event={event} openOnly />}
-          {canLead && event.endDate >= now && (
-            <RegularsBar
-              eventId={eventId}
-              openOnly
-              offer={event.startDate > now && overview.sellers === 0}
-            />
-          )}
-          {canLead && event.endDate < now && (
-            <Notice
-              icon={CalendarPlus}
-              title={t('dashboard.again.title')}
-              action={
-                <Button asChild variant={current ? 'outline' : 'default'}>
-                  <Link to={`/events/new?from=${eventId}`}>{t('dashboard.again.action')}</Link>
-                </Button>
-              }
-            >
-              {t('dashboard.again.text')}
-            </Notice>
-          )}
-          {/* Before, the free places stand in the figures; now only shifts still to come count */}
-          {phase !== 'prepare' && helpWanted > 0 && (
-            <StatTile
-              icon={HandHeart}
-              label={t('dashboard.volunteersTile')}
-              value={`${helpers.taken} / ${helpers.total}`}
-              hint={t('volunteers:free', { count: helpWanted })}
-              urgent
-              to={`${base}/volunteers`}
-            />
-          )}
+          />
+          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
+            <div className="min-w-0 space-y-8">
+              {phase === 'wrapUp' && summary && (
+                <ResultTable summary={summary} title={t('result.title')} />
+              )}
+              <OverviewTasks
+                event={event}
+                now={now}
+                phase={phase}
+                overview={overview}
+                step={current?.id as OrganizerStep | undefined}
+                leftBehind={leftBehind.map(({ id, icon, title, text, to }) => ({
+                  id,
+                  icon,
+                  title: String(title),
+                  text: text ? String(text) : undefined,
+                  to: to!,
+                }))}
+                canLead={canLead}
+                can={can}
+              />
+            </div>
+            <div className="min-w-0 space-y-8">
+              {phase === 'sale' && can('cashSummary') && <RegistersCard eventId={eventId} />}
+              {phase !== 'wrapUp' && phase !== 'sale' && canLead && (
+                <RegistrationCard event={event} now={now} overview={overview} />
+              )}
+              {phase === 'wrapUp' && canLead && (
+                <ClosingCard eventId={eventId} title={event.title} />
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

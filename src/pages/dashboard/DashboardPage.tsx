@@ -6,12 +6,14 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
+  ArrowRight,
   Calendar,
   CalendarPlus,
   FilePen,
   ChevronDown,
   MapPin,
   Package,
+  Plus,
   Printer,
   Receipt,
   Search,
@@ -22,7 +24,8 @@ import type { Doc, FunctionReturnType } from '../../lib/api/types';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { type NextStep } from '../../components/ui/next-steps';
-import { BazaarJourney } from '../../components/ui/bazaar-roadmap';
+import { BazaarRoadmap } from '../../components/ui/bazaar-roadmap';
+import { PageBand } from '../../components/ui/page-band';
 import { Card, CardContent } from '../../components/ui/card';
 import { StorageImage } from '../../components/ui/StorageImage';
 import { ListSkeleton, Loading, PageSkeleton } from '../../components/ui/loading';
@@ -30,6 +33,8 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { useUserRole, type UserRole } from '../../context/UserRoleContext';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useInstanceConfig } from '../../hooks/useInstanceConfig';
+import { useEventMoment } from '../../hooks/useEventMoment';
+import { useNowPassing } from '../../hooks/useNowPassing';
 import { useMarkNoticesSeen } from '../../hooks/useMarkNoticesSeen';
 import { selectedOrCurrent, useSelectedEventId } from '../../lib/selectedEvent';
 import { cn, formatDateRangeDE, formatDateTimeDE, formatPrice } from '../../lib/utils';
@@ -74,8 +79,8 @@ export function DashboardPage() {
     <AdminOverviewPage />
   ) : (
     <div className="page-wide space-y-8">
-      <Greeting name={user.firstName || user.name} />
-      <SellerOverview />
+      <DemoNotice />
+      <SellerOverview name={user.firstName || user.name} />
     </div>
   );
 }
@@ -108,17 +113,26 @@ export function AllBazaarsPage() {
 
 function Greeting({ name }: { name?: string }) {
   const { t } = useTranslation('dashboard');
-  const { isDemoMode } = useFeatureFlags();
   return (
     <div className="space-y-3">
       <PageHeader title={name ? t('greeting', { name }) : t('greetingAnonymous')} />
-      {/* The banner of the landing page would push the page under the sidebar */}
-      {isDemoMode && <Notice variant="warning">{t('header.demoMode', { ns: 'common' })}</Notice>}
+      <DemoNotice />
     </div>
   );
 }
 
-function SellerOverview() {
+/** The banner of the landing page would push the page under the sidebar */
+function DemoNotice() {
+  const { t } = useTranslation();
+  const { isDemoMode } = useFeatureFlags();
+  return isDemoMode && <Notice variant="warning">{t('header.demoMode')}</Notice>;
+}
+
+/**
+ * What the seller does next, big, with the one button for it; below it the way through the
+ * bazaar and the bazaars they joined.
+ */
+function SellerOverview({ name }: { name?: string }) {
   const { t } = useTranslation('dashboard');
   const { isSingle } = useInstanceConfig();
   const registered = useQuery(api.events.getMyRegisteredEvents, {});
@@ -128,6 +142,8 @@ function SellerOverview() {
 
   const upcoming = upcomingFirst(registered);
   const [next] = upcoming;
+  const now = useNowPassing([next?.startDate, next?.endDate]);
+  const moment = useEventMoment(next ?? { startDate: 0, endDate: 0 }, now);
 
   if (registered === undefined || (!next && applications.loading)) {
     return (
@@ -166,6 +182,7 @@ function SellerOverview() {
       title: t(
         next ? 'steps.registered' : applied ? `steps.applied.${applied.status}` : 'steps.register'
       ),
+      short: t('steps.short.register'),
       text: next
         ? seller?.sellerNumber !== undefined
           ? t('nextBazaar.sellerNumber', { number: seller.sellerNumber })
@@ -182,6 +199,7 @@ function SellerOverview() {
       id: 'products',
       icon: Package,
       title: t('steps.products'),
+      short: t('steps.short.products'),
       text: count > 0 ? t('nextBazaar.products', { count }) : t('nextBazaar.noProducts'),
       to: count > 0 ? '/my-products' : '/products/new',
       state: count > 0 ? { filterEvent: next?._id } : undefined,
@@ -191,6 +209,7 @@ function SellerOverview() {
       id: 'labels',
       icon: Printer,
       title: t(direct ? 'steps.labelsDirect' : 'steps.labels'),
+      short: t('steps.short.labels'),
       text: dropoff
         ? t(direct ? 'steps.setup' : 'steps.dropoff', { date: formatDateTimeDE(dropoff) })
         : t(direct ? 'steps.labelsTextDirect' : 'steps.labelsText'),
@@ -203,6 +222,7 @@ function SellerOverview() {
       id: 'payout',
       icon: Receipt,
       title: t(direct ? 'steps.payoutDirect' : 'steps.payout'),
+      short: t('steps.short.payout'),
       text: [salesSummary(seller ? [seller] : [], t), seller?.paid && t('nextBazaar.paid')]
         .filter(Boolean)
         .join(' · '),
@@ -222,24 +242,44 @@ function SellerOverview() {
 
   return (
     <>
+      <PageBand
+        data-testid="next-step"
+        eyebrow={
+          next
+            ? `${moment} · ${next.title}`
+            : name
+              ? t('greeting', { name })
+              : t('greetingAnonymous')
+        }
+        title={current?.title ?? t('steps.allDone')}
+        text={current?.text}
+        actions={
+          current?.to && (
+            <>
+              <Button asChild size="lg">
+                <Link to={current.to} state={current.state}>
+                  {nextAction[current.id]}
+                  <ArrowRight />
+                </Link>
+              </Button>
+              {current.id === 'labels' && !started && (
+                <Button asChild size="lg" variant="band">
+                  <Link to="/products/new">
+                    <Plus /> {t('steps.action.anotherProduct')}
+                  </Link>
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
       {/* Prices may come down now: only for those with items there */}
       {upcoming
         .filter((event) => products?.some((item) => item.eventIds?.includes(event._id)))
         .map((event) => (
           <DiscountPhase key={event._id} event={event} forSeller />
         ))}
-      {/* The way through the bazaar and what to do now, in one card; the bazaar below */}
-      <div className="mb-8">
-        <BazaarJourney
-          steps={steps}
-          label={t('steps.title')}
-          nowLabel={t('steps.now')}
-          positionLabel={(position, total) => t('steps.position', { position, total })}
-          action={current ? nextAction[current.id] : null}
-          doneText={t('steps.allDone')}
-          context={next?.title}
-        />
-      </div>
+      <BazaarRoadmap steps={steps} label={t('steps.title')} nowLabel={t('steps.now')} />
       {/* Each bazaar with its news, items and labels; finding one is its own page */}
       <MyBazaars />
     </>
@@ -289,7 +329,11 @@ function OrganizerOverview({ canCreate }: { canCreate: boolean }) {
   const open = (event: Doc<'events'>) => navigate(`/events/view/${event._id}`);
 
   const createButton = canCreate && (
-    <Button onClick={() => navigate('/events/new')} data-onboarding-id="my-events-new-event-button">
+    <Button
+      variant={draft ? 'outline' : 'default'}
+      onClick={() => navigate('/events/new')}
+      data-onboarding-id="my-events-new-event-button"
+    >
       <CalendarPlus className="mr-2 h-4 w-4" />
       {t('myEvents.new', { ns: 'organizer' })}
     </Button>
@@ -338,7 +382,7 @@ function OrganizerOverview({ canCreate }: { canCreate: boolean }) {
         }
         note={<ApprovalNote event={selected} />}
         actions={
-          <Button onClick={() => navigate(`/events/view/${selected._id}`)}>
+          <Button variant="outline" onClick={() => navigate(`/events/view/${selected._id}`)}>
             {t('myEvents.open', { ns: 'organizer' })}
           </Button>
         }

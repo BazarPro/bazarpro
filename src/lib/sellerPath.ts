@@ -1,12 +1,19 @@
-/** The parts of a seller's page: handing in, settling, and everything else about them */
-export const SELLER_VIEWS = ['intake', 'settlement', 'info'] as const;
-export type SellerView = (typeof SELLER_VIEWS)[number];
+/**
+ * What is done with one seller: taking in their items, settling them, or everything about them.
+ * Each has a page of its own.
+ */
+export type SellerView = 'intake' | 'settlement';
 
-/** The page of one seller at a bazaar; every link to a seller leads there. */
+const PAGES: Record<SellerView, string> = { intake: 'intake', settlement: 'settle' };
+
+/** The page of one seller at a bazaar, or the desk where something is done with them */
 export function sellerPath(eventId: string, sellerId: string, view?: SellerView): string {
-  const path = `/events/view/${eventId}/sellers/${encodeURIComponent(sellerId)}`;
-  return view ? `${path}?view=${view}` : path;
+  return `/events/view/${eventId}/${view ? PAGES[view] : 'sellers'}/${encodeURIComponent(sellerId)}`;
 }
+
+/** The items of the bazaar, only those of one seller */
+export const sellerItemsPath = (eventId: string, sellerId: string): string =>
+  `/events/view/${eventId}/products?seller=${encodeURIComponent(sellerId)}`;
 
 /** The bar "take in, give back, pay out" opens the list on who is still to be done */
 export const sellersPath = (eventId: string, filter?: string): string =>

@@ -22,7 +22,10 @@
     "demoTools": "Demo-Werkzeuge",
     "demoToolsShortcut": "Demo-Werkzeuge (Strg+K oder ⌘K)",
     "demoMode": "Demo-Modus: Dies ist eine Demonstrationsseite. Es finden keine echten Basare statt.",
-    "scan": "QR-Code scannen"
+    "scan": "QR-Code scannen",
+    "find": "Basare finden",
+    "organize": "Selbst veranstalten",
+    "visitorNav": "Bereiche"
   },
   "theme": {
     "title": "Darstellung",
@@ -86,8 +89,10 @@
     "findBazaars": "Basare finden",
     "find": "Finden",
     "now": "Jetzt dran",
-    "volunteers": "Helferplan",
-    "myBazaars": "Meine Basare"
+    "volunteers": "Helfer",
+    "myBazaars": "Meine Basare",
+    "intake": "Artikel annehmen",
+    "intakeShort": "Annehmen"
   },
   "footer": {
     "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",

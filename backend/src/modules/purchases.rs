@@ -378,14 +378,17 @@ struct DeskSale {
     id: Uuid,
     sold_at: DateTime<Utc>,
     method: PaymentMethod,
+    /// The cash register the desk sells at, if it said so (cash_registers.rs)
+    register: Option<Uuid>,
 }
 
 impl DeskSale {
-    fn now(id: Uuid, method: PaymentMethod) -> Self {
+    fn now(id: Uuid, method: PaymentMethod, register: Option<Uuid>) -> Self {
         Self {
             id,
             sold_at: Utc::now(),
             method,
+            register,
         }
     }
 }
@@ -455,14 +458,15 @@ async fn claim_desk_sale(
             sql_exec!(
                 ctx.conn(),
                 "INSERT INTO desk_sales (id, event_id, user_id, sold_at, payment_method,
-                   card_transaction_code)
-                 VALUES ($1, $2, $3, $4, $5::payment_method, $6)",
+                   card_transaction_code, register_id)
+                 VALUES ($1, $2, $3, $4, $5::payment_method, $6, booking_register($2, $7))",
                 sale.id,
                 event,
                 user,
                 sale.sold_at,
                 sale.method.as_str(),
-                card_code
+                card_code,
+                sale.register
             );
             Ok(Claim::New)
         }
@@ -793,6 +797,7 @@ struct CartArgs {
     payment_method: Option<PaymentMethod>,
     /// SumUp's code of the card payment, see card_transaction_code
     card_transaction_code: Option<String>,
+    register_id: Option<Id>,
 }
 
 #[derive(Serialize)]
@@ -838,6 +843,7 @@ async fn sell_products(ctx: &mut Ctx, args: CartArgs) -> AppResult<CartResult> {
     let desk_sale = DeskSale::now(
         args.desk_sale_id.map_or_else(Uuid::new_v4, |id| id.0),
         args.payment_method.unwrap_or_default(),
+        args.register_id.map(|id| id.0),
     );
     let card_code = card_transaction_code(desk_sale.method, args.card_transaction_code.as_deref());
     if let Claim::Booked(purchase_ids) =
@@ -1201,6 +1207,7 @@ struct OfflineSale {
     buyer_email: Option<String>,
     payment_method: Option<PaymentMethod>,
     card_transaction_code: Option<String>,
+    register_id: Option<Id>,
     /// How the desk sold: true, it took only the commission. False counts whatever the
     /// event says by now: the money changed hands that way and is in the till. True only
     /// where the event has direct sales, else it is a conflict for the team: no desk may
@@ -1299,6 +1306,7 @@ async fn sync_offline_sales(ctx: &mut Ctx, args: SyncArgs) -> AppResult<Vec<Sync
             // A wrong clock on the device must not date a sale into the future
             sold_at: sale.sold_at.min(Utc::now()),
             method: sale.payment_method.unwrap_or_default(),
+            register: sale.register_id.map(|id| id.0),
         };
         let card_code =
             card_transaction_code(desk_sale.method, sale.card_transaction_code.as_deref());

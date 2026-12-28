@@ -71,6 +71,8 @@ export function InfoTip({
         aria-label={label ?? t('moreInfo')}
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
+        // Found by the search in the settings, also while the explanation is closed
+        data-hint={typeof children === 'string' ? children : undefined}
         // Inside a label a click would toggle its checkbox
         onClick={(event) => {
           event.preventDefault();

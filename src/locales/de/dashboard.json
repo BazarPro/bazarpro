@@ -50,7 +50,6 @@
     "payout": "Verkauf und Auszahlung",
     "payoutDirect": "Verkauf und Abrechnung",
     "now": "Jetzt dran",
-    "position": "Schritt {{position}} von {{total}}",
     "next": "Dein nächster Schritt",
     "allDone": "Alles erledigt – danke fürs Mitmachen!",
     "action": {
@@ -59,7 +58,14 @@
       "products": "Ersten Artikel anlegen",
       "moreProducts": "Artikel ansehen",
       "labels": "Etiketten drucken",
-      "payout": "Verkäufe ansehen"
+      "payout": "Verkäufe ansehen",
+      "anotherProduct": "Artikel anlegen"
+    },
+    "short": {
+      "register": "Anmeldung",
+      "products": "Artikel",
+      "labels": "Etiketten",
+      "payout": "Verkauf"
     }
   }
 }

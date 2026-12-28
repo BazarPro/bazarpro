@@ -5,8 +5,10 @@ import { useChange } from '../../hooks/useChange';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { Id, PayoutMethod, VendorWithCalculations } from '../../lib/api/types';
+import { useCashRegister } from '../../lib/cashRegister';
 import { useDisconnected } from '../../lib/offlineMode';
 import { formatPrice } from '../../lib/utils';
+import { RegisterSelect } from '../registers/RegisterSelect';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Notice } from '../ui/notice';
@@ -27,11 +29,19 @@ export function PrepaidFee({
   const [undoOpen, setUndoOpen] = useState(false);
   const due = vendor.prepaidFeeDue ?? 0;
   const paid = vendor.prepaidFee ?? 0;
+  const { registerId } = useCashRegister(eventId, due > 0.005);
   const blocked = busy || disconnected;
 
   const onCollect = (method: PayoutMethod) =>
     void run(
-      () => collect({ eventId, sellerId: vendor._id, amount: due, method }),
+      () =>
+        collect({
+          eventId,
+          sellerId: vendor._id,
+          amount: due,
+          method,
+          ...(method === 'cash' && registerId && { registerId }),
+        }),
       t('prepaid.saved')
     );
 
@@ -47,7 +57,12 @@ export function PrepaidFee({
           data-testid="prepaid-fee"
           action={
             <>
-              <Button size="sm" disabled={blocked} onClick={() => onCollect('cash')}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={blocked}
+                onClick={() => onCollect('cash')}
+              >
                 <Coins className="h-4 w-4" /> {t('prepaid.cash')}
               </Button>
               <Button
@@ -62,6 +77,7 @@ export function PrepaidFee({
           }
         >
           {t('prepaid.text')}
+          <RegisterSelect eventId={eventId} className="mt-2" />
         </Notice>
       )}
       {paid > 0.005 && (

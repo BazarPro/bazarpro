@@ -1,12 +1,15 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { SellerPayoutChoice } from '../../../../../components/payouts/SellerPayoutChoice';
 import type { ItemCounts } from '../../../../../components/sellers/details/sellerSteps';
+import { RegisterSelect } from '../../../../../components/registers/RegisterSelect';
 import { Notice } from '../../../../../components/ui/notice';
 import { useChange } from '../../../../../hooks/useChange';
 import { api } from '../../../../../lib/api/functions';
 import { useMutation, useOptionalQuery } from '../../../../../lib/api/react';
 import type { Id, VendorWithCalculations } from '../../../../../lib/api/types';
+import { useCashRegister } from '../../../../../lib/cashRegister';
 import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
 import type { ProductWithStatus } from '../components/inventoryTypes';
 import type { Inventory } from '../components/useInventory';
@@ -20,6 +23,7 @@ export function SellerSettlement({
   items,
   counts,
   unsold,
+  next,
 }: {
   inventory: Inventory;
   vendor: VendorWithCalculations;
@@ -27,6 +31,8 @@ export function SellerSettlement({
   counts: ItemCounts;
   /** Still at the bazaar, also what only the nightly cron marked as returned */
   unsold: ProductWithStatus[];
+  /** Once it is done: on to the next seller */
+  next?: ReactNode;
 }) {
   const { t } = useTranslation('organizer');
   const { eventId, event, now, disconnected } = inventory;
@@ -40,9 +46,10 @@ export function SellerSettlement({
     event && resolveEventFeatures(event).bankTransfer ? { eventId, sellerId: vendor._id } : 'skip'
   );
   const seller = { eventId, vendorUserId: vendor._id };
-  // Older backends do not know it
-  const donated = (ids: string[]) =>
-    ids.length > 0 && { donatedProductIds: ids as Id<'products'>[] };
+  const setMissing = useMutation(api.eventProducts.setMissing);
+  const { registerId } = useCashRegister(eventId);
+  const takesDonations = !!event && resolveEventFeatures(event).donations;
+  const listing = (id: string) => items.find((item) => item._id === id)?.eventProductId;
 
   return (
     <div className="space-y-4">
@@ -70,11 +77,34 @@ export function SellerSettlement({
         notHandedInCount={counts.announced}
         isSubmitting={busy || returning}
         disconnected={disconnected}
-        onSettle={async (donatedIds) => {
-          await run(
-            () => settleVendor({ ...seller, ...donated(donatedIds) }),
-            t('products.settled')
-          );
+        soldItems={items
+          .filter((item) => item.status === 'sold')
+          .map((item) => ({
+            _id: item._id,
+            title: item.title,
+            price: item.pendingPaid ?? item.sale?.totalAmount ?? item.price,
+          }))}
+        takesDonations={takesDonations}
+        register={<RegisterSelect eventId={eventId} />}
+        next={next}
+        onSettle={async ({ donated, left, missing, found }) => {
+          await run(async () => {
+            for (const [ids, gone] of [
+              [missing, true],
+              [found, false],
+            ] as const) {
+              for (const id of ids) {
+                const eventProductId = listing(id);
+                if (eventProductId) await setMissing({ eventProductId, missing: gone });
+              }
+            }
+            await settleVendor({
+              ...seller,
+              ...(donated.length > 0 && { donatedProductIds: donated as Id<'products'>[] }),
+              ...(left.length > 0 && { leftProductIds: left as Id<'products'>[] }),
+              ...(registerId && { registerId }),
+            });
+          }, t('products.settled'));
         }}
         onTransferred={async () => {
           await run(() => settleVendor({ ...seller, keepItems: true }), t('products.settled'));

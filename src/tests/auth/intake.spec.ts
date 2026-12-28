@@ -43,7 +43,8 @@ test('accepting everything asks first, and one acceptance is taken back (#469)',
   const item = row(page, 'Jugendrad Cube Acid 240');
   // The seller of an item that is not taken in yet
   await item.getByRole('button', { name: /Demo|\d+ · / }).click();
-  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
+  await page.waitForURL(/\/sellers\/[^/]+$/);
+  await page.goto(page.url().replace('/sellers/', '/intake/'));
   await page.getByRole('button', { name: 'Alle annehmen' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(/\d+ Artikel von .+ annehmen\?/);
@@ -72,14 +73,15 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${eventId}/sellers`);
   // Taken down before the bazaar began to keep the proof: the address is missing
-  await page.getByRole('button', { name: 'Hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Einladen' }).click();
   await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
   await page.getByLabel('Vorname *').fill('Max');
   await page.getByLabel('Nachname *').fill('Vorort');
   await shot(page, 'walk-in-optional');
   await page.getByRole('button', { name: 'Anlegen' }).click();
-  await page.waitForURL('**/sellers/*');
+  await page.waitForURL('**/intake/*');
   const sellerPage = page.url();
+  const infoPage = sellerPage.replace('/intake/', '/sellers/');
 
   await page.goto(`/events/edit/${eventId}`);
   await page.getByRole('tab', { name: 'Mitmachen' }).click();
@@ -106,7 +108,8 @@ test('a seller without account gets the address the proof needs (#473)', async (
   // Entered by the team with the card in hand: nobody asks for it again
   await expect(page.getByRole('region', { name: 'Ausweis prüfen' })).toHaveCount(0);
 
-  // The personal details are at the top, and can still be corrected
+  // The personal details are at the top of their page, and can still be corrected
+  await page.goto(infoPage);
   await expect(page.getByText('Münsterplatz 1, 89073 Ulm')).toBeVisible();
   await page.getByRole('button', { name: 'Weitere Aktionen für Max Vorort' }).click();
   await expect(page.getByRole('menuitem', { name: 'Angaben ändern' })).toBeVisible();
@@ -114,7 +117,7 @@ test('a seller without account gets the address the proof needs (#473)', async (
   await page.keyboard.press('Escape');
 
   await page.goto(`/events/view/${eventId}/sellers`);
-  await page.getByRole('button', { name: 'Hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Einladen' }).click();
   await page.getByRole('menuitem', { name: 'Verkäufer ohne Konto' }).click();
   await page.getByLabel('Vorname *').fill('Mia');
   await page.getByLabel('Nachname *').fill('Vorort');
@@ -156,8 +159,8 @@ test('after the bazaar the seller at the table gets everything back (#468, #495)
   await page.getByRole('dialog').getByRole('button', { name: 'Nicht auffindbar' }).click();
   await expect(item.getByText('Nicht auffindbar')).toBeVisible();
   await item.getByRole('button', { name: /\d+ · / }).click();
-  await page.waitForURL('**/sellers/*');
-  await page.getByRole('tab', { name: 'Annahme', exact: true }).click();
+  await page.waitForURL(/\/sellers\/[^/]+$/);
+  await page.goto(page.url().replace('/sellers/', '/intake/'));
   const left = page.getByTestId('seller-leftovers');
   await expect(left).toContainText('1 davon ist als nicht auffindbar vermerkt.');
   await shot(page, 'seller-leftovers');

@@ -119,7 +119,11 @@ export function SellerIntake({
           title={t('products.sellerLeftovers', { count: goingBack.length })}
           data-testid="seller-leftovers"
           action={
-            <Button className="gap-2" disabled={disconnected} onClick={() => setReturnOpen(true)}>
+            <Button
+              variant={counts.announced > 0 ? 'outline' : 'default'}
+              disabled={disconnected}
+              onClick={() => setReturnOpen(true)}
+            >
               <HandHelping className="h-4 w-4" /> {t('products.returnAllOfSeller')}
             </Button>
           }
@@ -129,7 +133,11 @@ export function SellerIntake({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-semibold">{t('products.itemCount', { count: items.length })}</p>
+          <p className="font-semibold">
+            {items.length > 0
+              ? t('products.itemCount', { count: items.length })
+              : t('sellerDetails.noItems')}
+          </p>
           {items.length > 0 && (
             <p className="text-sm text-muted-foreground">
               {states

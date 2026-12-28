@@ -26,7 +26,7 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
 
   const organizer = await loginAs(page, ORGANIZER);
   await organizer.goto(`/events/view/${eventId}/sellers`);
-  await organizer.getByRole('button', { name: 'Helferplan', exact: true }).click();
+  await organizer.getByRole('button', { name: 'Helfer', exact: true }).click();
   await organizer.getByRole('button', { name: 'Helferplan erstellen' }).click();
   await expect(organizer.getByRole('button', { name: /Abbau/ })).toBeVisible();
   await expect(organizer.getByRole('link', { name: 'Helferbonus mit 1 Stufe' })).toBeVisible();
@@ -69,7 +69,7 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   const helper = await seller.context().newPage();
   await helper.goto(management);
   await expect(helper.getByRole('button', { name: /^Kasse/ }).first()).toBeVisible();
-  await expect(helper.getByRole('button', { name: 'Helferplan' })).toHaveCount(0);
+  await expect(helper.getByRole('button', { name: 'Helfer', exact: true })).toHaveCount(0);
   // The cash desk alone shows neither contact details nor revenue of the sellers
   await helper.goto(`/events/view/${eventId}/sellers`);
   await expect(helper.getByRole('columnheader', { name: 'Teilnehmer' })).toBeVisible();
@@ -78,15 +78,15 @@ test('volunteer shifts: plan, sign up, get the rights of the shift and pay less 
   await helper.close();
   await confirm.click();
   await expect(dialog.getByText('Bestätigt', { exact: true })).toBeVisible();
-  await expect(group).toContainText('Deine Gruppe: Helferbonus ab 1 Schicht');
-  await expect(leave).toHaveCount(0);
-  await dialog.getByRole('button', { name: /Weitere Aktionen/ }).click();
-  await organizer.getByRole('menuitem', { name: 'Bestätigung aufheben' }).click();
+  // The bonus only counts once they were there; until it begins they can still withdraw
   await expect(group).not.toContainText('Helferbonus');
   await expect(leave).toBeVisible();
+  await dialog.getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await organizer.getByRole('menuitem', { name: 'Zusage zurücknehmen' }).click();
+  await expect(confirm).toBeVisible();
 
   // The same page appoints the volunteer for the checkout
-  const helpers = organizer.getByRole('tab', { name: 'Helfer' });
+  const helpers = organizer.getByRole('tab', { name: 'Rechte in der App' });
   await expect(async () => {
     // The first one may still go to the closing menu, which hides the window from the
     // accessibility tree: only the page behind it tells that the window is closed
@@ -149,8 +149,10 @@ test('supply list: a guest fills a variety and the mobile seller can only choose
   // By its button: the suggestion with the same name stays until the save is through
   const guest = dialog
     .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: 'Externer Gast bestätigen' }) });
+    .filter({ has: page.getByRole('button', { name: 'Weitere Aktionen für Externer Gast' }) });
   await expect(guest).toContainText('Apfel');
+  // Whom the team puts down needs no confirmation of the team
+  await expect(guest).toContainText('Bestätigt');
 
   const seller = await loginAs(page, SELLER);
   await seller.setViewportSize({ width: 375, height: 812 });

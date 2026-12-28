@@ -51,13 +51,13 @@ test.describe('co-organizer permissions', () => {
     await participantsButton.click();
 
     await page.waitForURL('**/sellers');
-    await expect(page.getByRole('heading', { name: 'Verkäufer & Helfer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verkäufer', exact: true })).toBeVisible();
 
     // The list might take a moment to sync from the background join action
     const sellerRow = page.getByRole('row', { name: /Demo Seller/i });
     await expect(sellerRow).toBeVisible({ timeout: 15000 });
 
-    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await page.getByRole('button', { name: 'Einladen' }).click();
     await page.getByRole('menuitem', { name: 'Helfer hinzufügen' }).click();
     await page
       .getByRole('dialog')
@@ -84,7 +84,7 @@ test.describe('co-organizer permissions', () => {
     await sellerParticipantsButton.click();
 
     await sellerPage.waitForURL('**/sellers');
-    await expect(sellerPage.getByRole('heading', { name: 'Verkäufer & Helfer' })).toBeVisible();
+    await expect(sellerPage.getByRole('heading', { name: 'Verkäufer', exact: true })).toBeVisible();
     await expect(sellerPage.getByRole('button', { name: 'Zum Helfer ernennen' })).toHaveCount(0);
     await expect(sellerPage.getByRole('button', { name: 'Helfer-Rechte entziehen' })).toHaveCount(
       0

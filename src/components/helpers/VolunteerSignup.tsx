@@ -13,6 +13,7 @@ import { formatBerlinRange } from '../../shared/berlinTime';
 import {
   byDay,
   freePlaces,
+  promiseLabel,
   staffing,
   takenOf,
   taskTime,
@@ -148,7 +149,7 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
                     entry={entry}
                   />
                   <Badge variant="success">
-                    <Check /> {t(entry.confirmed ? 'done' : 'signed')}
+                    <Check /> {t(promiseLabel(entry, task))}
                   </Badge>
                   {task.starts > now && (
                     <Button
@@ -170,7 +171,7 @@ export function VolunteerSignup({ event }: { event: PlanningEvent }) {
                       <CalendarPlus />
                     </Button>
                   )}
-                  {!entry.confirmed && task.starts > now && (
+                  {task.starts > now && (
                     <Button
                       size="sm"
                       variant="ghost"

@@ -645,6 +645,95 @@ impl Demo<'_> {
         Ok(())
     }
 
+    /// The volunteer plan: shifts, and who signed up for them.
+    async fn volunteers(
+        &mut self,
+        organizer: Uuid,
+        event: Uuid,
+        shifts: &[Shift<'_>],
+    ) -> anyhow::Result<()> {
+        let tasks: Vec<Value> = shifts
+            .iter()
+            .map(|shift| {
+                json!({
+                    "title": self.text(shift.title), "starts": millis(shift.start),
+                    "ends": millis(shift.start + Duration::hours(shift.hours)),
+                    "capacity": shift.places, "instructions": self.text(shift.instructions),
+                    "supplies": false,
+                    "variants": {}, "permissions": shift.permissions,
+                })
+            })
+            .collect();
+        self.call(
+            organizer,
+            "volunteers.change",
+            json!({ "eventId": event, "action": { "type": "add", "tasks": tasks } }),
+        )
+        .await?;
+        for shift in shifts {
+            let (title, start) = (self.text(shift.title), millis(shift.start));
+            let task: Uuid = sql_scalar!(
+                fetch_one,
+                self.ctx.conn(),
+                "SELECT id FROM volunteer_tasks WHERE event_id = $1 AND title = $2 AND starts = $3",
+                event,
+                title,
+                start
+            );
+            for (n, helper) in shift.helpers.iter().enumerate() {
+                self.call(
+                    organizer,
+                    "volunteers.change",
+                    json!({ "eventId": event, "action": { "type": "join", "id": task, "seller": helper } }),
+                )
+                .await?;
+                if n < shift.confirmed {
+                    // Begun shifts: those the team counted on were there
+                    sql_exec!(
+                        self.ctx.conn(),
+                        "UPDATE volunteer_entries SET confirmed = true, attended = $3
+                         WHERE task_id = $1 AND user_id = $2",
+                        task,
+                        helper,
+                        shift.start <= self.seeder.now
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A register with its change money and who was at it, from when to when.
+    async fn register(
+        &mut self,
+        organizer: Uuid,
+        event: Uuid,
+        name: Text,
+        float: f64,
+        shifts: &[AtRegister],
+    ) -> anyhow::Result<Uuid> {
+        let name = self.text(name);
+        let id = self
+            .id(
+                organizer,
+                "cashRegisters.save",
+                json!({ "eventId": event, "name": name, "openingFloat": float }),
+            )
+            .await?;
+        for (user, from, to) in shifts {
+            sql_exec!(
+                self.ctx.conn(),
+                "INSERT INTO cash_register_shifts (register_id, user_id, started_at, ended_at)
+                 VALUES ($1, $2, $3, $4)",
+                id,
+                user,
+                from,
+                to
+            );
+        }
+        Ok(id)
+    }
+
     async fn location(
         &mut self,
         organizer: Uuid,
@@ -659,6 +748,22 @@ impl Demo<'_> {
         )
         .await
     }
+}
+
+/// Who was at a register, from when to when; without an end: still
+type AtRegister = (Uuid, DateTime<Utc>, Option<DateTime<Utc>>);
+
+/// A shift of the volunteer plan
+struct Shift<'a> {
+    title: Text,
+    instructions: Text,
+    start: DateTime<Utc>,
+    hours: i64,
+    places: i32,
+    permissions: &'a [&'a str],
+    helpers: &'a [Uuid],
+    /// The first ones of them the team said yes to
+    confirmed: usize,
 }
 
 pub async fn insert(seeder: &Seeder, ctx: &mut Ctx, core: &CoreUsers) -> anyhow::Result<()> {
@@ -869,6 +974,7 @@ async fn kids_bazaar(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
                     "intakeFee": 0.5,
                     "privateSellersOnly": true,
                     "fixedSellerData": true,
+                    "volunteerPlan": true,
                     "maxItemsPerSeller": 40,
                     // Helpers sell without commission and bring more (#302)
                     "feeGroups": [{
@@ -1128,6 +1234,72 @@ async fn kids_bazaar(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()>
         .await?;
     // On full hours, it looks better in screenshots
     let start = now.duration_trunc(Duration::hours(1))? - Duration::hours(2);
+    let hours = |n: i64| start + Duration::hours(n);
+    let [anna, ben, cleo, dora] = [0, 1, 3, 4].map(|i| people.sellers[i]);
+    demo.volunteers(
+        organizer,
+        event,
+        &[
+            Shift {
+                title: t("Aufbau", "Setting up"),
+                instructions: t(
+                    "Tische stellen, Stangen aufbauen, Größen sortieren.",
+                    "Put up tables and rails, sort by size.",
+                ),
+                start: hours(-2),
+                hours: 2,
+                places: 4,
+                permissions: &[],
+                helpers: &[anna, ben, cleo],
+                confirmed: 2,
+            },
+            Shift {
+                title: t("Kasse", "Cash desk"),
+                instructions: t(
+                    "Einweisung zehn Minuten vorher an Kasse 1.",
+                    "Briefing ten minutes before at desk 1.",
+                ),
+                start: hours(4),
+                hours: 3,
+                places: 4,
+                permissions: &["sale"],
+                helpers: &[anna, dora],
+                confirmed: 1,
+            },
+            Shift {
+                title: t("Abbau", "Clearing up"),
+                instructions: t("Je mehr, desto schneller.", "Many hands make light work."),
+                start: hours(8),
+                hours: 2,
+                places: 5,
+                permissions: &[],
+                helpers: &[ben],
+                confirmed: 1,
+            },
+        ],
+    )
+    .await?;
+    let first = t("Kasse 1", "Desk 1");
+    let handover = now - Duration::minutes(50);
+    demo.register(
+        organizer,
+        event,
+        first,
+        150.0,
+        &[(lena, start, Some(handover)), (organizer, handover, None)],
+    )
+    .await?;
+    let second = t("Kasse 2", "Desk 2");
+    let second = demo
+        .register(organizer, event, second, 100.0, &[(paul, start, None)])
+        .await?;
+    sql_exec!(
+        demo.ctx.conn(),
+        "UPDATE desk_sales SET register_id = $2 WHERE event_id = $1 AND user_id = $3",
+        event,
+        second,
+        paul
+    );
     demo.finish(event, start, start + Duration::hours(10), None)
         .await
 }
@@ -1703,7 +1875,7 @@ async fn other_events(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()
                 visibility: "logged-in",
                 // Children's things from the kids' list
                 categories: &[Cat::Clothing, Cat::Shoes, Cat::Toys, Cat::Books, Cat::Other, Cat::BabyKids, Cat::Bikes, Cat::Sports, Cat::Furniture],
-                features: json!({ "discounts": false, "labelFormat": "small", "labelMark": "universal" }),
+                features: json!({ "discounts": false, "labelFormat": "small", "labelMark": "universal", "volunteerPlan": true }),
                 ..plan(
                     sabine,
                     t("Kleiderbasar Gemeindehaus", "Parish Hall Clothes Sale"),
@@ -1723,7 +1895,35 @@ async fn other_events(demo: &mut Demo<'_>, people: &People) -> anyhow::Result<()
         demo.bring(seller, full, &Demo::pick(KIDS, index, 2), false)
             .await?;
     }
-    demo.finish(full, berlin(now, 21, 14, 0), berlin(now, 21, 17, 0), None)
+    let start = berlin(now, 21, 14, 0);
+    demo.volunteers(
+        sabine,
+        full,
+        &[
+            Shift {
+                title: t("Artikel annehmen", "Taking items in"),
+                instructions: t("Etiketten prüfen, einsortieren.", "Check labels, sort in."),
+                start: start - Duration::hours(3),
+                hours: 2,
+                places: 3,
+                permissions: &["intake"],
+                helpers: &people.sellers[16..18],
+                confirmed: 0,
+            },
+            Shift {
+                title: t("Kasse", "Cash desk"),
+                instructions: t("Zu zweit geht es schneller.", "It is faster in pairs."),
+                start,
+                hours: 3,
+                places: 4,
+                permissions: &["sale"],
+                helpers: &[],
+                confirmed: 0,
+            },
+        ],
+    )
+    .await?;
+    demo.finish(full, start, berlin(now, 21, 17, 0), None)
         .await?;
 
     // Spam: reported, hidden and the account banned

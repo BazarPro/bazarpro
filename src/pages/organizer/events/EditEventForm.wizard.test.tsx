@@ -96,7 +96,7 @@ describe('event creation wizard', () => {
     renderWizard();
     // Nothing to keep before a kind of bazaar is chosen
     expect(screen.queryByRole('button', { name: 'Später weitermachen' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Vorlage weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ohne Vorlage/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Später weitermachen' }));
 
     await waitFor(() => expect(saveEventDraft).toHaveBeenCalledTimes(1));
@@ -115,7 +115,7 @@ describe('event creation wizard', () => {
   it('offers guests no server draft: their draft waits in the browser', () => {
     auth.current = { isLoading: false, isAuthenticated: false };
     renderWizard();
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Vorlage weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ohne Vorlage/ }));
     expect(screen.queryByRole('button', { name: 'Später weitermachen' })).toBeNull();
   });
 
@@ -318,7 +318,7 @@ describe('event creation wizard', () => {
   it('lets visitors set up a bazaar and creates it right after the sign-up', async () => {
     auth.current = { isLoading: false, isAuthenticated: false };
     const view = renderWizard();
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Vorlage weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ohne Vorlage/ }));
 
     expect(await screen.findByText('Wann und wo?')).toBeInTheDocument();
     // Pictures cannot wait in the browser until the account exists
@@ -450,7 +450,7 @@ describe('event creation wizard', () => {
     vi.mocked(fetch).mockRejectedValue(new Error('offline'));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderWizard();
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Vorlage weiter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ohne Vorlage/ }));
     expect(await screen.findByText('Wann und wo?')).toBeInTheDocument();
     fillWhenAndWhere('Kinderbasar Kita');
     next();

@@ -13,7 +13,7 @@ const TEAM = `/events/view/${BAZAAR}`;
 test('applications of the team', async ({ page }) => {
   await login(page, ORGANIZER, 'organizer');
   await page.goto(TEAM);
-  await expect(page.getByTestId('applications-bar')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^4 neue Bewerbungen/ })).toBeVisible();
   await snap(page, 'applications-overview');
 
   await page.goto(`${TEAM}/applications`);

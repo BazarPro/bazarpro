@@ -10,7 +10,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   Link,
   Navigate,
@@ -213,10 +213,16 @@ export function ProductManagementPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Only the items of one seller, from their page
+  const sellerId = searchParams.get('seller');
+  const onlySeller = sellerId ? vendorById.get(sellerId as Id<'users'>) : undefined;
   const filteredProducts = useMemo(() => {
     if (!products) return [];
-    return products.filter(productMatcher(deferredSearchTerm, vendorById));
-  }, [products, deferredSearchTerm, vendorById]);
+    const matches = productMatcher(deferredSearchTerm, vendorById);
+    return products.filter(
+      (product) => (!sellerId || product.vendorId === sellerId) && matches(product)
+    );
+  }, [products, deferredSearchTerm, vendorById, sellerId]);
 
   // A single item, e.g. scanned: the field shows its title instead of the long ID
   const searchedItem = useMemo(
@@ -447,6 +453,30 @@ export function ProductManagementPage() {
         </Notice>
       )}
 
+      {sellerId && vendors && (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm"
+          data-testid="seller-filter"
+        >
+          <UserCircle className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            <Trans
+              i18nKey="products.onlySeller"
+              ns="organizer"
+              values={{ name: onlySeller?.name ?? '-' }}
+              components={{
+                seller: (
+                  <Link className="font-semibold underline" to={sellerPath(eventId, sellerId)} />
+                ),
+              }}
+            />
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => updateParams({ seller: null })}>
+            <X /> {t('products.showAllSellers')}
+          </Button>
+        </div>
+      )}
+
       {setupFilter && (
         <SetupFilterBar
           eventId={eventId}
@@ -465,7 +495,7 @@ export function ProductManagementPage() {
         }
         tab={activeTab}
         onTabChange={setActiveTab}
-        filterKey={`${deferredSearchTerm}|${JSON.stringify(setupFilter)}`}
+        filterKey={`${sellerId}|${deferredSearchTerm}|${JSON.stringify(setupFilter)}`}
         autoReturnedOnly={autoReturnedOnly}
         onAutoReturnedOnlyChange={(only) => updateParams({ returned: only ? 'auto' : null })}
       />

@@ -19,7 +19,7 @@ export interface EventFormInput {
 export async function fillEventWizard(page: Page, input: EventFormInput) {
   const next = () => page.getByRole('button', { name: 'Weiter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Neuen Basar anlegen' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ohne Vorlage weiter' }).click();
+  await page.getByRole('button', { name: /^Ohne Vorlage/ }).click();
 
   // When and where: one day, start and end time (several days only when they differ)
   await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();

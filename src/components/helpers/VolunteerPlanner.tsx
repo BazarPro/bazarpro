@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { useVolunteerChange } from '../../hooks/useVolunteerChange';
@@ -26,9 +26,11 @@ import { HELPER_PERMISSIONS } from '../../shared/constants';
 import { getUserFacingErrorMessage } from '../../lib/errors';
 import {
   byDay,
+  entryState,
   freePlaces,
   staffing,
   taskTime,
+  type EntryState,
   type PlanningEvent,
   type VolunteerEntry,
   type VolunteerTask,
@@ -58,7 +60,8 @@ import { TaskEditorDialog, Templates } from './VolunteerSetup';
 import { VolunteerTaskDialog } from './VolunteerTaskDialog';
 import { entryName, helpersOf, needsRelease } from './volunteerNames';
 
-type Filter = 'all' | 'open' | 'confirm' | 'team';
+const FILTERS = ['all', 'open', 'confirm', 'team'] as const;
+type Filter = (typeof FILTERS)[number];
 /** Marks a right in the app among the task titles of the filter */
 const RIGHT = 'right:';
 type Editor = { supplies: boolean; task?: VolunteerTask };
@@ -80,7 +83,19 @@ export function VolunteerPlanner({
   const locale = sharedLocale();
   const plan = useQuery(api.volunteers.plan, { eventId: event._id, roster: true });
   const { save, busy } = useVolunteerChange(event._id);
-  const [filter, setFilter] = useState<Filter>('all');
+  // In the address: the overview leads to what waits here
+  const [params, setParams] = useSearchParams();
+  const filter = FILTERS.find((one) => one === params.get('filter')) ?? 'all';
+  const setFilter = (next: Filter) =>
+    setParams(
+      (previous) => {
+        const changed = new URLSearchParams(previous);
+        if (next === 'all') changed.delete('filter');
+        else changed.set('filter', next);
+        return changed;
+      },
+      { replace: true, state: { keepScroll: true } }
+    );
   const [role, setRole] = useState('');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string>();
@@ -98,12 +113,13 @@ export function VolunteerPlanner({
   const steps = event.features?.feeGroups?.filter((g) => g.assignment === 'shifts').length;
   const entriesOf = (task: VolunteerTask) => entries.filter((entry) => entry.taskId === task.id);
   const nameOf = (entry: VolunteerEntry) => entryName(entry, vendors);
-  const unconfirmed = (task: VolunteerTask) =>
-    task.starts <= now && entriesOf(task).some((entry) => !entry.confirmed);
+  const has = (task: VolunteerTask, state: EntryState) =>
+    entriesOf(task).some((entry) => entryState(entry, task, now) === state);
   const unreleased = (task: VolunteerTask) =>
     task.ends > now &&
     entriesOf(task).some((entry) => needsRelease(entry, task, vendors, event.organizerId));
-  const toCheck = (task: VolunteerTask) => unreleased(task) || unconfirmed(task);
+  const toCheck = (task: VolunteerTask) =>
+    unreleased(task) || has(task, 'toConfirm') || has(task, 'toCheck');
 
   const titles = (supplies: boolean) => [
     ...new Set(tasks.filter((task) => task.supplies === supplies).map((task) => task.title)),
@@ -170,7 +186,7 @@ export function VolunteerPlanner({
   return (
     <div className="page-wide space-y-6 pb-20">
       <PageHeader
-        title={t('title')}
+        title={t('helpers')}
         actions={
           <div className="flex gap-2 sm:flex-wrap">
             {entries.length > 0 && (
@@ -262,7 +278,7 @@ export function VolunteerPlanner({
               className="w-full sm:w-auto"
             >
               <TabsList className="flex h-auto w-full justify-start overflow-x-auto scroll-edges *:shrink-0 sm:grid sm:grid-cols-4">
-                <TabsTrigger value="all">{t('all')}</TabsTrigger>
+                <TabsTrigger value="all">{t('title')}</TabsTrigger>
                 <TabsTrigger value="open">{t('open')}</TabsTrigger>
                 <TabsTrigger value="confirm">
                   {t('toCheck')}
@@ -272,7 +288,7 @@ export function VolunteerPlanner({
                     </span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="team">{t('helpers')}</TabsTrigger>
+                <TabsTrigger value="team">{t('teamTab')}</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -346,9 +362,11 @@ export function VolunteerPlanner({
                       badge={
                         unreleased(task)
                           ? t('toRelease')
-                          : unconfirmed(task)
+                          : has(task, 'toConfirm')
                             ? t('toConfirm')
-                            : undefined
+                            : has(task, 'toCheck')
+                              ? t(task.supplies ? 'broughtOpen' : 'attendedOpen')
+                              : undefined
                       }
                       onOpen={() => setOpenId(task.id)}
                     />

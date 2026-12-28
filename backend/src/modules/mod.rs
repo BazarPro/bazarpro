@@ -6,6 +6,7 @@ pub mod auth_providers;
 pub mod bazaar_alerts;
 pub mod berlin_time;
 pub mod broadcasts;
+pub mod cash_registers;
 pub mod categories;
 pub mod category_fields;
 pub mod category_limits;
@@ -91,6 +92,7 @@ pub fn register_all() -> Registry {
     feature_flags::register(&mut registry);
     fee_groups::register(&mut registry);
     fee_payments::register(&mut registry);
+    cash_registers::register(&mut registry);
     volunteers::register(&mut registry);
     insights::register(&mut registry);
     volunteer_guests::register(&mut registry);

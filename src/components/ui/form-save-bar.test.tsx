@@ -9,7 +9,7 @@ describe('FormSaveBar', () => {
     const save = screen.getByRole('button', { name: 'Speichern' });
     expect(save).toBeDisabled();
     // Not grey like a second button: still the action colour
-    expect(save.className).toContain('disabled:bg-primary');
+    expect(save.className).toContain('disabled:bg-tag');
   });
 
   it('saves a change and discards it only after asking', async () => {

@@ -7,6 +7,8 @@ export interface NextStep {
   id: string;
   icon: LucideIcon;
   title: ReactNode;
+  /** One word for the stops of the roadmap, if the title is longer */
+  short?: ReactNode;
   /** What is the state right now, e.g. "4 angemeldet" */
   text?: ReactNode;
   to?: string;

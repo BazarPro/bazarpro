@@ -1,13 +1,14 @@
 {
   "volunteers": {
     "invalid": "Bitte prüfe die Angaben im Helferplan.",
-    "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage ist gesperrt.",
+    "conflict": "Der Platz ist belegt, die Zeiten überschneiden sich oder die Zusage lässt sich nicht mehr ändern.",
     "off": "Der Helferplan ist für diesen Basar ausgeschaltet.",
     "linkGone": "Dieser Link gilt nicht mehr.",
     "linkClosed": "Die Anmeldung über diesen Link ist gerade geschlossen.",
     "guestTaken": "Einer dieser Plätze ist gerade vergeben worden. Bitte wähle noch einmal.",
     "guestLimit": "Gerade gab es sehr viele Anmeldungen. Bitte versuche es morgen noch einmal oder frag beim Veranstalter nach.",
-    "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind."
+    "inUse": "Der Helferplan lässt sich nicht ausschalten, solange Helfer eingetragen sind.",
+    "notStarted": "Das geht erst, wenn es begonnen hat."
   },
   "slots": {
     "arrived": "Du warst schon da. Dieses Zeitfenster lässt sich nicht mehr ändern.",
@@ -517,5 +518,13 @@
     "nothingDue": "Es ist keine Gebühr offen.",
     "changed": "Die Gebühr hat sich in der Zwischenzeit geändert. Prüfe den Betrag und bestätige noch einmal.",
     "staffOnly": "Gebühren kassieren hat dir der Veranstalter nicht freigegeben. Frag ihn, wenn du das übernehmen sollst."
+  },
+  "register": {
+    "invalidName": "Gib der Kasse einen Namen mit höchstens 40 Zeichen.",
+    "nameTaken": "Eine Kasse mit diesem Namen gibt es schon.",
+    "invalidAmount": "Bitte gib einen gültigen Betrag ein.",
+    "tooMany": "Mehr Kassen gehen nicht.",
+    "used": "An dieser Kasse wurde schon gebucht. Sie lässt sich nicht mehr löschen.",
+    "gone": "Diese Kasse gibt es nicht mehr."
   }
 }

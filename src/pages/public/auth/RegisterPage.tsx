@@ -315,8 +315,6 @@ export function RegisterPage() {
 
           {info && <Notice role="status">{info}</Notice>}
 
-          <OAuthButtons returnTo={postAuthRedirectPath} disabled={!isRegistrationEnabled} />
-
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 sm:space-y-5" noValidate>
             <div className="space-y-2">
               <Label htmlFor="email">{t('email')}</Label>
@@ -390,6 +388,7 @@ export function RegisterPage() {
               />
             </p>
           </form>
+          <OAuthButtons returnTo={postAuthRedirectPath} disabled={!isRegistrationEnabled} />
 
           <div className="text-center text-sm">
             <span className="text-muted-foreground">{t('register.haveAccount')} </span>

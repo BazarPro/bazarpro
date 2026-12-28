@@ -124,8 +124,13 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   runBackend('seed.endEvent', { eventId, hoursAgo: 2, pickupHours: 3 });
   await page.goto(`/events/view/${eventId}/sellers`);
   await page.getByText('Demo Seller').filter({ visible: true }).first().click();
-  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
-  await expect(page.getByTestId('settle-donations')).toContainText('Trekking');
+  await page.waitForURL(/\/sellers\/[^/]+$/);
+  await page.goto(page.url().replace('/sellers/', '/settle/'));
+  const left = page.getByTestId('return-item').filter({ hasText: 'Trekking' });
+  await expect(left.getByRole('button', { name: 'Bleibt als Spende' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await shot(page, 'settlement');
   await page.goto(`/events/view/${eventId}/products`);
   await scan(page, products.trekking);

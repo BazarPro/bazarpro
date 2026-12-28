@@ -472,7 +472,9 @@
     "nothingTitle": "Du hast gerade nichts zugesagt",
     "nothingText": "Falls du doch helfen möchtest, trag dich über den Link des Veranstalters neu ein.",
     "contact": "Fragen? {{contact}}",
-    "more": "Weitere Aufgaben ansehen"
+    "more": "Weitere Aufgaben ansehen",
+    "attended": "Du warst da",
+    "brought": "Abgegeben"
   },
   "invitation": {
     "heading": "Du bist eingeladen",
@@ -622,7 +624,11 @@
       "unplaced_other": "{{count}} Basare ohne bekannten Ort stehen nur in der Liste.",
       "toList": "Liste zeigen",
       "failed": "Die Karte konnte nicht geladen werden. Hier ist die Liste."
-    }
+    },
+    "question": "Welcher Basar ist in deiner Nähe?",
+    "canSell": "Du kannst hier verkaufen",
+    "organizeRow": "Selbst einen Basar veranstalten",
+    "organizeRowText": "In wenigen Minuten angelegt, auch ohne Konto"
   },
   "alert": {
     "button": "Benachrichtigen",

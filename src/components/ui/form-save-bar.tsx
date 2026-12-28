@@ -82,7 +82,7 @@ export function FormSaveBar({
         aria-label={saveAriaLabel}
         // Not greyed out like a second button: still the main action, only paler
         className={cn(
-          'ml-auto flex-1 sm:min-w-40 sm:flex-none disabled:bg-primary disabled:text-primary-foreground disabled:opacity-50',
+          'ml-auto flex-1 sm:min-w-40 sm:flex-none disabled:bg-tag disabled:text-tag-foreground disabled:opacity-50',
           saveClassName
         )}
       >

@@ -1,18 +1,12 @@
 import { CalendarDays, Check, MapPin } from 'lucide-react';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Doc } from '../../lib/api/types';
 import type { Found } from '../../lib/bazaarSearch';
-import { eventCategoryNames } from '../../i18n/categories';
 import { formatEventPlace } from '../../shared/eventJsonLd';
-import { eventFees } from '../../shared/feeGroups';
-import { resolveEventFeatures } from '../../shared/eventFeatures';
-import { eventPhase } from '../../shared/eventPhase';
-import { whenLabel } from '../../lib/eventWhen';
-import { describeRegistration } from '../participation/registrationText';
-import { commissionFact } from '../../lib/sellerFees';
 import { dateLocale } from '../../i18n/format';
-import { cn, formatDateRangeDE, formatPrice } from '../../lib/utils';
+import { cn } from '../../lib/utils';
+import { useBazaarFacts } from './bazaarFacts';
 
 type Category = Doc<'categories'>;
 
@@ -86,30 +80,9 @@ export function BazaarCard({
   parts: { Picture, Link },
 }: BazaarCardProps & { parts: BazaarCardParts }) {
   const { t } = useTranslation('events');
-  const [now] = useState(() => Date.now());
-  const phase = eventPhase(event, now);
-  const over = phase === 'ended';
-  // Running, today or tomorrow: worth the yellow of "now"
-  const soon = whenLabel(event, now, phase === 'running', { withinDays: 1, short: true });
-  const kinds = eventCategoryNames(event.categories, categories) ?? [];
-  const KINDS = 3;
-  const kindLine = [
-    ...kinds.slice(0, KINDS),
-    ...(kinds.length > KINDS ? [`+${kinds.length - KINDS}`] : []),
-  ].join(' · ');
-  const date = formatDateRangeDE(event.startDate, event.endDate);
+  const { over, soon, kindLine, date, registration, facts } = useBazaarFacts(event, categories);
   // The time of a one-day bazaar stays in one piece: no "Uhr" alone on a line
   const comma = date.lastIndexOf(', ');
-  const registration = describeRegistration(event, now);
-  const features = resolveEventFeatures(event);
-  const { intakeFee } = eventFees(event);
-  const facts = [
-    commissionFact(event),
-    ...(intakeFee ? [t('facts.intakeFee', { fee: formatPrice(intakeFee) })] : []),
-    ...(features.directSale ? [t('finder.conditions.directSale')] : []),
-    // Only sellers from the region: "Nur aus PLZ 89…"
-    ...(registration.region && !registration.blocked ? [registration.region] : []),
-  ];
   return (
     <article
       className={cn(

@@ -27,7 +27,7 @@ test.describe.configure({ timeout: 120_000 });
 /** The list of another program, uploaded on the page for regular sellers. */
 async function importList(page: Page, eventId: string) {
   await page.goto(`/events/view/${eventId}/sellers`);
-  await page.getByRole('button', { name: 'Hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Einladen' }).click();
   await page.getByRole('menuitem', { name: 'Stammverkäufer einladen' }).click();
   await page.getByRole('button', { name: 'Excel- oder CSV-Liste importieren' }).click();
   const dialog = page.getByRole('dialog');
@@ -109,7 +109,7 @@ test('the next bazaar takes over settings, team and sellers', async ({ page }, t
 
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${showcase.eventId}`);
-  await page.getByRole('link', { name: 'Nächsten Basar anlegen' }).click();
+  await page.getByRole('link', { name: 'Nächsten Basar anlegen' }).first().click();
   // Resting on the message below, the pointer would keep it open over "Weiter"
   await page.mouse.move(0, 0);
   await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
@@ -133,7 +133,7 @@ test('the next bazaar takes over settings, team and sellers', async ({ page }, t
 
   await expect(page).toHaveURL(/\/events\/view\/(?!new)[0-9a-f-]{36}/);
   await expect(page).not.toHaveURL(new RegExp(showcase.eventId));
-  await page.getByTestId('regulars-bar').click();
+  await page.getByRole('link', { name: /^Stammverkäufer/ }).click();
   await expect(page.getByTestId('invitation-plan')).toContainText('Noch kein Termin gewählt');
   await expect(page.getByRole('listitem').filter({ hasText: SELLER })).toContainText('Wartet');
 });
@@ -193,7 +193,7 @@ test('a bazaar is published at a time, and its invitations wait for it (#376)', 
   const notice = page.getByTestId('publication-notice');
   await expect(notice).toContainText(/Wird am .* veröffentlicht/);
 
-  await page.getByTestId('regulars-bar').click();
+  await page.getByRole('link', { name: /^Stammverkäufer/ }).click();
   const plan = page.getByTestId('invitation-plan');
   await plan.getByRole('button', { name: 'Einladen' }).click();
   await page.getByRole('radio', { name: /^Jetzt/ }).click();

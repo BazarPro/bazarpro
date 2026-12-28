@@ -851,7 +851,7 @@ impl Market {
 
 #[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
 async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
-    let m = Market::new(db).await;
+    let m = Market::new(db.clone()).await;
     let (seller, a) = m.join("Anna", None).await;
     let (_, b) = m.join("Ben", None).await;
     let start = chrono::Utc::now().timestamp_millis() + 3600000;
@@ -932,12 +932,24 @@ async fn volunteer_privacy_capacity_and_earned_fees(db: PgPool) {
             .iter()
             .find(|e| e["taskId"] == tasks[i]["id"])
             .unwrap();
+        // A promise the team counts on changes nothing yet, being there does
+        let before = m.commission(product).await;
         let confirm = json!({"type":"confirm","id":entry["id"],"confirmed":true});
+        m.volunteer(&m.organizer, confirm).await.ok();
+        assert_eq!(m.commission(product).await, before);
+        let attend = json!({"type":"attend","id":entry["id"],"attended":true});
         assert_eq!(
-            m.volunteer(&a, confirm.clone()).await.body["code"],
+            m.volunteer(&a, attend.clone()).await.body["code"],
             "auth.forbidden"
         );
-        m.volunteer(&m.organizer, confirm).await.ok();
+        let early = m.volunteer(&m.organizer, attend.clone()).await;
+        assert_eq!(early.body["code"], "volunteers.notStarted");
+        exec!(
+            &db,
+            "UPDATE volunteer_tasks SET starts = 0 WHERE id = $1::uuid",
+            entry["taskId"].as_str().unwrap()
+        );
+        m.volunteer(&m.organizer, attend).await.ok();
         assert_eq!(m.commission(product).await, fee);
     }
     assert_eq!(m.my_group(&a).await["applied"], "shifts");
@@ -1173,9 +1185,10 @@ async fn steps_an_admin_adds_later_lower_the_sales_booked(db: PgPool) {
         .await
         .ok();
     let entry = m.plan(&m.organizer).await["entries"][0]["id"].clone();
+    exec!(&db, "UPDATE volunteer_tasks SET starts = 0");
     m.volunteer(
         &m.organizer,
-        json!({"type":"confirm","id":entry,"confirmed":true}),
+        json!({"type":"attend","id":entry,"attended":true}),
     )
     .await
     .ok();

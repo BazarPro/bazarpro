@@ -22,14 +22,10 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
   const base = `/events/view/${eventId}`;
   await login(page, ORGANIZER);
 
-  const figures = page.getByTestId('overview-figures');
-  await page.goto(base);
-  await expect(figures.getByRole('link', { name: /Einkäufe/ })).toBeVisible();
-  const purchases = async () =>
-    Number.parseInt(
-      (await figures.getByRole('link', { name: /Einkäufe/ }).textContent()) ?? '',
-      10
-    );
+  const sum = page.getByText(/^\d+ Eink(auf|äufe)\b/);
+  await page.goto(`${base}/receipts`);
+  await expect(sum).toBeVisible();
+  const purchases = async () => Number.parseInt((await sum.textContent()) ?? '', 10);
   const before = await purchases();
 
   await page.goto(`${base}/checkout`);
@@ -42,10 +38,18 @@ test('a purchase counts once, leads to its receipt and keeps what was cancelled'
   await page.getByRole('button', { name: 'Verkauf abschließen' }).click();
   await expect(page.getByTestId('checkout-line')).toHaveCount(0);
 
-  // Two items, one purchase; the figure opens the list with it on top
+  // The takings of the overview lead to who took them
   await page.goto(base);
+  await page
+    .getByTestId('overview-registers')
+    .getByRole('link', { name: 'Live-Zahlen', exact: true })
+    .click();
+  await expect(page.getByTestId('live-revenue')).toContainText(/€/);
+
+  // Two items, one purchase, on top of the list
+  await page.goto(`${base}/receipts`);
+  await expect(sum).toBeVisible();
   await expect.poll(purchases).toBe(before + 1);
-  await figures.getByRole('link', { name: /Einkäufe/ }).click();
   const list = page.getByTestId('receipts');
   await list
     .getByRole('link', { name: /Faltrad Brompton M6L/ })

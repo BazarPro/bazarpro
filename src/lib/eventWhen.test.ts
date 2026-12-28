@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../i18n';
-import { whenLabel } from './eventWhen';
+import { startsIn, whenLabel } from './eventWhen';
 
 const HOUR = 60 * 60 * 1000;
 const now = new Date(2026, 10, 29, 10, 0).getTime();
@@ -25,5 +25,14 @@ describe('whenLabel', () => {
     expect(whenLabel(later, now, false)).toMatch(/3/);
     expect(whenLabel(later, now, false, { withinDays: 1 })).toBeUndefined();
     expect(whenLabel({ startDate: at(20, 9), endDate: at(20, 14) }, now, false)).toBeUndefined();
+  });
+});
+
+describe('startsIn', () => {
+  it('counts days, then weeks, then months', () => {
+    expect(startsIn(at(29, 18), now)).toBe('heute');
+    expect(startsIn(at(29 + 12, 8), now)).toBe('in 12 Tagen');
+    expect(startsIn(at(29 + 35, 8), now)).toBe('in 5 Wochen');
+    expect(startsIn(at(29 + 92, 8), now)).toBe('in 3 Monaten');
   });
 });
