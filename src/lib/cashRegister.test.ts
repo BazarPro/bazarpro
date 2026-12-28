@@ -13,7 +13,7 @@ const register = (id: string, more: Partial<CashRegister> = {}) =>
   ({ _id: id, name: `Kasse ${id}`, ...more }) as CashRegister;
 const mutation = vi.fn();
 let registers: CashRegister[] | undefined;
-const use = () => renderHook(() => useCashRegister(bazaar)).result;
+const mount = () => renderHook(() => useCashRegister(bazaar)).result;
 
 beforeEach(() => {
   localStorage.clear();
@@ -30,22 +30,22 @@ describe('the cash register of this device', () => {
   it('has nothing to choose with one register', () => {
     registers = [register('1')];
     chooseRegister(bazaar, '1' as Id<'cashRegisters'>);
-    expect(use().current).toMatchObject({ several: false, registerId: undefined });
+    expect(mount().current).toMatchObject({ several: false, registerId: undefined });
   });
 
   it('is kept over a reload, until it is gone or handed over', async () => {
     registers = [register('1'), register('2')];
-    const first = use();
+    const first = mount();
     expect(first.current).toMatchObject({ several: true, registerId: undefined });
     await act(() => first.current.take('2' as Id<'cashRegisters'>));
     expect(first.current.registerId).toBe('2');
     expect(mutation).toHaveBeenCalledWith({ eventId: bazaar, registerId: '2' });
     resetRegisterChoice();
-    expect(use().current.registerId).toBe('2');
+    expect(mount().current.registerId).toBe('2');
     registers = [register('1'), register('3')];
-    expect(use().current.registerId).toBeUndefined();
+    expect(mount().current.registerId).toBeUndefined();
     registers = [register('1'), register('2')];
-    const again = use();
+    const again = mount();
     await act(() => again.current.leave('2' as Id<'cashRegisters'>));
     expect(again.current.registerId).toBeUndefined();
   });
@@ -54,20 +54,20 @@ describe('the cash register of this device', () => {
     chooseRegister(bazaar, '1' as Id<'cashRegisters'>);
     const holder = { holder: 'Ben', mine: false };
     registers = [register('1', { ...holder, since: Date.now() - 60_000 }), register('2')];
-    expect(use().current.takenOver).toBeUndefined();
+    expect(mount().current.takenOver).toBeUndefined();
     registers = [register('1', { ...holder, since: Date.now() + 60_000 }), register('2')];
-    expect(use().current.takenOver).toBe('Ben');
+    expect(mount().current.takenOver).toBe('Ben');
     registers = [
       register('1', { ...holder, mine: true, since: Date.now() + 60_000 }),
       register('2'),
     ];
-    expect(use().current.takenOver).toBeUndefined();
+    expect(mount().current.takenOver).toBeUndefined();
   });
 
   it('is chosen on the device alone without a connection', async () => {
     offline.now = true;
     registers = [register('1'), register('2')];
-    const result = use();
+    const result = mount();
     await act(() => result.current.take('1' as Id<'cashRegisters'>));
     expect(mutation).not.toHaveBeenCalled();
     expect(result.current.registerId).toBe('1');
