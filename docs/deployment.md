@@ -47,6 +47,12 @@ The demo job uses the direct connection and the `DEMO_SSH_HOST_KEY` variable.
 After a host change, verify the new public key on the server console before updating
 the corresponding entry. On OpenSSH servers, run `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub`.
 
+### Review cleanup
+
+Closing a PR removes its review stack and volumes. The same job removes unused
+BazarPro frontend and backend images tagged with a commit SHA and built more
+than seven days ago. Release tags and images used by stopped containers stay.
+
 ### Administrators and data from Convex
 
 ```bash

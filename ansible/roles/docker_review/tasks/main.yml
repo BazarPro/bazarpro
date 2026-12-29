@@ -98,3 +98,11 @@
         path: '{{ remote_app_dir }}/reviews/{{ pr_id }}'
         state: absent
       when: review_state | default('present') == 'absent'
+
+    - name: Remove unused BazarPro commit images older than a week
+      ansible.builtin.script: cleanup-review-images.sh
+      register: docker_review_cleanup
+      changed_when: docker_review_cleanup.stdout | length > 0
+      when:
+        - review_state | default('present') == 'absent'
+        - not ansible_check_mode
