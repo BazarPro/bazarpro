@@ -109,7 +109,7 @@ export function InfoTip({
               width: Math.min(WIDTH, window.innerWidth - 2 * MARGIN),
             }}
             className={cn(
-              'pointer-events-none fixed z-[100] rounded-lg border bg-popover px-3 py-2 text-xs font-normal leading-relaxed text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150',
+              'pointer-events-none fixed z-[100] rounded-lg border bg-popover px-3 py-2 text-xs font-normal leading-[1.3125rem] text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150',
               position.above && '-translate-y-full'
             )}
           >
