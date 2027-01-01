@@ -188,6 +188,9 @@ test('volunteer plan with helpers who have no account', async ({ page }) => {
   await page.getByRole('button', { name: /Tresor/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
   await expect(page.getByLabel('Aufgabe', { exact: true })).toHaveValue('Tresor bewachen');
+  // The mouse rests where "Bearbeiten" was: over a tip of this dialog, which would open
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await snap(page, 'organizer-volunteers-task', { viewport: true });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Aufbau/ }).click();
