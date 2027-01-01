@@ -134,7 +134,7 @@ describe('find bazaars', () => {
     renderPage();
     const card = screen.getByText('Herbstbasar').closest('article')!;
     expect(within(card).getByText('Angemeldet')).toBeTruthy();
-    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Als Verkäufer anmelden' })).toBeNull();
     fireEvent.click(within(card).getByRole('link', { name: 'In meiner Übersicht' }));
     expect(screen.getByTestId('location').textContent).toBe('/');
   });
@@ -145,7 +145,7 @@ describe('find bazaars', () => {
     renderPage();
     const card = screen.getByText(LONG_TITLE).closest('article')!;
     expect(within(card).getByText('Ausgeschlossen')).toBeTruthy();
-    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Als Verkäufer anmelden' })).toBeNull();
   });
 
   it('shows the whole title of long names over two lines', () => {
@@ -159,7 +159,7 @@ describe('find bazaars', () => {
   it('does not offer to join while the registrations load', () => {
     mockQueries(undefined);
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Als Verkäufer anmelden' })).toBeNull();
   });
 
   it('searches around a place', async () => {
@@ -210,7 +210,7 @@ describe('find bazaars', () => {
   it('opens the registration and then the confirmation', async () => {
     mockQueries([MINE]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Als Verkäufer anmelden' }));
     // Its code loads with the click
     const dialog = await screen.findByRole('dialog', { name: `Anmeldung ${LONG_TITLE}` });
     fireEvent.click(within(dialog).getByRole('button', { name: 'fertig' }));
@@ -241,6 +241,6 @@ describe('find bazaars', () => {
     renderPage();
     const card = screen.getByRole('link', { name: LONG_TITLE }).closest('article')!;
     expect(within(card).getByText('Warteliste')).toBeVisible();
-    expect(within(card).queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Als Verkäufer anmelden' })).toBeNull();
   });
 });

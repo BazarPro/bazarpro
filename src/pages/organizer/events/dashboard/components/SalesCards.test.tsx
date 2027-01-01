@@ -51,7 +51,7 @@ describe('takings per cashier (#441)', () => {
     expect(first).toHaveTextContent('Lena3 Einkäufe · letzte Buchung 5.12.26, 10:12');
     expect(first).toHaveTextContent('52,50 €');
     expect(first).toHaveAttribute('href', '/events/view/evt1/receipts?cashier=lena');
-    expect(unknown).toHaveTextContent('Nicht zuzuordnen2 Artikel');
+    expect(unknown).toHaveTextContent('Ohne Namen gebucht2 Artikel');
     expect(unknown).toHaveAttribute('href', '/events/view/evt1/receipts?unassigned=1');
     expect(screen.getByText('57,50 €')).toBeInTheDocument();
     expect(screen.queryByTestId('provisional')).not.toBeInTheDocument();

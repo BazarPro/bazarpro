@@ -11,7 +11,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from './alert-dialog';
-import { buttonVariants } from './button-variants';
 
 /**
  * Asks before doing something: with `trigger` it opens by itself, otherwise through
@@ -65,7 +64,7 @@ export function ConfirmDialog({
           <AlertDialogAction
             loading={loading}
             disabled={loading || disabled}
-            className={destructive ? buttonVariants({ variant: 'destructive' }) : undefined}
+            variant={destructive ? 'destructive' : 'default'}
             onClick={onConfirm}
           >
             {confirmLabel}

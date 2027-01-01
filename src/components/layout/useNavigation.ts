@@ -33,6 +33,7 @@ import { api } from '../../lib/api/functions';
 import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
+import { COLLECT_WITHIN } from '../../lib/toCollect';
 import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
 import type { OrganizerStep } from '../../lib/nextSteps';
 
@@ -92,8 +93,10 @@ export function useNavigation({
   // On a phone the mailbox takes the place of the search once there is a bazaar
   const ownBazaars = useQuery(
     api.events.getMyRegisteredEvents,
-    role === 'participant' ? {} : 'skip'
+    role === 'participant' ? { includePast: true } : 'skip'
   );
+  // Also for the days after it, while the money and the leftovers are picked up
+  const hasBazaar = !!ownBazaars?.some((event) => event.endDate > Date.now() - COLLECT_WITHIN);
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -122,7 +125,7 @@ export function useNavigation({
       // Messages of the organizers, and being excluded or the answer to an application
       badge: (notices?.messages ?? 0) + (notices?.participation ?? 0),
       badgeLabel: 'notifications',
-      tab: !!ownBazaars?.length,
+      tab: hasBazaar,
     },
     {
       icon: Package,
@@ -150,7 +153,7 @@ export function useNavigation({
       label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),
       tabLabel: isSingle ? t('menu.events') : t('menu.find'),
       page: '/browse-events',
-      tab: !ownBazaars?.length,
+      tab: !hasBazaar,
       onboardingId: 'sidebar-events-search',
     },
   ];
@@ -307,7 +310,12 @@ export function useNavigation({
               },
             ]
           : []),
-        { icon: Settings, label: t('menu.settings'), page: `/events/view/${eventId}/settings` },
+        {
+          icon: Settings,
+          label: t('menu.settings'),
+          page: `/events/view/${eventId}/settings`,
+          current: step === 'settings',
+        },
       ]
     : [];
 

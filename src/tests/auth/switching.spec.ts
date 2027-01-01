@@ -207,7 +207,8 @@ test('a bazaar is published at a time, and its invitations wait for it (#376)', 
 
   await page.goto(`/events/view/${next}`);
   await notice.getByRole('button', { name: 'Planung aufheben' }).click();
-  await expect(notice).toContainText('Noch nicht veröffentlicht.');
+  // Now it is what is due: the band of the overview
+  await expect(notice).toContainText('Veröffentliche deinen Basar');
   await notice.getByRole('button', { name: 'Veröffentlichen' }).click();
   await page.getByRole('radio', { name: /^Sofort/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Veröffentlichen' }).click();

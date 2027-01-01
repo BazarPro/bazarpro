@@ -54,6 +54,7 @@ import {
   BadgePercent,
   ScanLine,
   StickyNote,
+  ArrowRight,
 } from 'lucide-react';
 import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
@@ -90,6 +91,7 @@ import { ApplicationsBar } from '../../../../components/applications/Application
 import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import { SellerInitials } from '../../../../components/sellers/SellerInitials';
+import { intakeStart } from '../../../../lib/intakeTime';
 import { SellerWorkBadges } from '../../../../components/sellers/SellerWorkBadges';
 import { SellerSelectionBar } from '../../../../components/sellers/SellerSelectionBar';
 import { FeeGroupAssignDialog } from '../../../../components/sellers/FeeGroupAssignDialog';
@@ -303,7 +305,9 @@ export function SellerManagementPage() {
   }, [vendors, works, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const sellerCount = (vendors ?? []).filter((v) => v.sells).length;
+  const started = !!event && event.startDate <= now;
   const ended = !!event && event.endDate < now;
+  const intakeOpen = !event || intakeStart(event) <= now;
   const printList = async () => {
     if (!event || !vendors) return;
     try {
@@ -443,23 +447,28 @@ export function SellerManagementPage() {
             {canBroadcast && (
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2 max-sm:hidden"
                 onClick={() => openBroadcast('all')}
-                aria-label={t('sellers.broadcast')}
               >
-                <Megaphone className="h-4 w-4" />
-                <span className="max-sm:sr-only">{t('sellers.broadcast')}</span>
+                <Megaphone className="h-4 w-4" /> {t('sellers.broadcast')}
               </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" aria-label={t('sellers.print')}>
-                  <Printer />
-                  <span className="max-sm:sr-only">{t('sellers.print')}</span>
-                  <ChevronDown className="opacity-60 max-sm:hidden" />
+                <Button variant="outline">
+                  <Printer className="max-sm:hidden" />
+                  <span className="max-sm:hidden">{t('sellers.print')}</span>
+                  {/* Phones: the message is in here too, icons alone would be a riddle */}
+                  <span className="sm:hidden">{t('sellers.more')}</span>
+                  <ChevronDown className="opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-xs">
+                {canBroadcast && (
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => openBroadcast('all')}>
+                    <Megaphone /> {t('sellers.broadcast')}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => setAllLabelsOpen(true)}>
                   <Tags />{' '}
                   <Choice title={t('sellers.allLabels')} text={t('sellers.allLabelsHint')} />
@@ -484,14 +493,25 @@ export function SellerManagementPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            {(can('intake') || canManageHelpers) && (
+            {ended && can('payout') && (
+              <Button
+                asChild
+                // Yellow only while somebody is still to be settled
+                variant={counts.payout > 0 && !selecting ? 'default' : 'outline'}
+                className="max-sm:flex-1"
+              >
+                <Link to={`/events/view/${eventId}/settle`}>
+                  {t('cash.settleNow')} <ArrowRight />
+                </Link>
+              </Button>
+            )}
+            {!ended && (can('intake') || canManageHelpers) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    // While selecting, the next step is in the bar below
-                    variant={selecting ? 'outline' : 'default'}
+                    // The next step only before the start; while selecting it is in the bar below
+                    variant={selecting || started ? 'outline' : 'default'}
                     className="max-sm:flex-1"
-                    disabled={ended}
                   >
                     <UserPlus /> {t(canManageHelpers ? 'sellers.inviteMenu' : 'sellers.add')}
                     <ChevronDown className="opacity-60" />
@@ -782,7 +802,13 @@ export function SellerManagementPage() {
                         </TableCell>
                       )}
                       <TableCell className="whitespace-normal">
-                        {!helpsOnly(v) && <SellerWorkBadges vendor={v} work={works.get(v._id)!} />}
+                        {!helpsOnly(v) && (
+                          <SellerWorkBadges
+                            vendor={v}
+                            work={works.get(v._id)!}
+                            intakeOpen={intakeOpen}
+                          />
+                        )}
                       </TableCell>
                       {showRoles && (
                         <TableCell
@@ -888,7 +914,12 @@ export function SellerManagementPage() {
                       )}
                       <div>
                         <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                        <SellerWorkBadges vendor={v} work={works.get(v._id)!} className="mt-1" />
+                        <SellerWorkBadges
+                          vendor={v}
+                          work={works.get(v._id)!}
+                          intakeOpen={intakeOpen}
+                          className="mt-1"
+                        />
                       </div>
                     </div>
                   )}

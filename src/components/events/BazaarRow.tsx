@@ -76,7 +76,7 @@ export function BazaarRow({
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           {soon && (
-            <span className="rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-foreground">
+            <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success-soft-foreground">
               {soon}
             </span>
           )}
@@ -85,7 +85,12 @@ export function BazaarRow({
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
                 {t('finder.over')}
               </span>
-            ) : registration.blocked ? null : (
+            ) : registration.blocked ? null : event.accessCode || registration.region ? (
+              // Not for everybody: no green promise, the region itself is named beside it
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
+                {t(event.accessCode ? 'finder.needsCode' : 'finder.regionOnly')}
+              </span>
+            ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success-soft-foreground">
                 <Check className="size-3 shrink-0" />
                 {t(registration.applies ? 'finder.applicationOpen' : 'finder.canSell')}

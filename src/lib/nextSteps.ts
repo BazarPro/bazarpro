@@ -1,8 +1,10 @@
 import type { NextStep } from '../components/ui/next-steps';
-import type { EventOverview } from './api/types';
+import type { Doc, EventOverview } from './api/types';
 import type { HelperPermission } from '../shared/constants';
 import { eventPhase } from '../shared/eventPhase';
+import { eventApproval } from './eventApproval';
 import { intakeStart } from './intakeTime';
+import { publication } from './publication';
 
 /**
  * At most one step is due now: the first one marked. Two rules may hold at once, e.g. no
@@ -44,6 +46,7 @@ export function stepFigures({
   settled,
   items,
   missingHelpers,
+  applications,
 }: EventOverview) {
   return {
     promoted,
@@ -54,6 +57,7 @@ export function stepFigures({
     waiting: items.announced,
     accepted: items.available + items.sold,
     missingHelpers: helpersMissing(missingHelpers),
+    applications,
   };
 }
 
@@ -97,6 +101,50 @@ export function figuresPhase(
 }
 
 /**
+ * What comes before all steps of the roadmap: the bazaar was rejected, is being checked or
+ * nobody published it yet. The band shows it instead of a step, and nothing is marked as due.
+ */
+export function beforeSteps(
+  event: Pick<
+    Doc<'events'>,
+    | 'startDate'
+    | 'endDate'
+    | 'sellerLogistics'
+    | 'visibility'
+    | 'approvalStatus'
+    | 'isApproved'
+    | 'heldBack'
+    | 'publishAt'
+    | 'moderation'
+  >,
+  now: number,
+  canLead: boolean
+): 'rejected' | 'unpublished' | 'pending' | undefined {
+  if (!canLead) return undefined;
+  const phase = figuresPhase(event, now);
+  const approval = eventApproval(event);
+  if (approval === 'rejected') {
+    return phase === 'prepare' || phase === 'intake' ? 'rejected' : undefined;
+  }
+  // Once items come in, they matter more than what the public sees
+  if (phase !== 'prepare' || event.moderation) return undefined;
+  if (publication(event, now) === 'held') return 'unpublished';
+  return approval === 'pending' ? 'pending' : undefined;
+}
+
+/** What is left at the table once it is over: whom to settle, what the bank pays */
+export function settleFigures({ toSettle, settled, toTransfer = 0, items }: EventOverview) {
+  const open = toSettle - settled;
+  return {
+    open,
+    transfers: toTransfer,
+    // Whose money goes to the account is not served at the table: never paid twice
+    atTheTable: Math.max(0, open - toTransfer),
+    toReturn: items.available - items.released,
+  };
+}
+
+/**
  * What is done and what is due now, for the roadmap on the bazaar's overview and the dot in
  * the menu: both have to name the same step.
  */
@@ -113,6 +161,7 @@ export function organizerStepStates({
   waiting,
   accepted = 0,
   missingHelpers = 0,
+  applications = 0,
   allowed,
 }: {
   now: number;
@@ -132,6 +181,8 @@ export function organizerStepStates({
   accepted?: number;
   /** Places left in shifts still to come */
   missingHelpers?: number;
+  /** Applications for a place without an answer */
+  applications?: number;
   /** The steps the viewer may take; only one of these is due for them */
   allowed?: Record<OrganizerStep, boolean>;
 }): Record<OrganizerStep, OrganizerStepState> {
@@ -140,17 +191,19 @@ export function organizerStepStates({
   const intakeRuns = hasStarted || intakeStarts <= now;
   // More may be announced and handed in until then
   const allTakenIn = intakeRuns && products > 0 && waiting === 0;
+  // People waiting for an answer come before any promotion, but not before sellers at the table
+  const applied = !intakeRuns && applications > 0;
   const states: Record<OrganizerStep, OrganizerStepState> = {
     promote: {
       done: promoted,
       // First thing to do: sellers and visitors need to hear of the bazaar. Once items are
       // handed in, the intake is what matters
-      current: !hasStarted && !promoted && !(intakeRuns && accepted > 0),
+      current: !hasStarted && !promoted && !applied && !(intakeRuns && accepted > 0),
       lapsed: hasStarted,
     },
     sellers: {
-      done: sellers > 0,
-      current: !hasStarted && promoted && sellers === 0,
+      done: sellers > 0 && !applied,
+      current: applied || (!hasStarted && promoted && sellers === 0),
     },
     helpers: {
       done: missingHelpers === 0,

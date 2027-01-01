@@ -12,11 +12,21 @@ import {
 } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { WelcomeText } from './WelcomeText';
-import { Package, PlusCircle, CheckCircle2, ScanLine } from 'lucide-react';
+import {
+  Package,
+  PackagePlus,
+  PlusCircle,
+  CheckCircle2,
+  Clock,
+  Printer,
+  ScanLine,
+} from 'lucide-react';
 import type { Id } from '../../lib/api/types';
 import { getItemRegistrationState } from '../../shared/eventFeatures';
 import { setParticipantOnboardingPending } from '../../lib/onboardingTrigger';
 import { Trans, useTranslation } from 'react-i18next';
+import { describeSellerSchedule } from '../../lib/sellerFees';
+import { itemRegistrationText } from '../participation/itemRegistrationText';
 
 interface PostRegistrationSuccessDialogProps {
   open: boolean;
@@ -46,6 +56,14 @@ export function PostRegistrationSuccessDialog({
   const hasUnsold = products?.some((product) => !product.sold && product.labelPrintedAt);
   // Joined after the deadline for items (#331): nothing to add any more
   const itemsClosed = !!event && !getItemRegistrationState(event, Date.now()).open;
+
+  const schedule = event ? describeSellerSchedule(event).rows : [];
+  // What comes next, with the times: otherwise only the mail says it
+  const ahead = event && [
+    ...(itemsClosed ? [] : [{ icon: PackagePlus, text: itemRegistrationText(event, Date.now()) }]),
+    { icon: Printer, text: t('registered.stepLabels') },
+    ...schedule.map((row) => ({ icon: Clock, text: `${row.label}: ${row.value}` })),
+  ];
 
   const handleAddExisting = () => {
     actionRef.current = 'addExisting';
@@ -109,8 +127,19 @@ export function PostRegistrationSuccessDialog({
 
         {welcome && <WelcomeText text={welcome} />}
 
+        {ahead && (
+          <ol aria-label={t('registered.ahead')} className="space-y-2 rounded-xl border px-4 py-3">
+            {ahead.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-start gap-2.5 text-sm">
+                <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
         {!itemsClosed && (
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-3">
             {hasUnsold && (
               <Button
                 variant="outline"
@@ -121,7 +150,7 @@ export function PostRegistrationSuccessDialog({
                 <span className="font-semibold">{t('registered.takeAlong')}</span>
               </Button>
             )}
-            {hasProducts ? (
+            {hasProducts && (
               <Button
                 variant="outline"
                 className="h-auto py-4 px-4 justify-start gap-4"
@@ -130,10 +159,6 @@ export function PostRegistrationSuccessDialog({
                 <Package className="h-6 w-6 text-primary" />
                 <span className="font-semibold">{t('registered.addExisting')}</span>
               </Button>
-            ) : (
-              <div className="p-4 bg-muted rounded-lg text-sm text-center italic">
-                {t('registered.noProducts')}
-              </div>
             )}
 
             <Button className="h-auto py-4 px-4 justify-start gap-4" onClick={handleCreateNew}>

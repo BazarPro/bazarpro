@@ -12,8 +12,8 @@
     "discountSaved": "Discount updated",
     "saveFailed": "Saving failed",
     "productsUpdated": "Items updated",
-    "selected_one": "item selected",
-    "selected_other": "items selected",
+    "selected_one": "{{count}} item selected",
+    "selected_other": "{{count}} items selected",
     "selectAll": "Select all",
     "selectNone": "Clear selection",
     "labelsPdf": "Labels as PDF",
@@ -152,7 +152,7 @@
     "editTitle": "Edit item",
     "newTitle": "Create new item",
     "saveChanges": "Save changes",
-    "create": "Create item",
+    "create": "Save",
     "delete": "Delete item",
     "deleteAction": "Delete",
     "name": "Item name *",
@@ -188,7 +188,7 @@
     "ended": "(ended)",
     "eventsLater": "You can also assign the item to a bazaar later. Anyone with its link or label can still view it.",
     "imageRequiredFor": "{{events}} needs at least one photo",
-    "createAndNext": "Create & add another",
+    "createAndNext": "Save and next item",
     "createdNext": "“{{title}}” created. You can add the next one right away.",
     "imagesOptional": "Photos (optional)",
     "photoRequiredBy": "At {{events}} every item needs a photo.",
@@ -207,8 +207,11 @@
     "detailsHint": "Description, condition, negotiating",
     "priceHint": "0 € means: free.",
     "priceRequired": "Please enter a price",
-    "createShort": "Create",
-    "createAndNextShort": "+ Another item"
+    "createShort": "Save",
+    "createAndNextShort": "Save & next",
+    "youGet": "You keep €{{amount}} when the item is sold. €{{fee}} go to the organizer.",
+    "youGetAll": "The full price goes to you.",
+    "feesAbovePrice": "The fees (€{{fee}}) are higher than the price."
   },
   "complete": {
     "title": "Complete items ({{step}} of {{total}})",
@@ -324,7 +327,7 @@
   },
   "inbox": {
     "title": "My bazaars",
-    "text": "Messages from the organizer and your settings for each bazaar",
+    "text": "Dates, messages and your details for each bazaar",
     "none": "No bazaar yet",
     "noneText": "As soon as you join a bazaar, you will find its messages and your settings here.",
     "missing": "You are not taking part here",
@@ -334,7 +337,7 @@
     "helping": "you are helping",
     "over": "over",
     "messages": "Messages",
-    "settings": "Settings",
+    "settings": "Your details",
     "onlyYou": "Only for you",
     "fromTeam": "From the organizer",
     "toHelpers": "From the organizer to the helpers",
@@ -347,7 +350,8 @@
       "label": "Still open",
       "payout": "Choose cash or transfer",
       "slots": "Book a time slot"
-    }
+    },
+    "helpingTab": "Helping"
   },
   "rejections": {
     "title_one": "One item not handed in",

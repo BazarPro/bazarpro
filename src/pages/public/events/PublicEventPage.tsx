@@ -15,6 +15,7 @@ import {
   Plus,
   Tag,
   Users,
+  KeyRound,
 } from 'lucide-react';
 import { eventApproval } from '../../../lib/eventApproval';
 import { useMutation, useQuery, useAuthState } from '../../../lib/api/react';
@@ -455,7 +456,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               {(registration.until ||
                 registration.spots ||
                 registration.applies ||
-                registration.region) && (
+                registration.region ||
+                event.accessCode) && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-white/85 md:justify-end">
                   {registration.until && (
                     <span className="inline-flex items-center gap-1.5">
@@ -473,6 +475,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
                       {registration.applies}
+                    </span>
+                  )}
+                  {event.accessCode && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5" />
+                      {t('page.needsCode')}
                     </span>
                   )}
                   {registration.region && (

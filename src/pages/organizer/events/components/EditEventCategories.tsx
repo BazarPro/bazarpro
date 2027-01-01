@@ -12,6 +12,8 @@ import { cn } from '../../../../lib/utils';
 
 type EventCategoriesProbs = {
   categoryList: Doc<'categories'>[];
+  /** Without a card of its own, e.g. inside a folded group */
+  bare?: boolean;
 };
 
 /** The categories a bazaar allows. */
@@ -36,7 +38,7 @@ function AllowedCategories({ categoryList }: EventCategoriesProbs) {
   );
 }
 
-export function EditEventCategories({ categoryList }: EventCategoriesProbs) {
+export function EditEventCategories({ categoryList, bare = false }: EventCategoriesProbs) {
   const { t } = useTranslation('organizer');
   const {
     watch,
@@ -62,7 +64,7 @@ export function EditEventCategories({ categoryList }: EventCategoriesProbs) {
   };
 
   return (
-    <FormSection>
+    <FormSection className={bare ? 'border-0 pt-0 shadow-none sm:pt-0' : undefined}>
       <AllowedCategories categoryList={categoryList} />
       {errors.categories && <FieldError>{errors.categories.message as string}</FieldError>}
 

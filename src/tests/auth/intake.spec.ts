@@ -45,14 +45,14 @@ test('accepting everything asks first, and one acceptance is taken back (#469)',
   await item.getByRole('button', { name: /Demo|\d+ · / }).click();
   await page.waitForURL(/\/sellers\/[^/]+$/);
   await page.goto(page.url().replace('/sellers/', '/intake/'));
-  await page.getByRole('button', { name: 'Alle annehmen' }).click();
+  await page.getByRole('button', { name: /^\d+ Artikel annehmen$/ }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(/\d+ Artikel von .+ annehmen\?/);
   await expect(question).toContainText('Jugendrad Cube Acid 240');
   await shot(page, 'accept-all');
   await question.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(item.getByText('Angemeldet', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Alle annehmen' }).click();
+  await page.getByRole('button', { name: /^\d+ Artikel annehmen$/ }).click();
   await question.getByRole('button', { name: /Artikel annehmen/ }).click();
   await expectToast(page, /Artikel angenommen/);
   await expect(item.getByText('Angemeldet', { exact: true })).toBeHidden();

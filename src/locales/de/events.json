@@ -97,7 +97,7 @@
     "products_other": "{{count}} Artikel",
     "registered": "Angemeldet",
     "details": "Details",
-    "join": "Anmelden",
+    "join": "Als Verkäufer anmelden",
     "leaveTitle": "Vom Basar abmelden",
     "leaveConfirm": "Möchtest du dich wirklich von „{{event}}“ abmelden?",
     "leave": "Abmelden",
@@ -220,13 +220,14 @@
   },
   "registered": {
     "title": "Anmeldung erfolgreich!",
-    "text": "Du bist nun für <strong>{{event}}</strong> angemeldet. Möchtest du direkt Artikel für diesen Basar anmelden?",
+    "text": "Du verkaufst jetzt bei <strong>{{event}}</strong> mit. So geht es weiter:",
     "textItemsClosed": "Du bist nun für <strong>{{event}}</strong> angemeldet. Die Artikel-Anmeldung ist schon geschlossen: Frag den Veranstalter, wenn du noch Artikel mitbringen möchtest.",
     "addExisting": "Vorhandene Artikel hinzufügen",
-    "noProducts": "Du hast noch keine Artikel erstellt. Erstelle deinen ersten Artikel, um ihn für diesen Basar anzumelden!",
-    "createNew": "Neuen Artikel erstellen",
-    "later": "Vorerst nicht, danke",
-    "takeAlong": "Übrige Artikel vom letzten Basar mitnehmen"
+    "createNew": "Artikel anlegen",
+    "later": "Später",
+    "takeAlong": "Übrige Artikel vom letzten Basar mitnehmen",
+    "ahead": "So geht es weiter",
+    "stepLabels": "Etiketten ausdrucken und an die Artikel heften"
   },
   "preview": {
     "offers": "Angebote",
@@ -358,18 +359,13 @@
     "end": "Ende",
     "atTime": "{{date}}, {{time}} Uhr",
     "location": "Ort",
-    "limit": "Plätze für Verkäufer",
     "itemLimit": "Plätze für Artikel",
     "spots": "{{count}} Plätze",
     "calendar": "Kalender",
     "ics": "Als ICS herunterladen",
     "google": "In Google Kalender",
     "contact": "Kontakt",
-    "taken": "{{count}} von {{limit}} belegt",
-    "registration": "Anmeldung",
-    "registrationUntil": "bis {{time}}",
-    "registrationWindow": "{{from}} bis {{until}}",
-    "registrationClosed": "geschlossen, nur mit Einladung"
+    "taken": "{{count}} von {{limit}} belegt"
   },
   "page": {
     "notFoundTitle": "Basar nicht gefunden | {{brand}}",
@@ -392,7 +388,8 @@
     "report": "Basar melden",
     "excluded": "Ausgeschlossen",
     "previewTitle": "Noch nicht veröffentlicht.",
-    "previewText": "So sieht die Seite später aus. Im Moment sieht sie nur dein Team."
+    "previewText": "So sieht die Seite später aus. Im Moment sieht sie nur dein Team.",
+    "needsCode": "Mit Zugangscode vom Veranstalter"
   },
   "offers": {
     "loadingTitle": "Angebote werden geladen | {{brand}}",
@@ -628,7 +625,9 @@
     "question": "Welcher Basar ist in deiner Nähe?",
     "canSell": "Du kannst hier verkaufen",
     "organizeRow": "Selbst einen Basar veranstalten",
-    "organizeRowText": "In wenigen Minuten angelegt, auch ohne Konto"
+    "organizeRowText": "In wenigen Minuten angelegt, auch ohne Konto",
+    "needsCode": "Mit Zugangscode",
+    "regionOnly": "Nur aus der Region"
   },
   "alert": {
     "button": "Benachrichtigen",

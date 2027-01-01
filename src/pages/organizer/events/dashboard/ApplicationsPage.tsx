@@ -287,15 +287,12 @@ export function ApplicationsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="max-sm:size-9 max-sm:p-0"
                             disabled={tooMany(1)}
                             aria-label={t('applications.acceptName', { name })}
                             onClick={() => ask('accept', [application])}
                           >
                             <Check className="size-4" />
-                            <span className="max-sm:hidden">
-                              {t('applications.accept.confirm')}
-                            </span>
+                            {t('applications.accept.confirm')}
                           </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>

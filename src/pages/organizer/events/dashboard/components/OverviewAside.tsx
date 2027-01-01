@@ -1,4 +1,4 @@
-import { CalendarPlus, Eye, Mail, Settings2, Share2 } from 'lucide-react';
+import { Archive, CalendarPlus, Coins, Eye, Mail, Settings2, Share2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -147,8 +147,15 @@ export function RegistersCard({ eventId }: { eventId: Id<'events'> }) {
     summary && summary.registers.length === 0 ? { eventId } : 'skip'
   );
   const base = `/events/view/${eventId}`;
+  // With what was booked on none, so the sum is the one in the band
+  const loose = summary?.unassigned;
   const rows = summary?.registers.length
-    ? summary.registers.map((register) => ({
+    ? [
+        ...summary.registers,
+        ...(loose && loose.cash + loose.card > 0.005
+          ? [{ ...loose, _id: 'none', name: t('registers.unassigned'), shifts: [] }]
+          : []),
+      ].map((register) => ({
         id: register._id as string,
         name: register.name,
         text: register.shifts[0]?.endedAt === undefined ? register.shifts[0]?.name : undefined,
@@ -156,19 +163,22 @@ export function RegistersCard({ eventId }: { eventId: Id<'events'> }) {
         card: register.card,
         to: `${base}/live`,
       }))
-    : cashiers?.cashiers.map((cashier) => ({
-        id: cashier.userId ?? 'unknown',
-        name: cashier.name ?? t('cashiers.unnamed'),
-        text: undefined,
-        cash: cashier.cash,
-        card: cashier.card,
-        to: `${base}/live`,
-      }));
+    : cashiers &&
+      [...cashiers.cashiers, ...(cashiers.unassigned ? [cashiers.unassigned] : [])].map(
+        (cashier) => ({
+          id: cashier.userId ?? 'unknown',
+          name: cashier.userId ? (cashier.name ?? t('cashiers.unnamed')) : t('cashiers.unassigned'),
+          text: undefined,
+          cash: cashier.cash,
+          card: cashier.card,
+          to: `${base}/live`,
+        })
+      );
   return (
     <section aria-labelledby="overview-registers" data-testid="overview-registers">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id="overview-registers" className="text-xl font-extrabold">
-          {t('registers.title')}
+          {t(summary?.registers.length === 0 ? 'cashiers.title' : 'registers.title')}
         </h2>
         <Link
           to={`${base}/live`}
@@ -204,28 +214,60 @@ export function RegistersCard({ eventId }: { eventId: Id<'events'> }) {
   );
 }
 
-/** Once it is over: thank everybody, and the next bazaar */
-export function ClosingCard({ eventId, title }: { eventId: Id<'events'>; title: string }) {
+/** Once it is over: count the cash, keep the settlement, thank everybody, and the next bazaar */
+export function ClosingCard({
+  eventId,
+  title,
+  again,
+  cash,
+}: {
+  eventId: Id<'events'>;
+  title: string;
+  /** Offers the next bazaar here; off where it is the one thing in the band */
+  again: boolean;
+  cash: boolean;
+}) {
   const { t } = useTranslation('organizer');
   const [thanking, setThanking] = useState(false);
+  const registers = useOptionalQuery(api.cashRegisters.getSummary, cash ? { eventId } : 'skip');
+  // Without a register there is nothing to count yet
+  const first = registers?.registers.length === 0;
   return (
     <section aria-labelledby="overview-closing">
       <h2 id="overview-closing" className="mb-2 text-xl font-extrabold">
         {t('closing.title')}
       </h2>
       <LinkList>
+        {cash && (
+          <>
+            <LinkRow
+              icon={Coins}
+              title={t(first ? 'closing.countFirst' : 'closing.count')}
+              text={t(first ? 'closing.countFirstText' : 'closing.countText')}
+              to={`/events/view/${eventId}/cash#registers`}
+            />
+            <LinkRow
+              icon={Archive}
+              title={t('closing.export')}
+              text={t('closing.exportText')}
+              to={`/events/view/${eventId}/cash#export`}
+            />
+          </>
+        )}
         <LinkRow
           icon={Mail}
           title={t('closing.thanks')}
           text={t('closing.thanksText')}
           onClick={() => setThanking(true)}
         />
-        <LinkRow
-          icon={CalendarPlus}
-          title={t('dashboard.again.action')}
-          text={t('dashboard.again.text')}
-          to={`/events/new?from=${eventId}`}
-        />
+        {again && (
+          <LinkRow
+            icon={CalendarPlus}
+            title={t('dashboard.again.action')}
+            text={t('dashboard.again.text')}
+            to={`/events/new?from=${eventId}`}
+          />
+        )}
       </LinkList>
       <BroadcastDialog
         eventId={eventId}

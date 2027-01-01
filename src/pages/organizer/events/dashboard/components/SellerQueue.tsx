@@ -23,6 +23,7 @@ export function SellerQueue({
   view,
   open,
   done,
+  others = [],
   openTitle,
   doneTitle,
   openEmpty,
@@ -32,6 +33,8 @@ export function SellerQueue({
   view: SellerView;
   open: QueueRow[];
   done: QueueRow[];
+  /** Nothing to do for them at this desk, only found by the search */
+  others?: QueueRow[];
   openTitle: string;
   doneTitle: string;
   openEmpty: string;
@@ -41,7 +44,7 @@ export function SellerQueue({
   const { t } = useTranslation('organizer');
   const [search, setSearch] = useState('');
   const term = search.trim();
-  const rows = [...open, ...done];
+  const rows = [...open, ...done, ...others];
   const byId = new Map(rows.map((row) => [row.vendor._id, row]));
   const found = matchingVendors(
     term,

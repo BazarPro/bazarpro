@@ -1,5 +1,5 @@
 import { ArrowRight, UserRound } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { helpsOnly } from '../../../../../components/helpers/volunteerNames';
@@ -74,6 +74,9 @@ export function SellerIntakePage() {
           counts.announced === 0 &&
           toReturn.length === 0 &&
           !vendor.prepaidFeeDue;
+        // What is still missing first, until somebody picks another tab
+        const firstTab: ProductManagementTab =
+          counts.announced > 0 && counts.accepted > 0 ? 'announced' : 'all';
         return (
           <>
             <ExcludedNotice eventId={eventId} vendor={vendor} canReadmit={false} />
@@ -96,12 +99,13 @@ export function SellerIntakePage() {
               onAddItemChange={setAddItem}
             />
             {items.length > 0 && (
-              <InventoryItems
+              <IntakeItems
+                key={`items-${sellerId}`}
                 inventory={inventory}
                 items={items}
-                showSeller={false}
-                tab={(params.get('tab') as ProductManagementTab | null) ?? 'all'}
-                onTabChange={(tab) => update({ tab: tab === 'all' ? null : tab, returned: null })}
+                firstTab={firstTab}
+                tab={params.get('tab') as ProductManagementTab | null}
+                onTabChange={(tab) => update({ tab, returned: null })}
                 filterKey={sellerId}
                 autoReturnedOnly={params.get('returned') === 'auto'}
                 onAutoReturnedOnlyChange={(only) => update({ returned: only ? 'auto' : null })}
@@ -112,6 +116,21 @@ export function SellerIntakePage() {
       }}
     </SellerFrame>
   );
+}
+
+/** The list must not change its tab under the finger, e.g. once the first item is accepted */
+function IntakeItems({
+  firstTab,
+  tab,
+  ...props
+}: Omit<ComponentProps<typeof InventoryItems>, 'tab' | 'showSeller'> & {
+  firstTab: ProductManagementTab;
+  tab: ProductManagementTab | null;
+}) {
+  const [openedWith] = useState(firstTab);
+  // Nothing missing any more: an empty list would not show what was just taken in
+  const opened = openedWith === 'announced' ? firstTab : openedWith;
+  return <InventoryItems {...props} showSeller={false} tab={tab ?? opened} />;
 }
 
 /** Back to the desk with the scanner open */

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, GraduationCap, Maximize2, Minimize2 } from 'lucide-react';
@@ -57,7 +57,11 @@ function LiveCashDesk({ eventId, fullscreen }: { eventId: Id<'events'>; fullscre
   const desk = useLiveDesk(eventId);
   const navigate = useNavigate();
   const location = useLocation();
-  const state = location.state as { fromProducts?: unknown; addProductId?: string } | null;
+  const state = location.state as {
+    fromProducts?: unknown;
+    addProductId?: string;
+    scan?: boolean;
+  } | null;
   const fromProducts = state?.fromProducts;
   const showBack =
     typeof fromProducts === 'string' &&
@@ -71,11 +75,21 @@ function LiveCashDesk({ eventId, fullscreen }: { eventId: Id<'events'>; fullscre
     if (addProductId) navigate(location, { replace: true, state: { fromProducts } });
   }, [addProductId, fromProducts, location, navigate]);
 
+  // "Scannen" in the tab bar or the header, while this page is open
+  const [scanKey, setScanKey] = useState<string>();
+  const scan = !!state?.scan;
+  useEffect(() => {
+    if (!scan) return;
+    setScanKey(location.key);
+    navigate(location, { replace: true, state: { fromProducts } });
+  }, [scan, fromProducts, location, navigate]);
+
   const cashDesk = (
     <CashDesk
       desk={desk}
       fullscreen={fullscreen}
       incoming={addProductId ? { productId: addProductId, key: location.key } : undefined}
+      scanKey={scanKey}
       emptyAction={
         <Button asChild variant="outline" size="sm" className="mt-1">
           <Link to={`/events/view/${eventId}/checkout/training`}>

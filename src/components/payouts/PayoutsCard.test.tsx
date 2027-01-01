@@ -96,7 +96,9 @@ describe('prints for cash (#429)', () => {
     openPrints();
     calls['payouts.payMissingInCash'].mockResolvedValue({ changed: 1 });
     const notice = dialog().getByText('1 Verkäufer fehlt hier (10,00 €)').closest('[role=note]')!;
-    fireEvent.click(within(notice as HTMLElement).getByRole('button', { name: /Alle bar/ }));
+    fireEvent.click(
+      within(notice as HTMLElement).getByRole('button', { name: /Barzahlung eintragen/ })
+    );
     await waitFor(() =>
       expect(calls['payouts.payMissingInCash']).toHaveBeenCalledWith({
         eventId: EVENT,

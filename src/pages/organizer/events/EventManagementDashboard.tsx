@@ -5,6 +5,7 @@ import { intakeStart } from '../../../lib/intakeTime';
 import {
   figuresPhase,
   organizerStepStates,
+  beforeSteps,
   stepFigures,
   stepsAllowed,
   type OrganizerStep,
@@ -189,6 +190,8 @@ export function EventManagementDashboard() {
     },
   ];
 
+  const first = beforeSteps(event, now, canLead);
+  if (first) for (const step of steps) step.current = false;
   // One step at most is due now: the card shows it with its button
   const current = steps.find((step) => step.current);
   // Steps before the current one that are still open: easy to forget once the bazaar runs
@@ -200,6 +203,8 @@ export function EventManagementDashboard() {
   );
   const approval = eventApproval(event);
   const isRejected = approval === 'rejected';
+  // Nobody finds it yet: publishing comes before all the steps
+  const unpublished = first === 'unpublished';
   const canRequestReview = isRejected && canLead;
 
   const handleRequestReview = async () => {
@@ -215,6 +220,23 @@ export function EventManagementDashboard() {
     }
   };
 
+  const resubmit = canRequestReview && (
+    <ConfirmDialog
+      open={resubmitOpen}
+      onOpenChange={setResubmitOpen}
+      trigger={
+        <Button variant="band" size="lg">
+          {t('dashboard.resubmit')}
+        </Button>
+      }
+      title={t('dashboard.resubmitTitle')}
+      description={t('dashboard.resubmitText')}
+      confirmLabel={isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')}
+      onConfirm={handleRequestReview}
+      disabled={isResubmitting}
+    />
+  );
+
   return (
     <div>
       <div className="page-wide">
@@ -225,7 +247,7 @@ export function EventManagementDashboard() {
           </div>
         )}
         <OfflineReadyCard eventId={eventId} event={event} canRenewKeys={canLead} />
-        {isRejected && (
+        {isRejected && first !== 'rejected' && (
           <Alert variant="destructive" className="mb-6">
             <XCircle className="h-4 w-4" />
             <AlertTitle>{t('dashboard.rejectedTitle')}</AlertTitle>
@@ -239,40 +261,30 @@ export function EventManagementDashboard() {
                     components={{ strong: <strong /> }}
                   />
                 </p>
-                {canRequestReview && (
-                  <ConfirmDialog
-                    open={resubmitOpen}
-                    onOpenChange={setResubmitOpen}
-                    trigger={
-                      <Button variant="outline" size="sm">
-                        {t('dashboard.resubmit')}
-                      </Button>
-                    }
-                    title={t('dashboard.resubmitTitle')}
-                    description={t('dashboard.resubmitText')}
-                    confirmLabel={
-                      isResubmitting ? t('dashboard.sending') : t('dashboard.resubmitConfirm')
-                    }
-                    onConfirm={handleRequestReview}
-                    disabled={isResubmitting}
-                  />
-                )}
               </div>
             </AlertDescription>
           </Alert>
         )}
-        <PublicationNotice event={event} canLead={canLead} reviews={isAdmin} className="mb-6" />
+        {!unpublished && (
+          <PublicationNotice event={event} canLead={canLead} reviews={isAdmin} className="mb-6" />
+        )}
 
         <div className="space-y-8">
-          <OverviewBand
-            event={event}
-            now={now}
-            phase={phase}
-            overview={overview}
-            step={current?.id as OrganizerStep | undefined}
-            canLead={canLead}
-            can={can}
-          />
+          {unpublished ? (
+            <PublicationNotice event={event} canLead reviews={isAdmin} band />
+          ) : (
+            <OverviewBand
+              event={event}
+              now={now}
+              phase={phase}
+              overview={overview}
+              first={first}
+              step={current?.id as OrganizerStep | undefined}
+              resubmit={resubmit}
+              canLead={canLead}
+              can={can}
+            />
+          )}
           {!canLead && <OwnRights can={can} />}
           <DiscountPhase event={event} />
           <BazaarRoadmap
@@ -281,7 +293,7 @@ export function EventManagementDashboard() {
             nowLabel={t('dashboard.next.now')}
           />
           <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
-            <div className="min-w-0 space-y-8">
+            <div className="min-w-0 space-y-8 empty:hidden">
               {phase === 'wrapUp' && summary && (
                 <ResultTable summary={summary} title={t('result.title')} />
               )}
@@ -308,7 +320,13 @@ export function EventManagementDashboard() {
                 <RegistrationCard event={event} now={now} overview={overview} />
               )}
               {phase === 'wrapUp' && canLead && (
-                <ClosingCard eventId={eventId} title={event.title} />
+                <ClosingCard
+                  eventId={eventId}
+                  title={event.title}
+                  // Without anything left the band offers it already
+                  again={!!current || items.available > items.released}
+                  cash={can('cashSummary')}
+                />
               )}
             </div>
           </div>

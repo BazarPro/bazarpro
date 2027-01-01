@@ -24,6 +24,7 @@ import type { VendorWithCalculations } from '../../../../../lib/api/types';
 import { useTranslation } from 'react-i18next';
 import { ItemsBack } from './ItemsBack';
 import { ReturnChecklist } from './ReturnChecklist';
+import { StickyActionBar } from '../../../../../components/ui/sticky-action-bar';
 
 /** "17:00" today, with the day when the bazaar goes on longer */
 function endTime(end: number) {
@@ -58,6 +59,8 @@ interface VendorSettlementProps {
   takesDonations?: boolean;
   /** Which cash register the money comes from */
   register?: ReactNode;
+  /** Several registers and none chosen yet: first say where the money comes from */
+  registerMissing?: boolean;
   /** Once it is done: on to the next seller */
   next?: ReactNode;
   soldCount: number;
@@ -95,6 +98,7 @@ export function VendorSettlement({
   soldItems = [],
   takesDonations = false,
   register,
+  registerMissing = false,
   next,
   soldCount,
   returnedCount,
@@ -134,7 +138,8 @@ export function VendorSettlement({
 
   const returnButton = onReturn && (
     <Button
-      variant="soft"
+      // The one thing to do here, unless a file for the bank waits to be booked
+      variant={vendor.pendingTransfer || vendor.paid ? 'soft' : 'default'}
       className="mt-4 h-auto min-h-10 whitespace-normal"
       disabled={isSubmitting || disconnected}
       onClick={() => void onReturn(donations.map((item) => item._id))}
@@ -273,7 +278,7 @@ export function VendorSettlement({
           <SettlementSums vendor={vendor} soldCount={soldCount} percent={commissionPercent} />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             {transfersPath && (
-              <Button asChild variant={pending ? 'default' : 'outline'} size="sm">
+              <Button asChild variant="outline" size="sm">
                 <Link to={transfersPath}>
                   {t(pending ? 'settle.bookFile' : 'settle.openTransfers')}
                   <ArrowRight aria-hidden className="h-4 w-4" />
@@ -303,7 +308,10 @@ export function VendorSettlement({
               {t('settle.running', { time: endTime(runningUntil) })}
             </p>
           )}
-          {unsoldItems.length > 0 && returnButton}
+          {unsoldItems.length > 0
+            ? returnButton
+            : // Nothing left at the table; the money follows by bank
+              next && <div className="mt-4">{next}</div>}
         </section>
         <ConfirmDialog
           open={confirmOpen}
@@ -344,6 +352,8 @@ export function VendorSettlement({
     });
   };
   const nothingDue = Math.abs(vendor.payout) <= 0.005;
+  // What buyers paid the seller at the item is no deduction: the seller has it already
+  const takenOff = vendor.totalRevenue - vendor.payout - vendor.receivedDirectly;
   const label = nothingDue
     ? t('settle.finishNothing')
     : t(owes ? 'settle.finishCollect' : 'settle.finishPayOut', { amount });
@@ -368,6 +378,17 @@ export function VendorSettlement({
           </p>
           <p className="text-sm text-muted-foreground">
             {t('settle.madeOf', { count: soldCount, amount: formatPrice(vendor.totalRevenue) })}
+            {/* Every seller asks where the rest went */}
+            {takenOff > 0.005 && (
+              <span className="block">
+                {t('settle.takenOff', { amount: formatPrice(takenOff) })}
+              </span>
+            )}
+            {vendor.receivedDirectly > 0.005 && (
+              <span className="block">
+                {t('settle.hasAlready', { amount: formatPrice(vendor.receivedDirectly) })}
+              </span>
+            )}
           </p>
           <details className="group mt-4 border-t border-foreground/10 pt-3">
             <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -416,18 +437,18 @@ export function VendorSettlement({
         </section>
       </div>
 
-      <div className="space-y-3">
-        {register}
+      <StickyActionBar variant="phone" className="sm:flex-col sm:items-start">
+        {!nothingDue && register}
         <Button
           size="lg"
           className="h-auto min-h-12 w-full whitespace-normal text-base sm:w-auto sm:px-8"
           loading={isSubmitting && !confirmOpen}
           onClick={() => (stillOnSale ? setConfirmOpen(true) : void settle())}
-          disabled={isSubmitting || disconnected}
+          disabled={isSubmitting || disconnected || (registerMissing && !nothingDue)}
         >
           {!isSubmitting && <Banknote className="h-5 w-5" />} {label}
         </Button>
-      </div>
+      </StickyActionBar>
 
       {/* Afterwards it can be taken back; only what is still on sale asks first */}
       <ConfirmDialog

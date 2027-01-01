@@ -19,7 +19,7 @@ import { spotsLeft } from '../../../../../components/participation/registrationT
 import { api } from '../../../../../lib/api/functions';
 import { useOptionalQuery } from '../../../../../lib/api/react';
 import type { Doc, EventOverview } from '../../../../../lib/api/types';
-import type { FiguresPhase, OrganizerStep } from '../../../../../lib/nextSteps';
+import { settleFigures, type FiguresPhase, type OrganizerStep } from '../../../../../lib/nextSteps';
 import { pendingChangesPath } from '../../../../../lib/pendingChanges';
 import { formatDateTimeDE } from '../../../../../lib/utils';
 import { formatBerlinTime } from '../../../../../shared/berlinTime';
@@ -94,7 +94,14 @@ export function OverviewTasks({
     (task) => !task.supplies && task.starts > now && task.starts - now <= SHIFT_SOON_MS
   );
   const { items } = overview;
-  const toReturn = items.available - items.released;
+  const settle = settleFigures(overview);
+  const { toReturn } = settle;
+  // What the band says already is not repeated below it
+  const inBand = {
+    applications: step === 'sellers' && overview.applications > 0,
+    transfer: step === 'settle' && settle.atTheTable === 0,
+    return: !step && settle.open === 0 && can('return'),
+  };
   const missing = overview.missingHelpers;
 
   const tasks: (Task | false)[] = [
@@ -107,13 +114,14 @@ export function OverviewTasks({
         text: provisional.reasons.join(' '),
         to: provisional.waiting > 0 ? pendingChangesPath(eventId) : `${base}/cash`,
       },
-    open > 0 && {
-      id: 'applications',
-      icon: Inbox,
-      title: t('waiting.applications', { count: open }),
-      text: t('waiting.applicationsText'),
-      to: `${base}/applications`,
-    },
+    open > 0 &&
+      !inBand.applications && {
+        id: 'applications',
+        icon: Inbox,
+        title: t('waiting.applications', { count: open }),
+        text: t('waiting.applicationsText'),
+        to: `${base}/applications`,
+      },
     open === 0 &&
       waitingList > 0 &&
       places > 0 && {
@@ -197,7 +205,8 @@ export function OverviewTasks({
         to: `${base}/volunteers?filter=confirm`,
       },
     over &&
-      toReturn > 0 && {
+      toReturn > 0 &&
+      !inBand.return && {
         id: 'return',
         icon: HandHelping,
         title: t('waiting.toReturn', { count: toReturn }),
@@ -205,7 +214,8 @@ export function OverviewTasks({
         to: `${base}/sellers?filter=return`,
       },
     over &&
-      (overview.toTransfer ?? 0) > 0 && {
+      settle.transfers > 0 &&
+      !inBand.transfer && {
         id: 'transfer',
         icon: Landmark,
         title: t('waiting.transfer', { count: overview.toTransfer }),
@@ -215,21 +225,19 @@ export function OverviewTasks({
     ...leftBehind.map((one): Task => ({ ...one, icon: one.icon ?? PackageOpen })),
   ];
   const shown = tasks.filter((task) => task !== false);
+  // "Nothing to do" below a band that names something to do would only confuse
+  if (shown.length === 0) return null;
 
   return (
     <section aria-labelledby="overview-tasks" data-testid="overview-tasks">
       <h2 id="overview-tasks" className="mb-2 text-xl font-extrabold">
         {t(phase === 'sale' ? 'waiting.now' : 'waiting.title')}
       </h2>
-      {shown.length === 0 ? (
-        <p className="border-y py-4 text-muted-foreground">{t('waiting.nothing')}</p>
-      ) : (
-        <LinkList>
-          {shown.map(({ id, ...task }) => (
-            <LinkRow key={id} data-testid={`task-${id}`} {...task} />
-          ))}
-        </LinkList>
-      )}
+      <LinkList>
+        {shown.map(({ id, ...task }) => (
+          <LinkRow key={id} data-testid={`task-${id}`} {...task} />
+        ))}
+      </LinkList>
     </section>
   );
 }

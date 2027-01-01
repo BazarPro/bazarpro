@@ -30,7 +30,6 @@
   },
   "mySales": {
     "title": "My sales",
-    "empty": "Nothing sold yet. As soon as an item is sold at the cash desk, it shows up here.",
     "yourNumber": "Your number {{number}} · ",
     "soldCount_one": "{{count}} item sold",
     "soldCount_other": "{{count}} items sold",
@@ -63,13 +62,27 @@
     "keptDirectlyInfo": "The buyer paid you directly; the commission went to the organizer.",
     "prepaid": "Item fee already paid",
     "payoutRounding": "Rounded",
-    "payoutRoundingInfo": "The organizer rounds cash payouts, so no small coins are needed."
+    "payoutRoundingInfo": "The organizer rounds cash payouts, so no small coins are needed.",
+    "emptyTitle": "Nothing sold yet",
+    "emptyText": "As soon as an item is sold at the checkout, it shows up here.",
+    "nothingYet": "Nothing sold yet.",
+    "toSettle": "Settled after the bazaar",
+    "onTheWay": "Transfer is on its way",
+    "soFar": "So far for you",
+    "soFarFees": "So far: fees"
   },
   "soFar": {
     "sold_one": "{{count}} item sold",
     "sold_other": "{{count}} items sold",
     "soldOf": "{{sold}} of {{total}} items sold",
     "nothingYet": "Nothing sold yet",
-    "short": "{{sold}} sold · {{amount}} €"
+    "short": "{{sold}} sold · you get €{{amount}}",
+    "shortPaid": "{{sold}} sold · €{{amount}} paid out",
+    "shortFee": "{{sold}} sold · €{{amount}} fee still to pay",
+    "shortFeePaid": "{{sold}} sold · fee paid",
+    "get": "You get",
+    "got": "Paid out",
+    "pay": "You pay",
+    "feePaid": "Fee paid"
   }
 }

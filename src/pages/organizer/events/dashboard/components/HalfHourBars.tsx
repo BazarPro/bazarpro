@@ -103,10 +103,14 @@ export function HalfHourBars({
             {day.slots.map((slot, index) => (
               <span key={slot.at} className="flex min-w-0 flex-1 justify-center">
                 {index % every === 0 && (
-                  <span className="w-0 whitespace-nowrap">
-                    <span className="-translate-x-1/2 inline-block">
-                      {formatBerlinTime(slot.at)}
-                    </span>
+                  <span
+                    className={cn(
+                      'flex w-0 whitespace-nowrap',
+                      // The last ones end at their bar: centred they stick out of the page
+                      index > day.slots.length * 0.8 ? 'justify-end' : 'justify-center'
+                    )}
+                  >
+                    {formatBerlinTime(slot.at)}
                   </span>
                 )}
               </span>
@@ -114,18 +118,21 @@ export function HalfHourBars({
           </div>
         </div>
       </div>
-      <table className="sr-only">
-        <caption>{t('live.perHalfHour')}</caption>
-        <tbody>
-          {day.slots.map((slot) => (
-            <tr key={slot.at}>
-              <th scope="row">{range(slot.at)}</th>
-              <td>{euro(slot.revenue)}</td>
-              <td>{t('cashiers.items', { count: slot.items })}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the width of sr-only and would widen the page */}
+      <div className="sr-only">
+        <table>
+          <caption>{t('live.perHalfHour')}</caption>
+          <tbody>
+            {day.slots.map((slot) => (
+              <tr key={slot.at}>
+                <th scope="row">{range(slot.at)}</th>
+                <td>{euro(slot.revenue)}</td>
+                <td>{t('cashiers.items', { count: slot.items })}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

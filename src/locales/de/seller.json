@@ -12,8 +12,8 @@
     "discountSaved": "Rabatt erfolgreich aktualisiert",
     "saveFailed": "Fehler beim Speichern",
     "productsUpdated": "Artikel aktualisiert",
-    "selected_one": "Artikel ausgewählt",
-    "selected_other": "Artikel ausgewählt",
+    "selected_one": "{{count}} Artikel ausgewählt",
+    "selected_other": "{{count}} Artikel ausgewählt",
     "selectAll": "Alle auswählen",
     "selectNone": "Auswahl aufheben",
     "labelsPdf": "Etiketten als PDF",
@@ -152,7 +152,7 @@
     "editTitle": "Artikel bearbeiten",
     "newTitle": "Neuen Artikel erstellen",
     "saveChanges": "Änderungen speichern",
-    "create": "Artikel erstellen",
+    "create": "Speichern",
     "delete": "Artikel löschen",
     "deleteAction": "Löschen",
     "name": "Titel *",
@@ -188,7 +188,7 @@
     "ended": "(Beendet)",
     "eventsLater": "Du kannst den Artikel auch später einem Basar zuordnen. Wer seinen Link oder das Etikett hat, kann ihn trotzdem ansehen.",
     "imageRequiredFor": "Für {{events}} ist mindestens ein Bild nötig",
-    "createAndNext": "Erstellen & weiterer Artikel",
+    "createAndNext": "Speichern und nächster Artikel",
     "createdNext": "„{{title}}“ erstellt. Du kannst direkt das nächste anlegen.",
     "imagesOptional": "Bilder (optional)",
     "photoRequiredBy": "Bei {{events}} braucht jeder Artikel ein Foto.",
@@ -207,8 +207,11 @@
     "detailsHint": "Beschreibung, Zustand, Verhandeln",
     "priceHint": "0 € heißt: zu verschenken.",
     "priceRequired": "Bitte einen Preis eingeben",
-    "createShort": "Erstellen",
-    "createAndNextShort": "+ Weiterer Artikel"
+    "createShort": "Speichern",
+    "createAndNextShort": "Speichern & nächster",
+    "youGet": "Dir bleiben {{amount}} €, wenn der Artikel verkauft wird. {{fee}} € gehen an den Veranstalter.",
+    "youGetAll": "Der volle Preis geht an dich.",
+    "feesAbovePrice": "Die Gebühren ({{fee}} €) sind höher als der Preis."
   },
   "complete": {
     "title": "Artikel ergänzen ({{step}} von {{total}})",
@@ -324,7 +327,7 @@
   },
   "inbox": {
     "title": "Meine Basare",
-    "text": "Nachrichten vom Veranstalter und deine Einstellungen für jeden Basar",
+    "text": "Termine, Nachrichten und deine Angaben für jeden Basar",
     "none": "Noch kein Basar",
     "noneText": "Sobald du bei einem Basar mitmachst, findest du hier seine Nachrichten und deine Einstellungen.",
     "missing": "Hier machst du nicht mit",
@@ -334,7 +337,7 @@
     "helping": "du hilfst mit",
     "over": "vorbei",
     "messages": "Nachrichten",
-    "settings": "Einstellungen",
+    "settings": "Deine Angaben",
     "onlyYou": "Nur für dich",
     "fromTeam": "Vom Veranstalter",
     "toHelpers": "Vom Veranstalter an die Helfer",
@@ -347,7 +350,8 @@
       "label": "Noch offen",
       "payout": "Bar oder Überweisung wählen",
       "slots": "Zeitfenster buchen"
-    }
+    },
+    "helpingTab": "Mithelfen"
   },
   "rejections": {
     "title_one": "Ein Artikel nicht abgegeben",

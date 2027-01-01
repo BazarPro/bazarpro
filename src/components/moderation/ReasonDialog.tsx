@@ -20,6 +20,8 @@ interface ReasonDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  /** Red for what hides, blocks or deletes; off where a report is only closed */
+  destructive?: boolean;
   /** Receives the trimmed reason; the dialog closes when it resolves. */
   onConfirm: (reason: string) => Promise<void>;
   successMessage: string;
@@ -39,6 +41,7 @@ export function ReasonDialog({
   title,
   description,
   confirmLabel,
+  destructive = true,
   onConfirm,
   successMessage,
   reasonHint,
@@ -90,7 +93,7 @@ export function ReasonDialog({
             {t('actions.cancel', { ns: 'common' })}
           </Button>
           <Button
-            variant="destructive"
+            variant={destructive ? 'destructive' : 'default'}
             onClick={submit}
             disabled={reason.trim().length < 5 || isSaving}
           >

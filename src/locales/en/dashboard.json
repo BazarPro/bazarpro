@@ -41,12 +41,12 @@
     },
     "registered": "Registered for the bazaar",
     "products": "Add items",
-    "labels": "Print labels and hand in",
-    "labelsDirect": "Print labels and bring them to setup",
+    "labels": "Print labels",
+    "labelsDirect": "Bring your items for the setup",
     "labelsText": "The organizer tells you when to hand in",
     "labelsTextDirect": "The organizer will tell you when setup is",
-    "dropoff": "Drop-off from {{date}}",
-    "setup": "Setup from {{date}}",
+    "dropoff": "Hand-in: {{date}}",
+    "setup": "Setup: {{date}}",
     "payout": "Sale and payout",
     "payoutDirect": "Sales and settlement",
     "now": "Due now",
@@ -59,13 +59,40 @@
       "moreProducts": "See your items",
       "labels": "Print labels",
       "payout": "See your sales",
-      "anotherProduct": "Add an item"
+      "anotherProduct": "Add an item",
+      "handIn": "See the date",
+      "collect": "See the statement",
+      "toBazaar": "To the bazaar",
+      "myItems": "See my items",
+      "choosePayout": "Choose payout"
     },
     "short": {
       "register": "Sign-up",
       "products": "Items",
-      "labels": "Labels",
-      "payout": "Sale"
-    }
+      "labels": "Hand-in",
+      "payout": "Sale",
+      "fee": "Fee",
+      "money": "Payout",
+      "pickup": "Pickup"
+    },
+    "handIn": "Hand in your items",
+    "pickup": "Pickup: {{date}}",
+    "collect": "Pick up your money and leftover items",
+    "payFee": "Pay your remaining fee",
+    "collectMoney": "Pick up your money",
+    "collectItems": "Pick up your remaining items",
+    "payoutOpen": "Your payout is still open",
+    "onTheWay": "Your money is on its way",
+    "onSale": "Your items are on sale",
+    "allHandedIn": "Everything handed in",
+    "saleFrom": "Sale from {{date}}",
+    "pickupOver": "The pickup time is over. Ask the organizer.",
+    "pickupUnknown": "Ask the organizer when you can pick it up."
+  },
+  "stillOpen": {
+    "money": "Still open: {{amount}} € from {{event}}",
+    "fee": "Still to pay: {{amount}} € in fees from {{event}}",
+    "items": "Still to pick up: remaining items from {{event}}",
+    "onTheWay": "{{amount}} € from {{event}} are on their way to you"
   }
 }

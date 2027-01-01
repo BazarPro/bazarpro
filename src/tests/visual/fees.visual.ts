@@ -41,7 +41,7 @@ test('settlement with a least commission', async ({ page }) => {
   await page.getByRole('link', { name: 'Hanna Händler' }).filter({ visible: true }).click();
   await page.waitForURL(/\/sellers\/[^/]+$/);
   await page.goto(page.url().replace('/sellers/', '/settle/'));
-  await page.getByText('Was wurde verkauft?').click();
+  await page.getByText('Verkaufte Artikel und Abzüge').click();
   await expect(page.getByText(/^Provision \(/)).toBeVisible();
   await snap(page, 'fees-settlement');
 });

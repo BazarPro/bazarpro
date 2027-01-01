@@ -87,7 +87,8 @@ export function InfoTip({
           setPinned(false);
         }}
         className={cn(
-          'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // The edge around it can be tapped as well: 20 px are too few for a finger
+          "relative after:absolute after:-inset-y-3 after:-left-3 after:right-0 after:content-[''] inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           open && 'bg-primary/10 text-primary',
           className
         )}

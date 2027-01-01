@@ -8,10 +8,11 @@ import { useEventAccess } from '../../hooks/useEventAccess';
 import type { Id } from '../../lib/api/types';
 import { cn } from '../../lib/utils';
 import { TeamScanner } from '../scanner/LazyTeamScanner';
+import { useDeskScan } from '../scanner/useDeskScan';
 import { isActivePage, useNavigation, type NavItem } from './useNavigation';
 
 const TAB_CLASS =
-  'relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+  'relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[0.75rem] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /**
  * On phones: the main pages one tap away with the thumb, the rest behind "Menü". Whoever runs
@@ -98,12 +99,13 @@ function ScanTab({ eventId }: { eventId: Id<'events'> }) {
   const { t } = useTranslation();
   const { canManage } = useEventAccess(eventId);
   const [open, setOpen] = useState(false);
+  const deskScan = useDeskScan();
   if (!canManage) return null;
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={deskScan ?? (() => setOpen(true))}
         aria-label={t('header.scan')}
         data-testid="tab-scan"
         className={TAB_CLASS}

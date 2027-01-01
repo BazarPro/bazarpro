@@ -55,9 +55,7 @@ test.describe('role permissions', () => {
     // The step names what is sold
     await expect(sellerPage.getByRole('link', { name: /Verkauf\b.*:/ })).toContainText('verkauft');
     await sellerPage.goto(`/events/view/${eventId}/cash`);
-    await expect(
-      sellerPage.getByRole('heading', { name: 'Abrechnung', exact: true })
-    ).toBeVisible();
+    await expect(sellerPage.getByTestId('cash-band')).toContainText('in der Kasse sein');
 
     await sellerPage.goto(`/events/view/${eventId}/settings`);
     // Helpers read the settings, only the organizer changes them
@@ -68,9 +66,9 @@ test.describe('role permissions', () => {
 
     await page.goto(`/events/view/${eventId}/settings`);
     await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
-    // The organizer gets the save bar: without a change saved already, so the button waits
+    // The organizer gets the save bar: without a change there is nothing to press
     await expect(page.getByTestId('form-saved')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Basar löschen' })).toBeEnabled();
 
     await sellerContext.close();

@@ -85,14 +85,14 @@ describe('VendorSettlement: intake fee', () => {
     expect(screen.getByText('Artikelgebühr (4 × 3,00 €)')).toBeTruthy();
     expect(screen.getByText('−12,00 €')).toBeTruthy();
     expect(within(screen.getByTestId('settle-amount')).getAllByText('33,00 €')).not.toHaveLength(0);
-    expect(screen.getByRole('button', { name: '33,00 € ausgezahlt' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ja, 33,00 € ausgezahlt' })).toBeTruthy();
   });
 
   it('is paid by the seller when the sales do not cover it', () => {
     renderOpen(-7);
     expect(screen.getByText('Artikelgebühr kassieren')).toBeTruthy();
     expect(screen.getByText('Erika Muster zahlt')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '7,00 € kassiert' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ja, 7,00 € kassiert' })).toBeTruthy();
   });
 
   it('taking back a settlement where the seller paid returns the money', () => {
@@ -200,13 +200,13 @@ describe('VendorSettlement: while the bazaar runs, and back again (#411)', () =>
       />
     );
     const { rerender } = render(settlement(Date.now() + 3_600_000));
-    fireEvent.click(screen.getByRole('button', { name: '20,00 € ausgezahlt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
     const dialog = screen.getByRole('alertdialog');
     expect(within(dialog).getByText(/Der Basar läuft/)).toBeTruthy();
     expect(onSettle).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     rerender(settlement());
-    fireEvent.click(screen.getByRole('button', { name: '20,00 € ausgezahlt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(onSettle).toHaveBeenCalledOnce());
   });
@@ -335,7 +335,8 @@ describe('VendorSettlement: what does not go back (#423)', () => {
   };
   const reasons = (title: string) =>
     within(screen.getByRole('group', { name: `Warum geht „${title}“ nicht zurück?` }));
-  const settle = () => fireEvent.click(screen.getByRole('button', { name: '20,00 € ausgezahlt' }));
+  const settle = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
 
   it('books what was left here, cannot be found or turned up again', async () => {
     const onSettle = show(true);

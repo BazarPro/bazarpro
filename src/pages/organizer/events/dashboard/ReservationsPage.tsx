@@ -46,7 +46,12 @@ export function ReservationsPage() {
     (reservation) => reservation.packedAt && reservation.closedAs !== 'pickedUp'
   );
   const card = (reservation: TeamReservation) => (
-    <ReservationCard key={reservation._id} reservation={reservation} maySell={can('sale')} />
+    <ReservationCard
+      key={reservation._id}
+      reservation={reservation}
+      maySell={can('sale')}
+      next={reservation === toPack[0]}
+    />
   );
 
   const print = async () => {
@@ -160,10 +165,13 @@ function Section({
 function ReservationCard({
   reservation,
   maySell,
+  next,
 }: {
   reservation: TeamReservation;
   /** Taking something out of a reservation puts it on sale: as the backend decides */
   maySell: boolean;
+  /** The first one still to pack: the one yellow button */
+  next: boolean;
 }) {
   const { t } = useTranslation('organizer');
   const setPacked = useMutation(api.reservations.setPacked);
@@ -267,7 +275,7 @@ function ReservationCard({
       )}
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
         <Button
-          variant={packed ? 'outline' : 'default'}
+          variant={next ? 'default' : 'outline'}
           disabled={busy}
           onClick={() =>
             void run(() => setPacked({ reservationId: reservation._id, packed: !packed }))

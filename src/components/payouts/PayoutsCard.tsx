@@ -26,7 +26,7 @@ function Way({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4">
+    <div className="flex flex-col gap-3 border-t pt-4">
       <div className="flex items-start gap-3">
         <Icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 text-sm tabular-nums">

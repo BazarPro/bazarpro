@@ -29,7 +29,10 @@ export function PrepaidFee({
   const [undoOpen, setUndoOpen] = useState(false);
   const due = vendor.prepaidFeeDue ?? 0;
   const paid = vendor.prepaidFee ?? 0;
-  const { registerId } = useCashRegister(eventId, due > 0.005);
+  const { registerId, several } = useCashRegister(eventId, {
+    enabled: due > 0.005,
+    use: 'payout',
+  });
   const blocked = busy || disconnected;
 
   const onCollect = (method: PayoutMethod) =>
@@ -60,7 +63,7 @@ export function PrepaidFee({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={blocked}
+                disabled={blocked || (several && !registerId)}
                 onClick={() => onCollect('cash')}
               >
                 <Coins className="h-4 w-4" /> {t('prepaid.cash')}
@@ -77,7 +80,7 @@ export function PrepaidFee({
           }
         >
           {t('prepaid.text')}
-          <RegisterSelect eventId={eventId} className="mt-2" />
+          <RegisterSelect eventId={eventId} collecting className="mt-2" />
         </Notice>
       )}
       {paid > 0.005 && (

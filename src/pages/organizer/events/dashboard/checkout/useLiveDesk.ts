@@ -52,7 +52,7 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
   const { t } = useTranslation('organizer');
   const sell = useMutation(api.purchases.sellProducts);
   const connected = useConnected();
-  const { registerId } = useCashRegister(eventId);
+  const { registerId, several } = useCashRegister(eventId);
   // Product pages and seller IDs too, for a look at an item without internet
   const event = useQuery(api.events.getEvent, { id: eventId });
   useOfflinePreparation(eventId, event, true);
@@ -123,6 +123,7 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
   return {
     eventId,
     training: false,
+    registerMissing: several && !registerId,
     event,
     read,
     useItem,

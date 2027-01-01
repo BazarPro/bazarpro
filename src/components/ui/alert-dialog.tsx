@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import type { VariantProps } from 'class-variance-authority';
 
 import {
   dialogDescription,
@@ -100,14 +101,16 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
+  variant,
   loading = false,
   disabled,
   children,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action> & { loading?: boolean }) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
+  Pick<VariantProps<typeof buttonVariants>, 'variant'> & { loading?: boolean }) {
   return (
     <AlertDialogPrimitive.Action
-      className={cn(buttonVariants(), loading && loadingButtonClass, className)}
+      className={cn(buttonVariants({ variant }), loading && loadingButtonClass, className)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}

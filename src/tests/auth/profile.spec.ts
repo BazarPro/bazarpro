@@ -150,7 +150,7 @@ test.describe('profile page', () => {
       await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Basar löschen' }).click();
-      await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+      await page.getByRole('button', { name: 'Endgültig löschen' }).click();
       await expect(page.getByText('Dein erster Basar')).toBeVisible({
         timeout: 10000,
       });

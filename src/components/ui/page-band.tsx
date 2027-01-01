@@ -69,7 +69,8 @@ export function PageBand({
           <div className="mt-2 max-w-xl text-pretty text-white/85 sm:text-lg/relaxed">{text}</div>
         )}
         {actions && (
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          // White focus rings: the action colour can hardly be told from the band
+          <div className="mt-5 flex [--ring:#fff] flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             {actions}
           </div>
         )}

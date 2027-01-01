@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Notice } from '../../../../components/ui/notice';
+import { LinkList, LinkRow } from '../../../../components/ui/link-list';
+import { PageBand } from '../../../../components/ui/page-band';
 import { PageHeader } from '../../../../components/ui/page-header';
 import { useApiClient, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { openTransfers } from '../../../../lib/payouts';
@@ -11,15 +13,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
-import {
-  ArrowRight,
-  Banknote,
-  ChartColumn,
-  CloudUpload,
-  CreditCard,
-  Receipt,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, ChartColumn, CloudUpload, CreditCard, Receipt, Users } from 'lucide-react';
 import { formatPrice } from '../../../../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Progress } from '../../../../components/ui/progress';
@@ -31,6 +25,8 @@ import { SettlementExportCard } from './components/SettlementExportCard';
 import { PayoutsCard } from '../../../../components/payouts/PayoutsCard';
 import { SaleConflictsCard } from './components/SaleConflictsCard';
 import { PageSkeleton } from '../../../../components/ui/loading';
+import { useEventMoment } from '../../../../hooks/useEventMoment';
+import { useNowPassing } from '../../../../hooks/useNowPassing';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { RegistersSection } from '../../../../components/registers/RegistersSection';
 import { InfoTip } from '../../../../components/ui/info-tip';
@@ -89,6 +85,9 @@ export function CashReconciliationPage() {
       })
     : undefined;
 
+  const now = useNowPassing([event?.startDate, event && event.endDate + 1]);
+  const moment = useEventMoment(event ?? { startDate: 0, endDate: 0 }, now);
+
   if (isLoading) return <PageSkeleton className="pb-10" />;
   const receipts = (can('sale') || can('cashSummary')) && (
     <div className="flex flex-wrap gap-2">
@@ -124,7 +123,7 @@ export function CashReconciliationPage() {
       </div>
     );
   }
-  if (!summary) {
+  if (!summary || !event) {
     return <PageSkeleton className="pb-10" />;
   }
 
@@ -139,6 +138,7 @@ export function CashReconciliationPage() {
   const transferred = summary.totalTransferred ?? 0;
   // What was in the registers before the first sale
   const float = registers?.totalFloat ?? 0;
+  const severalRegisters = (registers?.registers.length ?? 0) > 1;
   const inTheBox = Math.round((summary.cashInHandSoll + float) * 100) / 100;
   // Card payments are on the account, payouts are in cash: the box may run short
   const cashShort = inTheBox < -0.005;
@@ -223,149 +223,128 @@ export function CashReconciliationPage() {
 
   return (
     <div className="page-wide space-y-6 pb-10">
-      <PageHeader title={t('cash.title')} actions={receipts} />
+      <PageBand
+        data-testid="cash-band"
+        eyebrow={`${t('cash.title')} · ${moment}`}
+        title={t(severalRegisters ? 'cash.bandTitleAll' : 'cash.bandTitle', {
+          amount: formatPrice(inTheBox),
+        })}
+        text={
+          <>
+            {asOf !== undefined && (
+              <p>
+                {t('checkout.offline.text', {
+                  time: new Date(asOf).toLocaleTimeString(dateLocale(), {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                })}
+              </p>
+            )}
+            {waiting.length > 0 && (
+              <div className="space-y-1 text-base font-medium">
+                <p className="flex items-start gap-2">
+                  <CloudUpload className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {t('cash.waiting', {
+                      count: waiting.length,
+                      amount: formatPrice(takings.cash),
+                    })}
+                    {takings.card > 0.005 &&
+                      ` ${t('cash.waitingCard', { amount: formatPrice(takings.card) })}`}
+                  </span>
+                </p>
+                <p className="pl-6">
+                  {t('cash.withWaiting', {
+                    amount: formatPrice(Math.round((inTheBox + takings.cash) * 100) / 100),
+                  })}
+                </p>
+              </div>
+            )}
+            {waiting.length === 0 && summary.vendorsTotalCount > 0 && (
+              <p>
+                {allPaid
+                  ? t('settlePage.allDone')
+                  : t('cash.progress', {
+                      paid: summary.vendorsPaidCount,
+                      total: summary.vendorsTotalCount,
+                    })}
+              </p>
+            )}
+          </>
+        }
+        actions={
+          can('payout') &&
+          !allPaid &&
+          !nothingToSettle &&
+          !waiting.length &&
+          summary.vendorsTotalCount > 0 && (
+            <Button asChild size="lg">
+              <Link to={toSettlePath}>
+                {t(atTheTable > 0 ? 'cash.settleNow' : 'transfers.title')}
+                <ArrowRight />
+              </Link>
+            </Button>
+          )
+        }
+      />
 
       {(can('sale') || can('payout')) && (
         <SaleConflictsCard eventId={eventId as Id<'events'>} canResolve={can('payout')} history />
       )}
+      {cashShort && (
+        <Notice variant="warning">{t('cash.cashShort', { amount: formatPrice(-inTheBox) })}</Notice>
+      )}
+      {waiting.length > 0 && (
+        <Notice
+          variant="warning"
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link to={pendingChangesPath(eventId!)}>{t('cash.showWaiting')}</Link>
+            </Button>
+          }
+        >
+          {t('cash.waitingFirst')}
+        </Notice>
+      )}
 
-      {/* The one figure that matters, how it splits up, and the one thing to do */}
-      <Card>
-        <CardContent className="grid grid-cols-1 gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start">
-          <div className="min-w-0 space-y-5">
-            {/* A container, so the big figure fits its width: five digits with large text */}
-            <div className="@container">
-              <p className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
-                <span>
-                  {t('cash.shouldBe')}{' '}
-                  {asOf !== undefined && (
-                    <span className="font-normal">
-                      ·{' '}
-                      {t('checkout.offline.text', {
-                        time: new Date(asOf).toLocaleTimeString(dateLocale(), {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }),
-                      })}
-                    </span>
-                  )}
+      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
+        {/* What the sum is made of, read like a receipt */}
+        <section aria-labelledby="cash-breakdown" className="min-w-0">
+          <h2 id="cash-breakdown" className="mb-2 flex items-center gap-1 text-xl font-extrabold">
+            {t('cash.breakdown')}
+            <InfoTip label={t('cash.howTitle')}>
+              <span className="block font-semibold">{t('cash.howTitle')}</span>
+              <span className="mt-1 block tabular-nums">
+                {t('cash.income', { count: summary.salesCount })}:{' '}
+                {formatPrice(summary.totalNetRevenue)} €
+                {summary.totalDirectSales > 0.005 &&
+                  ` · ${t('cash.directSales')}: −${formatPrice(summary.totalDirectSales - summary.totalDirectCommission)} €`}
+                {byCard &&
+                  ` · ${t('cash.card', { count: summary.cardSalesCount })}: −${formatPrice(cardRevenue)} €`}
+                {' · '}
+                {t('cash.paidOut')}: −{formatPrice(summary.totalPaidOut)} €
+                {transferred > 0.005 &&
+                  ` (${t('cash.transferredInfo', { amount: formatPrice(transferred) })})`}
+                {summary.totalFeesCollected > 0.005 &&
+                  ` · ${t('cash.feesCollectedIncome')}: +${formatPrice(summary.totalFeesCollected)} €`}
+                {(summary.totalPrepaidCash ?? 0) > 0.005 &&
+                  ` · ${t('cash.prepaidCash')}: +${formatPrice(summary.totalPrepaidCash!)} €`}
+              </span>
+              {summary.totalDiscounts > 0.005 && (
+                <span className="mt-1 block">
+                  {t('cash.discounts', {
+                    gross: formatPrice(summary.totalGrossRevenue),
+                    discounts: formatPrice(summary.totalDiscounts),
+                  })}
                 </span>
-                <InfoTip label={t('cash.howTitle')}>
-                  <span className="block font-semibold">{t('cash.howTitle')}</span>
-                  <span className="mt-1 block tabular-nums">
-                    {t('cash.income', { count: summary.salesCount })}:{' '}
-                    {formatPrice(summary.totalNetRevenue)} €
-                    {summary.totalDirectSales > 0.005 &&
-                      ` · ${t('cash.directSales')}: −${formatPrice(summary.totalDirectSales - summary.totalDirectCommission)} €`}
-                    {byCard &&
-                      ` · ${t('cash.card', { count: summary.cardSalesCount })}: −${formatPrice(cardRevenue)} €`}
-                    {' · '}
-                    {t('cash.paidOut')}: −{formatPrice(summary.totalPaidOut)} €
-                    {transferred > 0.005 &&
-                      ` (${t('cash.transferredInfo', { amount: formatPrice(transferred) })})`}
-                    {summary.totalFeesCollected > 0.005 &&
-                      ` · ${t('cash.feesCollectedIncome')}: +${formatPrice(summary.totalFeesCollected)} €`}
-                    {(summary.totalPrepaidCash ?? 0) > 0.005 &&
-                      ` · ${t('cash.prepaidCash')}: +${formatPrice(summary.totalPrepaidCash!)} €`}
-                  </span>
-                  {summary.totalDiscounts > 0.005 && (
-                    <span className="mt-1 block">
-                      {t('cash.discounts', {
-                        gross: formatPrice(summary.totalGrossRevenue),
-                        discounts: formatPrice(summary.totalDiscounts),
-                      })}
-                    </span>
-                  )}
-                  <span className="mt-1 block">{t('cash.allDesksOnline')}</span>
-                </InfoTip>
-              </p>
-              <p className="mt-1 flex items-center gap-3 whitespace-nowrap text-[min(2.25rem,11cqw)] font-extrabold tabular-nums sm:text-5xl">
-                <Banknote className="h-8 w-8 shrink-0 text-primary sm:h-10 sm:w-10" />
-                {formatPrice(inTheBox)} €
-              </p>
-              {waiting.length > 0 && (
-                <div className="mt-2 space-y-1 text-sm font-medium text-warning-soft-foreground">
-                  <p className="flex items-start gap-2">
-                    <CloudUpload className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      {t('cash.waiting', {
-                        count: waiting.length,
-                        amount: formatPrice(takings.cash),
-                      })}
-                      {takings.card > 0.005 &&
-                        ` ${t('cash.waitingCard', { amount: formatPrice(takings.card) })}`}
-                    </span>
-                  </p>
-                  <p className="pl-6">
-                    {t('cash.withWaiting', {
-                      amount: formatPrice(Math.round((inTheBox + takings.cash) * 100) / 100),
-                    })}
-                  </p>
-                </div>
               )}
-              {byCard && (
-                <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
-                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
-                  {t('cash.cardNote', { amount: formatPrice(cardRevenue) })}
-                </p>
-              )}
-            </div>
-            {cashShort && (
-              <Notice variant="warning">
-                {t('cash.cashShort', { amount: formatPrice(-inTheBox) })}
-              </Notice>
-            )}
-            {waiting.length > 0 && (
-              <Notice
-                variant="warning"
-                action={
-                  <Button asChild size="sm" variant="outline">
-                    <Link to={pendingChangesPath(eventId!)}>{t('cash.showWaiting')}</Link>
-                  </Button>
-                }
-              >
-                {t('cash.waitingFirst')}
-              </Notice>
-            )}
-            {/* The one thing to do here: pay the sellers still waiting */}
-            {can('payout') &&
-              !allPaid &&
-              !nothingToSettle &&
-              !waiting.length &&
-              summary.vendorsTotalCount > 0 && (
-                // How many are open as a small badge, so the words stay on one line on
-                // phones; with large text it wraps, rounded less so two lines do not look squeezed
-                <Button
-                  asChild
-                  size="lg"
-                  className="h-auto min-h-11 whitespace-normal max-sm:w-full max-sm:rounded-2xl"
-                >
-                  <Link to={toSettlePath}>
-                    {/* Phones: room for the words and the count on one line */}
-                    <Users className="h-5 w-5 max-sm:hidden" />
-                    {t(atTheTable > 0 ? 'cash.settleNow' : 'transfers.title')}
-                    <span
-                      className="min-w-6 shrink-0 rounded-full bg-tag-foreground/15 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums"
-                      title={t('cash.openCount', { count: atTheTable || byTransfer })}
-                    >
-                      <span aria-hidden="true">{atTheTable || byTransfer}</span>
-                      <span className="sr-only">
-                        {t('cash.openCount', { count: atTheTable || byTransfer })}
-                      </span>
-                    </span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              )}
-          </div>
-
-          {/* What the sum is made of, read like a receipt */}
+              <span className="mt-1 block">{t('cash.allDesksOnline')}</span>
+            </InfoTip>
+          </h2>
           {/* Label and amount side by side; the amount moves below where words would break */}
-          <dl className="divide-y rounded-xl border bg-muted/40 text-sm tabular-nums">
-            <div className="px-4 py-2 text-xs font-semibold text-muted-foreground">
-              {t('cash.breakdown')}
-            </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+          <dl className="divide-y border-y tabular-nums">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
               <dt>
                 {t('cash.pending')}
                 {(summary.totalPendingTransfer ?? 0) > 0.005 && (
@@ -380,7 +359,7 @@ export function CashReconciliationPage() {
                 {formatPrice(summary.totalPendingPayout)} €
               </dd>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
               <dt>
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="text-muted-foreground">
@@ -408,7 +387,7 @@ export function CashReconciliationPage() {
               </dd>
             </div>
             {collecting && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 text-warning-soft-foreground">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3 text-warning-soft-foreground">
                 <dt>
                   <span aria-hidden="true" className="mr-1">
                     −
@@ -421,7 +400,7 @@ export function CashReconciliationPage() {
               </div>
             )}
             {byCard && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
                 <dt>
                   <span aria-hidden="true" className="mr-1 text-muted-foreground">
                     −
@@ -434,7 +413,7 @@ export function CashReconciliationPage() {
               </div>
             )}
             {transferred > 0.005 && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
                 <dt>
                   <span aria-hidden="true" className="mr-1 text-muted-foreground">
                     +
@@ -453,18 +432,38 @@ export function CashReconciliationPage() {
               <Line sign="−" label={t('cash.prepaidToAccount')} amount={prepaidToAccount} />
             )}
             {float > 0.005 && <Line sign="+" label={t('registers.float')} amount={float} />}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-semibold">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-t-foreground py-3 text-lg font-bold">
               <dt>
                 <span aria-hidden="true" className="mr-1 text-muted-foreground">
                   =
                 </span>
-                {t('cash.shouldBe')}
+                {t(severalRegisters ? 'cash.shouldBeAll' : 'cash.shouldBe')}
               </dt>
-              <dd className="ml-auto whitespace-nowrap text-base">{formatPrice(inTheBox)} €</dd>
+              <dd className="ml-auto whitespace-nowrap">{formatPrice(inTheBox)} €</dd>
             </div>
           </dl>
-        </CardContent>
-      </Card>
+          {byCard && (
+            <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+              <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
+              {t('cash.cardNote', { amount: formatPrice(cardRevenue) })}
+            </p>
+          )}
+        </section>
+        <LinkList>
+          <LinkRow
+            icon={ChartColumn}
+            title={t('live.title')}
+            text={t('cash.liveText')}
+            to={`/events/view/${eventId}/live`}
+          />
+          <LinkRow
+            icon={Receipt}
+            title={t('receipts.title')}
+            text={t('cash.receiptsText')}
+            to={`/events/view/${eventId}/receipts`}
+          />
+        </LinkList>
+      </div>
 
       {can('payout') ? (
         <PayoutsCard
@@ -489,17 +488,19 @@ export function CashReconciliationPage() {
           </CardContent>
         </Card>
       )}
-      <RegistersSection eventId={eventId as Id<'events'>} />
+      <div id="registers" className="scroll-mt-24">
+        <RegistersSection eventId={eventId as Id<'events'>} />
+      </div>
       <CashiersCard eventId={eventId as Id<'events'>} />
-      {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
 
       {/* Both list the sellers with name, address and revenue */}
       {can('sellerData') && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div id="export" className="grid scroll-mt-24 gap-6 md:grid-cols-2">
           <SettlementExportCard eventId={eventId as Id<'events'>} incomplete={waiting.length > 0} />
           <ProofOfOffersCard eventId={eventId as Id<'events'>} />
         </div>
       )}
+      {event && <ComparisonCard eventId={event._id} startDate={event.startDate} />}
     </div>
   );
 }
@@ -507,7 +508,7 @@ export function CashReconciliationPage() {
 /** One more line of what the sum is made of */
 function Line({ sign, label, amount }: { sign: '+' | '−'; label: string; amount: number }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-3">
       <dt>
         <span aria-hidden="true" className="mr-1 text-muted-foreground">
           {sign}

@@ -163,7 +163,7 @@ async function createProductWithEvent(
   await eventRow.click();
   await expect(eventRow.locator('[data-slot="checkbox"]')).toHaveAttribute('data-state', 'checked');
 
-  await page.getByRole('button', { name: 'Artikel erstellen' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.waitForURL('**/my-products', { timeout: 60000 });
 }
 

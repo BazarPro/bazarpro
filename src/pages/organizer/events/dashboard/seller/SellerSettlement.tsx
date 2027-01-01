@@ -47,7 +47,7 @@ export function SellerSettlement({
   );
   const seller = { eventId, vendorUserId: vendor._id };
   const setMissing = useMutation(api.eventProducts.setMissing);
-  const { registerId } = useCashRegister(eventId);
+  const { registerId, several } = useCashRegister(eventId, { use: 'payout' });
   const takesDonations = !!event && resolveEventFeatures(event).donations;
   const listing = (id: string) => items.find((item) => item._id === id)?.eventProductId;
 
@@ -85,7 +85,8 @@ export function SellerSettlement({
             price: item.pendingPaid ?? item.sale?.totalAmount ?? item.price,
           }))}
         takesDonations={takesDonations}
-        register={<RegisterSelect eventId={eventId} />}
+        register={<RegisterSelect eventId={eventId} collecting={vendor.payout < -0.005} />}
+        registerMissing={several && !registerId}
         next={next}
         onSettle={async ({ donated, left, missing, found }) => {
           await run(async () => {

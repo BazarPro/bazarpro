@@ -7,6 +7,7 @@ import { SettingsPage } from './SettingsPage';
 
 vi.mock('../../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useOptionalQuery: () => undefined,
   useMutation: () => vi.fn(),
   useApiClient: () => ({}),
   useAuthState: () => ({ isLoading: false, isAuthenticated: true }),
@@ -72,12 +73,9 @@ describe('settings of a bazaar that is over', () => {
     expect(screen.queryByText('Bürgerhalle')).not.toBeInTheDocument();
   });
 
-  it('offers to delete the bazaar only in the first tab', () => {
+  it('offers no deletion any more: the backend refuses it after the end', () => {
     mockEndedBazaar();
-    renderAt('/events/view/event1/settings?tab=fees');
+    renderAt('/events/view/event1/settings');
     expect(screen.queryByRole('button', { name: 'Basar löschen' })).not.toBeInTheDocument();
-
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Termin & Ort' }));
-    expect(screen.getByRole('button', { name: 'Basar löschen' })).toBeInTheDocument();
   });
 });

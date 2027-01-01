@@ -30,7 +30,6 @@
   },
   "mySales": {
     "title": "Meine Verkäufe",
-    "empty": "Noch nichts verkauft. Sobald ein Artikel an der Kasse verkauft ist, steht er hier.",
     "yourNumber": "Deine Nummer {{number}} · ",
     "soldCount_one": "{{count}} Artikel verkauft",
     "soldCount_other": "{{count}} Artikel verkauft",
@@ -63,13 +62,27 @@
     "keptDirectlyInfo": "Der Käufer hat dich direkt bezahlt; die Provision ging an den Veranstalter.",
     "prepaid": "Artikelgebühr schon bezahlt",
     "payoutRounding": "Gerundet",
-    "payoutRoundingInfo": "Der Veranstalter rundet Auszahlungen in bar, damit keine Centmünzen nötig sind."
+    "payoutRoundingInfo": "Der Veranstalter rundet Auszahlungen in bar, damit keine Centmünzen nötig sind.",
+    "emptyTitle": "Noch nichts verkauft",
+    "emptyText": "Sobald ein Artikel an der Kasse verkauft ist, steht er hier.",
+    "nothingYet": "Noch nichts verkauft.",
+    "toSettle": "Wird nach dem Basar abgerechnet",
+    "onTheWay": "Überweisung ist unterwegs",
+    "soFar": "Stand jetzt für dich",
+    "soFarFees": "Stand jetzt: Gebühren"
   },
   "soFar": {
     "sold_one": "{{count}} Artikel verkauft",
     "sold_other": "{{count}} Artikel verkauft",
     "soldOf": "{{sold}} von {{total}} Artikeln verkauft",
     "nothingYet": "Noch nichts verkauft",
-    "short": "{{sold}} verkauft · {{amount}} €"
+    "short": "{{sold}} verkauft · du bekommst {{amount}} €",
+    "shortPaid": "{{sold}} verkauft · {{amount}} € ausgezahlt",
+    "shortFee": "{{sold}} verkauft · noch {{amount}} € Gebühr zu zahlen",
+    "shortFeePaid": "{{sold}} verkauft · Gebühr bezahlt",
+    "get": "Du bekommst",
+    "got": "Ausgezahlt",
+    "pay": "Du zahlst",
+    "feePaid": "Gebühr bezahlt"
   }
 }

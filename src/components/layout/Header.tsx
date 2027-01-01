@@ -42,6 +42,7 @@ import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { useEventAccess } from '../../hooks/useEventAccess';
 import { DemoToolsButton } from '../demo/DemoTools';
 import { TeamScanner } from '../scanner/LazyTeamScanner';
+import { useDeskScan } from '../scanner/useDeskScan';
 import type { Id } from '../../lib/api/types';
 import { runtimeConfig } from '../../lib/runtimeConfig';
 import { START_PATHS } from '../../lib/startTargets';
@@ -139,6 +140,7 @@ function ScanButton({ eventId }: { eventId: Id<'events'> }) {
   const { t } = useTranslation();
   const { canManage } = useEventAccess(eventId);
   const [open, setOpen] = useState(false);
+  const deskScan = useDeskScan();
   if (!canManage) return null;
   return (
     <>
@@ -146,7 +148,7 @@ function ScanButton({ eventId }: { eventId: Id<'events'> }) {
         variant="ghost"
         size="icon"
         className="hidden lg:inline-flex"
-        onClick={() => setOpen(true)}
+        onClick={deskScan ?? (() => setOpen(true))}
         title={t('header.scan')}
         aria-label={t('header.scan')}
         data-testid="header-scan"

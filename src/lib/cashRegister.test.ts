@@ -50,6 +50,17 @@ describe('the cash register of this device', () => {
     expect(again.current.registerId).toBeUndefined();
   });
 
+  it('pays out from another register without moving the sales', () => {
+    registers = [register('1'), register('2')];
+    chooseRegister(bazaar, '1' as Id<'cashRegisters'>);
+    const payout = () =>
+      renderHook(() => useCashRegister(bazaar, { use: 'payout' })).result.current.registerId;
+    expect(payout()).toBe('1');
+    chooseRegister(bazaar, '2' as Id<'cashRegisters'>, 'payout');
+    expect(payout()).toBe('2');
+    expect(mount().current.registerId).toBe('1');
+  });
+
   it('says when somebody else took it over since', () => {
     chooseRegister(bazaar, '1' as Id<'cashRegisters'>);
     const holder = { holder: 'Ben', mine: false };

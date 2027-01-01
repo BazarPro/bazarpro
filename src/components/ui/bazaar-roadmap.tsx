@@ -1,13 +1,14 @@
 import { Check } from 'lucide-react';
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 import type { NextStep } from './next-steps';
 
 /**
  * The stops of a bazaar: done ones with a tick, the one due now in tag yellow, ones left
- * behind with a dashed yellow edge, the rest outlined. Every stop leads to its page. On
- * phones only the stop due now shows its name.
+ * behind with a dashed edge, the rest outlined. Every stop leads to its page. On
+ * phones only the stop due now shows its name, and a line below names what was left open.
  */
 export function BazaarRoadmap({
   steps,
@@ -20,8 +21,12 @@ export function BazaarRoadmap({
   /** For screen readers at the stop due now, e.g. "Jetzt dran" */
   nowLabel: string;
 }) {
+  const { t } = useTranslation('common');
   const currentIndex = steps.findIndex((step) => step.current);
   const width = 100 / steps.length;
+  const isBehind = (step: NextStep, index: number) =>
+    currentIndex >= 0 && index < currentIndex && !step.done && !step.lapsed;
+  const behindNames = steps.filter(isBehind).map((step) => step.short ?? step.title);
   const headingId = useId();
   return (
     <nav aria-labelledby={headingId}>
@@ -46,7 +51,7 @@ export function BazaarRoadmap({
         ))}
         {steps.map((step, index) => {
           const Icon = step.icon;
-          const behind = currentIndex >= 0 && index < currentIndex && !step.done && !step.lapsed;
+          const behind = isBehind(step, index);
           const content = (
             <>
               <span
@@ -58,7 +63,8 @@ export function BazaarRoadmap({
                     'border-primary bg-primary text-primary-foreground group-hover:ring-primary/20',
                   step.current &&
                     'border-tag bg-tag text-tag-foreground ring-4 ring-tag/30 group-hover:ring-tag/60',
-                  behind && 'border-dashed border-tag text-foreground group-hover:ring-tag/30',
+                  behind &&
+                    'border-dashed border-warning-soft-foreground text-warning-soft-foreground group-hover:ring-warning-soft-foreground/20',
                   !step.done &&
                     !step.current &&
                     !behind &&
@@ -92,7 +98,12 @@ export function BazaarRoadmap({
                 >
                   {step.short ?? step.title}
                 </span>
-                {step.current && <span className="sr-only"> ({nowLabel})</span>}
+                {(step.current || step.done || behind) && (
+                  <span className="sr-only">
+                    {' '}
+                    ({step.current ? nowLabel : t(step.done ? 'roadmap.done' : 'roadmap.open')})
+                  </span>
+                )}
                 {/* The figures stand in the band above; here only for screen readers */}
                 {step.text && (
                   <>
@@ -120,6 +131,11 @@ export function BazaarRoadmap({
           );
         })}
       </ol>
+      {behindNames.length > 0 && (
+        <p className="mt-3 text-center text-sm text-warning-soft-foreground sm:hidden" aria-hidden>
+          {t('roadmap.stillOpen', { steps: behindNames.join(', ') })}
+        </p>
+      )}
     </nav>
   );
 }

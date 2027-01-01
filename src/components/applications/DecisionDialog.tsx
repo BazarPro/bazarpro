@@ -73,6 +73,7 @@ export function DecisionDialog({
         </>
       }
       confirmLabel={t(`applications.${shown}.confirm`)}
+      destructive={shown === 'decline'}
       loading={saving}
       disabled={count === 0}
       onConfirm={(event) => {

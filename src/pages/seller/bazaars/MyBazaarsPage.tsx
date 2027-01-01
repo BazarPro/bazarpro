@@ -13,8 +13,8 @@ import { useMyBazaars, type MyBazaar } from '../../../hooks/useMyBazaars';
 import { api } from '../../../lib/api/functions';
 import { useQuery } from '../../../lib/api/react';
 import { myBazaarPath } from '../../../lib/myBazaarPath';
-import { soldSoFar, type SoldSoFar } from '../../../lib/soldSoFar';
-import { cn, formatDateDE, formatPrice } from '../../../lib/utils';
+import { soldSoFar, soldText, type SoldSoFar } from '../../../lib/soldSoFar';
+import { cn, formatDateDE } from '../../../lib/utils';
 import { useInstanceConfig } from '../../../hooks/useInstanceConfig';
 import { BazaarInbox } from './BazaarInbox';
 
@@ -127,7 +127,7 @@ function BazaarRow({
   soFar?: SoldSoFar;
   active: boolean;
 }) {
-  const { t } = useTranslation(['events', 'seller', 'sales']);
+  const { t } = useTranslation(['events', 'seller']);
   const { event, seller, exclusion, unread } = bazaar;
   const over = event.endDate < Date.now();
   const state = exclusion
@@ -169,7 +169,7 @@ function BazaarRow({
           </span>
           {!!soFar?.sold && (
             <span className="block text-xs font-medium text-success-soft-foreground tabular-nums">
-              {t('sales:soFar.short', { sold: soFar.sold, amount: formatPrice(soFar.revenue) })}
+              {soldText(soFar)}
             </span>
           )}
         </span>

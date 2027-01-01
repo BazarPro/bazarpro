@@ -138,7 +138,7 @@
     "remove": "Remove picture {{number}}",
     "processingFailed": "At least one picture could not be processed.",
     "drop": "Drop picture here",
-    "choose": "Upload or drag here",
+    "choose": "Add a photo",
     "rejected": "Some files were rejected. JPG, PNG and WEBP are allowed."
   },
   "pagination": {
@@ -320,5 +320,10 @@
     "conflicts_other": "{{count}} items could not be booked – see settlement."
   },
   "dismissNotice": "Close notice",
-  "breadcrumbs": "You are here"
+  "breadcrumbs": "You are here",
+  "roadmap": {
+    "done": "done",
+    "open": "still open",
+    "stillOpen": "Still open: {{steps}}"
+  }
 }

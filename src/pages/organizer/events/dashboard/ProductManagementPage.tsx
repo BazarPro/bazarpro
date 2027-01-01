@@ -1,3 +1,4 @@
+import { PageHeader } from '../../../../components/ui/page-header';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes,
@@ -271,9 +272,7 @@ export function ProductManagementPage() {
       {intake.blocked && <IntakeOfflineNotice />}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {t('products.title')}
-          </h1>
+          <PageHeader title={t('products.title')} />
           {changes.count > 0 && (
             <details
               ref={pendingPanel}
@@ -305,7 +304,8 @@ export function ProductManagementPage() {
               />
               {localSearchTerm && (
                 <button
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  type="button"
+                  className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('products.clearSearch')}
                   onClick={() => {
                     writtenSearchTerm.current = '';

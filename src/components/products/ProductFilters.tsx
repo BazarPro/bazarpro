@@ -45,6 +45,8 @@ interface ProductFiltersProps {
   extraSortOptions?: { value: string; label: string }[];
   /** The sort order that is not counted as a chosen filter */
   defaultSort?: string;
+  /** The status that is not counted as a chosen filter */
+  defaultStatus?: string;
 }
 
 export function ProductFilters({
@@ -73,13 +75,17 @@ export function ProductFilters({
   onViewModeChange,
   extraSortOptions = [],
   defaultSort,
+  defaultStatus = 'all',
 }: ProductFiltersProps) {
   const { t } = useTranslation('product');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const hasAdvancedFilterSelection = useMemo(
     () =>
       (showEventFilter && filterEvent && filterEvent !== 'all') ||
-      (showStatusFilter && filterStatus && filterStatus !== 'all') ||
+      (showStatusFilter &&
+        filterStatus &&
+        filterStatus !== 'all' &&
+        filterStatus !== defaultStatus) ||
       (filterCategory && filterCategory !== 'all') ||
       (sortBy &&
         (defaultSort ? sortBy !== defaultSort : sortBy !== 'name' && sortBy !== 'discount')) ||
@@ -93,6 +99,7 @@ export function ProductFilters({
       filterCategory,
       sortBy,
       defaultSort,
+      defaultStatus,
       minPrice,
       maxPrice,
     ]

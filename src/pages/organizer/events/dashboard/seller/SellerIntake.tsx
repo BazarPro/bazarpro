@@ -174,7 +174,7 @@ export function SellerIntake({
             {running && counts.announced > 0 && !vendor.paid && (
               <Button
                 variant="outline"
-                className="h-11 gap-2"
+                className="h-11 gap-2 max-sm:order-last"
                 disabled={busy || disconnected}
                 onClick={() => setRejectOpen(true)}
               >
@@ -194,7 +194,8 @@ export function SellerIntake({
                 }
                 onClick={() => setAcceptOpen(true)}
               >
-                <CheckCircle2 className="h-5 w-5" /> {t('products.acceptAll')}
+                <CheckCircle2 className="h-5 w-5" />{' '}
+                {t('products.acceptAllConfirm', { count: counts.announced })}
               </Button>
             )}
           </div>

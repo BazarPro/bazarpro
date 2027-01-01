@@ -138,7 +138,7 @@
     "remove": "Bild {{number}} entfernen",
     "processingFailed": "Mindestens ein Bild konnte nicht verarbeitet werden.",
     "drop": "Bild hier ablegen",
-    "choose": "Hochladen oder hierher ziehen",
+    "choose": "Foto hinzufügen",
     "rejected": "Einige Dateien wurden abgelehnt. Erlaubt sind JPG, PNG und WEBP."
   },
   "pagination": {
@@ -320,5 +320,10 @@
     "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
   },
   "dismissNotice": "Hinweis schließen",
-  "breadcrumbs": "Du bist hier"
+  "breadcrumbs": "Du bist hier",
+  "roadmap": {
+    "done": "erledigt",
+    "open": "noch offen",
+    "stillOpen": "Noch offen: {{steps}}"
+  }
 }

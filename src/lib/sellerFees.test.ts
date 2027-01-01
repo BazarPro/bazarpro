@@ -305,11 +305,13 @@ describe('describeSellerSchedule', () => {
       title: 'Abgabe & Abholung',
       rows: [
         {
+          kind: 'dropoff',
           label: 'Abgabe',
           value: 'Donnerstag, 15. Oktober 2026, 17:00–19:00 Uhr (Pfarrheim)',
           until: Date.UTC(2026, 9, 15, 17),
         },
         {
+          kind: 'dropoff',
           label: 'Abgabe',
           value: 'Freitag, 16. Oktober 2026, 17:00–19:00 Uhr',
           until: Date.UTC(2026, 9, 16, 17),

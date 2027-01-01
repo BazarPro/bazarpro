@@ -40,6 +40,7 @@ export async function fillEventWizard(page: Page, input: EventFormInput) {
   await expect(page.getByRole('heading', { name: 'Artikel und Verkauf' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Wie wird verkauft?' })).toBeVisible();
   // Without a template every category is allowed: keep only the one asked for
+  await page.getByRole('button', { name: /^Kategorien & Services/ }).click();
   const categorySection = page.locator('section').filter({ hasText: 'Erlaubte Artikelkategorien' });
   await categorySection.getByRole('button', { name: 'Keine', exact: true }).click();
   await categorySection.getByText(input.category, { exact: true }).click();

@@ -173,7 +173,8 @@
     "selectNone": "Keine",
     "chosenAll": "alle",
     "chosenSome": "{{count}} von {{total}}",
-    "chosenSummary": "{{count}} von {{total}} Hauptkategorien gewählt"
+    "chosenSummary": "{{count}} von {{total}} Hauptkategorien gewählt",
+    "foldedHint": "Hier grenzt du ein, was Verkäufer anbieten dürfen."
   },
   "contact": {
     "title": "Kontakt & Finanzen",
@@ -602,12 +603,14 @@
     "reviewing": "Dein Basar wird geprüft. Das sollte nicht lange dauern – bitte hab einen Moment Geduld.",
     "delete": "Basar löschen",
     "deleteTitle": "Basar löschen",
-    "deleteText": "Diese Aktion kann nicht rückgängig gemacht werden. Alle Daten des Basars werden dauerhaft gelöscht.",
-    "deleteConfirm": "Löschen",
+    "deleteConfirm": "Endgültig löschen",
     "deleteHint": "Alle Daten des Basars werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
     "search": "Einstellung suchen",
     "searchPlaceholder": "Einstellung suchen, z. B. Rabatt",
-    "searchNone": "Keine Einstellung zu „{{query}}“ gefunden."
+    "searchNone": "Keine Einstellung zu „{{query}}“ gefunden.",
+    "deleteAsk": "„{{title}}“ löschen?",
+    "deleteCounts": "{{sellers}} und {{items}} werden mit gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteSales": "Das geht nicht mehr, weil schon etwas verkauft wurde."
   },
   "summary": {
     "active": "aktiv",
@@ -782,14 +785,15 @@
     },
     "regulars": "Stammverkäufer einladen",
     "work": {
-      "intake": "Annahme: {{count}}",
+      "intake": "Noch abzugeben: {{count}}",
       "fee": "Gebühr: {{amount}} €",
       "return": "Rückgabe: {{count}}",
-      "payOut": "Bar: {{amount}} €",
+      "payOut": "Bekommt bar: {{amount}} €",
       "collect": "Zahlt noch: {{amount}} €",
       "settle": "Abrechnung offen",
       "transfer": "Überweisung: {{amount}} €",
-      "onTheWay": "Überweisung läuft: {{amount}} €"
+      "onTheWay": "Überweisung läuft: {{amount}} €",
+      "announced": "Angemeldet: {{count}}"
     },
     "filter": {
       "label": "Nach offenen Aufgaben filtern",
@@ -814,7 +818,8 @@
     "addHelperHint": "Rechte in der App für jemanden, der schon dabei ist",
     "walkInHint": "Steht am Tisch und hat kein Handy dabei",
     "printList": "Verkäuferliste",
-    "printListHint": "Nummer, Name und Zahl der Artikel zum Abhaken"
+    "printListHint": "Nummer, Name und Zahl der Artikel zum Abhaken",
+    "more": "Mehr"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -883,16 +888,18 @@
     "transferredConfirm": "Ja, ist überwiesen",
     "returnNow_one": "{{count}} Artikel zurückgegeben",
     "returnNow_other": "Alle {{count}} Artikel zurückgegeben",
-    "finishPayOut": "{{amount}} € ausgezahlt",
-    "finishCollect": "{{amount}} € kassiert",
+    "finishPayOut": "Ja, {{amount}} € ausgezahlt",
+    "finishCollect": "Ja, {{amount}} € kassiert",
     "finishNothing": "Alles zurückgegeben",
     "madeOf_one": "{{count}} Artikel verkauft für {{amount}} €",
     "madeOf_other": "{{count}} Artikel verkauft für {{amount}} €",
-    "whatSold": "Was wurde verkauft?",
+    "whatSold": "Verkaufte Artikel und Abzüge",
     "tickText": "Nimm den Haken weg, wenn etwas fehlt oder hierbleibt.",
     "whyNot": "Warum geht „{{title}}“ nicht zurück?",
     "staysAsDonation": "Bleibt als Spende",
-    "notThere": "Nicht auffindbar"
+    "notThere": "Nicht auffindbar",
+    "takenOff": "Abzüge: {{amount}} €",
+    "hasAlready": "Schon direkt vom Käufer erhalten: {{amount}} €"
   },
   "cash": {
     "title": "Abrechnung",
@@ -944,10 +951,15 @@
     "pendingTransfer": "davon {{amount}} € per Überweisung, nicht bar",
     "rounding": "Auszahlungen gerundet",
     "prepaidToAccount": "Artikelgebühren auf deinem Konto",
-    "prepaidCash": "Artikelgebühren bei der Abgabe kassiert"
+    "prepaidCash": "Artikelgebühren bei der Abgabe kassiert",
+    "bandTitle": "{{amount}} € sollten in der Kasse sein",
+    "liveText": "Umsatz je halbe Stunde und Kasse",
+    "receiptsText": "Jeder Einkauf mit Artikeln und Beleg",
+    "bandTitleAll": "{{amount}} € sollten in allen Kassen zusammen sein",
+    "shouldBeAll": "In allen Kassen sollten zusammen sein"
   },
   "payouts": {
-    "title": "Verkäufer abrechnen",
+    "title": "Auszahlungen",
     "open_one": "{{count}} Verkäufer, {{amount}} €",
     "open_other": "{{count}} Verkäufer, {{amount}} €",
     "none": "Nichts offen",
@@ -963,7 +975,7 @@
       "invalid": "Bankverbindung nicht lesbar",
       "more_one": "{{count}} weiteren zeigen",
       "more_other": "{{count}} weitere zeigen",
-      "allCash": "Alle bar auszahlen",
+      "allCash": "Für diese Verkäufer Barzahlung eintragen",
       "done_one": "{{count}} Verkäufer bekommt sein Geld bar",
       "done_other": "{{count}} Verkäufer bekommen ihr Geld bar"
     },
@@ -1077,7 +1089,7 @@
     "cash": "Bar {{amount}} €",
     "card": "Karte {{amount}} €",
     "total": "Zusammen",
-    "unassigned": "Nicht zuzuordnen",
+    "unassigned": "Ohne Namen gebucht",
     "unassignedInfo": "Diese Verkäufe stammen aus der Zeit, als die Kasse noch nicht gespeichert hat, wer verkauft.",
     "deleted": "Gelöschtes Konto",
     "unnamed": "Ohne Namen",
@@ -1194,7 +1206,7 @@
     "noteFailed": "Notiz konnte nicht gespeichert werden",
     "receiptSent": "Beleg wird per E-Mail verschickt",
     "title": "Artikel",
-    "search": "Artikel oder Verkäufer suchen...",
+    "search": "Artikel, Verkäufer",
     "clearSearch": "Suche leeren",
     "suggestions": "Teilnehmer-Vorschläge",
     "scan": "QR-Code scannen",
@@ -1222,7 +1234,6 @@
     "accepted": "Angenommen",
     "sold": "Verkauft",
     "returned": "Zurückgegeben",
-    "acceptAll": "Alle annehmen",
     "acceptAllTitle_one": "{{count}} Artikel von {{name}} annehmen?",
     "acceptAllTitle_other": "{{count}} Artikel von {{name}} annehmen?",
     "acceptAllText": "Nimm nur an, was wirklich vor dir liegt. Fehlt etwas, nimm die Artikel einzeln an.",
@@ -1307,7 +1318,8 @@
     "autoReturnedTitle_other": "{{count}} Artikel wurden nach dem Basar automatisch zurückgegeben.",
     "autoReturnedText": "Niemand hat ihre Abholung erfasst. Kläre mit den Verkäufern, ob sie abgeholt wurden.",
     "showAutoReturned": "Nur diese anzeigen",
-    "showAllReturned": "Alle anzeigen"
+    "showAllReturned": "Alle anzeigen",
+    "cancelShort": "Stornieren"
   },
   "setupPlan": {
     "open": "Aufbau planen",
@@ -2023,7 +2035,8 @@
     "unanswered": {
       "title": "Der Verkauf ist noch nicht bestätigt",
       "text": "Die Antwort des Servers fehlt. Lass den Warenkorb so, der Verkauf wird gleich noch einmal geprüft und nicht doppelt gebucht."
-    }
+    },
+    "correct": "Verkauf korrigieren"
   },
   "proof": {
     "cardTitle": "Nachweis der angebotenen Artikel",
@@ -2347,7 +2360,7 @@
     "merged": {
       "items": {
         "title": "Artikel und Verkauf",
-        "text": "Was angeboten wird und wie verkauft wird.",
+        "text": "Das Übliche ist schon gewählt. Ändere nur, was bei euch anders ist.",
         "short": "Artikel & Verkauf"
       },
       "fees": {
@@ -3323,7 +3336,9 @@
     "laterSubmit": "Einplanen",
     "done": "Basar veröffentlicht",
     "doneApproval": "Der Basar wird nach der Freigabe veröffentlicht",
-    "incomplete": "Bitte wähle Tag und Uhrzeit."
+    "incomplete": "Bitte wähle Tag und Uhrzeit.",
+    "bandTitle": "Veröffentliche deinen Basar",
+    "bandText": "Noch sieht ihn nur dein Team, und Einladungen an Verkäufer warten."
   },
   "prepaid": {
     "title": "{{amount}} € Artikelgebühr kassieren",
@@ -3421,12 +3436,30 @@
     "settle_other": "Noch {{count}} Verkäufer abrechnen",
     "settleText": "Ausweis scannen, Geld und Unverkauftes übergeben, fertig.",
     "settleNext": "Nächsten Verkäufer abrechnen",
-    "done": "Geschafft!"
+    "done": "Geschafft!",
+    "promoteDone": "Schon erledigt",
+    "rejected": "Bitte ergänze deinen Basar",
+    "rejectedText": "Wir konnten ihn so noch nicht freigeben.",
+    "changeDetails": "Angaben ändern",
+    "pending": "Wir prüfen deinen Basar",
+    "pendingText": "Du musst nichts tun. Sobald er freigegeben ist, sehen ihn alle.",
+    "prepare": "Werbung vorbereiten",
+    "applications_one": "{{count}} Bewerbung wartet auf dich",
+    "applications_other": "{{count}} Bewerbungen warten auf dich",
+    "applicationsText": "Sag zu oder ab, damit alle planen können.",
+    "applicationsOpen": "Bewerbungen ansehen",
+    "transfers_one": "Noch {{count}} Überweisung",
+    "transfers_other": "Noch {{count}} Überweisungen",
+    "transfersText": "Erstell die Datei fürs Onlinebanking und markier sie danach als verbucht.",
+    "toReturn_one": "Noch {{count}} Artikel zurückgeben",
+    "toReturn_other": "Noch {{count}} Artikel zurückgeben",
+    "toReturnText": "Das Geld ist verteilt, es fehlt nur noch die Rückgabe.",
+    "toReturnOpen": "Rückgabe öffnen",
+    "promoteSkipped": "Werbung ist abgehakt. Du findest sie weiter im Menü."
   },
   "waiting": {
-    "title": "Wartet auf dich",
+    "title": "Außerdem",
     "now": "Braucht dich jetzt",
-    "nothing": "Gerade wartet nichts auf dich.",
     "applications_one": "{{count}} neue Bewerbung",
     "applications_other": "{{count}} neue Bewerbungen",
     "applicationsText": "Zusagen, Warteliste oder absagen",
@@ -3516,7 +3549,9 @@
     "left": "{{register}} ist frei für den Nächsten",
     "change": "Zu {{register}} wechseln",
     "from": "Aus welcher Kasse?",
-    "none": "Nicht festgelegt"
+    "into": "In welche Kasse?",
+    "choose": "Bitte Kasse wählen",
+    "firstChoose": "Wähle zuerst oben deine Kasse."
   },
   "live": {
     "title": "Live-Zahlen",
@@ -3532,7 +3567,13 @@
     "thanks": "Danke sagen",
     "thanksText": "An alle Verkäufer und Helfer",
     "subject": "Danke fürs Mitmachen!",
-    "body": "Hallo,\n\nunser Basar „{{event}}“ ist geschafft. Danke fürs Mitmachen und Mithelfen!\n\nBis zum nächsten Mal"
+    "body": "Hallo,\n\nunser Basar „{{event}}“ ist geschafft. Danke fürs Mitmachen und Mithelfen!\n\nBis zum nächsten Mal",
+    "count": "Kasse zählen",
+    "countText": "Stimmt das Geld in der Kasse?",
+    "export": "Abrechnung speichern",
+    "exportText": "Als PDF, 8 Jahre aufbewahren",
+    "countFirst": "Kasse anlegen und zählen",
+    "countFirstText": "Trag zuerst das Wechselgeld ein"
   },
   "result": {
     "title": "Ergebnis",
@@ -3574,7 +3615,6 @@
     "allDone": "Alle Verkäufer sind abgerechnet.",
     "settled": "Abgerechnet",
     "transferred": "Überwiesen",
-    "pays": "Zahlt noch die Gebühr",
     "onlyMoney": "Alles verkauft oder schon zurück",
     "giveBack_one": "{{count}} Artikel zurückgeben",
     "giveBack_other": "{{count}} Artikel zurückgeben",
@@ -3582,7 +3622,10 @@
     "unsold_other": "{{count}} Artikel noch unverkauft",
     "toCash": "Kassen zählen, Ergebnis und Export",
     "toTransfers_one": "{{count}} Verkäufer bekommt sein Geld aufs Konto",
-    "toTransfers_other": "{{count}} Verkäufer bekommen ihr Geld aufs Konto"
+    "toTransfers_other": "{{count}} Verkäufer bekommen ihr Geld aufs Konto",
+    "paysAmount": "zahlt {{amount}} €",
+    "paidAmount": "hat {{amount}} € gezahlt",
+    "onlyTransfers": "Bar ist alles ausgezahlt. Es fehlen nur noch die Überweisungen."
   },
   "sellerList": {
     "title": "Verkäuferliste",

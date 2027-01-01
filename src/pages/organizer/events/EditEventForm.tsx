@@ -1375,6 +1375,7 @@ function EventSection({
     registeredFeeGroups?: string[];
   };
 }) {
+  const { t } = useTranslation('organizer');
   const feeLock = editing?.feeLock ?? null;
   const map = (
     <>
@@ -1434,7 +1435,18 @@ function EventSection({
     case 'items':
       return (
         <>
-          <EditEventCategories categoryList={categories} />
+          {editing ? (
+            <EditEventCategories categoryList={categories} />
+          ) : (
+            // Everything is allowed at first: most bazaars leave it at that
+            <Disclosure
+              title={t('categories.title')}
+              hint={t('categories.foldedHint')}
+              fields={['categories', 'services']}
+            >
+              <EditEventCategories categoryList={categories} bare />
+            </Disclosure>
+          )}
           <EditEventFeatures
             parts={['items']}
             showHeader={false}
@@ -2383,7 +2395,11 @@ export function EditEventForm({
               title={
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {t('settingsPage.title')}
-                  {headerAside && <span className="text-base font-normal">{headerAside}</span>}
+                  {headerAside && (
+                    <span className="font-sans text-base font-normal tracking-normal">
+                      {headerAside}
+                    </span>
+                  )}
                 </span>
               }
               actions={

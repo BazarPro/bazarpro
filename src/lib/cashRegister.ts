@@ -7,31 +7,42 @@ import { useDisconnected } from './offlineMode';
 /** The register this device books on, and since when: per bazaar, over a reload */
 type Choice = { id: Id<'cashRegisters'>; at: number };
 
-const key = (eventId: string) => `bazarpro.register.${eventId}`;
+/**
+ * Where the desk sells and where money is paid out may differ: whoever pays out from the one
+ * must not move the sales of the other. Until chosen, payouts suggest the register of the desk.
+ */
+export type RegisterUse = 'sale' | 'payout';
+
+const key = (eventId: string, use: RegisterUse = 'sale') =>
+  `bazarpro.register.${use === 'payout' ? 'payout.' : ''}${eventId}`;
 const listeners = new Set<() => void>();
 /** Where the storage is closed (private mode), and the same object as long as nothing changes */
 const memory = new Map<string, Choice | null>();
 
-function read(eventId: string): Choice | null {
-  const known = memory.get(eventId);
+function read(eventId: string, use: RegisterUse): Choice | null {
+  const known = memory.get(key(eventId, use));
   if (known !== undefined) return known;
   let stored: Choice | null = null;
   try {
-    const parsed = JSON.parse(localStorage.getItem(key(eventId)) ?? 'null') as Choice | null;
+    const parsed = JSON.parse(localStorage.getItem(key(eventId, use)) ?? 'null') as Choice | null;
     if (parsed && typeof parsed.id === 'string' && typeof parsed.at === 'number') stored = parsed;
   } catch {
     // Not readable: chosen again
   }
-  memory.set(eventId, stored);
+  memory.set(key(eventId, use), stored);
   return stored;
 }
 
-export function chooseRegister(eventId: string, id: Id<'cashRegisters'> | null): void {
+export function chooseRegister(
+  eventId: string,
+  id: Id<'cashRegisters'> | null,
+  use: RegisterUse = 'sale'
+): void {
   const choice = id && { id, at: Date.now() };
-  memory.set(eventId, choice);
+  memory.set(key(eventId, use), choice);
   try {
-    if (choice) localStorage.setItem(key(eventId), JSON.stringify(choice));
-    else localStorage.removeItem(key(eventId));
+    if (choice) localStorage.setItem(key(eventId, use), JSON.stringify(choice));
+    else localStorage.removeItem(key(eventId, use));
   } catch {
     // Kept in memory only
   }
@@ -52,8 +63,14 @@ const subscribe = (listener: () => void) => {
  * The cash registers of a bazaar and the one this device books on. With one register (or none)
  * there is nothing to choose: the backend books on it.
  */
-export function useCashRegister(eventId: Id<'events'>, enabled = true) {
-  const choice = useSyncExternalStore(subscribe, () => read(eventId));
+export function useCashRegister(
+  eventId: Id<'events'>,
+  { enabled = true, use = 'sale' }: { enabled?: boolean; use?: RegisterUse } = {}
+) {
+  const choice = useSyncExternalStore(
+    subscribe,
+    () => read(eventId, use) ?? (use === 'payout' ? read(eventId, 'sale') : null)
+  );
   // Older backends do not know them
   const registers = useOptionalQuery(api.cashRegisters.list, enabled ? { eventId } : 'skip');
   const take = useMutation(api.cashRegisters.take);

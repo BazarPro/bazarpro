@@ -43,7 +43,7 @@ test('payouts by transfer and in cash', async ({ page }) => {
   await note(page, bazaar, 'Oskar Lange');
 
   await page.goto(`${bazaar}/cash`);
-  const card = page.getByRole('region', { name: 'Verkäufer abrechnen' });
+  const card = page.getByRole('region', { name: 'Auszahlungen' });
   await expect(card).toContainText('2 Verkäufer, 156,15 €');
   await expect(card).toContainText('1 Verkäufer, 27,90 €');
   await snap(page, 'payouts-settlement');

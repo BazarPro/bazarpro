@@ -307,7 +307,7 @@ test.describe('organizer tools', () => {
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expectToast(page, '„Kinderanhänger“ angenommen');
 
-    // The row's button, not "Alle annehmen" in the seller panel
+    // The row's button, not "3 Artikel annehmen" in the seller panel
     // Rows of the product list, not the toasts (also list items)
     const card = page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: itemTitle });
     await card.getByRole('button', { name: 'Annehmen', exact: true }).click();
@@ -318,7 +318,7 @@ test.describe('organizer tools', () => {
 
     // The note is searchable in the items
     await page.goto(`/events/view/${showcase.eventId}/products`);
-    await page.getByPlaceholder('Artikel oder Verkäufer suchen...').fill('Haken 7');
+    await page.getByPlaceholder('Artikel, Verkäufer').fill('Haken 7');
     await expect(page.getByText(itemTitle).first()).toBeVisible();
   });
 
@@ -328,7 +328,7 @@ test.describe('organizer tools', () => {
     const showcase = createShowcase(testInfo, 'Doppelt');
     await login(page, ORGANIZER);
     await page.goto(`/events/view/${showcase.eventId}/products`);
-    const search = page.getByPlaceholder('Artikel oder Verkäufer suchen...');
+    const search = page.getByPlaceholder('Artikel, Verkäufer');
     await search.fill('Nora Neu');
     await page.getByRole('button', { name: '„Nora Neu“ ohne Konto anlegen' }).click();
     await expect(page.getByLabel('Vorname *')).toHaveValue('Nora');

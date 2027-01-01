@@ -85,6 +85,8 @@ export interface Desk {
   eventId: string;
   /** Marks the desk as practice and leaves out receipts and proofs */
   training: boolean;
+  /** The bazaar has several registers and nobody chose one here: no sale yet */
+  registerMissing?: boolean;
   event:
     | {
         title: string;

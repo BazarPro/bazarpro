@@ -115,7 +115,7 @@ export function BazaarCard({
           {(soon || over || kindLine) && (
             <div className="flex min-w-0 items-center gap-2">
               {soon ? (
-                <span className="shrink-0 rounded-full bg-tag px-2.5 py-0.5 text-xs font-semibold text-tag-foreground">
+                <span className="shrink-0 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success-soft-foreground">
                   {soon}
                 </span>
               ) : (

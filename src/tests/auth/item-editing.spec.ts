@@ -60,7 +60,8 @@ test('a changed bazaar alone can be saved and is not lost by leaving', async ({
   const bazaar = page.getByRole('checkbox', { name: new RegExp(showcase.title) });
   // The dev server loads the page for the first time
   await expect(bazaar).toBeChecked({ timeout: 20_000 });
-  await expect(save).toBeDisabled();
+  // Nothing to save yet: no button that does nothing
+  await expect(save).toHaveCount(0);
 
   await bazaar.click();
   await expect(save).toBeEnabled();

@@ -751,6 +751,7 @@ export function MyProductsPage() {
               onFilterCategoryChange={setFilterCategory}
               categories={categoryList}
               filterStatus={effectiveFilterStatus}
+              defaultStatus="available"
               onFilterStatusChange={isEventSelectionMode ? undefined : setFilterStatus}
               sortBy={sortBy}
               onSortChange={setSortBy}

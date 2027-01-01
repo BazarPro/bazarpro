@@ -173,7 +173,8 @@
     "selectNone": "None",
     "chosenAll": "all",
     "chosenSome": "{{count}} of {{total}}",
-    "chosenSummary": "{{count}} of {{total}} main categories chosen"
+    "chosenSummary": "{{count}} of {{total}} main categories chosen",
+    "foldedHint": "Limit here what sellers may offer."
   },
   "contact": {
     "title": "Contact & finances",
@@ -602,12 +603,14 @@
     "reviewing": "Your bazaar is being reviewed. This should not take long – please be patient for a moment.",
     "delete": "Delete bazaar",
     "deleteTitle": "Delete bazaar",
-    "deleteText": "This cannot be undone. All bazaar data is deleted permanently.",
-    "deleteConfirm": "Delete",
+    "deleteConfirm": "Delete for good",
     "deleteHint": "All data of the bazaar is deleted for good. This cannot be undone.",
     "search": "Find a setting",
     "searchPlaceholder": "Find a setting, e.g. discount",
-    "searchNone": "No setting found for “{{query}}”."
+    "searchNone": "No setting found for “{{query}}”.",
+    "deleteAsk": "Delete “{{title}}”?",
+    "deleteCounts": "{{sellers}} and {{items}} are deleted as well. This cannot be undone.",
+    "deleteSales": "Not possible any more, because something was sold already."
   },
   "summary": {
     "active": "on",
@@ -782,14 +785,15 @@
     },
     "regulars": "Invite regular sellers",
     "work": {
-      "intake": "Intake: {{count}}",
+      "intake": "Still to hand in: {{count}}",
       "fee": "Fee: {{amount}} €",
       "return": "Return: {{count}}",
-      "payOut": "Cash: {{amount}} €",
+      "payOut": "Gets in cash: {{amount}} €",
       "collect": "Still pays: {{amount}} €",
       "settle": "Settlement open",
       "transfer": "Transfer: {{amount}} €",
-      "onTheWay": "Transfer sent: {{amount}} €"
+      "onTheWay": "Transfer sent: {{amount}} €",
+      "announced": "Announced: {{count}}"
     },
     "filter": {
       "label": "Filter by what is open",
@@ -814,7 +818,8 @@
     "addHelperHint": "Rights in the app for somebody who is already in",
     "walkInHint": "Is at the table without a phone",
     "printList": "Seller list",
-    "printListHint": "Number, name and item count to tick off"
+    "printListHint": "Number, name and item count to tick off",
+    "more": "More"
   },
   "settle": {
     "seller": "Seller",
@@ -883,16 +888,18 @@
     "transferredConfirm": "Yes, it is transferred",
     "returnNow_one": "{{count}} item handed back",
     "returnNow_other": "All {{count}} items handed back",
-    "finishPayOut": "{{amount}} € paid out",
-    "finishCollect": "{{amount}} € collected",
+    "finishPayOut": "Yes, {{amount}} € paid out",
+    "finishCollect": "Yes, {{amount}} € collected",
     "finishNothing": "Everything handed back",
     "madeOf_one": "{{count}} item sold for {{amount}} €",
     "madeOf_other": "{{count}} items sold for {{amount}} €",
-    "whatSold": "What was sold?",
+    "whatSold": "Sold items and deductions",
     "tickText": "Untick what is missing or stays here.",
     "whyNot": "Why does “{{title}}” not go back?",
     "staysAsDonation": "Stays as a donation",
-    "notThere": "Not found"
+    "notThere": "Not found",
+    "takenOff": "Deductions: {{amount}} €",
+    "hasAlready": "Already received directly from the buyer: {{amount}} €"
   },
   "cash": {
     "title": "Settlement",
@@ -944,10 +951,15 @@
     "pendingTransfer": "{{amount}} € of it by bank transfer, not in cash",
     "rounding": "Payouts rounded",
     "prepaidToAccount": "Item fees on your account",
-    "prepaidCash": "Item fees collected at the drop-off"
+    "prepaidCash": "Item fees collected at the drop-off",
+    "bandTitle": "{{amount}} € should be in the cash box",
+    "liveText": "Takings per half hour and register",
+    "receiptsText": "Every purchase with its items and receipt",
+    "bandTitleAll": "{{amount}} € should be in all cash boxes together",
+    "shouldBeAll": "Should be in all cash boxes together"
   },
   "payouts": {
-    "title": "Settle the sellers",
+    "title": "Payouts",
     "open_one": "{{count}} seller, {{amount}} €",
     "open_other": "{{count}} sellers, {{amount}} €",
     "none": "Nothing open",
@@ -963,7 +975,7 @@
       "invalid": "bank details unreadable",
       "more_one": "Show {{count}} more",
       "more_other": "Show {{count}} more",
-      "allCash": "Pay all of them in cash",
+      "allCash": "Note cash payment for these sellers",
       "done_one": "{{count}} seller gets cash",
       "done_other": "{{count}} sellers get cash"
     },
@@ -1077,7 +1089,7 @@
     "cash": "Cash {{amount}} €",
     "card": "Card {{amount}} €",
     "total": "Total",
-    "unassigned": "Not assignable",
+    "unassigned": "Booked without a name",
     "unassignedInfo": "These sales are from before the cash desk recorded who was selling.",
     "deleted": "Deleted account",
     "unnamed": "No name",
@@ -1194,7 +1206,7 @@
     "noteFailed": "The note could not be saved",
     "receiptSent": "The receipt is being emailed",
     "title": "Items",
-    "search": "Search item or seller…",
+    "search": "Items, sellers",
     "clearSearch": "Clear search",
     "suggestions": "Suggested participants",
     "scan": "Scan QR code",
@@ -1222,7 +1234,6 @@
     "accepted": "Accepted",
     "sold": "Sold",
     "returned": "Returned",
-    "acceptAll": "Accept all",
     "acceptAllTitle_one": "Accept {{count}} item from {{name}}?",
     "acceptAllTitle_other": "Accept {{count}} items from {{name}}?",
     "acceptAllText": "Only accept what is really in front of you. If something is missing, accept the items one by one.",
@@ -1307,7 +1318,8 @@
     "autoReturnedTitle_other": "{{count}} items were returned automatically after the bazaar.",
     "autoReturnedText": "Nobody recorded their pickup. Check with the sellers whether they were picked up.",
     "showAutoReturned": "Show only these",
-    "showAllReturned": "Show all"
+    "showAllReturned": "Show all",
+    "cancelShort": "Cancel sale"
   },
   "setupPlan": {
     "open": "Plan the set-up",
@@ -2023,7 +2035,8 @@
     "unanswered": {
       "title": "The sale is not confirmed yet",
       "text": "The server has not answered. Leave the cart as it is: the sale is checked again shortly and will not be booked twice."
-    }
+    },
+    "correct": "Correct the sale"
   },
   "proof": {
     "cardTitle": "Record of offered items",
@@ -2347,7 +2360,7 @@
     "merged": {
       "items": {
         "title": "Items and sale",
-        "text": "What is offered and how it is sold.",
+        "text": "The usual is already chosen. Only change what is different for you.",
         "short": "Items & sale"
       },
       "fees": {
@@ -3327,7 +3340,9 @@
     "laterSubmit": "Schedule",
     "done": "Bazaar published",
     "doneApproval": "The bazaar will be published once approved",
-    "incomplete": "Please choose a day and time."
+    "incomplete": "Please choose a day and time.",
+    "bandTitle": "Publish your bazaar",
+    "bandText": "So far only your team sees it, and invitations to sellers are waiting."
   },
   "prepaid": {
     "title": "Collect {{amount}} € item fee",
@@ -3425,12 +3440,30 @@
     "settle_other": "{{count}} sellers left to settle",
     "settleText": "Scan the ID, hand over money and unsold items, done.",
     "settleNext": "Settle the next seller",
-    "done": "Well done!"
+    "done": "Well done!",
+    "promoteDone": "Already done",
+    "rejected": "Please complete your bazaar",
+    "rejectedText": "We could not approve it like this yet.",
+    "changeDetails": "Change details",
+    "pending": "We are checking your bazaar",
+    "pendingText": "You do not have to do anything. Everyone sees it once it is approved.",
+    "prepare": "Prepare promotion",
+    "applications_one": "{{count}} application is waiting for you",
+    "applications_other": "{{count}} applications are waiting for you",
+    "applicationsText": "Accept or decline, so everyone can plan.",
+    "applicationsOpen": "View applications",
+    "transfers_one": "{{count}} transfer left",
+    "transfers_other": "{{count}} transfers left",
+    "transfersText": "Create the file for your online banking, then mark it as booked.",
+    "toReturn_one": "{{count}} item left to return",
+    "toReturn_other": "{{count}} items left to return",
+    "toReturnText": "The money is handed out, only the returns are missing.",
+    "toReturnOpen": "Open returns",
+    "promoteSkipped": "Promotion is ticked off. You still find it in the menu."
   },
   "waiting": {
-    "title": "Waiting for you",
+    "title": "Also open",
     "now": "Needs you now",
-    "nothing": "Nothing is waiting for you right now.",
     "applications_one": "{{count}} new application",
     "applications_other": "{{count}} new applications",
     "applicationsText": "Accept, waiting list or decline",
@@ -3520,7 +3553,9 @@
     "left": "{{register}} is free for the next one",
     "change": "Change to {{register}}",
     "from": "From which register?",
-    "none": "Not chosen"
+    "into": "Into which register?",
+    "choose": "Please choose a register",
+    "firstChoose": "First choose your register above."
   },
   "live": {
     "title": "Live figures",
@@ -3536,7 +3571,13 @@
     "thanks": "Say thank you",
     "thanksText": "To all sellers and helpers",
     "subject": "Thank you for taking part!",
-    "body": "Hello,\n\nour bazaar “{{event}}” is done. Thank you for taking part and lending a hand!\n\nSee you next time"
+    "body": "Hello,\n\nour bazaar “{{event}}” is done. Thank you for taking part and lending a hand!\n\nSee you next time",
+    "count": "Count the cash",
+    "countText": "Is the cash in the box right?",
+    "export": "Save the settlement",
+    "exportText": "As a PDF, keep it for 8 years",
+    "countFirst": "Add a register and count it",
+    "countFirstText": "Enter the change money first"
   },
   "result": {
     "title": "Result",
@@ -3578,7 +3619,6 @@
     "allDone": "All sellers are settled.",
     "settled": "Settled",
     "transferred": "Transferred",
-    "pays": "Still pays the fee",
     "onlyMoney": "All sold or already back",
     "giveBack_one": "Give back {{count}} item",
     "giveBack_other": "Give back {{count}} items",
@@ -3586,7 +3626,10 @@
     "unsold_other": "{{count}} items not sold yet",
     "toCash": "Count the registers, result and export",
     "toTransfers_one": "{{count}} seller gets the money by transfer",
-    "toTransfers_other": "{{count}} sellers get their money by transfer"
+    "toTransfers_other": "{{count}} sellers get their money by transfer",
+    "paysAmount": "pays {{amount}} €",
+    "paidAmount": "paid {{amount}} €",
+    "onlyTransfers": "All cash is paid out. Only the transfers are left."
   },
   "sellerList": {
     "title": "Seller list",
