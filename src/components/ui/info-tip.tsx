@@ -39,7 +39,9 @@ export function InfoTip({
     );
     // Above when there is little room below, e.g. next to the sticky buttons
     const above = window.innerHeight - rect.bottom < 180 && rect.top > 180;
-    setPosition({ top: above ? rect.top - 6 : rect.bottom + 6, left, above });
+    // Whole pixels: in between, the text is blurred and jumps by one after the animation
+    const top = Math.round(above ? rect.top - 6 : rect.bottom + 6);
+    setPosition({ top, left: Math.round(left), above });
   }, []);
 
   useEffect(() => {
