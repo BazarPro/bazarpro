@@ -33,7 +33,7 @@ import { api } from '../../lib/api/functions';
 import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
-import { COLLECT_WITHIN } from '../../lib/toCollect';
+import { COLLECT_WITHIN } from '../../shared/eventPhase';
 import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
 import type { OrganizerStep } from '../../lib/nextSteps';
 

@@ -6,7 +6,7 @@ import { dateLocale } from '../../i18n/format';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
 import type { CashRegisterSummary, Id } from '../../lib/api/types';
-import { parseAmount } from '../../lib/checkout';
+import { parseAmount } from '../../lib/amountText';
 import { cn, formatPrice } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';

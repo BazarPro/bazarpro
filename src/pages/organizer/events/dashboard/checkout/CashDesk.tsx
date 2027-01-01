@@ -44,7 +44,6 @@ import {
   getCheckoutCameraEnabled,
   getCheckoutSoundEnabled,
   getHandScannerEnabled,
-  parseAmount,
   playErrorTone,
   playScanBeep,
   setCheckoutCameraEnabled,
@@ -52,6 +51,7 @@ import {
   setHandScannerEnabled,
   type CartEntry,
 } from '../../../../../lib/checkout';
+import { parseAmount } from '../../../../../lib/amountText';
 import { getUserFacingErrorMessage } from '../../../../../lib/errors';
 import { isNetworkError } from '../../../../../lib/offlineMode';
 import { quickAmounts } from '../../../../../lib/quickAmounts';

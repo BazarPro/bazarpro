@@ -5,7 +5,6 @@ import { RefreshCw } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import { Skeleton } from './skeleton';
-import { TableCell, TableRow } from './table';
 
 /** Without an answer after this long, the server is probably unreachable */
 const SLOW_AFTER_MS = 15_000;
@@ -119,21 +118,6 @@ export function FormSkeleton({ fields = 5, className }: { fields?: number; class
       <Skeleton className="h-10 w-32" />
     </div>
   );
-}
-
-/** Rows for a table that is still loading; the table keeps its header. */
-export function TableRowsSkeleton({ columns, rows = 5 }: { columns: number; rows?: number }) {
-  const { t } = useTranslation();
-  return Array.from({ length: rows }, (_, row) => (
-    <TableRow key={row} aria-busy="true" className="loading-appear hover:bg-transparent">
-      {Array.from({ length: columns }, (_, column) => (
-        <TableCell key={column}>
-          {row === 0 && column === 0 && <span className="sr-only">{t('actions.loading')}</span>}
-          <Skeleton className={cn('h-4', column === 0 ? 'w-3/4' : 'w-1/2')} />
-        </TableCell>
-      ))}
-    </TableRow>
-  ));
 }
 
 type PageVariant = 'overview' | 'list' | 'grid' | 'detail' | 'form';

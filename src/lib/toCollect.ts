@@ -1,6 +1,7 @@
 import type { api } from './api/functions';
 import type { Doc, FunctionReturnType } from './api/types';
 import { sellerTimes } from '../shared/eventFeatures';
+import { COLLECT_WITHIN } from '../shared/eventPhase';
 
 type SalesGroup = FunctionReturnType<typeof api.purchases.getMySales>[number];
 type Item = Pick<
@@ -9,8 +10,6 @@ type Item = Pick<
 >;
 
 const DAY = 24 * 60 * 60 * 1000;
-/** So long after a bazaar its money is the next step; later it stays under "Meine Verkäufe" */
-export const COLLECT_WITHIN = 14 * DAY;
 /** A bazaar that begins within this time comes before the money of the last one */
 const NEAR = 3 * DAY;
 

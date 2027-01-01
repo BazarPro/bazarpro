@@ -16,7 +16,7 @@ import {
 import { EmptyState } from '../../components/ui/empty-state';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { TableRowsSkeleton } from '../../components/ui/loading';
+import { TableRowsSkeleton } from '../../components/ui/table-skeleton';
 import { PageHeader } from '../../components/ui/page-header';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group';
 import {
