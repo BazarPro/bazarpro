@@ -4,6 +4,7 @@ import {
   expect,
   snap,
   openAndSnap,
+  openSellerMessage,
   selectTab,
   login,
   bazaarPath,
@@ -217,9 +218,8 @@ test('sellers', async ({ page, isPhone }) => {
   await snap(page, 'organizer-sellers-no-items');
 
   for (const [name, button] of [
-    ['message', 'Nachricht an Verkäufer'],
     ['add', 'Einladen'],
-    ['print', 'Drucken'],
+    ['print', isPhone ? 'Mehr' : 'Drucken'],
   ] as const) {
     await page.goto(`${bazaar}/sellers`);
     await openAndSnap(
@@ -228,6 +228,9 @@ test('sellers', async ({ page, isPhone }) => {
       `organizer-sellers-${name}`
     );
   }
+  await page.goto(`${bazaar}/sellers`);
+  await openSellerMessage(page, isPhone);
+  await snap(page, 'organizer-sellers-message', { viewport: true });
 
   // Phones fold the registration panel to its state; it opens to the rest
   if (isPhone) {
@@ -482,8 +485,12 @@ test('settings', async ({ page }) => {
     await selectTab(page, tab, { exact: true });
     await snap(page, `organizer-settings-${name}`);
   }
+});
 
-  await selectTab(page, 'Termin & Ort');
+// Nothing sold yet: afterwards a bazaar can no longer be deleted
+test('settings: deleting the bazaar', async ({ page }) => {
+  await login(page, USERS.newOrganizer, 'organizer');
+  await page.goto(`${await bazaarPath(page, PENDING_BAZAAR)}/settings`);
   await openAndSnap(
     page,
     page.getByRole('button', { name: 'Basar löschen' }),

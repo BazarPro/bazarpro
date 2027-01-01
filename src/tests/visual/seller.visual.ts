@@ -76,7 +76,7 @@ test('the mailbox of the bazaars', async ({ page }) => {
   await page.goto(`/my-bazaars/${eventId(KIDS_BAZAAR)}`);
   await expect(page.getByText('Parkplatz gesperrt')).toBeVisible();
   await snap(page, 'seller-mailbox');
-  await page.getByRole('tab', { name: /Einstellungen/ }).click();
+  await page.getByRole('tab', { name: /^Deine Angaben/ }).click();
   await snap(page, 'seller-mailbox-settings');
 });
 
@@ -182,7 +182,7 @@ test('sales', async ({ page }) => {
 test('account', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/account');
-  await expect(page.getByRole('button', { name: 'Profil aktualisieren' })).toBeVisible();
+  await expect(page.getByTestId('form-saved').first()).toBeVisible();
   await snap(page, 'seller-account');
 
   await page.getByRole('button', { name: 'Ausweis anzeigen' }).click();
