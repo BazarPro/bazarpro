@@ -579,8 +579,9 @@ export function FeesPreview({ type }: { type?: EventType }) {
         <p className="text-sm font-semibold">
           {t('wizard.preview.feeItem', { price: `${formatPrice(price)} €` })}
         </p>
-        {/* Text in the colour that reads on each part, also in the dark theme */}
-        <div className="flex h-8 overflow-hidden rounded-lg text-xs font-bold">
+        {/* Text in the colour that reads on each part, also in the dark theme. A narrow part
+            has none, phones would break it; the sums are below as well */}
+        <div className="flex h-8 overflow-hidden whitespace-nowrap rounded-lg text-xs font-bold">
           <div
             className="flex items-center justify-center bg-success text-white transition-all duration-500 dark:text-background"
             style={{ width: `${sellerShare}%` }}
@@ -589,7 +590,7 @@ export function FeesPreview({ type }: { type?: EventType }) {
           </div>
           {kept > 0 && (
             <div className="flex flex-1 items-center justify-center bg-primary text-primary-foreground transition-all duration-500">
-              {100 - sellerShare > 12 && `${formatPrice(kept)} €`}
+              {100 - sellerShare > 25 && `${formatPrice(kept)} €`}
             </div>
           )}
         </div>
