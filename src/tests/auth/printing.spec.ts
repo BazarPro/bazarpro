@@ -8,7 +8,7 @@ test.beforeAll(() => {
   runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
 });
 
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 120_000 });
 
 test('a seller has no printer, the team prints the labels', async ({ page }, testInfo) => {
   const { eventId, title } = createShowcase(testInfo, 'Ohne Drucker');

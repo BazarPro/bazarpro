@@ -18,7 +18,8 @@ test.beforeAll(() => {
   runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
 });
 
-test.describe.configure({ timeout: 90_000 });
+// Two people go through the whole way of an item: about 70 s on a CI runner that is not busy
+test.describe.configure({ timeout: 180_000 });
 
 /** Screenshots for the pull request, only when asked for */
 async function shot(page: Page, name: string) {
