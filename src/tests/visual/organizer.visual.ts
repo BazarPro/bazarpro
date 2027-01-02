@@ -231,6 +231,13 @@ test('sellers', async ({ page, isPhone }) => {
       `organizer-sellers-${name}`
     );
   }
+  // What is printed is shown first
+  await page.goto(`${bazaar}/sellers`);
+  await page.getByRole('button', { name: isPhone ? 'Mehr' : 'Drucken' }).click();
+  await page.getByRole('menuitem', { name: /^Verkäuferliste/ }).click();
+  await expect(page.getByTestId('print-preview').locator('svg')).toBeVisible();
+  await snap(page, 'organizer-sellers-list-print', { viewport: true });
+
   await page.goto(`${bazaar}/sellers`);
   await openSellerMessage(page, isPhone);
   await snap(page, 'organizer-sellers-message', { viewport: true });
@@ -343,6 +350,10 @@ test('set-up plan', async ({ page }) => {
   await page.goto(`${bazaar}/products/setup`);
   await expect(page.getByRole('heading', { name: 'Aufbau planen' })).toBeVisible();
   await snap(page, 'organizer-setup-plan');
+  await page.getByRole('button', { name: 'Drucken' }).first().click();
+  await expect(page.getByTestId('print-preview').locator('svg')).toBeVisible();
+  await snap(page, 'organizer-setup-plan-print', { viewport: true });
+  await page.keyboard.press('Escape');
 
   await page
     .getByRole('link', { name: /Artikel ansehen/ })

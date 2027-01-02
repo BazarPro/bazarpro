@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { useVolunteerChange } from '../../hooks/useVolunteerChange';
 import { sharedLocale } from '../../i18n/format';
@@ -23,7 +22,6 @@ import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { VendorWithCalculations } from '../../lib/api/types';
 import { HELPER_PERMISSIONS } from '../../shared/constants';
-import { getUserFacingErrorMessage } from '../../lib/errors';
 import {
   byDay,
   entryState,
@@ -39,6 +37,7 @@ import { BroadcastDialog } from '../broadcasts/BroadcastDialog';
 import { InviteDialog } from '../invitations/InviteDialog';
 import { Meter } from '../participation/Meter';
 import { Badge } from '../ui/badge';
+import { PrintDialog, type Print } from '../print/PrintDialog';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -96,6 +95,7 @@ export function VolunteerPlanner({
       },
       { replace: true, state: { keepScroll: true } }
     );
+  const [printing, setPrinting] = useState<Print | null>(null);
   const [role, setRole] = useState('');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string>();
@@ -174,14 +174,14 @@ export function VolunteerPlanner({
   const toConfirm = tasks.filter(toCheck).length;
   const opened = tasks.find((task) => task.id === openId);
 
-  const print = async () => {
-    try {
-      const { downloadVolunteerPlan } = await import('../../lib/volunteerPlanPdf');
-      await downloadVolunteerPlan({ event, plan, nameOf });
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    }
-  };
+  const print = () =>
+    setPrinting({
+      title: t('printTitle'),
+      load: async () => {
+        const { volunteerPlanFile } = await import('../../lib/volunteerPlanPdf');
+        return volunteerPlanFile({ event, plan, nameOf });
+      },
+    });
 
   return (
     <div className="page-wide space-y-6 pb-20">
@@ -200,7 +200,7 @@ export function VolunteerPlanner({
               </Button>
             )}
             {tasks.length > 0 && (
-              <Button variant="outline" aria-label={t('print')} onClick={() => void print()}>
+              <Button variant="outline" aria-label={t('print')} onClick={print}>
                 <Printer />
                 <span className="max-sm:sr-only">{t('print')}</span>
               </Button>
@@ -378,6 +378,7 @@ export function VolunteerPlanner({
         </>
       )}
 
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
       {opened && (
         <VolunteerTaskDialog
           event={event}

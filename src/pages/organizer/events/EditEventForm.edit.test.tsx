@@ -632,7 +632,7 @@ describe('creation wizard', () => {
     next();
     await screen.findByText('Schritt 3 von 6');
     expect(await screen.findByText('Artikel und Verkauf')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Etiketten/)).toHaveValue('small');
+    expect(screen.getByLabelText('Etiketten')).toHaveValue('small');
     for (const step of [4, 5]) {
       next();
       await screen.findByText(`Schritt ${step} von 6`);

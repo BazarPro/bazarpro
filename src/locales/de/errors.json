@@ -526,5 +526,8 @@
     "tooMany": "Mehr Kassen gehen nicht.",
     "used": "An dieser Kasse wurde schon gebucht. Sie lässt sich nicht mehr löschen.",
     "gone": "Diese Kasse gibt es nicht mehr."
+  },
+  "labels": {
+    "noPrintHelp": "Dieser Basar druckt keine Etiketten für Verkäufer."
   }
 }

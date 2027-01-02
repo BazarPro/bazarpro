@@ -41,7 +41,6 @@
     },
     "registered": "Registered for the bazaar",
     "products": "Add items",
-    "labels": "Print labels",
     "labelsDirect": "Bring your items for the setup",
     "labelsText": "The organizer tells you when to hand in",
     "labelsTextDirect": "The organizer will tell you when setup is",
@@ -87,7 +86,10 @@
     "allHandedIn": "Everything handed in",
     "saleFrom": "Sale from {{date}}",
     "pickupOver": "The pickup time is over. Ask the organizer.",
-    "pickupUnknown": "Ask the organizer when you can pick it up."
+    "pickupUnknown": "Ask the organizer when you can pick it up.",
+    "labels_one": "{{count}} item still needs a label",
+    "labels_other": "{{count}} items still need a label",
+    "teamPrints": "The team prints your labels"
   },
   "stillOpen": {
     "money": "Still open: {{amount}} € from {{event}}",

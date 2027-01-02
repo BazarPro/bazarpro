@@ -1,6 +1,7 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import { clashingSortCodes, compareSortCodes } from '../shared/sortCode';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import { drawSortMark } from './sortMarkPdf';
 
 const PAGE_WIDTH = 210;
@@ -23,7 +24,7 @@ export function buildSortSheetsPdf(
   bazaarCodes = sellers.map((seller) => seller.sortCode)
 ): jsPDF {
   const clashing = clashingSortCodes(bazaarCodes);
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const sheetHeight = PAGE_HEIGHT / 2;
   const sorted = [...sellers].sort((a, b) => compareSortCodes(a.sortCode, b.sortCode));
   for (const [i, seller] of sorted.entries()) {
@@ -53,18 +54,17 @@ export function buildSortSheetsPdf(
 }
 
 /** `clashNote`: printed on the sheets of baskets that differ by the extra letter only. */
-export async function downloadSortSheets(
-  sellers: SortSheetSeller[],
-  clashNote: string
-): Promise<void> {
-  await savePdf(buildSortSheetsPdf(sellers, clashNote), 'BazarPro-Sortierblaetter.pdf');
-}
+export const sortSheetsFile = (sellers: SortSheetSeller[], clashNote: string): PrintFile => ({
+  doc: buildSortSheetsPdf(sellers, clashNote),
+  name: 'BazarPro-Sortierblaetter.pdf',
+});
 
 /** The sheet for one basket, to stick on it. */
-export async function downloadBasketLabel(
+export const basketLabelFile = (
   seller: SortSheetSeller,
   clashNote = '',
   bazaarCodes?: number[]
-): Promise<void> {
-  await savePdf(buildSortSheetsPdf([seller], clashNote, bazaarCodes), 'BazarPro-Korb-Etikett.pdf');
-}
+): PrintFile => ({
+  doc: buildSortSheetsPdf([seller], clashNote, bazaarCodes),
+  name: 'BazarPro-Korb-Etikett.pdf',
+});

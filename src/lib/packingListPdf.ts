@@ -4,7 +4,7 @@ import type { TeamReservation } from './api/types';
 import { itemsToPack } from './packingList';
 import { startListPdf } from './listPdf';
 import { drawTable, fileSlug } from './pdfTable';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import { formatDateTimeDE, formatPrice } from './utils';
 import { sortMarkText } from '../shared/sortCode';
 
@@ -72,11 +72,11 @@ export function buildPackingListPdf(
   return doc;
 }
 
-export async function downloadPackingList(
+export const packingListFile = (
   title: string,
   pickupUntil: number,
   reservations: TeamReservation[]
-) {
-  const doc = buildPackingListPdf(title, pickupUntil, reservations);
-  await savePdf(doc, `${fileSlug(text('packingList'), title)}.pdf`);
-}
+): PrintFile => ({
+  doc: buildPackingListPdf(title, pickupUntil, reservations),
+  name: `${fileSlug(text('packingList'), title)}.pdf`,
+});

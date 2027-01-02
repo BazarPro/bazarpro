@@ -1105,6 +1105,8 @@ struct ProductWithEvents {
     donated: Option<bool>,
     /// Bazaars that may keep it as a donation when it does not sell
     donation_events: Vec<Uuid>,
+    /// A bazaar it is announced at prints the labels of this seller, who has no printer
+    team_prints: Option<bool>,
     /// Sold items: price, fee and payout of the sale
     sale: Option<SaleInfo>,
 }
@@ -1162,6 +1164,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         &ids
     );
     let unanswered: HashMap<Uuid, i64> = unanswered.into_iter().collect();
+    let printing = super::labels::print_help_events(ctx.conn(), user).await?;
     let mut result = Vec::with_capacity(products.len());
     for product in products {
         ctx.read(Topic::Product(product.id));
@@ -1185,6 +1188,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
                 is_available: None,
                 donated: None,
                 donation_events: Vec::new(),
+                team_prints: None,
                 sale: purchase.as_ref().map(sales::sale_info),
                 product,
             });
@@ -1193,6 +1197,9 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
         let is_locked = are_relations_locked(ctx.conn(), &relations, &mut events, now).await?;
         let running = running_event_info(ctx.conn(), &relations, &mut events, now).await?;
         let statuses = event_statuses(ctx.conn(), &relations, &mut events, &reserved, now).await?;
+        let team_prints = relations
+            .iter()
+            .any(|r| r.status == "announced" && printing.contains(&r.event_id));
         let mut donation_events = Vec::new();
         for relation in &relations {
             if relation.donation_released_at.is_some()
@@ -1214,6 +1221,7 @@ async fn get_my_products(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<ProductWithE
             is_available: running.is_available,
             donated: donations::is_donated(&relations).then_some(true),
             donation_events,
+            team_prints: team_prints.then_some(true),
             sale: None,
             product,
         });

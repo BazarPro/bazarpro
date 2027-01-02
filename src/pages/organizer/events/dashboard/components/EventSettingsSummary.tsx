@@ -214,6 +214,7 @@ export function EventSettingsSummary({
             : t('summary.labelMarkUniversal')
         )}
         {feature(features.priceOnLabel && !features.discounts, t('summary.priceOnLabel'))}
+        {feature(features.printHelp, t('features.printHelp'))}
       </Features>,
     ],
     fees: [

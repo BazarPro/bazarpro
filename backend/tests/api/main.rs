@@ -34,6 +34,7 @@ mod insights;
 mod instance;
 mod invitation_lists;
 mod item_import;
+mod labels;
 mod leftovers;
 mod moderation;
 mod moderation_bans;

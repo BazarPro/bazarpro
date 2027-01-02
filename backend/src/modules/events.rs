@@ -924,6 +924,8 @@ struct FeaturesArgs {
     volunteer_plan: Option<bool>,
     /// Absent (older apps): stays as stored
     time_slots: Option<bool>,
+    /// Absent (older apps): stays as stored
+    print_help: Option<bool>,
     /// Further dates, only announced (#422); absent (older apps): the stored ones stay
     extra_dates: Option<Vec<ExtraDateArgs>>,
     /// Absent (older apps): switch and purpose stay as stored
@@ -1666,6 +1668,15 @@ fn sanitize_features(
     }
     put("feeGroups", fee_groups);
     put("volunteerPlan", json!(volunteer_plan));
+    put(
+        "printHelp",
+        json!(
+            features
+                .print_help
+                .or(previous_bool("printHelp"))
+                .unwrap_or(false)
+        ),
+    );
     put(
         "timeSlots",
         json!(

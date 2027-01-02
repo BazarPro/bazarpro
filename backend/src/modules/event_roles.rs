@@ -760,6 +760,8 @@ pub struct VendorWithCalculations {
     pub min_commission: Option<Decimal>,
     /// Has not announced any item yet (#304, `event_seller::WITHOUT_ITEMS`)
     pub without_items: Option<bool>,
+    /// Has no printer: the team prints the labels (`labels::sellers_without_printer`)
+    pub without_printer: Option<bool>,
 }
 
 impl VendorWithCalculations {
@@ -1066,6 +1068,7 @@ pub async fn load_vendors_with_calculations(
             min_commission,
             // Only the seller list needs it: `get_vendors_for_event`
             without_items: None,
+            without_printer: None,
         });
     }
     Ok(vendors)
@@ -1088,7 +1091,12 @@ async fn get_vendors_for_event(
             .await?
             .into_iter()
             .collect();
+    let event = docs::require_event(ctx, args.event_id.0).await?;
+    let without_printer = super::labels::sellers_without_printer(ctx, &event).await?;
     for vendor in &mut vendors {
+        vendor.without_printer = without_printer
+            .contains_key(&vendor.user.id)
+            .then_some(true);
         vendor.without_items = without_items.contains(&vendor.user.id).then_some(true);
     }
     Ok(vendors

@@ -113,6 +113,10 @@ test('my items: dialogs', async ({ page }) => {
     // The phone's list has no discount button
     await openAndSnap(page, opener, `seller-items-${name}`, { optional: true });
   }
+  await page.getByRole('button', { name: 'Drucken', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Artikel-Etiketten' }).click();
+  await expect(page.getByTestId('print-preview').locator('svg')).toBeVisible();
+  await snap(page, 'seller-items-labels', { viewport: true });
 });
 
 test('my items: import from a table', async ({ page, isPhone }) => {

@@ -337,7 +337,9 @@
     "roundingNearest": "kaufmännisch",
     "roundingDown": "ab, zugunsten des Basars",
     "roundingUp": "auf, zugunsten der Verkäufer",
-    "roundingStep": "Auf volle"
+    "roundingStep": "Auf volle",
+    "printHelp": "Etiketten für Verkäufer ohne Drucker",
+    "printHelpText": "Wer keinen Drucker hat, gibt dir beim Etikettendruck Bescheid. Du siehst in der Verkäuferliste, für wen du druckst, und gibst die Etiketten bei der Abgabe aus."
   },
   "categoryLimits": {
     "title": "Grenzen für einzelne Kategorien (optional)",
@@ -806,7 +808,8 @@
       "done": "Fertig",
       "helpers": "Helfer",
       "withoutItems": "Ohne Artikel",
-      "transferHint": "Dieses Geld kommt per Überweisung. Zahle hier nichts bar aus."
+      "transferHint": "Dieses Geld kommt per Überweisung. Zahle hier nichts bar aus.",
+      "withoutPrinter": "Ohne Drucker"
     },
     "settled": "Abgerechnet",
     "onSale": "Im Verkauf",
@@ -819,7 +822,11 @@
     "walkInHint": "Steht am Tisch und hat kein Handy dabei",
     "printList": "Verkäuferliste",
     "printListHint": "Nummer, Name und Zahl der Artikel zum Abhaken",
-    "more": "Mehr"
+    "more": "Mehr",
+    "withoutPrinterCount_one": "{{count}} Verkäufer hat keinen Drucker.",
+    "withoutPrinterCount_other": "{{count}} Verkäufer haben keinen Drucker.",
+    "withoutPrinterHint": "Druck ihre Etiketten vor der Abgabe und gib sie dort aus. Sie liegen Verkäufer für Verkäufer auf dem Bogen.",
+    "printTheirLabels": "Etiketten drucken"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -1024,15 +1031,20 @@
       "labelsHint": "Passt auf Etikettenbögen mit 70 × 37 mm (24 pro Blatt) oder auf Papier zum Ausschneiden. Drucke in Originalgröße (100 %).",
       "listHint": "Ohne Namen und ohne Umsatz, damit niemand etwas über andere erfährt.",
       "page": "Seite {{page}} von {{pages}}",
-      "download": "PDF herunterladen",
-      "failed": "Das PDF konnte nicht erstellt werden",
       "labelNumber": "Nr. {{number}}",
       "listTitle": "Auszahlung: {{event}}",
       "number": "Nr.",
       "amount": "Betrag",
       "signature": "Betrag erhalten (Unterschrift)",
       "labelsFile": "Umschlagetiketten",
-      "listFile": "Unterschriftenliste"
+      "listFile": "Unterschriftenliste",
+      "which": "Was gedruckt wird",
+      "money": "Scheine und Münzen",
+      "moneyHint": "So viele Scheine und Münzen brauchst du, damit in jedem Umschlag genau der richtige Betrag liegt. Gerechnet mit Scheinen bis 50 €.",
+      "moneyTitle": "Geld für die Umschläge: {{event}}",
+      "moneyTotal": "Zusammen",
+      "moneyInside": "In den Umschlag",
+      "moneyFile": "Scheine-und-Muenzen"
     },
     "choice": {
       "open": "Auszahlung noch nicht gewählt",
@@ -1354,6 +1366,7 @@
     "withoutSizeLink_other": "{{category}}, ohne Größe: {{count}} Artikel ansehen",
     "back": "Zur Übersicht",
     "clear": "Filter löschen",
+    "pdfTitle": "Aufbauplan",
     "pdfCategory": "Kategorie",
     "pdfSizes": "Größe: Anzahl",
     "pdfTotal": "Summe",
@@ -1765,7 +1778,6 @@
     "menu": "Reservierungen",
     "pickupUntil": "Abholen bis {{time}}",
     "print": "Packliste drucken",
-    "printFailed": "Die Packliste ließ sich nicht erstellen. Bitte versuche es noch einmal.",
     "packingList": "Packliste",
     "place": "Platz",
     "item": "Artikel",
@@ -2309,7 +2321,8 @@
       "example": "Rechenbeispiel",
       "labelNumbered": "Mit Verkäufernummer: Das Etikett gilt nur bei diesem Basar.",
       "intakePerItemSold": "+ {{fee}} Artikelgebühr pro verkauftem Artikel",
-      "intakePerItemPrepaid": "+ {{fee}} Artikelgebühr pro Artikel, bei der Abgabe zu bezahlen"
+      "intakePerItemPrepaid": "+ {{fee}} Artikelgebühr pro Artikel, bei der Abgabe zu bezahlen",
+      "labelCaption": "So sieht ein Etikett aus"
     },
     "short": {
       "type": "Art",
@@ -3455,7 +3468,10 @@
     "toReturn_other": "Noch {{count}} Artikel zurückgeben",
     "toReturnText": "Das Geld ist verteilt, es fehlt nur noch die Rückgabe.",
     "toReturnOpen": "Rückgabe öffnen",
-    "promoteSkipped": "Werbung ist abgehakt. Du findest sie weiter im Menü."
+    "promoteSkipped": "Werbung ist abgehakt. Du findest sie weiter im Menü.",
+    "shiftNow": "{{task}} bis {{time}} Uhr",
+    "shiftNowText": "Das ist gerade deine Schicht.",
+    "shiftNext": "Deine nächste Schicht: {{task}}"
   },
   "waiting": {
     "title": "Außerdem",
@@ -3487,7 +3503,10 @@
     "toReturn_other": "{{count}} Artikel zurückgeben",
     "transfer_one": "{{count}} Überweisung ist offen",
     "transfer_other": "{{count}} Überweisungen sind offen",
-    "transferText": "Datei fürs Onlinebanking erstellen"
+    "transferText": "Datei fürs Onlinebanking erstellen",
+    "labels_one": "Etiketten für {{count}} Verkäufer drucken",
+    "labels_other": "Etiketten für {{count}} Verkäufer drucken",
+    "labelsText": "Ohne eigenen Drucker"
   },
   "registrationCard": {
     "joining": "Verkäufer können sich anmelden",

@@ -16,6 +16,7 @@ use super::event_roles::{
 };
 use super::event_seller::sellers_without_items;
 use super::features::FeeGroupAssignment;
+use super::labels::sellers_without_printer;
 use super::volunteers::{self, Slot};
 use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
@@ -121,6 +122,8 @@ struct Overview {
     open_conflicts: i64,
     /// Sellers who have not entered a single item yet
     sellers_without_items: usize,
+    /// Sellers without a printer whose labels the team still has to print
+    labels_to_print: usize,
     /// Applications nobody has answered
     applications: i64,
     /// Shifts and supply lists still to come with places left, those that miss most first
@@ -209,6 +212,11 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
         Utc::now().timestamp_millis()
     );
     let sellers_without_items = sellers_without_items(ctx.conn(), id).await?.len();
+    let labels_to_print = sellers_without_printer(ctx, &event)
+        .await?
+        .into_values()
+        .filter(|missing| *missing)
+        .count();
     let slots = match features.volunteer_plan {
         true => volunteers::slots(ctx, id).await?,
         false => Vec::new(),
@@ -236,6 +244,7 @@ async fn get_overview(ctx: &mut Ctx, args: EventArgs) -> AppResult<Overview> {
         revenue: sees_revenue.then_some(sales.revenue),
         open_conflicts: open_conflicts(ctx, id).await?,
         sellers_without_items,
+        labels_to_print,
         applications,
         missing_helpers: missing_helpers(&slots, Utc::now().timestamp_millis()),
         helpers_to_confirm: if features.volunteer_plan {

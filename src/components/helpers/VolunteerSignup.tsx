@@ -13,6 +13,7 @@ import { formatBerlinRange } from '../../shared/berlinTime';
 import {
   byDay,
   freePlaces,
+  ownTasks,
   promiseLabel,
   staffing,
   takenOf,
@@ -37,11 +38,7 @@ const SHOWN = 6;
 function useMyVolunteering(eventId: Id<'events'>) {
   const plan = useQuery(api.volunteers.plan, { eventId, roster: false });
   const now = useNowPassing(plan?.tasks.map((task) => task.starts) ?? []);
-  const mine = (plan?.entries ?? []).flatMap((entry) => {
-    const task = plan?.tasks.find((candidate) => candidate.id === entry.taskId);
-    return task ? [{ entry, task }] : [];
-  });
-  mine.sort((a, b) => a.task.starts - b.task.starts);
+  const mine = ownTasks(plan);
   const upcoming = (plan?.tasks ?? []).filter((task) => task.starts > now);
   const open = upcoming.filter(
     (task) => freePlaces(task) > 0 && !mine.some((own) => own.task.id === task.id)

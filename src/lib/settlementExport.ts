@@ -1,4 +1,5 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import type { SettlementExport, SettlementSale, SettlementSeller } from './api/types';
 import { formatPrice } from './utils';
 import i18n from '../i18n';
@@ -193,7 +194,7 @@ export const SALE_COLUMNS = [32, 12, 70, 45, 22, 24, 24, 22, 26];
 const MARGIN = 10;
 
 export function buildSettlementPdf(settlement: SettlementExport): jsPDF {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const { event, sellers, sales } = settlement;
 
   doc.setFontSize(14);

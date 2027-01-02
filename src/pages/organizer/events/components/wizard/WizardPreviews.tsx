@@ -46,7 +46,7 @@ import { AppBar, PhoneFrame } from '../../../../../components/illustrations/Phon
 import { useQuery } from '../../../../../lib/api/react';
 import { api } from '../../../../../lib/api/functions';
 import { coverUrl } from '../../../../../lib/eventCovers';
-import { EVENT_TYPES, type EventType } from '../../../../../lib/eventTypes';
+import { EVENT_TYPES, findEventType, type EventType } from '../../../../../lib/eventTypes';
 import {
   describeSellerFees,
   feesFromForm,
@@ -430,6 +430,33 @@ function LabelPreview({
   );
 }
 
+/** The label of an example item as the form has it now: size, mark and price. */
+function useLabelExample(type?: EventType) {
+  const { features = {} } = useWizardValues();
+  const { items } = useExamples(type);
+  return {
+    small: features.labelFormat === 'small',
+    title: items[0].title,
+    // With discounts the starting price is printed, the desk takes them off (#327)
+    price: features.priceOnLabel ? items[0].price : undefined,
+    mark: resolveEventFeatures({ features: features as StoredEventFeatures }).labelMark,
+  };
+}
+
+/** In the settings: the label beside what decides its look. */
+export function LabelSettingsPreview({ className }: { className?: string }) {
+  const { t } = useTranslation('organizer');
+  const example = useLabelExample(findEventType(useWizardValues().features?.eventType));
+  return (
+    <PreviewCanvas caption={t('wizard.preview.labelCaption')} className={className}>
+      <LabelPreview {...example} />
+      <p className="mt-3 text-center text-sm text-muted-foreground">
+        {t(example.small ? 'wizard.preview.labelSmall' : 'wizard.preview.labelLarge')}
+      </p>
+    </PreviewCanvas>
+  );
+}
+
 /** Step "items": label, photo or not, limit and required fields. */
 export function ItemsPreview({ type }: { type?: EventType }) {
   const { t } = useTranslation('organizer');
@@ -447,10 +474,8 @@ export function ItemsPreview({ type }: { type?: EventType }) {
     .map((field) => categoryFieldText(field, 'label') ?? field.label);
   const limit = given(features.maxItemsPerSeller);
   const total = given(features.maxItemsTotal);
-  const small = features.labelFormat === 'small';
-  // With discounts the starting price is printed, the desk takes them off (#327)
-  const showPrice = !!features.priceOnLabel;
-  const mark = resolveEventFeatures({ features: features as StoredEventFeatures }).labelMark;
+  const label = useLabelExample(type);
+  const { small, mark } = label;
 
   return (
     <PreviewCanvas
@@ -459,7 +484,7 @@ export function ItemsPreview({ type }: { type?: EventType }) {
         <>
           <Note icon={<Tag className="h-3.5 w-3.5" />}>
             {small ? t('wizard.preview.labelSmall') : t('wizard.preview.labelLarge')}
-            {!showPrice && <> · {t('wizard.preview.labelPriceHidden')}</>}
+            {label.price === undefined && <> · {t('wizard.preview.labelPriceHidden')}</>}
           </Note>
           {mark === 'universal' && (
             <Note icon={<Tag className="h-3.5 w-3.5" />}>{t('wizard.preview.labelUniversal')}</Note>
@@ -520,12 +545,7 @@ export function ItemsPreview({ type }: { type?: EventType }) {
             );
           })}
         </div>
-        <LabelPreview
-          small={small}
-          title={items[0].title}
-          price={showPrice ? items[0].price : undefined}
-          mark={mark}
-        />
+        <LabelPreview {...label} />
       </div>
     </PreviewCanvas>
   );

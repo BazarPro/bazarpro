@@ -1,3 +1,4 @@
+import { LabelSettingsPreview } from './wizard/WizardPreviews';
 import { Notice } from '../../../../components/ui/notice';
 import { FormSection, FORM_ROWS } from '../../../../components/ui/form-section';
 import { NativeSelect } from '../../../../components/ui/native-select';
@@ -53,6 +54,7 @@ import {
   Printer,
   ShieldCheck,
   ShoppingBag,
+  Tags,
   UserCheck,
   UserPlus,
   type LucideIcon,
@@ -72,6 +74,7 @@ type FeatureKey =
   | 'timeSlots'
   | 'publicCatalog'
   | 'priceOnLabel'
+  | 'printHelp'
   | 'privateSellersOnly'
   | 'fixedSellerData'
   | 'directSale'
@@ -94,6 +97,7 @@ const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   timeSlots: CalendarCheck,
   publicCatalog: Globe,
   priceOnLabel: Printer,
+  printHelp: Tags,
   privateSellersOnly: UserCheck,
   fixedSellerData: ShieldCheck,
   directSale: HandCoins,
@@ -640,12 +644,15 @@ export function EditEventFeatures({
   showHeader = true,
   bare = false,
   feeExampleKind = false,
+  labelPreview = false,
   advanced = 'include',
   eventId,
 }: {
   feeLock?: FeeLock;
   /** The kind of bazaar for the worked example of the conditions (#303); the wizard asks first */
   feeExampleKind?: boolean;
+  /** The label as it is printed, below its settings; the wizard has it beside the form */
+  labelPreview?: boolean;
   /** An event that is already there: its SumUp account can be connected */
   eventId?: Id<'events'>;
   parts?: FeaturePart[];
@@ -960,7 +967,14 @@ export function EditEventFeatures({
                 {priceOnLabel && discounts && (
                   <Notice variant="warning">{t('features.priceOnLabelDiscounts')}</Notice>
                 )}
+                {labelPreview && <LabelSettingsPreview />}
               </div>
+
+              <FeatureToggle
+                name="printHelp"
+                title={t('features.printHelp')}
+                description={t('features.printHelpText')}
+              />
             </>
           )}
           {expert && <ProofSettingsEditor />}

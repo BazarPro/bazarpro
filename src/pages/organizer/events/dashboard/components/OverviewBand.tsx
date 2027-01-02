@@ -21,7 +21,18 @@ import {
 } from '../../../../../lib/nextSteps';
 import { formatDateTimeDE, formatPrice } from '../../../../../lib/utils';
 import type { HelperPermission } from '../../../../../shared/constants';
+import { sharedLocale } from '../../../../../i18n/format';
+import { formatBerlinRange, formatBerlinTime } from '../../../../../shared/berlinTime';
+import type { dueShift, VolunteerTask } from '../../../../../shared/volunteers';
 import { sellerTimes } from '../../../../../shared/eventFeatures';
+
+/** Where the rights of a shift are used; the first one that fits is the button */
+const SHIFT_PAGES = [
+  { of: 'sale', label: 'dashboard.next.sale', page: '/checkout' },
+  { of: 'intake', label: 'dashboard.next.intake', page: '/intake' },
+  { of: 'payout', label: 'dashboard.next.settle', page: '/settle' },
+  { of: 'return', label: 'band.toReturnOpen', page: '/sellers?filter=return' },
+] as const;
 
 /**
  * What is due at the bazaar now, big, with the one button for it: by the step of the roadmap
@@ -36,6 +47,7 @@ export function OverviewBand({
   first,
   step,
   resubmit,
+  shift,
   canLead,
   can,
 }: {
@@ -49,6 +61,8 @@ export function OverviewBand({
   step: OrganizerStep | undefined;
   /** Hands a rejected bazaar in again, beside the way to its settings */
   resubmit?: React.ReactNode;
+  /** The shift the viewer is on, or their next one */
+  shift?: ReturnType<typeof dueShift>;
   canLead: boolean;
   can: (permission: HelperPermission) => boolean;
 }) {
@@ -80,7 +94,14 @@ export function OverviewBand({
   );
   const scans = can('intake') || can('sale') || can('return') || can('payout');
 
-  const content = (): { title: string; text?: React.ReactNode; actions?: React.ReactNode } => {
+  /** What is done at the shift, by the rights that come with it */
+  const shiftAction = (task: VolunteerTask) => {
+    const right = SHIFT_PAGES.find(({ of }) => task.permissions.includes(of) && can(of));
+    return right && go(t(right.label), base + right.page);
+  };
+
+  type Content = { title: string; text?: React.ReactNode; actions?: React.ReactNode };
+  const content = (): Content => {
     if (first === 'rejected') {
       return {
         title: t('band.rejected'),
@@ -230,7 +251,36 @@ export function OverviewBand({
           : { title: event.title, text: canLead ? undefined : t('team.nothingNow') };
     }
   };
-  const { title, text, actions } = content();
+  /** Who helps reads first what is theirs to do, as long as nothing else is due now */
+  const ownContent = (): Content => {
+    const regular = content();
+    if (!shift || first === 'rejected' || first === 'pending') return regular;
+    const { task, running } = shift;
+    if (running) {
+      const action = shiftAction(task);
+      return {
+        title: t('band.shiftNow', { task: task.title, time: formatBerlinTime(task.ends) }),
+        text: [t('band.shiftNowText'), task.instructions].filter(Boolean).join(' '),
+        actions: action ? (
+          <>
+            {action}
+            {scan('band')}
+          </>
+        ) : (
+          regular.actions
+        ),
+      };
+    }
+    if (step && phase !== 'prepare' && phase !== 'sale') return regular;
+    return {
+      title: t('band.shiftNext', { task: task.title }),
+      text: [`${formatBerlinRange(task.starts, task.ends, sharedLocale())}.`, task.instructions]
+        .filter(Boolean)
+        .join(' '),
+      actions: regular.actions,
+    };
+  };
+  const { title, text, actions } = ownContent();
 
   return (
     <>

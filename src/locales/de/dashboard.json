@@ -41,7 +41,6 @@
       "waiting": "Wird bei „{{event}}“ ein Platz frei, meldet sich das Team per E-Mail."
     },
     "products": "Artikel anlegen",
-    "labels": "Etiketten drucken",
     "labelsDirect": "Artikel zum Aufbau mitbringen",
     "labelsText": "Den Abgabetermin nennt dir der Veranstalter",
     "labelsTextDirect": "Den Aufbautermin nennt dir der Veranstalter",
@@ -87,7 +86,10 @@
     "allHandedIn": "Alles abgegeben",
     "saleFrom": "Verkauf ab {{date}}",
     "pickupOver": "Die Abholzeit ist vorbei. Frag den Veranstalter.",
-    "pickupUnknown": "Frag den Veranstalter, wann du abholen kannst."
+    "pickupUnknown": "Frag den Veranstalter, wann du abholen kannst.",
+    "labels_one": "{{count}} Artikel braucht noch ein Etikett",
+    "labels_other": "{{count}} Artikel brauchen noch ein Etikett",
+    "teamPrints": "Das Team druckt deine Etiketten"
   },
   "stillOpen": {
     "money": "Noch offen: {{amount}} € vom {{event}}",

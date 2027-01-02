@@ -69,7 +69,12 @@
     "toSettle": "Settled after the bazaar",
     "onTheWay": "Transfer is on its way",
     "soFar": "So far for you",
-    "soFarFees": "So far: fees"
+    "soFarFees": "So far: fees",
+    "upTo": "You get up to €{{amount}}",
+    "upToText_one": "If your item is sold.",
+    "upToText_other": "If all your {{count}} items are sold.",
+    "upToInfo": "Your prices together: €{{revenue}}. Fees of €{{fees}} are taken off. With a discount it is less.",
+    "upToInfoFree": "Your prices together: €{{revenue}}. There are no fees. With a discount it is less."
   },
   "soFar": {
     "sold_one": "{{count}} item sold",

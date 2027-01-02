@@ -98,7 +98,7 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   await seller.getByRole('button', { name: 'Drucken' }).click();
   await seller.getByRole('dialog').getByRole('button', { name: 'PDF herunterladen' }).click();
   // Printed with the mark: nothing left to print
-  await expect(seller.getByRole('button', { name: 'Drucken' })).toBeHidden();
+  await expect(seller.getByRole('button', { name: 'Drucken', exact: true })).toBeHidden();
   await seller.getByRole('button', { name: 'Abholschein erstellen' }).click();
   const link = (await seller.getByText(/\/pickup#/).textContent())!;
   await shot(seller, 'leftovers-page');

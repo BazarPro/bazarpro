@@ -18,6 +18,7 @@ import { Link } from 'react-router-dom';
 import { InfoTip } from '../../../components/ui/info-tip';
 import { dateLocale } from '../../../i18n/format';
 import { lazyPart } from '../../../lib/lazyPage';
+import { UpcomingPayout } from './UpcomingPayout';
 import { ListSkeleton, Loading } from '../../../components/ui/loading';
 
 // Only for bazaars that offer transfers
@@ -36,6 +37,13 @@ export function MySalesPage() {
   return (
     <div className="page-wide space-y-6 pb-10">
       <PageHeader title={t('mySales.title')} />
+
+      {(bazaars ?? [])
+        .filter((event) => event.startDate > Date.now())
+        .sort((a, b) => a.startDate - b.startDate)
+        .map((event) => (
+          <UpcomingPayout key={event._id} event={event} />
+        ))}
 
       {groups === undefined ? (
         <Loading>

@@ -17,6 +17,8 @@ export interface ProductForFilter {
   discountPercent?: number;
   /** When its label was last printed */
   labelPrintedAt?: number;
+  /** The team prints the label */
+  teamPrints?: boolean;
   /** State at the running bazaar: once taken in, the label is attached */
   eventStatus?: string;
 }
@@ -33,13 +35,14 @@ export interface MyProductsFilterState {
   categories?: readonly { _id: string; parentCategory?: string }[];
 }
 
-/** Unsold, never printed (or changed since), and not yet taken in at a bazaar. */
+/** Unsold, never printed (or changed since), not yet taken in and up to the seller to print. */
 export function labelMissing(
-  p: Pick<ProductForFilter, 'sold' | 'donated' | 'labelPrintedAt' | 'eventStatus'>
+  p: Pick<ProductForFilter, 'sold' | 'donated' | 'labelPrintedAt' | 'eventStatus' | 'teamPrints'>
 ): boolean {
   return (
     !p.sold &&
     !p.donated &&
+    !p.teamPrints &&
     p.labelPrintedAt === undefined &&
     (p.eventStatus === undefined || p.eventStatus === 'announced')
   );

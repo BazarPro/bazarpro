@@ -129,10 +129,10 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   // The prints have the second seller only
   await card.getByRole('button', { name: 'Umschläge & Unterschriften' }).click();
   await expect(dialog.getByTestId('payout-figures')).toContainText('1 Auszahlung');
-  await expect(dialog.getByTestId('payout-preview')).toContainText('Hanna Händler');
+  await expect(dialog.getByTestId('print-preview')).toContainText('Hanna Händler');
   await shot(page, 'labels');
   await dialog.getByRole('tab', { name: 'Unterschriftenliste' }).click();
-  await expect(dialog.getByTestId('payout-preview')).not.toContainText('Hanna Händler');
+  await expect(dialog.getByTestId('print-preview')).not.toContainText('Hanna Händler');
   await shot(page, 'list');
   const pdf = await saved(page, () =>
     dialog.getByRole('button', { name: 'PDF herunterladen' }).click()

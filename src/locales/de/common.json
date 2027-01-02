@@ -325,5 +325,14 @@
     "done": "erledigt",
     "open": "noch offen",
     "stillOpen": "Noch offen: {{steps}}"
+  },
+  "print": {
+    "text": "So sieht der Ausdruck aus.",
+    "page": "Seite {{page}} von {{pages}}",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "larger": "Vergrößern",
+    "smaller": "Ganzes Blatt",
+    "download": "PDF herunterladen"
   }
 }

@@ -1,7 +1,7 @@
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Notice } from '../../../../components/ui/notice';
 import { LabelPrintDialog } from '../../../../components/products/LabelPrintDialog';
-import { downloadSortSheets } from '../../../../lib/sortSheetsPdf';
+import { PrintDialog, type Print } from '../../../../components/print/PrintDialog';
 import { clashingSortCodes } from '../../../../shared/sortCode';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import { PageHeader } from '../../../../components/ui/page-header';
@@ -60,8 +60,6 @@ import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
 import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Button } from '../../../../components/ui/button';
-import { toast } from 'sonner';
-import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import { headcount } from '../../../../lib/headcount';
 import {
   DropdownMenu,
@@ -105,11 +103,17 @@ import {
 
 const NO_LABELS: Id<'products'>[] = [];
 
-const SELLER_FILTERS = ['all', ...WORK_FILTERS, 'helpers', 'withoutItems'] as const;
+const SELLER_FILTERS = [
+  'all',
+  ...WORK_FILTERS,
+  'helpers',
+  'withoutItems',
+  'withoutPrinter',
+] as const;
 type SellerFilter = (typeof SELLER_FILTERS)[number];
 
 /** Filters that only show while somebody is in them: not every bazaar has these */
-const RARE: readonly SellerFilter[] = ['fee', 'transfer', 'withoutItems'];
+const RARE: readonly SellerFilter[] = ['fee', 'transfer', 'withoutItems', 'withoutPrinter'];
 
 /** Names from before the filters said what is open; links in mails and bookmarks have them */
 const OLD_FILTERS: Record<string, SellerFilter> = { open: 'payout', paid: 'done' };
@@ -156,10 +160,14 @@ export function SellerManagementPage() {
   const [broadcastAudience, setBroadcastAudience] = useState<BroadcastAudience>('all');
   const [helperPickerOpen, setHelperPickerOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [allLabelsOpen, setAllLabelsOpen] = useState(false);
-  const allLabelIds = useQuery(
+  const [printing, setPrinting] = useState<Print | null>(null);
+  // The labels of all sellers, or of those without a printer
+  const [labelsOf, setLabelsOf] = useState<'all' | 'withoutPrinter' | null>(null);
+  const labelIds = useQuery(
     api.labels.getEventLabelIds,
-    allLabelsOpen ? { eventId: eventId as Id<'events'> } : 'skip'
+    labelsOf
+      ? { eventId: eventId as Id<'events'>, printHelp: labelsOf === 'withoutPrinter' }
+      : 'skip'
   );
 
   const [helperAction, setHelperAction] = useState<HelperAction | null>(null);
@@ -251,6 +259,7 @@ export function SellerManagementPage() {
       all: vendors?.length ?? 0,
       helpers: (vendors ?? []).filter((v) => v.isHelper || tasksBySeller.has(v._id)).length,
       withoutItems: (vendors ?? []).filter((v) => v.withoutItems).length,
+      withoutPrinter: (vendors ?? []).filter((v) => v.withoutPrinter).length,
     } satisfies Record<SellerFilter, number>;
   }, [vendors, works, tasksBySeller]);
 
@@ -276,6 +285,7 @@ export function SellerManagementPage() {
       });
     }
     if (activeFilter === 'withoutItems') result = result.filter((v) => v.withoutItems);
+    if (activeFilter === 'withoutPrinter') result = result.filter((v) => v.withoutPrinter);
     // The helpers are filtered by role instead
     if (activeFilter === 'helpers') {
       // Nothing more to filter
@@ -308,18 +318,29 @@ export function SellerManagementPage() {
   const started = !!event && event.startDate <= now;
   const ended = !!event && event.endDate < now;
   const intakeOpen = !event || intakeStart(event) <= now;
-  const printList = async () => {
+  const printList = () => {
     if (!event || !vendors) return;
-    try {
-      const { downloadSellerList } = await import('../../../../lib/sellerListPdf');
-      await downloadSellerList(
-        event,
-        vendors.filter((v) => v.sells)
-      );
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    }
+    setPrinting({
+      title: t('sellers.printList'),
+      text: t('sellers.printListHint'),
+      load: async () => {
+        const { sellerListFile } = await import('../../../../lib/sellerListPdf');
+        return sellerListFile(
+          event,
+          vendors.filter((v) => v.sells)
+        );
+      },
+    });
   };
+  const printSortSheets = () =>
+    setPrinting({
+      title: t('sellers.sortSheets'),
+      text: t('sellers.sortSheetsHint'),
+      load: async () => {
+        const { sortSheetsFile } = await import('../../../../lib/sortSheetsPdf');
+        return sortSheetsFile(sortSheetSellers, t('sellers.sortClashNote'));
+      },
+    });
   const openBroadcast = (audience: BroadcastAudience) => {
     setBroadcastAudience(audience);
     setBroadcastOpen(true);
@@ -469,24 +490,18 @@ export function SellerManagementPage() {
                     <Megaphone /> {t('sellers.broadcast')}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onSelect={() => setAllLabelsOpen(true)}>
+                <DropdownMenuItem onSelect={() => setLabelsOf('all')}>
                   <Tags />{' '}
                   <Choice title={t('sellers.allLabels')} text={t('sellers.allLabelsHint')} />
                 </DropdownMenuItem>
                 {sortSheetSellers.length > 0 && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void downloadSortSheets(sortSheetSellers, t('sellers.sortClashNote')).catch(
-                        (e: unknown) => toast.error(getUserFacingErrorMessage(e))
-                      )
-                    }
-                  >
+                  <DropdownMenuItem onSelect={printSortSheets}>
                     <Package />
                     <Choice title={t('sellers.sortSheets')} text={t('sellers.sortSheetsHint')} />
                   </DropdownMenuItem>
                 )}
                 {event && (
-                  <DropdownMenuItem onSelect={() => void printList()}>
+                  <DropdownMenuItem onSelect={printList}>
                     <ListOrdered />
                     <Choice title={t('sellers.printList')} text={t('sellers.printListHint')} />
                   </DropdownMenuItem>
@@ -690,6 +705,21 @@ export function SellerManagementPage() {
           over={!!event && event.endDate < Date.now()}
           onRemind={() => openBroadcast('withoutItems')}
         />
+      )}
+
+      {activeFilter === 'withoutPrinter' && counts.withoutPrinter > 0 && (
+        <Notice
+          icon={Printer}
+          title={t('sellers.withoutPrinterCount', { count: counts.withoutPrinter })}
+          data-testid="sellers-without-printer"
+          action={
+            <Button variant="outline" onClick={() => setLabelsOf('withoutPrinter')}>
+              <Tags /> {t('sellers.printTheirLabels')}
+            </Button>
+          }
+        >
+          {t('sellers.withoutPrinterHint')}
+        </Notice>
       )}
 
       {activeFilter === 'transfer' && (
@@ -1007,11 +1037,13 @@ export function SellerManagementPage() {
       />
 
       <LabelPrintDialog
-        open={allLabelsOpen}
-        onOpenChange={setAllLabelsOpen}
-        selection={allLabelIds ?? NO_LABELS}
+        open={labelsOf !== null}
+        onOpenChange={(open) => !open && setLabelsOf(null)}
+        selection={labelIds ?? NO_LABELS}
+        offerMissing
         eventId={eventId}
       />
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
 
       <HelperRoleDialog
         eventId={eventId as Id<'events'>}

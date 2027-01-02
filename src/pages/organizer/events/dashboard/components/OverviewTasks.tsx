@@ -7,6 +7,7 @@ import {
   Inbox,
   Landmark,
   PackageOpen,
+  Printer,
   ShoppingBag,
   TriangleAlert,
   UserCheck,
@@ -176,6 +177,15 @@ export function OverviewTasks({
         title: t('waiting.withoutItems', { count: overview.sellersWithoutItems }),
         text: t('waiting.withoutItemsText'),
         to: `${base}/sellers?filter=withoutItems`,
+      },
+    (canLead || can('intake')) &&
+      !over &&
+      (overview.labelsToPrint ?? 0) > 0 && {
+        id: 'labels',
+        icon: Printer,
+        title: t('waiting.labels', { count: overview.labelsToPrint }),
+        text: t('waiting.labelsText'),
+        to: `${base}/sellers?filter=withoutPrinter`,
       },
     canLead &&
       overview.helpersToConfirm > 0 && {

@@ -69,7 +69,12 @@
     "toSettle": "Wird nach dem Basar abgerechnet",
     "onTheWay": "Überweisung ist unterwegs",
     "soFar": "Stand jetzt für dich",
-    "soFarFees": "Stand jetzt: Gebühren"
+    "soFarFees": "Stand jetzt: Gebühren",
+    "upTo": "Du bekommst bis zu {{amount}} €",
+    "upToText_one": "Wenn dein Artikel verkauft wird.",
+    "upToText_other": "Wenn alle deine {{count}} Artikel verkauft werden.",
+    "upToInfo": "Deine Preise zusammen: {{revenue}} €. Davon gehen {{fees}} € Gebühren ab. Gibst du Rabatt, wird es weniger.",
+    "upToInfoFree": "Deine Preise zusammen: {{revenue}} €. Gebühren gibt es keine. Gibst du Rabatt, wird es weniger."
   },
   "soFar": {
     "sold_one": "{{count}} Artikel verkauft",

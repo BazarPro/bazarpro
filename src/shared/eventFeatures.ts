@@ -137,6 +137,8 @@ export interface EventFeatures {
   volunteerPlan: boolean;
   /** Entry, drop-off and pickup can be booked in time slots (src/shared/timeSlots.ts, #427). */
   timeSlots: boolean;
+  /** Sellers without a printer say so; the team prints their labels and hands them out. */
+  printHelp: boolean;
   /**
    * Dates besides the bazaar, the first drop-off and the first pickup (#422), in the order
    * they happen; unset means none. Read drop-offs and pickups with `sellerDates`.
@@ -272,6 +274,7 @@ export const DEFAULT_EVENT_FEATURES: EventFeatures = {
   donations: false,
   volunteerPlan: false,
   timeSlots: false,
+  printHelp: false,
   publicCatalog: true,
   labelFormat: 'standard',
   priceOnLabel: false,

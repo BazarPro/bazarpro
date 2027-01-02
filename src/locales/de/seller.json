@@ -211,7 +211,9 @@
     "createAndNextShort": "Speichern & nächster",
     "youGet": "Dir bleiben {{amount}} €, wenn der Artikel verkauft wird. {{fee}} € gehen an den Veranstalter.",
     "youGetAll": "Der volle Preis geht an dich.",
-    "feesAbovePrice": "Die Gebühren ({{fee}} €) sind höher als der Preis."
+    "feesAbovePrice": "Die Gebühren ({{fee}} €) sind höher als der Preis.",
+    "more": "Mehr Angaben",
+    "moreText": "Beschreibung, Mindestpreis"
   },
   "complete": {
     "title": "Artikel ergänzen ({{step}} von {{total}})",
@@ -244,8 +246,7 @@
     "startAtSmall": "Erstes freies Feld (kleine Etiketten)",
     "startAtStandard": "Erstes freies Feld (große Etiketten)",
     "startAt": "Erstes freies Feld auf dem Bogen",
-    "startAtHint": "Für angebrochene Bögen: Zeile für Zeile gezählt, 1 bis {{perPage}}.",
-    "download": "PDF herunterladen",
+    "startAtHint": "Für angebrochene Bögen: Tippe in der Vorschau auf das erste freie Feld. Oder zähle Zeile für Zeile, 1 bis {{perPage}}.",
     "created_one": "{{count}} Etikett erstellt",
     "created_other": "{{count}} Etiketten erstellt",
     "open": "Etiketten drucken",
@@ -256,7 +257,19 @@
     "printItems": "Artikel-Etiketten",
     "printBasket": "Korb-Etikett",
     "basketHint": "Dein Sortierzeichen groß zum Aufkleben auf deinen Korb",
-    "numbered": "Mit deiner Verkäufernummer: Diese Etiketten gelten nur bei diesem Basar. Für andere Basare brauchst du neue."
+    "numbered": "Mit deiner Verkäufernummer: Diese Etiketten gelten nur bei diesem Basar. Für andere Basare brauchst du neue.",
+    "scale": "Beim Drucken „Tatsächliche Größe“ oder 100 % wählen, sonst passen die Etiketten nicht auf den Bogen.",
+    "nothing": "Hier gibt es gerade keine Etiketten zu drucken.",
+    "which": "Welche Etiketten",
+    "onlyMissing": "Nur fehlende ({{count}})",
+    "all": "Alle ({{count}})",
+    "places": "Erstes freies Feld auf dem Bogen wählen",
+    "place": "Ab Feld {{place}} drucken",
+    "noPrinter": "Ich habe keinen Drucker",
+    "noPrinterText": "Das Team druckt dir die Etiketten.",
+    "noPrinterAsked": "Das Team druckt deine Etiketten. Du bekommst sie bei der Abgabe und klebst sie dort auf.",
+    "noPrinterSaved": "Das Team weiß Bescheid",
+    "noPrinterTakenBack": "Du druckst deine Etiketten selbst"
   },
   "takeAlong": {
     "title": "Artikel mitnehmen",

@@ -151,5 +151,6 @@
   "broughtFor": "{{name}} hat es abgegeben",
   "teamTab": "Rechte in der App",
   "planOffTitle": "Noch kein Helferplan",
-  "planOffText": "Mit dem Helferplan tragen sich Helfer selbst in Schichten und Mitbringlisten ein."
+  "planOffText": "Mit dem Helferplan tragen sich Helfer selbst in Schichten und Mitbringlisten ein.",
+  "printTitle": "Helferplan drucken"
 }
