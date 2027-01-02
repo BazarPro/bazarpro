@@ -2,8 +2,8 @@ import { Mail, PackageCheck, PackageOpen, Printer, ShoppingBag, X } from 'lucide
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { EventNotFound } from '../../../../components/events/EventNotFound';
+import { PrintDialog, type Print } from '../../../../components/print/PrintDialog';
 import { SortMarkBadge } from '../../../../components/sellers/SortMarkBadge';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
@@ -29,7 +29,7 @@ export function ReservationsPage() {
   const mayOpen = canManage || isAdmin;
   const event = useQuery(api.events.getEvent, mayOpen ? { id: eventId } : 'skip');
   const list = useQuery(api.reservations.listForTeam, mayOpen ? { eventId } : 'skip');
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<Print | null>(null);
 
   if (isLoading) return <PageSkeleton />;
   if (!mayOpen) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
@@ -54,17 +54,14 @@ export function ReservationsPage() {
     />
   );
 
-  const print = async () => {
-    setPrinting(true);
-    try {
-      const { downloadPackingList } = await import('../../../../lib/packingListPdf');
-      await downloadPackingList(event.title, list.pickupUntil, toPack.length > 0 ? toPack : open);
-    } catch {
-      toast.error(t('reservations.printFailed'));
-    } finally {
-      setPrinting(false);
-    }
-  };
+  const print = () =>
+    setPrinting({
+      title: t('reservations.print'),
+      load: async () => {
+        const { packingListFile } = await import('../../../../lib/packingListPdf');
+        return packingListFile(event.title, list.pickupUntil, toPack.length > 0 ? toPack : open);
+      },
+    });
 
   return (
     <div className="page-wide space-y-6">
@@ -73,7 +70,7 @@ export function ReservationsPage() {
         description={t('reservations.pickupUntil', { time: formatDateTimeDE(list.pickupUntil) })}
         actions={
           open.length > 0 && (
-            <Button variant="outline" disabled={printing} onClick={() => void print()}>
+            <Button variant="outline" onClick={print}>
               <Printer aria-hidden />
               {t('reservations.print')}
             </Button>
@@ -139,6 +136,7 @@ export function ReservationsPage() {
           </ul>
         </details>
       )}
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
     </div>
   );
 }

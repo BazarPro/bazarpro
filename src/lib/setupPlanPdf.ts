@@ -4,7 +4,7 @@ import { categoryName } from '../i18n/categories';
 import { dateLocale } from '../i18n/format';
 import { startListPdf } from './listPdf';
 import { drawTable, fileSlug } from './pdfTable';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import type { SetupCategory, SetupMode } from './setupCounts';
 
 /** The plan for the set-up on paper (#424): numbers only, nothing about sellers. */
@@ -75,6 +75,7 @@ export function buildSetupPlanPdf({ title, mode, at, total, categories }: Printe
   return doc;
 }
 
-export function downloadSetupPlan(plan: PrintedPlan) {
-  return savePdf(buildSetupPlanPdf(plan), `${fileSlug(text('pdfFile'), plan.title)}.pdf`);
-}
+export const setupPlanFile = (plan: PrintedPlan): PrintFile => ({
+  doc: buildSetupPlanPdf(plan),
+  name: `${fileSlug(text('pdfFile'), plan.title)}.pdf`,
+});

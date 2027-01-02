@@ -3,7 +3,7 @@ import i18n from '../i18n';
 import type { Doc, VendorWithCalculations } from './api/types';
 import { startListPdf } from './listPdf';
 import { drawTable, fileSlug } from './pdfTable';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import { formatDateTimeDE } from './utils';
 
 /** The sellers on paper: to tick off at the table, also without the app */
@@ -52,9 +52,10 @@ export function buildSellerListPdf(
   return doc;
 }
 
-export async function downloadSellerList(
+export const sellerListFile = (
   event: Pick<Doc<'events'>, 'title'>,
   sellers: ListedSeller[]
-) {
-  await savePdf(buildSellerListPdf(event, sellers), `${fileSlug(text('title'), event.title)}.pdf`);
-}
+): PrintFile => ({
+  doc: buildSellerListPdf(event, sellers),
+  name: `${fileSlug(text('title'), event.title)}.pdf`,
+});

@@ -526,5 +526,8 @@
     "tooMany": "No more cash registers are possible.",
     "used": "This cash register has bookings and can no longer be deleted.",
     "gone": "This cash register no longer exists."
+  },
+  "labels": {
+    "noPrintHelp": "This bazaar does not print labels for sellers."
   }
 }

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from '../../lib/api/functions';
 import { useApiClient, useMutation, useOptionalQuery } from '../../lib/api/react';
 import type { Id, Payout, PayoutOverview } from '../../lib/api/types';
-import { downloadPayoutPdf } from '../../lib/payoutPrintsPdf';
+import { savePdf } from '../../lib/saveFile';
 import { PayoutsCard } from './PayoutsCard';
 
 vi.mock('../../lib/api/react', () => ({
@@ -14,7 +14,6 @@ vi.mock('../../lib/api/react', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../lib/saveFile', () => ({ saveFile: vi.fn(), savePdf: vi.fn() }));
-vi.mock('../../lib/payoutPrintsPdf', () => ({ downloadPayoutPdf: vi.fn() }));
 
 const EVENT = 'evt1' as Id<'events'>;
 const DAY = 86_400_000;
@@ -78,8 +77,8 @@ describe('prints for cash (#429)', () => {
     openPrints();
     expect(figures()).toContain('1 Auszahlung');
     expect(figures()).toContain('Stand: ');
-    const preview = screen.getByTestId('payout-preview');
-    expect(preview.textContent).toBe('Nr. 3Person 310,00 €');
+    const preview = screen.getByTestId('print-preview');
+    await waitFor(() => expect(preview.textContent).toBe('Nr. 3Person 310,00 €'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Name aufdrucken' }));
     expect(preview.textContent).toBe('Nr. 310,00 €');
 
@@ -87,8 +86,13 @@ describe('prints for cash (#429)', () => {
     expect(preview.textContent).toContain('Betrag erhalten (Unterschrift)');
     expect(preview.textContent).not.toContain('Person');
     fireEvent.click(screen.getByRole('button', { name: 'PDF herunterladen' }));
-    await waitFor(() => expect(downloadPayoutPdf).toHaveBeenCalledOnce());
+    await waitFor(() => expect(savePdf).toHaveBeenCalledOnce());
     expect(query).toHaveBeenCalledOnce();
+
+    // Which notes and coins to fetch for the envelopes
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Scheine und Münzen' }));
+    expect(screen.getByTestId('cash-pieces').textContent).toBe('1 ×10 €10,00 €');
+    expect(preview.textContent).toContain('1 × 10 €');
   });
 
   it('pays everyone undecided in cash with one click', async () => {

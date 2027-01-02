@@ -1,4 +1,5 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 
 // Not in pdfTable.ts: pages that only need a file name or a CSV would load jsPDF with it
 
@@ -13,7 +14,7 @@ export function startListPdf(
   lines: (string | false | undefined)[],
   margin = 12
 ): { doc: jsPDF; y: number } {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ unit: 'mm', format: 'a4' });
   const wrap = (text: string) => doc.splitTextToSize(text, PAGE_WIDTH - 2 * margin) as string[];
   doc.setFont('helvetica', 'bold').setFontSize(16);
   const title = wrap(heading);

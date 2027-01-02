@@ -2,15 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { jsPDF } from 'jspdf';
 import type { Id } from './api/types';
 import { helveticaWidth } from './labelFontMetrics';
-import { MM_PER_PT, planLabel } from './labelLayout';
-import {
-  buildLabelSheets,
-  buildLabelsPdf,
-  downloadLabelsPdf,
-  labelInfoLine,
-  labelPrice,
-  wrapTitle,
-} from './productQRCodePdf';
+import { labelInfoLine, labelPrice, MM_PER_PT, planLabel } from './labelLayout';
+import { buildLabelSheets, buildLabelsPdf, downloadLabels, wrapTitle } from './productQRCodePdf';
 
 const save = vi.hoisted(() => vi.fn());
 const written = vi.hoisted(() => [] as { t: string; x: number; y: number }[]);
@@ -123,33 +116,23 @@ describe('labels', () => {
     expect(buildLabelsPdf(labels.slice(0, 13), 'standard').getNumberOfPages()).toBe(2);
   });
 
-  it('downloads what the backend returns', async () => {
-    const query = vi.fn().mockResolvedValue({
-      format: 'small',
-      labels: [{ productId: id(1), title: 'Body', sortCode: 1 }],
-    });
-    const client = { query } as never;
-    expect(await downloadLabelsPdf(client, [id(1)], 'event1' as Id<'events'>)).toBe(1);
-    expect(query).toHaveBeenCalledWith(expect.anything(), {
+  it('downloads the labels and remembers them as printed', async () => {
+    const mutation = vi.fn().mockResolvedValue(null);
+    const client = { mutation } as never;
+    const labels = [{ productId: id(1), title: 'Body', sortCode: 1 }];
+    const event = 'event1' as Id<'events'>;
+    expect(await downloadLabels(client, [{ format: 'small', labels }], event)).toBe(1);
+    expect(save).toHaveBeenCalledWith('BazarPro-Etiketten.pdf');
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), {
       productIds: [id(1)],
       eventId: 'event1',
     });
-    expect(save).toHaveBeenCalledWith('BazarPro-Etiketten.pdf');
-    expect(await downloadLabelsPdf(client, [])).toBe(0);
+    save.mockClear();
+    expect(await downloadLabels(client, [])).toBe(0);
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it('asks the backend in batches, so a large bazaar fits', async () => {
-    const query = vi.fn(async (_fn: unknown, args: { productIds: string[] }) => ({
-      format: 'small',
-      // One label per batch keeps the PDF of this test small
-      labels: [{ productId: args.productIds[0], title: 'Teil' }],
-    }));
-    const ids = Array.from({ length: 1201 }, (_, i) => id(i));
-    expect(await downloadLabelsPdf({ query } as never, ids, 'event1' as Id<'events'>)).toBe(3);
-    expect(query.mock.calls.map(([, args]) => args.productIds.length)).toEqual([500, 500, 201]);
-  });
-
-  it('puts items of bazaars with different sheets on separate pages', async () => {
+  it('puts items of bazaars with different sheets on separate pages', () => {
     const label = (n: number, format: 'small' | 'standard') => ({
       productId: id(n),
       title: `Teil ${n}`,
@@ -162,14 +145,6 @@ describe('labels', () => {
       { format: 'standard', labels: [label(99, 'standard')] },
     ]);
     expect(sheets.getNumberOfPages()).toBe(3);
-
-    const query = vi.fn().mockResolvedValue({
-      format: 'standard',
-      labels: [label(1, 'small'), label(2, 'standard'), label(3, 'small')],
-    });
-    const ids = [id(1), id(2), id(3)];
-    const start = { small: 2, standard: 5 };
-    expect(await downloadLabelsPdf({ query } as never, ids, undefined, start)).toBe(3);
   });
 
   it('compresses the labels of a whole bazaar', () => {

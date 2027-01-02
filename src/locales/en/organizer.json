@@ -337,7 +337,9 @@
     "roundingNearest": "to the nearest",
     "roundingDown": "down, for the bazaar",
     "roundingUp": "up, for the sellers",
-    "roundingStep": "To multiples of"
+    "roundingStep": "To multiples of",
+    "printHelp": "Labels for sellers without a printer",
+    "printHelpText": "Sellers without a printer tell you when they print labels. The seller list shows who you print for, and you hand out the labels at the drop-off."
   },
   "categoryLimits": {
     "title": "Limits for single categories (optional)",
@@ -806,7 +808,8 @@
       "done": "Done",
       "helpers": "Helpers",
       "withoutItems": "Without items",
-      "transferHint": "This money comes by bank transfer. Do not pay anything in cash here."
+      "transferHint": "This money comes by bank transfer. Do not pay anything in cash here.",
+      "withoutPrinter": "No printer"
     },
     "settled": "Settled",
     "onSale": "On sale",
@@ -819,7 +822,11 @@
     "walkInHint": "Is at the table without a phone",
     "printList": "Seller list",
     "printListHint": "Number, name and item count to tick off",
-    "more": "More"
+    "more": "More",
+    "withoutPrinterCount_one": "{{count}} seller has no printer.",
+    "withoutPrinterCount_other": "{{count}} sellers have no printer.",
+    "withoutPrinterHint": "Print their labels before the drop-off and hand them out there. They are on the sheet seller by seller.",
+    "printTheirLabels": "Print labels"
   },
   "settle": {
     "seller": "Seller",
@@ -1024,15 +1031,20 @@
       "labelsHint": "Fits label sheets with 70 × 37 mm (24 per sheet) or plain paper to cut out. Print at actual size (100 %).",
       "listHint": "Without names and revenue, so nobody learns anything about others.",
       "page": "Page {{page}} of {{pages}}",
-      "download": "Download PDF",
-      "failed": "The PDF could not be created",
       "labelNumber": "No. {{number}}",
       "listTitle": "Payout: {{event}}",
       "number": "No.",
       "amount": "Amount",
       "signature": "Amount received (signature)",
       "labelsFile": "Envelope-labels",
-      "listFile": "Signature-list"
+      "listFile": "Signature-list",
+      "which": "What to print",
+      "money": "Notes and coins",
+      "moneyHint": "This many notes and coins put exactly the right amount into every envelope. Counted with notes up to €50.",
+      "moneyTitle": "Money for the envelopes: {{event}}",
+      "moneyTotal": "Total",
+      "moneyInside": "Into the envelope",
+      "moneyFile": "Notes-and-coins"
     },
     "choice": {
       "open": "Payout not chosen yet",
@@ -1354,6 +1366,7 @@
     "withoutSizeLink_other": "{{category}}, no size: show {{count}} items",
     "back": "To the overview",
     "clear": "Clear filter",
+    "pdfTitle": "Set-up plan",
     "pdfCategory": "Category",
     "pdfSizes": "Size: number",
     "pdfTotal": "Total",
@@ -1765,7 +1778,6 @@
     "menu": "Reservations",
     "pickupUntil": "Pickup until {{time}}",
     "print": "Print packing list",
-    "printFailed": "The packing list could not be created. Please try again.",
     "packingList": "Packing list",
     "place": "Place",
     "item": "Item",
@@ -2309,7 +2321,8 @@
       "example": "Worked example",
       "labelNumbered": "With seller number: the label only works at this bazaar.",
       "intakePerItemSold": "+ {{fee}} item fee per sold item",
-      "intakePerItemPrepaid": "+ {{fee}} item fee per item, paid when handing in"
+      "intakePerItemPrepaid": "+ {{fee}} item fee per item, paid when handing in",
+      "labelCaption": "What a label looks like"
     },
     "short": {
       "type": "Kind",
@@ -3459,7 +3472,10 @@
     "toReturn_other": "{{count}} items left to return",
     "toReturnText": "The money is handed out, only the returns are missing.",
     "toReturnOpen": "Open returns",
-    "promoteSkipped": "Promotion is ticked off. You still find it in the menu."
+    "promoteSkipped": "Promotion is ticked off. You still find it in the menu.",
+    "shiftNow": "{{task}} until {{time}}",
+    "shiftNowText": "This is your shift right now.",
+    "shiftNext": "Your next shift: {{task}}"
   },
   "waiting": {
     "title": "Also open",
@@ -3491,7 +3507,10 @@
     "toReturn_other": "Return {{count}} items",
     "transfer_one": "{{count}} transfer is open",
     "transfer_other": "{{count}} transfers are open",
-    "transferText": "Create the file for online banking"
+    "transferText": "Create the file for online banking",
+    "labels_one": "Print labels for {{count}} seller",
+    "labels_other": "Print labels for {{count}} sellers",
+    "labelsText": "Without a printer of their own"
   },
   "registrationCard": {
     "joining": "Sellers can sign up",

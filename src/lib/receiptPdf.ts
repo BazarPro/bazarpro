@@ -1,4 +1,5 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import i18n from '../i18n';
 import { dateLocale } from '../i18n/format';
 import type { BuyerReceipt } from './api/types';
@@ -50,7 +51,7 @@ export const receiptDate = (timestamp: number) =>
  * numbers, who sold it, undone items and what is still to be settled.
  */
 export function buildReceiptPdf(receipt: BuyerReceipt): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const bottom = doc.internal.pageSize.getHeight() - MARGIN;
   let y = 24;
   const font = (size: number, bold = false, color = INK) => {

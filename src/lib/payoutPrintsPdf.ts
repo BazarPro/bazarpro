@@ -1,10 +1,10 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import type { PrintPage } from './payoutPrints';
-import { savePdf } from './saveFile';
 
 /** The pages of payoutPrints.ts as A4 PDF. */
 export function buildPayoutPdf(pages: PrintPage[], compress = true): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress });
+  const doc = printablePdf({ orientation: 'portrait', unit: 'mm', format: 'a4', compress });
   pages.forEach((page, index) => {
     if (index > 0) doc.addPage();
     for (const line of page.lines) {
@@ -19,8 +19,4 @@ export function buildPayoutPdf(pages: PrintPage[], compress = true): jsPDF {
     }
   });
   return doc;
-}
-
-export function downloadPayoutPdf(pages: PrintPage[], fileName: string) {
-  return savePdf(buildPayoutPdf(pages), `${fileName}.pdf`);
 }

@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Boxes, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { EventNotFound } from '../../../../components/events/EventNotFound';
+import { PrintDialog, type Print } from '../../../../components/print/PrintDialog';
 import { Button } from '../../../../components/ui/button';
 import { EmptyState } from '../../../../components/ui/empty-state';
 import { InfoTip } from '../../../../components/ui/info-tip';
@@ -16,7 +16,6 @@ import { dateLocale } from '../../../../i18n/format';
 import { api } from '../../../../lib/api/functions';
 import { useQuery } from '../../../../lib/api/react';
 import type { Id } from '../../../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../../../lib/errors';
 import {
   SETUP_MODES,
   setupFilterParams,
@@ -42,6 +41,8 @@ export function SetupPlanPage() {
   // The time belongs to the numbers: a new one whenever they change
   const at = useMemo(() => (counts ? new Date() : undefined), [counts]);
 
+  const [printing, setPrinting] = useState<Print | null>(null);
+
   if (isLoading) return <PageSkeleton />;
   if (!canManage) return <div className="p-8 text-center">{t('sellers.noAccess')}</div>;
   if (event === null) return <EventNotFound />;
@@ -52,15 +53,15 @@ export function SetupPlanPage() {
     accepted: setupPlan(counts, 'accepted', categories),
   };
   const plan = plans[mode];
-  const print = async () => {
-    try {
-      // jsPDF is large and only needed here
-      const { downloadSetupPlan } = await import('../../../../lib/setupPlanPdf');
-      await downloadSetupPlan({ title: event.title, mode, at, ...plan });
-    } catch (error) {
-      toast.error(getUserFacingErrorMessage(error));
-    }
-  };
+  const print = () =>
+    setPrinting({
+      title: t('setupPlan.pdfTitle'),
+      load: async () => {
+        // jsPDF is large and only needed here
+        const { setupPlanFile } = await import('../../../../lib/setupPlanPdf');
+        return setupPlanFile({ title: event.title, mode, at, ...plan });
+      },
+    });
 
   return (
     <div className="page-wide space-y-6">
@@ -72,7 +73,7 @@ export function SetupPlanPage() {
         description={t('setupPlan.text')}
         actions={
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Button disabled={plan.total === 0} onClick={() => void print()}>
+            <Button disabled={plan.total === 0} onClick={print}>
               <Printer className="size-4" aria-hidden />
               {t('setupPlan.print')}
             </Button>
@@ -134,6 +135,7 @@ export function SetupPlanPage() {
           ))}
         </div>
       )}
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
     </div>
   );
 }

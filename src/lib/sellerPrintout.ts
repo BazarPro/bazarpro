@@ -1,11 +1,12 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import type { CategoryTranslations, VendorWithCalculations } from './api/types';
 import { formatPrice } from './utils';
 import { categoryFieldText } from '../i18n/categoryFields';
 import { categoryName } from '../i18n/categories';
 import i18n from '../i18n';
 import { dateLocale } from '../i18n/format';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import { drawTable, fileSlug } from './pdfTable';
 import { sellerAddress, sellerName } from './proofOfOffersPdf';
 import { describeAttributes, getCategoryFields } from '../shared/categoryFields';
@@ -179,7 +180,7 @@ export function settlementTotal({ seller }: SellerPrintout): string[] {
 }
 
 export function buildSellerPrintoutPdf(kind: SellerPrintoutKind, printout: SellerPrintout): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const { event, seller, items, categories } = printout;
   const width = SUMMARY_COLUMNS[0] + SUMMARY_COLUMNS[1];
 
@@ -239,7 +240,10 @@ export function buildSellerPrintoutPdf(kind: SellerPrintoutKind, printout: Selle
   return doc;
 }
 
-export function downloadSellerPrintout(kind: SellerPrintoutKind, printout: SellerPrintout) {
-  const name = fileSlug(text(`${kind}FileName`), displayName(printout.seller));
-  return savePdf(buildSellerPrintoutPdf(kind, printout), `${name}.pdf`);
-}
+export const sellerPrintoutFile = (
+  kind: SellerPrintoutKind,
+  printout: SellerPrintout
+): PrintFile => ({
+  doc: buildSellerPrintoutPdf(kind, printout),
+  name: `${fileSlug(text(`${kind}FileName`), displayName(printout.seller))}.pdf`,
+});

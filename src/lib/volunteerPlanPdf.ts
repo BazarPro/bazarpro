@@ -1,4 +1,5 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import i18n from '../i18n';
 import { sharedLocale } from '../i18n/format';
 import {
@@ -11,7 +12,7 @@ import {
   type VolunteerTask,
 } from '../shared/volunteers';
 import { drawTable, fileSlug } from './pdfTable';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 
 /** The volunteer plan on paper, to hang up: names, and a line to write on per free place. */
 
@@ -48,7 +49,7 @@ export function volunteerPlanRows(
 }
 
 export function buildVolunteerPlanPdf({ event, plan, nameOf }: PrintedPlan): jsPDF {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ unit: 'mm', format: 'a4' });
   const locale = sharedLocale();
   const supplies = plan.tasks.filter((task) => task.supplies);
   const sections = [
@@ -88,9 +89,7 @@ export function buildVolunteerPlanPdf({ event, plan, nameOf }: PrintedPlan): jsP
   return doc;
 }
 
-export function downloadVolunteerPlan(printed: PrintedPlan) {
-  return savePdf(
-    buildVolunteerPlanPdf(printed),
-    `${fileSlug(text('pdfFile'), printed.event.title)}.pdf`
-  );
-}
+export const volunteerPlanFile = (printed: PrintedPlan): PrintFile => ({
+  doc: buildVolunteerPlanPdf(printed),
+  name: `${fileSlug(text('pdfFile'), printed.event.title)}.pdf`,
+});

@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { ChevronDown, Printer } from 'lucide-react';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/functions';
 import { useQuery } from '../../lib/api/react';
 import type { Id, VendorWithCalculations } from '../../lib/api/types';
-import { getUserFacingErrorMessage } from '../../lib/errors';
-import {
-  downloadSellerPrintout,
-  type SellerPrintout,
-  type SellerPrintoutItem,
-  type SellerPrintoutKind,
+import type {
+  SellerPrintout,
+  SellerPrintoutItem,
+  SellerPrintoutKind,
 } from '../../lib/sellerPrintout';
-import { downloadBasketLabel } from '../../lib/sortSheetsPdf';
+import { PrintDialog, type Print } from '../print/PrintDialog';
 import { LabelPrintDialog } from '../products/LabelPrintDialog';
 import { Button } from '../ui/button';
 import {
@@ -21,8 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
-
-const fail = (error: unknown) => toast.error(getUserFacingErrorMessage(error));
 
 /** Labels, item list and settlement of exactly one seller, for the items page and the details */
 export function SellerPrintMenu({
@@ -45,23 +40,38 @@ export function SellerPrintMenu({
   const { t } = useTranslation('organizer');
   const categories = useQuery(api.categories.getAllCategories);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [shown, setShown] = useState<Print | null>(null);
 
   const print = (kind: SellerPrintoutKind) => {
     if (!event) return;
-    void downloadSellerPrintout(kind, {
-      event,
-      seller,
-      // Rejected items never took part: neither the item list nor the settlement shows them
-      items: items.filter((item) => item.status !== 'rejected') as unknown as SellerPrintoutItem[],
-      categories,
-    }).catch(fail);
+    setShown({
+      title: t(kind === 'items' ? 'products.printItems' : 'products.printSettlement'),
+      load: async () => {
+        const { sellerPrintoutFile } = await import('../../lib/sellerPrintout');
+        return sellerPrintoutFile(kind, {
+          event,
+          seller,
+          // Rejected items never took part: neither the item list nor the settlement shows them
+          items: items.filter(
+            (item) => item.status !== 'rejected'
+          ) as unknown as SellerPrintoutItem[],
+          categories,
+        });
+      },
+    });
   };
   const printBasketLabel = (sortCode: number) =>
-    void downloadBasketLabel(
-      { sortCode, name: seller.name ?? '-', sellerNumber: seller.sellerNumber },
-      t('sellers.sortClashNote'),
-      (vendors ?? []).flatMap((v) => (v.sortCode === undefined ? [] : [v.sortCode]))
-    ).catch(fail);
+    setShown({
+      title: t('products.printBasketLabel'),
+      load: async () => {
+        const { basketLabelFile } = await import('../../lib/sortSheetsPdf');
+        return basketLabelFile(
+          { sortCode, name: seller.name ?? '-', sellerNumber: seller.sellerNumber },
+          t('sellers.sortClashNote'),
+          (vendors ?? []).flatMap((v) => (v.sortCode === undefined ? [] : [v.sortCode]))
+        );
+      },
+    });
 
   return (
     <>
@@ -95,8 +105,10 @@ export function SellerPrintMenu({
         open={labelsOpen}
         onOpenChange={setLabelsOpen}
         selection={items.map((item) => item._id)}
+        offerMissing
         eventId={eventId}
       />
+      <PrintDialog print={shown} onClose={() => setShown(null)} />
     </>
   );
 }

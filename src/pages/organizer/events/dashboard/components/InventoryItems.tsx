@@ -15,7 +15,7 @@ import { api } from '../../../../../lib/api/functions';
 import { useMutation, useQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
 import { addToCachedCart } from '../../../../../lib/checkout';
-import { downloadDonationList } from '../../../../../lib/donationListPdf';
+import { PrintDialog, type Print } from '../../../../../components/print/PrintDialog';
 import { awaitsDonation } from '../../../../../lib/donations';
 import { getUserFacingErrorMessage } from '../../../../../lib/errors';
 import { sellerPath } from '../../../../../lib/sellerPath';
@@ -61,6 +61,7 @@ export function InventoryItems({
     api.eventLocationCategories.listForEvent,
     canManage ? { eventId } : 'skip'
   );
+  const [printing, setPrinting] = useState<Print | null>(null);
   const [editingWalkIn, setEditingWalkIn] = useState<ProductWithStatus | null>(null);
   const [deletingWalkIn, setDeletingWalkIn] = useState<ProductWithStatus | null>(null);
   const deleteWalkInProduct = useMutation(api.walkInSellers.deleteWalkInProduct);
@@ -204,9 +205,13 @@ export function InventoryItems({
         donationPurpose={event ? resolveEventFeatures(event).donationPurpose : undefined}
         onPrintDonations={(items) =>
           event &&
-          void downloadDonationList(event, items).catch((error) =>
-            toast.error(getUserFacingErrorMessage(error))
-          )
+          setPrinting({
+            title: t('donationList.title', { ns: 'leftovers' }),
+            load: async () => {
+              const { donationListFile } = await import('../../../../../lib/donationListPdf');
+              return donationListFile(event, items);
+            },
+          })
         }
         isUndoInventoryActionsEnabled={isUndoInventoryActionsEnabled}
         can={can}
@@ -235,6 +240,8 @@ export function InventoryItems({
         autoReturnedOnly={autoReturnedOnly}
         onAutoReturnedOnlyChange={onAutoReturnedOnlyChange}
       />
+
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
 
       {editingWalkIn && (
         <WalkInProductDialog

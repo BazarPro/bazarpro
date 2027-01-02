@@ -13,6 +13,7 @@ import {
 import { headcount } from '../../../lib/headcount';
 import { BazaarRoadmap } from '../../../components/ui/bazaar-roadmap';
 import { OverviewBand } from './dashboard/components/OverviewBand';
+import { OwnShifts } from './dashboard/components/OwnShifts';
 import { OverviewTasks } from './dashboard/components/OverviewTasks';
 import { ClosingCard, RegistersCard, RegistrationCard } from './dashboard/components/OverviewAside';
 import { ResultTable } from './dashboard/components/ResultTable';
@@ -44,6 +45,7 @@ import { ModerationNotice } from '../../../components/moderation/ModerationNotic
 import { Trans, useTranslation } from 'react-i18next';
 import { PageSkeleton } from '../../../components/ui/loading';
 import { EventNotFound } from '../../../components/events/EventNotFound';
+import { dueShift, ownTasks } from '../../../shared/volunteers';
 import { HELPER_PERMISSIONS, type HelperPermission } from '../../../shared/constants';
 
 /** What the helper may do here, so nobody has to try it out (#481) */
@@ -79,11 +81,18 @@ export function EventManagementDashboard() {
     api.events.getEventFinancialSummary,
     event && event.endDate < Date.now() && can('cashSummary') ? { eventId } : 'skip'
   );
+  // Who leads the bazaar has the whole plan; who helps wants to know their own shifts
+  const plan = useOptionalQuery(
+    api.volunteers.plan,
+    canManage && !canLead && event?.features?.volunteerPlan ? { eventId, roster: false } : 'skip'
+  );
+  const shifts = ownTasks(plan);
   // The figures and the due step change with these times, without a reload
   const now = useNowPassing([
     event && intakeStart(event),
     event?.startDate,
     event && event.endDate + 1,
+    ...shifts.flatMap(({ task }) => [task.starts, task.ends]),
   ]);
   const requestReview = useMutation(api.events.requestEventReviewForOrganizer);
   const [resubmitOpen, setResubmitOpen] = useState(false);
@@ -281,6 +290,7 @@ export function EventManagementDashboard() {
               first={first}
               step={current?.id as OrganizerStep | undefined}
               resubmit={resubmit}
+              shift={dueShift(shifts, now)}
               canLead={canLead}
               can={can}
             />
@@ -315,6 +325,7 @@ export function EventManagementDashboard() {
               />
             </div>
             <div className="min-w-0 space-y-8">
+              {shifts.length > 0 && <OwnShifts shifts={shifts} />}
               {phase === 'sale' && can('cashSummary') && <RegistersCard eventId={eventId} />}
               {phase !== 'wrapUp' && phase !== 'sale' && canLead && (
                 <RegistrationCard event={event} now={now} overview={overview} />

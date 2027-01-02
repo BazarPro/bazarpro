@@ -145,6 +145,7 @@ async function createProductWithEvent(
   await expect(page.getByRole('heading', { name: 'Neuen Artikel erstellen' })).toBeVisible();
 
   await page.getByLabel('Titel *').fill(productTitle);
+  await page.getByText('Mehr Angaben').click();
   await page.getByLabel('Beschreibung').fill('E2E Produkt für Inventur-Test');
 
   await page.getByRole('radio', { name: 'Gebraucht, wie neu' }).click();

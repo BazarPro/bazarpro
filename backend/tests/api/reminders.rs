@@ -429,11 +429,11 @@ async fn label_data_for_sellers_and_the_team(db: PgPool) {
     assert_eq!(data["format"], "small");
     assert_eq!(
         data["labels"][0],
-        json!({ "format": "small", "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0 })
+        json!({ "format": "small", "productId": jacket, "title": "Jacke", "sortCode": code, "size": "128", "price": 15.0, "missing": true })
     );
     assert_eq!(
         data["labels"][1],
-        json!({ "format": "small", "productId": loose, "title": "Ohne Basar", "sortCode": code })
+        json!({ "format": "small", "productId": loose, "title": "Ohne Basar", "sortCode": code, "missing": true })
     );
 
     // A bazaar with large labels as well: each item keeps the sheet of its own

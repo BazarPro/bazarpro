@@ -170,6 +170,7 @@ export interface Docs {
           donationPurpose?: string | undefined;
           volunteerPlan?: boolean | undefined;
           timeSlots?: boolean | undefined;
+          printHelp?: boolean | undefined;
           extraDates?: ExtraDate[] | undefined;
           publicCatalog?: boolean | undefined;
           requiredFields?: string[] | undefined;
@@ -635,6 +636,8 @@ export type EventOverview = {
   openConflicts: number;
   /** Sellers without a single item yet */
   sellersWithoutItems: number;
+  /** Sellers without a printer whose labels the team still has to print */
+  labelsToPrint?: number;
   /** Applications nobody has answered */
   applications: number;
   /** Shifts and lists still to come with places left, those that miss most first */
@@ -880,6 +883,8 @@ export type ProductWithEvents = {
   donated?: boolean | undefined;
   /** Bazaars that may keep it as a donation when it does not sell */
   donationEvents?: string[] | undefined;
+  /** A bazaar it is announced at prints the labels: the seller has no printer */
+  teamPrints?: boolean | undefined;
 };
 
 /** The seller's item at one of its bazaars. */
@@ -1134,6 +1139,8 @@ export type VendorWithCalculations = {
   minCommission?: number | undefined;
   /** Has not announced any item yet (#304); not for the team, walk-in or excluded sellers */
   withoutItems?: boolean | undefined;
+  /** Has no printer: the team prints the labels */
+  withoutPrinter?: boolean | undefined;
 };
 
 /** How a seller gets the payout (#421) */
@@ -2294,6 +2301,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2390,6 +2398,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2488,6 +2497,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2601,6 +2611,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2704,6 +2715,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2800,6 +2812,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2900,6 +2913,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -2985,6 +2999,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -3111,6 +3126,7 @@ export interface Api {
               donationPurpose?: string | undefined;
               volunteerPlan?: boolean | undefined;
               timeSlots?: boolean | undefined;
+              printHelp?: boolean | undefined;
               extraDates?: ExtraDate[] | undefined;
               publicCatalog?: boolean | undefined;
               requiredFields?: string[] | undefined;
@@ -3448,7 +3464,14 @@ export interface Api {
       EmptyObject,
       { sortCode: number; name?: string | undefined } | null
     >;
-    getEventLabelIds: FunctionReference<'query', { eventId: Id<'events'> }, Id<'products'>[]>;
+    getEventLabelIds: FunctionReference<
+      'query',
+      { eventId: Id<'events'>; printHelp?: boolean | undefined },
+      Id<'products'>[]
+    >;
+    /** Bazaars that print the viewer's labels, who has no printer */
+    getMyPrintHelp: FunctionReference<'query', Record<string, never>, Id<'events'>[]>;
+    askForPrint: FunctionReference<'mutation', { eventId: Id<'events'>; wanted: boolean }, null>;
     getSortMarkClashes: FunctionReference<'query', { eventIds: Id<'events'>[] }, Id<'events'>[]>;
     markPrinted: FunctionReference<
       'mutation',
@@ -3471,6 +3494,8 @@ export interface Api {
           price: number | undefined;
           /** Unsold it stays as a donation (#423) */
           donation?: boolean | undefined;
+          /** Never printed or changed since, and not handed in yet; older backends do not say */
+          missing?: boolean | undefined;
         }[];
       }
     >;

@@ -45,7 +45,7 @@ export default defineConfig({
               name: 'shared',
               // Not what many pages have, but not the first ones of a visitor (#295): form
               // fields, tabs, pictures, QR codes, labels, files, fees, the cash desk, and what describes a bazaar
-              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-(?:select|radio-group|checkbox|tabs))|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode|radio-group|checkbox|native-select|text-area|search-input|switch|tabs|image-with-fallback)\.)|lib(?!\/(?:qrCode|eventQrImage|checkout|eventTypes|eventDraft|productDisplay|eventProductStatus|imageProcessing|labelLayout|pdfTable|saveFile|sellerPath)\.)|shared(?!\/(?:postalCodes|berlinTime|categoryTree|eventJsonLd|categoryFields|commission|feeCap|feeGroups|sortCode)\.)|hooks|i18n)\//,
+              test: /node_modules\/(lucide-react|@radix-ui(?!\/react-(?:select|radio-group|checkbox|tabs))|clsx|class-variance)|\/src\/(components\/ui(?!\/(?:select|QrCode|radio-group|checkbox|native-select|text-area|search-input|switch|tabs|image-with-fallback)\.)|lib(?!\/(?:qrCode|eventQrImage|checkout|eventTypes|eventDraft|productDisplay|eventProductStatus|imageProcessing|labelLayout|pdfTable|printable|printablePdf|saveFile|sellerPath)\.)|shared(?!\/(?:postalCodes|berlinTime|categoryTree|eventJsonLd|categoryFields|commission|feeCap|feeGroups|sortCode)\.)|hooks|i18n)\//,
               minShareCount: 12,
               priority: 1,
             },

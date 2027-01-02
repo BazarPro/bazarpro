@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { SORT_PATTERNS } from '../shared/sortCode';
-import { savePdf } from './saveFile';
-import { buildSortSheetsPdf, downloadBasketLabel, downloadSortSheets } from './sortSheetsPdf';
-
-vi.mock('./saveFile', () => ({ savePdf: vi.fn() }));
+import { basketLabelFile, buildSortSheetsPdf, sortSheetsFile } from './sortSheetsPdf';
 
 const NOTE = 'Achte auf den Zusatzbuchstaben';
 
@@ -13,12 +10,10 @@ describe('sort sheets', () => {
     expect(buildSortSheetsPdf(sellers).getNumberOfPages()).toBe(2);
   });
 
-  it('downloads all sheets or the label of one basket', async () => {
+  it('names the file for all sheets and for one basket', () => {
     const seller = { sortCode: 66_647, name: 'Anna' };
-    await downloadSortSheets([seller], NOTE);
-    expect(savePdf).toHaveBeenLastCalledWith(expect.anything(), 'BazarPro-Sortierblaetter.pdf');
-    await downloadBasketLabel(seller);
-    expect(savePdf).toHaveBeenLastCalledWith(expect.anything(), 'BazarPro-Korb-Etikett.pdf');
+    expect(sortSheetsFile([seller], NOTE).name).toBe('BazarPro-Sortierblaetter.pdf');
+    expect(basketLabelFile(seller).name).toBe('BazarPro-Korb-Etikett.pdf');
   });
 
   it('warns on a single basket label about a look-alike basket of the bazaar', () => {

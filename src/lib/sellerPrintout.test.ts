@@ -1,26 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   buildSellerPrintoutPdf,
-  downloadSellerPrintout,
   itemHeaders,
   itemRows,
+  sellerPrintoutFile,
   settlementRows,
   settlementTotal,
   type SellerPrintout,
   type SellerPrintoutItem,
 } from './sellerPrintout';
-
-const save = vi.hoisted(() => vi.fn());
-vi.mock('jspdf', async (importOriginal) => {
-  const original = await importOriginal<typeof import('jspdf')>();
-  class TestPdf extends original.jsPDF {
-    constructor(...args: ConstructorParameters<typeof original.jsPDF>) {
-      super(...args);
-      this.save = save;
-    }
-  }
-  return { ...original, jsPDF: TestPdf };
-});
 
 const categories = [
   { _id: 'clothes', label: 'Kleidung' },
@@ -148,8 +136,7 @@ describe('seller printouts', () => {
     expect(buildSellerPrintoutPdf('items', printout()).output()).not.toContain('Auszahlung');
   });
 
-  it('saves the file under the name of the seller', async () => {
-    await downloadSellerPrintout('items', printout());
-    expect(save).toHaveBeenCalledWith('Artikelliste-Anna-Rad.pdf');
+  it('names the file after the seller', () => {
+    expect(sellerPrintoutFile('items', printout()).name).toBe('Artikelliste-Anna-Rad.pdf');
   });
 });

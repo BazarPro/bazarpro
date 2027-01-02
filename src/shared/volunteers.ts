@@ -141,6 +141,24 @@ export function promiseLabel(
   return entry.confirmed ? 'done' : 'signed';
 }
 
+export type OwnTask = { entry: VolunteerEntry; task: VolunteerTask };
+
+/** What somebody signed up for, from the plan as they see it, the earliest first */
+export function ownTasks(plan: VolunteerPlan | undefined): OwnTask[] {
+  return (plan?.entries ?? [])
+    .flatMap((entry) => {
+      const task = plan?.tasks.find((candidate) => candidate.id === entry.taskId);
+      return task ? [{ entry, task }] : [];
+    })
+    .sort((a, b) => a.task.starts - b.task.starts);
+}
+
+/** The shift somebody is on right now, else the next one; what they bring is no shift. */
+export function dueShift(own: OwnTask[], now: number) {
+  const due = own.find(({ task }) => !task.supplies && task.ends > now);
+  return due && { task: due.task, running: due.task.starts <= now };
+}
+
 /** Places left: the total, or less when the varieties together allow less */
 export function freePlaces(task: VolunteerTask): number {
   const total = task.capacity - task.taken;

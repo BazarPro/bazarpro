@@ -55,8 +55,12 @@ test('reserved online, packed by the team, picked up at the cash desk', async ({
   await page.goto(`/events/view/${eventId}/reservations`);
   const card = page.getByRole('article', { name: 'Abholnummer 1, Erika Muster' });
   await expect(card).toContainText(FOLDING);
-  const download = page.waitForEvent('download');
+  // The list is shown before it is printed
   await page.getByRole('button', { name: 'Packliste drucken' }).click();
+  const printed = page.getByRole('dialog');
+  await expect(printed.getByTestId('print-preview')).toContainText('Erika Muster');
+  const download = page.waitForEvent('download');
+  await printed.getByRole('button', { name: 'PDF herunterladen' }).click();
   expect((await download).suggestedFilename()).toMatch(/^Packliste-.*\.pdf$/);
   await card.getByRole('button', { name: 'Ist gepackt' }).click();
   await expect(page.getByRole('heading', { name: /^Gepackt/ })).toBeVisible();

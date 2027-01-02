@@ -132,6 +132,7 @@ async function openUpcomingEvent(page: Page): Promise<string> {
 
 async function fillAndCreateProduct(page: Page, eventTitle: string, productTitle: string) {
   await page.getByLabel('Titel *').fill(productTitle);
+  await page.getByText('Mehr Angaben').click();
   await page.getByLabel('Beschreibung').fill('E2E Testprodukt für Onboarding-Trigger');
 
   await page.getByRole('radio', { name: 'Gebraucht, wie neu' }).click();

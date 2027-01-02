@@ -18,7 +18,8 @@ test.beforeAll(() => {
   runBackend('featureFlags.set', { key: 'is_e2e_auth_skip_email', value: true });
 });
 
-test.describe.configure({ timeout: 90_000 });
+// Two people go through the whole way of an item: about 70 s on a CI runner that is not busy
+test.describe.configure({ timeout: 180_000 });
 
 /** Screenshots for the pull request, only when asked for */
 async function shot(page: Page, name: string) {
@@ -98,7 +99,7 @@ test('released items stay as a donation, the rest goes to somebody else', async 
   await seller.getByRole('button', { name: 'Drucken' }).click();
   await seller.getByRole('dialog').getByRole('button', { name: 'PDF herunterladen' }).click();
   // Printed with the mark: nothing left to print
-  await expect(seller.getByRole('button', { name: 'Drucken' })).toBeHidden();
+  await expect(seller.getByRole('button', { name: 'Drucken', exact: true })).toBeHidden();
   await seller.getByRole('button', { name: 'Abholschein erstellen' }).click();
   const link = (await seller.getByText(/\/pickup#/).textContent())!;
   await shot(seller, 'leftovers-page');

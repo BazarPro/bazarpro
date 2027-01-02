@@ -100,7 +100,7 @@ test('payouts by transfer and in cash', async ({ page }) => {
 
   await page.goto(`${bazaar}/cash`);
   await card.getByRole('button', { name: 'Umschläge & Unterschriften' }).click();
-  await expect(dialog.getByTestId('payout-preview')).toContainText('Nr. 3');
+  await expect(dialog.getByTestId('print-preview')).toContainText('Nr. 3');
   await snap(page, 'payouts-labels', {
     viewport: true,
     mask: [dialog.getByTestId('payout-figures')],

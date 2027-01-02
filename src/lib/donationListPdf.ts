@@ -4,7 +4,7 @@ import { resolveEventFeatures } from '../shared/eventFeatures';
 import type { Doc } from './api/types';
 import { startListPdf } from './listPdf';
 import { drawTable, fileSlug } from './pdfTable';
-import { savePdf } from './saveFile';
+import type { PrintFile } from './pdfPreview';
 import { formatDateTimeDE } from './utils';
 
 /**
@@ -59,9 +59,10 @@ export function buildDonationListPdf(
   return doc;
 }
 
-export async function downloadDonationList(
+export const donationListFile = (
   event: Pick<Doc<'events'>, 'title' | 'startDate' | 'features'>,
   items: DonatedItem[]
-) {
-  await savePdf(buildDonationListPdf(event, items), `${fileSlug(text('title'), event.title)}.pdf`);
-}
+): PrintFile => ({
+  doc: buildDonationListPdf(event, items),
+  name: `${fileSlug(text('title'), event.title)}.pdf`,
+});

@@ -1,13 +1,15 @@
+import { printable } from './printable';
 import type { Payout, PayoutOverview } from './api/types';
 import { helveticaWidth } from './labelFontMetrics';
 import { MM_PER_PT, PAGE_HEIGHT, PAGE_WIDTH } from './labelLayout';
+import { cashPieces, piecesText, splitCash } from './cashPieces';
 import { openCashPayouts } from './payouts';
 import { formatDateTimeDE, formatPrice } from './utils';
 import i18n from '../i18n';
 
 /**
- * What the envelope labels and the signature list look like (#429), in mm on A4: laid out
- * once, drawn on the screen (PrintedPage) and into the PDF (payoutPrintsPdf.ts).
+ * What the envelope labels, the signature list (#429) and the list of the notes and coins to
+ * fetch look like, in mm on A4; payoutPrintsPdf.ts draws them into the PDF.
  */
 
 export interface PageText {
@@ -34,7 +36,7 @@ export interface PrintPage {
   lines: PageLine[];
 }
 
-export type PayoutPrint = 'labels' | 'list';
+export type PayoutPrint = 'labels' | 'list' | 'money';
 
 export interface LabelOptions {
   name: boolean;
@@ -49,22 +51,6 @@ function text(key: string, values?: Record<string, unknown>): string {
 
 const widthOf = (line: string, pt: number, bold = false) =>
   helveticaWidth(line, bold) * pt * MM_PER_PT;
-
-/** The font of the PDF knows Western European letters only: "Łukasz" is "Lukasz". */
-function printable(line: string): string {
-  return [...line.normalize('NFC')]
-    .map((char) => {
-      if (/[\x20-\x7e\xa0-\xff€–„“’]/.test(char)) return char;
-      if (char === 'ł') return 'l';
-      if (char === 'Ł') return 'L';
-      if (char === 'đ') return 'd';
-      if (char === 'Đ') return 'D';
-      if (char === 'ı') return 'i';
-      const plain = char.normalize('NFD').replace(/\p{M}/gu, '');
-      return /^[\x20-\x7e]+$/.test(plain) ? plain : '?';
-    })
-    .join('');
-}
 
 /** As large as fits up to `pt`, below `min` cut off with "...". */
 function fitted(line: string, maxWidth: number, pt: number, min: number, bold = false) {
@@ -213,6 +199,110 @@ export function signaturePages(data: PrintData): PrintPage[] {
   });
 }
 
+const MONEY_ROW = 7;
+const PIECES_LEFT = AMOUNT_RIGHT + 8;
+const PIECES_BOTTOM = PAGE_HEIGHT - MARGIN - 8;
+
+/**
+ * The notes and coins for all envelopes together, to fetch them from the bank or the
+ * registers, and below what goes into each one.
+ */
+export function moneyPages(data: PrintData): PrintPage[] {
+  const { payouts, count, total } = openCashPayouts(data);
+  if (count === 0) return [];
+  const pages: PrintPage[] = [];
+  let page!: PrintPage;
+  let y = 0;
+  const start = (top: number) => {
+    page = { texts: [], lines: [] };
+    pages.push(page);
+    y = top;
+  };
+  const rule = (x2: number) => page.lines.push({ x1: MARGIN, y1: y + 2, x2, y2: y + 2 });
+
+  start(21);
+  page.texts.push(
+    {
+      ...fitted(printable(text('moneyTitle', { event: data.title })), RIGHT - MARGIN, 16, 10, true),
+      x: MARGIN,
+      y,
+      bold: true,
+    },
+    {
+      text: `${text('payouts', { count })} · ${text('asOf', { time: formatDateTimeDE(data.asOf) })}`,
+      x: MARGIN,
+      y: 28,
+      pt: 10,
+    }
+  );
+  y = 40;
+  for (const { value, number: pieces } of cashPieces(payouts)) {
+    page.texts.push(
+      { text: `${pieces} ×`, x: NUMBER_RIGHT, y, pt: 12, bold: true, align: 'right' },
+      { text: piecesText(value), x: NUMBER_RIGHT + 4, y, pt: 12 },
+      {
+        text: `${formatPrice((pieces * value) / 100)} €`,
+        x: AMOUNT_RIGHT + 30,
+        y,
+        pt: 12,
+        align: 'right',
+      }
+    );
+    rule(AMOUNT_RIGHT + 30);
+    y += MONEY_ROW;
+  }
+  page.texts.push(
+    { text: text('moneyTotal'), x: MARGIN, y, pt: 12, bold: true },
+    {
+      text: `${formatPrice(total)} €`,
+      x: AMOUNT_RIGHT + 30,
+      y,
+      pt: 12,
+      bold: true,
+      align: 'right',
+    }
+  );
+
+  const head = () => {
+    page.texts.push(
+      { text: text('number'), x: NUMBER_RIGHT, y, pt: 10, bold: true, align: 'right' },
+      { text: text('amount'), x: AMOUNT_RIGHT, y, pt: 10, bold: true, align: 'right' },
+      { text: text('moneyInside'), x: PIECES_LEFT, y, pt: 10, bold: true }
+    );
+    rule(RIGHT);
+    y += MONEY_ROW;
+  };
+  y += 2 * MONEY_ROW;
+  head();
+  for (const payout of payouts) {
+    if (y > PIECES_BOTTOM) {
+      start(21);
+      head();
+    }
+    const inside = splitCash(payout.amount)
+      .map(({ value, number: pieces }) => `${pieces} × ${piecesText(value)}`)
+      .join(', ');
+    page.texts.push(
+      { text: number(payout), x: NUMBER_RIGHT, y, pt: 11, bold: true, align: 'right' },
+      { text: `${formatPrice(payout.amount)} €`, x: AMOUNT_RIGHT, y, pt: 11, align: 'right' },
+      { ...fitted(inside, RIGHT - PIECES_LEFT, 10, 7), x: PIECES_LEFT, y }
+    );
+    rule(RIGHT);
+    y += MONEY_ROW;
+  }
+  pages.forEach((each, index) =>
+    each.texts.push({
+      text: text('page', { page: index + 1, pages: pages.length }),
+      x: RIGHT,
+      y: PAGE_HEIGHT - MARGIN + 3,
+      pt: 9,
+      align: 'right',
+    })
+  );
+  return pages;
+}
+
 export function printPages(print: PayoutPrint, data: PrintData, options: LabelOptions) {
-  return print === 'labels' ? labelPages(data, options) : signaturePages(data);
+  if (print === 'labels') return labelPages(data, options);
+  return print === 'list' ? signaturePages(data) : moneyPages(data);
 }

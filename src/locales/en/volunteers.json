@@ -151,5 +151,6 @@
   "broughtFor": "{{name}} handed it in",
   "teamTab": "Rights in the app",
   "planOffTitle": "No volunteer plan yet",
-  "planOffText": "With the volunteer plan, helpers sign up for shifts and supply lists themselves."
+  "planOffText": "With the volunteer plan, helpers sign up for shifts and supply lists themselves.",
+  "printTitle": "Print the volunteer plan"
 }

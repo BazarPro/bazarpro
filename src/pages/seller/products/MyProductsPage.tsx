@@ -27,7 +27,6 @@ import {
   saveViewMode,
   type ProductViewMode,
 } from '../../../lib/productDisplay';
-import { downloadBasketLabel } from '../../../lib/sortSheetsPdf';
 import {
   getItemRegistrationState,
   itemRegistrationClosesAt,
@@ -35,6 +34,7 @@ import {
 } from '../../../shared/eventFeatures';
 import { useNowPassing } from '../../../hooks/useNowPassing';
 import { itemRegistrationText } from '../../../components/participation/itemRegistrationText';
+import { PrintDialog, type Print } from '../../../components/print/PrintDialog';
 import { LabelPrintDialog } from '../../../components/products/LabelPrintDialog';
 import { ProductDiscountDialog } from './components/ProductDiscountDialog';
 import { toast } from 'sonner';
@@ -114,6 +114,7 @@ export function MyProductsPage() {
   const [isBulkEventDialogOpen, setIsBulkEventDialogOpen] = useState(false);
   const [bulkSelectedEvents, setBulkSelectedEvents] = useState<string[]>([]);
   const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
+  const [printing, setPrinting] = useState<Print | null>(null);
   const [bulkLabelsOpen, setBulkLabelsOpen] = useState(false);
   const [missingLabelsOpen, setMissingLabelsOpen] = useState(false);
   const [isBulkSelectionEnabled, setIsBulkSelectionEnabled] = useState(false);
@@ -647,10 +648,17 @@ export function MyProductsPage() {
   const printBasketLabel =
     basketLabel && events?.some((event) => resolveEventFeatures(event).labelMark === 'universal')
       ? () =>
-          void downloadBasketLabel({
-            sortCode: basketLabel.sortCode,
-            name: basketLabel.name ?? '',
-          }).catch((e: unknown) => toast.error(getUserFacingErrorMessage(e)))
+          setPrinting({
+            title: t('labels.printBasket'),
+            text: t('labels.basketHint'),
+            load: async () => {
+              const { basketLabelFile } = await import('../../../lib/sortSheetsPdf');
+              return basketLabelFile({
+                sortCode: basketLabel.sortCode,
+                name: basketLabel.name ?? '',
+              });
+            },
+          })
       : undefined;
 
   const selectedSet = new Set(selectedProducts);
@@ -1031,6 +1039,8 @@ export function MyProductsPage() {
           eventId={filterEvent === 'all' ? undefined : filterEvent}
         />
       )}
+
+      <PrintDialog print={printing} onClose={() => setPrinting(null)} />
 
       {selectedProductForQR && (
         <ProductQRCodeDialog

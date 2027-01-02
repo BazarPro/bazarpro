@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { formatBerlinRange, formatBerlinTime } from './berlinTime';
-import { copyTasks, leavesPhase, openingHours, phasesOf, type VolunteerPlan } from './volunteers';
+import {
+  copyTasks,
+  leavesPhase,
+  openingHours,
+  phasesOf,
+  type VolunteerPlan,
+  dueShift,
+  ownTasks,
+} from './volunteers';
 
 const hours = (start: string, end: string) =>
   openingHours(Date.parse(start), Date.parse(end)).map(({ starts, ends }) =>
@@ -156,5 +164,38 @@ describe('copyTasks (#476)', () => {
     const [desk] = copyTasks(planOf('2026-10-10', [['Kasse', '10:00', '14:00']]), old, next);
     expect(times([desk])).toEqual(['Kasse 9:00–13:00']);
     expect(leavesPhase(desk, 'sale', next)).toBe(true);
+  });
+});
+
+describe('the own shifts', () => {
+  const HOUR = 3_600_000;
+  const own = (id: string, starts: number, ends: number, supplies = false) => ({
+    task: { id, title: id, starts, ends, supplies } as VolunteerPlan['tasks'][number],
+    entry: { id: `e-${id}`, taskId: id } as VolunteerPlan['entries'][number],
+  });
+  const bring = own('Kuchen', 0, 9 * HOUR, true);
+  const sale = own('Kasse', HOUR, 3 * HOUR);
+  const teardown = own('Abbau', 5 * HOUR, 6 * HOUR);
+
+  it('are those of the plan with an entry, the earliest first', () => {
+    const plan: VolunteerPlan = {
+      tasks: [teardown.task, sale.task, own('Annahme', 0, HOUR).task],
+      entries: [teardown.entry, sale.entry, { ...bring.entry }],
+    };
+    expect(ownTasks(plan).map(({ task }) => task.id)).toEqual(['Kasse', 'Abbau']);
+    expect(ownTasks(undefined)).toEqual([]);
+  });
+
+  it('tell what is due: the running one, else the next, never what one brings', () => {
+    const all = [bring, sale, teardown];
+    const due = (hours: number) => {
+      const shift = dueShift(all, hours * HOUR);
+      return shift && [shift.task.id, shift.running];
+    };
+    expect(due(0.5)).toEqual(['Kasse', false]);
+    expect(due(1)).toEqual(['Kasse', true]);
+    // Over at its end, not a moment later
+    expect(due(3)).toEqual(['Abbau', false]);
+    expect(due(7)).toBeUndefined();
   });
 });

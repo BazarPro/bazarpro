@@ -211,7 +211,9 @@
     "createAndNextShort": "Save & next",
     "youGet": "You keep €{{amount}} when the item is sold. €{{fee}} go to the organizer.",
     "youGetAll": "The full price goes to you.",
-    "feesAbovePrice": "The fees (€{{fee}}) are higher than the price."
+    "feesAbovePrice": "The fees (€{{fee}}) are higher than the price.",
+    "more": "More details",
+    "moreText": "Description, lowest price"
   },
   "complete": {
     "title": "Complete items ({{step}} of {{total}})",
@@ -244,8 +246,7 @@
     "startAtSmall": "First free place (small labels)",
     "startAtStandard": "First free place (large labels)",
     "startAt": "First free place on the sheet",
-    "startAtHint": "For partly used sheets: counted row by row, 1 to {{perPage}}.",
-    "download": "Download PDF",
+    "startAtHint": "For partly used sheets: tap the first free place in the preview. Or count row by row, 1 to {{perPage}}.",
     "created_one": "{{count}} label created",
     "created_other": "{{count}} labels created",
     "open": "Print labels",
@@ -256,7 +257,19 @@
     "printItems": "Item labels",
     "printBasket": "Basket label",
     "basketHint": "Your sorting mark in large print to stick on your basket",
-    "numbered": "With your seller number: these labels only work at this bazaar. You need new ones for other bazaars."
+    "numbered": "With your seller number: these labels only work at this bazaar. You need new ones for other bazaars.",
+    "scale": "Choose “Actual size” or 100 % when printing, or the labels will not fit the sheet.",
+    "nothing": "There are no labels to print here right now.",
+    "which": "Which labels",
+    "onlyMissing": "Missing only ({{count}})",
+    "all": "All ({{count}})",
+    "places": "Choose the first free place on the sheet",
+    "place": "Print from place {{place}}",
+    "noPrinter": "I have no printer",
+    "noPrinterText": "The team prints the labels for you.",
+    "noPrinterAsked": "The team prints your labels. You get them at the drop-off and stick them on there.",
+    "noPrinterSaved": "The team knows",
+    "noPrinterTakenBack": "You print your labels yourself"
   },
   "takeAlong": {
     "title": "Bring items along",

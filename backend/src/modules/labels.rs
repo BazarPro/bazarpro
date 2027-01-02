@@ -32,6 +32,8 @@ pub fn register(registry: &mut Registry) {
     register!(registry, Query "labels.getSortMarkClashes" => get_sort_mark_clashes);
     register!(registry, Query "labels.getMyBasketLabel" => get_my_basket_label);
     register!(registry, Query "labels.getEventLabelIds" => get_event_label_ids);
+    register!(registry, Query "labels.getMyPrintHelp" => get_my_print_help);
+    register!(registry, Mutation "labels.askForPrint" => ask_for_print);
 }
 
 #[derive(Deserialize)]
@@ -57,6 +59,8 @@ struct Label {
     price: Option<Decimal>,
     /// The seller leaves it to the bazaar when it does not sell (#423): a small mark
     donation: Option<bool>,
+    /// Never printed or changed since, and not handed in yet
+    missing: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -122,6 +126,10 @@ async fn mark_printed(ctx: &mut Ctx, args: LabelArgs) -> AppResult<()> {
         );
         ctx.touch(Topic::Product(product.id));
         ctx.touch(Topic::User(product.vendor_id));
+    }
+    // The overview tells for whom the team still has to print
+    if let Some(event) = event.filter(|event| event.resolved_features().print_help) {
+        ctx.touch(Topic::Event(event.id));
     }
     ctx.touch(Topic::Table("products"));
     Ok(())
@@ -270,8 +278,18 @@ async fn get_label_data(ctx: &mut Ctx, args: LabelArgs) -> AppResult<Labels> {
         let donation = label_event
             .as_ref()
             .is_some_and(|event| is_released(&relations, event, product.id, now));
+        // As in the app (labelMissing in useMyProductsFilters.ts)
+        let missing = product.label_printed_at.is_none()
+            && label_event.as_ref().is_none_or(|event| {
+                relations
+                    .get(&product.id)
+                    .into_iter()
+                    .flatten()
+                    .any(|r| r.event_id == event.id && r.status == "announced")
+            });
         labels.push(Label {
             donation: donation.then_some(true),
+            missing: missing.then_some(true),
             format: label_format.unwrap_or_default(),
             product_id: product.id,
             size: product
@@ -390,6 +408,9 @@ async fn get_my_basket_label(ctx: &mut Ctx, _: NoArgs) -> AppResult<Option<Baske
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EventLabelsArgs {
     event_id: Id,
+    /// Only of sellers without a printer
+    #[serde(default)]
+    print_help: bool,
 }
 
 /// The items of a bazaar that still need a label, for the team: not sold or returned, one
@@ -412,8 +433,84 @@ async fn get_event_label_ids(ctx: &mut Ctx, args: EventLabelsArgs) -> AppResult<
          JOIN users u ON u.id = p.vendor_id
          LEFT JOIN event_sellers s ON s.event_id = ep.event_id AND s.user_id = u.id
          WHERE ep.event_id = $1 AND ep.status IN ('announced', 'available')
+           AND (NOT $3 OR s.needs_print)
          ORDER BY CASE WHEN $2 THEN s.number ELSE u.sort_code END, u.id, p.created_at, p.id",
         args.event_id.0,
-        numbered
+        numbered,
+        args.print_help
     ))
+}
+
+/// Bazaars that print the viewer's labels: they said there that they have no printer.
+async fn get_my_print_help(ctx: &mut Ctx, _: NoArgs) -> AppResult<Vec<Uuid>> {
+    let Some(user) = ctx.user else {
+        return Ok(Vec::new());
+    };
+    ctx.read(Topic::User(user));
+    ctx.read(Topic::Events);
+    Ok(print_help_events(ctx.conn(), user).await?)
+}
+
+/// The bazaars, not over yet, that print the labels of this seller.
+pub async fn print_help_events(conn: &mut PgConnection, seller: Uuid) -> sqlx::Result<Vec<Uuid>> {
+    Ok(sql_scalar!(
+        fetch_all,
+        conn,
+        "SELECT e.id FROM event_sellers s JOIN events e ON e.id = s.event_id
+         WHERE s.user_id = $1 AND s.needs_print AND e.features->'printHelp' = 'true'
+           AND e.end_date >= now()
+         ORDER BY e.start_date, e.id",
+        seller
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PrintHelpArgs {
+    event_id: Id,
+    wanted: bool,
+}
+
+/// A seller has no printer, or found one after all.
+async fn ask_for_print(ctx: &mut Ctx, args: PrintHelpArgs) -> AppResult<()> {
+    let user = ctx.require_user()?;
+    let event = docs::require_event(ctx, args.event_id.0).await?;
+    if args.wanted && (!event.resolved_features().print_help || event.end_date < Utc::now()) {
+        return Err(AppError::bad_request("labels.noPrintHelp"));
+    }
+    let updated = sql_exec!(
+        ctx.conn(),
+        "UPDATE event_sellers SET needs_print = $3 WHERE event_id = $1 AND user_id = $2",
+        event.id,
+        user,
+        args.wanted
+    );
+    if updated.rows_affected() == 0 {
+        return Err(AppError::forbidden("auth.forbidden"));
+    }
+    ctx.touch(Topic::User(user));
+    ctx.touch(Topic::Event(event.id));
+    Ok(())
+}
+
+/// Sellers without a printer, and whether labels of theirs are still to be printed. Empty
+/// where the bazaar does not offer it.
+pub async fn sellers_without_printer(
+    ctx: &mut Ctx,
+    event: &Event,
+) -> sqlx::Result<HashMap<Uuid, bool>> {
+    if !event.resolved_features().print_help {
+        return Ok(HashMap::new());
+    }
+    let sellers: Vec<(Uuid, bool)> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT s.user_id, EXISTS (
+           SELECT 1 FROM event_products ep JOIN products p ON p.id = ep.product_id
+           WHERE ep.event_id = s.event_id AND p.vendor_id = s.user_id
+             AND ep.status = 'announced' AND p.label_printed_at IS NULL)
+         FROM event_sellers s WHERE s.event_id = $1 AND s.needs_print",
+        event.id
+    );
+    Ok(sellers.into_iter().collect())
 }

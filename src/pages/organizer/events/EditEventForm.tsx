@@ -249,6 +249,7 @@ const buildEventSchema = (
         donationPurpose: z.string().max(MAX_DONATION_PURPOSE),
         volunteerPlan: z.boolean(),
         timeSlots: z.boolean(),
+        printHelp: z.boolean(),
         extraDates: z
           .array(
             z
@@ -709,6 +710,7 @@ function featuresToForm(stored: StoredEventFeatures | undefined): FeatureFormDat
     donationPurpose: features.donationPurpose ?? '',
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
+    printHelp: features.printHelp,
     extraDates: (features.extraDates ?? []).map(({ kind, label, start, end, place }) => ({
       kind: kind ?? ('' as const),
       label,
@@ -824,6 +826,7 @@ function featuresFromForm(features: FeatureFormData): FeaturesArgs {
     donationPurpose: features.donationPurpose.trim(),
     volunteerPlan: features.volunteerPlan,
     timeSlots: features.timeSlots,
+    printHelp: features.printHelp,
     // Always sent: an empty list removes them
     extraDates: datesFromForm(features.extraDates),
     publicCatalog: features.publicCatalog,
@@ -1451,6 +1454,7 @@ function EventSection({
             parts={['items']}
             showHeader={false}
             feeLock={feeLock}
+            labelPreview={!!editing}
             advanced={editing ? 'include' : 'exclude'}
           />
           {!editing && <RareSettings part="items" />}
@@ -1468,6 +1472,12 @@ function EventSection({
             advanced={editing ? 'include' : 'exclude'}
             bare
           />
+          {editing && (
+            // What the numbers above mean for a seller, worked out while typing
+            <div className="sm:col-span-2">
+              <SettingsFeesPreview />
+            </div>
+          )}
           {editing ? (
             <EditEventFeeGroups feeLock={feeLock} registeredIds={editing.registeredFeeGroups} />
           ) : (
@@ -1521,6 +1531,11 @@ function EventSection({
     case 'logistics':
       return <EditEventSellerInfo />;
   }
+}
+
+function SettingsFeesPreview() {
+  const eventType = useFormContext<EventFormData>().watch('features.eventType');
+  return <FeesPreview type={findEventType(eventType)} />;
 }
 
 /** Last step: the bazaar page as visitors will see it. */

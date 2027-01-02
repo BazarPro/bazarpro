@@ -38,6 +38,8 @@ export interface MyProductCardProduct {
   donationEvents?: string[];
   /** When its label was last printed; none: "label missing" */
   labelPrintedAt?: number;
+  /** The team prints the label */
+  teamPrints?: boolean;
   isLocked: boolean;
   /** Locked products become deletable once their bazaar is over */
   canDelete?: boolean;

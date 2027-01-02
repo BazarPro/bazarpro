@@ -1,4 +1,5 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import type { ProofItem, ProofSeller } from './api/types';
 import { formatPrice } from './utils';
 import { categoryFieldText } from '../i18n/categoryFields';
@@ -92,7 +93,7 @@ const COLUMNS = [12, 32, 46, 38, 38, 58, 20, 33];
 const MARGIN = 10;
 
 export function buildProofOfOffersPdf(proof: ProofOfOffers): jsPDF {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = printablePdf({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const { event } = proof;
 
   doc.setFontSize(14);

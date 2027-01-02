@@ -179,6 +179,7 @@ function SellerOverview({ name }: { name?: string }) {
   const count = there.length;
   // Printed already: what is left to do is to bring the items
   const unprinted = there.filter(labelMissing).length;
+  const teamPrints = there.some((item) => item.teamPrints);
   const seller = next ? sales?.find((group) => group.event._id === next._id) : undefined;
   const started = !!next && next.startDate <= Date.now();
   // The team has all of it: nothing left to bring
@@ -254,11 +255,19 @@ function SellerOverview({ name }: { name?: string }) {
     {
       id: 'labels',
       icon: Printer,
-      title: t(unprinted > 0 ? 'steps.labels' : direct ? 'steps.labelsDirect' : 'steps.handIn'),
+      title:
+        unprinted > 0
+          ? t('steps.labels', { count: unprinted })
+          : t(direct ? 'steps.labelsDirect' : 'steps.handIn'),
       short: t('steps.short.labels'),
-      text: dropoff
-        ? t(direct ? 'steps.setup' : 'steps.dropoff', { date: whenAndWhere(dropoff) })
-        : t(direct ? 'steps.labelsTextDirect' : 'steps.labelsText'),
+      text: [
+        teamPrints && t('steps.teamPrints'),
+        dropoff
+          ? t(direct ? 'steps.setup' : 'steps.dropoff', { date: whenAndWhere(dropoff) })
+          : t(direct ? 'steps.labelsTextDirect' : 'steps.labelsText'),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       to: '/my-products',
       state: next ? { filterEvent: next._id } : undefined,
       // Only with items there was something to hand in

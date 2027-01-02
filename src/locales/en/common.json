@@ -325,5 +325,14 @@
     "done": "done",
     "open": "still open",
     "stillOpen": "Still open: {{steps}}"
+  },
+  "print": {
+    "text": "This is what the print looks like.",
+    "page": "Page {{page}} of {{pages}}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "larger": "Enlarge",
+    "smaller": "Whole sheet",
+    "download": "Download PDF"
   }
 }

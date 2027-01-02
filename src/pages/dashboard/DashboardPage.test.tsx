@@ -81,7 +81,7 @@ function renderAt(element: React.ReactNode) {
       <div data-testid="where">{`${location.pathname}|${JSON.stringify(location.state)}`}</div>
     );
   }
-  render(
+  return render(
     <MemoryRouter>
       <Routes>
         <Route path="/" element={element} />
@@ -434,6 +434,25 @@ describe('DashboardPage', () => {
     expect(within(past).queryByText('Läuft gerade')).toBeNull();
   });
 
+  it('counts what still needs a label, and leaves it to a team that prints', () => {
+    seller();
+    const { unmount } = renderAt(<DashboardPage />);
+    const title = () => within(screen.getByTestId('next-step')).getByRole('heading').textContent;
+    expect(title()).toBe('2 Artikel brauchen noch ein Etikett');
+    unmount();
+    seller({
+      'products.getMyProducts': [
+        { _id: 'p1', eventIds: ['e1'], teamPrints: true },
+        { _id: 'p2', eventIds: ['e1'], teamPrints: true },
+      ],
+    });
+    renderAt(<DashboardPage />);
+    expect(title()).toBe('Artikel abgeben');
+    const band = within(screen.getByTestId('next-step'));
+    expect(band.getByText(/^Das Team druckt deine Etiketten/)).toBeInTheDocument();
+    expect(band.queryByRole('button', { name: 'Etiketten drucken' })).not.toBeInTheDocument();
+  });
+
   it('speaks of setup at a direct sale (#299)', () => {
     seller({
       'events.getMyRegisteredEvents': [
@@ -446,7 +465,9 @@ describe('DashboardPage', () => {
     });
     renderAt(<DashboardPage />);
     expect(
-      within(screen.getByTestId('next-step')).getByRole('heading', { name: 'Etiketten drucken' })
+      within(screen.getByTestId('next-step')).getByRole('heading', {
+        name: /brauch(t|en) noch ein Etikett/,
+      })
     ).toBeInTheDocument();
     expect(within(screen.getByTestId('next-step')).getByText(/^Aufbau: /)).toBeInTheDocument();
     expect(screen.queryByText(/^Abgabe: /)).toBeNull();

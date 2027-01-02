@@ -8,7 +8,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useApiClient, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
 import type { Doc, Id } from '../../../lib/api/types';
-import { useForm, FormProvider, useWatch } from 'react-hook-form';
+import { useForm, FormProvider, useWatch, type FieldErrors } from 'react-hook-form';
 import { useLeaveWarning } from '../../../hooks/useLeaveWarning';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -34,8 +34,8 @@ import {
 import { toast } from 'sonner';
 import { getUserFacingErrorMessage } from '../../../lib/errors';
 import { setParticipantOnboardingPending } from '../../../lib/onboardingTrigger';
-import { Copy, Lock, Plus, Trash2 } from 'lucide-react';
-import { MyProductNegotiation } from './components/MyProductExtras';
+import { Copy, Lock, Trash2 } from 'lucide-react';
+import { MyProductDescription, MyProductNegotiation } from './components/MyProductExtras';
 import { zodMessage } from '../../../i18n/zodMessage';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -130,7 +130,7 @@ export function ProductForm() {
     api.eventProducts.getEventIdsForProduct,
     copyFrom ? { productId: copyFrom } : 'skip'
   );
-  const [showNegotiation, setShowNegotiation] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const product = useQuery(api.products.getProduct, isEditing ? { productId: productId! } : 'skip');
   const productEventIds = useQuery(
@@ -185,6 +185,15 @@ export function ProductForm() {
   const gone =
     !!product?.sold || !!product?.eventStatuses?.some(({ status }) => status === 'donated');
   const handedIn = !!product?.isLocked && !gone;
+  // What is filled in there shows at once, and so does all that can still change
+  const [description, minimumPrice, acceptsOffers] = useWatch({
+    control: methods.control,
+    name: ['description', 'minimumPrice', 'acceptsOffers'],
+  });
+  const moreFilled = !!description || minimumPrice !== undefined || !!acceptsOffers;
+  useEffect(() => {
+    if (moreFilled || handedIn) setMoreOpen(true);
+  }, [moreFilled, handedIn]);
   // Photos are optional unless a chosen event requires one
   const eventsRequiringPhoto = chosenEvents.filter((event) =>
     missingForEvent({ images: [] }, event).includes('photo')
@@ -274,6 +283,11 @@ export function ProductForm() {
     !!product && existingImageIds.join() !== (product.images as string[]).join();
   const editDirty = isDirty || imagesChanged;
   const leaveWarning = useLeaveWarning(isEditing && editDirty && !gone);
+
+  /** A mistake must not hide in what is folded up */
+  const showErrors = (errors: FieldErrors<ProductFormData>) => {
+    if (errors.minimumPrice || errors.description) setMoreOpen(true);
+  };
 
   const onSubmit = async (data: ProductFormData, createAnother = false) => {
     if (!currentUser) return;
@@ -431,26 +445,23 @@ export function ProductForm() {
     return <div>{t('form.notFound')}</div>;
   }
 
-  // Negotiating only matters at bazaars that offer it; elsewhere it waits behind a button
-  const negotiationOffered = chosenEvents.some((event) => {
-    const features = resolveEventFeatures(event);
-    return features.priceOffers || features.minimumPrice;
-  });
-  const negotiationSet =
-    methods.getValues('acceptsOffers') || methods.getValues('minimumPrice') !== undefined;
-  const negotiation =
-    negotiationOffered || negotiationSet || showNegotiation ? (
-      <MyProductNegotiation />
-    ) : (
-      <button
-        type="button"
-        onClick={() => setShowNegotiation(true)}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-      >
-        <Plus className="h-4 w-4" />
-        {t('form.negotiable')}
-      </button>
-    );
+  // A photo, a name, a price and a category are enough; the rest waits folded up
+  const more = (
+    <details
+      open={moreOpen}
+      onToggle={(toggled) => setMoreOpen(toggled.currentTarget.open)}
+      className="rounded-lg border"
+    >
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+        {t('form.more')}{' '}
+        <span className="font-normal text-muted-foreground">{t('form.moreText')}</span>
+      </summary>
+      <div className="space-y-5 px-4 pb-4">
+        <MyProductDescription />
+        <MyProductNegotiation />
+      </div>
+    </details>
+  );
 
   const disabled = isSubmitting || !currentUser;
   const discard = () => {
@@ -505,7 +516,10 @@ export function ProductForm() {
           )}
 
           <FormProvider {...methods}>
-            <form onSubmit={handleSubmit((data) => onSubmit(data, false))} className="space-y-6">
+            <form
+              onSubmit={handleSubmit((data) => onSubmit(data, false), showErrors)}
+              className="space-y-6"
+            >
               <fieldset disabled={gone} className="min-w-0 space-y-6 disabled:opacity-60">
                 {/* A new item starts with the photo: name and category can be suggested from it */}
                 {!isEditing && images}
@@ -514,7 +528,8 @@ export function ProductForm() {
                   requiredFields={requiredFields}
                   fixedFields={fixedData?.fixed ? fixedData.fieldKeys : undefined}
                   handedIn={handedIn}
-                  negotiation={negotiation}
+                  description={null}
+                  negotiation={more}
                 />
                 {isEditing && images}
 
@@ -550,7 +565,7 @@ export function ProductForm() {
                     className="min-w-0 flex-1"
                     disabled={disabled}
                     aria-label={t('form.createAndNext')}
-                    onClick={handleSubmit((data) => onSubmit(data, true))}
+                    onClick={handleSubmit((data) => onSubmit(data, true), showErrors)}
                   >
                     <span className="sm:hidden">{t('form.createAndNextShort')}</span>
                     <span className="max-sm:hidden">{t('form.createAndNext')}</span>

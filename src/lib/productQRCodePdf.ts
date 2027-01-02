@@ -1,8 +1,9 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
+import { printablePdf } from './printablePdf';
 import type { ApiClient } from './api/client';
-import { api } from './api/functions';
 import type { Id } from './api/types';
 import type { LabelFormat } from '../shared/constants';
+import { clampStart, markPrinted, type LabelData, type LabelSection } from './labelSheets';
 import { drawLabelQr, labelUrl } from './qrCode';
 import { drawSortMark } from './sortMarkPdf';
 import { savePdf } from './saveFile';
@@ -15,18 +16,8 @@ import {
   PAGE_WIDTH,
   planLabel,
   wrapText,
-  type LabelText,
   type MeasureText,
 } from './labelLayout';
-
-export { LABEL_LAYOUTS, labelInfoLine, labelPrice } from './labelLayout';
-
-/** MAX_LABELS in backend/src/modules/labels.rs */
-const LABELS_PER_REQUEST = 500;
-
-export interface LabelData extends LabelText {
-  productId: Id<'products'>;
-}
 
 /** Splits a title into up to `maxLines` lines at the font of `doc`; see wrapText. */
 export function wrapTitle(
@@ -97,23 +88,9 @@ function drawCutHint(doc: jsPDF): void {
   });
 }
 
-/** The labels of one format; formats never share a sheet. */
-interface LabelSection {
-  format: LabelFormat;
-  labels: LabelData[];
-  /** The first free place on a sheet that is partly used, counted from 1 row by row */
-  startAt?: number;
-}
-
-/** The first free place as it can be: a whole number on the sheet. */
-export function clampStart(startAt: number | undefined, format: LabelFormat): number {
-  const { cols, rows } = LABEL_LAYOUTS[format];
-  return Math.min(Math.max(Math.trunc(startAt ?? 1) || 1, 1), cols * rows);
-}
-
 /** A4 pages with one label per item, each format on its own pages. */
 export function buildLabelSheets(sections: LabelSection[], compress = true): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress });
+  const doc = printablePdf({ orientation: 'portrait', unit: 'mm', format: 'a4', compress });
   doc.setTextColor(0, 0, 0);
   for (const [n, { format, labels, startAt }] of sections.entries()) {
     const { cols, rows } = LABEL_LAYOUTS[format];
@@ -152,54 +129,17 @@ export function buildLabelsPdf(
   return buildLabelSheets([{ format, labels, startAt }], compress);
 }
 
-/** The first free place: of the only format, or of each one. */
-export type LabelStart = number | Partial<Record<LabelFormat, number>>;
+export const LABELS_FILE = 'BazarPro-Etiketten.pdf';
 
-/**
- * The one way to labels: loads what goes on them (sorting code, size, price and the label
- * sheet of the bazaar) and downloads the PDF. With `eventId` the labels are for that bazaar;
- * without, items of bazaars with different sheets come on separate pages.
- */
-export async function downloadLabelsPdf(
+/** Downloads the labels; the items no longer count as "label missing" afterwards. */
+export async function downloadLabels(
   client: ApiClient,
-  productIds: Id<'products'>[],
-  eventId?: Id<'events'>,
-  startAt: LabelStart = 1
+  sections: LabelSection[],
+  eventId?: Id<'events'>
 ): Promise<number> {
-  if (productIds.length === 0) return 0;
-  const byFormat = new Map<LabelFormat, LabelData[]>();
-  // The backend answers for a limited number of items at once
-  for (let i = 0; i < productIds.length; i += LABELS_PER_REQUEST) {
-    const data = await client.query(api.labels.getLabelData, {
-      productIds: productIds.slice(i, i + LABELS_PER_REQUEST),
-      eventId,
-    });
-    for (const label of data.labels) {
-      const format = label.format ?? data.format;
-      const group = byFormat.get(format);
-      if (group) group.push(label);
-      else byFormat.set(format, [label]);
-    }
-  }
-  const labels = [...byFormat.values()].flat();
-  if (labels.length === 0) return 0;
-  const sections = [...byFormat].map(([format, labels]) => ({
-    format,
-    labels,
-    startAt: typeof startAt === 'number' ? startAt : startAt[format],
-  }));
-  await savePdf(buildLabelSheets(sections), 'BazarPro-Etiketten.pdf');
-  // "Label missing" goes away for these items; the PDF is there even if this fails
-  const printed = labels.map((label) => label.productId);
-  try {
-    for (let i = 0; i < printed.length; i += LABELS_PER_REQUEST) {
-      await client.mutation(api.labels.markPrinted, {
-        productIds: printed.slice(i, i + LABELS_PER_REQUEST),
-        eventId,
-      });
-    }
-  } catch {
-    // An older backend without the mark, or offline: only the hint stays
-  }
-  return labels.length;
+  const printed = sections.flatMap(({ labels }) => labels.map((label) => label.productId));
+  if (printed.length === 0) return 0;
+  await savePdf(buildLabelSheets(sections), LABELS_FILE);
+  await markPrinted(client, printed, eventId);
+  return printed.length;
 }
